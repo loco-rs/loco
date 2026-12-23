@@ -172,8 +172,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -183,8 +183,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -243,8 +243,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -254,8 +254,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -297,8 +297,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -308,8 +308,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -351,8 +351,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -362,8 +362,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -1032,8 +1032,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -1043,8 +1043,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -1335,8 +1335,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -1346,8 +1346,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -1630,8 +1630,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "value": {
@@ -1641,8 +1641,8 @@
               "shop_id": 481490118,
               "status": "cancelled",
               "books_count": 0,
-              "created_at": "2026-12-02T17:02:47.444983Z",
-              "updated_at": "2026-12-02T17:02:47.444983Z"
+              "created_at": "2026-12-23T09:41:18.557247Z",
+              "updated_at": "2026-12-23T09:41:18.557247Z"
             }
           },
           "inner": [
@@ -3294,9 +3294,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -3348,9 +3346,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -3473,9 +3469,7 @@
           "kind": "assert_nothing_raised",
           "at": 188,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -4321,9 +4315,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -8623,9 +8615,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 333,
@@ -8640,9 +8630,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 334,
@@ -8657,9 +8645,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9850,9 +9836,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -9891,9 +9875,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -9932,9 +9914,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -9973,9 +9953,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -10014,9 +9992,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -11157,9 +11133,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11967,9 +11941,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -12105,9 +12077,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -13716,9 +13686,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -14952,9 +14920,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -15268,7 +15234,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_orders\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nDELETE FROM \"subscribers\";\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:02:47.444983', '2026-12-02 17:02:47.444983'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:02:47.444983', '2026-12-02 17:02:47.444983'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:02:47.444983', '2026-12-02 17:02:47.444983'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:02:47.444983', '2026-12-02 17:02:47.444983');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:47.445911', '2026-12-02 17:02:47.445911');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0')",
+              "sql": "DELETE FROM \"cpk_orders\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nDELETE FROM \"subscribers\";\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:41:18.557247', '2026-12-23 09:41:18.557247'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:41:18.557247', '2026-12-23 09:41:18.557247'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:41:18.557247', '2026-12-23 09:41:18.557247'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:41:18.557247', '2026-12-23 09:41:18.557247');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:41:18.558083', '2026-12-23 09:41:18.558083');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0')",
               "name": "Fixtures Load"
             },
             {
@@ -15770,8 +15736,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.684577",
-                "2026-12-02 17:02:47.684577",
+                "2026-12-23 09:41:18.904432",
+                "2026-12-23 09:41:18.904432",
                 2
               ]
             },
@@ -15788,8 +15754,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" > ? AND \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.685237",
-                "2026-12-02 17:02:47.685237",
+                "2026-12-23 09:41:18.905002",
+                "2026-12-23 09:41:18.905002",
                 2,
                 4
               ]
@@ -15807,8 +15773,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" > ? AND \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.685844",
-                "2026-12-02 17:02:47.685844",
+                "2026-12-23 09:41:18.905341",
+                "2026-12-23 09:41:18.905341",
                 4,
                 6
               ]
@@ -15826,8 +15792,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" > ? AND \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.686329",
-                "2026-12-02 17:02:47.686329",
+                "2026-12-23 09:41:18.905693",
+                "2026-12-23 09:41:18.905693",
                 6,
                 8
               ]
@@ -15845,8 +15811,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" > ? AND \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.686752",
-                "2026-12-02 17:02:47.686752",
+                "2026-12-23 09:41:18.906029",
+                "2026-12-23 09:41:18.906029",
                 8,
                 10
               ]
@@ -15872,8 +15838,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" > ? AND \"developers\".\"id\" <= ?",
               "name": "Developer Update All",
               "binds": [
-                "2026-12-02 17:02:47.687289",
-                "2026-12-02 17:02:47.687289",
+                "2026-12-23 09:41:18.906412",
+                "2026-12-23 09:41:18.906412",
                 10,
                 11
               ]
@@ -16471,9 +16437,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -16491,9 +16455,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -16949,9 +16911,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -17201,9 +17161,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -17221,9 +17179,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -17280,8 +17236,8 @@
                 "shop_id": 594381122,
                 "status": "paid",
                 "books_count": 0,
-                "created_at": "2026-12-02T17:02:47.444983Z",
-                "updated_at": "2026-12-02T17:02:47.444983Z"
+                "created_at": "2026-12-23T09:41:18.557247Z",
+                "updated_at": "2026-12-23T09:41:18.557247Z"
               }
             },
             {
@@ -17291,8 +17247,8 @@
                 "shop_id": 481490118,
                 "status": "cancelled",
                 "books_count": 0,
-                "created_at": "2026-12-02T17:02:47.444983Z",
-                "updated_at": "2026-12-02T17:02:47.444983Z"
+                "created_at": "2026-12-23T09:41:18.557247Z",
+                "updated_at": "2026-12-23T09:41:18.557247Z"
               }
             }
           ],
@@ -17304,8 +17260,8 @@
                 "shop_id": 594381122,
                 "status": "paid",
                 "books_count": 0,
-                "created_at": "2026-12-02T17:02:47.444983Z",
-                "updated_at": "2026-12-02T17:02:47.444983Z"
+                "created_at": "2026-12-23T09:41:18.557247Z",
+                "updated_at": "2026-12-23T09:41:18.557247Z"
               }
             },
             {
@@ -17315,8 +17271,8 @@
                 "shop_id": 481490118,
                 "status": "cancelled",
                 "books_count": 0,
-                "created_at": "2026-12-02T17:02:47.444983Z",
-                "updated_at": "2026-12-02T17:02:47.444983Z"
+                "created_at": "2026-12-23T09:41:18.557247Z",
+                "updated_at": "2026-12-23T09:41:18.557247Z"
               }
             }
           ],
@@ -17327,9 +17283,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected[0].attributes.created_at",
@@ -17590,9 +17544,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -17702,9 +17654,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -17814,9 +17764,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -17948,9 +17896,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -18024,9 +17970,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -18191,9 +18135,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [

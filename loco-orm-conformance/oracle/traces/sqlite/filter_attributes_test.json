@@ -61,9 +61,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 25,
@@ -87,9 +85,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 26,
@@ -105,9 +101,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -152,9 +146,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -174,7 +166,10 @@
           "at": 36,
           "expected": "[FILTERED]",
           "value": {
-            "__opaque": "ActiveRecord::Core::InspectionMask"
+            "__object": "ActiveRecord::Core::InspectionMask",
+            "ivars": {
+              "@delegate_dc_obj": "[FILTERED]"
+            }
           },
           "inner": [
             {
@@ -183,7 +178,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -206,7 +200,10 @@
           "at": 36,
           "expected": "[FILTERED]",
           "value": {
-            "__opaque": "ActiveRecord::Core::InspectionMask"
+            "__object": "ActiveRecord::Core::InspectionMask",
+            "ivars": {
+              "@delegate_dc_obj": "[FILTERED]"
+            }
           },
           "inner": [
             {
@@ -215,10 +212,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -319,9 +313,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -366,9 +358,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -392,9 +382,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 86,
@@ -410,9 +398,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 90,
@@ -461,9 +447,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -480,12 +464,12 @@
           "line": 121,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "#<Admin::User:0x00007f8e3dbc1920\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n",
+          "value": "#<Admin::User:0x00007f1120fad5d8\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n",
           "expected": "name: [FILTERED]",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "#<Admin::User:0x00007f8e3dbc1920\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n"
+              "value": "#<Admin::User:0x00007f1120fad5d8\n id: 127326141,\n name: [FILTERED],\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: 330255392,\n json_options: nil>\n"
             },
             {
               "kind": "assert",
@@ -534,9 +518,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -553,12 +535,12 @@
           "line": 141,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
+          "value": "#<User:0x00007f11202f4760\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
           "expected": "auth_token: [FILTERED]",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
+              "value": "#<User:0x00007f11202f4760\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
             },
             {
               "kind": "assert",
@@ -590,12 +572,12 @@
           "line": 142,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
+          "value": "#<User:0x00007f11202f4760\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n",
           "expected": "token: [FILTERED]",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "#<User:0x00007f8e3cbe4700\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
+              "value": "#<User:0x00007f11202f4760\n id: nil,\n token: \"[FILTERED]\",\n auth_token: [FILTERED],\n password_digest: nil,\n recovery_password_digest: nil,\n created_at: nil,\n updated_at: nil>\n"
             },
             {
               "kind": "assert",
@@ -607,9 +589,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -631,12 +611,12 @@
           "line": 130,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
+          "value": "#<Admin::User:0x00007f1120f80790\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
           "expected": "name: nil",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
+              "value": "#<Admin::User:0x00007f1120f80790\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
             },
             {
               "kind": "assert",
@@ -668,12 +648,12 @@
           "line": 131,
           "occurrence": 0,
           "kind": "refute_includes",
-          "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
+          "value": "#<Admin::User:0x00007f1120f80790\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n",
           "expected": "name: [FILTERED]",
           "inner": [
             {
               "kind": "refute_operator",
-              "value": "#<Admin::User:0x00007f8e3dbcc6e0\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
+              "value": "#<Admin::User:0x00007f1120f80790\n id: nil,\n name: nil,\n settings: {},\n parent: {},\n spouse: {},\n configs: {},\n preferences: {},\n json_data: {},\n json_data_empty: {},\n params: {},\n account_id: nil,\n json_options: nil>\n"
             },
             {
               "kind": "assert",
@@ -689,9 +669,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -711,9 +689,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -779,9 +755,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -851,9 +825,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 103,
@@ -868,9 +840,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1035,9 +1005,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 57,
@@ -1092,9 +1060,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1158,9 +1124,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -169,9 +169,9 @@
           "published_on": null,
           "boolean_status": null,
           "tags_count": 0,
-          "created_at": "2026-12-02T17:01:03.842654Z",
-          "updated_at": "2026-12-02T17:01:03.842654Z",
-          "updated_on": "2026-12-02"
+          "created_at": "2026-12-23T10:09:09.522432Z",
+          "updated_at": "2026-12-23T10:09:09.522432Z",
+          "updated_on": "2026-12-23"
         },
         {
           "id": 630765853,
@@ -197,14 +197,15 @@
           "published_on": null,
           "boolean_status": null,
           "tags_count": 0,
-          "created_at": "2026-12-02T17:01:03.842654Z",
-          "updated_at": "2026-12-02T17:01:03.842654Z",
-          "updated_on": "2026-12-02"
+          "created_at": "2026-12-23T10:09:09.522432Z",
+          "updated_at": "2026-12-23T10:09:09.522432Z",
+          "updated_on": "2026-12-23"
         }
       ],
       "volatile_columns": [
         "created_at",
-        "updated_at"
+        "updated_at",
+        "updated_on"
       ]
     }
   ]

@@ -127,9 +127,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 35,
@@ -205,9 +203,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 35,
@@ -350,9 +346,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -402,9 +396,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 49,
@@ -424,9 +416,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 50,
@@ -446,9 +436,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 55,
@@ -498,9 +486,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 57,
@@ -520,9 +506,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 58,
@@ -542,9 +526,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 62,
@@ -583,9 +565,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 64,
@@ -605,9 +585,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

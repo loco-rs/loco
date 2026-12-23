@@ -39,9 +39,7 @@
           "ideal_reference_id": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

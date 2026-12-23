@@ -5029,9 +5029,7 @@
           "book_id": 1000000
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

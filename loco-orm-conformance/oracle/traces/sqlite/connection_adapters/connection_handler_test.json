@@ -1054,7 +1054,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.672363', '2026-12-10 20:45:32.672363'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.672363', '2026-12-10 20:45:32.672363'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:32.672363', '2026-12-10 20:45:32.672363')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.636236', '2026-12-23 09:53:06.636236'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.636236', '2026-12-23 09:53:06.636236'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:53:06.636236', '2026-12-23 09:53:06.636236')",
               "name": "Fixtures Load"
             },
             {
@@ -1386,7 +1386,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.678823', '2026-12-10 20:45:32.678823'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.678823', '2026-12-10 20:45:32.678823'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:32.678823', '2026-12-10 20:45:32.678823')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.661155', '2026-12-23 09:53:06.661155'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.661155', '2026-12-23 09:53:06.661155'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:53:06.661155', '2026-12-23 09:53:06.661155')",
               "name": "Fixtures Load"
             },
             {
@@ -1883,8 +1883,8 @@
           "line": 500,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "/tmp/lol.sqlite320261210-4065-832kvx",
-          "value": "/tmp/lol.sqlite320261210-4065-832kvx",
+          "expected": "/tmp/lol.sqlite320261223-29674-ulwr2s",
+          "value": "/tmp/lol.sqlite320261223-29674-ulwr2s",
           "inner": [
             {
               "kind": "assert",
@@ -2122,7 +2122,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.336993', '2026-12-10 20:45:32.336993'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:32.336993', '2026-12-10 20:45:32.336993'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:32.336993', '2026-12-10 20:45:32.336993')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:05.788898', '2026-12-23 09:53:05.788898'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:05.788898', '2026-12-23 09:53:05.788898'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:53:05.788898', '2026-12-23 09:53:05.788898')",
               "name": "Fixtures Load"
             },
             {

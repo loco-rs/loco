@@ -107,9 +107,7 @@
           "zine_id": 96939498
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

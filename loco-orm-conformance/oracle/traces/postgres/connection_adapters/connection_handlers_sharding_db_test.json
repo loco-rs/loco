@@ -42,7 +42,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.753839', '2026-12-10 20:49:46.753839'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.753839', '2026-12-10 20:49:46.753839'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.753839', '2026-12-10 20:49:46.753839')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.205370', '2026-12-23 10:14:05.205370'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.205370', '2026-12-23 10:14:05.205370'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.205370', '2026-12-23 10:14:05.205370')",
               "name": "Fixtures Load"
             },
             {
@@ -175,7 +175,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.563356', '2026-12-10 20:49:46.563356'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.563356', '2026-12-10 20:49:46.563356'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.563356', '2026-12-10 20:49:46.563356')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.940119', '2026-12-23 10:14:04.940119'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.940119', '2026-12-23 10:14:04.940119'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.940119', '2026-12-23 10:14:04.940119')",
               "name": "Fixtures Load"
             },
             {
@@ -308,7 +308,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.005290', '2026-12-10 20:49:46.005290'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.005290', '2026-12-10 20:49:46.005290'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.005290', '2026-12-10 20:49:46.005290')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.132948', '2026-12-23 10:14:04.132948'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.132948', '2026-12-23 10:14:04.132948'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.132948', '2026-12-23 10:14:04.132948')",
               "name": "Fixtures Load"
             },
             {
@@ -434,7 +434,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.491870', '2026-12-10 20:49:45.491870'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.491870', '2026-12-10 20:49:45.491870'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:45.491870', '2026-12-10 20:49:45.491870')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.608088', '2026-12-23 10:14:03.608088'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.608088', '2026-12-23 10:14:03.608088'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:03.608088', '2026-12-23 10:14:03.608088')",
               "name": "Fixtures Load"
             },
             {
@@ -499,7 +499,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.252673', '2026-12-10 20:49:46.252673'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.252673', '2026-12-10 20:49:46.252673'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.252673', '2026-12-10 20:49:46.252673')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.453643', '2026-12-23 10:14:04.453643'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.453643', '2026-12-23 10:14:04.453643'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.453643', '2026-12-23 10:14:04.453643')",
               "name": "Fixtures Load"
             },
             {
@@ -564,7 +564,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.767474', '2026-12-10 20:49:47.767474'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.767474', '2026-12-10 20:49:47.767474'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.767474', '2026-12-10 20:49:47.767474')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:06.252873', '2026-12-23 10:14:06.252873'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:06.252873', '2026-12-23 10:14:06.252873'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:06.252873', '2026-12-23 10:14:06.252873')",
               "name": "Fixtures Load"
             },
             {
@@ -644,7 +644,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.812603', '2026-12-10 20:49:45.812603'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.812603', '2026-12-10 20:49:45.812603'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:45.812603', '2026-12-10 20:49:45.812603')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.929451', '2026-12-23 10:14:03.929451'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.929451', '2026-12-23 10:14:03.929451'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:03.929451', '2026-12-23 10:14:03.929451')",
               "name": "Fixtures Load"
             },
             {
@@ -719,7 +719,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.485024', '2026-12-10 20:49:46.485024'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.485024', '2026-12-10 20:49:46.485024'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.485024', '2026-12-10 20:49:46.485024')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.832364', '2026-12-23 10:14:04.832364'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.832364', '2026-12-23 10:14:04.832364'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.832364', '2026-12-23 10:14:04.832364')",
               "name": "Fixtures Load"
             },
             {
@@ -808,7 +808,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.403165', '2026-12-10 20:49:47.403165'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.403165', '2026-12-10 20:49:47.403165'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.403165', '2026-12-10 20:49:47.403165')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.866236', '2026-12-23 10:14:05.866236'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.866236', '2026-12-23 10:14:05.866236'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.866236', '2026-12-23 10:14:05.866236')",
               "name": "Fixtures Load"
             },
             {
@@ -971,7 +971,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.205536', '2026-12-10 20:49:47.205536'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.205536', '2026-12-10 20:49:47.205536'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.205536', '2026-12-10 20:49:47.205536')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.627215', '2026-12-23 10:14:05.627215'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.627215', '2026-12-23 10:14:05.627215'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.627215', '2026-12-23 10:14:05.627215')",
               "name": "Fixtures Load"
             },
             {
@@ -1150,12 +1150,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 147,
-          "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-postgres-w1/test/db/primary_shard_one.sqlite3",
+          "value": "/work/test/db/primary_shard_one.sqlite3",
           "expected": "primary_shard_one.sqlite3",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-postgres-w1/test/db/primary_shard_one.sqlite3"
+              "value": "/work/test/db/primary_shard_one.sqlite3"
             },
             {
               "kind": "assert",
@@ -1179,12 +1179,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 151,
-          "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-postgres-w1/test/db/primary_shard_one_replica.sqlite3",
+          "value": "/work/test/db/primary_shard_one_replica.sqlite3",
           "expected": "primary_shard_one_replica.sqlite3",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-postgres-w1/test/db/primary_shard_one_replica.sqlite3"
+              "value": "/work/test/db/primary_shard_one_replica.sqlite3"
             },
             {
               "kind": "assert",
@@ -1266,7 +1266,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.923180', '2026-12-10 20:49:45.923180'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.923180', '2026-12-10 20:49:45.923180'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:45.923180', '2026-12-10 20:49:45.923180')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.028549', '2026-12-23 10:14:04.028549'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.028549', '2026-12-23 10:14:04.028549'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.028549', '2026-12-23 10:14:04.028549')",
               "name": "Fixtures Load"
             },
             {
@@ -1506,8 +1506,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-10T20:49:47.644159Z",
-              "updated_at": "2026-12-10T20:49:47.644159Z"
+              "created_at": "2026-12-23T10:14:06.123457Z",
+              "updated_at": "2026-12-23T10:14:06.123457Z"
             }
           },
           "inner": [
@@ -1527,7 +1527,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.644159', '2026-12-10 20:49:47.644159'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.644159', '2026-12-10 20:49:47.644159'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.644159', '2026-12-10 20:49:47.644159')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:06.123457', '2026-12-23 10:14:06.123457'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:06.123457', '2026-12-23 10:14:06.123457'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:06.123457', '2026-12-23 10:14:06.123457')",
               "name": "Fixtures Load"
             },
             {
@@ -1631,7 +1631,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.484548', '2026-12-10 20:49:47.484548'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.484548', '2026-12-10 20:49:47.484548'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.484548', '2026-12-10 20:49:47.484548')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.983160', '2026-12-23 10:14:05.983160'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.983160', '2026-12-23 10:14:05.983160'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.983160', '2026-12-23 10:14:05.983160')",
               "name": "Fixtures Load"
             },
             {
@@ -1702,7 +1702,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.659124', '2026-12-10 20:49:46.659124'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.659124', '2026-12-10 20:49:46.659124'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.659124', '2026-12-10 20:49:46.659124')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.068878', '2026-12-23 10:14:05.068878'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.068878', '2026-12-23 10:14:05.068878'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.068878', '2026-12-23 10:14:05.068878')",
               "name": "Fixtures Load"
             },
             {
@@ -1807,7 +1807,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.149577', '2026-12-10 20:49:46.149577'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.149577', '2026-12-10 20:49:46.149577'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.149577', '2026-12-10 20:49:46.149577')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.345722', '2026-12-23 10:14:04.345722'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.345722', '2026-12-23 10:14:04.345722'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.345722', '2026-12-23 10:14:04.345722')",
               "name": "Fixtures Load"
             },
             {
@@ -1933,7 +1933,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.311554', '2026-12-10 20:49:47.311554'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.311554', '2026-12-10 20:49:47.311554'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.311554', '2026-12-10 20:49:47.311554')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.743554', '2026-12-23 10:14:05.743554'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.743554', '2026-12-23 10:14:05.743554'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.743554', '2026-12-23 10:14:05.743554')",
               "name": "Fixtures Load"
             },
             {
@@ -2105,7 +2105,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.651434', '2026-12-10 20:49:45.651434'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:45.651434', '2026-12-10 20:49:45.651434'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:45.651434', '2026-12-10 20:49:45.651434')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.755939', '2026-12-23 10:14:03.755939'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:03.755939', '2026-12-23 10:14:03.755939'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:03.755939', '2026-12-23 10:14:03.755939')",
               "name": "Fixtures Load"
             },
             {
@@ -2332,7 +2332,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.337047', '2026-12-10 20:49:46.337047'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.337047', '2026-12-10 20:49:46.337047'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.337047', '2026-12-10 20:49:46.337047')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.596240', '2026-12-23 10:14:04.596240'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:04.596240', '2026-12-23 10:14:04.596240'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:04.596240', '2026-12-23 10:14:04.596240')",
               "name": "Fixtures Load"
             },
             {
@@ -2445,7 +2445,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.025691', '2026-12-10 20:49:47.025691'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:47.025691', '2026-12-10 20:49:47.025691'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:47.025691', '2026-12-10 20:49:47.025691')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.466969', '2026-12-23 10:14:05.466969'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.466969', '2026-12-23 10:14:05.466969'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.466969', '2026-12-23 10:14:05.466969')",
               "name": "Fixtures Load"
             },
             {
@@ -2546,7 +2546,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.896622', '2026-12-10 20:49:46.896622'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-10 20:49:46.896622', '2026-12-10 20:49:46.896622'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-10 20:49:46.896622', '2026-12-10 20:49:46.896622')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.364241', '2026-12-23 10:14:05.364241'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-23 10:14:05.364241', '2026-12-23 10:14:05.364241'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:14:05.364241', '2026-12-23 10:14:05.364241')",
               "name": "Fixtures Load"
             },
             {

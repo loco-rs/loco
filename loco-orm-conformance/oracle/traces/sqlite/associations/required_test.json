@@ -43,7 +43,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f56563d2e40> Create"
+              "name": "#<Class:0x00007fb2b04b3cb8> Create"
             },
             {
               "sql": "COMMIT TRANSACTION",
@@ -69,7 +69,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f56563d2e40> Create",
+              "name": "#<Class:0x00007fb2b04b3cb8> Create",
               "binds": [
                 1
               ]
@@ -144,9 +144,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 70,
@@ -165,7 +163,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f56562f4258> Create",
+              "name": "#<Class:0x00007fb2b0cdf018> Create",
               "binds": [
                 1
               ]
@@ -221,7 +219,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f565629e9c0> Create"
+              "name": "#<Class:0x00007fb2b046b9b8> Create"
             },
             {
               "sql": "COMMIT TRANSACTION",
@@ -243,7 +241,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f565629e9c0> Create"
+              "name": "#<Class:0x00007fb2b046b9b8> Create"
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
@@ -374,9 +372,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 53,
@@ -395,7 +391,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f565625ff18> Create",
+              "name": "#<Class:0x00007fb2b0532f90> Create",
               "binds": [
                 1
               ]
@@ -530,9 +526,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 96,
@@ -547,7 +541,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f5656a5e6b0> Create"
+              "name": "#<Class:0x00007fb2b14dcf90> Create"
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",

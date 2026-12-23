@@ -16,9 +16,7 @@
           "kind": "assert_nothing_raised",
           "at": 49,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -45,7 +43,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:03:45.719849', '2026-12-02 17:03:45.719851') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:42:56.220043', '2026-12-23 09:42:56.220046') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -73,9 +71,7 @@
           "kind": "assert_nothing_raised",
           "at": 49,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -129,7 +125,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -183,7 +179,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -212,12 +208,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 44,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -229,9 +225,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -243,12 +237,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 44,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "01_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -260,9 +254,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -283,7 +275,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -321,7 +313,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -350,12 +342,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 44,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -367,9 +359,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -381,12 +371,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 44,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "01_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-dlmd77/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-h9m64r/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -398,9 +388,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -424,9 +412,7 @@
           "kind": "assert_nothing_raised",
           "at": 53,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -469,9 +455,7 @@
           "kind": "assert_nothing_raised",
           "at": 53,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -517,9 +501,7 @@
           "kind": "assert_nothing_raised",
           "at": 61,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -546,7 +528,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:03:45.747243', '2026-12-02 17:03:45.747245') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:42:56.234876', '2026-12-23 09:42:56.234879') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -590,9 +572,7 @@
           "kind": "assert_nothing_raised",
           "at": 61,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -635,7 +615,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -673,7 +653,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -702,12 +682,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 65,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -719,9 +699,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -733,12 +711,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 65,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "01_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -750,9 +728,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -773,7 +749,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -811,7 +787,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -840,12 +816,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 65,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -857,9 +833,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -871,12 +845,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 65,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n",
           "expected": "01_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-16156-tsyrwu/primary-migrations/01_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261223-7654-jnbssy/primary-migrations/01_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -888,9 +862,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -922,7 +894,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -976,7 +948,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -1005,12 +977,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1022,9 +994,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1036,12 +1006,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "01_create_bar.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1053,9 +1023,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1067,12 +1035,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "02_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1084,9 +1052,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1107,7 +1073,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -1145,7 +1111,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::PendingMigrationError",
-            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
           },
           "inner": [
             {
@@ -1174,12 +1140,12 @@
           "occurrence": 1,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "Migrations are pending.",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1191,9 +1157,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1205,12 +1169,12 @@
           "occurrence": 2,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "01_create_bar.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1222,9 +1186,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1236,12 +1198,12 @@
           "occurrence": 3,
           "kind": "assert_includes",
           "at": 71,
-          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n",
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n",
           "expected": "02_create_foo.rb",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-16156-4asjvt/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-16156-4asjvt/secondary-migrations/02_create_foo.rb\n\n\n"
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261223-7654-dll4/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261223-7654-dll4/secondary-migrations/02_create_foo.rb\n\n\n"
             },
             {
               "kind": "assert",
@@ -1253,9 +1215,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -1268,9 +1228,7 @@
           "kind": "assert_nothing_raised",
           "at": 79,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -1289,7 +1247,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:03:45.699028', '2026-12-02 17:03:45.699031') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:42:56.196053', '2026-12-23 09:42:56.196058') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -1316,7 +1274,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:03:45.703915', '2026-12-02 17:03:45.703917') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:42:56.201348', '2026-12-23 09:42:56.201351') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -1352,9 +1310,7 @@
           "kind": "assert_nothing_raised",
           "at": 79,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -1399,9 +1355,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [

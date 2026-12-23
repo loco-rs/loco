@@ -15,9 +15,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -91,7 +89,7 @@
               "binds": [
                 1,
                 "Inflammatory doublespeak",
-                "2026-12-02 17:02:07.615601"
+                "2026-12-23 09:40:04.363017"
               ]
             },
             {
@@ -6707,9 +6705,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -7000,9 +6996,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "inner[0].value.__record",
@@ -7024,7 +7018,13 @@
             "inner[33].value.__record",
             "inner[33].value.attributes.id",
             "inner[36].value.attributes.id",
-            "inner[39].value.__record"
+            "inner[39].value.__record",
+            "inner[39].value.attributes.id",
+            "inner[42].value.attributes.id",
+            "inner[45].value.__record",
+            "inner[45].value.attributes.id",
+            "inner[48].value.__record",
+            "inner[48].value.attributes.id"
           ]
         }
       ],

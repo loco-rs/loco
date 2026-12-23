@@ -437,9 +437,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 600,
@@ -454,9 +452,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 601,
@@ -475,9 +471,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -902,9 +896,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 554,
@@ -919,9 +911,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 555,
@@ -940,9 +930,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 558,
@@ -957,9 +945,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 559,
@@ -978,9 +964,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 562,
@@ -995,9 +979,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 563,
@@ -1016,9 +998,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 30,
@@ -1217,9 +1197,7 @@
           "kind": "assert_nothing_raised",
           "at": 510,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -1254,9 +1232,7 @@
           "kind": "assert_nothing_raised",
           "at": 510,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -1488,9 +1464,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
@@ -1513,9 +1487,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1573,9 +1545,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 183,
@@ -1594,9 +1564,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 184,
@@ -1615,9 +1583,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 185,
@@ -1636,9 +1602,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 186,
@@ -1657,9 +1621,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 187,
@@ -1678,9 +1640,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 188,
@@ -1703,9 +1663,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1769,9 +1727,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 248,
@@ -1785,9 +1741,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1853,9 +1807,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2461,9 +2413,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Cucumber",
@@ -2777,9 +2727,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3087,9 +3035,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 230,
@@ -3104,9 +3050,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 231,
@@ -3121,9 +3065,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3324,9 +3266,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 157,
@@ -3345,9 +3285,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 158,
@@ -3361,9 +3299,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3852,9 +3788,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 69,
@@ -3869,9 +3803,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4017,9 +3949,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 131,
@@ -4038,9 +3968,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 134,
@@ -4059,9 +3987,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 137,
@@ -4080,9 +4006,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 140,
@@ -4101,9 +4025,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 143,
@@ -4126,9 +4048,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 144,
@@ -4151,9 +4071,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 148,
@@ -4176,9 +4094,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 151,
@@ -4201,9 +4117,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4815,9 +4729,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Firm",
@@ -4913,9 +4825,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 170,
@@ -4934,9 +4844,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 171,
@@ -4959,9 +4867,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 172,
@@ -4980,9 +4886,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 173,
@@ -5005,9 +4909,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 174,
@@ -5026,9 +4928,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 175,
@@ -5051,9 +4951,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 176,
@@ -5072,9 +4970,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 177,
@@ -5093,9 +4989,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5385,9 +5279,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5663,9 +5555,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -5786,9 +5676,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5847,9 +5735,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5907,9 +5793,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "VerySpecialClient",
@@ -6048,9 +5932,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6152,9 +6034,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -6204,13 +6084,9 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -6621,7 +6497,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"memberships\";\nDELETE FROM \"projects\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"vegetables\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-05 07:31:46.346590'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-05 07:31:46.346590'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-05 07:31:46.346590'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-05 07:31:46.346590'), (5, 6, NULL, 55, 'active', NULL, '2026-12-05 07:31:46.346590'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-05 07:31:46.346590');\nINSERT INTO \"memberships\" (\"id\", \"joined_on\", \"club_id\", \"member_id\", \"favorite\", \"type\", \"created_at\", \"updated_at\") VALUES (692363461, '2026-11-14 07:31:46', 1068705287, 1, FALSE, 1, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718'), (13776802, '2026-11-14 07:31:46', 828473226, 1, TRUE, 0, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718'), (793078945, '2026-11-07 07:31:46', 1068705287, 2, FALSE, 1, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718'), (612195514, '2026-11-07 07:31:46', 818171476, 3, FALSE, 1, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718'), (472451046, '2026-11-14 07:31:46', 1068705287, 1, FALSE, 2, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718'), (743374230, '2026-11-14 07:31:46', 1068705287, 1, FALSE, 3, '2026-12-05 07:31:46.348718', '2026-12-05 07:31:46.348718');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"vegetables\" (\"id\", \"name\", \"seller_id\", \"custom_type\") VALUES (1, 'my cucumber', NULL, 'Cucumber'), (2, 'my cabbage', NULL, 'Cabbage'), (3, 'his cabbage', NULL, 'Cabbage'), (4, 'red cabbage', 3, 'RedCabbage')",
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"memberships\";\nDELETE FROM \"projects\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"vegetables\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-23 09:42:09.113829'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-23 09:42:09.113829'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-23 09:42:09.113829'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-23 09:42:09.113829'), (5, 6, NULL, 55, 'active', NULL, '2026-12-23 09:42:09.113829'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-23 09:42:09.113829');\nINSERT INTO \"memberships\" (\"id\", \"joined_on\", \"club_id\", \"member_id\", \"favorite\", \"type\", \"created_at\", \"updated_at\") VALUES (692363461, '2026-12-02 09:42:09', 1068705287, 1, FALSE, 1, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150'), (13776802, '2026-12-02 09:42:09', 828473226, 1, TRUE, 0, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150'), (793078945, '2026-11-25 09:42:09', 1068705287, 2, FALSE, 1, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150'), (612195514, '2026-11-25 09:42:09', 818171476, 3, FALSE, 1, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150'), (472451046, '2026-12-02 09:42:09', 1068705287, 1, FALSE, 2, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150'), (743374230, '2026-12-02 09:42:09', 1068705287, 1, FALSE, 3, '2026-12-23 09:42:09.121150', '2026-12-23 09:42:09.121150');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"vegetables\" (\"id\", \"name\", \"seller_id\", \"custom_type\") VALUES (1, 'my cucumber', NULL, 'Cucumber'), (2, 'my cabbage', NULL, 'Cabbage'), (3, 'his cabbage', NULL, 'Cabbage'), (4, 'red cabbage', 3, 'RedCabbage')",
               "name": "Fixtures Load"
             },
             {

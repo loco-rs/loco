@@ -124,6 +124,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 53,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 4
     },
@@ -402,6 +410,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 212,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -580,6 +596,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 180,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -740,6 +764,14 @@
               ]
             }
           ]
+        }
+      ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 116,
+          "first": 0,
+          "count": 2
         }
       ],
       "trailing_statements": 0,
@@ -918,6 +950,14 @@
               ]
             }
           ]
+        }
+      ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 148,
+          "first": 0,
+          "count": 2
         }
       ],
       "trailing_statements": 0,

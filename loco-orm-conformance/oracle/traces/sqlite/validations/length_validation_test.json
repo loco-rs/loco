@@ -46,8 +46,8 @@
               "name": "Pet Create",
               "binds": [
                 "Fancy Pants",
-                "2026-12-02 17:05:33.155244",
-                "2026-12-02 17:05:33.155244"
+                "2026-12-23 09:47:26.890668",
+                "2026-12-23 09:47:26.890668"
               ]
             },
             {
@@ -75,9 +75,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -95,9 +93,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -134,9 +130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 21,
@@ -155,9 +149,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 23,
@@ -176,9 +168,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -196,9 +186,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -234,7 +222,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"owners\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:33.108012', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:33.108012', NULL, NULL)",
+              "sql": "DELETE FROM \"owners\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:47:26.559214', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:47:26.559214', NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -272,9 +260,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -293,9 +279,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 33,
@@ -314,9 +298,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 36,
@@ -330,9 +312,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 37,
@@ -351,9 +331,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -406,9 +384,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 46,
@@ -427,9 +403,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -482,9 +456,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 55,
@@ -503,9 +475,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 56,
@@ -520,9 +490,9 @@
             },
             {
               "sql": "INSERT INTO \"owners\" (\"updated_at\") VALUES (?) RETURNING \"owner_id\"",
-              "name": "#<Class:0x00007f06fa2d7dc0> Create",
+              "name": "#<Class:0x00007facbedfb548> Create",
               "binds": [
-                "2026-12-02 17:05:33.147522"
+                "2026-12-23 09:47:26.855767"
               ]
             },
             {
@@ -530,8 +500,8 @@
               "name": "Pet Create",
               "binds": [
                 3,
-                "2026-12-02 17:05:33.148534",
-                "2026-12-02 17:05:33.148534"
+                "2026-12-23 09:47:26.866472",
+                "2026-12-23 09:47:26.866472"
               ]
             },
             {
@@ -546,7 +516,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:33.151876",
+                "2026-12-23 09:47:26.877080",
                 3
               ]
             },
@@ -597,9 +567,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 61,
@@ -618,9 +586,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 62,

@@ -34,9 +34,7 @@
           "name": "Discordians"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

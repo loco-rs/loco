@@ -49,9 +49,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 26,
@@ -67,9 +65,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -77,9 +73,7 @@
           "kind": "assert_nothing_raised",
           "at": 29,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -97,9 +91,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -107,9 +99,7 @@
           "kind": "assert_nothing_raised",
           "at": 29,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -127,9 +117,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -137,9 +125,7 @@
           "kind": "assert_nothing_raised",
           "at": 29,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -157,9 +143,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -183,7 +167,7 @@
               "title": null,
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:38:56.685048Z",
+              "written_on": "2026-12-23T10:03:47.206035Z",
               "bonus_time": null,
               "last_read": "2016-05-11",
               "content": null,
@@ -196,8 +180,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:38:56.685022Z",
-              "updated_at": "2026-12-08T04:38:56.685022Z"
+              "created_at": "2026-12-23T10:03:47.206010Z",
+              "updated_at": "2026-12-23T10:03:47.206010Z"
             }
           },
           "value": {
@@ -207,7 +191,7 @@
               "title": null,
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:38:56.685048Z",
+              "written_on": "2026-12-23T10:03:47.206035Z",
               "bonus_time": null,
               "last_read": "2016-05-11",
               "content": null,
@@ -220,8 +204,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:38:56.685022Z",
-              "updated_at": "2026-12-08T04:38:56.685022Z"
+              "created_at": "2026-12-23T10:03:47.206010Z",
+              "updated_at": "2026-12-23T10:03:47.206010Z"
             }
           },
           "inner": [
@@ -249,10 +233,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:38:56.685048",
+                "2026-12-23 10:03:47.206035",
                 "2016-05-11",
-                "2026-12-08 04:38:56.685022",
-                "2026-12-08 04:38:56.685022"
+                "2026-12-23 10:03:47.206010",
+                "2026-12-23 10:03:47.206010"
               ]
             },
             {
@@ -301,7 +285,7 @@
               "title": null,
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:38:56.617638Z",
+              "written_on": "2026-12-23T10:03:47.161147Z",
               "bonus_time": null,
               "last_read": "2016-05-11",
               "content": null,
@@ -314,8 +298,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:38:56.617544Z",
-              "updated_at": "2026-12-08T04:38:56.617544Z"
+              "created_at": "2026-12-23T10:03:47.161053Z",
+              "updated_at": "2026-12-23T10:03:47.161053Z"
             }
           },
           "value": {
@@ -325,7 +309,7 @@
               "title": null,
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:38:56.617638Z",
+              "written_on": "2026-12-23T10:03:47.161147Z",
               "bonus_time": null,
               "last_read": "2016-05-11",
               "content": null,
@@ -338,8 +322,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:38:56.617544Z",
-              "updated_at": "2026-12-08T04:38:56.617544Z"
+              "created_at": "2026-12-23T10:03:47.161053Z",
+              "updated_at": "2026-12-23T10:03:47.161053Z"
             }
           },
           "inner": [
@@ -367,10 +351,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:38:56.617638",
+                "2026-12-23 10:03:47.161147",
                 "2016-05-11",
-                "2026-12-08 04:38:56.617544",
-                "2026-12-08 04:38:56.617544"
+                "2026-12-23 10:03:47.161053",
+                "2026-12-23 10:03:47.161053"
               ]
             },
             {

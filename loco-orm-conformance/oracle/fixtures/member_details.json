@@ -48,9 +48,7 @@
           "extra_data": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

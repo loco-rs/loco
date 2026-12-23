@@ -14,8 +14,8 @@
           "line": 11,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 385245,
-          "value": 385245,
+          "expected": 712744,
+          "value": 712744,
           "inner": [
             {
               "kind": "assert",
@@ -40,7 +40,7 @@
               "sql": "INSERT INTO \"tasks\" (\"starting\") VALUES (?) RETURNING \"id\"",
               "name": "Task Create",
               "binds": [
-                "2026-12-08 04:37:22.385245"
+                "2026-12-23 09:49:58.712744"
               ]
             },
             {

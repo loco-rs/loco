@@ -70,9 +70,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -145,9 +143,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -220,9 +216,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -295,9 +289,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -370,9 +362,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -750,9 +740,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -818,9 +806,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -893,9 +879,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 705,
@@ -919,9 +903,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 709,
@@ -942,9 +924,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1002,9 +982,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 419,
@@ -1019,9 +997,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 420,
@@ -1036,9 +1012,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1096,9 +1070,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 429,
@@ -1113,9 +1085,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 430,
@@ -1130,9 +1100,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1190,9 +1158,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1262,9 +1228,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 159,
@@ -1283,9 +1247,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 160,
@@ -1308,9 +1270,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1380,9 +1340,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 166,
@@ -1401,9 +1359,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 167,
@@ -1426,9 +1382,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 168,
@@ -1447,9 +1401,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 169,
@@ -1472,9 +1424,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1540,9 +1490,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 402,
@@ -1561,9 +1509,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 403,
@@ -1582,9 +1528,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1602,9 +1546,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__class": null
@@ -1703,9 +1645,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1807,9 +1747,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1867,9 +1805,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 396,
@@ -1884,9 +1820,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1942,9 +1876,9 @@
               "name": "Book Create",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.650076",
-                "2026-12-08 04:37:04.650076",
-                "2026-12-08"
+                "2026-12-23 09:49:28.971485",
+                "2026-12-23 09:49:28.971485",
+                "2026-12-23"
               ]
             },
             {
@@ -1981,9 +1915,9 @@
               "name": "Book Create",
               "binds": [
                 3,
-                "2026-12-08 04:37:04.651083",
-                "2026-12-08 04:37:04.651083",
-                "2026-12-08"
+                "2026-12-23 09:49:28.972239",
+                "2026-12-23 09:49:28.972239",
+                "2026-12-23"
               ]
             },
             {
@@ -2020,9 +1954,9 @@
               "name": "Book Create",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.651872",
-                "2026-12-08 04:37:04.651872",
-                "2026-12-08"
+                "2026-12-23 09:49:28.972906",
+                "2026-12-23 09:49:28.972906",
+                "2026-12-23"
               ]
             },
             {
@@ -2059,9 +1993,9 @@
               "name": "Book Create",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.652935",
-                "2026-12-08 04:37:04.652935",
-                "2026-12-08"
+                "2026-12-23 09:49:28.973538",
+                "2026-12-23 09:49:28.973538",
+                "2026-12-23"
               ]
             },
             {
@@ -2174,9 +2108,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2234,9 +2166,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2262,7 +2192,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "undefined method `proposed?' for an instance of #<Class:0x00007fe3e68e6558>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_o"
+            "message": "undefined method `proposed?' for an instance of #<Class:0x00007fa1e98dfdc8>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_o"
           },
           "inner": [
             {
@@ -2307,7 +2237,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "undefined method `proposed!' for an instance of #<Class:0x00007fe3e68e6558>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_o"
+            "message": "undefined method `proposed!' for an instance of #<Class:0x00007fa1e98dfdc8>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_o"
           },
           "inner": [
             {
@@ -2316,9 +2246,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -2340,10 +2268,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "to_s": "proposed"
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "to_s": "proposed"
+            }
           },
           "inner": [
             {
@@ -2352,7 +2286,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -2376,11 +2309,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e7bd9a70> Create",
+              "name": "#<Class:0x00007fa1e99bb058> Create",
               "binds": [
-                "2026-12-08 04:37:04.545280",
-                "2026-12-08 04:37:04.545280",
-                "2026-12-08"
+                "2026-12-23 09:49:28.877026",
+                "2026-12-23 09:49:28.877026",
+                "2026-12-23"
               ]
             },
             {
@@ -2407,9 +2340,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1023,
@@ -2432,9 +2363,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2551,9 +2480,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2597,9 +2524,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2643,9 +2568,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2689,9 +2612,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2735,9 +2656,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2795,9 +2714,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2855,9 +2772,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2927,9 +2842,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2988,9 +2901,7 @@
           "line": 1111,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3036,9 +2947,7 @@
           "line": 1131,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3137,9 +3046,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3311,9 +3218,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3371,9 +3276,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 784,
@@ -3388,9 +3291,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 786,
@@ -3405,9 +3306,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 787,
@@ -3422,9 +3321,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 788,
@@ -3439,9 +3336,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 790,
@@ -3456,9 +3351,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 791,
@@ -3473,9 +3366,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 792,
@@ -3490,9 +3381,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3672,9 +3561,9 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-08 04:37:04.403165",
-                "2026-12-08 04:37:04.403165",
-                "2026-12-08"
+                "2026-12-23 09:49:28.670055",
+                "2026-12-23 09:49:28.670055",
+                "2026-12-23"
               ]
             },
             {
@@ -3701,9 +3590,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3756,11 +3643,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e7942780> Create",
+              "name": "#<Class:0x00007fa1e99e4930> Create",
               "binds": [
-                "2026-12-08 04:37:04.400710",
-                "2026-12-08 04:37:04.400710",
-                "2026-12-08"
+                "2026-12-23 09:49:28.656688",
+                "2026-12-23 09:49:28.656688",
+                "2026-12-23"
               ]
             },
             {
@@ -3783,9 +3670,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 752,
@@ -3828,9 +3713,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3883,12 +3766,12 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"rating\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e68e8998> Create",
+              "name": "#<Class:0x00007fa1e99fa320> Create",
               "binds": [
                 0.5,
-                "2026-12-08 04:37:04.487305",
-                "2026-12-08 04:37:04.487305",
-                "2026-12-08"
+                "2026-12-23 09:49:28.825218",
+                "2026-12-23 09:49:28.825218",
+                "2026-12-23"
               ]
             },
             {
@@ -3911,9 +3794,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 525,
@@ -3928,9 +3809,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3985,11 +3864,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e6901f60> Create",
+              "name": "#<Class:0x00007fa1e9a4f6e0> Create",
               "binds": [
-                "2026-12-08 04:37:04.457016",
-                "2026-12-08 04:37:04.457016",
-                "2026-12-08"
+                "2026-12-23 09:49:28.795652",
+                "2026-12-23 09:49:28.795652",
+                "2026-12-23"
               ]
             },
             {
@@ -4025,11 +3904,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e693ee38> Create",
+              "name": "#<Class:0x00007fa1e9a4c620> Create",
               "binds": [
-                "2026-12-08 04:37:04.461677",
-                "2026-12-08 04:37:04.461677",
-                "2026-12-08"
+                "2026-12-23 09:49:28.799178",
+                "2026-12-23 09:49:28.799178",
+                "2026-12-23"
               ]
             },
             {
@@ -4092,11 +3971,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e68997f8> Create",
+              "name": "#<Class:0x00007fa1eb000fc0> Create",
               "binds": [
-                "2026-12-08 04:37:04.519461",
-                "2026-12-08 04:37:04.519461",
-                "2026-12-08"
+                "2026-12-23 09:49:28.853890",
+                "2026-12-23 09:49:28.853890",
+                "2026-12-23"
               ]
             },
             {
@@ -4132,11 +4011,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e6896c38> Create",
+              "name": "#<Class:0x00007fa1eb0ab2e0> Create",
               "binds": [
-                "2026-12-08 04:37:04.525563",
-                "2026-12-08 04:37:04.525563",
-                "2026-12-08"
+                "2026-12-23 09:49:28.860734",
+                "2026-12-23 09:49:28.860734",
+                "2026-12-23"
               ]
             },
             {
@@ -4250,9 +4129,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4281,9 +4160,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4323,8 +4202,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4357,9 +4238,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4388,9 +4269,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4414,8 +4295,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4448,9 +4331,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4479,9 +4362,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4505,8 +4388,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4539,9 +4424,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4570,9 +4455,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4596,8 +4481,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4630,9 +4517,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4661,9 +4548,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4687,8 +4574,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4721,9 +4610,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4752,9 +4641,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4778,8 +4667,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4812,9 +4703,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4843,9 +4734,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4876,8 +4767,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -4910,9 +4803,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -4941,9 +4834,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -4985,8 +4878,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -5043,9 +4938,9 @@
               "name": "Book Create",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.529703",
-                "2026-12-08 04:37:04.529703",
-                "2026-12-08"
+                "2026-12-23 09:49:28.865448",
+                "2026-12-23 09:49:28.865448",
+                "2026-12-23"
               ]
             },
             {
@@ -5085,9 +4980,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.529703Z",
-              "updated_at": "2026-12-08T04:37:04.529703Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.865448Z",
+              "updated_at": "2026-12-23T09:49:28.865448Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5116,9 +5011,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.529703Z",
-              "updated_at": "2026-12-08T04:37:04.529703Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.865448Z",
+              "updated_at": "2026-12-23T09:49:28.865448Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5142,8 +5037,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5176,9 +5073,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5207,9 +5104,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5233,8 +5130,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5267,9 +5166,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5298,9 +5197,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5324,8 +5223,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -5369,9 +5270,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5400,9 +5301,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5442,8 +5343,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5476,9 +5379,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5507,9 +5410,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5533,8 +5436,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5567,9 +5472,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5598,9 +5503,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5624,8 +5529,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5658,9 +5565,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5689,9 +5596,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5715,8 +5622,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -5760,9 +5669,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5791,9 +5700,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5833,8 +5742,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -5867,9 +5778,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -5897,7 +5808,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -5930,9 +5842,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -5961,9 +5873,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5988,8 +5900,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6022,9 +5936,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -6053,7 +5967,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -6086,9 +6001,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6117,9 +6032,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6147,8 +6062,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6181,9 +6098,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6212,9 +6129,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6238,8 +6155,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6272,9 +6191,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6303,9 +6222,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6336,8 +6255,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6403,9 +6324,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6434,9 +6355,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6476,8 +6397,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6510,9 +6433,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -6540,7 +6463,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -6573,9 +6497,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6604,9 +6528,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6631,8 +6555,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6665,9 +6591,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -6696,7 +6622,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -6729,9 +6656,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6760,9 +6687,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6790,8 +6717,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6824,9 +6753,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6855,9 +6784,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6881,8 +6810,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -6915,9 +6846,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -6946,9 +6877,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -6979,8 +6910,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7035,9 +6968,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7066,9 +6999,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7092,8 +7025,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7126,9 +7061,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7157,9 +7092,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7183,8 +7118,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -7228,9 +7165,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7259,9 +7196,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7301,8 +7238,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7335,9 +7274,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -7365,7 +7304,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -7398,9 +7338,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7429,9 +7369,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7456,8 +7396,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7490,9 +7432,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -7521,7 +7463,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -7554,9 +7497,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7585,9 +7528,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7615,8 +7558,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7649,9 +7594,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7680,9 +7625,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7706,8 +7651,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -7751,9 +7698,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7782,9 +7729,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7824,8 +7771,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -7858,9 +7807,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -7888,7 +7837,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -7921,9 +7871,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -7952,9 +7902,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -7979,8 +7929,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -8013,9 +7965,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": null,
@@ -8044,7 +7996,8 @@
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
-            "expected.attributes.updated_at"
+            "expected.attributes.updated_at",
+            "expected.attributes.updated_on"
           ]
         },
         {
@@ -8077,9 +8030,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -8108,9 +8061,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -8138,8 +8091,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -8172,9 +8127,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -8203,9 +8158,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -8229,8 +8184,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -8263,9 +8220,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -8294,9 +8251,9 @@
               "published_on": null,
               "boolean_status": "enabled",
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.319684Z",
-              "updated_at": "2026-12-08T04:37:04.319684Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.523696Z",
+              "updated_at": "2026-12-23T09:49:28.523696Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -8320,8 +8277,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -8395,9 +8354,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 451,
@@ -8421,9 +8378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 458,
@@ -8444,9 +8399,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 460,
@@ -8470,9 +8423,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 467,
@@ -8493,9 +8444,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 469,
@@ -8519,9 +8468,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 476,
@@ -8542,9 +8489,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 478,
@@ -8568,9 +8513,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 485,
@@ -8591,9 +8534,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 487,
@@ -8617,9 +8558,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 494,
@@ -8640,9 +8579,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 496,
@@ -8657,7 +8594,7 @@
           },
           "value": {
             "__exception": "ArgumentError",
-            "message": "Enum values {:proposed=>#<Object:0x00007fe3e680a260>, :active=>\"active\"} must be only booleans, integers, floats, symbols or strings, got: Object"
+            "message": "Enum values {:proposed=>#<Object:0x00007fa1e98c5090>, :active=>\"active\"} must be only booleans, integers, floats, symbols or strings, got: Object"
           },
           "inner": [
             {
@@ -8666,9 +8603,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -8681,7 +8616,7 @@
           "expected": {
             "__regexp": "must be only booleans, integers, floats, symbols or strings"
           },
-          "value": "Enum values {:proposed=>#<Object:0x00007fe3e680a260>, :active=>\"active\"} must be only booleans, integers, floats, symbols or strings, got: Object",
+          "value": "Enum values {:proposed=>#<Object:0x00007fa1e98c5090>, :active=>\"active\"} must be only booleans, integers, floats, symbols or strings, got: Object",
           "inner": [
             {
               "kind": "assert",
@@ -8693,9 +8628,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -8714,7 +8647,7 @@
           },
           "value": {
             "__exception": "ArgumentError",
-            "message": "Enum values #<Object:0x00007fe3e6807bf0> must be either a non-empty hash or an array."
+            "message": "Enum values #<Object:0x00007fa1e98c2160> must be either a non-empty hash or an array."
           },
           "inner": [
             {
@@ -8723,9 +8656,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -8738,7 +8669,7 @@
           "expected": {
             "__regexp": "must be either a non-empty hash or an array\\.$"
           },
-          "value": "Enum values #<Object:0x00007fe3e6807bf0> must be either a non-empty hash or an array.",
+          "value": "Enum values #<Object:0x00007fa1e98c2160> must be either a non-empty hash or an array.",
           "inner": [
             {
               "kind": "assert",
@@ -8750,9 +8681,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -8826,9 +8755,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8898,9 +8825,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 960,
@@ -8923,9 +8848,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 961,
@@ -8948,9 +8871,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 963,
@@ -8969,9 +8890,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 964,
@@ -8994,9 +8913,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 965,
@@ -9019,9 +8936,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 966,
@@ -9044,9 +8959,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9107,9 +9020,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__class": null
@@ -9182,9 +9093,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9254,9 +9163,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 56,
@@ -9279,9 +9186,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 58,
@@ -9300,9 +9205,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 59,
@@ -9321,9 +9224,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 60,
@@ -9342,9 +9243,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 61,
@@ -9363,9 +9262,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 62,
@@ -9384,9 +9281,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 63,
@@ -9405,9 +9300,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9465,9 +9358,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9525,9 +9416,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9597,9 +9486,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 772,
@@ -9622,9 +9509,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9694,9 +9579,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 778,
@@ -9719,9 +9602,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9791,9 +9672,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 765,
@@ -9812,9 +9691,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 766,
@@ -9837,9 +9714,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9897,9 +9772,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 69,
@@ -9914,9 +9787,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 70,
@@ -9931,9 +9802,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 71,
@@ -9948,9 +9817,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 72,
@@ -9965,9 +9832,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 73,
@@ -9982,9 +9847,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10055,9 +9918,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10132,9 +9993,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 541,
@@ -10159,9 +10018,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 544,
@@ -10183,9 +10040,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 541,
@@ -10210,9 +10065,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 544,
@@ -10234,9 +10087,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10312,9 +10163,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10340,9 +10189,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10364,9 +10211,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10392,9 +10237,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10416,9 +10259,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10444,9 +10285,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10468,9 +10307,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10496,9 +10333,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10520,9 +10355,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10548,9 +10381,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10572,9 +10403,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10600,9 +10429,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10624,9 +10451,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10652,9 +10477,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10676,9 +10499,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10704,9 +10525,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10728,9 +10547,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 565,
@@ -10756,9 +10573,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 568,
@@ -10780,9 +10595,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10841,7 +10654,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-08 04:37:04.319684', '2026-12-08 04:37:04.319684', '2026-12-08'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:37:04.319684', '2026-12-08 04:37:04.319684', '2026-12-08'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:37:04.319684', '2026-12-08 04:37:04.319684', '2026-12-08'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:37:04.319684', '2026-12-08 04:37:04.319684', '2026-12-08')",
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-23 09:49:28.523696', '2026-12-23 09:49:28.523696', '2026-12-23'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:49:28.523696', '2026-12-23 09:49:28.523696', '2026-12-23'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:49:28.523696', '2026-12-23 09:49:28.523696', '2026-12-23'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:49:28.523696', '2026-12-23 09:49:28.523696', '2026-12-23')",
               "name": "Fixtures Load"
             },
             {
@@ -10895,9 +10708,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 590,
@@ -10923,9 +10734,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 596,
@@ -10947,9 +10756,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 590,
@@ -10975,9 +10782,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 596,
@@ -10999,9 +10804,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11045,9 +10848,9 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-08 04:37:04.369621",
-                "2026-12-08 04:37:04.369621",
-                "2026-12-08"
+                "2026-12-23 09:49:28.597729",
+                "2026-12-23 09:49:28.597729",
+                "2026-12-23"
               ]
             },
             {
@@ -11069,9 +10872,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11121,9 +10922,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11182,9 +10981,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11210,7 +11007,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "undefined method `proposed' for class #<Class:0x00007fe3e73d4258>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_on: datetim"
+            "message": "undefined method `proposed' for class #<Class:0x00007fa1ea3f5e60>(id: integer, author_id: integer, format: string, format_record_id: integer, format_record_type: string, name: string, status: integer, last_read: integer, nullable_status: integer, language: integer, author_visibility: integer, illustrator_visibility: integer, font_size: integer, difficulty: integer, rating: float, cover: string, symbol_status: string, isbn: string, external_id: string, original_name: string, published_on: datetim"
           },
           "inner": [
             {
@@ -11284,9 +11081,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1037,
@@ -11300,9 +11095,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1038,
@@ -11316,9 +11109,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1043,
@@ -11340,11 +11131,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e6994c48> Create",
+              "name": "#<Class:0x00007fa1eaab9d00> Create",
               "binds": [
-                "2026-12-08 04:37:04.622542",
-                "2026-12-08 04:37:04.622542",
-                "2026-12-08"
+                "2026-12-23 09:49:28.949083",
+                "2026-12-23 09:49:28.949083",
+                "2026-12-23"
               ]
             },
             {
@@ -11357,12 +11148,12 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"status\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e6994c48> Create",
+              "name": "#<Class:0x00007fa1eaab9d00> Create",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.623618",
-                "2026-12-08 04:37:04.623618",
-                "2026-12-08"
+                "2026-12-23 09:49:28.950103",
+                "2026-12-23 09:49:28.950103",
+                "2026-12-23"
               ]
             },
             {
@@ -11385,9 +11176,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1046,
@@ -11419,9 +11208,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.622542Z",
-              "updated_at": "2026-12-08T04:37:04.622542Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.949083Z",
+              "updated_at": "2026-12-23T09:49:28.949083Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -11450,9 +11239,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.622542Z",
-              "updated_at": "2026-12-08T04:37:04.622542Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.949083Z",
+              "updated_at": "2026-12-23T09:49:28.949083Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -11476,8 +11265,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         },
         {
@@ -11510,9 +11301,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.623618Z",
-              "updated_at": "2026-12-08T04:37:04.623618Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.950103Z",
+              "updated_at": "2026-12-23T09:49:28.950103Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -11541,9 +11332,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-08T04:37:04.623618Z",
-              "updated_at": "2026-12-08T04:37:04.623618Z",
-              "updated_on": "2026-12-08"
+              "created_at": "2026-12-23T09:49:28.950103Z",
+              "updated_at": "2026-12-23T09:49:28.950103Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -11567,8 +11358,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
@@ -11674,9 +11467,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 20,
@@ -11691,9 +11482,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 22,
@@ -11708,9 +11497,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 23,
@@ -11725,9 +11512,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 24,
@@ -11742,9 +11527,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 26,
@@ -11759,9 +11542,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 27,
@@ -11776,9 +11557,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 28,
@@ -11793,9 +11572,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -11814,9 +11591,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 31,
@@ -11831,9 +11606,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -11891,9 +11664,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 39,
@@ -11908,9 +11679,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 41,
@@ -11925,9 +11694,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 42,
@@ -11942,9 +11709,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 43,
@@ -11959,9 +11724,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 45,
@@ -11976,9 +11739,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 46,
@@ -11993,9 +11754,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 47,
@@ -12010,9 +11769,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 49,
@@ -12026,9 +11783,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 50,
@@ -12042,9 +11797,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12114,9 +11867,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12172,7 +11923,7 @@
               "name": "Book Update",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.569818",
+                "2026-12-23 09:49:28.905160",
                 1
               ]
             },
@@ -12200,9 +11951,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 178,
@@ -12221,9 +11970,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 180,
@@ -12252,7 +11999,7 @@
               "name": "Book Update",
               "binds": [
                 "hard",
-                "2026-12-08 04:37:04.573414",
+                "2026-12-23 09:49:28.906241",
                 1
               ]
             },
@@ -12317,7 +12064,7 @@
               "name": "Book Update",
               "binds": [
                 1,
-                "2026-12-08 04:37:04.496482",
+                "2026-12-23 09:49:28.832653",
                 1
               ]
             },
@@ -12355,7 +12102,7 @@
               "name": "Book Update",
               "binds": [
                 "hard",
-                "2026-12-08 04:37:04.497361",
+                "2026-12-23 09:49:28.833444",
                 1
               ]
             },
@@ -12434,9 +12181,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 799,
@@ -12459,9 +12204,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 802,
@@ -12490,7 +12233,7 @@
               "name": "Book Update",
               "binds": [
                 0,
-                "2026-12-08 04:37:04.386923",
+                "2026-12-23 09:49:28.630926",
                 1
               ]
             },
@@ -12522,9 +12265,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 804,
@@ -12547,9 +12288,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 807,
@@ -12582,7 +12321,7 @@
               "name": "Book Update",
               "binds": [
                 2,
-                "2026-12-08 04:37:04.388249",
+                "2026-12-23 09:49:28.637841",
                 1
               ]
             },
@@ -12614,9 +12353,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 809,
@@ -12635,9 +12372,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12711,9 +12446,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12877,9 +12610,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12928,7 +12659,7 @@
             },
             {
               "sql": "DELETE FROM \"books\"",
-              "name": "#<Class:0x00007fe3e79ac1d0> Delete All"
+              "name": "#<Class:0x00007fa1e99fafa0> Delete All"
             },
             {
               "sql": "SAVEPOINT active_record_1",
@@ -12944,11 +12675,11 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fe3e79ac1d0> Create",
+              "name": "#<Class:0x00007fa1e99fafa0> Create",
               "binds": [
-                "2026-12-08 04:37:04.418833",
-                "2026-12-08 04:37:04.418833",
-                "2026-12-08"
+                "2026-12-23 09:49:28.728661",
+                "2026-12-23 09:49:28.728661",
+                "2026-12-23"
               ]
             },
             {
@@ -13062,9 +12793,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 348,
@@ -13083,9 +12812,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 351,
@@ -13108,9 +12835,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -13176,9 +12901,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 329,
@@ -13201,9 +12924,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 332,
@@ -13226,9 +12947,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -54,9 +54,7 @@
           "discounted_price": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

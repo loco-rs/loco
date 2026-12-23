@@ -54,10 +54,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "UserWithNotification Create",
               "binds": [
-                "ANeLNJRjk1htvzkxxPqFnjGg",
-                "y4L9D3mq7qvkDvytpNP6TKw2G79jE2QeNRms",
-                "2026-12-02 17:11:30.165298",
-                "2026-12-02 17:11:30.165298"
+                "x8iGkiCyWPszGDT2H58P37XX",
+                "27JF84CHdp5DWKr9WNtss7TffeN7dfEvzeSX",
+                "2026-12-23 09:59:52.582885",
+                "2026-12-23 09:59:52.582885"
               ]
             },
             {
@@ -222,10 +222,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "UserWithNotification Create",
               "binds": [
-                "gUDZP6R9nXaAHmJqY5WmsqxV",
-                "MQyaqJVCCrKrwbiDMaM5TJ3ZbDbGUtHAcMYw",
-                "2026-12-02 17:11:30.139509",
-                "2026-12-02 17:11:30.139509"
+                "7DCLSakoRruo816TRuVQS1KN",
+                "5aJiq28NHopBdPcv59r4oXFrG46CiWQKSbLn",
+                "2026-12-23 09:59:52.422728",
+                "2026-12-23 09:59:52.422728"
               ]
             },
             {
@@ -286,9 +286,9 @@
               "name": "User Create",
               "binds": [
                 "asdf",
-                "J2NXWGPMmgWbXWPzorerB6WW46PNYV43AhsA",
-                "2026-12-02 17:11:30.175944",
-                "2026-12-02 17:11:30.175944"
+                "BGbh8XWx8iFe93G8p1K2GYEH54ybJ5DrZVye",
+                "2026-12-23 09:59:52.633227",
+                "2026-12-23 09:59:52.633227"
               ]
             },
             {
@@ -299,7 +299,7 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": "User Load",
               "binds": [
-                7,
+                1,
                 1
               ]
             }
@@ -325,12 +325,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": "User Load",
               "binds": [
-                7,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 31,
@@ -351,12 +350,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": "User Load",
               "binds": [
-                7,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 35,
@@ -377,12 +375,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": "User Load",
               "binds": [
-                7,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -443,10 +440,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "4iZ5uhuBn6osiomfcJGdPCRe",
-                "NBUkmFqeStuGtkjtE84hYNjeKoNZB6duCDrh",
-                "2026-12-02 17:11:30.154419",
-                "2026-12-02 17:11:30.154419"
+                "WC9zAdb66oDAThMrGPqhdtEK",
+                "qNPtNWwGxdFY9DY8uXkvd7LTnCdgEG6BQ7A6",
+                "2026-12-23 09:59:52.541203",
+                "2026-12-23 09:59:52.541203"
               ]
             },
             {
@@ -461,10 +458,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "zgHcgcuj5FN4AkBkSWVEDd5W",
-                "gAtC5dwvnetC7dehYVRpZ85YwAQ6zP55DWMM",
-                "2026-12-02 17:11:30.156132",
-                "2026-12-02 17:11:30.156132"
+                "eNxcfVUTKAqVAapFYkrq4Z9M",
+                "SrYfdjbMPBo53ikP5CZUjeQ3z4RK4zpWeBYZ",
+                "2026-12-23 09:59:52.542497",
+                "2026-12-23 09:59:52.542497"
               ]
             },
             {
@@ -479,10 +476,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "fDPetf4GjCEzp5HqLtadQsrE",
-                "FShaXv7QYhg2s59hjvKut2Z72jSo1KaDaynX",
-                "2026-12-02 17:11:30.158086",
-                "2026-12-02 17:11:30.158086"
+                "N99ka1DTGMWXVhZzA86QXNvF",
+                "3MGhGQvErznS7wPKFmdwXQYG4vaC7TPy9rwB",
+                "2026-12-23 09:59:52.543360",
+                "2026-12-23 09:59:52.543360"
               ]
             },
             {
@@ -497,10 +494,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "dYih3gJzY6PVY23Bmpo6cY1z",
-                "NbRRwPnjBCAndCfDnSnYa59Wd5JV4knj1QBX",
-                "2026-12-02 17:11:30.159400",
-                "2026-12-02 17:11:30.159400"
+                "Lr5N8ygPKvRJBo4XznhCG9Jg",
+                "KnhVgDebp2aEo1NtfhjeayD71A6LcdyozZbw",
+                "2026-12-23 09:59:52.544125",
+                "2026-12-23 09:59:52.544125"
               ]
             },
             {

@@ -1268,29 +1268,6 @@
               "sql": "SET SESSION AUTHORIZATION default",
               "name": null
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value[114]",
-            "value[115]",
-            "value[116]",
-            "value[117]",
-            "value[118]",
-            "value[119]",
-            "value[144]",
-            "value[145]",
-            "value[146]",
-            "value[147]",
-            "value[148]",
-            "value[149]",
-            "value[150]",
-            "value[174]",
-            "value[175]",
-            "value[176]",
-            "value[177]",
-            "value[178]",
-            "value[179]",
-            "inner[0].value[114]"
           ]
         },
         {
@@ -1862,29 +1839,6 @@
               "sql": "SET SESSION AUTHORIZATION rails_pg_schema_user1",
               "name": null
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value[114]",
-            "value[115]",
-            "value[116]",
-            "value[117]",
-            "value[118]",
-            "value[119]",
-            "value[144]",
-            "value[145]",
-            "value[146]",
-            "value[147]",
-            "value[148]",
-            "value[149]",
-            "value[150]",
-            "value[174]",
-            "value[175]",
-            "value[176]",
-            "value[177]",
-            "value[178]",
-            "value[179]",
-            "inner[0].value[114]"
           ]
         },
         {
@@ -2460,29 +2414,6 @@
               "sql": "SET SESSION AUTHORIZATION rails_pg_schema_user2",
               "name": null
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value[114]",
-            "value[115]",
-            "value[116]",
-            "value[117]",
-            "value[118]",
-            "value[119]",
-            "value[144]",
-            "value[145]",
-            "value[146]",
-            "value[147]",
-            "value[148]",
-            "value[149]",
-            "value[150]",
-            "value[174]",
-            "value[175]",
-            "value[176]",
-            "value[177]",
-            "value[178]",
-            "value[179]",
-            "inner[0].value[114]"
           ]
         }
       ],

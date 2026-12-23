@@ -82,9 +82,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -316,9 +314,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 86,
@@ -332,9 +328,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -549,9 +543,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -613,9 +605,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -708,9 +698,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -772,9 +760,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 12,
@@ -789,9 +775,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -809,10 +793,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "39x110"
+            }
           },
           "value": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "39x110"
+            }
           },
           "inner": [
             {
@@ -821,7 +811,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN immediate TRANSACTION",
@@ -886,10 +875,16 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "39x110"
+            }
           },
           "value": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "39x111"
+            }
           },
           "inner": [
             {
@@ -902,7 +897,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -970,9 +964,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 159,
@@ -987,9 +979,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1015,7 +1005,7 @@
           },
           "value": {
             "__exception": "FrozenError",
-            "message": "can't modify frozen Money: #<Money:0x00007f6109118bb0 @amount=50, @currency=\"USD\">"
+            "message": "can't modify frozen Money: #<Money:0x00007fa4b5382028 @amount=50, @currency=\"USD\">"
           },
           "inner": [
             {
@@ -1060,7 +1050,7 @@
           },
           "value": {
             "__exception": "FrozenError",
-            "message": "can't modify frozen Money: #<Money:0x00007f61091183e0 @amount=100, @currency=\"USD\">"
+            "message": "can't modify frozen Money: #<Money:0x00007fa4b539f948 @amount=100, @currency=\"USD\">"
           },
           "inner": [
             {
@@ -1069,9 +1059,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -1133,9 +1121,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 41,
@@ -1150,9 +1136,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 42,
@@ -1167,9 +1151,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 48,
@@ -1224,9 +1206,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1244,7 +1224,10 @@
           "occurrence": 0,
           "kind": "refute_nil",
           "value": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "39x111"
+            }
           },
           "inner": [
             {
@@ -1257,7 +1240,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -1289,9 +1271,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1520,9 +1500,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 58,
@@ -1557,10 +1535,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "24x113"
+            }
           },
           "value": {
-            "__opaque": "GpsLocation"
+            "__object": "GpsLocation",
+            "ivars": {
+              "@gps_location": "24x113"
+            }
           },
           "inner": [
             {
@@ -1569,10 +1553,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

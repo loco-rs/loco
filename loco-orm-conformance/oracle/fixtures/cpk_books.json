@@ -75,9 +75,7 @@
           "shop_id": 37647470
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

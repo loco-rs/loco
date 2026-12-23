@@ -31,9 +31,7 @@
           "author": "David"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

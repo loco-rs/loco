@@ -5,9 +5,7 @@
   "tables": [
     {
       "table": "mateys",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "pirate_id",
@@ -32,9 +30,7 @@
           "weight": 10
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -199,7 +199,15 @@
             "args": []
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version"
+            "__object": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version",
+            "ivars": {
+              "@version": [
+                3,
+                53,
+                1
+              ],
+              "@full_version_string": null
+            }
           },
           "inner": [
             {
@@ -208,7 +216,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",

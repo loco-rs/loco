@@ -46,7 +46,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fbc222537b8> Create",
+              "name": "#<Class:0x00007f9dcd1d0340> Create",
               "binds": [
                 "Sean"
               ]
@@ -75,9 +75,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 20,
@@ -99,7 +97,7 @@
             },
             {
               "sql": "UPDATE \"authors\" SET \"name\" = ? WHERE \"authors\".\"id\" = ?",
-              "name": "#<Class:0x00007fbc222537b8> Update",
+              "name": "#<Class:0x00007f9dcd1d0340> Update",
               "binds": [
                 "Sean Griffin",
                 1
@@ -141,9 +139,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

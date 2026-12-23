@@ -43,7 +43,7 @@
             },
             {
               "sql": "INSERT INTO \"hot_compatibilities\" (\"bar\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f9312aac268> Create",
+              "name": "#<Class:0x00007f78dda94a68> Create",
               "binds": [
                 "bar"
               ]
@@ -180,7 +180,7 @@
             },
             {
               "sql": "INSERT INTO \"hot_compatibilities\" (\"bar\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f93106e8020> Create",
+              "name": "#<Class:0x00007f78dda7e240> Create",
               "binds": [
                 "bar"
               ]
@@ -312,7 +312,7 @@
             },
             {
               "sql": "INSERT INTO \"hot_compatibilities\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f93121c6400> Create"
+              "name": "#<Class:0x00007f78dfbafdd8> Create"
             },
             {
               "sql": "COMMIT",
@@ -361,7 +361,7 @@
             },
             {
               "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f93121c6400> Create",
+              "name": "#<Class:0x00007f78dfbafdd8> Create",
               "binds": [
                 "foo"
               ]
@@ -420,7 +420,7 @@
             },
             {
               "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f931217e560> Create",
+              "name": "#<Class:0x00007f78e06dfd20> Create",
               "binds": [
                 "foo"
               ]
@@ -496,7 +496,7 @@
             },
             {
               "sql": "UPDATE \"hot_compatibilities\" SET \"foo\" = $1 WHERE \"hot_compatibilities\".\"id\" = $2",
-              "name": "#<Class:0x00007f931217e560> Update",
+              "name": "#<Class:0x00007f78e06dfd20> Update",
               "binds": [
                 "bar",
                 1

@@ -436,7 +436,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -518,7 +518,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -607,7 +607,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -689,7 +689,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -778,7 +778,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -860,7 +860,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -1164,7 +1164,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -1246,7 +1246,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -1799,9 +1799,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2646,7 +2644,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -2680,7 +2678,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nDELETE FROM \"comments\";\nDELETE FROM \"essays\";\nDELETE FROM \"humans\";\nDELETE FROM \"posts\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', DEFAULT), (2, 'Mary', 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 'Bob', 4, DEFAULT, DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-05 15:59:13.865791', '2026-12-05 15:59:13.865791', '2026-12-05'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.865791', '2026-12-05 15:59:13.865791', '2026-12-05'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.865791', '2026-12-05 15:59:13.865791', '2026-12-05'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.865791', '2026-12-05 15:59:13.865791', '2026-12-05');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don''t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:59:13.868063', DEFAULT, DEFAULT, 15);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, DEFAULT, 'A Modest Proposal', 'David', 'Author', 'General', 'David', DEFAULT), (921819970, DEFAULT, 'Stay Home', 'Mary', 'Author', DEFAULT, DEFAULT, DEFAULT), (606697136, DEFAULT, 'Connecting The Dots', 'Steve', 'Human', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"humans\" (\"id\", \"name\") VALUES (970345986, 'Gordon'), (380377255, 'Steve');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nDELETE FROM \"comments\";\nDELETE FROM \"essays\";\nDELETE FROM \"humans\";\nDELETE FROM \"posts\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', DEFAULT), (2, 'Mary', 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 'Bob', 4, DEFAULT, DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-23 09:57:16.429513', '2026-12-23 09:57:16.429513', '2026-12-23'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.429513', '2026-12-23 09:57:16.429513', '2026-12-23'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.429513', '2026-12-23 09:57:16.429513', '2026-12-23'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.429513', '2026-12-23 09:57:16.429513', '2026-12-23');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don''t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 09:57:16.437431', DEFAULT, DEFAULT, 15);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, DEFAULT, 'A Modest Proposal', 'David', 'Author', 'General', 'David', DEFAULT), (921819970, DEFAULT, 'Stay Home', 'Mary', 'Author', DEFAULT, DEFAULT, DEFAULT), (606697136, DEFAULT, 'Connecting The Dots', 'Steve', 'Human', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"humans\" (\"id\", \"name\") VALUES (970345986, 'Gordon'), (380377255, 'Steve');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
               "name": "Fixtures Load"
             },
             {
@@ -2757,7 +2755,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-05T15:59:13.868063Z",
+              "updated_at": "2026-12-23T09:57:16.437431Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -3304,9 +3302,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

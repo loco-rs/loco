@@ -201,7 +201,7 @@
             "args": []
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+            "__type": "ActiveRecord::Encryption::EncryptedAttributeType"
           },
           "inner": [
             {
@@ -210,7 +210,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -222,7 +221,7 @@
             "args": []
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+            "__type": "ActiveRecord::Encryption::EncryptedAttributeType"
           },
           "inner": [
             {
@@ -231,7 +230,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -243,7 +241,7 @@
             "args": []
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+            "__type": "ActiveRecord::Encryption::EncryptedAttributeType"
           },
           "inner": [
             {
@@ -252,7 +250,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

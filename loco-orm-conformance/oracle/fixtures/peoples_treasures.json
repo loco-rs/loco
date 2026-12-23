@@ -9,9 +9,7 @@
       "table": {
         "__sym": "peoples_treasures"
       },
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "rich_person_id",
@@ -30,9 +28,7 @@
           "treasure_id": 307951437
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

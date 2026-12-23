@@ -34,9 +34,7 @@
           "name": "Provisional"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

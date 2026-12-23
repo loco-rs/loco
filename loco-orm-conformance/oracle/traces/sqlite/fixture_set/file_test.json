@@ -132,7 +132,7 @@
           },
           "value": {
             "__exception": "NameError",
-            "message": "undefined local variable or method `leaked_method' for an instance of #<Class:0x00007f9baa3f1680>"
+            "message": "undefined local variable or method `leaked_method' for an instance of #<Class:0x00007fd277428988>"
           },
           "inner": [
             {
@@ -508,7 +508,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::Fixture::FormatError",
-            "message": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml"
+            "message": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261223-24201-8naydkyml"
           },
           "inner": [
             {
@@ -537,12 +537,12 @@
           "occurrence": 0,
           "kind": "assert_includes",
           "at": 74,
-          "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml",
+          "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261223-24201-8naydkyml",
           "expected": "Invalid `_fixture` section",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml"
+              "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261223-24201-8naydkyml"
             },
             {
               "kind": "assert",
@@ -586,7 +586,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::Fixture::FormatError",
-            "message": "fixture key is not a hash: /tmp/empty20261210-15235-c81k9yml, keys: [\"one\"]"
+            "message": "fixture key is not a hash: /tmp/empty20261223-24201-ctjbdkyml, keys: [\"one\"]"
           },
           "inner": [
             {
@@ -635,7 +635,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::Fixture::FormatError",
-            "message": "fixture is not a hash: /tmp/empty20261210-15235-eqsmw1yml"
+            "message": "fixture is not a hash: /tmp/empty20261223-24201-kh1cydyml"
           },
           "inner": [
             {

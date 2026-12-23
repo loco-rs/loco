@@ -29,9 +29,7 @@
           "title": "Hello"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

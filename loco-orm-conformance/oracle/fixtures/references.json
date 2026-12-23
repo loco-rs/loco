@@ -63,9 +63,7 @@
           "lock_version": 0
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

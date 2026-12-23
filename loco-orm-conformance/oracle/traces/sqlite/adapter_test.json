@@ -203,7 +203,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007ff0c3db8678>"
+            "message": "#<Class:0x00007f6eca7526d8>"
           },
           "inner": [
             {
@@ -2652,7 +2652,7 @@
               "sql": "SELECT \"books\".* FROM \"books\" WHERE (updated_at < ?) LIMIT ?",
               "name": "Book Load",
               "binds": [
-                "2026-11-26 19:40:55.199673",
+                "2026-12-09 10:29:12.404098",
                 1
               ]
             }
@@ -2762,7 +2762,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterConnectionTest#test_queries_containing_SQL_functions_do_not_allow_retries",
@@ -3394,7 +3395,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterConnectionTest#test_querying_a_'clean'_long-failed_connection_restores_and_succeeds",
@@ -4513,7 +4515,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterConnectionTest#test_unmaterialized_transaction_state_is_reset_after_a_disconnect",
@@ -5194,7 +5197,7 @@
             },
             {
               "sql": "INSERT INTO \"fk_test_has_fk\" (\"fk_id\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff0c3bd5018> Create",
+              "name": "#<Class:0x00007f6ecb5ee570> Create",
               "binds": [
                 1231231231
               ]
@@ -5330,7 +5333,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterForeignKeyTest#test_foreign_key_violations_on_insert_are_translated_to_specific_exception",
@@ -5427,7 +5431,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterTest#test_#exec_query_queries_return_an_ActiveRecord::Result_with_affected_rows",
@@ -5758,9 +5763,9 @@
               "name": "Book Create",
               "binds": [
                 0,
-                "2026-12-10 19:40:54.998025",
-                "2026-12-10 19:40:54.998025",
-                "2026-12-10"
+                "2026-12-23 10:29:12.246251",
+                "2026-12-23 10:29:12.246251",
+                "2026-12-23"
               ]
             },
             {
@@ -5811,9 +5816,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-10T19:40:54.998025Z",
-              "updated_at": "2026-12-10T19:40:54.998025Z",
-              "updated_on": "2026-12-10"
+              "created_at": "2026-12-23T10:29:12.246251Z",
+              "updated_at": "2026-12-23T10:29:12.246251Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -5851,12 +5856,14 @@
           "volatile": true,
           "volatile_paths": [
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ]
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterTest#test_current_database",
@@ -20282,9 +20289,9 @@
               "name": "Book Create",
               "binds": [
                 "my \u0000 book",
-                "2026-12-10 19:40:55.149942",
-                "2026-12-10 19:40:55.149942",
-                "2026-12-10"
+                "2026-12-23 10:29:12.367216",
+                "2026-12-23 10:29:12.367216",
+                "2026-12-23"
               ]
             },
             {
@@ -20325,7 +20332,7 @@
               "name": "Book Update",
               "binds": [
                 "my other \u0000 book",
-                "2026-12-10 19:40:55.152901",
+                "2026-12-23 10:29:12.369485",
                 1
               ]
             },

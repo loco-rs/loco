@@ -9,9 +9,7 @@
   "tables": [
     {
       "table": "speedometers",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "speedometer_id",
@@ -41,9 +39,7 @@
           "dashboard_id": "d2"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

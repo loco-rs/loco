@@ -15,10 +15,46 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "XeJXZTRUJhvbfg=="
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "1DFgTIBTOIaX1+BZ"
+                    },
+                    ":at": {
+                      "__binary": "6WX1VO/rJQCQ5MNS0hUd7w=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "0qryNt8DcpN/Pw=="
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "rRKsBSc/16du27xf"
+                    },
+                    ":at": {
+                      "__binary": "+vBfMRsM/GauC0Ya8SS89A=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -31,7 +67,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -41,6 +76,15 @@
               "sql": "BEGIN",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.ivars.@payload.__binary",
+            "expected.ivars.@headers.ivars.@data.:iv.__binary",
+            "expected.ivars.@headers.ivars.@data.:at.__binary",
+            "value.ivars.@payload.__binary",
+            "value.ivars.@headers.ivars.@data.:iv.__binary",
+            "value.ivars.@headers.ivars.@data.:at.__binary"
           ]
         }
       ],
@@ -203,10 +247,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__binary": "/UWz67e/54MhXg=="
+            "__binary": "qmolwjLIcIlcLg=="
           },
           "value": {
-            "__binary": "/UWz67e/54MhXg=="
+            "__binary": "qmolwjLIcIlcLg=="
           },
           "inner": [
             {
@@ -282,10 +326,46 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "LkN+nFqIufb76A=="
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "NZgj0NZRl5Ri+96w"
+                    },
+                    ":at": {
+                      "__binary": "E3qUTYVXEz7qAI8jW6ruMQ=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "l7DPkbw2Hmh9ow=="
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "UPShF3yCVnWSHHEb"
+                    },
+                    ":at": {
+                      "__binary": "WX1ShQ/gGKNR03FGhj+0RQ=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -298,7 +378,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -308,6 +387,15 @@
               "sql": "BEGIN",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.ivars.@payload.__binary",
+            "expected.ivars.@headers.ivars.@data.:iv.__binary",
+            "expected.ivars.@headers.ivars.@data.:at.__binary",
+            "value.ivars.@payload.__binary",
+            "value.ivars.@headers.ivars.@data.:iv.__binary",
+            "value.ivars.@headers.ivars.@data.:at.__binary"
           ]
         }
       ],

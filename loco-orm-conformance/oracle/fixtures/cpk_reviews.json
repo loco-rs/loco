@@ -55,9 +55,7 @@
           "comment": "The first book was alright."
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

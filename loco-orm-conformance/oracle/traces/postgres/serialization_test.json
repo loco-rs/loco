@@ -107,9 +107,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 70,
@@ -123,9 +121,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 71,
@@ -139,9 +135,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -347,9 +341,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 56,
@@ -365,9 +357,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -418,9 +408,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -475,7 +463,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-08 04:39:58.962937', '2026-12-08 04:39:58.962937', '2026-12-08'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:58.962937', '2026-12-08 04:39:58.962937', '2026-12-08'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:58.962937', '2026-12-08 04:39:58.962937', '2026-12-08'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-08 04:39:58.962937', '2026-12-08 04:39:58.962937', '2026-12-08')",
+              "sql": "DELETE FROM \"books\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-23 10:03:05.693751', '2026-12-23 10:03:05.693751', '2026-12-23'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:03:05.693751', '2026-12-23 10:03:05.693751', '2026-12-23'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:03:05.693751', '2026-12-23 10:03:05.693751', '2026-12-23'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-23 10:03:05.693751', '2026-12-23 10:03:05.693751', '2026-12-23')",
               "name": "Fixtures Load"
             },
             {

@@ -379,43 +379,251 @@
           },
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": "nextval('posts_id_seq'::regclass)",
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": true,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "text",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "timestamp(6) without time zone",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             }
           ],
           "inner": [
@@ -425,7 +633,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -914,43 +1121,251 @@
           },
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": "nextval('posts_id_seq'::regclass)",
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": true,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "text",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "timestamp(6) without time zone",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             }
           ],
           "inner": [
@@ -960,7 +1375,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -1286,43 +1700,251 @@
           },
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": "nextval('posts_id_seq'::regclass)",
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": true,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "bigint",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 8,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "text",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "character varying",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "integer",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": 4,
+                "precision": null,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "timestamp(6) without time zone",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "serial": null,
+                "identity": null,
+                "virtual": false
+              }
             }
           ],
           "inner": [
@@ -1332,7 +1954,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {

@@ -90,9 +90,7 @@
           "updated_on": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -761,7 +761,7 @@
               "id": 1,
               "float": null,
               "datetime": null,
-              "date": "2026-12-10"
+              "date": "2026-12-23"
             }
           },
           "value": {
@@ -770,7 +770,7 @@
               "id": 1,
               "float": null,
               "datetime": null,
-              "date": "2026-12-10"
+              "date": "2026-12-23"
             }
           },
           "inner": [
@@ -801,7 +801,7 @@
               "sql": "INSERT INTO \"postgresql_infinities\" (\"date\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
               "binds": [
-                "2026-12-10"
+                "2026-12-23"
               ]
             },
             {
@@ -815,7 +815,13 @@
                 1
               ]
             }
-          ]
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.date",
+            "value.attributes.date"
+          ],
+          "statements_volatile": true
         },
         {
           "line": 115,
@@ -827,7 +833,7 @@
               "id": 1,
               "float": null,
               "datetime": null,
-              "date": "2026-12-10"
+              "date": "2026-12-23"
             }
           },
           "value": {
@@ -836,7 +842,7 @@
               "id": 1,
               "float": null,
               "datetime": null,
-              "date": "2026-12-10"
+              "date": "2026-12-23"
             }
           },
           "inner": [
@@ -854,6 +860,11 @@
                 1
               ]
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.date",
+            "value.attributes.date"
           ]
         },
         {
@@ -891,7 +902,7 @@
             "attributes": {
               "id": 1,
               "float": null,
-              "datetime": "2026-12-10T21:16:36.327342Z",
+              "datetime": "2026-12-23T10:18:51.512342Z",
               "date": null
             }
           },
@@ -900,7 +911,7 @@
             "attributes": {
               "id": 1,
               "float": null,
-              "datetime": "2026-12-10T21:16:36.327342Z",
+              "datetime": "2026-12-23T10:18:51.512342Z",
               "date": null
             }
           },
@@ -932,7 +943,7 @@
               "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
               "binds": [
-                "2026-12-10 21:16:36.327342"
+                "2026-12-23 10:18:51.512342"
               ]
             },
             {
@@ -963,7 +974,7 @@
             "attributes": {
               "id": 1,
               "float": null,
-              "datetime": "2026-12-10T21:16:36.327342Z",
+              "datetime": "2026-12-23T10:18:51.512342Z",
               "date": null
             }
           },
@@ -972,7 +983,7 @@
             "attributes": {
               "id": 1,
               "float": null,
-              "datetime": "2026-12-10T21:16:36.327342Z",
+              "datetime": "2026-12-23T10:18:51.512342Z",
               "date": null
             }
           },

@@ -229,9 +229,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 53,
@@ -345,9 +343,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -413,9 +409,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 161,
@@ -434,9 +428,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
@@ -494,9 +486,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 172,
@@ -565,9 +555,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -764,7 +752,7 @@
               "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
               "name": "JSONSharedTestCases::JsonDataType Create",
               "binds": [
-                "\"2026-12-08T06:39:49.060Z\""
+                "\"2026-12-23T10:03:22.094Z\""
               ]
             },
             {
@@ -803,9 +791,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -870,9 +856,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -895,9 +879,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -979,9 +961,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1192,9 +1172,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1243,7 +1221,7 @@
             },
             {
               "sql": "INSERT INTO \"json_data_type\" (\"settings\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f1e18586690> Create",
+              "name": "#<Class:0x00007f32d8204600> Create",
               "binds": [
                 "{\"one\":\"two\"}"
               ]
@@ -1279,9 +1257,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 260,
@@ -1307,7 +1283,7 @@
             },
             {
               "sql": "UPDATE \"json_data_type\" SET \"settings\" = $1 WHERE \"json_data_type\".\"id\" = $2",
-              "name": "#<Class:0x00007f1e18586690> Update",
+              "name": "#<Class:0x00007f32d8204600> Update",
               "binds": [
                 "{\"three\":\"four\"}",
                 1
@@ -1345,15 +1321,13 @@
           "kind": "assert_equal",
           "expected": [
             [
-              {
-              },
+              {},
               "b"
             ]
           ],
           "value": [
             [
-              {
-              },
+              {},
               "b"
             ]
           ],
@@ -1547,7 +1521,7 @@
           "line": 279,
           "occurrence": 0,
           "kind": "assert",
-          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f1e16bc9ef0\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil,\n objects: nil>\n",
+          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f32d917bf98\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil,\n objects: nil>\n",
           "passed": true,
           "statements": [
             {
@@ -1964,9 +1938,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -1978,9 +1950,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -2100,9 +2070,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -2114,9 +2082,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -2223,18 +2189,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 64,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -2242,9 +2204,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 65,
@@ -2263,9 +2223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 66,
@@ -2286,9 +2244,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2458,9 +2414,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2692,9 +2646,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 53,
@@ -2808,9 +2760,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2876,9 +2826,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 161,
@@ -2897,9 +2845,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
@@ -2957,9 +2903,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 172,
@@ -3028,9 +2972,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -3227,7 +3169,7 @@
               "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
               "name": "JSONSharedTestCases::JsonDataType Create",
               "binds": [
-                "\"2026-12-08T06:39:51.568Z\""
+                "\"2026-12-23T10:03:23.684Z\""
               ]
             },
             {
@@ -3266,9 +3208,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -3333,9 +3273,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 30,
@@ -3358,9 +3296,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -3442,9 +3378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -3655,9 +3589,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -3706,7 +3638,7 @@
             },
             {
               "sql": "INSERT INTO \"json_data_type\" (\"settings\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f1e16651680> Create",
+              "name": "#<Class:0x00007f32d91ce248> Create",
               "binds": [
                 "{\"one\":\"two\"}"
               ]
@@ -3742,9 +3674,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 260,
@@ -3770,7 +3700,7 @@
             },
             {
               "sql": "UPDATE \"json_data_type\" SET \"settings\" = $1 WHERE \"json_data_type\".\"id\" = $2",
-              "name": "#<Class:0x00007f1e16651680> Update",
+              "name": "#<Class:0x00007f32d91ce248> Update",
               "binds": [
                 "{\"three\":\"four\"}",
                 1
@@ -3808,15 +3738,13 @@
           "kind": "assert_equal",
           "expected": [
             [
-              {
-              },
+              {},
               "b"
             ]
           ],
           "value": [
             [
-              {
-              },
+              {},
               "b"
             ]
           ],
@@ -4010,7 +3938,7 @@
           "line": 279,
           "occurrence": 0,
           "kind": "assert",
-          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f1e18c77580\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil,\n objects: nil>\n",
+          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f32d92f8e98\n id: 1,\n payload: {11=>\"foo\"},\n with_defaults: {\"list\"=>[]},\n settings: nil,\n objects: nil>\n",
           "passed": true,
           "statements": [
             {
@@ -4427,9 +4355,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -4441,9 +4367,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -4563,9 +4487,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -4577,9 +4499,7 @@
               "id": 1,
               "payload": null,
               "with_defaults": {
-                "list": [
-
-                ]
+                "list": []
               },
               "settings": null,
               "objects": null
@@ -4686,18 +4606,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 64,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -4705,9 +4621,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 65,
@@ -4726,9 +4640,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 66,
@@ -4749,9 +4661,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -4921,9 +4831,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,

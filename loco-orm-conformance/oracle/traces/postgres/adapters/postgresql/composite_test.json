@@ -18,7 +18,7 @@
           "expected": {
             "__regexp": "unknown OID \\d+: failed to recognize type of 'address'\\. It will be treated as String\\."
           },
-          "value": "unknown OID 382791: failed to recognize type of 'address'. It will be treated as String.\n",
+          "value": "unknown OID 707668: failed to recognize type of 'address'. It will be treated as String.\n",
           "inner": [
             {
               "kind": "assert",
@@ -155,7 +155,7 @@
           "expected": {
             "__regexp": "unknown OID \\d+: failed to recognize type of 'address'\\. It will be treated as String\\."
           },
-          "value": "unknown OID 382812: failed to recognize type of 'address'. It will be treated as String.\n",
+          "value": "unknown OID 707687: failed to recognize type of 'address'. It will be treated as String.\n",
           "inner": [
             {
               "kind": "assert",

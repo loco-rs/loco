@@ -34,9 +34,7 @@
           "name": "Gladiator"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

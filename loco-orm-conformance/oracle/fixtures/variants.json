@@ -36,9 +36,7 @@
           "name": "Variant"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

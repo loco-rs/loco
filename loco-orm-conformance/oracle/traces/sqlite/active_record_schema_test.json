@@ -115,9 +115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 105,
@@ -132,9 +130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 106,
@@ -149,9 +145,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -169,9 +163,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__result": {
@@ -182,9 +174,7 @@
                 "texture",
                 "flavor"
               ],
-              "rows": [
-
-              ]
+              "rows": []
             }
           },
           "inner": [
@@ -229,9 +219,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__result": {
@@ -336,7 +324,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"nep_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:01:54.423197', '2026-12-02 17:01:54.423201') RETURNING \"key\"",
+              "sql": "INSERT INTO \"nep_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:39:46.051642', '2026-12-23 09:39:46.051645') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -415,9 +403,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -475,18 +461,14 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__result": {
               "columns": [
                 "id"
               ],
-              "rows": [
-
-              ]
+              "rows": []
             }
           },
           "inner": [
@@ -556,9 +538,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -596,9 +576,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 42,
@@ -606,9 +584,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -669,7 +645,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL)",
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-23 09:39:46.080896' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-23 09:39:46.080896' NOT NULL)",
               "name": null
             },
             {
@@ -708,9 +684,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -771,7 +745,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL)",
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-23 09:39:46.062879' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-23 09:39:46.062879' NOT NULL)",
               "name": null
             },
             {
@@ -810,9 +784,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -855,9 +827,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,

@@ -62,9 +62,7 @@
           "custom_type": "RedCabbage"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

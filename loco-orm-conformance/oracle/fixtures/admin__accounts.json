@@ -29,9 +29,7 @@
           "name": "37signals"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -34,9 +34,7 @@
           "expires_at": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

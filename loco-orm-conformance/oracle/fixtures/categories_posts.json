@@ -77,9 +77,7 @@
           "post_id": 4
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

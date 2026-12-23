@@ -34,9 +34,7 @@
           "fleaCount": 43
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -38,7 +38,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:48:04.805093', '2026-12-10 19:48:04.805093'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"0K52nZCdREC2gumYm6iR2SLBPvUbVK83JA==\",\"h\":{\"iv\":\"M3IO+9IrwpnHOFCs\",\"at\":\"/TUlvOToYIlvmMedBokpeg==\"}}', '2026-12-10 19:48:04.805024', '2026-12-10 19:48:04.805024'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"52blp8ETaJopr2x6po8=\",\"h\":{\"iv\":\"wXyO7LiLEp8xHAyh\",\"at\":\"DX6CySRvGbG9dpOSJJVRBg==\"}}', NULL, NULL, '2026-12-10 19:48:04.803841', '2026-12-10 19:48:04.803841')",
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.673282', '2026-12-23 09:51:33.673282'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}', '2026-12-23 09:51:33.673117', '2026-12-23 09:51:33.673117'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"GlcIXQe/fv+/dgLoFRw=\",\"h\":{\"iv\":\"fqrJZDEsziwO0cYV\",\"at\":\"8/8h07x9T9nJr0PBxew6MQ==\"}}', NULL, NULL, '2026-12-23 09:51:33.663864', '2026-12-23 09:51:33.663864')",
               "name": "Fixtures Load"
             },
             {
@@ -72,7 +72,7 @@
             "pages": 448,
             "edition": 4
           },
-          "value": "{\"p\":\"0K52nZCdREC2gumYm6iR2SLBPvUbVK83JA==\",\"h\":{\"iv\":\"M3IO+9IrwpnHOFCs\",\"at\":\"/TUlvOToYIlvmMedBokpeg==\"}}",
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -98,7 +98,7 @@
             "pages": 448,
             "edition": 4
           },
-          "value": "{\"p\":\"0K52nZCdREC2gumYm6iR2SLBPvUbVK83JA==\",\"h\":{\"iv\":\"M3IO+9IrwpnHOFCs\",\"at\":\"/TUlvOToYIlvmMedBokpeg==\"}}",
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -166,7 +166,7 @@
             "pages": 448,
             "edition": 4
           },
-          "value": "{\"p\":\"0K52nZCdREC2gumYm6iR2SLBPvUbVK83JA==\",\"h\":{\"iv\":\"M3IO+9IrwpnHOFCs\",\"at\":\"/TUlvOToYIlvmMedBokpeg==\"}}",
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -201,7 +201,7 @@
             "pages": 448,
             "edition": 4
           },
-          "value": "{\"p\":\"0K52nZCdREC2gumYm6iR2SLBPvUbVK83JA==\",\"h\":{\"iv\":\"M3IO+9IrwpnHOFCs\",\"at\":\"/TUlvOToYIlvmMedBokpeg==\"}}",
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -300,7 +300,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:48:04.824674', '2026-12-10 19:48:04.824674'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"pmf940D6f+9xbctOIio+RSti6AEQ9Dnnow==\",\"h\":{\"iv\":\"An9t3m2+Z7rjp0Wj\",\"at\":\"5YQZTIajiPRf6BPEuYGmPA==\"}}', '2026-12-10 19:48:04.824659', '2026-12-10 19:48:04.824659'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"191R+GgTa9RPGcdEsBY=\",\"h\":{\"iv\":\"mxg0CMk0Ar6xLb9a\",\"at\":\"FhVWuHwtDR8fy5smnlPJfQ==\"}}', NULL, NULL, '2026-12-10 19:48:04.824622', '2026-12-10 19:48:04.824622')",
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.758039', '2026-12-23 09:51:33.758039'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"SSAM+sDneVW42I5fOrCFF0THDtZWnVPWBw==\",\"h\":{\"iv\":\"iKy0ygkqVLhdGenE\",\"at\":\"NLrV4e6R9oPVM1TGJa2opw==\"}}', '2026-12-23 09:51:33.758010', '2026-12-23 09:51:33.758010'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"fjmH/oHtY7LGATCO+/o=\",\"h\":{\"iv\":\"5g41oJx3D3qMW4rp\",\"at\":\"TfG8US/gkCZczeAC+vpYvw==\"}}', NULL, NULL, '2026-12-23 09:51:33.757923', '2026-12-23 09:51:33.757923')",
               "name": "Fixtures Load"
             },
             {
@@ -372,7 +372,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:48:04.815678', '2026-12-10 19:48:04.815678'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"j+efxi2EAQYyGqj+ZTk3WsrVOG8xITv2iw==\",\"h\":{\"iv\":\"8T3dg9qfvznGpXaE\",\"at\":\"M2jP5lb6PWx8Lcq2D5V+YQ==\"}}', '2026-12-10 19:48:04.815660', '2026-12-10 19:48:04.815660'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"9PhWwkgrN9GZCcQifLA=\",\"h\":{\"iv\":\"F1EdeTelWeVg7P4u\",\"at\":\"ZME6KU9nAAT0VHasoaAoWg==\"}}', NULL, NULL, '2026-12-10 19:48:04.815605', '2026-12-10 19:48:04.815605')",
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.719519', '2026-12-23 09:51:33.719519'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"FEtZv6XxVvYa8F2qjWArvxDjvLvUQ2B9OQ==\",\"h\":{\"iv\":\"z+vQD52UF70ajdfG\",\"at\":\"ThIoayOlenkQivRy5ECZWQ==\"}}', '2026-12-23 09:51:33.719489', '2026-12-23 09:51:33.719489'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"euQT/6QPZxXfuGxIXQw=\",\"h\":{\"iv\":\"ferj2ZDlnyJg91Ey\",\"at\":\"M2Mu3KdoAeR/BK496aZlDQ==\"}}', NULL, NULL, '2026-12-23 09:51:33.719387', '2026-12-23 09:51:33.719387')",
               "name": "Fixtures Load"
             },
             {
@@ -557,8 +557,8 @@
               "original_name": "Ruby for Rails",
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:04.815605Z",
-              "updated_at": "2026-12-10T19:48:04.815605Z"
+              "created_at": "2026-12-23T09:51:33.719387Z",
+              "updated_at": "2026-12-23T09:51:33.719387Z"
             }
           },
           "passed": true,

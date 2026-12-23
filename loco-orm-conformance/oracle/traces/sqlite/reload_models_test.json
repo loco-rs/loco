@@ -19,7 +19,7 @@
             "attributes": {
               "owner_id": 2,
               "name": "ashley",
-              "updated_at": "2026-12-11T05:05:41.764425Z",
+              "updated_at": "2026-12-23T09:48:32.158217Z",
               "happy_at": null,
               "essay_id": null
             }
@@ -29,7 +29,7 @@
             "attributes": {
               "owner_id": 2,
               "name": "ashley",
-              "updated_at": "2026-12-11T05:05:41.764425Z",
+              "updated_at": "2026-12-23T09:48:32.158217Z",
               "happy_at": null,
               "essay_id": null
             }
@@ -63,7 +63,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-11 05:05:41.764425', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-11 05:05:41.764425', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (2, 'chew', 2, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (3, 'mochi', 2, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (4, 'bulbul', 1, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207')",
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:48:32.158217', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:48:32.158217', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:48:32.173348', '2026-12-23 09:48:32.173348'), (2, 'chew', 2, NULL, '2026-12-23 09:48:32.173348', '2026-12-23 09:48:32.173348'), (3, 'mochi', 2, NULL, '2026-12-23 09:48:32.173348', '2026-12-23 09:48:32.173348'), (4, 'bulbul', 1, NULL, '2026-12-23 09:48:32.173348', '2026-12-23 09:48:32.173348')",
               "name": "Fixtures Load"
             },
             {

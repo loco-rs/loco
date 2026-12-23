@@ -104,9 +104,7 @@
           "json_options": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }
