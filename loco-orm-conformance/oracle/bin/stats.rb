@@ -41,6 +41,8 @@ unless arel.empty?
   c = count(arel)
   puts row("arel (compiles; #{c[:with_sql]} tests produced SQL)", c)
 end
+am = Dir[File.join(HERE, "traces/am/**/*.json")]
+puts row("activemodel", count(am)) unless am.empty?
 %w[sqlite postgres mysql].each do |dir|
   files = Dir[File.join(HERE, "traces", dir, "**/*.json")]
   next if files.empty?
