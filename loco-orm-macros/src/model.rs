@@ -518,7 +518,7 @@ pub struct Generator<'a> {
     pub(crate) implicit_only: bool,
     pub(crate) no_record_timestamps: bool,
     pub(crate) database: Option<String>,
-    pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    pub(crate) validators: Vec<crate::args::ModelCheck>,
     pub(crate) contexts: Vec<Ident>,
     pub(crate) params: bool,
     pub(crate) join_hooks: bool,
@@ -790,7 +790,7 @@ impl<'a> Generator<'a> {
     /// The names `on = name` rules give, besides `Create` and `Update`.
     pub(crate) fn named_contexts(&self) -> Vec<Ident> {
         let mut names: Vec<Ident> = Vec::new();
-        let validator_contexts = self.validators.iter().flat_map(|(_, c)| c.iter());
+        let validator_contexts = self.validators.iter().flat_map(|v| v.contexts.iter());
         let rule_contexts = self
             .fields
             .iter()

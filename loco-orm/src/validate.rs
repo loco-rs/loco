@@ -662,6 +662,12 @@ impl Members<String> for [&str] {
         self.iter().any(|m| m == value)
     }
 }
+// Rails' `in: "text"`: Ruby's `String#include?`, the value is part of the text.
+impl Members<String> for &str {
+    fn has(&self, value: &String) -> bool {
+        self.contains(value.as_str())
+    }
+}
 // A list value is in the list when each of its elements is (Rails `value.all?`).
 impl<T: PartialEq, const N: usize> Members<Vec<T>> for [T; N] {
     fn has(&self, value: &Vec<T>) -> bool {
@@ -846,14 +852,15 @@ pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
-/// A function the model accepts as `#[model(validate = f)]`: `fn(&Validator<M>)`. The bound is
-/// what names the model when `f` takes something else.
-#[doc(hidden)]
+/// What `#[model(validate = f)]` and `#[model(validate(with = v))]` take (Rails `validates_with`): a
+/// `fn(&Validator<M>)`, or a type that implements this trait and keeps its options in its fields, so
+/// that several models can share it.
 #[diagnostic::on_unimplemented(
     message = "`validate = ..` takes a `fn(&Validator<{M}>)` for model `{M}`, but this is `{Self}`",
     label = "not a `fn(&Validator<{M}>)`"
 )]
 pub trait ModelValidator<M: crate::model::Model> {
+    /// Check the record, filing what is wrong with [`Validator::error`] and its siblings.
     fn run(&self, validator: &Validator<'_, M>);
 }
 
@@ -943,6 +950,19 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     /// `errors.add(attribute, "message")` for an attribute given by name.
     pub fn add_message(&self, attribute: &str, message: impl Into<String>) {
         self.errors.borrow_mut().add_base(attribute, message);
+    }
+
+    /// `errors.add(attribute, :kind, message: "message")` for an attribute given by name (`"base"` for the
+    /// record).
+    pub fn add_with(&self, attribute: &str, kind: ErrorKind, message: impl Into<String>) {
+        self.errors
+            .borrow_mut()
+            .add_kind_with_named(attribute, kind, &message.into());
+    }
+
+    /// Run a shared validator from within another one (Rails' `validates_with` in a `validate` method).
+    pub fn validates_with(&self, validator: &impl ModelValidator<M>) {
+        validator.run(self);
     }
 
     /// `errors.add(:base, "message")`: not about one column.

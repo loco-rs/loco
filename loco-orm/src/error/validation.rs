@@ -262,12 +262,16 @@ impl ValidationErrors {
     /// Record a typed failure for a column with a message of your own
     /// (Rails `errors.add(:title, :blank, message: "Empty")`).
     pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
+        self.add_kind_with_named(column.error_key(), kind, message);
+    }
+
+    /// [`add_kind_with`](Self::add_kind_with) under a name that is not a column (`"base"`, a relation).
+    pub fn add_kind_with_named(&mut self, name: &str, kind: ErrorKind, message: &str) {
         // `%{attribute}` and `%{count}` are filled in; `%{value}` only through
         // `Messages::generate_message`, which is given the value.
-        let key = column.error_key();
-        let attribute = Self::attribute_of(key, &kind);
+        let attribute = Self::attribute_of(name, &kind);
         let message = interpolate(message, Some(&attribute), kind.count().as_deref(), None);
-        self.errors.push((key.to_string(), kind, message));
+        self.errors.push((name.to_owned(), kind, message));
         self.explicit.push(self.errors.len() - 1);
     }
 

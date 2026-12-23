@@ -433,7 +433,7 @@ fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
 }
 
 /// `when = f` / `when = [f, g]`: each one a path or a closure over the draft.
-fn condition_calls(value: &Expr, p: &Tokens) -> Result<Vec<Tokens>> {
+pub fn condition_calls(value: &Expr, p: &Tokens) -> Result<Vec<Tokens>> {
     let items: Vec<&Expr> = match value {
         Expr::Array(array) => array.elems.iter().collect(),
         one => vec![one],

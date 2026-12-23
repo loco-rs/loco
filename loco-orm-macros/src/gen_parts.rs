@@ -200,10 +200,28 @@ impl Generator<'_> {
             let mut sync_blocks = blocks_of(false);
             let sync_field_blocks = sync_blocks.len();
             // Model-level validators: after the field rules, in the order written.
-            for (path, contexts) in &self.validators {
-                let call_validator = quote_spanned! { path.span() =>
-                    #p::ModelValidator::<Self>::run(&#path, &__v);
+            for check in &self.validators {
+                let with = &check.with;
+                let call_validator = quote_spanned! { with.span() =>
+                    #p::ModelValidator::<Self>::run(&#with, &__v);
                 };
+                let mut gates = Vec::new();
+                if !check.contexts.is_empty() {
+                    let masks = check
+                        .contexts
+                        .iter()
+                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                    gates.push(quote!(__d.__in_context(0u64 #(#masks)*)));
+                }
+                for (negate, value) in &check.gates {
+                    match crate::field_info::condition_calls(value, &p) {
+                        Ok(calls) if *negate => {
+                            gates.extend(calls.iter().map(|call| quote!(!#call)));
+                        }
+                        Ok(calls) => gates.extend(calls),
+                        Err(error) => gates.push(error.to_compile_error()),
+                    }
+                }
                 let call = quote! {
                     {
                         let __v = #p::Validator::new(__d);
@@ -211,13 +229,10 @@ impl Generator<'_> {
                         __v.finish(__e);
                     }
                 };
-                sync_blocks.push(if contexts.is_empty() {
+                sync_blocks.push(if gates.is_empty() {
                     call
                 } else {
-                    let masks = contexts
-                        .iter()
-                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                    quote! { if __d.__in_context(0u64 #(#masks)*) #call }
+                    quote! { if #(#gates)&&* #call }
                 });
             }
             sync_blocks.extend(self.secure_rules());

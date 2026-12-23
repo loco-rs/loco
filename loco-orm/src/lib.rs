@@ -279,7 +279,7 @@ pub mod prelude {
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
     pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
-    pub use crate::validate::{EachValidator, Validator};
+    pub use crate::validate::{EachValidator, ModelValidator, Validator};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};
