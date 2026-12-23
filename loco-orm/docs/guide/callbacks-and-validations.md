@@ -205,10 +205,10 @@ post.assoc(Post::tags).delete(&tag).on(db).await?;                              
 # Ok(()) }
 ```
 
-`#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
-number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). The
-rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
-an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
+`#[validate(numericality)]` is `validates_numericality_of`. A number column holds nothing but a number, so there the rule
+fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). A `String` column must
+hold the text of a number, read as Rails reads it ([section 520](#520-numericality-options-and-the-order-of-validation-errors)).
+Used on a child of an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -734,10 +734,26 @@ itself still runs, without the key, when the builder is created.
 ## 520. Numericality options and the order of validation errors
 
 `numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
-`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
-failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `in_range`, `odd`, `even`, `only_integer`, `only_numeric`, `allow_nil` and
+`message = ".."`. Each failing option adds its own error with Rails' error type (`greater_than`, `less_than`,
 `equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
 skips a `None`; without it a NULL is `not_a_number`.
+
+- **Bounds** are any number, whatever the column's type (`greater_than = 1.5` on an integer), a constant, or a function
+  of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
+  a float counts 15 significant digits, as in Rails.
+- **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
+  `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
+- **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`.
+
+`comparison(..)` (Rails `validates_comparison_of`) takes the same six bounds for any ordered column: numbers, texts, dates and
+times (a date is its midnight in UTC beside a time), or a type of your own with `PartialOrd`. `validate::Comparable<B>` lets
+it be compared with a bound of another type. A NULL or a blank text is `blank`, unless `allow_nil` or `allow_blank` is given.
+Types that have no order between them do not compile.
+
+`acceptance` (Rails `validates_acceptance_of`) passes `true` and `"1"`, and NULL unless `allow_nil = false`;
+`acceptance(accept = "I agree.")` or `accept = ["yes", "1"]` names the values. A box that is not stored is a
+`#[transient]` field.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -747,6 +763,11 @@ skips a `None`; without it a NULL is `not_a_number`.
 #     pub id: Id<Person>,
 #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
 pub age: Option<i32>,
+#[validate(comparison(greater_than = |d| d.get(Person::starts_on).unwrap_or_default()), allow_nil)]
+pub ends_on: Option<chrono::NaiveDate>,
+#     pub starts_on: Option<chrono::NaiveDate>,
+#[validate(acceptance(message = "must be ticked"))]
+pub terms: Option<bool>,
 # }
 ```
 
@@ -803,7 +824,7 @@ arounds that began run innermost first.
 `numericality` files its errors in Rails' order whatever order the options are written in: the comparisons (`greater_than`,
 `greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to`, `other_than`), then `odd` / `even`, then `in`.
 `numericality(in_range = 1..=5)` is Rails' `in: 1..5`: one error `in` ("must be in 1..5"); `in` is a keyword, so the option is
-`in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
+`in_range`; `1..5` is Rails' `1...5`. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
 `f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).
 
 ## 542. Saved changes, inherited and skipped callbacks, destroy order
@@ -972,7 +993,7 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
 
 **Without `allow_nil` a rule sees NULL as Rails sees `nil`.** `length` fails for `is` and `minimum` (`minimum = 0` too) and passes for `maximum`
-alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` reports `blank`, `numericality` reports `not_a_number`. A
+alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` and `comparison` report `blank`, `numericality` reports `not_a_number`. A
 nullable column that may stay empty says `allow_nil`. `email`, `url`, `uuid` and `custom` pass NULL. A column whose value only the database knows
 (an SQL expression, or an unset column with `#[column(default)]`) is not taken for NULL.
 

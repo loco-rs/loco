@@ -1,0 +1,5 @@
+error: expected one of `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to` or `other_than` to be supplied
+ --> tests/ui/xv_comparison_options.rs:7:16
+  |
+7 |     #[validate(comparison)]
+  |                ^^^^^^^^^^

@@ -1,8 +1,11 @@
-//! The statements of the `#[validate(..)]` rules that take several options: `length` and `range`.
+//! The statements of the `#[validate(..)]` rules that take several options: `length`, `range`,
+//! `numericality`, `comparison` and `acceptance`.
 
 use crate::field_info::{add_valued, add_with};
-use crate::rule_options::{bound, message_value, Shared};
-use crate::{quote, Error, Expr, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens};
+use crate::rule_options::{bound, literal_bool, message_value, not_blank, Shared};
+use crate::{
+    format_ident, quote, Error, Expr, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens,
+};
 
 /// What every rule's statement is built from.
 pub struct RuleCx<'a> {
@@ -20,14 +23,22 @@ struct Pairs {
     message: Option<Tokens>,
 }
 
+/// The options that need no value.
+const FLAGS: [&str; 4] = ["odd", "even", "only_integer", "only_numeric"];
+
 fn pairs(cx: &RuleCx<'_>, list: &syn::MetaList, expected: &str) -> Result<Pairs> {
     let mut out = Pairs {
         pairs: Vec::new(),
         message: None,
     };
     for meta in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
-        let Meta::NameValue(pair) = meta else {
-            return Err(Error::new(meta.span(), expected));
+        let pair = match meta {
+            Meta::NameValue(pair) => pair,
+            // `odd` is `odd = true`.
+            Meta::Path(path) if FLAGS.iter().any(|flag| path.is_ident(flag)) => {
+                syn::parse_quote!(#path = true)
+            }
+            other => return Err(Error::new(other.span(), expected)),
         };
         if pair.path.is_ident("message") {
             out.message = Some(message_value(cx.p, cx.col, &pair.value)?);
@@ -180,4 +191,239 @@ pub fn range(
         }
         (None, _) => Ok(quote! { let __r = #p::validate::range(__v, #min, #max); #add }),
     }
+}
+
+/// The options that compare with a bound, in the order Rails checks them, and their `Compare`.
+const COMPARE: [(&str, &str); 6] = [
+    ("greater_than", "GreaterThan"),
+    ("greater_than_or_equal_to", "GreaterThanOrEqualTo"),
+    ("equal_to", "EqualTo"),
+    ("less_than", "LessThan"),
+    ("less_than_or_equal_to", "LessThanOrEqualTo"),
+    ("other_than", "OtherThan"),
+];
+
+/// The place of an option in [`COMPARE`].
+fn compare_rank(path: &syn::Path) -> Option<usize> {
+    COMPARE.iter().position(|(name, _)| path.is_ident(name))
+}
+
+/// A number's literals as `i64` where they name no type: `10_000_000_000` is too large for the
+/// `i32` they would be.
+fn wide(value: &Expr) -> Expr {
+    let mut value = value.clone();
+    match &mut value {
+        Expr::Lit(lit) => {
+            if let syn::Lit::Int(int) = &lit.lit {
+                if int.suffix().is_empty() && int.base10_parse::<i64>().is_ok() {
+                    let text = format!("{}i64", int.base10_digits());
+                    lit.lit = syn::Lit::Int(syn::LitInt::new(&text, int.span()));
+                }
+            }
+        }
+        Expr::Unary(unary) => *unary.expr = wide(&unary.expr),
+        Expr::Paren(paren) => *paren.expr = wide(&paren.expr),
+        Expr::Range(range) => {
+            for end in [&mut range.start, &mut range.end].into_iter().flatten() {
+                **end = wide(end);
+            }
+        }
+        _ => {}
+    }
+    value
+}
+
+/// A literal that cannot be the bound of `numericality`: a text, a `bool`.
+fn number_literal(value: &Expr, expected: &str) -> Result<()> {
+    match value {
+        Expr::Lit(lit) if !matches!(lit.lit, syn::Lit::Int(_) | syn::Lit::Float(_)) => {
+            Err(Error::new(value.span(), expected))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `add_kind`, or `add_kind_with` for a rule with a message of its own.
+fn add_kind(col: &Tokens, message: Option<Tokens>) -> Tokens {
+    message.map_or_else(
+        || quote! { __e.add_kind(#col, __k); },
+        |text| quote! { __e.add_kind_with(#col, __k, #text); },
+    )
+}
+
+/// `numericality`, `numericality(greater_than = n, .., odd, even, in_range = a..=b, only_integer,
+/// only_numeric, message = "..")`: Rails' `NumericalityValidator`.
+pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
+    const EXPECTED: &str = "expected `greater_than = n`, `greater_than_or_equal_to`, `equal_to`, \
+         `less_than`, `less_than_or_equal_to`, `other_than`, `in_range = a..=b`, `odd`, `even`, \
+         `only_integer`, `only_numeric` or `message = \"..\"`";
+    let p = cx.p;
+    let col = cx.col;
+    let given = match meta {
+        Meta::List(list) => pairs(cx, list, EXPECTED)?,
+        _ => Pairs {
+            pairs: Vec::new(),
+            message: None,
+        },
+    };
+    let mut bounds: Vec<(usize, Tokens)> = Vec::new();
+    let mut rules = Vec::new();
+    for pair in given.pairs {
+        let value = &pair.value;
+        let key = pair.path.to_token_stream().to_string();
+        if let Some(rank) = compare_rank(&pair.path) {
+            number_literal(value, "a bound is a number, or a function returning one")?;
+            let check = format_ident!("{}", COMPARE[rank].1);
+            let value = bound(p, &wide(value));
+            bounds.push((
+                rank,
+                quote!((#p::validate::Compare::#check, #p::validate::Number::from(#value))),
+            ));
+            continue;
+        }
+        match key.as_str() {
+            // Rails checks them whatever their value is, so `false` would only mislead.
+            "odd" | "even" if literal_bool(value) != Some(true) => {
+                return Err(Error::new(
+                    value.span(),
+                    format!("write `{key}`, or leave it out"),
+                ));
+            }
+            "odd" => rules.push(quote!(odd: true)),
+            "even" => rules.push(quote!(even: true)),
+            "only_integer" => {
+                let value = bound(p, value);
+                rules.push(quote!(only_integer: #value));
+            }
+            "only_numeric" => rules.push(quote!(only_numeric: #value)),
+            "in_range" | "within" => {
+                number_literal(value, "`in_range` takes a range: `in_range = 1..=5`")?;
+                if matches!(value, Expr::Lit(_)) {
+                    return Err(Error::new(
+                        value.span(),
+                        "`in_range` takes a range: `in_range = 1..=5`",
+                    ));
+                }
+                let value = bound(p, &wide(value));
+                rules.push(quote! {
+                    within: ::core::option::Option::Some(#p::validate::NumberRange::new(&(#value)))
+                });
+            }
+            _ => return Err(Error::new(pair.span(), EXPECTED)),
+        }
+    }
+    bounds.sort_by_key(|(rank, _)| *rank);
+    let bounds = bounds.iter().map(|(_, bound)| bound);
+    let add = add_kind(col, given.message);
+    Ok(quote! {
+        for (__k, __number) in #p::validate::numeric_errors(
+            __v,
+            &#p::validate::NumberRules {
+                #(#rules,)*
+                bounds: &[#(#bounds),*],
+                ..::core::default::Default::default()
+            },
+        ) {
+            let __at = __e.len();
+            #add
+            // Rails' errors carry the number compared, or the value that is none.
+            if let ::core::option::Option::Some(__val) = __number.or_else(|| {
+                #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col))
+            }) {
+                __e.attempted_since(__at, &__val);
+                __e.with_last_value(__val);
+            }
+        }
+    })
+}
+
+/// `comparison(greater_than = v, .., message = "..")`: Rails' `ComparisonValidator`.
+pub fn comparison(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
+    const EXPECTED: &str = "expected one of `greater_than`, `greater_than_or_equal_to`, \
+         `equal_to`, `less_than`, `less_than_or_equal_to` or `other_than` to be supplied";
+    let p = cx.p;
+    let col = cx.col;
+    let Meta::List(list) = meta else {
+        return Err(Error::new(meta.span(), EXPECTED));
+    };
+    let mut given = pairs(cx, list, EXPECTED)?;
+    if given.pairs.is_empty() {
+        return Err(Error::new(list.span(), EXPECTED));
+    }
+    given.pairs.sort_by_key(|pair| compare_rank(&pair.path));
+    let add = add_kind(col, given.message);
+    let mut checks = Vec::new();
+    for pair in &given.pairs {
+        let Some(rank) = compare_rank(&pair.path) else {
+            return Err(Error::new(pair.span(), EXPECTED));
+        };
+        let check = format_ident!("{}", COMPARE[rank].1);
+        let value = bound(p, &pair.value);
+        checks.push(quote! {
+            {
+                let __bound = #value;
+                let __r = #p::validate::comparison(__x, #p::validate::Compare::#check, &__bound, || {
+                    #[allow(unused_imports)]
+                    use #p::validate::{BoundDisplay as _, BoundText as _};
+                    (&#p::validate::Probe(::core::option::Option::Some(&__bound))).bound_text()
+                });
+                if let ::core::option::Option::Some(__k) = __r { #add }
+            }
+        });
+    }
+    let filled = not_blank(p);
+    Ok(quote! {
+        let __at = __e.len();
+        // A missing value breaks the rule once, whatever its options.
+        match __v {
+            ::core::option::Option::Some(__x) if #filled => { #(#checks)* }
+            _ => {
+                let __k = #p::error::ErrorKind::Blank;
+                #add
+            }
+        }
+        if __e.len() > __at {
+            if let ::core::option::Option::Some(__val) =
+                #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col))
+            {
+                __e.valued_since(__at, &__val);
+            }
+        }
+    })
+}
+
+/// `acceptance`, `acceptance(accept = v, message = "..")` or `accept = [v, w]`.
+pub fn acceptance(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
+    const EXPECTED: &str = "expected `accept = v`, `accept = [v, w]` or `message = \"..\"`";
+    let p = cx.p;
+    let given = match meta {
+        Meta::List(list) => pairs(cx, list, EXPECTED)?,
+        _ => Pairs {
+            pairs: Vec::new(),
+            message: None,
+        },
+    };
+    let mut accept: Option<Vec<Expr>> = None;
+    for pair in given.pairs {
+        if !pair.path.is_ident("accept") {
+            return Err(Error::new(pair.span(), EXPECTED));
+        }
+        accept = Some(match pair.value {
+            Expr::Array(list) => list.elems.into_iter().collect(),
+            one => vec![one],
+        });
+    }
+    let add = add_kind(cx.col, given.message);
+    // NULL is a box that was not shown: it passes unless `allow_nil = false`.
+    let null_fails = cx.shared.allow_nil == Some(false);
+    let refused = accept.map_or_else(
+        || quote!(#p::validate::acceptance(::core::option::Option::Some(__x)).is_some()),
+        |list| quote!(!(false #(|| #p::validate::accepts(__x, &(#list)))*)),
+    );
+    Ok(quote! {
+        if __v.map_or(#null_fails, |__x| #refused) {
+            let __k = #p::error::ErrorKind::Accepted;
+            #add
+        }
+    })
 }

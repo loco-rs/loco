@@ -70,6 +70,15 @@ impl ValidationErrors {
         }
     }
 
+    /// The refused value on every entry added since `from`: its `details` show it.
+    #[doc(hidden)]
+    pub fn valued_since(&mut self, from: usize, value: &serde_json::Value) {
+        self.attempted_since(from, value);
+        for at in from..self.errors.len() {
+            self.values.push((at, value.clone()));
+        }
+    }
+
     /// The attribute's value for every entry added since `from` that has none yet: what
     /// `%{value}` reads in a message (it is not shown in `details`).
     #[doc(hidden)]
