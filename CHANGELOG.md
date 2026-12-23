@@ -40,6 +40,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The minimum Rust version is 1.95.
 - Primary and foreign keys are typed: `Id<Post>`, not `i32` or `i64`. Write `Path<Id<Post>>` in a handler, `Id::new(1)` to make one, and `id.into_inner()` for the number. JSON is unchanged.
 - Rules that `validator` checked in `Validatable` for a model move to `#[validate(..)]` on the `#[model]` fields, with Rails' names: `length(min = 2)` is `length(minimum = 2)`, `max` is `maximum`, `equal` is `is`, `custom(function = "f")` is `custom = f`, `regex` is `format`, and `code` is gone. The default messages and codes are Rails' too. A params struct that derives `validator::Validate` keeps `validator`'s names.
+- The rules `length`, `range`, `numericality`, `comparison`, `inclusion` and `format` on a model refuse a `NULL`, as in Rails; the `validator` crate skipped a `None`. Add `allow_nil` to a rule on a column that may be empty.
 - A failed validation answers `422 {"error", "description", "errors": {field: [messages]}}`. In 1.x it was `400 {"errors": {field: [{code, message}]}}`. Adapt the clients, or set `errors: { validation_response: bad_request }` to keep the old answer.
 - The extractors `auth::JWT`, `auth::JWTWithUser` and `auth::ApiToken` and the trait `Authenticable` are gone. A handler takes `CurrentUser<User>`, `auth.strategies: [session, jwt, api_key]` says which credentials count, and `impl SessionUser for User` finds the user. `SessionId` is the session to end at sign-out.
 - `Hooks::middlewares`, `MiddlewareStackExt` and `default_middleware_stack` are gone. Change the default stack in `Hooks::middleware(stack)`, outermost layer first; `default_stack(&ctx)` returns it.
@@ -172,6 +173,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `#[has_secure_password(algorithm = argon2id)]`; bcrypt stays the default.
 - `Session::purge_older_than(days)` in the generated `Session` model.
 - Validation errors as objects, like Rails' `ActiveModel::Error`: `push`, `objects`, `matching(&ErrorFilter)`, `added`, `group_by_attribute`, `to_json_full`, and `ErrorKind::Named` for a type of your own. A message missing from the catalog is an error on request: `Error::MissingTranslation`.
+- `strict = MyError` on a model's rule returns your own error, and `numericality` works on text columns.
 - `loco_orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_orm::model_callbacks`: callbacks on a type that is no model.
 - On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
 - `password_salt()`, `password::set_cost` and `password::set_min_cost`. An app booted in the test environment hashes with the lowest cost.
