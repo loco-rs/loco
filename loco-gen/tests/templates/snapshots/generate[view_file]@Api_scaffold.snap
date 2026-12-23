@@ -14,17 +14,17 @@ pub enum PostStatus {
     Archived,
 }
 
-impl From<crate::models::posts::PostStatus> for PostStatus {
-    fn from(value: crate::models::posts::PostStatus) -> Self {
+impl From<crate::models::post::PostStatus> for PostStatus {
+    fn from(value: crate::models::post::PostStatus) -> Self {
         match value {
-            crate::models::posts::PostStatus::Draft => Self::Draft,
-            crate::models::posts::PostStatus::Published => Self::Published,
-            crate::models::posts::PostStatus::Archived => Self::Archived,
+            crate::models::post::PostStatus::Draft => Self::Draft,
+            crate::models::post::PostStatus::Published => Self::Published,
+            crate::models::post::PostStatus::Archived => Self::Archived,
         }
     }
 }
 
-impl From<PostStatus> for crate::models::posts::PostStatus {
+impl From<PostStatus> for crate::models::post::PostStatus {
     fn from(value: PostStatus) -> Self {
         match value {
             PostStatus::Draft => Self::Draft,
@@ -57,13 +57,13 @@ pub struct PostView {
 impl PostView {
     /// The wire shape of one `Post`.
     #[must_use]
-    pub fn new(m: &crate::models::posts::Post) -> Self {
+    pub fn new(m: &crate::models::post::Post) -> Self {
         Self::from(m.clone())
     }
 }
 
-impl From<crate::models::posts::Post> for PostView {
-    fn from(m: crate::models::posts::Post) -> Self {
+impl From<crate::models::post::Post> for PostView {
+    fn from(m: crate::models::post::Post) -> Self {
         Self {
             id: m.id.into_inner(),
             title: m.title,

@@ -36,19 +36,19 @@ All three take `name` and a list of `field:type` pairs (the [field-type mini-lan
 
 ```bash
 # empty model
-cargo loco generate model posts
+cargo loco generate model post
 
 # model with fields
-cargo loco generate model posts title:string! content:text
+cargo loco generate model post title:string! content:text
 
 # model with a belongs-to reference (adds a `director_id` FK column on `movies`)
-cargo loco generate model movies long_title:string director:references award:references:prize_id
+cargo loco generate model movie long_title:string director:references award:references:prize_id
 
 # migration adding columns to an existing table
 cargo loco generate migration AddNameAndAgeToUsers name:string age:int
 
 # scaffold (model + views + controller; adds React hooks/pages if the app has a frontend/)
-cargo loco generate scaffold posts title:string! user:references
+cargo loco generate scaffold post title:string! user:references
 ```
 
 After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
@@ -75,10 +75,10 @@ A **scaffold is authenticated by default**: all five CRUD handlers take an `auth
 
 ```bash
 # authenticated (default) — requires `Authorization: Bearer <token>`
-cargo loco generate scaffold posts title:string!
+cargo loco generate scaffold post title:string!
 
 # public
-cargo loco generate scaffold posts title:string! --no-auth
+cargo loco generate scaffold post title:string! --no-auth
 ```
 
 The authenticated scaffold prints a one-line reminder that its routes require a JWT, and points at `--no-auth`; `--no-auth` itself prints only the plain "controller was added" line (the note sits inside an `{% if auth %}` in `scaffold/api/controller.t:3`). Either way the React frontend half is unchanged: the SPA sends its bearer token when it has one, and a public API ignores it.

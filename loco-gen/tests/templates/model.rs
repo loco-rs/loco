@@ -46,13 +46,13 @@ fn can_generate() {
     assert_eq!(
         collect_messages(&gen_result),
         r"* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
-* Model `Movie` added in `src/models/movies.rs`.
+* Model `Movie` added in `src/models/movie.rs`.
 * A test for model `Movie` was added. Run with `cargo test`.
 "
     );
 
     let migration_path = tree_fs.root.join("src/migrations");
-    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_movies.rs", 3)
+    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_create_movies.rs", 3)
         .expect("Failed to find the generated migration file");
 
     assert_snapshot!(
@@ -71,7 +71,7 @@ fn can_generate() {
 
     assert_snapshot!(
         "generate[model_file]",
-        fs::read_to_string(tree_fs.root.join("src/models/movies.rs")).expect("model file")
+        fs::read_to_string(tree_fs.root.join("src/models/movie.rs")).expect("model file")
     );
     assert_snapshot!(
         "inject[models_mod]",
@@ -81,7 +81,7 @@ fn can_generate() {
     let tests_path = tree_fs.root.join("tests/models");
     assert_snapshot!(
         "generate[test_model]",
-        fs::read_to_string(tests_path.join("movies.rs")).expect("Failed to read movies.rs")
+        fs::read_to_string(tests_path.join("movie.rs")).expect("Failed to read movie.rs")
     );
     assert_snapshot!(
         "inject[test_mod]",
@@ -122,7 +122,7 @@ fn generate_without_fields_still_emits_primary_key() {
     .expect("Generation failed");
 
     let migration_path = tree_fs.root.join("src/migrations");
-    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_posts.rs", 3)
+    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_create_posts.rs", 3)
         .expect("Failed to find the generated migration file");
     let migration = fs::read_to_string(&migration_file).expect("read migration");
 
@@ -259,7 +259,7 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
         "the error must name the anchor to restore, got: {message}"
     );
     assert!(
-        message.contains("_movies,"),
+        message.contains("_create_movies,"),
         "the error must show the registration that was dropped, got: {message}"
     );
 
@@ -362,15 +362,18 @@ fn references_and_enums_generate_associations() {
 
     assert_snapshot!(
         "associations[model_file]",
-        fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap()
+        fs::read_to_string(tree_fs.root.join("src/models/post.rs")).unwrap()
     );
     assert_snapshot!(
         "associations[users_file]",
         fs::read_to_string(tree_fs.root.join("src/models/users.rs")).unwrap()
     );
-    let migration_file =
-        guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
-            .expect("migration file");
+    let migration_file = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_create_posts.rs",
+        3,
+    )
+    .expect("migration file");
     assert_snapshot!(
         "associations[migration_file]",
         fs::read_to_string(migration_file).unwrap()
@@ -378,7 +381,7 @@ fn references_and_enums_generate_associations() {
 }
 
 /// `author:references` used to invent an `authors` table and
-/// `use super::authors::Author` (E0432). A reference must point at a model
+/// `use super::author::Author` (E0432). A reference must point at a model
 /// that exists; the error names the fix.
 #[test]
 fn a_reference_to_a_missing_model_is_an_error_with_a_hint() {
@@ -403,9 +406,9 @@ fn a_reference_to_a_missing_model_is_an_error_with_a_hint() {
     )
     .expect_err("author has no model");
     let msg = err.to_string();
-    assert!(msg.contains("src/models/authors.rs"), "{msg}");
+    assert!(msg.contains("src/models/author.rs"), "{msg}");
     assert!(msg.contains("{to_table=<table>}"), "{msg}");
-    assert!(!tree_fs.root.join("src/models/posts.rs").exists());
+    assert!(!tree_fs.root.join("src/models/post.rs").exists());
 }
 
 /// `author:references{to_table=users}` points the relation `author` (key
@@ -437,7 +440,7 @@ fn to_table_points_a_reference_at_an_existing_model() {
         },
     )
     .expect("Generation failed");
-    let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
+    let post = fs::read_to_string(tree_fs.root.join("src/models/post.rs")).unwrap();
     assert!(post.contains("use super::users::User;"), "{post}");
     assert!(
         post.contains("#[belongs_to(author: User, foreign_key = author_id)]"),
@@ -447,11 +450,15 @@ fn to_table_points_a_reference_at_an_existing_model() {
     assert!(!post.contains("pub author_id"), "{post}");
     let users = fs::read_to_string(tree_fs.root.join("src/models/users.rs")).unwrap();
     assert!(
-        users.contains("#[has_many(posts: crate::models::posts::Post, foreign_key = author_id)]"),
+        users.contains("#[has_many(posts: crate::models::post::Post, foreign_key = author_id)]"),
         "{users}"
     );
-    let mig = guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
-        .expect("migration file");
+    let mig = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_create_posts.rs",
+        3,
+    )
+    .expect("migration file");
     let mig = fs::read_to_string(mig).unwrap();
     assert!(
         mig.contains(r#"t.references("author_id", "users").foreign_key(true);"#),
@@ -485,7 +492,7 @@ fn a_nullable_reference_is_an_optional_belongs_to() {
         },
     )
     .expect("Generation failed");
-    let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
+    let post = fs::read_to_string(tree_fs.root.join("src/models/post.rs")).unwrap();
     assert!(
         post.contains("#[belongs_to(user: User, optional)]"),
         "{post}"
@@ -521,7 +528,7 @@ fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
         },
     )
     .expect("Generation failed");
-    let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
+    let post = fs::read_to_string(tree_fs.root.join("src/models/post.rs")).unwrap();
     assert!(
         post.contains("#[model(crate = loco_rs::orm, timestamps)]"),
         "{post}"
@@ -534,8 +541,12 @@ fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
         post.contains("#[column(default)]\n    pub comments_count: i64,"),
         "{post}"
     );
-    let mig = guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
-        .expect("migration file");
+    let mig = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_create_posts.rs",
+        3,
+    )
+    .expect("migration file");
     let mig = fs::read_to_string(mig).unwrap();
     assert!(
         mig.contains(r#"t.bigint("comments_count").default(0);"#),
@@ -585,7 +596,7 @@ fn generated_table_matches_the_model_macros_table() {
 
         let migration = guess_file_by_time(
             &tree_fs.root.join("src/migrations"),
-            &format!("m{{TIME}}_{table}.rs"),
+            &format!("m{{TIME}}_create_{table}.rs"),
             3,
         )
         .unwrap_or_else(|| panic!("no migration for `{table}`"));
@@ -594,8 +605,22 @@ fn generated_table_matches_the_model_macros_table() {
             migration.contains(&format!("create_table(\"{table}\"")),
             "{name}: {migration}"
         );
-        let model = fs::read_to_string(tree_fs.root.join(format!("src/models/{table}.rs")))
+        let file = strukt.to_lowercase();
+        let model = fs::read_to_string(tree_fs.root.join(format!("src/models/{file}.rs")))
             .unwrap_or_else(|_| panic!("no model file for `{table}`"));
+        assert!(
+            tree_fs
+                .root
+                .join(format!("tests/models/{file}.rs"))
+                .exists(),
+            "{name}"
+        );
+        assert!(
+            fs::read_to_string(tree_fs.root.join("src/models/mod.rs"))
+                .unwrap()
+                .contains(&format!("pub mod {file};")),
+            "{name}"
+        );
         assert!(
             model.contains(&format!("pub struct {strukt} {{")),
             "{name}: {model}"
@@ -614,8 +639,8 @@ fn polymorphic_references_generate_morph_columns() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/models/mod.rs", "pub mod posts;\npub mod articles;\n")
-        .add("src/models/posts.rs", model("Post").as_str())
+        .add("src/models/mod.rs", "pub mod post;\npub mod articles;\n")
+        .add("src/models/post.rs", model("Post").as_str())
         .add("src/models/articles.rs", model("Article").as_str())
         .add_empty("tests/models/mod.rs")
         .create()
@@ -638,9 +663,9 @@ fn polymorphic_references_generate_morph_columns() {
         &app,
     )
     .expect("Generation failed");
-    let comment = fs::read_to_string(tree_fs.root.join("src/models/comments.rs")).unwrap();
+    let comment = fs::read_to_string(tree_fs.root.join("src/models/comment.rs")).unwrap();
     assert!(
-        comment.contains("use super::articles::Article;\nuse super::posts::Post;\n"),
+        comment.contains("use super::articles::Article;\nuse super::post::Post;\n"),
         "{comment}"
     );
     // The generated `Commentable` enum is not `Deserialize`, so neither can the model derive it.
@@ -651,7 +676,7 @@ fn polymorphic_references_generate_morph_columns() {
     );
     let mig = guess_file_by_time(
         &tree_fs.root.join("src/migrations"),
-        "m{TIME}_comments.rs",
+        "m{TIME}_create_comments.rs",
         3,
     )
     .expect("migration file");
@@ -672,7 +697,7 @@ fn polymorphic_references_generate_morph_columns() {
         &app,
     )
     .expect("Generation failed");
-    let like = fs::read_to_string(tree_fs.root.join("src/models/likes.rs")).unwrap();
+    let like = fs::read_to_string(tree_fs.root.join("src/models/like.rs")).unwrap();
     assert!(
         like.contains("// TODO: name the models `likeable` can belong to"),
         "{like}"
@@ -693,7 +718,7 @@ fn polymorphic_references_generate_morph_columns() {
     )
     .expect_err("a missing target is an error")
     .to_string();
-    assert!(err.contains("no model `src/models/nothings.rs`"), "{err}");
+    assert!(err.contains("no model `src/models/nothing.rs`"), "{err}");
 }
 
 const APP_MODELS: &str = r"impl Hooks for App {
@@ -739,8 +764,8 @@ fn app_after_generating(app: &str) -> String {
 fn lists_the_model_in_the_app_once() {
     let app = app_after_generating(APP_MODELS);
     let line =
-        "        models.register::<crate::models::movies::Movie>();\n        // models-inject";
-    assert_eq!(app.matches("models::movies::Movie").count(), 1, "{app}");
+        "        models.register::<crate::models::movie::Movie>();\n        // models-inject";
+    assert_eq!(app.matches("models::movie::Movie").count(), 1, "{app}");
     assert!(app.contains(line), "{app}");
 }
 
@@ -748,4 +773,32 @@ fn lists_the_model_in_the_app_once() {
 fn an_app_without_the_models_hook_is_left_alone() {
     let app = "impl Hooks for App {}\n";
     assert_eq!(app_after_generating(app), app);
+}
+
+/// `type` cannot name a module, so that model's file keeps the plural.
+#[test]
+fn a_model_named_by_a_keyword_has_a_plural_file() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "type".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string".to_string())],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    assert!(tree_fs.root.join("src/models/types.rs").exists());
+    let module = fs::read_to_string(tree_fs.root.join("src/models/mod.rs")).unwrap();
+    assert!(module.contains("pub mod types;"), "{module}");
 }

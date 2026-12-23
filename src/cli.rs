@@ -346,18 +346,18 @@ enum ComponentArg {
     #[command(after_help = format!(
     "{}  
   - Generate empty model:
-      $ cargo loco g model posts
+      $ cargo loco g model post
 
   - Generate model with fields:
-      $ cargo loco g model posts title:string! content:text
+      $ cargo loco g model post title:string! content:text
 
   - Generate model with references:
-      $ cargo loco g model movies long_title:string director:references award:references:prize_id
+      $ cargo loco g model movie long_title:string director:references award:references:prize_id
       # 'director:references' references the 'directors' table with 'director_id' on 'movies'
       # 'award:references:prize_id' references the 'awards' table with 'prize_id' on 'movies'
 
   - Generate model without timestamps:
-      $ cargo loco g model posts title:string content:text --without-tz
+      $ cargo loco g model post title:string content:text --without-tz
 ",
     "Examples:".bold().underline()
 ))]
@@ -427,11 +427,11 @@ After running the migration, follow these steps to complete the process:
     #[cfg(loco_db)]
     /// Generates a CRUD scaffold, model and controller
     #[command(after_help = format!("{}
- $ cargo loco g model posts title:string! user:references
+ $ cargo loco g model post title:string! user:references
 
- $ cargo loco g scaffold posts title:string! user:references --without-tz
+ $ cargo loco g scaffold post title:string! user:references --without-tz
 
- $ cargo loco g scaffold posts title:string! --no-auth", "Examples:".bold().underline()))]
+ $ cargo loco g scaffold post title:string! --no-auth", "Examples:".bold().underline()))]
     Scaffold {
         /// Name of the thing to generate
         name: String,

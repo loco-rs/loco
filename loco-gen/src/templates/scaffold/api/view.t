@@ -16,15 +16,15 @@ pub enum {{ e.enum_type }} {
 {% for v in e.variants %}    {{ v.variant }},
 {% endfor %}}
 
-impl From<crate::models::{{ snake_plural }}::{{ e.enum_type }}> for {{ e.enum_type }} {
-    fn from(value: crate::models::{{ snake_plural }}::{{ e.enum_type }}) -> Self {
+impl From<crate::models::{{ model_module }}::{{ e.enum_type }}> for {{ e.enum_type }} {
+    fn from(value: crate::models::{{ model_module }}::{{ e.enum_type }}) -> Self {
         match value {
-{% for v in e.variants %}            crate::models::{{ snake_plural }}::{{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
+{% for v in e.variants %}            crate::models::{{ model_module }}::{{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
 {% endfor %}        }
     }
 }
 
-impl From<{{ e.enum_type }}> for crate::models::{{ snake_plural }}::{{ e.enum_type }} {
+impl From<{{ e.enum_type }}> for crate::models::{{ model_module }}::{{ e.enum_type }} {
     fn from(value: {{ e.enum_type }}) -> Self {
         match value {
 {% for v in e.variants %}            {{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
@@ -49,13 +49,13 @@ impl From<{{ e.enum_type }}> for crate::models::{{ snake_plural }}::{{ e.enum_ty
 impl {{ pascal_singular }}View {
     /// The wire shape of one `{{ pascal_singular }}`.
     #[must_use]
-    pub fn new(m: &crate::models::{{ snake_plural }}::{{ pascal_singular }}) -> Self {
+    pub fn new(m: &crate::models::{{ model_module }}::{{ pascal_singular }}) -> Self {
         Self::from(m.clone())
     }
 }
 
-impl From<crate::models::{{ snake_plural }}::{{ pascal_singular }}> for {{ pascal_singular }}View {
-    fn from(m: crate::models::{{ snake_plural }}::{{ pascal_singular }}) -> Self {
+impl From<crate::models::{{ model_module }}::{{ pascal_singular }}> for {{ pascal_singular }}View {
+    fn from(m: crate::models::{{ model_module }}::{{ pascal_singular }}) -> Self {
         Self {
             id: m.id.into_inner(),
 {% for f in fields %}            {{ f.field_name }}: {{ f.from_expr }},

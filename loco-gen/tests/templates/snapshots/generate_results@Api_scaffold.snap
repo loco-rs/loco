@@ -3,7 +3,7 @@ source: loco-gen/tests/templates/scaffold.rs
 expression: collect_messages(&gen_result)
 ---
 * Migration for `post` added! Apply it with `$ cargo loco db migrate`.
-* Model `Post` added in `src/models/posts.rs`.
+* Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
 * Controller `Post` was added successfully. Its routes require a JWT — re-run with `--no-auth` to generate public routes.
 * Request test for `posts` was added successfully.

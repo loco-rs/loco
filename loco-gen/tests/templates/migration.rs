@@ -13,7 +13,7 @@ use std::fs;
             ("title".to_string(), "string".to_string()),
             ("user".to_string(), "references".to_string()),
         ],
-    }, "movies.rs")]
+    }, "create_movies.rs")]
 #[case("create_table_without_tz", Component::Migration {
         name: "CreateMovies".to_string(),
         with_tz: false,
@@ -21,7 +21,7 @@ use std::fs;
             ("title".to_string(), "string".to_string()),
             ("user".to_string(), "references".to_string()),
         ],
-    }, "movies.rs")]
+    }, "create_movies.rs")]
 #[case("add_column", Component::Migration {
         name: "AddNameAndAgeToUsers".to_string(),
         with_tz: true,

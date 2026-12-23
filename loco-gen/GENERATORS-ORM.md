@@ -26,8 +26,8 @@ Column mapping: `references` ⇒ an explicit `Id<Target>` field plus
 ### Behaviour worth knowing
 
 - **References point at a model that exists.** `post` + `author:references`
-  looks for `src/models/authors.rs`; if it is missing the generator stops with
-  an error naming the fix instead of writing `use super::authors::Author`.
+  looks for `src/models/author.rs`; if it is missing the generator stops with
+  an error naming the fix instead of writing `use super::author::Author`.
   When the relation is not called like the target, name the table, Rails'
   `foreign_key: {to_table: ..}`: `author:references{to_table=users}` gives
   `#[belongs_to(author: User, foreign_key = author_id)]`, `author_id` in the

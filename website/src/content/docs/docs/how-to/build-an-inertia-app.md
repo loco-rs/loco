@@ -277,7 +277,7 @@ The response holds only `server_time` and `errors`. The handler still runs from 
 `generate scaffold` writes Inertia pages in an Inertia app:
 
 ```sh
-cargo loco generate scaffold posts title:string! content:text
+cargo loco generate scaffold post title:string! content:text
 cargo loco db migrate
 cargo test
 cd frontend && npm run build

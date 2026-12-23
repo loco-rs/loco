@@ -33,7 +33,7 @@ A job is a plain struct with a `Job` impl. Its argument is one typed value,
 use loco_rs::prelude::*;
 
 use crate::mailers::post::PostMailer;
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 pub struct NotifyCommentersJob;
 

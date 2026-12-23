@@ -96,7 +96,7 @@ cargo loco eval 'Post::count()' --json
 When you need real Rust, put it in a file. `ctx`, `db` and `args` are in scope, and so is `?`:
 
 ```rust
-use my_app::models::posts::Post;
+use my_app::models::post::Post;
 
 let count = Post::count().await?;
 println!("{count} posts, arguments {args:?}");

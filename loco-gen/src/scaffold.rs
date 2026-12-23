@@ -62,7 +62,8 @@ pub fn generate(
     ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
-    let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
+    let model_module = model::model_module(rrgen, name);
+    let mut api_vars = build_api_context(name, &model_module, &api_columns, with_tz, auth, appinfo);
 
     // The views derive `TS` either way, but `#[ts(export)]` makes `cargo test`
     // *write* the bindings — into `../frontend/src/bindings/`. In an app with
@@ -74,9 +75,8 @@ pub fn generate(
     // Behind the app's own sign-in the handlers take `CurrentUser`; an app
     // written before that has JWT extractors on each.
     let protected = crate::has_authentication(rrgen);
-    let user_module = if protected { "user" } else { "users" };
-    let plural = api_vars["snake_plural"].as_str().unwrap_or_default();
-    api_vars["model_after_users"] = json!(plural > user_module);
+    let user_module = model::model_module(rrgen, "user");
+    api_vars["model_after_users"] = json!(model_module > user_module);
     api_vars["user_module"] = json!(user_module);
     api_vars["extractor"] = json!(auth && !protected);
     api_vars["open"] = json!(!auth && protected);
@@ -299,7 +299,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 fn build_field(
     col: &Column,
     pascal_singular: &str,
-    snake_plural: &str,
+    model_module: &str,
     auth: bool,
 ) -> (Value, Option<Value>) {
     // A reference contributes a foreign-key column, not a column named after
@@ -324,7 +324,7 @@ fn build_field(
             &field_name,
             &label,
             pascal_singular,
-            snake_plural,
+            model_module,
         );
         return (field, Some(enum_entry));
     }
@@ -401,7 +401,7 @@ fn build_enum_field(
     field_name: &str,
     label: &str,
     pascal_singular: &str,
-    snake_plural: &str,
+    model_module: &str,
 ) -> (Value, Value) {
     let enum_base = col.name.to_singular().to_upper_camel_case();
     let enum_type = format!("{pascal_singular}{enum_base}");
@@ -425,7 +425,7 @@ fn build_enum_field(
         format!("{enum_type}::from(m.{field_name})")
     };
     // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
-    let model_enum = format!("{snake_plural}::{enum_type}");
+    let model_enum = format!("{model_module}::{enum_type}");
     let set_expr = if col.nullable {
         format!("params.{field_name}.map({model_enum}::from)")
     } else {
@@ -462,6 +462,7 @@ fn build_enum_field(
 /// definitions, and the `loco_rs::prelude` import line.
 fn build_api_context(
     name: &str,
+    model_module: &str,
     columns: &[Column],
     with_tz: bool,
     auth: bool,
@@ -491,7 +492,7 @@ fn build_api_context(
         if let Some(import) = prelude_import_for(col) {
             prelude_imports.insert(import);
         }
-        let (field, enum_entry) = build_field(col, &pascal_singular, &snake_plural, auth);
+        let (field, enum_entry) = build_field(col, &pascal_singular, model_module, auth);
         fields.push(field);
         if let Some(enum_entry) = enum_entry {
             enums.push(enum_entry);
@@ -603,6 +604,7 @@ fn build_api_context(
         "camel_singular": camel_singular,
         "snake_plural": snake_plural,
         "snake_singular": snake_singular,
+        "model_module": model_module,
         "pkg_name": appinfo.app_name,
         "with_tz": with_tz,
         "auth": auth,

@@ -156,7 +156,7 @@ The same `?` family, at runtime rather than compile time:
 
 You ran `cargo loco generate migration AddSlugToPosts slug:string` and
 `post.slug` does not exist. Nothing is generated from the database: the
-`#[model]` struct in `src/models/posts.rs` *is* the model, and only
+`#[model]` struct in `src/models/post.rs` *is* the model, and only
 `generate model` writes it. Add the field to the struct by hand, typed to match
 the column (`Option<String>` for a nullable column), and run
 `cargo loco db migrate`.

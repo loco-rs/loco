@@ -76,14 +76,14 @@ Stop the server with `Ctrl+C` before continuing — you'll restart it after gene
 This is where Loco earns its keep. A **scaffold** generates a database migration, a model, a typed view, and a full CRUD controller — in one command:
 
 ```sh
-cargo loco generate scaffold posts title:string content:text --no-auth
+cargo loco generate scaffold post title:string content:text --no-auth
 ```
 
 The scaffold is **adaptive** — no kind flag to pick. In a headless app (like this one) it produces a JSON API controller; if your app has a React frontend (`frontend/`), it also emits typed hooks and pages for the resource. The output ends with a few confirmation lines:
 
 ```sh
 * Migration for `posts` added! Apply it with `$ cargo loco db migrate`.
-* Model `Post` added in `src/models/posts.rs`.
+* Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
 * Controller `Post` was added successfully.
 * View `PostView` was added successfully.
@@ -103,7 +103,7 @@ It prints one line per migration, with the migration's version, name and how lon
 
 ```
 == 20260101000000 create_users_and_sessions: migrated (0.0009s)
-== 20261219074813 posts: migrated (0.0007s)
+== 20261219074813 create_posts: migrated (0.0007s)
 ```
 
 Add `--verbose` to also see every SQL statement.
@@ -114,11 +114,11 @@ You should now have:
 src/
   controllers/posts.rs                 <- CRUD handlers
   views/posts.rs                       <- what goes on the wire
-  models/posts.rs                      <- the `Post` model: its fields, and your logic
-  migrations/mYYYYMMDD_HHMMSS_posts.rs <- creates the `posts` table
+  models/post.rs                       <- the `Post` model: its fields, and your logic
+  migrations/mYYYYMMDD_HHMMSS_create_posts.rs <- creates the `posts` table
 ```
 
-`src/models/posts.rs` is the whole model — a plain `#[model]` struct with one field per column. There is no generated entity layer behind it to keep in sync.
+`src/models/post.rs` is the whole model — a plain `#[model]` struct with one field per column. There is no generated entity layer behind it to keep in sync.
 
 `title:string` and `content:text` are both nullable columns here (no `!`/`^` suffix) — that's intentional to keep this first pass simple. The field-type suffixes (required, unique) and the full type list are covered in [Generators & field types](/docs/reference/generators).
 

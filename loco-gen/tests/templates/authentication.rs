@@ -205,7 +205,7 @@ fn other_generators_follow_the_app_sign_in() {
     assert!(notes.contains("CurrentUser(user): CurrentUser<User>"));
     assert!(notes.contains("models::user::User"), "{notes}");
     assert!(!notes.contains("JWT"), "{notes}");
-    assert!(read(&tree, "src/models/notes.rs").contains("use super::user::User;"));
+    assert!(read(&tree, "src/models/note.rs").contains("use super::user::User;"));
 
     let mut settings = insta::Settings::clone_current();
     settings.set_prepend_module_to_snapshot(false);

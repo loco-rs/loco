@@ -23,13 +23,13 @@ Picking a database (<code>--db sqlite</code>) also gives this app sign-in by ema
 Generate a `posts` scaffold — model, migration, views, CRUD controller, and tests in one step (without authentication):
 
 ```sh
-$ cargo loco generate scaffold posts title:string! content:text --no-auth
+$ cargo loco generate scaffold post title:string! content:text --no-auth
 ```
 
 Now generate a `comments` **model only** (no controller yet — you'll hand-write that one) that belongs to a post, using the `references` field type:
 
 ```sh
-$ cargo loco generate model comments content:text post:references
+$ cargo loco generate model comment content:text post:references
 ```
 
 Each command writes a migration into `src/migrations/` and lists it in `src/migrations/mod.rs`; neither one touches the database. Apply both:
@@ -58,7 +58,7 @@ impl Change for Migration {
 }
 ```
 
-`post:references` became a required `post_id` column with a foreign key to `posts`. There is one `change`, not an `up`/`down` pair: the migrator works out how to reverse it. The model side is just as direct. `src/models/comments.rs` is a plain struct, and that struct *is* the model — there's no generated entity layer behind it:
+`post:references` became a required `post_id` column with a foreign key to `posts`. There is one `change`, not an `up`/`down` pair: the migrator works out how to reverse it. The model side is just as direct. `src/models/comment.rs` is a plain struct, and that struct *is* the model — there's no generated entity layer behind it:
 
 ```rust
 #[model(crate = loco_rs::orm, timestamps)]
@@ -70,7 +70,7 @@ pub struct Comment {
 }
 ```
 
-`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
+`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comment::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
 
 ## Controllers: a generated one, and one you wire by hand
 
@@ -88,7 +88,7 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::comments::Comment;
+use crate::models::comment::Comment;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Params {
@@ -129,7 +129,7 @@ Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (gene
 
 ```rust
 // add to the existing imports
-use crate::{controllers::comments::CommentResponse, models::comments::Comment};
+use crate::{controllers::comments::CommentResponse, models::comment::Comment};
 
 pub async fn comments_for_post(Path(id): Path<i64>) -> Result<Response> {
     // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
@@ -186,7 +186,7 @@ A model can be the job's argument. Edit `src/jobs/announce_post_job.rs`:
 ```rust
 use loco_rs::prelude::*;
 
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 pub struct AnnouncePostJob;
 
@@ -235,7 +235,7 @@ Edit `src/tasks/posts_report.rs`:
 ```rust
 use loco_rs::prelude::*;
 
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 pub struct PostsReport;
 impl Task for PostsReport {

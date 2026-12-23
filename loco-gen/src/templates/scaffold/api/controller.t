@@ -28,7 +28,7 @@ use crate::{
 {%- if has_owner and model_after_users %}
     models::{{ user_module }}::User,
 {%- endif %}
-    models::{{ snake_plural }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
+    models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
 {%- if has_owner and not model_after_users %}
     models::{{ user_module }}::User,
 {%- endif %}

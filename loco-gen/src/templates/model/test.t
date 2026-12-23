@@ -1,16 +1,16 @@
 {% set plural_snake = name | plural | snake_case -%}
 {% set model = name | singular | pascal_case -%}
-to: "tests/models/{{plural_snake}}.rs"
+to: "tests/models/{{module}}.rs"
 message: "A test for model `{{model}}` was added. Run with `cargo test`."
 skip_exists: true
 injections:
 - into: "tests/models/mod.rs"
   append: true
-  skip_if: "mod {{plural_snake}};"
-  content: "mod {{plural_snake}};"
+  skip_if: "mod {{module}};"
+  content: "mod {{module}};"
 ---
 use {{pkg_name}}::app::App;
-use {{pkg_name}}::models::{{plural_snake}}::{{model}};
+use {{pkg_name}}::models::{{module}}::{{model}};
 
 use loco_rs::testing::prelude::*;
 

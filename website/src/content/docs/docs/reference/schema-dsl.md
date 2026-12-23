@@ -16,8 +16,8 @@ A migration is one file in `src/migrations/`, named `m<YYYYMMDD>_<HHMMSS>_<name>
 ```rust no-syntax-check="the macro declares file modules"
 //! The app's migrations, in order. `cargo loco generate migration` appends here.
 loco_rs::orm::migrations!(crate = loco_rs::orm;
-    m20220101_000001_users,
-    m20261202_101500_posts,
+    m20220101_000001_create_users,
+    m20261202_101500_create_posts,
     // inject-above (do not remove this comment)
 );
 ```
@@ -180,7 +180,7 @@ The generators add `t.timestamps()` to every table they create. The `--without-t
 ```sh
 cargo loco g migration CreatePosts title:string --without-tz
 cargo loco g migration CreateJoinTableUsersAndGroups count:int --without-tz
-cargo loco g scaffold posts title:string! user:references --without-tz
+cargo loco g scaffold post title:string! user:references --without-tz
 ```
 
 ## Related: generator field-type mapping

@@ -79,7 +79,7 @@ Without a valid token the request is answered `401` before the handler runs. `cu
 Generate a `notes` scaffold and apply its migration:
 
 ```sh
-$ cargo loco generate scaffold notes title:string content:text
+$ cargo loco generate scaffold note title:string content:text
 $ cargo loco db migrate
 ```
 

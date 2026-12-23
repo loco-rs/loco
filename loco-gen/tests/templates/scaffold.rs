@@ -73,7 +73,7 @@ fn can_generate() {
 
     // MIGRATION
     let migration_path = tree_fs.root.join("src/migrations");
-    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_posts.rs", 3)
+    let migration_file = guess_file_by_time(&migration_path, "m{TIME}_create_posts.rs", 3)
         .expect("Failed to find the generated migration file");
 
     assert_snapshot!(
@@ -94,7 +94,7 @@ fn can_generate() {
     let tests_path = tree_fs.root.join("tests/models");
     assert_snapshot!(
         "generate[test_model]",
-        fs::read_to_string(tests_path.join("posts.rs")).expect("Failed to read posts.rs")
+        fs::read_to_string(tests_path.join("post.rs")).expect("Failed to read post.rs")
     );
     assert_snapshot!(
         "inject[test_mod]",
@@ -956,7 +956,7 @@ fn scaffold_imports_are_in_rustfmt_order() {
     let users = controller
         .find("models::users::User")
         .expect("users import");
-    let widgets = controller.find("models::widgets::").expect("model import");
+    let widgets = controller.find("models::widget::").expect("model import");
     assert!(users < widgets, "{controller}");
 
     let (controller, _, _tree) = scaffold_named("post", &[("user", "references")], None);
@@ -965,7 +965,7 @@ fn scaffold_imports_are_in_rustfmt_order() {
         "{controller}"
     );
     assert!(
-        controller.find("models::posts::Post").unwrap()
+        controller.find("models::post::Post").unwrap()
             < controller.find("models::users::User").unwrap(),
         "{controller}"
     );
@@ -1086,7 +1086,7 @@ fn an_inertia_app_without_a_sign_in_is_told_and_left_alone() {
     let err = result.unwrap_err().to_string();
     assert!(err.contains("generate authentication"), "{err}");
     assert!(err.contains("--no-auth"), "{err}");
-    assert!(!tree.root.join("src/models/posts.rs").exists());
+    assert!(!tree.root.join("src/models/post.rs").exists());
 
     let (tree, result) = scaffold_inertia(false, false);
     result.unwrap();

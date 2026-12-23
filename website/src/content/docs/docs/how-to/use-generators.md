@@ -15,13 +15,13 @@ Goal: scaffold application code (models, migrations, controllers, workers, maile
 
 ```sh
 # an empty model (model file + migration + test)
-cargo loco generate model posts
+cargo loco generate model post
 
 # a model with typed fields
-cargo loco generate model posts title:string! content:text
+cargo loco generate model post title:string! content:text
 
 # a full CRUD resource: model + migration + views + controller + routes + tests
-cargo loco generate scaffold posts title:string! user:references
+cargo loco generate scaffold post title:string! user:references
 
 # controller only, no model/migration (an `index` action is always generated,
 # so name only the extra actions you want)
@@ -71,7 +71,7 @@ This is a summary for orientation only — the exhaustive, verified dictionary o
 - `array` types take the element type as a second colon segment: `tags:array:string`, `scores:array!:int`.
 
 ```sh
-cargo loco generate model movies long_title:string director:references award:references:prize_id
+cargo loco generate model movie long_title:string director:references award:references:prize_id
 ```
 
 ## 5. Apply generated migrations
@@ -88,7 +88,7 @@ Nothing is regenerated afterwards: the `#[model]` struct is the model. When a st
 
 ```sh
 cargo build          # generators need a debug build to even be available
-cargo loco generate model posts title:string!
+cargo loco generate model post title:string!
 cargo loco db migrate
 cargo test
 ```

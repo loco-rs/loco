@@ -2,7 +2,7 @@
 
 ```sh
 cargo loco generate controller posts index show        # JSON controller + request test
-cargo loco generate scaffold posts title:string!       # model + migration + view + CRUD controller
+cargo loco generate scaffold post title:string!       # model + migration + view + CRUD controller
                                                        # (+ React pages when the app has frontend/;
                                                        # Inertia pages in an Inertia app)
 ```
@@ -148,7 +148,7 @@ Guide: <https://loco.rs/docs/how-to/build-an-inertia-app>.
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
+use crate::{models::post::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
 pub async fn index() -> Result<Response> {
@@ -291,7 +291,7 @@ where `scaffold` puts them (the generated `controllers/sessions.rs` keeps its
 ```rust
 // src/views/post.rs
 use serde::{Deserialize, Serialize};
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct PostResponse {
@@ -699,7 +699,7 @@ async fn create(
 - `ValidWith<Json<T>>` on a type without `ValidateWith` does not compile; the
   message says to use `Valid`.
 
-`cargo loco generate scaffold posts title:string! slug:string^ category:references`
+`cargo loco generate scaffold post title:string! slug:string^ category:references`
 writes all of this: `string!`/`text!` become the blank rule, `^` becomes
 `unique` (and `unique_except` on update), `references` becomes `exists`.
 

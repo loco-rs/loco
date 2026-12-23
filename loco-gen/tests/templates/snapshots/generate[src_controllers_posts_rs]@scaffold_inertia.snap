@@ -7,7 +7,7 @@ expression: read(file)
 use loco_rs::prelude::*;
 
 use crate::{
-    models::posts::{self, Post},
+    models::post::{self, Post},
     models::user::User,
     views::{
         common::Page,
@@ -68,7 +68,7 @@ pub async fn create(
     let created = Post::create(
         Post::new()
             .set(Post::title, params.title)
-            .set(Post::status, posts::PostStatus::from(params.status))
+            .set(Post::status, post::PostStatus::from(params.status))
             .set(Post::views, params.views)
             .set(Post::live, params.live)
             .set(Post::published_at, params.published_at)
@@ -111,7 +111,7 @@ pub async fn update(
     let updated = item
         .change()
         .set(Post::title, params.title)
-        .set(Post::status, posts::PostStatus::from(params.status))
+        .set(Post::status, post::PostStatus::from(params.status))
         .set(Post::views, params.views)
         .set(Post::live, params.live)
         .set(Post::published_at, params.published_at)

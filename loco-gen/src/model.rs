@@ -52,7 +52,7 @@ fn reference_vars(col: &column::Column, target: &str, fk_field: Option<&str>) ->
         "fk": fk,
         "custom_fk": fk_field.is_some() || renamed,
         "table": to_snake_case(&target.to_plural()),
-        "module": to_snake_case(&target.to_plural()),
+        "module": default_module(target),
         "model": target.to_singular().to_upper_camel_case(),
         "nullable": col.nullable,
     })
@@ -89,7 +89,7 @@ pub fn morph_vars(fields: &[(String, String)]) -> Result<Vec<Value>> {
         };
         let targets: Vec<Value> = targets
             .iter()
-            .map(|t| json!({"model": t, "module": to_snake_case(&t.to_plural())}))
+            .map(|t| json!({"model": t, "module": default_module(t)}))
             .collect();
         morphs.push(json!({
             "name": col.name,
@@ -149,15 +149,42 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
     Ok(())
 }
 
-/// Points `target` at `src/models/user.rs` when that is the file the app has,
-/// as `generate authentication` writes it, and not `src/models/users.rs`.
-fn use_singular_module(rrgen: &RRgen, target: &mut Value) {
-    let plural = target["module"].as_str().unwrap_or_default().to_string();
-    let singular = to_snake_case(target["model"].as_str().unwrap_or_default());
-    let exists = |module: &str| rrgen.exists(&format!("src/models/{module}.rs"));
-    if !exists(&plural) && exists(&singular) {
-        target["module"] = json!(singular);
+/// The words that cannot name a module. A model called by one of them keeps
+/// its file under the plural.
+const RESERVED: [&str; 40] = [
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
+    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
+    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
+    "return", "static", "struct", "trait", "try", "type", "use",
+];
+
+/// The module a model is written to: `post` for `Post`, as in Rails.
+fn default_module(name: &str) -> String {
+    let singular = to_snake_case(&name.to_singular());
+    if RESERVED.contains(&singular.as_str()) {
+        to_snake_case(&name.to_plural())
+    } else {
+        singular
     }
+}
+
+/// The module the model `name` lives in: the file the app already has, or
+/// [`default_module`]. An app may have named its file after the table
+/// (`src/models/posts.rs`); that file is found and kept.
+pub fn model_module(rrgen: &RRgen, name: &str) -> String {
+    let module = default_module(name);
+    let plural = to_snake_case(&name.to_plural());
+    let exists = |module: &str| rrgen.exists(&format!("src/models/{module}.rs"));
+    if !exists(&module) && exists(&plural) {
+        return plural;
+    }
+    module
+}
+
+/// Points `target` at the file the app keeps that model in.
+fn find_module(rrgen: &RRgen, target: &mut Value) {
+    let module = model_module(rrgen, target["model"].as_str().unwrap_or_default());
+    target["module"] = json!(module);
 }
 
 /// The references whose target model file exists in the app: those models
@@ -176,7 +203,7 @@ fn has_many_targets(rrgen: &RRgen, self_module: &str, references: &[Value]) -> V
 
 /// A `references` column must point at a model that exists: generating
 /// `author:references` used to invent an `authors` table and
-/// `use super::authors::Author`, which does not compile.
+/// `use super::author::Author`, which does not compile.
 fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Value]) -> Result<()> {
     for r in references {
         let module = r["module"].as_str().unwrap_or_default();
@@ -185,7 +212,7 @@ fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Val
         }
         let relation = r["relation"].as_str().unwrap_or_default();
         return Err(crate::Error::Message(format!(
-            "`{relation}:references` points at the `{module}` table, but there is no model \
+            "`{relation}:references` points at the model `{module}`, but there is no model \
              `src/models/{module}.rs`. Generate it first (`generate model {module} ...`), or \
              name the model the key points at: `{relation}:references{{to_table=<table>}}`"
         )));
@@ -212,7 +239,7 @@ pub fn generate(
 
     let (mut columns, mut references) = get_columns_and_references(fields)?;
     for reference in &mut references {
-        use_singular_module(rrgen, reference);
+        find_module(rrgen, reference);
     }
     // Enums are namespaced by their model (`PostStatus`), so two models can
     // both have a `status` column.
@@ -229,7 +256,7 @@ pub fn generate(
         col["enum_name"] = json!(full);
         col["rust_type"] = json!(rust);
     }
-    let module = to_snake_case(&name.to_plural());
+    let module = model_module(rrgen, name);
     require_reference_targets(rrgen, &module, &references)?;
     let mut morphs = morph_vars(fields)?;
     for target in morphs
@@ -237,7 +264,7 @@ pub fn generate(
         .filter_map(|m| m["targets"].as_array_mut())
         .flatten()
     {
-        use_singular_module(rrgen, target);
+        find_module(rrgen, target);
     }
     require_morph_targets(rrgen, &module, &morphs)?;
     let targets = has_many_targets(rrgen, &module, &references);
@@ -249,6 +276,7 @@ pub fn generate(
 
     let vars = json!({
         "name": name,
+        "module": module,
         "lists_models": lists_models(&appinfo.working_dir),
         "ts": ts,
         "with_tz": with_tz,

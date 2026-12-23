@@ -59,8 +59,8 @@ pub struct PostView {
 Keep views separate from your models and convert at the edge:
 
 ```rust
-impl From<crate::models::posts::Post> for PostView {
-    fn from(m: crate::models::posts::Post) -> Self {
+impl From<crate::models::post::Post> for PostView {
+    fn from(m: crate::models::post::Post) -> Self {
         Self { id: m.id.into_inner(), title: m.title, status: PostStatus::from(m.status), .. }
     }
 }

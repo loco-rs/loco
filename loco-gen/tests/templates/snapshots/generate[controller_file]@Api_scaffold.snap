@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 
 use crate::{
-    models::posts::{self, Post},
+    models::post::{self, Post},
     models::users::User,
     views::{
         common::Page,
@@ -61,7 +61,7 @@ pub async fn create(
         Post::new()
             .set(Post::title, params.title)
             .set(Post::content, params.content)
-            .set(Post::status, posts::PostStatus::from(params.status))
+            .set(Post::status, post::PostStatus::from(params.status))
             .set(Post::price, params.price)
             .set(Post::published_at, params.published_at)
             .set(Post::user_id, auth.user.id),
@@ -88,7 +88,7 @@ pub async fn update(
         .change()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
-        .set(Post::status, posts::PostStatus::from(params.status))
+        .set(Post::status, post::PostStatus::from(params.status))
         .set(Post::price, params.price)
         .set(Post::published_at, params.published_at)
         .update()

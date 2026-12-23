@@ -1,9 +1,9 @@
 ---
 source: loco-gen/tests/templates/model.rs
-expression: "fs::read_to_string(tests_path.join(\"movies.rs\")).expect(\"Failed to read movies.rs\")"
+expression: "fs::read_to_string(tests_path.join(\"movie.rs\")).expect(\"Failed to read movie.rs\")"
 ---
 use tester::app::App;
-use tester::models::movies::Movie;
+use tester::models::movie::Movie;
 
 use loco_rs::testing::prelude::*;
 
