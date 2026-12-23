@@ -1976,6 +1976,20 @@ assert!(answers.write_from_user("color", "red").is_err());    // Error::UnknownA
 `form.inherit()` starts from the declarations of `form`, as a subclass does. A type of your own implements `ValueType`;
 `alias_attribute`, `decorate_attributes` and `type_for_attribute` are Rails' methods of those names.
 
+| Name | What it is |
+|---|---|
+| `assign` | `assign_attributes`: several names and values; it stops at the first unknown name. |
+| `UserDefault` | A default: a value, or a function called for each new set (`default: -> { .. }`). |
+| `attribute_untyped`, `attribute_shared` | A declaration without a type, and one with a type that is already shared. |
+| `AttributeTypes`, `attribute_types`, `cast_types`, `value_type` | Types by name (a `Value` for a name that has none); the types of the declarations; the types of a set; the type of one attribute. |
+| `Builder`, `build_from_database` | Makes a set of what a query returned. A name with a type but no value takes its default, or is `uninitialized`. |
+| `Attribute`: `original_value`, `value_before_type_cast`, `value_for_database`, `value_mut`, `value_or` | The value before any assignment, before the cast, as stored, to change in place, or a fallback when it was not loaded. |
+| `initialized`, `has_been_read`, `changed_in_place` | Whether it was loaded or assigned, was cast, and differs from what the database holds. |
+| `with_value_from_user`, `with_value_from_database`, `with_cast_value`, `with_type`, `with_shared`, `with_user_default`, `forgetting_assignment` | The attribute with another value, type or default, or no longer changed. |
+| `AttributeSet`: `attribute_mut`, `fetch_value_or`, `to_hash`, `accessed`, `values_before_type_cast`, `values_for_database` | One attribute to change in place, a value or a fallback, and all names with their values. |
+| `write_from_database`, `write_cast_value` | Writes a value the database returned, or one its type does not cast. |
+| `ValueType`: `assert_valid_value`, `serialize_cast_value`, `changed_in_place`, `downcast_ref`, `equals` | Refuse a value before it is assigned, skip work for a cast value, compare with the stored value; the type as a concrete type, and the same type with the same options. |
+
 ## 566. A coded column writes NULL for its default
 
 Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.

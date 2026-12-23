@@ -1,0 +1,11 @@
+error[E0599]: no method named `assign_attributes` found for struct `loco_orm::Build<M>` in the current scope
+  --> tests/ui/am__attribute_assignment__test_assigning_no_attributes_should_not_raise_even_if_the_hash_is_un_permitted.rs:18:26
+   |
+18 |     let _ = Model::new().assign_attributes(params());
+   |                          ^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `attribute` with a similar name
+   |
+18 -     let _ = Model::new().assign_attributes(params());
+18 +     let _ = Model::new().attribute(params());
+   |

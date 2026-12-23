@@ -135,7 +135,7 @@ impl Callbacks for Note {
 The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 
 **Callbacks on a type that is not a model.** `ModelCallbacks` is Rails' `ActiveModel::Callbacks`: name a step with
-`define`, register callbacks around it, and run the step between them.
+`define`, register callbacks around it, and run the step between them. An `around` callback gets the `Rest` of the chain and calls it.
 
 ```rust
 use loco_orm::model_callbacks::{Kind, ModelCallbacks, Stop};
