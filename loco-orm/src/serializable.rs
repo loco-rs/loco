@@ -89,6 +89,7 @@ use crate::model::{Column, Model};
 /// The options of one level: which columns stay, and what each included relation keeps.
 #[derive(Debug, Clone)]
 pub struct Spec<M: Model> {
+    no_columns: bool,
     only: Vec<&'static str>,
     except: Vec<&'static str>,
     include: Vec<(&'static str, Spec2)>,
@@ -110,6 +111,7 @@ impl std::fmt::Debug for MethodFn {
 /// A [`Spec`] without its model, the form a nested level is stored in.
 #[derive(Debug, Clone, Default)]
 struct Spec2 {
+    no_columns: bool,
     only: Vec<&'static str>,
     except: Vec<&'static str>,
     include: Vec<(&'static str, Self)>,
@@ -131,6 +133,7 @@ impl<M: Model> Spec<M> {
     #[must_use]
     pub const fn new() -> Self {
         Self {
+            no_columns: false,
             only: Vec::new(),
             except: Vec::new(),
             include: Vec::new(),
@@ -170,6 +173,14 @@ impl<M: Model> Spec<M> {
         self
     }
 
+    /// Keep no column at all (`only: []`): the computed keys and the included relations are what is
+    /// left. A column named by `only` is still kept.
+    #[must_use]
+    pub const fn no_columns(mut self) -> Self {
+        self.no_columns = true;
+        self
+    }
+
     /// Leave this column out (`except: [..]`).
     #[must_use]
     pub fn except<C: Column<Model = M>>(mut self, _column: C) -> Self {
@@ -186,6 +197,7 @@ impl<M: Model> Spec<M> {
 
     fn erase(self) -> Spec2 {
         Spec2 {
+            no_columns: self.no_columns,
             only: self.only,
             except: self.except,
             include: self.include,
@@ -255,6 +267,13 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         self
     }
 
+    /// Keep no column at all (`only: []`), see [`Spec::no_columns`].
+    #[must_use]
+    pub fn no_columns(mut self) -> Self {
+        self.spec = self.spec.no_columns();
+        self
+    }
+
     /// Leave this column out (`except`).
     #[must_use]
     pub fn except<C: Column<Model = M>>(mut self, column: C) -> Self {
@@ -302,6 +321,49 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         self
     }
 
+    /// The attributes, computed keys and included relations left by the options, under their names
+    /// and in Rails' order, without the root (Rails `serializable_hash`).
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the value cannot be serialized to JSON.
+    pub fn serializable_hash(&self) -> Result<serde_json::Map<String, serde_json::Value>> {
+        let Node::Object(entries) = self.node()? else {
+            return Err(bad_json::<M>());
+        };
+        entries
+            .into_iter()
+            .map(|(key, node)| {
+                let key = serde_json::from_str(&key).map_err(decode_error::<M>)?;
+                Ok((key, node.value().map_err(decode_error::<M>)?))
+            })
+            .collect()
+    }
+
+    /// What [`to_json`](Self::to_json) writes, as a value, under the root when there is one (Rails
+    /// `as_json`).
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] when the value cannot be serialized to JSON.
+    pub fn as_json(&self) -> Result<serde_json::Value> {
+        serde_json::from_str(&self.to_json()?).map_err(decode_error::<M>)
+    }
+
+    /// The object without its root, filtered by the options.
+    fn node(&self) -> Result<Node> {
+        let text = serde_json::to_string(self.value).map_err(decode_error::<M>)?;
+        let mut node = parse(&text).ok_or_else(|| bad_json::<M>())?;
+        filter(&mut node, &self.spec.clone().erase());
+        self.insert_methods(&mut node);
+        Ok(node)
+    }
+
+    /// The root key, when there is one.
+    fn root_name(&self) -> Option<std::borrow::Cow<'a, str>> {
+        self.root
+            .map(Into::into)
+            .or_else(|| self.include_root.then(|| element_name(M::NAME).into()))
+    }
+
     /// The JSON text: the columns left by the options, then the `method` values, then one key
     /// per loaded relation.
     ///
@@ -309,16 +371,12 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
     /// [`Error::Configuration`] when the value cannot be serialized to JSON (a serde error,
     /// such as a map with non-string keys).
     pub fn to_json(&self) -> Result<String> {
-        let text = serde_json::to_string(self.value).map_err(decode_error::<M>)?;
-        let mut node = parse(&text).ok_or_else(|| bad_json::<M>())?;
-        filter(&mut node, &self.spec.clone().erase());
-        self.insert_methods(&mut node);
+        let node = self.node()?;
         let mut out = String::new();
-        let element = self.include_root.then(|| element_name(M::NAME));
-        if let Some(name) = self.root.or(element.as_deref()) {
-            out.push_str("{\"");
-            out.push_str(name);
-            out.push_str("\":");
+        if let Some(name) = self.root_name() {
+            out.push('{');
+            out.push_str(&serde_json::to_string(&name).map_err(decode_error::<M>)?);
+            out.push(':');
             node.write(&mut out);
             out.push('}');
         } else {
@@ -326,6 +384,55 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         }
         Ok(out)
     }
+}
+
+/// The options apply wherever the wrapper is written, so a hand-written `Serialize` can hand a
+/// filtered view of itself on (Rails overriding `as_json` and calling `super` with options).
+impl<T: Serialize, M: Model> Serialize for Serializable<'_, T, M> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::{Error as _, SerializeMap};
+        let node = self.node().map_err(S::Error::custom)?;
+        if let Some(name) = self.root_name() {
+            let mut map = serializer.serialize_map(Some(1))?;
+            map.serialize_entry(&name, &node)?;
+            return map.end();
+        }
+        node.serialize(serializer)
+    }
+}
+
+/// The record a JSON object describes (Rails `Contact.new.from_json(json, include_root)`). With
+/// `include_root` the object is the first value of the outer one, whatever its key. An `Option`
+/// field the text does not name is `None`.
+///
+/// # Errors
+/// [`Error::Decode`] when the text is not JSON, not an object, or does not fit the model.
+pub fn from_json<M: Model + serde::de::DeserializeOwned>(
+    text: &str,
+    include_root: bool,
+) -> Result<M> {
+    let refuse = |why: String| Error::Decode {
+        model: M::NAME,
+        column: String::new(),
+        message: format!("could not be read from JSON: {why}"),
+    };
+    let decode = |e: serde_json::Error| refuse(e.to_string());
+    if !include_root {
+        return serde_json::from_str(text).map_err(decode);
+    }
+    // The record's own text is kept as written, so a number loses no digits.
+    let record = match parse(text) {
+        Some(Node::Object(mut entries)) if !entries.is_empty() => entries.swap_remove(0).1,
+        _ => {
+            return Err(refuse("expected an object with a root key".into()));
+        }
+    };
+    let mut inner = String::new();
+    record.write(&mut inner);
+    serde_json::from_str(&inner).map_err(decode)
 }
 
 /// A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`);
@@ -417,7 +524,37 @@ enum Node {
     Scalar(String),
 }
 
+impl Serialize for Node {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::Error as _;
+        match self {
+            Self::Object(entries) => {
+                let mut fields = Vec::with_capacity(entries.len());
+                for (key, value) in entries {
+                    let key: String = serde_json::from_str(key).map_err(S::Error::custom)?;
+                    fields.push((key, value));
+                }
+                serializer.collect_map(fields)
+            }
+            Self::Array(items) => serializer.collect_seq(items),
+            Self::Scalar(_) => self
+                .value()
+                .map_err(S::Error::custom)?
+                .serialize(serializer),
+        }
+    }
+}
+
 impl Node {
+    fn value(&self) -> serde_json::Result<serde_json::Value> {
+        let mut text = String::new();
+        self.write(&mut text);
+        serde_json::from_str(&text)
+    }
+
     fn write(&self, out: &mut String) {
         match self {
             Self::Scalar(s) => out.push_str(s),
@@ -470,7 +607,7 @@ fn filter(node: &mut Node, spec: &Spec2) {
             let columns_kept = |key: &str| {
                 let name = key.trim_matches('"');
                 if spec.only.is_empty() {
-                    !spec.except.contains(&name) && spec.hidden != Some(name)
+                    !spec.no_columns && !spec.except.contains(&name) && spec.hidden != Some(name)
                 } else {
                     spec.only.contains(&name)
                 }

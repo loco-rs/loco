@@ -449,6 +449,20 @@ impl ValidationErrors {
     }
 }
 
+/// `{"name": ["can't be blank", ..], ..}`: each attribute's messages, in the order the attributes
+/// first failed (Rails `errors.as_json`).
+impl serde::Serialize for ValidationErrors {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.attribute_names().into_iter().map(|name| {
+            let messages: Vec<&str> = self
+                .iter()
+                .filter_map(|(attribute, message)| (attribute == name).then_some(message))
+                .collect();
+            (name, messages)
+        }))
+    }
+}
+
 impl fmt::Display for ValidationErrors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
