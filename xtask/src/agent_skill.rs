@@ -42,6 +42,12 @@ use std::{
 
 use serde_json::Value;
 
+pub mod imports;
+mod names;
+pub mod snippets;
+
+use names::{Name, Names, Needs};
+
 /// The canonical skill directory, relative to the project root.
 const SKILL_DIR: &str = "skills/loco";
 
@@ -55,15 +61,15 @@ const SKILL_DIR: &str = "skills/loco";
 /// documentation could have prevented. Axum is deliberately absent: models
 /// already know it well, and every file added here is context spent.
 ///
-/// loco-orm is indexed with its default features: `--all-features` would add
-/// the `guide` feature's bookstore models, which are documentation fixtures,
-/// not API.
+/// loco-orm is not indexed with `--all-features`: that would add the `guide`
+/// feature's bookstore models, which are documentation fixtures, not API.
 const CRATES: &[Crate] = &[
     Crate {
         package: "loco-rs",
         stem: "loco_rs",
         out: "skills/loco/api-index.md",
-        all_features: true,
+        features: Features::All,
+        always: &[],
         root: "loco_rs",
         style: Style::FULL,
     },
@@ -71,7 +77,9 @@ const CRATES: &[Crate] = &[
         package: "loco-orm",
         stem: "loco_orm",
         out: "skills/loco/orm-index.md",
-        all_features: false,
+        features: Features::DefaultAnd("console"),
+        // Either database feature of loco-rs turns these on.
+        always: &["yaml", "msgpack", "encryption", "fixtures"],
         root: "loco_rs::orm",
         style: Style::COMPACT,
     },
@@ -84,10 +92,20 @@ struct Crate {
     stem: &'static str,
     /// Where the index is written, relative to the project root.
     out: &'static str,
-    all_features: bool,
+    features: Features,
+    /// The crate's features an app cannot turn off, so the index does not
+    /// mention them.
+    always: &'static [&'static str],
     /// The path apps name the crate by.
     root: &'static str,
     style: Style,
+}
+
+/// The features a crate is documented with.
+#[derive(Clone, Copy)]
+enum Features {
+    All,
+    DefaultAnd(&'static str),
 }
 
 /// How much of each entry an index spells out.
@@ -144,12 +162,13 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
         package,
         stem,
         out,
-        all_features,
+        features,
+        always,
         root,
         style,
     } in CRATES
     {
-        let json = rustdoc_json(project_dir, package, stem, *all_features)?;
+        let json = rustdoc_json(project_dir, package, stem, *features)?;
         // Nested generic types in rustdoc's output pass serde_json's 128 levels.
         let mut parser = serde_json::Deserializer::from_str(&json);
         parser.disable_recursion_limit();
@@ -157,7 +176,7 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
             .into_iter()
             .next()
             .ok_or_else(|| eyre::eyre!("rustdoc wrote no JSON for {package}"))??;
-        let rendered = render(&doc, package, root, *style)?;
+        let rendered = render(&doc, package, root, always, *style)?;
 
         let target = project_dir.join(out);
         if check {
@@ -187,28 +206,31 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
     Ok(())
 }
 
-/// Regenerate `cli.md`, the command reference, from the command line parser.
+/// Regenerate the command references from the command line parser: `cli.md`,
+/// and the copy `loco new` gives an app without a database.
 ///
-/// The parser is private to loco-rs, so its own test writes (or checks) the
-/// file.
+/// The parser is private to loco-rs, so its own tests write (or check) the
+/// files, each built with the features its reader has.
 fn cli_reference(project_dir: &Path, check: bool) -> eyre::Result<()> {
-    let mut test = duct::cmd!(
-        "cargo",
-        "test",
-        "-q",
-        "-p",
-        "loco-rs",
-        "--all-features",
-        "--lib",
-        "the_skill_describes_this_command_line"
-    )
-    .dir(project_dir)
-    .stdout_null();
-    if !check {
-        test = test.env("LOCO_UPDATE_SKILLS", "1");
+    let references: [(&str, &[&str]); 2] = [
+        ("the_skill_describes_this_command_line", &["--all-features"]),
+        (
+            "the_skill_of_an_app_without_a_database_describes_this_command_line",
+            &["--no-default-features", "--features", "cli,testing"],
+        ),
+    ];
+    for (name, features) in references {
+        let mut args = vec!["test", "-q", "-p", "loco-rs", "--lib"];
+        args.extend(features);
+        args.push(name);
+        let mut test = duct::cmd("cargo", args).dir(project_dir).stdout_null();
+        if !check {
+            test = test.env("LOCO_UPDATE_SKILLS", "1");
+        }
+        test.run().map_err(|e| {
+            eyre::eyre!("a command reference is stale or could not be written ({name}): {e}")
+        })?;
     }
-    test.run()
-        .map_err(|e| eyre::eyre!("skills/loco/cli.md is stale or could not be written: {e}"))?;
     Ok(())
 }
 
@@ -332,7 +354,7 @@ fn rustdoc_json(
     project_dir: &Path,
     package: &str,
     stem: &str,
-    all_features: bool,
+    features: Features,
 ) -> eyre::Result<String> {
     let toolchain =
         std::env::var("LOCO_RUSTDOC_TOOLCHAIN").unwrap_or_else(|_| "nightly".to_string());
@@ -349,8 +371,9 @@ fn rustdoc_json(
         "-p".into(),
         package.to_string(),
     ];
-    if all_features {
-        args.push("--all-features".into());
+    match features {
+        Features::All => args.push("--all-features".into()),
+        Features::DefaultAnd(feature) => args.push(format!("--features={feature}")),
     }
     args.extend(
         ["--", "-Zunstable-options", "--output-format", "json"]
@@ -405,6 +428,10 @@ struct Item {
     /// For a method, the trait or `impl` block it comes from, e.g.
     /// `impl where M: Writable`.
     group: Option<String>,
+    /// The rustdoc ids of the types a function's return type names.
+    returns: Vec<String>,
+    /// The cargo features the item needs, its module's and type's included.
+    needs: Needs,
 }
 
 impl Item {
@@ -427,86 +454,33 @@ impl Item {
     }
 }
 
-/// Split a full path into its module and final segment.
-fn split_path(path: &str) -> (String, String) {
-    path.rsplit_once("::").map_or_else(
-        || (String::new(), path.to_string()),
-        |(m, n)| (m.to_string(), n.to_string()),
-    )
-}
-
-/// Split a path into `(module, owner, name)`.
-///
-/// Some items nest under a type rather than directly under a module — enum
-/// variants (`model::ModelError::Any`) most visibly. Rust's naming conventions
-/// make these unambiguous: modules are `snake_case` (the `non_snake_case` lint
-/// enforces it) and types are `PascalCase`, so a leading uppercase on the last
-/// module segment means the item belongs in that type's section, not in a
-/// module of its own.
-fn classify(path: &str) -> (String, Option<String>, String) {
-    let (module, name) = split_path(path);
-    let (parent, last) = split_path(&module);
-    if last.chars().next().is_some_and(char::is_uppercase) {
-        (parent, Some(last), name)
-    } else {
-        (module, None, name)
-    }
-}
-
-/// Every module rustdoc reports as a real, public module of this crate.
-///
-/// rustdoc's `paths` map gives each item's *defining* path, which is not always
-/// a path a user can name. `model::query::paginate` is a private module whose
-/// contents are re-exported from `model::query`, and it appears in no module
-/// entry at all — only as a prefix on its items' paths. Publishing that prefix
-/// tells a reader to write `model::query::paginate::PaginationQuery`, which
-/// fails with "module `paginate` is private": the index producing exactly the
-/// invented API it exists to prevent. An eval run caught this.
-///
-/// So the set of nameable modules is a whitelist, not a blacklist — a segment
-/// that never appears as a module is not one.
-fn public_modules(paths: &serde_json::Map<String, Value>) -> std::collections::HashSet<String> {
-    paths
-        .values()
-        .filter(|entry| {
-            entry.get("crate_id").and_then(Value::as_u64) == Some(0)
-                && entry.get("kind").and_then(Value::as_str) == Some("module")
-        })
-        .map(join_path)
-        .collect()
-}
-
-/// The deepest ancestor of `module` that is actually a public module.
-///
-/// Items defined inside a private module are re-exported from somewhere; the
-/// nearest public ancestor is where a reader can name them.
-fn public_module(module: &str, public: &std::collections::HashSet<String>) -> String {
-    let mut segments: Vec<&str> = module.split("::").filter(|s| !s.is_empty()).collect();
-    while !segments.is_empty() {
-        let candidate = segments.join("::");
-        if public.contains(&candidate) {
-            return candidate;
-        }
-        segments.pop();
-    }
-    String::new()
-}
-
 /// Render the whole index, grouped by module.
-fn render(doc: &Value, package: &str, root: &str, style: Style) -> eyre::Result<String> {
-    let paths = doc
-        .get("paths")
-        .and_then(Value::as_object)
-        .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `paths` map"))?;
+fn render(
+    doc: &Value,
+    package: &str,
+    root: &str,
+    always: &[&str],
+    style: Style,
+) -> eyre::Result<String> {
     let index = doc
         .get("index")
         .and_then(Value::as_object)
         .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `index` map"))?;
 
-    let public = public_modules(paths);
-    let mut items = top_level_items(paths, index, &public);
-    items.extend(trait_methods(paths, index, &public));
-    items.extend(inherent_methods(paths, index, &public));
+    let names = Names::resolve(doc, always)?;
+    let mut items = top_level_items(index, &names, always);
+    items.extend(trait_methods(index, &names, always));
+    let (methods, unnamed) = inherent_methods(index, &names, always);
+    items.extend(methods);
+    // Only the ones something in the index hands out.
+    let returned: std::collections::HashSet<&String> =
+        items.iter().flat_map(|i| &i.returns).collect();
+    let mut unnamed: Vec<Item> = unnamed
+        .into_iter()
+        .filter(|(id, _)| returned.contains(id))
+        .map(|(_, item)| item)
+        .collect();
+    unnamed.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
 
     items.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
     items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.full_signature() == b.full_signature());
@@ -541,7 +515,8 @@ fn render(doc: &Value, package: &str, root: &str, style: Style) -> eyre::Result<
 
     Ok(emit(
         &items,
-        &preludes(paths, index),
+        &unnamed,
+        &preludes(index, &names),
         package,
         root,
         style,
@@ -549,92 +524,135 @@ fn render(doc: &Value, package: &str, root: &str, style: Style) -> eyre::Result<
     ))
 }
 
-/// Structs, enums, traits, free functions and type aliases — everything that
-/// has a path of its own.
+/// Structs, enums and their variants, traits, free functions and type aliases:
+/// everything that has a path of its own.
 fn top_level_items(
-    paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
+    names: &Names,
+    always: &[&str],
 ) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
-    for (id, entry) in paths {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0) {
-            continue;
-        }
-        let Some(kind) = entry.get("kind").and_then(Value::as_str) else {
+    for (id, detail) in index {
+        let Some(name) = names.get(id).filter(|n| !skipped(&n.path())) else {
             continue;
         };
-        let path = join_path(entry);
-        if path.is_empty() || skipped(&path) {
-            continue;
+        items.push(item(name, detail, index));
+        let variants = detail.pointer("/inner/enum/variants");
+        for variant in variants.and_then(Value::as_array).into_iter().flatten() {
+            let Some(detail) = variant.as_u64().and_then(|v| index.get(&v.to_string())) else {
+                continue;
+            };
+            let Some(variant) = detail.get("name").and_then(Value::as_str) else {
+                continue;
+            };
+            items.push(Item {
+                owner: Some(name.name.clone()),
+                ..item(
+                    &Name {
+                        name: variant.to_string(),
+                        needs: name.needs.and(&Needs::of(detail, always)),
+                        ..name.clone()
+                    },
+                    detail,
+                    index,
+                )
+            });
         }
-        // Modules become headings, not entries.
-        if kind == "module" {
-            continue;
-        }
-        let detail = index.get(id);
-        let (module, owner, name) = classify(&path);
-        items.push(Item {
-            kind: static_kind(kind),
-            module: public_module(&module, public),
-            owner,
-            name,
-            signature: detail.and_then(signature_of),
-            bounds: detail.and_then(bounds_of),
-            fields: detail.and_then(|d| struct_fields(d, index)),
-            summary: detail.and_then(summary_of),
-            sentence: detail.and_then(sentence_of),
-            group: None,
-        });
     }
     items
+}
+
+/// The entry for the item `detail`, listed as `name`.
+fn item(name: &Name, detail: &Value, index: &serde_json::Map<String, Value>) -> Item {
+    let kind = detail
+        .get("inner")
+        .and_then(Value::as_object)
+        .and_then(|inner| inner.keys().next())
+        .map_or("item", String::as_str);
+    Item {
+        kind: static_kind(kind),
+        module: name.module.clone(),
+        owner: None,
+        name: name.name.clone(),
+        signature: signature_of(detail),
+        bounds: bounds_of(detail),
+        fields: struct_fields(detail, index),
+        summary: summary_of(detail),
+        sentence: sentence_of(detail),
+        group: None,
+        returns: detail
+            .pointer("/inner/function/sig/output")
+            .map(named_types)
+            .unwrap_or_default(),
+        needs: name.needs.clone(),
+    }
+}
+
+/// The rustdoc ids of every type `ty` names, at any depth.
+fn named_types(ty: &Value) -> Vec<String> {
+    let mut found: Vec<String> = type_id(Some(ty)).into_iter().collect();
+    match ty {
+        Value::Array(parts) => found.extend(parts.iter().flat_map(named_types)),
+        Value::Object(parts) => found.extend(parts.values().flat_map(named_types)),
+        _ => {}
+    }
+    found
+}
+
+/// The entry for the method `detail` of `owner`, or `None` when it is not a
+/// function.
+fn method(
+    owner: &Name,
+    section: &str,
+    detail: &Value,
+    index: &serde_json::Map<String, Value>,
+    group: &str,
+    needs: Needs,
+) -> Option<Item> {
+    detail.pointer("/inner/function")?;
+    let name = Name {
+        module: owner.module.clone(),
+        name: detail.get("name")?.as_str()?.to_string(),
+        needs,
+    };
+    Some(Item {
+        owner: Some(section.to_string()),
+        group: Some(group.to_string()),
+        ..item(&name, detail, index)
+    })
 }
 
 /// Trait methods. A trait rendered as a bare name teaches nothing: eval runs
 /// invented query builders with the real trait method sitting undocumented
 /// one line away, and `Job` listed no `perform_later`.
 fn trait_methods(
-    paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
+    names: &Names,
+    always: &[&str],
 ) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
-    for (id, entry) in paths {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0)
-            || entry.get("kind").and_then(Value::as_str) != Some("trait")
-        {
-            continue;
-        }
-        let path = join_path(entry);
-        if path.is_empty() || skipped(&path) {
-            continue;
-        }
-        let (module, _, trait_name) = classify(&path);
-        let Some(members) = index.get(id).and_then(|e| e.pointer("/inner/trait/items")) else {
+    for (id, entry) in index {
+        let Some(members) = entry
+            .pointer("/inner/trait/items")
+            .and_then(Value::as_array)
+        else {
             continue;
         };
-        for member in members.as_array().into_iter().flatten() {
+        let Some(name) = names.get(id).filter(|n| !skipped(&n.path())) else {
+            continue;
+        };
+        for member in members {
             let Some(detail) = member.as_u64().and_then(|m| index.get(&m.to_string())) else {
                 continue;
             };
-            let Some(name) = detail.get("name").and_then(Value::as_str) else {
-                continue;
-            };
-            if detail.pointer("/inner/function").is_none() {
-                continue;
-            }
-            items.push(Item {
-                kind: "fn",
-                module: public_module(&module, public),
-                owner: Some(trait_name.clone()),
-                name: name.to_string(),
-                signature: signature_of(detail),
-                bounds: bounds_of(detail),
-                fields: None,
-                summary: summary_of(detail),
-                sentence: sentence_of(detail),
-                group: Some(format!("trait {trait_name}")),
-            });
+            items.extend(method(
+                name,
+                &name.name,
+                detail,
+                index,
+                &format!("trait {}", name.name),
+                name.needs.and(&Needs::of(detail, always)),
+            ));
         }
     }
     items
@@ -642,16 +660,18 @@ fn trait_methods(
 
 /// Associated functions and methods live inside `impl` blocks, which carry
 /// no path of their own — attribute each back to the type it is `for`.
+///
+/// The second list holds the methods of types no path reaches, with the
+/// type's id: a caller can hold such a value without being able to import its
+/// type.
 fn inherent_methods(
-    paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
-) -> Vec<Item> {
+    names: &Names,
+    always: &[&str],
+) -> (Vec<Item>, Vec<(String, Item)>) {
     let mut items: Vec<Item> = Vec::new();
+    let mut unnamed: Vec<(String, Item)> = Vec::new();
     for entry in index.values() {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0) {
-            continue;
-        }
         let Some(imp) = entry.pointer("/inner/impl") else {
             continue;
         };
@@ -660,24 +680,30 @@ fn inherent_methods(
         if imp.get("trait").is_some_and(|t| !t.is_null()) {
             continue;
         }
-        let Some(self_ty) = imp.get("for").map(render_type) else {
+        let Some(owner_id) = type_id(imp.get("for")).filter(|id| index.contains_key(id)) else {
             continue;
         };
-        let Some(owner) = paths
-            .get(&type_id(imp.get("for")).unwrap_or_default())
-            .map(join_path)
-            .filter(|p| !p.is_empty())
-        else {
-            continue;
-        };
-        if skipped(&owner) {
+        let mut section = imp.get("for").map(render_type).unwrap_or_default();
+        let named = names.get(&owner_id);
+        if let Some(named) = named {
+            // The impl can name the type by an alias of its own module.
+            let generics = section.find('<').unwrap_or(section.len());
+            section.replace_range(..generics, &named.name);
+        }
+        if named.is_some_and(|n| skipped(&n.path())) {
             continue;
         }
+        let owner = named.cloned().unwrap_or_else(|| Name {
+            module: String::new(),
+            name: section.clone(),
+            needs: Needs::default(),
+        });
         let group = imp
             .get("generics")
             .map(render_impl_bounds)
             .filter(|b| !b.is_empty())
             .map_or_else(|| "impl".to_string(), |b| format!("impl where {b}"));
+        let needs = owner.needs.and(&Needs::of(entry, always));
         for member in imp
             .get("items")
             .and_then(Value::as_array)
@@ -690,28 +716,16 @@ fn inherent_methods(
             if detail.get("visibility").and_then(Value::as_str) != Some("public") {
                 continue;
             }
-            let Some(name) = detail.get("name").and_then(Value::as_str) else {
-                continue;
-            };
-            if detail.pointer("/inner/function").is_none() {
-                continue;
+            let needs = needs.and(&Needs::of(detail, always));
+            let found = method(&owner, &section, detail, index, &group, needs);
+            if named.is_some() {
+                items.extend(found);
+            } else {
+                unnamed.extend(found.map(|item| (owner_id.clone(), item)));
             }
-            let (module, _) = split_path(&owner);
-            items.push(Item {
-                kind: "fn",
-                module: public_module(&module, public),
-                owner: Some(self_ty.clone()),
-                name: name.to_string(),
-                signature: signature_of(detail),
-                bounds: bounds_of(detail),
-                fields: None,
-                summary: summary_of(detail),
-                sentence: sentence_of(detail),
-                group: Some(group.clone()),
-            });
         }
     }
-    items
+    (items, unnamed)
 }
 
 /// Every `prelude` module and the names its glob import brings into scope.
@@ -720,18 +734,11 @@ fn inherent_methods(
 /// would otherwise render as empty headings — yet `use loco_rs::prelude::*` is
 /// the first line of essentially every file in a Loco app. Resolving the
 /// re-exports is what tells a reader which names are *already* in scope.
-fn preludes(
-    paths: &serde_json::Map<String, Value>,
-    index: &serde_json::Map<String, Value>,
-) -> Vec<(String, Vec<String>)> {
-    let mut found: Vec<(String, Vec<String>)> = paths
+fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = names
+        .modules
         .iter()
-        .filter(|(_, entry)| {
-            entry.get("crate_id").and_then(Value::as_u64) == Some(0)
-                && entry.get("kind").and_then(Value::as_str) == Some("module")
-        })
-        .filter_map(|(id, entry)| {
-            let path = join_path(entry);
+        .filter_map(|(path, id)| {
             if !path.ends_with("prelude") {
                 return None;
             }
@@ -746,7 +753,7 @@ fn preludes(
             if members.is_empty() {
                 return None;
             }
-            Some((path, members))
+            Some((path.clone(), members))
         })
         .collect();
 
@@ -782,6 +789,7 @@ fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(St
 
 fn emit(
     items: &[Item],
+    unnamed: &[Item],
     preludes: &[(String, Vec<String>)],
     package: &str,
     root: &str,
@@ -796,11 +804,18 @@ fn emit(
     let mut out = format!(
         "# {title} public API index\n\n\
          GENERATED by `cargo xtask agent-skill` from rustdoc JSON. Do not edit by hand.\n\n\
-         Every public symbol in `{package}`, grouped by module; module headings are\n\
-         relative to `{root}`. If a symbol is not here, it does not exist — do not\n\
-         import it. Inherent methods and trait\n\
-         methods are listed under their type; trait *implementations* are omitted,\n\
-         since they restate the trait's own API.\n"
+         Every symbol of `{package}` an app can import, grouped by module; module\n\
+         headings are relative to `{root}`, and every heading plus name is a path that\n\
+         compiles. If a symbol is not here, it does not exist — do not import it.\n\
+         \"(needs feature ..)\" names the cargo feature of `loco-rs` that must be on in\n\
+         `Cargo.toml` for that symbol, module or type; an entry without it needs {rest}.\n\
+         Inherent methods and trait methods are listed under their type; trait\n\
+         *implementations* are omitted, since they restate the trait's own API.\n",
+        rest = if root.contains("::") {
+            "only a\ndatabase driver (`sqlite` or `postgres`)"
+        } else {
+            "none"
+        },
     );
 
     for (path, members) in preludes {
@@ -817,6 +832,27 @@ fn emit(
         );
     }
 
+    // What a whole module or type needs is said once, in its heading.
+    let mut shared: std::collections::HashMap<(&str, Option<&str>), Needs> =
+        std::collections::HashMap::new();
+    for item in items {
+        for section in [None, item.owner.as_deref()] {
+            shared
+                .entry((&item.module, section))
+                .and_modify(|needs| *needs = needs.shared(&item.needs))
+                .or_insert_with(|| item.needs.clone());
+        }
+    }
+    let mark = |needs: &Needs, said: &Needs| {
+        let needs = needs.beyond(said);
+        if needs.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", needs.text())
+        }
+    };
+    let nothing = Needs::default();
+
     let mut current_module: Option<&str> = None;
     let mut current_owner: Option<&str> = None;
     let mut current_group: Option<&str> = None;
@@ -826,18 +862,21 @@ fn emit(
         } else {
             &item.module
         };
+        let of_module = &shared[&(item.module.as_str(), None)];
+        let of_section = &shared[&(item.module.as_str(), item.owner.as_deref())];
         if current_module != Some(module) {
-            let _ = write!(out, "\n## `{module}`\n");
+            let _ = write!(out, "\n## `{module}`{}\n", mark(of_module, &nothing));
             current_module = Some(module);
             current_owner = None;
         }
         if current_owner != item.owner.as_deref() {
             if let Some(owner) = &item.owner {
-                let _ = write!(out, "\n\n### `{owner}`\n");
+                let _ = write!(out, "\n\n### `{owner}`{}\n", mark(of_section, of_module));
             }
             current_owner = item.owner.as_deref();
             current_group = None;
         }
+        let needs = mark(&item.needs, of_section);
         let signature = if style.where_clauses {
             item.full_signature()
         } else {
@@ -855,13 +894,13 @@ fn emit(
                 }
                 current_group = item.group.as_deref();
             }
-            let _ = write!(out, "\n- **{}**", item.name);
+            let _ = write!(out, "\n- **{}**{needs}", item.name);
             if let Some(sig) = &signature {
                 let _ = write!(out, "`{sig}`");
             }
             continue;
         }
-        let _ = write!(out, "\n- `{}` **{}**", item.kind, item.name);
+        let _ = write!(out, "\n- `{}` **{}**{needs}", item.kind, item.name);
         if let Some(sig) = &signature {
             let _ = write!(out, "`{sig}`");
         }
@@ -878,6 +917,27 @@ fn emit(
         }
     }
     out.push('\n');
+    if !unnamed.is_empty() {
+        out.push_str(
+            "\n## Types with no path\n\n\
+             Functions above return these. No path reaches them, so they cannot be\n\
+             imported or written in a signature: call their methods on the returned value.\n",
+        );
+        let mut current: Option<&str> = None;
+        for item in unnamed {
+            if current != item.owner.as_deref() {
+                current = item.owner.as_deref();
+                let _ = write!(out, "\n### `{}`\n\n", current.unwrap_or_default());
+            }
+            let signature = item.signature.as_deref().unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "- **{}**{}`{signature}`",
+                item.name,
+                mark(&item.needs, &nothing)
+            );
+        }
+    }
     out
 }
 
