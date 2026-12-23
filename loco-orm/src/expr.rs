@@ -1,4 +1,4 @@
-//! Expressions, comparisons, conditions and orderings (SPEC §3, §4.3).
+//! Expressions, comparisons, conditions and orderings.
 
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
@@ -1073,7 +1073,7 @@ impl<S> IntoOrder<S, ()> for () {
 }
 
 /// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
-/// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
+/// expression): each step implements the whole list and recurses on its tail. Up to 8.
 macro_rules! order_tuples {
     (($o:ident, $i:ident)) => {};
     (($o:ident, $i:ident) $(, ($os:ident, $is:ident))+) => {

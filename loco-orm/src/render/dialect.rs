@@ -6,7 +6,7 @@
 use crate::error::Dialect;
 
 /// One SQL dialect, fixed at compile time. A third dialect is one more impl plus a
-/// [`Dialect`] arm (SPEC §1.3 rule 8).
+/// [`Dialect`] arm.
 pub trait SqlDialect: Copy + Default + 'static {
     const DIALECT: Dialect;
     /// The most bind variables the driver accepts in one statement (SQLite 32766, PostgreSQL

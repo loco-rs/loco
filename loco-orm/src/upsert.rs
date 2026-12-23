@@ -1,4 +1,4 @@
-//! `INSERT … ON CONFLICT (target) DO UPDATE` (SPEC §6.2, §6.4): `Post::upsert(row)` and
+//! `INSERT … ON CONFLICT (target) DO UPDATE`: `Post::upsert(row)` and
 //! `Post::upsert_all(rows)`, then the unique columns, then what a conflict does.
 //!
 //! ```

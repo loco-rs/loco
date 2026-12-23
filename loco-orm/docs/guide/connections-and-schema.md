@@ -2,7 +2,7 @@
 
 Connection options and URLs, pools and roles, schema reflection and dump, migrations from files, database tasks, transaction options and isolation, the SQL log and statement events.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -139,7 +139,7 @@ check's `validated`; a check added with `add_check_constraint_not_valid` is vali
 
 `table(name)` reads everything about one table in one value, a `DbTable { name, comment,
 columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
-table with one statement per kind of object. The schema dump (§64) is made of the same
+table with one statement per kind of object. The schema dump ([section 64](#64-schema-dump-and-database-tasks)) is made of the same
 `DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
 `enums()` and `extensions()` list the PostgreSQL enum types and extensions.
 
@@ -461,7 +461,7 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 
 ## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations
 
-**`if_exists` / `if_not_exists`.** An index, a foreign key and a check already took them (§10.3). The
+**`if_exists` / `if_not_exists`.** An index, a foreign key and a check already took them ([migrations, section 3.6](migrations.md#36-indexes-checks-and-foreign-keys)). The
 rest of the migration DSL has a sibling method each, so a call that does nothing when the object is
 already (or not) there reads as it does in Rails:
 
@@ -760,7 +760,7 @@ an ordinary link, and `foreign_key_columns(rel)` every column of a composite one
 
 ## 138. Migration files on disk: `from_dir` and `copy_migrations`
 
-A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
+A migration is a Rust type ([migrations, section 3](migrations.md#3-writing-a-migration)), so a file that Rails would `load` is known here by its name only:
 `<version>_<name>[.<scope>].rb|rs`. `Migrations::from_dir` lists a directory (subdirectories
 included) the way Rails' `MigrationContext#migrations` does; the migrations it makes do nothing
 when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
@@ -823,7 +823,7 @@ Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns a
 Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
 loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).
 
-Addendum to §153: query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).
+Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).
 ### Composite keys from strings, readonly relations, module table names
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
@@ -832,7 +832,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-Addendum to §153: `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
+Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
 ## 155. Protected environments
 
@@ -1322,7 +1322,7 @@ primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare again
 Rails does a data migration with `execute` or `reversible { |dir| dir.up { Model.update_all(..) } }`.
 `Schema::run` is the typed form: a Rust closure that gets the migration's own `Connection`, so models,
 `raw` and the query builder all work, and it runs **inside the migration's transaction** (on a
-non-transactional migration it counts as one operation of the dirty-state progress, §10.4). If it
+non-transactional migration it counts as one operation of the dirty-state progress, [migrations, section 6.2](migrations.md#62-non-transactional-migrations)). If it
 fails, the whole migration rolls back, schema changes included.
 
 ```rust
@@ -1540,7 +1540,7 @@ everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (
 Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
 (`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
-preload is `includes(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+preload is `includes(rel.with_count(..))` ([associations-loading, section 357](associations-loading.md#357-count_for-a-filtered-with_count-and-a-nested-with_count)). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
 ## 481. Pool preconnect and max_age jitter
@@ -1655,9 +1655,9 @@ SQLite and PostgreSQL.
 - `raw::quoting::table_alias_for(name, length)` and `table_alias_length(dialect)` (63 on PostgreSQL,
   64 on SQLite) expose Rails' alias cutting: `posts_comments` at 10 is `posts_comm`, `dbo.posts` is `dbo_posts`.
 - Assigning `NaN` (or an infinity) over the value just read is not a change: `has_changes_to_save()` stays false.
-  The integer-first order, `on_hand * unit_cost`, is guide §412.
+  The integer-first order, `on_hand * unit_cost`, is [querying, section 412](querying.md#412-the-three-limits-closed-integer--decimal-eqne-across-widths-decimal-against-f64).
 - **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
-  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are [querying, section 412](querying.md#412-the-three-limits-closed-integer--decimal-eqne-across-widths-decimal-against-f64).
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its

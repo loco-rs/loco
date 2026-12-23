@@ -1,4 +1,4 @@
-//! Database tasks (SPEC §10.10): what Rails' `db:*` tasks do, as typed calls. Nothing
+//! Database tasks: what Rails' `db:*` tasks do, as typed calls. Nothing
 //! reads the environment: Rails' `ENV["VERSION"]`, `ENV["SCOPE"]`, `ENV["VERBOSE"]` and
 //! `ENV["SCHEMA"]` are arguments here, and the output a task would print is returned.
 

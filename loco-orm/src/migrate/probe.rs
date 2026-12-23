@@ -1,7 +1,7 @@
 //! Live reads for a migration body (Rails `column_exists?` / `index_exists?` inside
 //! `change_table`).
 //!
-//! A migration body only records operations (§10.1), so it cannot await a query. The
+//! A migration body only records operations, so it cannot await a query. The
 //! runner records it twice instead: a discovery pass in which every probe answers
 //! `false` and notes the table it asked about, then, after reading those tables from the
 //! connection, a second pass in which the probes answer from what was read. A migration

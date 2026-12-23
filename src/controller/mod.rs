@@ -249,7 +249,7 @@ fn validation_error_response(
     }
 }
 
-/// The response for a loco-orm error (SPEC §8): the rows the caller asked for that
+/// The response for a loco-orm error: the rows the caller asked for that
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
 /// like every other validation failure), and anything else a generic `500`.

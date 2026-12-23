@@ -1,4 +1,4 @@
-//! Renders `ast::ddl` into DDL text (SPEC §10.5), all of it written here as text.
+//! Renders `ast::ddl` into DDL text, all of it written here as text.
 //! Every statement is literal SQL with no binds, so `Migrator::plan` can print it.
 //!
 //! Quirks kept byte for byte: SQLite drops `CONSTRAINT "name"` before an inline
@@ -161,7 +161,7 @@ fn text_literal(value: &str) -> String {
 }
 
 /// An identifier no longer than 63 bytes: a longer one keeps its first 54 bytes and
-/// gains `_` and eight hex digits of its FNV-1a hash (§10.3).
+/// gains `_` and eight hex digits of its FNV-1a hash.
 pub fn short_name(name: &str) -> String {
     if name.len() <= MAX_NAME {
         return name.to_owned();
@@ -330,7 +330,7 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
     digits.map_or_else(|| base.to_owned(), |n| format!("{base}({n})"))
 }
 
-/// The column type as the dialect spells it (§2.4). `precision` is the
+/// The column type as the dialect spells it. `precision` is the
 /// fractional-second digits of a temporal type: timestamps default to six (as
 /// Rails), `time` to six on PostgreSQL and to the bare type on SQLite.
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
@@ -500,7 +500,7 @@ fn collation_sql(collation: &CollationDef, dialect: Dialect) -> Result<String> {
 }
 
 /// The checks Loco derives from a column's type: enum membership on both dialects,
-/// and on SQLite the range and length checks of §9.6.
+/// and on SQLite the range and length checks of its integers and strings.
 fn derived_checks(column: &ColumnDef, dialect: Dialect) -> Vec<String> {
     let name = quote(&column.name);
     let mut out = Vec::new();
@@ -1843,7 +1843,7 @@ mod tests {
 
     /// sea-query's SQLite builder omits `CONSTRAINT "<name>"` before an inline
     /// foreign key (PostgreSQL keeps it). Accepted: SQLite never reports FK names,
-    /// the catalog keeps them, and removing one on SQLite is a rebuild (§10.6).
+    /// the catalog keeps them, and removing one on SQLite is a rebuild.
     #[test]
     fn sqlite_inline_foreign_key_keeps_its_name() {
         let op = create(posts("posts_user_fk"));

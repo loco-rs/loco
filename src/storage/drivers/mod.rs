@@ -148,8 +148,8 @@ impl ListEntry {
 /// opendal-backed drivers) or an already-materialized byte buffer (used by
 /// custom [`StoreDriver`] implementations built via [`GetResponse::from_bytes`]).
 ///
-/// TODO: Add more methods to `GetResponse` to read the content in different
-/// ways — e.g. read a specific range of bytes from an opendal-backed response.
+/// It reads whole objects: [`bytes`](Self::bytes) at once, or
+/// [`into_stream`](Self::into_stream) piece by piece. There is no ranged read.
 pub struct GetResponse {
     inner: GetResponseInner,
 }

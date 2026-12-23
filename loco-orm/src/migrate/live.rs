@@ -1,4 +1,4 @@
-//! A SQLite table no migration created (SPEC §10.6): read from the live database so a
+//! A SQLite table no migration created: read from the live database so a
 //! rebuild has something to rebuild from. Rails does the same, `copy_table` takes the
 //! table's columns, indexes and keys from `PRAGMA table_xinfo`, `index_list` and
 //! `foreign_key_list`, and its checks from the `sqlite_master` text.

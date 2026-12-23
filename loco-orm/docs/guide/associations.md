@@ -1,7 +1,6 @@
 # Associations
 
-Maps to the Rails guide *Active Record Associations*. Contract: `../../SPEC.md` §5,
-§6.6. Examples use the bookstore models of `basics.md` §3.
+Maps to the Rails guide *Active Record Associations*. Examples use the bookstore models of [basics, section 3](basics.md#3-creating-models).
 
 ## 1. Overview
 
@@ -34,7 +33,7 @@ db.transaction(async |tx| {
 ```
 
 With them the key lives in one place — and usually the database does the cascade
-(§7.3).
+([section 7.3](#73-the-schema-is-yours)).
 
 ## 2. Types of relations
 
@@ -87,7 +86,7 @@ pub struct Draft {
 }
 ```
 
-`default = path` (Rails `belongs_to :x, default: -> { .. }`) names an async fn that picks the parent when the key is NULL, before validation (see querying §154).
+`default = path` (Rails `belongs_to :x, default: -> { .. }`) names an async fn that picks the parent when the key is NULL, before validation (see [associations-loading, section 154](associations-loading.md#154-unsaved-records-translated-names-and-belongs_to-default)).
 
 Migration:
 
@@ -165,7 +164,7 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 | `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all().on(db)` |
 | `books.empty?`, `books.exists?`, `books.size` | `.exists().on(db)`, `.count().on(db)` |
 | `books.find(id)`, `books.where(..)` | `.find(id).on(db)`, `.filter(..)` |
-| `book_ids`, `book_ids = [..]` | `.ids().on(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment (querying.md §49) |
+| `book_ids`, `book_ids = [..]` | `.ids().on(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment ([associations-loading, section 49](associations-loading.md#49-association-writers)) |
 | `books.reload` | run the query again |
 
 ### 2.4 `has_many … through`
@@ -178,8 +177,8 @@ LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id
 # Ok(()) }
 ```
 
-> `through` is built (a compiled example is querying.md §40). The habtm writers are
-> built too: `record.assoc(rel)` gives `push`, `delete`, `replace`, `set_ids` (querying.md §49).
+> `through` is built (a compiled example is [associations-loading, section 40](associations-loading.md#40-through-nested-joins-grouping-over-a-join)). The habtm writers are
+> built too: `record.assoc(rel)` gives `push`, `delete`, `replace`, `set_ids` ([associations-loading, section 49](associations-loading.md#49-association-writers)).
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
@@ -246,7 +245,7 @@ pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
 A relation over a join table that has no model of its own is built:
 `#[has_and_belongs_to_many(courses: Course, join_table = "courses_students")]` on both
 sides. `push`, `delete`, `replace` and `set_ids` on `student.assoc(Student::courses)` write the join
-rows, and deleting a record deletes its own (querying.md §43, `tests/hb_features.rs`).
+rows, and deleting a record deletes its own ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through), `tests/hb_features.rs`).
 
 ```rust
 # fn main() {}
@@ -400,16 +399,16 @@ The foreign key decides. The table that has the `<other>_id` column gets
 
 ### 3.2 `through` or a plain join table
 
-`has_and_belongs_to_many` (§2.6) is for join tables that will never carry a column of
+`has_and_belongs_to_many` ([section 2.6](#26-has_and_belongs_to_many)) is for join tables that will never carry a column of
 their own; `through` is the form for every other join table.
 
 ### 3.3 Database constraints or `dependent`
 
 Prefer the database: `on_delete(OnDelete::Cascade)` in the migration is atomic, runs
 for every writer, and costs no round trip. Use the relation option
-`dependent = delete | nullify | restrict` only when the schema is not yours (§7.3).
+`dependent = delete | nullify | restrict` only when the schema is not yours ([section 7.3](#73-the-schema-is-yours)).
 `dependent = delete` loads each child and destroys it, so the child model's hooks run;
-`dependent = delete_all` is one `DELETE` for all children and runs no hooks (§8.1).
+`dependent = delete_all` is one `DELETE` for all children and runs no hooks ([section 8.1](#81-options)).
 
 ## 4. Advanced relations
 
@@ -527,7 +526,7 @@ pub async fn lines(db: &Db) -> Result<()> {
 
 Find, preload, join, `exists` and `in_list` on key tuples all work with composite keys. A composite key is never
 compared as a row value (`(a, b) IN (..)`): a join is `ON t.a = o.a AND t.b = o.b`, a preload is
-`(a = ? AND b = ?) OR (..)` in chunks, so SQLite and PostgreSQL send the same text. `querying.md` §108 lists the
+`(a = ? AND b = ?) OR (..)` in chunks, so SQLite and PostgreSQL send the same text. [models-and-types, section 108](models-and-types.md#108-relations-over-a-composite-key) lists the
 writers, `primary_key = (a, b)`, `touch` and `counter_cache` over a composite link.
 
 ### 4.3 Self joins
@@ -584,7 +583,7 @@ let tree = Employee::filter(Employee::manager_id.is_null())
 
 A recursive walk is a query of its own, not a relation method: `descendants_of(key, parent, root)`
 is the row with key `root` and every row below it, `ancestors_of` walks up (one `WITH RECURSIVE`
-statement, SQLite and PostgreSQL; querying.md §189). The self-join is the explicit form below.
+statement, SQLite and PostgreSQL; [querying, section 189](querying.md#189-trees-descendants_of-and-ancestors_of)). The self-join is the explicit form below.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -607,7 +606,7 @@ let named: Vec<(String, String)> = Employee::query()
 ## 5. Single table inheritance
 
 One table mapped to several models, chosen by the discriminator column, is built
-(querying.md §53, `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
+([models-and-types, section 53](models-and-types.md#53-single-table-inheritance), `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
 `#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
@@ -647,9 +646,9 @@ pub struct Painting {
 
 ## 6. Delegated types
 
-Built as a declaration of its own (querying.md §128, `tests/dj_features.rs`):
+Built as a declaration of its own ([models-and-types, section 128](models-and-types.md#128-delegated-types-typed-events-and-what-rails-reads-from-strings), `tests/dj_features.rs`):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
-`#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of §4.1.
+`#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of [section 4.1](#41-polymorphic-relations).
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
 `entry.message().on(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
 concrete rows.
@@ -719,7 +718,7 @@ let many = Author::query().includes(Author::books.filter(in_print()).order(Book:
 A refinement declared on the relation itself is the `scope` option (Rails
 `has_many :books, -> { where(..).order(:title) }`): a typed function from the target's
 query to a query, `#[has_many(books: Book, scope = |q| q.order(Book::title))]`
-(querying.md §57). There is no separate `order =` option.
+([associations-loading, section 57](associations-loading.md#57-association-scopes-limits-joins-and-the-owner)). There is no separate `order =` option.
 
 ### 7.5 Bi-directional relations
 
@@ -795,7 +794,7 @@ let company = graph.save().on(db).await?; // links both contracts to the new com
 ```
 
 `ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`
-has no counterpart: a relation is a query, not a cached collection (§7.1).
+has no counterpart: a relation is a query, not a cached collection ([section 7.1](#71-caching)).
 
 ## 8. Reference
 
@@ -815,7 +814,7 @@ has no counterpart: a relation is a query, not a cached collection (§7.1).
 | `scope = function` | all | a typed refinement of the target's query, for example a default order | scope lambda |
 
 Also built: `autosave`, `validate` and the association callbacks `before_add` / `after_add`
-(querying.md §51, §110), `readonly` on a relation (§119), `size(min, max)` (§120), and `scope`.
+([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns), [callbacks-and-validations, section 110](callbacks-and-validations.md#110-through-in-a-graph-where-an-autosave-runs-association-callbacks)), `readonly` on a relation ([writes, section 119](writes.md#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)), `size(min, max)` ([callbacks-and-validations, section 120](callbacks-and-validations.md#120-what-loco-orm-refuses-that-rails-refuses)), and `scope`.
 Already covered by the type system, so there is no option: `class_name` (the type is
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[polymorphic]` field).
@@ -823,8 +822,8 @@ written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `strict_loading` is built as a mark on the query or the row, as a call-site form on an
 association, `includes(Book::reviews.strict_loading())`, and as a declaration:
 `#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
-querying.md §353. The `n_plus_one_only` mode and
-propagation into nested includes are querying.md §358. Not built: a
+[associations-loading, section 353](associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query). The `n_plus_one_only` mode and
+propagation into nested includes are [associations-loading, section 358](associations-loading.md#358-strict_loadingmode-n_plus_one_only-and-the-mark-reaching-nested-includes). Not built: a
 The association callbacks are plain functions. A hook has the type `CollectionHook<Source, Target>`
 (`loco_orm::load::CollectionHook`), `fn(Owner<'_, Source>, Member<'_, Target>) -> Result<()>`;
 one that returns `Err` aborts the write and the transaction around it:
@@ -853,7 +852,7 @@ fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
 are the only relations `Graph::habtm` accepts.
 
 Not built: a `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
-querying.md §118, so there is no option).
+[connections-and-schema, section 118](connections-and-schema.md#118-reflection-is-a-value-and-an-extension-is-a-trait), so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is an "no associated item" error at the attribute.
@@ -963,7 +962,7 @@ assert!(!books[0].is_strict_loading());
 
 Declared on the model, every row it loads is strict; declared on one relation (Rails `has_many :books,
 strict_loading: true`), the lazy read of that relation is refused and the rows a preload reads are not marked
-(querying.md §353). These two only declare, so they compile and are not run here:
+([associations-loading, section 353](associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query)). These two only declare, so they compile and are not run here:
 
 ```rust
 # use loco_orm::prelude::*;
@@ -985,7 +984,7 @@ pub struct Journal { pub id: Id<Journal> }
 pub struct Entry { pub id: Id<Entry>, pub journal_id: Id<Journal> }
 ```
 
-The `n_plus_one_only` mode and propagation into nested includes are querying.md §358.
+The `n_plus_one_only` mode and propagation into nested includes are [associations-loading, section 358](associations-loading.md#358-strict_loadingmode-n_plus_one_only-and-the-mark-reaching-nested-includes).
 
 ### 8.4 Relation methods
 
@@ -995,14 +994,14 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | `query.includes(R)` | load for every row |
 | `R.includes(nested)` | nested load |
 | `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads |
-| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `includes` loads |
+| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` ([writes, section 115](writes.md#115-soft-delete)) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
 | `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload_onto(rows).on(db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
 | `record.assoc(R).push(&target).on(db)`, `.delete(&target).on(db)`, `.replace(&targets).on(db)`, `.set_ids(ids).on(db)` | write a habtm or a `through` over a pure join model |
-| `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
+| `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation ([section 4.3](#43-self-joins)) |
 
 ### 8.3 `restrict_with_error` and `restrict_with_exception`
 

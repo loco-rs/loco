@@ -1,4 +1,4 @@
-//! `INSERT INTO table (columns) SELECT …` (SPEC §6.2): one statement copies the rows a
+//! `INSERT INTO table (columns) SELECT …`: one statement copies the rows a
 //! typed select returns into a model's table.
 
 use std::marker::PhantomData;

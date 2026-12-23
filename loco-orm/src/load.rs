@@ -1,4 +1,4 @@
-//! Relations and typed loaded state (SPEC §5).
+//! Relations and typed loaded state.
 //!
 //! `Query::includes(relation)` records the relation in the query's type. Each relation
 //! is loaded with one extra statement (`WHERE key IN (..)`), whatever the number of
@@ -625,7 +625,7 @@ pub fn decode_key<K: SqlType>(row: &crate::driver::Row, index: usize) -> Result<
 }
 
 /// One link of a relation: `to_table.to_col = from_table.from_col`, and when `extra` is
-/// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link, SPEC §5.5).
+/// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link).
 #[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct Hop {
@@ -639,7 +639,7 @@ pub struct Hop {
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
     pub extra: Option<(&'static str, &'static str, &'static str)>,
-    /// The relation's own scope on the rows this link reaches (SPEC §5.1).
+    /// The relation's own scope on the rows this link reaches.
     pub scope: HopScope,
     /// The further `(from column, to column)` pairs of a composite link: the link
     /// compares `to_col = from_col` and each pair here, in key order. Empty for a link of one
@@ -2160,7 +2160,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
     #[doc(hidden)]
     type Inv: Inverse<Self>;
     /// The links from the source table to the target table: one for a plain relation,
-    /// one per join of a `through` chain, in order (SPEC §5.1).
+    /// one per join of a `through` chain, in order.
     #[doc(hidden)]
     fn hops() -> Vec<Hop>;
     /// The source's value of the first link's column.
@@ -2538,7 +2538,7 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 }
 
 /// The number of rows a has_many relation reaches from each parent, loaded next to the parents
-/// by [`Query::with_count`] (SPEC §5.3): one statement per chunk of parents, whatever the
+/// by [`Query::with_count`]: one statement per chunk of parents, whatever the
 /// number of parents, and a parent with no related row counts `0`.
 ///
 /// The statement reads the parents' key and a correlated `(SELECT COUNT(*) ..)` over the
@@ -3924,7 +3924,7 @@ impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
 /// of its own (`Post::comments.includes(Comment::author)`).
 pub struct Include<R: Relation, N = ()> {
     nested: N,
-    /// Read soft-deleted target rows too (`with_deleted`, §6.7).
+    /// Read soft-deleted target rows too (`with_deleted`).
     deleted: Option<Deleted>,
     filter: Option<Node>,
     order: Vec<OrderAst>,
@@ -4084,7 +4084,7 @@ impl<R: Relation, N> Include<R, N> {
         self.map_loads(|n| (n.adopt(preload.into_load()), n))
     }
 
-    /// Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`.
+    /// Load the soft-deleted target rows too: the load without `deleted_at IS NULL`.
     #[must_use]
     pub const fn with_deleted(mut self) -> Self
     where
@@ -4094,7 +4094,7 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
-    /// Load only the soft-deleted target rows (§6.7): `deleted_at IS NOT NULL`.
+    /// Load only the soft-deleted target rows: `deleted_at IS NOT NULL`.
     #[must_use]
     pub const fn only_deleted(mut self) -> Self
     where
@@ -5934,7 +5934,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().order(order)
     }
 
-    /// Load the soft-deleted target rows too (§6.7).
+    /// Load the soft-deleted target rows too.
     fn with_deleted(self) -> Include<Self, ()>
     where
         Self::Target: crate::model::SoftDelete,
@@ -5961,7 +5961,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().unscoped()
     }
 
-    /// Load only the soft-deleted target rows (§6.7).
+    /// Load only the soft-deleted target rows.
     fn only_deleted(self) -> Include<Self, ()>
     where
         Self::Target: crate::model::SoftDelete,
@@ -6802,7 +6802,7 @@ pub async fn load_by_column<M: Model, E: Executor>(
 
 /// Every load set under a second name. The generated accessors bound the second
 /// name, so that a relation that was not loaded is reported as an unsatisfied trait
-/// (with the message SPEC §15 fixes) instead of a missing method.
+/// instead of a missing method.
 #[doc(hidden)]
 pub trait SameSet<M: Model>: LoadSet<M> {
     /// `Self`.

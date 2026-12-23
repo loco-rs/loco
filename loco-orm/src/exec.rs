@@ -1,5 +1,5 @@
-//! Executors: the pool, a dedicated connection, transactions and savepoints
-//! (SPEC §7). Every typed operation takes `&E where E: Executor`; nothing reads a
+//! Executors: the pool, a dedicated connection, transactions and savepoints.
+//! Every typed operation takes `&E where E: Executor`; nothing reads a
 //! connection from ambient state.
 
 use std::fmt;
@@ -251,7 +251,8 @@ impl std::fmt::Debug for ConnectOptions {
 }
 
 impl ConnectOptions {
-    /// Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1.
+    /// Options for a URL (`sqlite:…` or `postgres://…`), with a pool of up to ten
+    /// connections and UTC as the default timezone.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
             default_timezone: DefaultTimezone::Utc,
@@ -303,7 +304,7 @@ impl ConnectOptions {
     }
 
     /// An option that belongs to the other dialect is an error, not silently ignored
-    /// (SPEC §7.1: `Error::Unsupported`).
+    /// (`Error::Unsupported`).
     fn check_dialect(&self, dialect: Dialect) -> Result<()> {
         let wrong = match dialect {
             Dialect::Postgres => {
@@ -996,7 +997,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
         None
     }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
-    /// own transaction (SPEC §6.9).
+    /// own transaction.
     #[doc(hidden)]
     fn __pool(&self) -> Option<&Db> {
         None
@@ -1013,7 +1014,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
         self.__pool()
     }
 
-    /// Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the
+    /// Run `f` with a query cache over this executor: repeated reads inside the
     /// block are answered from memory, and a write through it empties the cache. The
     /// cache lives only in the handle the block receives.
     fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
@@ -1216,7 +1217,7 @@ pub trait InTransaction: Executor {}
 )]
 pub trait Primary: Executor {}
 
-/// An executor that can run a transaction block (SPEC §7.2). On a `Db` the block is a
+/// An executor that can run a transaction block. On a `Db` the block is a
 /// transaction; on a `Transaction` or `Savepoint` it is a savepoint of the open one.
 /// Sealed.
 ///
@@ -1271,7 +1272,7 @@ impl Transact for Savepoint<'_> {
     }
 }
 
-/// How many statements a write on a model sends (SPEC §6.6). Sealed.
+/// How many statements a write on a model sends. Sealed.
 #[doc(hidden)]
 pub trait WriteKind: sealed::Sealed + Send + Sync + 'static {
     /// The write sends several statements.
@@ -2769,7 +2770,7 @@ impl Db {
         self.begin_planned(&TxOptions::new(), false).await
     }
 
-    /// Begin a transaction with options (SPEC §7.3): isolation level, `read_only`,
+    /// Begin a transaction with options: isolation level, `read_only`,
     /// `deferrable`, per-transaction timeouts, lazy or eager `BEGIN`. `retry` is only
     /// honoured by [`Db::transaction_with`].
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>> {
@@ -3018,7 +3019,7 @@ impl Db {
         })
     }
 
-    /// [`Db::transaction`] with options (SPEC §7.3).
+    /// [`Db::transaction`] with options.
     ///
     /// The block's error type says whether it carries a retryable database error by
     /// implementing [`AsDbError`]:
@@ -3543,7 +3544,7 @@ impl Executor for Db {
 impl Primary for Db {}
 impl Primary for Current {}
 
-/// A read-only executor (SPEC §7.6). It is not `Primary`, so a typed write on it does
+/// A read-only executor. It is not `Primary`, so a typed write on it does
 /// not compile.
 #[derive(Clone)]
 pub struct Replica {

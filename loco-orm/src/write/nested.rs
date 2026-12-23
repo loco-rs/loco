@@ -1,4 +1,4 @@
-//! Typed nested attributes (SPEC §6.10): `accepts_nested_attributes_for` as a relation
+//! Typed nested attributes: `accepts_nested_attributes_for` as a relation
 //! option plus a serde shape per model.
 //!
 //! `#[has_many(comments: Comment, nested(allow_destroy, limit = 10, reject_if = blank))]`

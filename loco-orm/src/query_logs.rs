@@ -1,4 +1,4 @@
-//! Query logs (SPEC §7.10): Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
+//! Query logs: Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
 //!
 //! A [`QueryLogs`] value says which [`Tag`]s to write, in which [`TagFormat`], and whether
 //! the `/*..*/` comment goes before or after the statement. A [`QueryContext`] (the

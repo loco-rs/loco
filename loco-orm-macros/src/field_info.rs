@@ -206,7 +206,7 @@ pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
     }
 }
 
-/// Which managed timestamp a field is (SPEC §2.3).
+/// Which managed timestamp a field is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Stamp {
     Created,
@@ -235,9 +235,9 @@ pub struct FieldInfo {
     pub(crate) managed: bool,
     /// The managed timestamp this field is, when it is one.
     pub(crate) stamp: Option<Stamp>,
-    /// Marked `#[lock_version]` (SPEC §6.5).
+    /// Marked `#[lock_version]`.
     pub(crate) lock_version: bool,
-    /// Marked `#[soft_delete]` (SPEC §6.7).
+    /// Marked `#[soft_delete]`.
     pub(crate) soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     pub(crate) readonly: bool,
@@ -400,7 +400,7 @@ pub fn is_string(ty: &Type) -> bool {
 }
 
 /// `#[validate(presence, length(minimum = 3, maximum = 20), range(min = 1, max = 5), inclusion = [..],
-/// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
+/// exclusion = [..], absence, format = predicate, custom = check)]`: each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
 pub fn parse_validate(
     attr: &Attribute,

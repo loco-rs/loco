@@ -1,4 +1,4 @@
-//! Runtime schema reflection (SPEC §10.7): what the database says a table looks like,
+//! Runtime schema reflection: what the database says a table looks like,
 //! as typed values. `db.schema().columns("posts")` is Rails' `connection.columns`.
 //!
 //! This is for migrations, tests and tooling that look at a table the program did not

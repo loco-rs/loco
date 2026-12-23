@@ -1,4 +1,4 @@
-//! Blocks that choose what runs in each direction (§10.2): `reversible`, `up_only`
+//! Blocks that choose what runs in each direction: `reversible`, `up_only`
 //! and `revert_migration`. Each block is recorded on inner `Schema`s and becomes one
 //! `Op` whose steps are the up block's and whose inverse steps are the down block's,
 //! so `revert` and a nested `revert` swap them like any other operation.

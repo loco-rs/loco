@@ -9,7 +9,7 @@ use crate::types::Value;
 
 use super::schema::{Collation, DefaultValue, OnDelete};
 
-/// A column's logical type as the migration named it (§10.3).
+/// A column's logical type as the migration named it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ColumnType {

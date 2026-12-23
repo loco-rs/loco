@@ -1,4 +1,4 @@
-//! The query cache (SPEC §7.9): an explicit, typed counterpart of Rails'
+//! The query cache: an explicit, typed counterpart of Rails'
 //! `ActiveRecord::Base.cache { .. }`.
 //!
 //! A [`Cached`] wraps one executor. Reads that go through it are remembered by their
