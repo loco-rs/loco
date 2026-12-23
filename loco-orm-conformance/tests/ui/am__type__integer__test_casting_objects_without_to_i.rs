@@ -1,8 +1,7 @@
 // type/integer_test.rb:26 `type.cast(::Object.new)`: an object without `to_i` casts to nil.
 // A type of the application's own converts to `AttributeInput` only through a `From` it writes itself.
 
-use loco_orm::cast::IntegerAttr;
-use loco_orm::types::AttributeType;
+use loco_orm::types::{AttributeType, IntegerAttr};
 
 struct Object;
 
