@@ -154,9 +154,16 @@ const NOT_A_COLUMN: [&str; 23] = [
 /// bare column of raw SQL (`id = ?`).
 fn column_before(before: &[Tok]) -> Option<String> {
     let mut crossed_operator = false;
-    for back in before.iter().rev() {
+    for (i, back) in before.iter().enumerate().rev() {
         match back {
             Tok::Ident(n) => return Some(n.clone()),
+            // The name of a function, as in `json_extract('{}', ?)`, is no column.
+            Tok::Word(w)
+                if matches!(before.get(i + 1), Some(Tok::Open))
+                    && !NOT_A_COLUMN.contains(&w.as_str()) =>
+            {
+                break;
+            }
             // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
             // placeholder is that column, unless it is a keyword.
             Tok::Word(w) if crossed_operator && !NOT_A_COLUMN.contains(&w.as_str()) => {
@@ -376,6 +383,16 @@ mod tests {
             ["a", "b"]
         );
         assert_eq!(names("select * from t where a = ?1 or b = ?1"), ["a"]);
+    }
+
+    #[test]
+    fn a_function_does_not_name_a_bind() {
+        assert_eq!(bind_names("SELECT json_extract('{}', ?1)"), [None]);
+        assert_eq!(
+            bind_names("SELECT 1 FROM t WHERE age = 1 AND f('x', ?) AND name = ?"),
+            [None, Some("name".to_owned())]
+        );
+        assert_eq!(names("SELECT 1 FROM t WHERE f(name = ?)"), ["name"]);
     }
 
     #[test]

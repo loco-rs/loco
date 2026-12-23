@@ -111,15 +111,31 @@ async fn panic_plain(Json(p): Json<Letter>) -> Result<Response> {
     panic!("unexpected letter {p:?}")
 }
 
+/// The value alone, without the name that would give it away.
+async fn panic_value(Query(p): Query<Lookup>) -> Result<Response> {
+    panic!("cannot use {} here", p.secret)
+}
+
 /// PostgreSQL quotes the value it cannot cast; `SQLite` the name it lacks.
 async fn cast(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> Result<Response> {
+    run_cast(&ctx, p.secret).await?;
+    format::empty()
+}
+
+/// Answers with the text of the error, which no log filter sees.
+async fn cast_shown(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> Result<Response> {
+    let error = run_cast(&ctx, p.secret).await.expect_err("a failing cast");
+    format::text(&error.to_string())
+}
+
+async fn run_cast(ctx: &AppContext, secret: String) -> loco_rs::orm::Result<()> {
     let sql = if ctx.db.dialect() == loco_rs::orm::Dialect::Postgres {
         "UPDATE patients SET id = id WHERE api_key = $1 AND id = ($1::text)::bigint"
     } else {
         "SELECT json_extract('{}', ?1)"
     };
-    loco_rs::orm::raw::execute(sql).bind(p.secret).run().await?;
-    format::empty()
+    loco_rs::orm::raw::execute(sql).bind(secret).run().await?;
+    Ok(())
 }
 
 async fn enqueue(State(ctx): State<AppContext>, Json(p): Json<Letter>) -> Result<Response> {
@@ -192,7 +208,9 @@ impl Hooks for App {
         routes.post("/cards", create_card);
         routes.post("/panic/filtered", panic_filtered);
         routes.post("/panic/plain", panic_plain);
+        routes.get("/panic/value", panic_value);
         routes.get("/cast", cast);
+        routes.get("/cast/shown", cast_shown);
         routes.post("/letters", enqueue);
         routes.get("/passwords/{token}", reset);
     }
@@ -425,21 +443,30 @@ fn assert_shown(what: &str, text: &str, values: &[&str]) {
 
 // ---------------------------------------------------------------- the test
 
-const SECRETS: [&str; 8] = [
+const SECRETS: [&str; 11] = [
+    "qz-diagnosis-untouched",
     "qz-diagnosis-first",
     "+4915550001",
     "qz-api-key",
     "qz-diagnosis-panic",
     "qz-letter-token",
     "qz-letter-password",
+    "qz-panic-value",
     "qz-cast-value",
+    "qz-cast-shown",
     "qz-card-holder",
 ];
 
 async fn secrets_stay_hidden(site: &Site) {
     let server = site.start(KEY).await;
 
-    // The first request of the process, on a model nothing has touched yet.
+    // The first request of the process names an encrypted column and runs no model code.
+    let (status, _) = server
+        .get("/passwords/first?diagnosis=qz-diagnosis-untouched&page=visible-page")
+        .await;
+    assert_eq!(status, 200);
+
+    // The first use of the model is an insert.
     let (status, body) = server
         .post(
             "/patients",
@@ -476,9 +503,19 @@ async fn secrets_stay_hidden(site: &Site) {
     assert_eq!(status, 500);
     pages += &body;
 
+    // A panic that prints the value of a filtered param without its name.
+    let (status, body) = server.get("/panic/value?secret=qz-panic-value").await;
+    assert_eq!(status, 500);
+    pages += &body;
+
     // A database error that quotes the bound value.
     let (status, body) = server.get("/cast?secret=qz-cast-value").await;
     assert_eq!(status, 500, "{}", server.printed());
+    pages += &body;
+
+    // The message itself, before any log filter has seen it.
+    let (status, body) = server.get("/cast/shown?secret=qz-cast-shown").await;
+    assert_eq!(status, 200, "{body}");
     pages += &body;
 
     // The same token in a routed path and in one no route takes.
@@ -524,6 +561,7 @@ async fn secrets_stay_hidden(site: &Site) {
         &printed,
         &[
             "visible-name",
+            "visible-page",
             "visible-panic",
             "visible-letter",
             "/passwords/visible-unrouted/nope",
