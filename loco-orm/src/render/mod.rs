@@ -7,6 +7,8 @@ pub mod dialect;
 mod dml;
 pub mod dot;
 mod expr;
+#[cfg(feature = "sqlite")]
+pub use expr::NARROW_FAILS;
 #[cfg(test)]
 mod mut_tests;
 pub mod quote;

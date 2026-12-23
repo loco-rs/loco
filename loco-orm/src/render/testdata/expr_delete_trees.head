@@ -165,7 +165,7 @@
 82 Sqlite OK DELETE FROM "we""ird" WHERE ? IS NOT "s"."t"."n" | [Text("")] | [] false
 82 Postgres OK DELETE FROM "we""ird" WHERE $1 IS DISTINCT FROM "s"."t"."n" | [Text("")] | [] false
 83 Sqlite OK DELETE FROM "a"."b.c" WHERE (*) & (~(CASE WHEN (COUNT(1=1)) THEN "t"."n" IS "a"."b.c"."title" ELSE ("t"."c""d" IN (?, "we""ird"."c""d", *)) = ("posts"."id" IS "users"."title") END)) | [Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
-83 Postgres OK DELETE FROM "a"."b.c" WHERE (*) & (~(CASE WHEN (COUNT(1=1)) THEN "t"."n" IS NOT DISTINCT FROM "a"."b.c"."title" ELSE ("t"."c""d" IN ($1, "we""ird"."c""d", *)) = ("posts"."id" IS NOT DISTINCT FROM "users"."title") END)) | [Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+83 Postgres OK DELETE FROM "a"."b.c" WHERE (*) & (~(CASE WHEN (COUNT(1=1)) THEN "t"."n" IS NOT DISTINCT FROM "a"."b.c"."title" ELSE (CAST("t"."c""d" AS jsonb) IN ($1, "we""ird"."c""d", *)) = ("posts"."id" IS NOT DISTINCT FROM "users"."title") END)) | [Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
 84 Sqlite ERR configuration Configuration("function called without an argument")
 84 Postgres ERR configuration Configuration("function called without an argument")
 85 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }

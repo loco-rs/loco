@@ -836,7 +836,10 @@ async fn nul_in_a_value_is_invalid_text() {
             .await;
         let found = Post::filter(Post::title.eq("a\0b")).first().on(&db).await;
         if db.dialect() == Dialect::Postgres {
-            assert!(matches!(made, Err(Error::InvalidText { .. })), "{made:?}");
+            assert!(
+                matches!(&made, Err(Error::UnstorableValue { column: Some(c), .. }) if c == "title"),
+                "{made:?}"
+            );
             assert!(matches!(found, Err(Error::InvalidText { .. })), "{found:?}");
         } else {
             assert_eq!(made.unwrap().title, "a\0b");

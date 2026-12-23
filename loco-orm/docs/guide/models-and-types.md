@@ -27,6 +27,7 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard](#432-quoting-quote-quotestring-typecast-the-wide-integer-guard)
 - [455. Named types you meet in signatures](#455-named-types-you-meet-in-signatures)
 - [525. Time-zone-aware attributes](#525-time-zone-aware-attributes)
+- [600. What a column can hold](#600-what-a-column-can-hold)
 
 ## 17. Enums
 
@@ -1868,8 +1869,8 @@ pub struct Price {
 # fn main() {}
 ```
 
-The precision (`p`) is not checked here: PostgreSQL refuses an overflowing `numeric(p, s)` itself (`value_out_of_range`) and
-SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
+A value with more than `p - s` digits before the point is `Error::ValueOutOfRange` naming the column, on both databases, before
+anything is sent. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
 
 ## 545. The password reset token
 
@@ -2078,3 +2079,51 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `parse_range` | `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound is read with TimeZone::parse; a bound that is not a time i |
 | `parse_time_of_day` | A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column). |
 | `with_zone_sync` | `Time.use_zone` for synchronous code. |
+
+## 600. What a column can hold
+
+What a write stores reads back equal, and `eq` finds it. A value the database cannot give back is refused before
+the statement is sent, with an error that names the column, so a write that answers `Err` stores nothing.
+
+```rust
+# use loco_orm::prelude::*;
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Offer>(&db).await?; run(&db).await }
+#[model(table_name = "offers")]
+pub struct Offer {
+    pub id: Id<Offer>,
+    #[column(decimal(10, 2))]
+    pub price: Decimal,
+    pub weight: Option<f64>,
+}
+# async fn run(db: &Db) -> Result<()> {
+let offer = Offer::new().set(Offer::price, "19.995".parse::<Decimal>().unwrap()).create().on(db).await?;
+assert_eq!(offer.price.to_string(), "20.00");
+
+let big = Offer::new().set(Offer::price, Decimal::from(100_000_000)).create().on(db).await;
+assert!(matches!(big, Err(Error::ValueOutOfRange { column: Some(c), .. }) if c == "price"));
+assert_eq!(Offer::query().count().on(db).await?, 1);
+# Ok(()) }
+```
+
+| Value | SQLite | PostgreSQL |
+|---|---|---|
+| `Decimal` | whole numbers in the `i64` range, others up to about 15 digits; more is `Error::UnstorableValue` | every `Decimal` |
+| `Decimal` in `decimal(p, s)` | rounded to `s` places with `#[column(decimal(p, s))]`, otherwise kept as written | rounded to `s` places |
+| NaN in a float | `Error::NotNullViolation`, in a nullable column too | stored |
+| infinity in a float | stored | stored |
+| JSON nested more than 127 deep, or a NaN or infinity in a `Json<T>` | `Error::UnstorableValue` | `Error::UnstorableValue` |
+| JSON number past the `i64` range | `Error::UnstorableValue` when the whole document is that number | stored |
+| U+0000 in text or JSON | stored | `Error::UnstorableValue` |
+| leap second (`23:59:60`) | stored | `Error::UnstorableValue` |
+| text longer than `limit(n)` | stored | `Error::ValueTooLong` |
+| time finer than a microsecond | cut to the microsecond | cut to the microsecond |
+
+- A SQLite decimal column holds numbers, as in Rails, so ranges, ordering and sums work. Rows stored before a value
+  was refused still load, rounded as they were stored. For more digits on SQLite, store the amount as an integer in its smallest unit.
+- PostgreSQL cuts blanks past the limit of a `varchar(n)` without an error, and pads a `char(n)` with blanks.
+  `create()` answers the row as stored. Put `#[column(char = n)]` on a `char(n)` field.
+- `#[column(decimal(p, s))]` casts on assignment, so the record has the stored value before it is saved, as in Rails.
+  Without it `create()` and `update()` answer the value the database kept.
+- An enum label the type does not know reads as `None` in an `Option` field, as Rails reads `nil`, and logs a
+  warning with the column. In a required field it is `Error::Decode`.
+- A document that is only a number, such as `1.0`, reads back as `1` from a SQLite `json` column.

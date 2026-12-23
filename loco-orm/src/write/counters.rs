@@ -253,6 +253,7 @@ fn statement<M: Writable>(
         let op = if *by < 0 { BinOp::Sub } else { BinOp::Add };
         sets.push((column, base.binary(op, Node::Bind(amount))));
     }
+    crate::ast::narrow(&mut sets, M::COLUMNS);
     for (column, count) in resets {
         let bind = fit(wide::<M>(column), Some(*count), *count)?;
         sets.push((column, Node::Bind(bind)));

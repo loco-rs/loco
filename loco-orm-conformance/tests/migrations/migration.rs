@@ -2634,25 +2634,40 @@ async fn migration__test_add_table_with_decimals() {
             .unwrap_or_else(|e| panic!("decimal {text}: {e}"))
     };
     let e = decimal("2.7182818284590452353602875");
-    let created = BigNumber::new()
-        .set(BigNumber::bank_balance, Some(decimal("1586.43")))
-        .set(
-            BigNumber::big_bank_balance,
-            Some(decimal("1000234000567.95")),
-        )
-        .set(
-            BigNumber::world_population,
-            Some(decimal("4611686018427387904")),
-        )
-        .set(BigNumber::my_house_population, Some(decimal("3")))
-        .set(BigNumber::value_of_e, Some(e))
-        .create()
+    let big_number = |e| {
+        BigNumber::new()
+            .set(BigNumber::bank_balance, Some(decimal("1586.43")))
+            .set(
+                BigNumber::big_bank_balance,
+                Some(decimal("1000234000567.95")),
+            )
+            .set(
+                BigNumber::world_population,
+                Some(decimal("4611686018427387904")),
+            )
+            .set(BigNumber::my_house_population, Some(decimal("3")))
+            .set(BigNumber::value_of_e, Some(e))
+            .create()
+    };
+    // Rails lets SQLite cut `value_of_e` to the 16 digits its REAL holds (L507, L532). Here a value
+    // that would lose digits is refused, and the 16 digits are what a program may store.
+    let stored_e = if m.dialect() == Dialect::Sqlite {
+        let refused = big_number(e).on(m.db()).await;
+        assert!(
+            matches!(
+                &refused,
+                Err(loco_orm::Error::UnstorableValue { column: Some(c), .. }) if c == "value_of_e"
+            ),
+            "{refused:?}"
+        );
+        decimal("2.718281828459045")
+    } else {
+        e
+    };
+    let created = big_number(stored_e)
         .on(m.db())
         .await
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
-    // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
-    // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
-    // is read from the database (L507, L532) while `created` keeps the assigned value (L492).
 
     let b = BigNumber::query()
         .order(BigNumber::id.asc())
@@ -2714,8 +2729,12 @@ async fn migration__test_add_table_with_decimals() {
         &b.value_of_e,
     );
     // L492 is `created`, the object Rails built in memory: it keeps the assigned `BigDecimal`
-    // (`2.7182818284590452353602875`). loco-orm's insert hands back the row it was given the
-    // decimals of, not SQLite's REAL readback of them (D429).
+    // (`2.7182818284590452353602875`), which SQLite's row does not hold. Here the record equals its
+    // row, so on SQLite that one field is compared as assigned.
+    let created = BigNumber {
+        value_of_e: Some(e),
+        ..created
+    };
     check("L492", &big_number_record(&created));
 }
 

@@ -438,7 +438,14 @@ fn array_normalised(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static
     // The text form is built first, so a bad element is a configuration
     // error even on SQLite.
     let (bind, element) = match b {
-        Bind::Array(element, items) => (Bind::Text(array_literal(items)?), *element),
+        Bind::Array(element, items) => {
+            if *element != Element::Bytes
+                && let Some(bytes) = items.iter().find(|i| matches!(i, Bind::Bytes(_)))
+            {
+                return Err(bad_element(bytes));
+            }
+            (Bind::Text(array_literal(items)?), *element)
+        }
         Bind::Null(LogicalType::Array(element)) => (Bind::Null(LogicalType::Text), *element),
         other => return Ok((other.clone(), None)),
     };
@@ -513,7 +520,11 @@ const fn array_type(element: Element) -> &'static str {
         Element::SmallInt => "smallint[]",
         Element::Integer => "integer[]",
         Element::BigInt => "bigint[]",
+        Element::Real => "real[]",
         Element::Double => "double precision[]",
+        Element::Date => "date[]",
+        Element::Time => "time[]",
+        Element::Bytes => "bytea[]",
         Element::Text => "text[]",
         Element::Uuid => "uuid[]",
         Element::NaiveDateTime => "timestamp[]",
@@ -524,8 +535,19 @@ const fn array_type(element: Element) -> &'static str {
     }
 }
 
-/// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
+fn bad_element(item: &Bind) -> Error {
+    Error::Configuration(format!("{item:?} cannot be an array element"))
+}
+
+/// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`. Bytes stand only beside bytes.
 pub fn array_literal(items: &[Bind]) -> Result<String> {
+    if let Some(bytes) = items.iter().find(|i| matches!(i, Bind::Bytes(_)))
+        && !items
+            .iter()
+            .all(|i| matches!(i, Bind::Bytes(_) | Bind::Null(_)))
+    {
+        return Err(bad_element(bytes));
+    }
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
         if n > 0 {
@@ -559,7 +581,7 @@ fn array_element(out: &mut String, item: &Bind) -> Result<()> {
             Ok(())
         }
         Bind::Json(v) => {
-            quoted_element(out, &v.to_string());
+            quoted_element(out, &crate::types::jsonb_text(v));
             Ok(())
         }
         Bind::Text(v) | Bind::Enum(_, v) => {
@@ -581,6 +603,18 @@ fn scalar_element(out: &mut String, item: &Bind) -> Result<()> {
         Bind::I16(v) => write!(out, "{v}"),
         Bind::I32(v) => write!(out, "{v}"),
         Bind::I64(v) => write!(out, "{v}"),
+        Bind::F32(v) if v.is_finite() => write!(out, "{v:?}"),
+        Bind::F32(v) => return scalar_element(out, &Bind::F64(f64::from(*v))),
+        Bind::Date(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d")),
+        Bind::Time(v) => write!(out, "\"{}\"", v.format("%H:%M:%S%.6f")),
+        Bind::Bytes(v) => {
+            out.push_str("\"\\\\x");
+            for byte in v {
+                let _ = write!(out, "{byte:02x}");
+            }
+            out.push('"');
+            Ok(())
+        }
         Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
         Bind::F64(v) if v.is_infinite() => {
             write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
@@ -588,11 +622,7 @@ fn scalar_element(out: &mut String, item: &Bind) -> Result<()> {
         Bind::F64(v) => write!(out, "{v:?}"),
         Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
         Bind::Decimal(v) => write!(out, "{v}"),
-        other => {
-            return Err(Error::Configuration(format!(
-                "{other:?} cannot be an array element"
-            )))
-        }
+        other => return Err(bad_element(other)),
     };
     Ok(())
 }

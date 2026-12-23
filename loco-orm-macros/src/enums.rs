@@ -553,7 +553,7 @@ fn scalar_enum_impls(
     quote! {
         impl #p::SqlType for #name {
             fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+                #p::unknown_enum_is_null(row, index, <Self as #p::SqlType>::decode(row, index))
             }
             const LOGICAL: #p::LogicalType = #logical;
             fn to_bind(&self) -> #p::Bind {

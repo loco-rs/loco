@@ -79,7 +79,11 @@ impl LogicalType {
                 Element::SmallInt => "smallint[]",
                 Element::Integer => "integer[]",
                 Element::BigInt => "bigint[]",
+                Element::Real => "real[]",
                 Element::Double => "double[]",
+                Element::Date => "date[]",
+                Element::Time => "time[]",
+                Element::Bytes => "binary[]",
                 Element::Text => "text[]",
                 Element::Uuid => "uuid[]",
                 Element::NaiveDateTime => "timestamp[]",
@@ -104,7 +108,11 @@ pub enum Element {
     SmallInt,
     Integer,
     BigInt,
+    Real,
     Double,
+    Date,
+    Time,
+    Bytes,
     Text,
     Uuid,
     /// `timestamp[]`.
@@ -205,6 +213,11 @@ impl Held {
     #[must_use]
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// Whether the value is past its column's range, rather than of the wrong kind.
+    pub(crate) fn out_of_range(&self) -> bool {
+        self.get::<TooBig>().is_some()
     }
 
     pub(crate) fn get<V: 'static>(&self) -> Option<&V> {
@@ -378,6 +391,15 @@ pub(crate) fn quoted_time(t: Time) -> String {
     )
 }
 
+/// `t` without what is finer than a microsecond, which neither database stores.
+pub(crate) fn whole_micros<T: chrono::Timelike>(t: T) -> T {
+    let nanos = t.nanosecond();
+    if nanos.is_multiple_of(1_000) {
+        return t;
+    }
+    t.with_nanosecond(nanos / 1_000 * 1_000).unwrap_or(t)
+}
+
 /// Truncate a timestamp to microseconds, the precision both dialects store.
 #[must_use]
 #[doc(hidden)]
@@ -525,16 +547,55 @@ simple_sql_type!(f32, Real, F32, get_f32);
 simple_sql_type!(f64, Double, F64, get_f64);
 simple_sql_type!(String, Text, Text, get_string);
 simple_sql_type!(Vec<u8>, Bytes, Bytes, get_bytes);
+simple_sql_type!(Date, Date, Date, get_date);
+
 simple_sql_type!(
     NaiveDateTime,
     NaiveDateTime,
     NaiveDateTime,
     get_naive_datetime
 );
-simple_sql_type!(Date, Date, Date, get_date);
 simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
-simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
+
+impl SqlType for Decimal {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Decimal(*self)
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        row.get_decimal(index)
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Decimal(value) => Some(*value),
+            Bind::Held(held) => held.get::<TooBig>().map(|value| value.0),
+            _ => None,
+        }
+    }
+}
+
+/// A decimal with more digits before the point than its column declares.
+struct TooBig(Decimal);
+
+/// What a `#[column(decimal(P, S))]` write sends: the value, unless it has more than `P - S` digits
+/// before the point. PostgreSQL refuses that value; `SQLite` would keep it and a read would cut it.
+#[doc(hidden)]
+#[must_use]
+pub fn fit_decimal<const P: u32, const S: u32>(bind: Bind) -> Bind {
+    match bind {
+        Bind::Decimal(value)
+            if value.trunc().mantissa().unsigned_abs().checked_ilog10()
+                >= Some(P.saturating_sub(S)) =>
+        {
+            Bind::Held(Held::by_text(
+                format!("numeric field overflow: {value} does not fit decimal({P}, {S})"),
+                TooBig(value),
+            ))
+        }
+        other => other,
+    }
+}
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
 
 /// A `numeric` of any width, held as its decimal text: what `BigDecimal` is in Rails.
@@ -579,7 +640,7 @@ impl SqlType for Numeric {
         Bind::Numeric(self.0)
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        Ok(row.get_decimal(index)?.map(|d| Self(d.to_string())))
+        Ok(row.get_numeric(index)?.map(Self))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
@@ -601,7 +662,16 @@ impl SqlType for i128 {
         Bind::Numeric(self.to_string())
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        Ok(row.get_decimal(index)?.and_then(|d| decimal_to_i128(&d)))
+        let Some(text) = row.get_numeric(index)? else {
+            return Ok(None);
+        };
+        let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
+        whole
+            .parse()
+            .ok()
+            .filter(|_| fraction.bytes().all(|b| b == b'0'))
+            .map(Some)
+            .ok_or_else(|| Error::decode(index, format!("`{text}` is not a 128-bit integer")))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
@@ -612,11 +682,46 @@ impl SqlType for i128 {
     }
 }
 
-/// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
-/// `f64`, `String`, `Uuid`, `NaiveDateTime`, `Timestamp`, `Decimal` and `Json<T>` (`jsonb[]`).
+/// Write `value` for a `jsonb` column. `jsonb` keeps numbers as decimals, so a float too large to
+/// have a fraction would read back as an integer: it is written with one.
+pub(crate) fn write_jsonb(
+    out: impl std::io::Write,
+    value: &serde_json::Value,
+) -> serde_json::Result<()> {
+    struct WholeFloats;
+    impl serde_json::ser::Formatter for WholeFloats {
+        fn write_f64<W: ?Sized + std::io::Write>(
+            &mut self,
+            out: &mut W,
+            v: f64,
+        ) -> std::io::Result<()> {
+            if v.abs() >= 1e16 {
+                write!(out, "{v:.1}")
+            } else {
+                serde_json::ser::CompactFormatter.write_f64(out, v)
+            }
+        }
+    }
+    value.serialize(&mut serde_json::Serializer::with_formatter(
+        out,
+        WholeFloats,
+    ))
+}
+
+/// [`write_jsonb`] into a string.
+pub(crate) fn jsonb_text(value: &serde_json::Value) -> String {
+    let mut out = Vec::new();
+    // Writing to a `Vec` cannot fail, and JSON text is UTF-8.
+    let _ = write_jsonb(&mut out, value);
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`, `f32`,
+/// `f64`, `String`, `Vec<u8>`, `Uuid`, `Date`, `Time`, `NaiveDateTime`, `Timestamp`, `Decimal`
+/// and `Json<T>` (`jsonb[]`).
 #[diagnostic::on_unimplemented(
     message = "`Vec<{Self}>` is not a column type",
-    note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
+    note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Uuid`, `Date`, `Time`, `NaiveDateTime`, `Timestamp`, `Decimal` or `Json<T>`; bytes are `Vec<u8>`"
 )]
 #[doc(hidden)]
 pub trait ArrayItem: SqlType {
@@ -672,6 +777,18 @@ macro_rules! array_item {
     };
 }
 
+/// `jsonb[]` of untyped documents.
+impl ArrayItem for serde_json::Value {
+    const ELEMENT: Element = Element::Json;
+    fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
+        Ok(Json::<Self>::decode_array(row, index)?.map(|v| v.into_iter().map(|d| d.0).collect()))
+    }
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        Ok(Json::<Self>::decode_array_nullable(row, index)?
+            .map(|v| v.into_iter().map(|d| d.map(|d| d.0)).collect()))
+    }
+}
+
 impl<T> ArrayItem for Json<T>
 where
     T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
@@ -706,7 +823,11 @@ array_item! {
     i16, SmallInt, get_array_i16, get_array_opt_i16;
     i32, Integer, get_array_i32, get_array_opt_i32;
     i64, BigInt, get_array_i64, get_array_opt_i64;
+    f32, Real, get_array_f32, get_array_opt_f32;
     f64, Double, get_array_f64, get_array_opt_f64;
+    Vec<u8>, Bytes, get_array_bytes, get_array_opt_bytes;
+    Date, Date, get_array_date, get_array_opt_date;
+    Time, Time, get_array_time, get_array_opt_time;
     String, Text, get_array_string, get_array_opt_string;
     Uuid, Uuid, get_array_uuid, get_array_opt_uuid;
     NaiveDateTime, NaiveDateTime, get_array_naive_datetime, get_array_opt_naive_datetime;
@@ -730,7 +851,7 @@ macro_rules! binary_be {
         }
     )+};
 }
-binary_be!(i16, i32, i64, f64);
+binary_be!(i16, i32, i64, f32, f64);
 
 impl BinaryElement for bool {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
@@ -1171,9 +1292,9 @@ where
 {
     const LOGICAL: LogicalType = LogicalType::Json;
     fn to_bind(&self) -> Bind {
-        match serde_json::to_value(&self.0) {
+        match crate::json_document::of(&self.0) {
             Ok(value) => Bind::Json(value),
-            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            Err(message) => Bind::Unencodable(message),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
@@ -1222,9 +1343,9 @@ where
     const LOGICAL: LogicalType = LogicalType::Json;
     fn to_bind(&self) -> Bind {
         match &self.value {
-            Some(v) => match serde_json::to_value(v) {
+            Some(v) => match crate::json_document::of(v) {
                 Ok(value) => Bind::Json(value),
-                Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+                Err(message) => Bind::Unencodable(message),
             },
             None => Bind::Null(LogicalType::Json),
         }
@@ -1427,11 +1548,21 @@ pub fn decode_nullable_strict<T: SqlType>(
     T::decode(row, index).map_err(|e| e.in_column(model, column))
 }
 
-/// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field.
+/// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field, as Rails reads it as
+/// nil; the log says so, because saving the record back would store the NULL.
 #[doc(hidden)]
-pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+pub fn unknown_enum_is_null<T>(
+    row: &Row,
+    index: usize,
+    read: Result<Option<T>>,
+) -> Result<Option<T>> {
     match read {
-        Err(Error::Decode { message, .. }) if message.contains(" is not a value of ") => Ok(None),
+        Err(Error::Decode { message, .. }) if message.contains(" is not a value of ") => {
+            let names = row.column_names();
+            let column = names.get(index).map_or("", |name| name.as_ref());
+            tracing::warn!(target: "loco_orm", column, "{message}: read as NULL");
+            Ok(None)
+        }
         other => other,
     }
 }

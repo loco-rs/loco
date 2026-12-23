@@ -3078,11 +3078,17 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         | Element::SmallInt
         | Element::Integer
         | Element::BigInt
+        | Element::Real
         | Element::Double => element_number_bind(element, item),
-        Element::NaiveDateTime | Element::Timestamp => element_time_bind(element, item),
-        Element::Text | Element::Uuid | Element::Decimal | Element::Enum(..) | Element::Json => {
-            element_text_bind(element, item)
+        Element::NaiveDateTime | Element::Timestamp | Element::Date | Element::Time => {
+            element_time_bind(element, item)
         }
+        Element::Text
+        | Element::Bytes
+        | Element::Uuid
+        | Element::Decimal
+        | Element::Enum(..)
+        | Element::Json => element_text_bind(element, item),
     }
 }
 
@@ -3093,6 +3099,8 @@ fn element_number_bind(element: Element, item: &Yaml) -> std::result::Result<Bin
         Element::SmallInt => Bind::I16(i16::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
         Element::Integer => Bind::I32(i32::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
         Element::BigInt => Bind::I64(item.as_i64().ok_or(())?),
+        #[allow(clippy::cast_possible_truncation, reason = "the column holds an f32")]
+        Element::Real => Bind::F32(item.as_f64().ok_or(())? as f32),
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
         _ => return Err(()),
     })
@@ -3108,6 +3116,8 @@ fn element_time_bind(element: Element, item: &Yaml) -> std::result::Result<Bind,
         Element::Timestamp => {
             Bind::Timestamp(parse_timestamp(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
         }
+        Element::Date => Bind::Date(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
+        Element::Time => Bind::Time(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
         _ => return Err(()),
     })
 }
@@ -3116,6 +3126,7 @@ fn element_time_bind(element: Element, item: &Yaml) -> std::result::Result<Bind,
 fn element_text_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
     Ok(match element {
         Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
+        Element::Bytes => Bind::Bytes(scalar_text(item).ok_or(())?.into_bytes()),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
         Element::Decimal => Bind::Decimal(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
         Element::Enum(ty, _) => Bind::Enum(ty, scalar_text(item).ok_or(())?),

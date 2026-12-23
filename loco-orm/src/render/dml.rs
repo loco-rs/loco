@@ -7,10 +7,11 @@ use super::expr::{condition, expr, list_w, table_ref};
 use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
-    ConflictAction, ConflictAst, DeleteAst, InsertAst, SelectAst, Statement, UpdateAst,
+    ConflictAction, ConflictAst, DeleteAst, InsertAst, Node, SelectAst, Statement, UpdateAst,
     UpdateFromAst,
 };
 use crate::error::{Dialect, Error};
+use crate::types::Bind;
 
 type Out<T> = crate::error::Result<T>;
 
@@ -41,11 +42,31 @@ fn returning<S: Sink>(out: &mut S, columns: &[&'static str]) {
     }
 }
 
+/// Refuse a value for `column` that never became a database value, or an array holding one the
+/// database would change: an array leaves here as text, which the driver cannot check.
+fn storable(bind: &Bind, column: &str, dialect: Dialect) -> Out<()> {
+    match bind {
+        Bind::Array(..) | Bind::Unencodable(_) | Bind::Held(_) => {
+            crate::driver::storable(bind, column, dialect)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// [`storable`] for the value of a `SET`.
+fn storable_expr(value: &Node, column: &str, dialect: Dialect) -> Out<()> {
+    match value {
+        Node::Bind(bind) => storable(bind, column, dialect),
+        _ => Ok(()),
+    }
+}
+
 fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> {
     out.push("UPDATE ");
     table_ref(out, ast.table);
     out.push(" SET ");
     list_w(out, &ast.sets, |o, (column, value)| {
+        storable_expr(value, column, D::DIALECT)?;
         o.ident(column);
         o.push(" = ");
         expr::<D, S>(value, o)
@@ -69,6 +90,7 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     out.ident(crate::ast::UPDATE_ALIAS);
     out.push(" SET ");
     list_w(out, &ast.sets, |o, (column, value)| {
+        storable_expr(value, column, D::DIALECT)?;
         o.ident(column);
         o.push(" = ");
         expr::<D, S>(value, o)
@@ -177,6 +199,7 @@ fn on_conflict<D: SqlDialect, S: Sink>(conflict: &ConflictAst, out: &mut S) -> O
         ConflictAction::Update { sets, filter } => {
             out.push(" DO UPDATE SET ");
             list_w(out, sets, |o, (column, value)| {
+                storable_expr(value, column, D::DIALECT)?;
                 o.ident(column);
                 o.push(" = ");
                 expr::<D, S>(value, o)
@@ -211,6 +234,9 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
                 for (j, bind) in row.iter().enumerate() {
                     if j > 0 {
                         out.push(", ");
+                    }
+                    if let Some(column) = ast.columns.get(j) {
+                        storable(bind, column, D::DIALECT)?;
                     }
                     out.bind(bind)?;
                 }
@@ -284,6 +310,9 @@ pub fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
                 for (j, bind) in row.into_iter().enumerate() {
                     if j > 0 {
                         out.push(", ");
+                    }
+                    if let Some(column) = ast.columns.get(j) {
+                        storable(&bind, column, D::DIALECT)?;
                     }
                     out.bind_owned(bind)?;
                 }

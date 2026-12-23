@@ -656,6 +656,15 @@ pub enum Error {
         /// The database's own message (`invalid byte sequence for encoding "UTF8": 0x00`).
         message: String,
     },
+    /// A value the database could not give back equal, refused before anything is stored: a
+    /// decimal with more digits than SQLite keeps, a leap second on PostgreSQL, text with a NUL
+    /// character on PostgreSQL, a JSON document that does not read back.
+    UnstorableValue {
+        /// The column the value was for; `None` when the statement does not tell.
+        column: Option<String>,
+        /// What is wrong with the value.
+        message: String,
+    },
     /// The database chose this statement as a deadlock victim.
     Deadlock,
     /// Serializable or repeatable-read conflict.
@@ -1056,6 +1065,7 @@ impl Error {
             Self::ValueOutOfRange { .. } => "value_out_of_range",
             Self::ValueTooLong { .. } => "value_too_long",
             Self::InvalidText { .. } => "invalid_text",
+            Self::UnstorableValue { .. } => "unstorable_value",
             Self::Deadlock => "deadlock",
             Self::SerializationFailure => "serialization_failure",
             Self::LockTimeout => "lock_timeout",
@@ -1205,9 +1215,22 @@ impl fmt::Display for Error {
             Self::NotNullViolation(v) => write!(f, "not-null violation: {}", v.message),
             Self::CheckViolation(v) => write!(f, "check violation: {}", v.message),
             Self::ExclusionViolation(v) => write!(f, "exclusion violation: {}", v.message),
+            Self::ValueOutOfRange {
+                column: Some(column),
+                message,
+            } => write!(f, "value out of range for `{column}`: {message}"),
             Self::ValueOutOfRange { message, .. } => write!(f, "value out of range: {message}"),
+            Self::ValueTooLong {
+                column: Some(column),
+                message,
+            } => write!(f, "value too long for `{column}`: {message}"),
             Self::ValueTooLong { message, .. } => write!(f, "value too long: {message}"),
             Self::InvalidText { message } => write!(f, "invalid text: {message}"),
+            Self::UnstorableValue {
+                column: Some(column),
+                message,
+            } => write!(f, "cannot store the value of `{column}`: {message}"),
+            Self::UnstorableValue { message, .. } => write!(f, "cannot store a value: {message}"),
             Self::Deadlock => f.write_str("deadlock detected"),
             Self::SerializationFailure => f.write_str("serialization failure"),
             Self::LockTimeout => f.write_str("lock timeout"),

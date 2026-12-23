@@ -8,16 +8,16 @@
 3 Postgres ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
 4 Sqlite OK INSERT INTO "users" ("id", "id", "id", "id") | [] | [] false
 4 Postgres OK INSERT INTO "users" ("id", "id", "id", "id") | [] | [] false
-5 Sqlite ERR configuration Configuration("nope")
-5 Postgres ERR configuration Configuration("nope")
+5 Sqlite ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
+5 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 6 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 6 Postgres OK INSERT INTO "posts" ("n", "c""d", "n", "id") ON CONFLICT ("title", "title", (FALSE OVER (PARTITION BY $1, $2 ORDER BY "s"."t"."title" DESC)) OR (CAST($3 AS text[]) NOT ILIKE "__k86" ESCAPE $4)) DO UPDATE SET  WHERE $5 RETURNING "id", "n" | [Text("50%_"), Timestamp(2007-12-21T07:35:25Z), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("!"), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
 7 Sqlite OK INSERT INTO "users" DEFAULT VALUES RETURNING ROUND(substr(CAST("a"."b.c"."n" AS BLOB), ?, length(?)) = ?, ? BETWEEN "users"."title" AND "t"."id"), TRUE | [I32(1), Bytes([105, 116, 39, 115]), Bytes([105, 116, 39, 115]), Uuid(00000000-0000-0000-f3a0-b2f67311dddd)] | [] false
 7 Postgres OK INSERT INTO "users" DEFAULT VALUES RETURNING ROUND(left("a"."b.c"."n", length($1)) = $2, $3 BETWEEN "users"."title" AND "t"."id"), TRUE | [Text("it's"), Text("it's"), Uuid(00000000-0000-0000-f3a0-b2f67311dddd)] | [] false
 8 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-8 Postgres ERR configuration Configuration("nope")
-9 Sqlite ERR configuration Configuration("nope")
-9 Postgres ERR configuration Configuration("nope")
+8 Postgres ERR unstorable_value UnstorableValue { column: Some("title"), message: "nope" }
+9 Sqlite ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
+9 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 10 Sqlite OK INSERT INTO "we""ird" ("n", "title", "n", "n") ON CONFLICT  DO NOTHING RETURNING "id", "n", substr(CAST("we""ird"."n" AS BLOB), ? - length(?)) = ?, SUM(?) NOT LIKE "a"."b.c"."n" | [I32(0), Bytes([195, 188, 240, 159, 166, 128]), Bytes([195, 188, 240, 159, 166, 128]), Decimal(934.28)] | [] false
 10 Postgres OK INSERT INTO "we""ird" ("n", "title", "n", "n") ON CONFLICT  DO NOTHING RETURNING "id", "n", right("we""ird"."n", length($1)) = $2, SUM($3) NOT LIKE "a"."b.c"."n" | [Text("ü🦀"), Text("ü🦀"), Decimal(934.28)] | [] false
 11 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
@@ -25,11 +25,11 @@
 12 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 12 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 13 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-13 Postgres ERR configuration Configuration("nope")
+13 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 14 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 14 Postgres OK INSERT INTO "s"."t" ("n", "title", "id") VALUES (CAST($1 AS boolean[]), $2, $3), ($4, $5, $6), ($7, $8, CAST($9 AS bigint[])) ON CONFLICT  WHERE "__k107" DO NOTHING RETURNING "id", left("a"."b.c"."c""d" + $10, length($11)) = $12 | [Null(Text), Text("it's"), F32(1.5), I64(-3705208074124068733), Json(Object {"a": Array [Number(1), Number(2)]}), I64(7798799398297194651), I64(5076603160352914694), Json(Object {"a": Array [Number(1), Number(2)]}), Null(Text), Text("50%_"), Text("a"), Text("a")] | [] false
-15 Sqlite ERR configuration Configuration("nope")
-15 Postgres ERR configuration Configuration("nope")
+15 Sqlite ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
+15 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 16 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 16 Postgres OK INSERT INTO "we""ird" ("title") VALUES ($1) RETURNING "n", $2 IS NULL AND MIN("__k86"), CAST($3 AS text[]) | [Timestamp(2030-02-16T11:18:32Z), Date(2020-02-29), Null(Text)] | [] false
 17 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
@@ -76,8 +76,8 @@
 37 Postgres ERR configuration Configuration("nope")
 38 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 38 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-39 Sqlite ERR configuration Configuration("nope")
-39 Postgres ERR configuration Configuration("nope")
+39 Sqlite ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
+39 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 40 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 40 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 41 Sqlite OK INSERT INTO "t" DEFAULT VALUES RETURNING "id", ? IS NOT NULL FILTER (WHERE SUM("we""ird"."n")), (TRUE) > ("posts"."title" <> "users"."n") | [I64(7)] | [] false
@@ -85,7 +85,7 @@
 42 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 42 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 43 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-43 Postgres ERR configuration Configuration("nope")
+43 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 44 Sqlite OK INSERT INTO "t" ("title", "title", "c""d", "title") VALUES (?, ?, ?, ?) ON CONFLICT (substr(CAST("total" AS BLOB), ? - length(?)) = ?) WHERE instr(substr(CAST(? AS BLOB), ? - length(?)) = ?, ?) > ? DO UPDATE SET  RETURNING "n", ? < "s"."t"."n" - ? | [Date(2020-02-29), NaiveDateTime(2022-07-10T03:03:32.000000005), Text("a"), I64(6641095674582280495), I32(0), Bytes([105, 116, 39, 115]), Bytes([105, 116, 39, 115]), Text("50%_"), I32(0), Bytes([53, 48, 37, 95]), Bytes([53, 48, 37, 95]), Text("a"), I32(0), I64(7), I64(2)] | [] false
 44 Postgres OK INSERT INTO "t" ("title", "title", "c""d", "title") VALUES ($1, $2, $3, $4) ON CONFLICT (right("total", length($5)) = $6) WHERE strpos(right($7, length($8)) = $9, $10) > $11 DO UPDATE SET  RETURNING "n", $12 < "s"."t"."n" - $13 | [Date(2020-02-29), NaiveDateTime(2022-07-10T03:03:32.000000005), Text("a"), I64(6641095674582280495), Text("it's"), Text("it's"), Text("50%_"), Text("50%_"), Text("50%_"), Text("a"), I32(0), I64(7), I64(2)] | [] false
 45 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
@@ -93,7 +93,7 @@
 46 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 46 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 47 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-47 Postgres ERR configuration Configuration("nope")
+47 Postgres ERR unstorable_value UnstorableValue { column: Some("title"), message: "nope" }
 48 Sqlite OK INSERT INTO "a"."b.c" ("n", "n", "c""d") RETURNING CAST("s"."t"."id" AS DOUBLE PRECISION) IS (? >> ?) | [Null(Integer), Text("it's")] | [] false
 48 Postgres OK INSERT INTO "a"."b.c" ("n", "n", "c""d") RETURNING CAST("s"."t"."id" AS DOUBLE PRECISION) IS NOT DISTINCT FROM ($1 >> $2) | [Null(Integer), Text("it's")] | [] false
 49 Sqlite OK INSERT INTO "t" ("n") VALUES (?), (?) ON CONFLICT ("title", NOT substr(CAST("t"."c""d" AS BLOB), ?, length(?)) = ?) DO UPDATE SET  WHERE ? RETURNING "title", "id" | [I32(1787537914), Json(Object {"a": Array [Number(1), Number(2)]}), I32(1), Bytes([53, 48, 37, 95]), Bytes([53, 48, 37, 95]), Decimal(813.82)] | [] false
@@ -102,8 +102,8 @@
 50 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT ("id", (CASE WHEN ("t"."id") THEN "s"."t"."c""d" WHEN ("t"."n") THEN "t"."id" END) FILTER (WHERE left($1, length($2)) = $3), TRUE) WHERE $4 AND CAST("a"."b.c"."n" AS DOUBLE PRECISION) < (TRUE) - "t"."c""d" DO NOTHING RETURNING "n", NOT ($5 IS DISTINCT FROM "s"."t"."title"), ((TRUE) LIKE CAST($6 AS integer[]) ESCAPE $7) = ANY(TRUE) | [I64(4), Text("it's"), Text("it's"), Null(Text), I64(5), Text("{1,2}"), Text("\"")] | [] false
 51 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 51 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-52 Sqlite ERR configuration Configuration("nope")
-52 Postgres ERR configuration Configuration("nope")
+52 Sqlite ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
+52 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 53 Sqlite OK INSERT INTO "we""ird" ("n", "c""d") RETURNING "n", "id" | [] | [] false
 53 Postgres OK INSERT INTO "we""ird" ("n", "c""d") RETURNING "n", "id" | [] | [] false
 54 Sqlite OK INSERT INTO "users" ("c""d") VALUES (?), (?) ON CONFLICT ("id", "t"."c""d") DO NOTHING RETURNING "n", "title", "a"."b.c"."id" | [Bool(true), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
@@ -128,16 +128,16 @@
 63 Postgres OK INSERT INTO "posts" ("id", "title", "c""d") VALUES ($1, CAST($2 AS text[]), CAST($3 AS integer[])), ($4, $5, $6), ($7, CAST($8 AS integer[]), $9), (CAST($10 AS boolean[]), $11, $12) | [Bytes([1, 2, 3]), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("{1,2}"), I32(2000623731), Text("ü🦀"), Bytes([1, 2, 3]), Text("ü🦀"), Text("{1,2}"), I64(-5510243426393798270), Text("{}"), Null(Text), Time(22:05:06)] | [] false
 64 Sqlite OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT ("we""ird"."id" IS NOT NULL) DO NOTHING RETURNING ("users"."id" NOT IN (?, "__k82", "t"."c""d")) - (TRUE), "t"."n" | [I64(7226546368153183935)] | [] false
 64 Postgres OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT ("we""ird"."id" IS NOT NULL) DO NOTHING RETURNING ("users"."id" NOT IN ($1, "__k82", "t"."c""d")) - (TRUE), "t"."n" | [I64(7226546368153183935)] | [] false
-65 Sqlite ERR configuration Configuration("nope")
-65 Postgres ERR configuration Configuration("nope")
+65 Sqlite ERR unstorable_value UnstorableValue { column: Some("id"), message: "nope" }
+65 Postgres ERR unstorable_value UnstorableValue { column: Some("id"), message: "nope" }
 66 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 66 Postgres OK INSERT INTO "posts" ("id") VALUES ($1), ($2), ($3) ON CONFLICT ("users"."id" << "posts"."c""d", (COUNT(*)) - ("s"."t"."c""d" IS NULL)) DO NOTHING RETURNING "a"."b.c"."id" @> "a"."b.c"."n" | [NaiveDateTime(2024-11-10T03:56:31.000000005), Timestamp(2018-11-23T21:32:43Z), Text("ü🦀")] | [] false
 67 Sqlite OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), (LOWER(?) LIKE LOWER("t"."n")) IS CAST(? AS TEXT)) DO UPDATE SET  RETURNING substr(CAST(TRUE AS BLOB), ?, length(?)) = ?, "users"."title" IS NOT NULL | [Text("a"), I64(9), I32(1), Bytes([97]), Bytes([97])] | [] false
 67 Postgres OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), ($1 ILIKE "t"."n") IS NOT DISTINCT FROM CAST($2 AS TEXT)) DO UPDATE SET  RETURNING left(TRUE, length($3)) = $4, "users"."title" IS NOT NULL | [Text("a"), I64(9), Text("a"), Text("a")] | [] false
 68 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 68 Postgres OK INSERT INTO "t" ("c""d") VALUES ($1), ($2), (CAST($3 AS boolean[])) ON CONFLICT ("title", "title") DO NOTHING RETURNING "title", "id", "we""ird"."title" >> ("t"."n" BETWEEN "we""ird"."title" AND $4) | [I32(1393801954), F32(1.5), Text("{}"), I64(3)] | [] false
-69 Sqlite ERR configuration Configuration("nope")
-69 Postgres ERR configuration Configuration("nope")
+69 Sqlite ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
+69 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 70 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 70 Postgres ERR configuration Configuration("nope")
 71 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
@@ -146,8 +146,8 @@
 72 Postgres OK INSERT INTO "t" ("id", "title") RETURNING "c""d", "n" | [] | [] false
 73 Sqlite OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT  DO NOTHING RETURNING "id", NOT CAST(? AS DOUBLE PRECISION), LOWER(?) NOT LIKE LOWER(?) ESCAPE ? | [Uuid(00000000-0000-0000-f646-d6e85ddf8a45), I64(936295037003024253), I64(8), Text("\\")] | [] false
 73 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT  DO NOTHING RETURNING "id", NOT CAST($1 AS DOUBLE PRECISION), $2 NOT ILIKE $3 ESCAPE $4 | [Uuid(00000000-0000-0000-f646-d6e85ddf8a45), I64(936295037003024253), I64(8), Text("\\")] | [] false
-74 Sqlite ERR configuration Configuration("nope")
-74 Postgres ERR configuration Configuration("nope")
+74 Sqlite ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
+74 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 75 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 75 Postgres OK INSERT INTO "a"."b.c" ("id", "c""d", "n", "id") VALUES ($1, CAST($2 AS boolean[]), $3, $4) RETURNING "n", "id" | [Uuid(00000000-0000-0000-1c94-67c3a49cee77), Null(Text), Time(15:05:06), Timestamp(2018-10-22T01:04:14Z)] | [] false
 76 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
@@ -155,7 +155,7 @@
 77 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 77 Postgres OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT (right("t"."id", length($1)) = $2) WHERE right((~$3) && MIN($4), length($5)) = $6 DO NOTHING RETURNING "id", "title", ("__k27" AND $7) * $8 | [Text("it's"), Text("it's"), I64(4), F64(NaN), Text("ü🦀"), Text("ü🦀"), Null(Integer), I64(5)] | [] false
 78 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-78 Postgres ERR configuration Configuration("nope")
+78 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 79 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 79 Postgres ERR configuration Configuration("nope")
 80 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
@@ -165,7 +165,7 @@
 82 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 82 Postgres OK INSERT INTO "posts" ("n", "c""d", "id", "c""d") VALUES ($1, $2, $3, $4) RETURNING "id", CAST($5 AS integer[]), $6 & (FALSE) | [Null(Text), Text("a"), Null(Integer), Text("ü🦀"), Text("{1,2}"), Null(Text)] | [] false
 83 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-83 Postgres ERR configuration Configuration("nope")
+83 Postgres ERR unstorable_value UnstorableValue { column: Some("n"), message: "nope" }
 84 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 84 Postgres OK INSERT INTO "t" ("title") VALUES (CAST($1 AS integer[])), ($2), ($3), ($4) ON CONFLICT ("title", "c""d", ("we""ird" NOT LIKE CAST($5 AS text[])) IS NOT NULL) DO NOTHING RETURNING "n", "title" | [Text("{1,2}"), F64(NaN), Text("ü🦀"), Bool(false), Null(Text)] | [] false
 85 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
@@ -183,7 +183,7 @@
 91 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 91 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 92 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-92 Postgres ERR configuration Configuration("nope")
+92 Postgres ERR unstorable_value UnstorableValue { column: Some("c\"d"), message: "nope" }
 93 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 93 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
 94 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }

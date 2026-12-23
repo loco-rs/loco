@@ -886,6 +886,12 @@ impl Generator<'_> {
                 } else {
                     quote! { #p::SqlType::to_bind(&#path(__v)) }
                 };
+                let rebind = match f.decimal_pq {
+                    Some((precision, scale)) => {
+                        quote! { #krate::types::fit_decimal::<#precision, #scale>(#rebind) }
+                    }
+                    None => rebind,
+                };
                 let on_null = if f.normalize_nil {
                     quote! {
                         match #path(::core::option::Option::None) {
@@ -945,7 +951,17 @@ impl Generator<'_> {
                 let ident = &f.ident;
                 let column = &f.column;
                 let ty = &f.ty;
-                if f.nullable {
+                if f.char_len.is_some() {
+                    // A record holds a `char` without its padding, as a read gives it.
+                    let trimmed = if f.nullable { quote!(__v) } else { quote!(__v.unwrap_or_default()) };
+                    quote! {
+                        #column => {
+                            let __v = <#ty as #p::SqlType>::from_bind(__bind)
+                                .map(#krate::types::trim_char);
+                            __row.#ident = #trimmed;
+                        }
+                    }
+                } else if f.nullable {
                     quote! { #column => { __row.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
                 } else {
                     quote! {

@@ -721,6 +721,14 @@ impl Column {
         }
     }
 
+    /// `"precision, scale"` of a decimal column that declares them: the field casts what it is
+    /// given to that scale, so the record equals its row.
+    #[must_use]
+    pub fn orm_decimal(&self) -> Option<String> {
+        let (method, args) = self.orm_call();
+        (method == "decimal" && !args.is_empty()).then_some(args)
+    }
+
     /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `uniqueness`.
     #[must_use]
     pub fn orm_validate(&self) -> Option<String> {

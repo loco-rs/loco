@@ -277,6 +277,10 @@ fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
             StatusCode::BAD_REQUEST,
             ErrorDetail::new("bad_request", "A text value holds a NUL character"),
         ),
+        E::UnstorableValue { .. } => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail::new("bad_request", "The database cannot store a value"),
+        ),
         E::Aborted { .. } => (
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorDetail::new("aborted", "The change was refused"),
