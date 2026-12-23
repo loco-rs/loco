@@ -28,6 +28,14 @@ const TAKEN: [&str; 3] = [
     "src/models/session.rs",
 ];
 
+/// What this generator writes, and a starter with sign-in has.
+const SIGN_IN: [&str; 4] = [
+    "src/models/user.rs",
+    "src/models/session.rs",
+    "src/controllers/sessions.rs",
+    "src/controllers/passwords.rs",
+];
+
 /// Generates authentication.
 ///
 /// # Errors
@@ -45,6 +53,14 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         return Err(Error::Message(
             "there is no src/routes.rs to draw the sign-in routes in; add one with \
              `pub fn draw(routes: &mut RouteSet)` and call it from `Hooks::routes`"
+                .to_string(),
+        ));
+    }
+    if SIGN_IN.iter().all(|file| rrgen.exists(file)) {
+        return Err(Error::Message(
+            "this app already has sign-in; nothing was generated. Its users are in \
+             src/models/user.rs, their sessions in src/models/session.rs, and the pages or \
+             endpoints in src/controllers/sessions.rs and src/controllers/passwords.rs"
                 .to_string(),
         ));
     }
@@ -90,7 +106,8 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     }
     messages.extend(crate::job::register_in_app(
         root,
-        "password_reset_mail_job",
+        "password_reset_job",
+        "PasswordResetJob",
     )?);
 
     messages.push(

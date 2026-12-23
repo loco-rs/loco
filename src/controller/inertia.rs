@@ -385,7 +385,7 @@ fn to_prop(value: impl Serialize) -> Value {
 }
 
 fn address(to: &str) -> Result<HeaderValue> {
-    HeaderValue::try_from(to).map_err(|err| Error::Message(err.to_string()))
+    super::format::location(to).map_err(|err| Error::Message(err.to_string()))
 }
 
 /// `Vary: X-Inertia`: the same address answers HTML or JSON.
@@ -539,6 +539,12 @@ mod tests {
 
     async fn update(inertia: Inertia) -> Result<Response> {
         inertia.redirect("/posts/7")
+    }
+
+    #[test]
+    fn an_address_outside_ascii_is_percent_encoded() {
+        assert_eq!(address("/caf\u{e9}?q=a%20b").unwrap(), "/caf%C3%A9?q=a%20b");
+        assert!(address("/a\r\nx: y").is_err());
     }
 
     async fn away(inertia: Inertia) -> Result<Response> {

@@ -14,12 +14,16 @@ error[E0599]: no associated function or constant named `new` found for struct `P
            candidate #3: `crypto_common::KeyIvInit`
            candidate #4: `crypto_common::KeyIvInit`
            candidate #5: `crypto_common::TryKeyInit`
-           candidate #6: `digest::block_api::VariableOutputCore`
-           candidate #7: `digest::digest::Digest`
-           candidate #8: `futures_intrusive::buffer::ring_buffer::RingBuf`
-           candidate #9: `parking_lot_core::thread_parker::ThreadParkerT`
-           candidate #10: `rand::distr::uniform::UniformSampler`
-           candidate #11: `typenum::marker_traits::Bit`
+           candidate #6: `digest::VariableOutput`
+           candidate #7: `digest::block_api::VariableOutputCore`
+           candidate #8: `digest::core_api::VariableOutputCore`
+           candidate #9: `digest::digest::Digest`
+           candidate #10: `digest::digest::Digest`
+           candidate #11: `digest::mac::Mac`
+           candidate #12: `futures_intrusive::buffer::ring_buffer::RingBuf`
+           candidate #13: `parking_lot_core::thread_parker::ThreadParkerT`
+           candidate #14: `rand::distr::uniform::UniformSampler`
+           candidate #15: `typenum::marker_traits::Bit`
 help: there is a method `ne` with a similar name, but with different arguments
   --> $RUST/core/src/cmp.rs
 

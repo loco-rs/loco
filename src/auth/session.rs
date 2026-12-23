@@ -56,7 +56,7 @@ use std::{
 
 use axum::{
     extract::{FromRef, FromRequestParts, OptionalFromRequestParts, OriginalUri},
-    http::{header, request::Parts, StatusCode},
+    http::{header, request::Parts},
     response::{IntoResponse, IntoResponseParts, Response, ResponseParts},
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -373,7 +373,7 @@ impl Session {
         let jar = SignedCookies::from_headers(
             &parts.headers,
             cookies::key(ctx)?,
-            CookieOptions::from_config(&ctx.config),
+            CookieOptions::from_config(&ctx.config, &ctx.environment),
         );
         let name = Self::cookie_name(ctx);
         if !session_config(ctx).is_some_and(|s| s.store.is_server_side()) {
@@ -1148,6 +1148,9 @@ const MAX_RETURN_TO: usize = 2048;
 /// (both protocol-relative to browsers), any backslash, control characters,
 /// and anything with a scheme — so a crafted sign-in link cannot bounce the
 /// user to another site after they authenticate (open redirect).
+///
+/// The path comes back as it was given; `format::redirect` percent-encodes
+/// what a header cannot hold.
 #[must_use]
 pub fn safe_return_to(value: &str) -> Option<String> {
     let ok = value.starts_with('/')
@@ -1228,7 +1231,7 @@ pub fn signed_out(parts: &Parts, ctx: &AppContext) -> Response {
                 encode(return_to_param(ctx)),
                 encode_return_to(here)
             );
-            (StatusCode::SEE_OTHER, [(header::LOCATION, location)]).into_response()
+            crate::controller::format::redirect(&location).into_response()
         }
         _ => Error::Unauthorized("sign in required".to_string()).into_response(),
     }
@@ -1343,6 +1346,7 @@ where
 mod tests {
     use axum::{
         body::Body,
+        http::StatusCode,
         http::{HeaderMap, HeaderValue, Request},
     };
 
@@ -1649,7 +1653,7 @@ mod tests {
         let jar = SignedCookies::from_headers(
             &HeaderMap::new(),
             cookies::key(&ctx).unwrap(),
-            CookieOptions::from_config(&ctx.config),
+            CookieOptions::from_config(&ctx.config, &ctx.environment),
         );
         let res = respond(Session::from_jar(jar, Session::cookie_name(&ctx)).set_user_id("u-9"));
 

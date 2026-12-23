@@ -86,7 +86,7 @@ pub fn uses_default_session_secret(config: &super::Config) -> bool {
 ///     # All optional:
 ///     cookie_name: loco_session
 ///     max_age: 2592000      # seconds; 30 days (cookie store only)
-///     secure: true          # default: true when `server.host` is https
+///     secure: true          # default: true in production, or when `server.host` is https
 ///     sign_in_path: /login  # where `CurrentUser` sends signed-out browsers
 ///     return_to_param: return_to     # the query parameter carrying the path back
 ///     navigational_formats: [html]   # requests redirected; the rest get 401
@@ -119,8 +119,8 @@ pub struct SessionConfig {
     /// days. Server-side stores use [`ttl`](Self::ttl) instead, and their
     /// session cookie has no `Max-Age`.
     pub max_age: Option<u64>,
-    /// Force the `Secure` cookie flag on or off. Default: on when
-    /// `server.host` starts with `https://`.
+    /// Force the `Secure` cookie flag on or off. Default: on in production,
+    /// and wherever `server.host` starts with `https://`.
     pub secure: Option<bool>,
     /// Where `CurrentUser` redirects a signed-out browser (a request in one
     /// of [`navigational_formats`](Self::navigational_formats)), with

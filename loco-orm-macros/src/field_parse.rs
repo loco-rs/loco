@@ -5,7 +5,7 @@ use crate::{
     is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
     string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
     MorphInfo, MorphTarget, ParseStream, Parser, Punctuated, RelationDecl, RelationKind, Result,
-    Rule, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
+    Rule, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
 };
 
 /// `special_case` is the context variant `SpecialCase`.
@@ -310,7 +310,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to.
     let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
-    let mut secure_password: Option<u32> = None;
+    let mut secure_password: Option<SecureDigest> = None;
     let mut secure_reset_expires: Option<u64> = Some(900);
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
@@ -375,19 +375,33 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         )?);
                     }
                     ("apply_to_nil", Meta::Path(_)) => normalize_nil = true,
-                    ("secure_password", Meta::Path(_)) => secure_password = Some(12),
+                    ("secure_password", Meta::Path(_)) => {
+                        secure_password = Some(SecureDigest::default());
+                    }
                     ("secure_password", Meta::List(list)) => {
-                        let mut cost = 12u32;
+                        let mut digest = SecureDigest::default();
                         for inner in
                             list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
                         {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
-                                    cost = int_value(&pair.value, "the cost is an integer")?;
-                                    if !(4..=31).contains(&cost) {
+                                    digest.cost = int_value(&pair.value, "the cost is an integer")?;
+                                    if !(4..=31).contains(&digest.cost) {
                                         return Err(Error::new(
                                             pair.value.span(),
                                             "a bcrypt cost is 4 to 31",
+                                        ));
+                                    }
+                                }
+                                Meta::NameValue(pair) if pair.path.is_ident("algorithm") => {
+                                    let named = |name: &str| {
+                                        matches!(&pair.value, Expr::Path(path) if path.path.is_ident(name))
+                                    };
+                                    digest.argon2id = named("argon2id");
+                                    if !digest.argon2id && !named("bcrypt") {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "the algorithm is `argon2id` or `bcrypt`",
                                         ));
                                     }
                                 }
@@ -429,12 +443,12 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                                 _ => {
                                     return Err(Error::new(
                                         inner.span(),
-                                        "`secure_password` takes `cost = n`, `reset_token = false` and `reset_token(expires_in = secs)`",
+                                        "`secure_password` takes `algorithm = argon2id`, `cost = n`, `reset_token = false` and `reset_token(expires_in = secs)`",
                                     ))
                                 }
                             }
                         }
-                        secure_password = Some(cost);
+                        secure_password = Some(digest);
                     }
                     ("initial", Meta::NameValue(pair)) => {
                         initial = Some(path_value(

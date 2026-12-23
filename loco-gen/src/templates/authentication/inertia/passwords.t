@@ -8,11 +8,20 @@ injections:
   content: "pub mod passwords;"
 ---
 //! Resetting a forgotten password by mail: `resources!(passwords).param("token")`.
+use std::time::Duration;
+
 use loco_rs::{auth::session::Session as Cookies, prelude::*};
 use serde::Deserialize;
 
 use super::sessions;
-use crate::{jobs::password_reset_mail_job::PasswordResetMailJob, models::user::User};
+use crate::{
+    jobs::password_reset_job::{PasswordResetArgs, PasswordResetJob},
+    models::user::User,
+};
+
+/// How long the reset mail waits, so that writing it cannot slow down the
+/// answer and tell a known address from an unknown one.
+const RESET_MAIL_DELAY: Duration = Duration::from_secs(1);
 
 #[derive(FilteredDebug, Deserialize)]
 pub struct EmailParams {
@@ -38,16 +47,20 @@ pub async fn new(inertia: Inertia) -> Result<Response> {
 ///
 /// # Errors
 ///
-/// When the mail cannot be queued.
+/// When the job cannot be queued.
 pub async fn create(
     State(ctx): State<AppContext>,
     inertia: Inertia,
     cookies: Cookies,
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
-    if let Some(user) = User::find_by_email(&params.email).await? {
-        PasswordResetMailJob::perform_later(&ctx, &user).await?;
-    }
+    // Queued for every address: looking it up here would show in the time the
+    // answer takes.
+    let args = Json(PasswordResetArgs { email: params.email });
+    PasswordResetJob::set()
+        .wait(RESET_MAIL_DELAY)
+        .perform_later(&ctx, &args)
+        .await?;
     let cookies = cookies.flash(
         "notice",
         "Password reset instructions sent (if user with that email address exists).",

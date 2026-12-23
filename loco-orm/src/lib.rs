@@ -390,7 +390,8 @@ pub mod __private {
         SoftDelete, Writable,
     };
     pub use crate::password::{
-        assign_password, check_password, password, AssignedValues, ResetsPassword, SecurePassword,
+        assign_password, check_password, password, Algorithm, AssignedValues, Given,
+        ResetsPassword, SecurePassword,
     };
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;

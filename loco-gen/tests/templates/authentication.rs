@@ -104,6 +104,7 @@ fn writes_the_files_and_wires_them() {
         for file in [
             "src/controllers/sessions.rs",
             "src/controllers/passwords.rs",
+            "src/jobs/password_reset_job.rs",
             "tests/requests/sessions.rs",
             "tests/requests/passwords.rs",
             "tests/requests/prepare_data.rs",
@@ -129,18 +130,14 @@ fn writes_the_files_and_wires_them() {
             assert_snapshot!("generate[migration]", migration(&tree));
             assert_snapshot!("generate[user]", read(&tree, "src/models/user.rs"));
             assert_snapshot!("generate[session]", read(&tree, "src/models/session.rs"));
-            assert_snapshot!(
-                "generate[reset_job]",
-                read(&tree, "src/jobs/password_reset_mail_job.rs")
-            );
             assert_snapshot!("inject[cargo_toml]", read(&tree, "Cargo.toml"));
             assert_snapshot!("inject[lib_rs]", read(&tree, "src/lib.rs"));
         }
-        // The queue gets the user, never the link: the token is made in the job.
+        // The queue gets the address, never the link: the token is made in the job.
         let passwords = read(&tree, "src/controllers/passwords.rs");
-        assert!(passwords.contains("PasswordResetMailJob::perform_later(&ctx, &user)"));
+        assert!(passwords.contains("PasswordResetJob::set()"));
         assert!(!passwords.contains("deliver_later"), "{passwords}");
-        assert!(read(&tree, "src/app.rs").contains("PasswordResetMailJob"));
+        assert!(read(&tree, "src/app.rs").contains("PasswordResetJob"));
         assert_eq!(
             tree.root.join("assets/views/sessions/new.html").exists(),
             html
@@ -198,6 +195,32 @@ fn an_app_that_has_users_is_left_alone() {
         assert_eq!(read(&tree, "src/app.rs"), APP_RS);
         assert!(!tree.root.join("src/controllers/sessions.rs").exists());
     }
+}
+
+/// The mail for a known address is written after the answer has gone out, so
+/// the work does not show in the time the answer takes.
+#[rstest::rstest]
+fn the_reset_mail_waits_for_the_answer(#[values("html", "inertia", "api")] kind: &str) {
+    let tree = app(kind);
+    run(&tree).expect("generate");
+    let controller = read(&tree, "src/controllers/passwords.rs");
+    assert!(
+        controller.contains(".wait(RESET_MAIL_DELAY)"),
+        "{controller}"
+    );
+    assert!(!controller.contains("find_by_email"), "{controller}");
+}
+
+#[test]
+fn an_app_with_sign_in_is_told_so() {
+    let tree = app("api");
+    run(&tree).unwrap();
+    let before = read(&tree, "src/app.rs");
+
+    let err = run(&tree).unwrap_err().to_string();
+    assert!(err.contains("already has sign-in"), "{err}");
+    assert!(!err.contains("Move your users"), "{err}");
+    assert_eq!(read(&tree, "src/app.rs"), before);
 }
 
 #[test]

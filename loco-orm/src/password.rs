@@ -1,76 +1,59 @@
 //! Secure passwords: Rails' `has_secure_password` digest and `authenticate_by`.
 //!
-//! A digest column is declared `#[column(secure_password)]` (or `secure_password(cost = n)`),
-//! which implements [`SecurePassword`] for the column's type. The digest is bcrypt, as Rails'.
+//! A digest column is declared `#[column(secure_password)]`, which implements [`SecurePassword`]
+//! for the column's type. The digest is bcrypt, as Rails', or argon2id with
+//! `secure_password(algorithm = argon2id)`; a stored digest of either kind is accepted.
+//!
+//! Passwords are compared byte for byte, as in Rails: `é` typed as one character and as `e` with
+//! an accent are two different passwords.
 
+mod hashing;
+
+pub use hashing::{Algorithm, MAX_ARGON2_PASSWORD_BYTES, MAX_PASSWORD_BYTES, MAX_VERIFY_COST};
+
+use crate::ast::{BinOp, Node, UpdateAst};
 use crate::error::{ErrorKind, Result, ValidationErrors};
 use crate::exec::Executor;
 use crate::expr::IntoCond;
 use crate::model::{Column, Keyed, Model};
 use crate::query::Query;
 use crate::types::Bind;
+use hashing::{hash_plain, Check};
 
 /// The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails' `BCrypt::Engine::DEFAULT_COST`).
 pub const DEFAULT_COST: u32 = 12;
 
-/// The longest password bcrypt reads, in bytes. A longer one is a validation error, never
-/// silently cut (Rails `validates_length_of :password, maximum: 72`).
-pub const MAX_PASSWORD_BYTES: usize = 72;
-
-/// The highest cost `verify` accepts in a stored digest. bcrypt allows 31, which takes minutes
-/// per attempt: a digest above this ceiling is refused (no match) rather than computed, so a
-/// tampered row cannot stall a login.
-pub const MAX_VERIFY_COST: u32 = 16;
-
-/// The digest of `plain` (bcrypt, `$2b$<cost>$..`), or `TooLong` past 72 bytes.
-fn hash_plain(plain: &str, cost: u32) -> Option<String> {
-    if plain.len() > MAX_PASSWORD_BYTES {
-        return None;
-    }
-    bcrypt::hash(plain, cost).ok()
-}
-
-/// Whether `stored` is the bcrypt digest of `plain`. A digest whose cost is above
-/// [`MAX_VERIFY_COST`], one that is not bcrypt, and a password over 72 bytes (none was ever
-/// stored) never match.
+/// Whether `stored` is a bcrypt or argon2id digest of `plain`. Any other text, a digest that asks
+/// for more work than a sign-in may take (bcrypt above [`MAX_VERIFY_COST`]), and a password longer
+/// than the digest's algorithm takes never match. The time depends on the digest:
+/// `authenticate_by` is the one that takes as long whatever is stored.
 #[must_use]
 pub fn verify(stored: &str, plain: &str) -> bool {
-    verify_counted(stored, plain, &mut 0)
-}
-
-/// [`verify`], adding one to `work` when it computes a bcrypt digest.
-fn verify_counted(stored: &str, plain: &str, work: &mut u64) -> bool {
-    let mut parts = stored.split('$');
-    let cost = match (parts.next(), parts.next(), parts.next()) {
-        (Some(""), Some("2a" | "2b" | "2x" | "2y"), Some(cost)) => cost.parse::<u32>().ok(),
-        _ => None,
-    };
-    match cost {
-        Some(cost) if cost <= MAX_VERIFY_COST && plain.len() <= MAX_PASSWORD_BYTES => {
-            *work += 1;
-            bcrypt::verify(plain, stored).unwrap_or(false)
-        }
-        _ => false,
-    }
+    hashing::verify(stored, plain)
 }
 
 /// A `String` digest column declared `#[column(secure_password)]` (Rails `has_secure_password`).
 pub trait SecurePassword: Column<Type = String> {
-    /// The bcrypt cost (4 to 31; `secure_password(cost = n)`).
+    /// The bcrypt cost (4 to 31; `secure_password(cost = n)`). An argon2id column has one too:
+    /// a refused sign-in spends that much on bcrypt, because the column may hold bcrypt digests.
     const COST: u32;
 
-    /// The digest of `plain`: the value to write to the column (Rails `password=`).
+    /// How new digests are made (`secure_password(algorithm = argon2id)`).
+    const ALGORITHM: Algorithm = Algorithm::Bcrypt;
+
+    /// The digest of `plain`: the value to write to the column (Rails `password=`). It is made on
+    /// the calling thread and takes tens to hundreds of milliseconds.
     ///
     /// # Errors
-    /// `TooLong { count: 72 }` on this column when `plain` is over 72 bytes (Rails'
-    /// `password` length validation).
+    /// `TooLong` on this column when `plain` is over the algorithm's limit: 72 bytes for bcrypt
+    /// (Rails' `password` length validation), 1024 for argon2id.
     fn digest(self, plain: &str) -> std::result::Result<String, ValidationErrors> {
-        hash_plain(plain, Self::COST).ok_or_else(|| {
+        hash_plain(plain, Self::ALGORITHM, Self::COST).ok_or_else(|| {
             let mut errors = ValidationErrors::default();
             errors.add_kind(
                 self,
                 ErrorKind::TooLong {
-                    count: MAX_PASSWORD_BYTES,
+                    count: Self::ALGORITHM.max_password_bytes(),
                 },
             );
             errors
@@ -145,7 +128,8 @@ pub trait ResetsPassword: SecurePassword {
 }
 
 /// The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten
-/// characters of the digest's salt, so changing the password ends it. Also usable as a token
+/// characters of the digest's salt, so changing the password ends it (and so does a sign-in that
+/// replaces a bcrypt digest by an argon2id one). Also usable as a token
 /// purpose: `user.generate_token_for::<ResetToken<User::password_digest>>()`.
 pub struct ResetToken<C>(std::marker::PhantomData<fn() -> C>);
 
@@ -160,9 +144,18 @@ where
         Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
     type Data = Option<String>;
     fn data(record: &C::Model) -> Option<String> {
-        // `password_salt.last(10)`: the salt is the first 29 characters of a bcrypt digest.
-        stored_digest::<C>(record).and_then(|d| d.get(19..29).map(str::to_owned))
+        stored_digest::<C>(record).and_then(|d| salt_end(&d).map(str::to_owned))
     }
+}
+
+/// Rails' `password_salt.last(10)`. The salt is the first 29 characters of a bcrypt digest, and
+/// the fifth part of an argon2id one (`$argon2id$v=19$m=..,t=..,p=..$salt$hash`).
+fn salt_end(digest: &str) -> Option<&str> {
+    if digest.starts_with("$argon2id$") {
+        let salt = digest.rsplit('$').nth(1)?;
+        return salt.get(salt.len().checked_sub(10)?..);
+    }
+    digest.get(19..29)
 }
 
 fn stored_digest<C: Column>(record: &C::Model) -> Option<String> {
@@ -200,11 +193,31 @@ impl<T: Secret> Secret for Option<T> {
     }
 }
 
+/// One password to check against the column at `at`.
+#[derive(Clone)]
+struct Asked {
+    at: usize,
+    column: &'static str,
+    cost: u32,
+    algorithm: Algorithm,
+    secret: Option<String>,
+}
+
+/// The password is left out, so a logged value does not hold it.
+impl std::fmt::Debug for Asked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Asked")
+            .field("column", &self.column)
+            .field("cost", &self.cost)
+            .field("algorithm", &self.algorithm)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The passwords `authenticate_by` checks; build with [`password`] and [`Passwords::and`].
 #[derive(Clone, Debug)]
 pub struct Passwords<M: Model> {
-    /// `(column position, cost, password)`.
-    checks: Vec<(usize, u32, Option<String>)>,
+    checks: Vec<Asked>,
     _model: std::marker::PhantomData<fn() -> M>,
 }
 
@@ -229,7 +242,13 @@ impl<M: Model> Passwords<M> {
             .iter()
             .position(|c| c.name == C::NAME)
             .unwrap_or(0);
-        self.checks.push((at, C::COST, secret.secret()));
+        self.checks.push(Asked {
+            at,
+            column: C::NAME,
+            cost: C::COST,
+            algorithm: C::ALGORITHM,
+            secret: secret.secret(),
+        });
         self
     }
 }
@@ -237,8 +256,13 @@ impl<M: Model> Passwords<M> {
 #[loco_orm_macros::terminals]
 impl<M: Keyed, S> Query<M, S, ()> {
     /// Rails `authenticate_by`: the record the conditions find whose every password matches.
-    /// A NULL or empty password answers `None` without a query. A record that is not found
-    /// still costs one digest, so the time does not tell whether it exists.
+    /// A NULL or empty password answers `None` without a query. Every other refusal costs the same
+    /// hash work: a record that is not found, a wrong or overlong password, a digest that is
+    /// missing, malformed or of another algorithm. The hashing runs on tokio's blocking pool, one
+    /// digest per core at once.
+    ///
+    /// A bcrypt digest in an argon2id column is replaced by an argon2id one when its password
+    /// matches; the record returned holds the new digest. `updated_at` stays, and no callback runs.
     ///
     /// # Errors
     /// The read failed.
@@ -252,53 +276,107 @@ impl<M: Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         E: Executor,
     {
-        if passwords
-            .checks
-            .iter()
-            .any(|(_, _, secret)| secret.is_none())
-        {
+        let asked = passwords.checks;
+        if asked.iter().any(|asked| asked.secret.is_none()) {
             return Ok(None);
         }
-        let Some(record) = self.__in_find_by(conditions, db).await? else {
-            dummy_digests(&passwords.checks);
+        let record = self.__in_find_by(conditions, db).await?;
+        let checks = checks::<M>(record.as_ref(), &asked);
+        let algorithms: Vec<Algorithm> = asked.iter().map(|asked| asked.algorithm).collect();
+        let (all, fresh) = hashing::off_the_workers(move || {
+            let (all, _work) = hashing::verify_all(&checks);
+            let fresh = if all {
+                checks.iter().zip(algorithms).map(replacement).collect()
+            } else {
+                Vec::new()
+            };
+            (all, fresh)
+        })
+        .await?;
+        let Some(record) = record.filter(|_| all) else {
             return Ok(None);
         };
-        let (all, _work) = verify_all(&passwords.checks, |at| record.__bind_at(at));
-        Ok(all.then_some(record))
+        let replaced: Vec<Replaced> = asked
+            .iter()
+            .zip(fresh)
+            .filter_map(|(asked, fresh)| fresh.map(|(old, new)| (asked.column, old, new)))
+            .collect();
+        if replaced.is_empty() || db.__preventing_writes() {
+            return Ok(Some(record));
+        }
+        Ok(Some(store_replaced(record, replaced, db).await))
     }
 }
 
-/// The digests a login for a record that is not found still computes, one per password, so the
-/// time does not tell whether the record exists. Returns the number computed.
-fn dummy_digests(checks: &[(usize, u32, Option<String>)]) -> u64 {
-    let mut work = 0;
-    for (_, cost, secret) in checks {
-        if let Some(secret) = secret {
-            work += 1;
-            let _unused = bcrypt::hash(
-                secret
-                    .get(..MAX_PASSWORD_BYTES.min(secret.len()))
-                    .unwrap_or(""),
-                *cost,
+/// The digests to check `asked` against: the record's, or none when there is no record.
+fn checks<M: Model>(record: Option<&M>, asked: &[Asked]) -> Vec<Check> {
+    asked
+        .iter()
+        .map(|asked| {
+            let stored = match record.and_then(|record| record.__bind_at(asked.at)) {
+                Some(Bind::Text(stored)) => Some(stored),
+                _ => None,
+            };
+            Check {
+                budget: hashing::budget(M::TABLE, asked.at, asked.cost, stored.as_deref()),
+                stored,
+                plain: asked.secret.clone().unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+/// `(column, the digest that matched, the one to store in its place)`.
+type Replaced = (&'static str, String, String);
+
+/// The digest that matched and a new one, when the column wants a stronger one.
+fn replacement((check, algorithm): (&Check, Algorithm)) -> Option<(String, String)> {
+    let old = check.stored.as_deref()?;
+    if !hashing::outdated(old, algorithm) {
+        return None;
+    }
+    let new = hash_plain(&check.plain, algorithm, check.budget.cost)?;
+    Some((old.to_owned(), new))
+}
+
+/// Store the new digests where the old ones still are: a password changed since the read stays.
+/// The password was right, so a write that fails (a replica, a read-only database) is logged and
+/// the sign-in goes on.
+async fn store_replaced<M: Keyed, E: Executor>(record: M, replaced: Vec<Replaced>, db: &E) -> M {
+    let mut filter = crate::model::row_filter::<M>(&record);
+    let mut binds = Vec::with_capacity(replaced.len());
+    for (column, old, new) in replaced {
+        filter = filter.binary(
+            BinOp::And,
+            Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(Bind::Text(old))),
+        );
+        binds.push((column, Bind::Text(new)));
+    }
+    let update = UpdateAst {
+        table: M::TABLE,
+        sets: binds
+            .iter()
+            .map(|(column, bind)| (*column, Node::Bind(bind.clone())))
+            .collect(),
+        filter: Some(filter),
+        returning: Vec::new(),
+    };
+    let written = match crate::render::update(&update, db.dialect()) {
+        Ok(statement) => db.__execute(statement).await,
+        Err(error) => Err(error),
+    };
+    match written {
+        Ok(1) => record.__with_binds(&binds),
+        Ok(_) => record,
+        Err(error) => {
+            tracing::warn!(
+                table = M::TABLE,
+                error = %error,
+                "a password digest could not be replaced by a stronger one"
             );
+            record
         }
     }
-    work
-}
-
-/// Whether every password matches the stored digest at its position, and the number of bcrypt
-/// computations made. Rails counts `authenticate` over every password (no short-circuit), so the
-/// time does not reveal which password was wrong.
-fn verify_all(
-    checks: &[(usize, u32, Option<String>)],
-    bind_at: impl Fn(usize) -> Option<Bind>,
-) -> (bool, u64) {
-    let mut work = 0;
-    let all = all_checked(checks, |(at, _, secret)| match (bind_at(*at), secret) {
-        (Some(Bind::Text(stored)), Some(secret)) => verify_counted(&stored, secret, &mut work),
-        _ => false,
-    });
-    (all, work)
 }
 
 /// True when every item passes; runs `check` on all of them (never short-circuits).
@@ -325,33 +403,93 @@ impl AssignedValues for Vec<(&'static str, Bind)> {
     }
 }
 
-impl AssignedValues for Vec<(&'static str, crate::ast::Node)> {
+impl AssignedValues for Vec<(&'static str, Node)> {
     fn value(&self, name: &str) -> Option<&Bind> {
         match self.iter().rev().find(|(n, _)| *n == name) {
-            Some((_, crate::ast::Node::Bind(bind))) => Some(bind),
+            Some((_, Node::Bind(bind))) => Some(bind),
             _ => None,
         }
     }
     fn put(&mut self, name: &'static str, value: Bind) {
         self.retain(|(n, _)| *n != name);
-        self.push((name, crate::ast::Node::Bind(value)));
+        self.push((name, Node::Bind(value)));
     }
 }
 
 /// Rails' `password=`: the digest of the virtual `attribute` goes to `C`. NULL clears the digest
-/// (unless the write names one, as a whole row does), an empty string leaves it alone, and one bcrypt cannot read (over 72 bytes) is left to
-/// [`check_password`], which refuses the write.
+/// (unless the write names one, as a whole row does), an empty string leaves it alone, and one
+/// longer than the column takes is left to [`check_password`], which refuses the write. Nothing
+/// happens when [`hash_ahead`] has done it.
 #[doc(hidden)]
 pub fn assign_password<C: SecurePassword, V: AssignedValues>(values: &mut V, attribute: &str) {
+    if values.value(HASHED).is_some() {
+        return;
+    }
     let digest = match values.value(attribute) {
-        Some(Bind::Text(plain)) if !plain.is_empty() => match hash_plain(plain, C::COST) {
-            Some(digest) => Bind::Text(digest),
-            None => return,
-        },
+        Some(Bind::Text(plain)) if !plain.is_empty() => {
+            match hash_plain(plain, C::ALGORITHM, C::COST) {
+                Some(digest) => Bind::Text(digest),
+                None => return,
+            }
+        }
         Some(Bind::Null(logical)) if values.value(C::NAME).is_none() => Bind::Null(*logical),
         _ => return,
     };
     values.put(C::NAME, digest);
+}
+
+/// Among a create's values: the passwords are already digests.
+const HASHED: &str = "~passwords_hashed";
+
+/// `M::__assigned` for a write that can wait: when a password is among `values`, its digest is made
+/// on the blocking pool, so the hashing does not hold an async worker.
+///
+/// # Errors
+/// The runtime is shutting down.
+pub(crate) async fn hash_ahead<M, V>(mut values: V) -> Result<V>
+where
+    M: Model,
+    V: AssignedValues + Send + 'static,
+{
+    let given = |name: &&str| matches!(values.value(name), Some(Bind::Text(p)) if !p.is_empty());
+    if M::PASSWORDS.iter().any(given) {
+        hashing::off_the_workers(move || {
+            M::__assigned(&mut values);
+            values
+        })
+        .await
+    } else {
+        M::__assigned(&mut values);
+        Ok(values)
+    }
+}
+
+/// The values of a create shape before `M::__generated` ran, or a finished row.
+#[doc(hidden)]
+#[derive(Debug)]
+pub enum Given {
+    /// As the shape sets them: `M::__generated` has still to run.
+    Raw(Vec<(&'static str, Bind)>),
+    /// Ready to insert.
+    Ready(Vec<(&'static str, Bind)>),
+}
+
+/// The values to insert, with the passwords hashed off the async workers.
+///
+/// # Errors
+/// The runtime is shutting down.
+pub(crate) async fn generated<M: Model>(given: Given) -> Result<Vec<(&'static str, Bind)>> {
+    match given {
+        Given::Ready(values) => Ok(values),
+        Given::Raw(values) if M::PASSWORDS.is_empty() => Ok(M::__generated(values)),
+        Given::Raw(values) => {
+            let mut values = hash_ahead::<M, _>(values).await?;
+            values.put(HASHED, Bind::Bool(true));
+            let mut values = M::__generated(values);
+            values.retain(|(name, _)| *name != HASHED);
+            Ok(values)
+        }
+    }
 }
 
 /// `recovery_password` as Rails' `human_attribute_name` shows it: `Recovery password`.
@@ -364,14 +502,15 @@ fn humanized(attribute: &str) -> String {
 }
 
 /// The rules `has_secure_password` adds, on the virtual `attribute`:
-/// it is there, it is not over 72 bytes, a confirmation that is given matches it, and a challenge
+/// it is there, it is no longer than the column takes, a confirmation that is given matches it, and a challenge
 /// that is given is the current password.
 #[doc(hidden)]
-pub fn check_password<M: Model>(
-    draft: &crate::model::Draft<'_, M>,
+pub fn check_password<C: SecurePassword>(
+    draft: &crate::model::Draft<'_, C::Model>,
     errors: &mut ValidationErrors,
     attribute: &str,
 ) {
+    let limit = C::ALGORITHM.max_password_bytes();
     let text = |name: &str| match draft.__effective(name) {
         Some(Bind::Text(text)) => Some(text),
         _ => None,
@@ -379,29 +518,18 @@ pub fn check_password<M: Model>(
     let column = format!("{attribute}_digest");
     let digest = text(&column).filter(|d| !d.is_empty());
     let plain = text(&format!("~{attribute}"));
-    let too_long = plain.as_ref().is_some_and(|p| p.len() > MAX_PASSWORD_BYTES);
+    let too_long = plain.as_ref().is_some_and(|p| p.len() > limit);
     if digest.is_none() && !too_long {
         errors.add_kind_named(attribute, ErrorKind::Blank);
     }
     if let Some(challenge) = text(&format!("~{attribute}_challenge")) {
-        let stored = draft.record().and_then(|record| {
-            let at = M::COLUMNS.iter().position(|c| c.name == column)?;
-            match record.__bind_at(at)? {
-                Bind::Text(stored) => Some(stored),
-                _ => None,
-            }
-        });
+        let stored = draft.record().and_then(|record| stored_digest::<C>(record));
         if !stored.is_some_and(|stored| verify(&stored, &challenge)) {
             errors.add_kind_named(&format!("{attribute}_challenge"), ErrorKind::Invalid);
         }
     }
     if too_long {
-        errors.add_kind_named(
-            attribute,
-            ErrorKind::TooLong {
-                count: MAX_PASSWORD_BYTES,
-            },
-        );
+        errors.add_kind_named(attribute, ErrorKind::TooLong { count: limit });
     }
     if let (Some(plain), Some(confirmation)) = (plain, text(&format!("~{attribute}_confirmation")))
         && plain != confirmation
@@ -438,36 +566,7 @@ mod all_checked_tests {
 }
 
 #[cfg(test)]
-mod equal_work_tests {
-    use super::{dummy_digests, verify_all};
-    use crate::types::Bind;
-
-    /// `authenticate_by` costs the same bcrypt work for a record that is found as for one that is
-    /// not, wrong passwords included (the property Rails' timing test stands for).
-    #[test]
-    fn found_and_missing_cost_the_same() {
-        let stored = bcrypt::hash("abc123", 4).unwrap_or_default();
-        let binds = [Bind::Text(stored.clone()), Bind::Text(stored)];
-        for (checks, want) in [
-            (vec![(0, 4, Some("abc123".to_owned()))], 1),
-            (vec![(0, 4, Some("wrong".to_owned()))], 1),
-            (
-                vec![
-                    (0, 4, Some("wrong".to_owned())),
-                    (1, 4, Some("abc123".to_owned())),
-                ],
-                2,
-            ),
-        ] {
-            assert_eq!(
-                verify_all(&checks, |at| binds.get(at).cloned()).1,
-                want,
-                "found: {checks:?}"
-            );
-            assert_eq!(dummy_digests(&checks), want, "missing: {checks:?}");
-        }
-    }
-}
+mod tests;
 
 /// What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`
 /// attributes of Rails' `has_secure_password` carries (`None`: not assigned).
@@ -485,7 +584,7 @@ pub struct PasswordInput<'a> {
 /// `digest` is the digest the record would be saved with, `digest_was` the stored one:
 /// - `password` "can't be blank" when `digest` is missing or empty;
 /// - `password_challenge` "is invalid" when a challenge is given and the stored digest does not match it;
-/// - `password` "is too long" past 72 bytes;
+/// - `password` "is too long" past bcrypt's 72 bytes;
 /// - `password_confirmation` "doesn't match Password" when a confirmation is given and differs.
 #[must_use]
 pub fn validate_password(

@@ -4,7 +4,7 @@ expression: "read(&tree, file)"
 ---
 use tester::{
     app::App,
-    models::session::Session,
+    models::{session::Session, user::User},
 };
 
 use loco_rs::testing::prelude::*;
@@ -41,5 +41,21 @@ async fn a_wrong_password_does_not() -> Result<()> {
         res.assert_status_unauthorized();
     }
     assert_eq!(Session::query().count().on(&app.ctx.db).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn old_sessions_can_be_purged() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
+    app.scope(Session::start(&ann, RemoteIP::None, None)).await?;
+    app.ctx.clock.travel(chrono::Duration::days(20));
+    let recent = app.scope(Session::start(&ann, RemoteIP::None, None)).await?;
+    app.ctx.clock.travel(chrono::Duration::days(20));
+
+    assert_eq!(app.scope(Session::purge_older_than(30)).await?, 1);
+    let left = Session::query().all().on(&app.ctx.db).await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].token, recent.token);
     Ok(())
 }

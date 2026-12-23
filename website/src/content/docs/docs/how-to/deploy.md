@@ -104,7 +104,7 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `LOCO_MASTER_KEY` | Opens the encrypted credentials; keys `#[encrypts]` columns | only if the app has either |
 | `LOCO_ACTOR` | Who runs a command with `--write` | for those commands |
 | `LOCO_AUDIT_LOG` | The [audit file](/docs/how-to/see-what-a-request-did#the-audit-file), instead of `log/audit.jsonl` | no |
-| `HOST` | The public URL that links in outgoing mail point to, and the host requests are accepted for | yes |
+| `HOST` | The public URL, with `https://`, that links in outgoing mail point to, and the host requests are accepted for | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |

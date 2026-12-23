@@ -9,6 +9,7 @@ use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
+use crate::password::Given;
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
@@ -154,8 +155,8 @@ impl<M: Model> Build<M> {
     }
 
     /// The values to insert, or `Blank` for each column the row must be given and was not.
-    fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
-        let values = M::__generated(self.values);
+    async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
+        let values = crate::password::generated::<M>(Given::Raw(self.values)).await?;
         match missing::<M>(&values) {
             Some(errors) => Err(Error::Validation(errors)),
             None => Ok(values),
@@ -167,7 +168,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert::<M, E>(self.finished()?, db).await
+        crate::write::insert::<M, E>(self.finished().await?, db).await
     }
 
     /// Like `create`, and the result also holds what the insert changed (`saved_changes`
@@ -176,7 +177,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert_saved::<M, E>(self.finished()?, db).await
+        crate::write::insert_saved::<M, E>(self.finished().await?, db).await
     }
 
     /// Insert the row without reading it back: the number of rows inserted, which is 1.
@@ -184,7 +185,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert_only::<M, E>(self.finished()?, db).await
+        crate::write::insert_only::<M, E>(self.finished().await?, db).await
     }
 
     /// Whether the row passes the model's `#[validate]` rules, without writing (Rails `valid?`
@@ -196,7 +197,9 @@ impl<M: Model> Build<M> {
 
     /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
-        crate::write::validate_new_with::<M, E>(&self.generated(), db).await
+        let given = Given::Raw(self.values.clone());
+        let values = crate::password::generated::<M>(given).await?;
+        crate::write::validate_new_with::<M, E>(&values, db).await
     }
 
     /// `validate` and the children this record would be saved with, checked against their
@@ -339,6 +342,10 @@ fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors
 impl<M: Model> NewRow<M> for Build<M> {
     fn __values(self) -> Vec<(&'static str, Bind)> {
         M::__generated(self.values)
+    }
+
+    fn __given_row(self) -> Given {
+        Given::Raw(self.values)
     }
 }
 

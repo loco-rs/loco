@@ -56,7 +56,7 @@ auth:
     secret: <%= get_env(name="SESSION_SECRET") %>
     # cookie_name: loco_session
     # max_age: 2592000          # seconds; 30 days
-    # secure: true              # default: true when server.host is https://
+    # secure: true              # default: true in production or when server.host is https://
     # sign_in_path: /login      # where CurrentUser sends signed-out browsers
     # return_to_param: return_to          # the query param it adds
     # navigational_formats: [html]        # which requests get the redirect
@@ -388,7 +388,7 @@ async fn read(cookies: SignedCookies) -> Result<Response> {
 }
 ```
 
-A tampered cookie, or one signed with a different secret, reads as absent. Every cookie Loco sets is `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` when `server.host` is `https://` (override with `auth.session.secure`) and a `Max-Age`. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
+A tampered cookie, or one signed with a different secret, reads as absent. Every cookie Loco sets is `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` in production and when `server.host` is `https://` (override with `auth.session.secure`) and a `Max-Age`. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
 
 ## Production checklist
 

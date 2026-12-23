@@ -100,14 +100,11 @@ user's request. See `background-job.md`.
 
 The generated `PasswordsMailer` shows the other shape: a `Mail` built from
 `assets/views/passwords_mailer/reset.{html,text}.tera` and sent by a
-job, `src/jobs/password_reset_mail_job.rs`:
-
-```rust
-PasswordResetMailJob::perform_later(&ctx, &user).await?;
-```
+job, `src/jobs/password_reset_job.rs`, which the controller queues with the
+address someone typed.
 
 `mail.deliver_later(&ctx)` queues the rendered text. For a mail that carries a
-token, queue the record and make the token in the job, as above: the queue table
+token, queue the record (or the address) and make the token in the job, as above: the queue table
 then never holds it.
 
 ## Configuration

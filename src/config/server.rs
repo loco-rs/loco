@@ -37,8 +37,8 @@ pub struct Server {
     /// The port on which the server should listen for incoming connections.
     pub port: i32,
     /// The public URL of the app, as Rails' `default_url_options`:
-    /// `https://example.com`. Mail links and `url_for` start with it; see
-    /// [`full_url`](Self::full_url).
+    /// `https://example.com`, with its scheme. Mail links and `url_for` start
+    /// with it; see [`full_url`](Self::full_url).
     pub host: String,
     /// Identify via the `Server` header
     pub ident: Option<String>,
@@ -149,6 +149,18 @@ const fn default_max_page_size() -> u64 {
 }
 
 impl Server {
+    /// What is wrong with a [`host`](Self::host) that names no scheme, which
+    /// boot logs as a warning.
+    pub(crate) fn host_warning(&self) -> Option<String> {
+        let host = &self.host;
+        (!host.contains("://")).then(|| {
+            format!(
+                "server.host is `{host}`, without a scheme, so links in mails and from `url_for` \
+                 do not work. Set it to the address people open, such as `https://{host}`"
+            )
+        })
+    }
+
     /// The URL links to the app start with: [`host`](Self::host) as
     /// configured, so an app behind a proxy links to the proxy, not to the
     /// port it listens on.
@@ -220,6 +232,10 @@ mod tests {
     use super::*;
 
     fn url(host: &str) -> String {
+        server(host).full_url()
+    }
+
+    fn server(host: &str) -> Server {
         Server {
             binding: default_binding(),
             port: 5150,
@@ -232,7 +248,17 @@ mod tests {
             max_page_size: default_max_page_size(),
             middlewares: middleware::Config::default(),
         }
-        .full_url()
+    }
+
+    #[test]
+    fn a_host_without_a_scheme_is_warned_about() {
+        for host in ["myapp.example.com", "localhost:5150"] {
+            let warning = server(host).host_warning().unwrap();
+            assert!(warning.contains(&format!("`https://{host}`")), "{warning}");
+        }
+        for host in ["https://myapp.example.com", "http://localhost"] {
+            assert_eq!(server(host).host_warning(), None, "{host}");
+        }
     }
 
     #[test]

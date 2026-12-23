@@ -9,6 +9,7 @@ injections:
 ---
 use {{ pkg_name }}::{
     app::App,
+    jobs::password_reset_job::{PasswordResetArgs, PasswordResetJob},
     models::{session::Session, user::User},
 };
 
@@ -20,9 +21,15 @@ use serde_json::json;
 async fn a_reset_link_is_mailed_to_a_known_address_only() -> Result<()> {
     let app = boot_test::<App>().await?;
     for (email, mails) in [("bob@example.com", 0), ("ann@example.com", 1)] {
+        app.clear_enqueued_jobs();
         let res = app.request.post("/api/passwords").json(&json!({ "email": email })).await;
         res.assert_status_ok();
         app.assert_emails(mails);
+        // The request does the same for both: it queues this one job.
+        app.assert_enqueued_jobs(1);
+        app.assert_enqueued_with::<PasswordResetJob>(&Json(PasswordResetArgs {
+            email: email.to_string(),
+        }));
     }
     Ok(())
 }

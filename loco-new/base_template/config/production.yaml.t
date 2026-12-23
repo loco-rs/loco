@@ -39,8 +39,8 @@ server:
   # `0.0.0.0`, not `localhost`: inside a container or a VM, a server bound to
   # loopback is unreachable from outside it.
   binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
-  # The UI hostname or IP address that mailers will point to.
-  # Required: links in outgoing mail have to name the real host.
+  # The address people open the app at, with its scheme: https://example.com.
+  # Required: links in outgoing mail start with it.
   host: <%= get_env(name="HOST") %>
   # The hosts this app answers for; any other gets a 403. Without a list it is
   # the one in `host`. `.example.com` includes the subdomains, and `["*"]`

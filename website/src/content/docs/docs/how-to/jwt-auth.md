@@ -14,7 +14,7 @@ cargo loco generate authentication
 cargo loco db migrate
 ```
 
-A new app with a database already has this. It is Rails 8's generator: sign-in with an email address and a password, and a password reset. It writes the `User` and `Session` models, their migration, the `sessions` and `passwords` controllers, `PasswordsMailer` (sent by `PasswordResetMailJob`) and request tests, and wires `app.rs` and `config/`.
+A new app with a database already has this. It is Rails 8's generator: sign-in with an email address and a password, and a password reset. It writes the `User` and `Session` models, their migration, the `sessions` and `passwords` controllers, `PasswordsMailer` (sent by `PasswordResetJob`) and request tests, and wires `app.rs` and `config/`.
 
 | The app | Sign-in | `auth.strategies` |
 |---|---|---|
@@ -40,7 +40,11 @@ $ curl localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
 $ curl -X DELETE localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
 ```
 
-The token names a row in `sessions`, so signing out revokes it. Sign-in and the reset mail are limited to 10 requests in 3 minutes per address.
+The token names a row in `sessions`, so signing out revokes it. As in Rails, a row nobody signs out of stays: call `Session::purge_older_than(30)` from a [scheduled task](/docs/how-to/schedule-jobs) to delete the ones started more than 30 days ago.
+
+The reset request queues a `PasswordResetJob` for every address, known or not, and the job starts a second later, so the time the answer takes does not tell who has an account.
+
+ Sign-in and the reset mail are limited to 10 requests in 3 minutes per address.
 
 ## 2. Protect routes
 

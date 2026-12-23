@@ -40,17 +40,20 @@ impl Task for CleanupSessions {
         }
     }
 
-    async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         // Optional CLI arguments: `cargo loco task cleanup_sessions days:30`
-        let days: i64 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
-        let cutoff = ctx.clock.now() - chrono::Duration::days(days);
+        let days: u16 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
 
-        let removed = Session::filter(Session::created_at.lt(cutoff)).delete_all().await?;
+        let removed = Session::purge_older_than(days).await?;
         tracing::info!(removed, days, "cleaned up sessions");
         Ok(())
     }
 }
 ```
+
+`Session::purge_older_than` is in the `Session` model that `cargo loco generate
+authentication` writes. Nothing deletes old sessions until you schedule this,
+as in Rails.
 
 The generator registers it in `Hooks::tasks` in `src/app.rs`:
 

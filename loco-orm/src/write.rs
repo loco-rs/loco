@@ -2602,6 +2602,15 @@ pub trait NewRow<M: Model> {
     #[doc(hidden)]
     fn __values(self) -> Vec<(&'static str, Bind)>;
 
+    /// The same row for a write that can wait for its passwords to be hashed on another thread.
+    #[doc(hidden)]
+    fn __given_row(self) -> crate::password::Given
+    where
+        Self: Sized,
+    {
+        crate::password::Given::Ready(self.__values())
+    }
+
     /// The record `Model.new(..)` is in Rails, held as a value: every column as the
     /// shape sets it, else the table's own default, else NULL. See [`Unsaved`].
     fn unsaved<E: Executor>(self, db: &E) -> impl Future<Output = Result<Unsaved<M>>> + Send
@@ -3627,7 +3636,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         track: bool,
     ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
-            mut sets,
+            sets,
             target,
             skip_validation,
             contexts,
@@ -3653,7 +3662,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         {
             return Err(stale(&record, "update"));
         }
-        M::__assigned(&mut sets);
+        let mut sets = crate::password::hash_ahead::<M, _>(sets).await?;
         if M::NORMALIZES {
             for (name, node) in &mut sets {
                 if let Node::Bind(bind) = node {

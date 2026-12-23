@@ -90,7 +90,7 @@ impl FlashMessages {
             enable: key.is_some(),
             cookie: flash_cookie_name(&Session::cookie_name(ctx)),
             key,
-            options: CookieOptions::from_config(&ctx.config),
+            options: CookieOptions::from_config(&ctx.config, &ctx.environment),
         }
     }
 }

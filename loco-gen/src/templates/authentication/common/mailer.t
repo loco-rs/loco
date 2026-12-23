@@ -28,8 +28,7 @@ pub struct Reset {
 
 impl PasswordsMailer {
     /// The link to set a new password with. It works for 15 minutes, once.
-    /// Send it with `PasswordResetMailJob::perform_later(&ctx, &user)`, which
-    /// queues the user and not the link.
+    /// `PasswordResetJob` sends it, so the queue never holds the link.
     ///
     /// # Errors
     ///

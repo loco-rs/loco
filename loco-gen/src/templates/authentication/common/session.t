@@ -58,4 +58,16 @@ impl Session {
     pub async fn end(token: &str) -> orm::Result<u64> {
         Self::filter(Self::token.eq(token)).delete_all().await
     }
+
+    /// Deletes the sessions started more than `days` days ago and returns how
+    /// many. Nothing does this by itself: call it from a scheduled task. A
+    /// browser that still holds one has to sign in again.
+    ///
+    /// # Errors
+    ///
+    /// When the delete fails.
+    pub async fn purge_older_than(days: u16) -> orm::Result<u64> {
+        let oldest = loco_rs::clock::now() - chrono::Duration::days(days.into());
+        Self::filter(Self::created_at.lt(oldest)).delete_all().await
+    }
 }

@@ -206,6 +206,9 @@ impl Generator<'_> {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     <#model as #p::Model>::__generated(self.__binds())
                 }
+                fn __given_row(self) -> #p::Given {
+                    #p::Given::Raw(self.__binds())
+                }
             }
             impl #p::PartialRow<#model> for #name {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {

@@ -26,7 +26,7 @@ use crate::settings::AppSettings;
 pub struct App;
 impl Hooks for App {
     fn jobs(jobs: &mut loco_rs::jobs::Jobs) {
-        jobs.register::<crate::jobs::password_reset_mail_job::PasswordResetMailJob>();
+        jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();
     }
 
     fn authentication() -> loco_rs::auth::Authentication {
