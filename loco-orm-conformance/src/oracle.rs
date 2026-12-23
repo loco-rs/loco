@@ -1012,7 +1012,11 @@ fn perturb(v: &Value) -> Value {
         Value::Null => json!("__perturbed"),
         Value::Bool(b) => Value::Bool(!b),
         Value::Number(n) => n.as_i64().map_or_else(
-            || json!(n.as_f64().unwrap_or(0.0) + 1.0),
+            || {
+                // One more is the same float for a number past 2^53.
+                let n = n.as_f64().unwrap_or(0.0);
+                json!(if n.abs() < 1e15 { n + 1.0 } else { n * 2.0 })
+            },
             |i| json!(i.wrapping_add(1)),
         ),
         Value::String(s) => Value::String(format!("{s}\u{2060}perturbed")),
