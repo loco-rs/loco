@@ -129,6 +129,7 @@ impl Provider {
     ///
     /// When `client_id` or `client_secret` is empty, the strategy cannot be
     /// inferred from `name`, or a generic provider lacks an endpoint.
+    #[allow(clippy::too_many_lines)]
     pub fn resolve(name: &str, config: &OAuthProviderConfig) -> Result<Self, String> {
         for (setting, value) in [
             ("client_id", &config.client_id),
