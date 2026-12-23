@@ -24,6 +24,7 @@ mod explain;
 mod guard;
 mod pinned;
 mod routing;
+mod statement_guard;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
@@ -60,6 +61,7 @@ pub use routing::{
     Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
     SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
 };
+pub use statement_guard::Protection;
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
@@ -1416,6 +1418,8 @@ struct DbInner {
     session_variables: Vec<(String, String)>,
     /// `ConnectOptions::query_cache`.
     query_cache: QueryCacheSetting,
+    /// What the pool was opened with, to open a read-only one beside it.
+    config: PoolConfig,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -2344,6 +2348,7 @@ impl Db {
                 schema_cache_loaded: std::sync::atomic::AtomicBool::new(false),
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
+                config,
             }),
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
@@ -2909,6 +2914,7 @@ impl Db {
         let tx = Transaction {
             core: Arc::new(TxCore {
                 tx: Mutex::new(tx),
+                guard: std::sync::OnceLock::new(),
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
@@ -4446,6 +4452,8 @@ struct Later {
 
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
+    /// What a protected pinned transaction accepts; every statement passes it.
+    guard: std::sync::OnceLock<statement_guard::StatementGuard>,
     /// The `BEGIN` text, the `SET LOCAL`s after it, the isolation level, lazy or eager.
     plan: BeginPlan,
     /// The open blocks and which of them sent their `SAVEPOINT`.
@@ -4763,6 +4771,9 @@ impl TxCore {
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
+        if let Some(guard) = self.guard.get() {
+            Box::pin(guard.before(&mut tx, &statement)).await?;
+        }
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
         self.open
@@ -4773,7 +4784,10 @@ impl TxCore {
             .hooks
             .start(&statement, self.dialect)
             .map(|p| p.in_transaction(self.events.current()));
-        let result = tx.fetch(statement).await;
+        let mut result = tx.fetch(statement).await;
+        if let Some(guard) = self.guard.get() {
+            result = Box::pin(guard.after(&mut tx, result)).await;
+        }
         drop(tx);
         if let Err(error) = &result
             && is_cached_plan_failure(error)
@@ -4784,17 +4798,31 @@ impl TxCore {
         instrument::fetched(traced, result)
     }
 
-    async fn execute(&self, mut statement: Statement) -> Result<u64> {
+    async fn execute(&self, statement: Statement) -> Result<u64> {
+        self.execute_from(statement, false).await
+    }
+
+    /// `ours` for the end of a savepoint: the guard judges what others send, and refuses that.
+    async fn execute_from(&self, mut statement: Statement, ours: bool) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
+        if !ours && let Some(guard) = self.guard.get() {
+            Box::pin(guard.before(&mut tx, &statement)).await?;
+        }
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
         self.open
             .hooks
             .tag(&mut statement, self.open.context.as_deref());
-        self.traced_execute(&mut tx, statement).await
+        let result = self.traced_execute(&mut tx, statement).await;
+        let result = match self.guard.get() {
+            Some(guard) => Box::pin(guard.after(&mut tx, result)).await,
+            None => result,
+        };
+        drop(tx);
+        result
     }
 
     async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'_>> {
@@ -5795,7 +5823,7 @@ impl Savepoint<'_> {
         if sent {
             let sql = format!("RELEASE SAVEPOINT {}", self.name);
             self.releasing = true;
-            self.core.execute(plain(sql)).await?;
+            self.core.execute_from(plain(sql), true).await?;
         }
         self.core.close_block(&self.name, true);
         self.open = false;

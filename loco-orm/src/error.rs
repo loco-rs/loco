@@ -671,6 +671,9 @@ pub enum Error {
         /// The statement that was refused; empty when the database itself refused the write.
         sql: String,
     },
+    /// A statement a protected session does not run
+    /// ([`Db::pinned_protected`](crate::Db::pinned_protected)), and why.
+    Refused(String),
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed {
@@ -1049,6 +1052,7 @@ impl Error {
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly { .. } => "read_only",
+            Self::Refused(_) => "refused",
             Self::Suppressed { .. } => "suppressed",
             Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
@@ -1200,6 +1204,7 @@ impl fmt::Display for Error {
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
             Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
+            Self::Refused(reason) => write!(f, "refused: {reason}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
                 write!(f, "missing attribute '{column}' for {model}")

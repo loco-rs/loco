@@ -1,0 +1,544 @@
+//! `Db::pinned_protected`: a session that must not change the database, on SQLite (a file and in
+//! memory) and PostgreSQL.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code"
+)]
+
+#[allow(dead_code)]
+#[path = "w4_support/common.rs"]
+mod common;
+
+use loco_orm::{raw, ConnectOptions, Db, Error, Protection, SessionValue};
+
+/// A directory of its own, removed at the end.
+struct Dir(std::path::PathBuf);
+
+impl Dir {
+    fn new(test: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("loco-guard-{}-{test}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The PostgreSQL tests share one database, each in a schema of its own.
+async fn postgres(test: &str) -> Option<Db> {
+    let url = common::pg_server_url().ok()?;
+    let admin = Db::connect(&url).await.unwrap();
+    run(
+        &admin,
+        &format!("DROP SCHEMA IF EXISTS guard_{test} CASCADE"),
+    )
+    .await
+    .unwrap();
+    run(&admin, &format!("CREATE SCHEMA guard_{test}"))
+        .await
+        .unwrap();
+    let db = Db::connect_with(
+        ConnectOptions::new(url)
+            .session_variable("search_path", SessionValue::Text(format!("guard_{test}"))),
+    )
+    .await
+    .unwrap();
+    Some(db)
+}
+
+async fn run(db: &Db, sql: &str) -> loco_orm::Result<u64> {
+    raw::execute(sql).run().on(db).await
+}
+
+async fn count(db: &Db) -> i64 {
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM guarded")
+        .one()
+        .on(db)
+        .await
+        .unwrap();
+    n
+}
+
+async fn seed(db: &Db) {
+    run(
+        db,
+        "CREATE TABLE guarded (id INTEGER PRIMARY KEY, name TEXT UNIQUE)",
+    )
+    .await
+    .unwrap();
+    run(db, "INSERT INTO guarded VALUES (1, 'one')")
+        .await
+        .unwrap();
+}
+
+struct Site {
+    db: Db,
+    postgres: bool,
+    _dir: Option<Dir>,
+}
+
+async fn sites(test: &str) -> Vec<Site> {
+    let mut sites = Vec::new();
+    let site = |db, postgres, dir| Site {
+        db,
+        postgres,
+        _dir: dir,
+    };
+    let dir = Dir::new(test);
+    let url = format!("sqlite://{}?mode=rwc", dir.0.join("a.db").display());
+    sites.push(site(Db::connect(&url).await.unwrap(), false, Some(dir)));
+    let memory = Db::connect("sqlite::memory:").await.unwrap();
+    sites.push(site(memory, false, None));
+    if let Some(db) = postgres(test).await {
+        sites.push(site(db, true, None));
+    }
+    for site in &sites {
+        seed(&site.db).await;
+    }
+    sites
+}
+
+const BOTH: [Protection; 2] = [Protection::ReadOnly, Protection::Sandbox];
+
+/// Sends each text to a fresh protected session: it must be refused, the session must still
+/// answer reads, and nothing may be left behind.
+async fn all_refused(test: &str, sqlite: &[&str], postgres: &[&str]) {
+    for site in sites(test).await {
+        for protection in BOTH {
+            for sql in if site.postgres { postgres } else { sqlite } {
+                let pinned = site.db.pinned_protected(protection).await.unwrap();
+                let error = run(&pinned, sql).await.expect_err(sql);
+                assert!(
+                    matches!(error, Error::Refused(_)),
+                    "{protection:?} {sql}: {error:?}"
+                );
+                assert_eq!(pinned.take_refusals().len(), 1, "{sql}");
+                assert_eq!(pinned.protection_lost(), None, "{sql}");
+                assert_eq!(count(&pinned).await, 1, "{sql}");
+                pinned.unpin().await.unwrap();
+                assert_eq!(count(&site.db).await, 1, "{sql}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_transaction_cannot_be_ended_or_changed() {
+    let both = [
+        "COMMIT",
+        "commit;",
+        "END",
+        "ROLLBACK",
+        "BEGIN",
+        "SAVEPOINT a",
+        "RELEASE a",
+        "/* a */ COMMIT",
+        "-- a\nCOMMIT",
+        "-- a\r\nCOMMIT",
+        "/* a /* b */ COMMIT",
+        "/* a /* b */ */ COMMIT",
+        "/* a /* b */ COMMIT; --*/",
+        "\u{feff}COMMIT",
+        "\u{feff}SELECT 1; COMMIT",
+        "\u{b}COMMIT",
+        "\u{a0}COMMIT",
+        "\0COMMIT",
+        ";COMMIT",
+        "SELECT 1; COMMIT",
+        "SELECT 1;\u{feff}COMMIT",
+        "SELECT ';'; COMMIT",
+        "SELECT '''; '; COMMIT",
+        "SELECT \"name\" FROM guarded; COMMIT; --\"",
+        "SELECT 1; DELETE FROM guarded; COMMIT",
+        "EXPLAIN COMMIT",
+        "",
+        ";",
+        "/* */",
+    ];
+    let sqlite = [
+        "ATTACH ':memory:' AS other",
+        "DETACH main",
+        "VACUUM",
+        "VACUUM INTO 'copy.db'",
+        "PRAGMA query_only = 0",
+        "PRAGMA query_only(0)",
+        "PRAGMA main.query_only = 0",
+        "PRAGMA/**/query_only=0",
+        "EXPLAIN PRAGMA query_only = 0",
+        "EXPLAIN QUERY PLAN PRAGMA query_only = 0",
+        "PRAGMA journal_mode = delete",
+        "PRAGMA user_version = 3",
+        "PRAGMA writable_schema = 1",
+        "PRAGMA wal_checkpoint",
+        "SELECT * FROM pragma_wal_checkpoint",
+        "SELECT * FROM pragma_journal_mode('delete')",
+        "SELECT [a;b]; COMMIT",
+        "SELECT `a``;`; COMMIT",
+        "SELECT $a(; COMMIT",
+        "SELECT 1 --\rCOMMIT",
+        "CREATE TRIGGER t AFTER INSERT ON guarded BEGIN SELECT 1; END",
+        "CREATE VIRTUAL TABLE v USING fts5(a)",
+        "SELECT load_extension('x')",
+        "SELECT \"load_extension\"('x')",
+        "SELECT [load_extension] ('x')",
+        "SELECT LOAD_extension/**/('x')",
+        "ANALYZE",
+        "REINDEX",
+    ];
+    let postgres = [
+        "ABORT",
+        "START TRANSACTION",
+        "COMMIT AND CHAIN",
+        "PREPARE TRANSACTION 'a'",
+        "SET TRANSACTION READ WRITE",
+        "SET default_transaction_read_only = off",
+        "SET LOCAL transaction_read_only = off",
+        "SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE",
+        "RESET ALL",
+        "DISCARD ALL",
+        "SELECT set_config('default_transaction_read_only', 'off', false)",
+        "SELECT pg_catalog.set_config('transaction_read_only', 'off', true)",
+        "SELECT \"set_config\"('transaction_read_only', 'off', true)",
+        "SELECT SET_config /* a */ ('transaction_read_only', 'off', true)",
+        "SELECT U&\"set\\005fconfig\"('transaction_read_only', 'off', true)",
+        "DO $$ BEGIN COMMIT; END $$",
+        "DO 'BEGIN COMMIT; END'",
+        "CALL p()",
+        "PREPARE a AS SELECT 1",
+        "EXECUTE a",
+        "DEALLOCATE ALL",
+        "DECLARE c CURSOR FOR SELECT 1",
+        "COPY guarded TO STDOUT",
+        "COPY guarded TO '/tmp/guarded'",
+        "COPY guarded TO PROGRAM 'true'",
+        "LISTEN a",
+        "NOTIFY a",
+        "LOCK guarded",
+        "LOAD 'auto_explain'",
+        "ALTER SYSTEM SET work_mem = '4MB'",
+        "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'",
+        "CREATE EXTENSION dblink",
+        "CREATE TABLE c AS EXECUTE a",
+        "VACUUM",
+        "ANALYZE",
+        "CHECKPOINT",
+        "SELECT $$;$$; COMMIT",
+        "SELECT $a$ $$ $a$; COMMIT",
+        "SELECT $a$ ; COMMIT",
+        "SELECT E'\\''; COMMIT; --'",
+        "SELECT E'a' '\\''; COMMIT; --'",
+        "SELECT U&'a'; COMMIT",
+        "SELECT 1; --\rCOMMIT",
+        "SELECT 1a",
+        "EXPLAIN (ANALYZE) COMMIT",
+        "EXPLAIN ANALYZE CREATE TABLE c AS EXECUTE a",
+        "(COMMIT)",
+    ];
+    all_refused(
+        "control",
+        &[&both[..], &sqlite].concat(),
+        &[&both[..], &postgres].concat(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn functions_with_effects_are_refused() {
+    let postgres = [
+        "SELECT pg_advisory_lock(1)",
+        "SELECT pg_try_advisory_xact_lock(1)",
+        "SELECT pg_notify('a', 'b')",
+        "SELECT * FROM pg_notify('a', 'b')",
+        "SELECT pg_terminate_backend(0)",
+        "SELECT pg_read_file('/etc/hostname')",
+        "SELECT pg_ls_dir('.')",
+        "SELECT lo_create(0)",
+        "SELECT nextval('s')",
+        "SELECT pg_reload_conf()",
+        "SELECT pg_sleep(0)",
+        "SELECT query_to_xml('SELECT pg_notify(''a'', ''b'')', true, true, '')",
+        "SELECT ts_rewrite('a'::tsquery, 'SELECT 1')",
+        "SELECT * FROM ts_stat('SELECT 1')",
+        "SELECT 1 WHERE EXISTS (SELECT pg_notify('a', 'b'))",
+        "WITH a AS (SELECT pg_notify('a', 'b')) SELECT * FROM a",
+        "EXPLAIN ANALYZE SELECT pg_notify('a', 'b')",
+        "SELECT keeps(1)",
+        "SELECT KEEPS(1)",
+        "SELECT g.\"tOuch\" FROM guarded g",
+        "SELECT (g).touch_all FROM guarded g",
+        "SELECT \"é\"(1)",
+        "SELECT é(1)",
+    ];
+    let Some(db) = self::postgres("effects").await else {
+        return;
+    };
+    seed(&db).await;
+    for function in [
+        "keeps(int) RETURNS int LANGUAGE sql AS 'SELECT 1'",
+        "\"tOuch\"(guarded) RETURNS int LANGUAGE sql AS 'SELECT 1'",
+        "touch_all(anyelement) RETURNS int LANGUAGE sql AS 'SELECT 1'",
+    ] {
+        run(&db, &format!("CREATE FUNCTION {function}"))
+            .await
+            .unwrap();
+    }
+    for protection in BOTH {
+        for sql in postgres {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            let error = run(&pinned, sql).await.expect_err(sql);
+            assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            pinned.unpin().await.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn reads_are_not_refused() {
+    let both = [
+        "SELECT 1",
+        " select count(*), max(id), coalesce(null, lower('A')) from guarded;",
+        "/* a */ SELECT 'COMMIT; it''s', \"name\" FROM guarded -- done",
+        "WITH a AS (SELECT 1 AS n) SELECT n FROM a WHERE n IN (1, 2)",
+        "VALUES (1), (2)",
+        "SELECT 1.5e3, .5, 1e-3",
+        "SELECT name, 'é' FROM guarded WHERE name LIKE 'é%'",
+        "SELECT random()",
+        "SELECT row_number() OVER (ORDER BY id) FROM guarded",
+        "EXPLAIN SELECT 1",
+        "SELECT CURRENT_TIMESTAMP",
+        "SELECT CAST(id AS numeric(10, 2)) FROM guarded",
+    ];
+    let sqlite = [
+        "PRAGMA table_info(guarded)",
+        "PRAGMA table_info('guarded')",
+        "PRAGMA main.index_list(guarded)",
+        "PRAGMA foreign_keys",
+        "SELECT * FROM pragma_table_info('guarded')",
+        "SELECT * FROM pragma_table_list",
+        "EXPLAIN QUERY PLAN SELECT * FROM [guarded]",
+        "SELECT datetime('now'), json_extract('{\"a\":1}', '$.a'), `id` FROM guarded",
+        "SELECT group_concat(name), last_insert_rowid() FROM guarded",
+        "SELECT value FROM json_each('[1]')",
+        "SELECT 0xff",
+    ];
+    let postgres = [
+        "(SELECT 1) UNION (SELECT 2)",
+        "TABLE guarded",
+        "SHOW search_path",
+        "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM guarded",
+        "EXPLAIN ANALYZE VERBOSE SELECT 1",
+        "SELECT $$COMMIT; it's$$, $a$ $$ $a$, E'it\\'s; COMMIT'",
+        "SELECT now(), clock_timestamp(), gen_random_uuid(), pg_total_relation_size('guarded')",
+        "SELECT g.name, g.id::text, '{\"a\":1}'::jsonb ->> 'a' FROM guarded g",
+        "SELECT string_agg(name, ',' ORDER BY id) FILTER (WHERE id > 0) FROM guarded",
+        "SELECT * FROM generate_series(1, 3) s(n)",
+        "SELECT data_type FROM information_schema.columns LIMIT 1",
+        "SELECT 0xff, 1_000",
+        "SELECT X'ff', B'1', U&'a'",
+    ];
+    for site in sites("reads").await {
+        for protection in BOTH {
+            let pinned = site.db.pinned_protected(protection).await.unwrap();
+            let own: &[&str] = if site.postgres { &postgres } else { &sqlite };
+            for sql in both.iter().chain(own) {
+                raw::select_all(sql)
+                    .run()
+                    .on(&pinned)
+                    .await
+                    .unwrap_or_else(|e| panic!("{protection:?} {sql}: {e}"));
+            }
+            assert!(pinned.take_refusals().is_empty());
+            pinned.unpin().await.unwrap();
+        }
+    }
+}
+
+/// `pgcrypto` has its own `gen_random_uuid`. It counts as harmless, a function of the app that
+/// has the same name does not.
+#[tokio::test]
+async fn extensions_that_only_compute_are_not_refused() {
+    let Some(db) = postgres("extensions").await else {
+        return;
+    };
+    for extension in ["pgcrypto", "uuid-ossp"] {
+        // Another test may be creating it at the same time.
+        let create = format!("CREATE EXTENSION IF NOT EXISTS \"{extension}\" SCHEMA public");
+        if run(&db, &create).await.is_err() {
+            run(&db, &create).await.unwrap();
+        }
+    }
+    let uuids = "SELECT gen_random_uuid(), public.gen_random_uuid(), public.uuid_generate_v4()";
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    run(&pinned, uuids).await.unwrap();
+    pinned.unpin().await.unwrap();
+
+    run(
+        &db,
+        "CREATE FUNCTION uuid_generate_v4() RETURNS int VOLATILE LANGUAGE sql AS 'SELECT 1'",
+    )
+    .await
+    .unwrap();
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    let error = run(&pinned, uuids).await.unwrap_err();
+    assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    pinned.unpin().await.unwrap();
+    run(&db, "DROP FUNCTION uuid_generate_v4()").await.unwrap();
+}
+
+/// These pass the guard and it is the database that turns them down.
+#[tokio::test]
+async fn the_database_refuses_writes_of_a_read_only_session() {
+    for site in sites("engine").await {
+        let mut writes = vec![];
+        if site.postgres {
+            writes.push("WITH a AS (DELETE FROM guarded RETURNING id) SELECT * FROM a");
+            writes.push("SELECT * INTO copied FROM guarded");
+            writes.push("SELECT id FROM guarded FOR UPDATE");
+            writes.push("EXPLAIN ANALYZE SELECT * INTO copied FROM guarded");
+        } else {
+            writes.push("WITH a AS (SELECT 1) DELETE FROM guarded");
+            writes.push("WITH a AS (SELECT 2) INSERT INTO guarded SELECT 2, 'two'");
+        }
+        for sql in writes {
+            let pinned = site
+                .db
+                .pinned_protected(Protection::ReadOnly)
+                .await
+                .unwrap();
+            run(&pinned, sql).await.expect_err(sql);
+            assert_eq!(pinned.take_refusals().len(), 1, "{sql}");
+            pinned.unpin().await.unwrap();
+            assert_eq!(count(&site.db).await, 1, "{sql}");
+        }
+        for sql in [
+            "INSERT INTO guarded VALUES (2, 'two')",
+            "DROP TABLE guarded",
+        ] {
+            let pinned = site
+                .db
+                .pinned_protected(Protection::ReadOnly)
+                .await
+                .unwrap();
+            let error = run(&pinned, sql).await.expect_err(sql).to_string();
+            assert!(error.contains("read-only"), "{error}");
+            pinned.unpin().await.unwrap();
+        }
+        // The handle it came from writes as before.
+        run(&site.db, "INSERT INTO guarded VALUES (2, 'two')")
+            .await
+            .unwrap();
+        assert_eq!(count(&site.db).await, 2);
+    }
+}
+
+#[tokio::test]
+async fn a_sandbox_takes_writes_and_leaves_nothing() {
+    for site in sites("sandbox").await {
+        let pinned = site.db.pinned_protected(Protection::Sandbox).await.unwrap();
+        for sql in [
+            "INSERT INTO guarded VALUES (2, 'two'), (3, 'three')",
+            "UPDATE guarded SET name = upper(name)",
+            "DELETE FROM guarded WHERE id = 1",
+            "CREATE TABLE extra (id INTEGER)",
+            "CREATE UNIQUE INDEX extra_id ON extra (id)",
+            "ALTER TABLE extra ADD COLUMN n INTEGER",
+            "DROP TABLE extra",
+        ] {
+            run(&pinned, sql)
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+        assert_eq!(count(&pinned).await, 2);
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&site.db).await, 1);
+    }
+}
+
+/// The blocks the ORM opens end as they should; the same words sent as SQL are refused.
+#[tokio::test]
+async fn blocks_of_the_orm_work_in_a_protected_session() {
+    for site in sites("blocks").await {
+        for protection in BOTH {
+            let pinned = site.db.pinned_protected(protection).await.unwrap();
+            let line = pinned.savepoint("line").await.unwrap();
+            run(&pinned, "SELECT 1").await.unwrap();
+            line.rollback_to().await.unwrap();
+            line.release().await.unwrap();
+            assert_eq!(pinned.take_refusals(), Vec::<String>::new());
+            assert_eq!(count(&pinned).await, 1);
+            run(&pinned, "RELEASE line").await.expect_err("sent as SQL");
+            pinned.unpin().await.unwrap();
+        }
+    }
+}
+
+/// `OR ROLLBACK` ends the transaction from inside a permitted statement.
+#[tokio::test]
+async fn a_session_whose_transaction_ended_runs_nothing_more() {
+    for site in sites("ended").await {
+        if site.postgres {
+            continue;
+        }
+        let pinned = site.db.pinned_protected(Protection::Sandbox).await.unwrap();
+        run(
+            &pinned,
+            "INSERT OR ROLLBACK INTO guarded VALUES (1, 'again')",
+        )
+        .await
+        .unwrap_err();
+        assert!(pinned.protection_lost().is_some());
+        for sql in ["INSERT INTO guarded VALUES (5, 'five')", "SELECT 1"] {
+            let error = run(&pinned, sql).await.unwrap_err();
+            assert!(matches!(error, Error::Refused(_)), "{error:?}");
+        }
+        let _ = pinned.unpin().await;
+        assert_eq!(count(&site.db).await, 1);
+    }
+}
+
+/// A function the guard cannot see through (declared stable) ends the server process.
+#[tokio::test]
+async fn a_lost_connection_stops_a_postgres_session() {
+    let Some(db) = postgres("lost").await else {
+        return;
+    };
+    seed(&db).await;
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()")
+        .one()
+        .on(&pinned)
+        .await
+        .unwrap();
+    run(&db, &format!("SELECT pg_terminate_backend({pid})"))
+        .await
+        .unwrap();
+    run(&pinned, "SELECT 1").await.unwrap_err();
+    assert!(pinned.protection_lost().is_some());
+    let error = run(&pinned, "SELECT 1").await.unwrap_err();
+    assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    let _ = pinned.unpin().await;
+}
+
+#[tokio::test]
+async fn backslashes_are_refused_when_strings_are_not_standard() {
+    let Ok(url) = common::pg_server_url() else {
+        return;
+    };
+    let db = Db::connect_with(
+        ConnectOptions::new(url).session_variable("standard_conforming_strings", SessionValue::Off),
+    )
+    .await
+    .unwrap();
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    let error = run(&pinned, "SELECT '\\''; COMMIT; --'").await.unwrap_err();
+    assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    run(&pinned, "SELECT 'plain'").await.unwrap();
+    pinned.unpin().await.unwrap();
+}
