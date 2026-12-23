@@ -775,7 +775,8 @@ const fn orm_scalar_method(scalar: &ScalarType) -> &'static str {
         ScalarType::Time => "time",
         ScalarType::DateTime => "datetime",
         ScalarType::DateTimeTz => "timestamp",
-        ScalarType::Json | ScalarType::Jsonb => "json",
+        ScalarType::Json => "json",
+        ScalarType::Jsonb => "jsonb",
         ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "binary",
         // `text` is the safe fallback for the parametrized kinds, which `orm_call`
         // handles before it gets here.
@@ -1203,6 +1204,13 @@ mod tests {
         assert!(parse_column("payload", "json^").is_err());
         // jsonb unique is fine (jsonb has a btree opclass).
         assert!(parse_column("payload", "jsonb^").is_ok());
+    }
+
+    #[test]
+    fn json_and_jsonb_are_two_column_types() {
+        let method = |spec| parse_column("payload", spec).expect("parse").orm_call().0;
+        assert_eq!(method("json"), "json");
+        assert_eq!(method("jsonb!"), "jsonb");
     }
 
     #[test]

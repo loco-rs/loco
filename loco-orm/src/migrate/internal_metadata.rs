@@ -13,7 +13,7 @@ use crate::render::ddl::quote;
 /// every call takes the executor to ask.
 #[derive(Clone, Debug)]
 pub struct InternalMetadata {
-    table: String,
+    pub(super) table: String,
     enabled: bool,
 }
 

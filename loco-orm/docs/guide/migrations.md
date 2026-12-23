@@ -106,7 +106,8 @@ name and return a `ColumnBuilder`:
 | `timestamp` | `timestamp(6) with time zone` | `datetime(6)` |
 | `datetime` (no time zone) | `timestamp(6)` | `datetime(6)` |
 | `uuid` | `uuid` | `char(36)` |
-| `json` | `jsonb` | `json` |
+| `json` | `json` | `json` |
+| `jsonb` | `jsonb` | `json` |
 | `enum_text(name, values)` | `varchar` + `CHECK (… IN …)` | same |
 | `enum_int(name, values)` | `smallint` + `CHECK` | same |
 | `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |
@@ -520,7 +521,7 @@ only (left out on SQLite, which has none; give SQLite a plain `create_view` in a
 `db.refresh_materialized_view::<Model>(false).await?` is `REFRESH MATERIALIZED VIEW` (`true`
 adds `CONCURRENTLY`, which needs a unique index) and is `Error::Unsupported` on SQLite. As in
 Rails, `db.schema().views()` and `view_exists` count a materialized view as a view, and the
-schema dump writes every view after the tables (`s.create_view(..)`, `s.create_materialized_view(..)`)
+schema dump writes every view after what it reads (`s.create_view(..)`, `s.create_materialized_view(..)`)
 as `SchemaDump::views`; the stored query is the database's own text of it (PostgreSQL rewrites it).
 
 ### 3.10 Execute SQL
@@ -528,6 +529,12 @@ as `SchemaDump::views`; the stored query is the database's own text of it (Postg
 `s.execute(sql)` runs any statement and cannot be reverted;
 `s.execute_with_down(up_sql, down_sql)` can. `s.on(Dialect::Postgres, |s| …)`
 records operations for one dialect only.
+
+What such a statement creates is in the schema dump too: sequences, functions, triggers,
+composite types, domains and range types have no word in the DSL, so the dump writes the
+database's own SQL for them as `s.execute(..)`. What it cannot write (a base type, an
+aggregate, an object in another PostgreSQL schema) is in `SchemaDump::not_dumped`, and
+`cargo loco db schema` prints each by name.
 
 ## 4. Reversing
 
@@ -1086,7 +1093,8 @@ with no length.
 
 `t.temporary()` makes `CREATE TEMPORARY TABLE`; `t.unlogged()` makes `CREATE UNLOGGED TABLE` on
 PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create_table` unlogged, and
-`create_unlogged_tables()` reads it back.
+`create_unlogged_tables()` reads it back. A schema dump leaves `UNLOGGED` out, as Rails does, and names
+the table in `SchemaDump::not_dumped`.
 
 ```rust
 # use loco_orm::migrate::{

@@ -8,6 +8,7 @@
 
 mod convert_sqlite_values;
 mod loco_1;
+mod schema_dump;
 
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};

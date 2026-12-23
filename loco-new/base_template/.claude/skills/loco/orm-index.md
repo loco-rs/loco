@@ -1344,6 +1344,7 @@ since they restate the trait's own API.
 - `variant` **UnknownMigrationVersion** — `up_to`, `down_to` or `Migrator::run` named a version that is not in the code (Rails…
 - `variant` **UnknownPrimaryKey** — A reflection asked for the primary key of a model that has none (Rails…
 - `variant` **UnmatchedMigrations** — `seaql_migrations` names migrations that are not in the code, so `Migrator::import` changed nothing
+- `variant` **UnrecordedDatabase** — The database has tables but `schema_migrations` records no migration, so `Migrator::prepare` cannot…
 - `variant` **Unsupported** — The dialect cannot do this
 - `variant` **Validation** — Validation failed before any statement was sent
 - `variant` **ValueOutOfRange** — A numeric or date value is outside the column's range
@@ -3010,6 +3011,7 @@ since they restate the trait's own API.
 - `enum` **Direction** — Which way a migration runs
 - `struct` **Drift**` { table: String, column: Option<String>, kind: DriftKind, detail: String }` — One difference between a model and its table
 - `enum` **DriftKind** — What differs
+- `struct` **DumpObject**` { kind: String, name: String, sql: String }` — One database object the dump writes as SQL
 - `struct` **DumpOptions** — What to leave out of, or strip from, a dump
 - `enum` **DumpSchemas** — Which PostgreSQL schemas a dump covers (Rails `ActiveRecord.dump_schemas`)
 - `struct` **EnvConfigs** — The databases of each environment (Rails `configurations`): `development` holds its `primary` and…
@@ -3035,6 +3037,7 @@ since they restate the trait's own API.
 - `struct` **MorphBuilder** — The options of `add_morph` / `remove_morph`: the key type (`bigint` by default), `null()`, a…
 - `struct` **MorphSpec**` { table: String, name: String, type_column: ColumnSpec, id_column: ColumnSpec, index: Option<IndexSpec> }` — A polymorphic reference: `<name>_type`, `<name>_id` and (unless `index(false)`) an index on both
 - `enum` **OnDelete** — A referential action for `on_delete` / `on_update`
+- `struct` **Prepared**` { first: bool, loaded: bool, applied: Vec<Applied> }` — What [`Migrator::prepare`] did
 - `enum` **PrimaryKeyPrefix** — Rails' `ActiveRecord::Base.primary_key_prefix_type`: what `t.id()` names the key column of a table…
 - `enum` **QueryCacheSetting** — Rails `query_cache:` of a database config: `false`, a size, or a word (`forever`)
 - `enum` **RecordedOp** — One recorded operation with its arguments
@@ -3043,7 +3046,7 @@ since they restate the trait's own API.
 - `struct` **Reversible** — The two blocks of `Schema::reversible`
 - `struct` **Schema** — What a migration's `change` / `up` / `down` writes into
 - `struct` **SchemaCache** — Rails `ConnectionAdapters::SchemaCache` with its `BoundSchemaReflection`: a standalone cache of…
-- `struct` **SchemaDump**` { dialect: Dialect, force_cascade: bool, datetime_type: DatetimeType, extensions: Vec<String>, schemas: Vec<String>, enums: Vec<DbEnum>, virtual_tables: Vec<DbVirtualTable>, tables: Vec<DbTable>, views: Vec<DbView> }` — A database's schema, read back and ready to render
+- `struct` **SchemaDump**` { dialect: Dialect, force_cascade: bool, datetime_type: DatetimeType, extensions: Vec<String>, schemas: Vec<String>, enums: Vec<DbEnum>, virtual_tables: Vec<DbVirtualTable>, tables: Vec<DbTable>, views: Vec<DbView>, versions: Option<Vec<i64>>, objects: Vec<DumpObject>, not_dumped: Vec<String> }` — A database's schema, read back and ready to render
 - `enum` **SchemaFile** — Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`)
 - `enum` **SchemaFormat** — What a schema file holds
 - `struct` **SchemaMigration** — Where the text versions live: `schema_migrations` unless `table` says otherwise
@@ -3357,6 +3360,7 @@ since they restate the trait's own API.
 
 ### `DumpOptions`
 
+- `fn` **crate_path**`(self: Self, path: &str) -> Self` — The path the dump imports loco-orm by, `loco_orm` by default
 - `fn` **datetime_type**`(self: Self, setting: DatetimeType) -> Self` — Dump as if `datetime_type` were `setting` (Rails' `with_postgresql_datetime_type { dump }`); the…
 - `fn` **fk_ignore_where**`(self: Self, unnamed: impl Trait) -> Self` — Dump a foreign key without its name when `unnamed` answers `true` for the name (Rails…
 - `fn` **force_cascade**`(self: Self) -> Self` — Write each table as `create_table_force_cascade` (Rails' dump always says `force: :cascade`), so…
@@ -3366,6 +3370,7 @@ since they restate the trait's own API.
 - `fn` **only**`(self: Self, tables: &[&str]) -> Self` — Dump only these tables (Rails' `dump_table_schema`): every other table is ignored
 - `fn` **schemas**`(self: Self, schemas: DumpSchemas) -> Self` — Dump these PostgreSQL schemas (Rails `dump_schemas`)
 - `fn` **table_name**`(self: Self, prefix: &str, suffix: &str) -> Self` — Dump table names without `prefix` and `suffix` (Rails `table_name_prefix` / `table_name_suffix`)…
+- `fn` **versions**`(self: Self) -> Self` — Write the migrations the schema holds as `s.versions([..])`, so that loading the dump records those…
 - `fn` **without_foreign_keys**`(self: Self) -> Self` — Do not dump foreign keys (Rails `foreign_keys: false`)
 
 ### `DumpSchemas`
@@ -3384,6 +3389,7 @@ since they restate the trait's own API.
 
 - `variant` **MigrationFinished** — A migration ran (Rails' `migrated` / `reverted` banner)
 - `variant` **MigrationStarted** — A migration is about to run (Rails' `== 20240101 CreatePosts: migrating` banner)
+- `variant` **MigrationUnknown** — `schema_migrations` records a migration the code does not have: the database is ahead of the code
 - `variant` **OperationFinished** — One operation ran: `statements` is how many SQL statements it sent (Rails' `assert_queries_count`…
 - `variant` **OperationStarted** — One operation of a migration is about to run (Rails' `-- create_table(:posts)` line)
 
@@ -3489,6 +3495,7 @@ since they restate the trait's own API.
 - **import**`(self: &Self) -> Result<MigrationImport>`
 - **import_plan**`(self: &Self) -> Result<MigrationImport>`
 - **messages**`(self: &Self) -> Vec<String>`
+- **prepare**`(self: &Self, schema: Option<_>, own_tables: &[&str]) -> Result<Prepared>`
 - **take_messages**`(self: &Self) -> Vec<String>`
 - **with_advisory_lock**`(self: &Self, f: impl Trait) -> Result<T>`
 
@@ -3649,6 +3656,7 @@ since they restate the trait's own API.
 - **disable_extension_cascade**`(self: &mut Self, name: &str)`
 - **drop_virtual_table_with**`(self: &mut Self, name: &str, module: &str, values: I)`
 - **primary_key_prefix**`(self: &mut Self, prefix: PrimaryKeyPrefix)`
+- **versions**`(self: &mut Self, versions: impl Trait)`
 
 #### `impl`
 

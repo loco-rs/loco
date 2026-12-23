@@ -148,16 +148,16 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | Command | Flags | Purpose |
 |---|---|---|
 | `create` | — | Create the database |
-| `prepare` | — | Create the database if it is missing, load the schema or migrate, and seed it if nothing has run on it yet; migrate it otherwise |
+| `prepare` | — | Create the database if it is missing. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
 | `drop` | — | Drop the database |
-| `migrate` | — | Apply all pending migrations |
+| `migrate` | — | Apply all pending migrations. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
 | `rollback` (alias `down`) | `[steps]` (default `1`) | Roll back the given number of migrations |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
-| `reset` | — | Drop all tables, then reapply every migration |
+| `reset` | — | Drop everything in the database (tables, views, types, functions, sequences), then reapply every migration |
 | `status` | — | Show migration status |
 | `truncate` | — | Truncate table data without dropping tables |
 | `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
-| `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, or empty the database and build it from `Hooks::schema` |
+| `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
 

@@ -192,6 +192,26 @@ pub enum Event {
         /// How long its statements took.
         elapsed: Duration,
     },
+    /// `schema_migrations` records a migration the code does not have: the database is
+    /// ahead of the code. Sent once per such migration before the pending ones run.
+    MigrationUnknown {
+        /// The migration's version number.
+        version: i64,
+        /// The migration's name, as recorded; empty when none was.
+        name: String,
+    },
+}
+
+/// What [`Migrator::prepare`] did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Prepared {
+    /// Nothing had run on the database before: it was empty and has just been set up.
+    pub first: bool,
+    /// The schema was loaded; the migrations it holds were recorded without running.
+    pub loaded: bool,
+    /// The migrations that ran.
+    pub applied: Vec<Applied>,
 }
 
 type Listener = Arc<dyn Fn(&Event) + Send + Sync>;
@@ -225,16 +245,23 @@ impl std::fmt::Debug for Migrator<'_> {
     }
 }
 
-/// One row of `schema_migrations`.
-/// A schema dump's `schema` function run as the body of one migration.
-struct SchemaBody(fn(&mut Schema));
+/// A schema dump's `schema` function run as the body of one migration, with the statements
+/// that record the versions it holds: both are committed together.
+struct SchemaBody {
+    schema: fn(&mut Schema),
+    record: Vec<String>,
+}
 
 impl Change for SchemaBody {
     fn up(&self, s: &mut Schema) {
-        (self.0)(s);
+        (self.schema)(s);
+        for sql in &self.record {
+            s.execute(sql);
+        }
     }
 }
 
+/// One row of `schema_migrations`.
 #[derive(Clone, Debug)]
 struct Recorded {
     name: String,
@@ -289,33 +316,97 @@ fn millis(d: Duration) -> i64 {
     i64::try_from(d.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// `drop_everything` on PostgreSQL: the views, tables and enum types of the current schema.
+/// An object an extension created, or one PostgreSQL made for another (the functions of a range
+/// type): it goes with that and cannot be dropped alone.
+macro_rules! not_of_extension {
+    ($catalog:literal, $oid:literal) => {
+        concat!(
+            " AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = '",
+            $catalog,
+            "'::regclass AND d.objid = ",
+            $oid,
+            " AND d.deptype IN ('e', 'i'))"
+        )
+    };
+}
+
+/// The relations of one `relkind` in the current schema, quoted.
+macro_rules! pg_relations {
+    ($kinds:literal) => {
+        concat!(
+            "SELECT quote_ident(c.relname) FROM pg_class c \
+             WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN (",
+            $kinds,
+            ")",
+            not_of_extension!("pg_class", "c.oid")
+        )
+    };
+}
+
+/// The types of one kind in the current schema, quoted.
+macro_rules! pg_types {
+    ($condition:literal) => {
+        concat!(
+            "SELECT quote_ident(t.typname) FROM pg_type t \
+             WHERE t.typnamespace = current_schema()::regnamespace AND ",
+            $condition,
+            not_of_extension!("pg_type", "t.oid")
+        )
+    };
+}
+
+/// `drop_everything` on PostgreSQL: all a migration can create in the current schema, as the
+/// kind to drop and a query for the quoted names. What an extension owns stays, and so does a
+/// function of another role, which only its owner can drop.
 const POSTGRES_DROPS: &[(&str, &str)] = &[
+    ("VIEW", pg_relations!("'v'")),
+    ("MATERIALIZED VIEW", pg_relations!("'m'")),
+    ("TABLE", pg_relations!("'r', 'p'")),
+    ("FOREIGN TABLE", pg_relations!("'f'")),
     (
-        "VIEW",
-        "SELECT table_name::text FROM information_schema.views \
-         WHERE table_schema = current_schema()",
+        "ROUTINE",
+        concat!(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p \
+             WHERE p.pronamespace = current_schema()::regnamespace \
+             AND pg_has_role(p.proowner, 'USAGE')",
+            not_of_extension!("pg_proc", "p.oid")
+        ),
     ),
-    (
-        "TABLE",
-        "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
-    ),
+    ("SEQUENCE", pg_relations!("'S'")),
+    ("DOMAIN", pg_types!("t.typtype = 'd'")),
     (
         "TYPE",
-        "SELECT t.typname::text FROM pg_type t \
-         JOIN pg_namespace n ON n.oid = t.typnamespace \
-         WHERE n.nspname = current_schema() AND t.typtype = 'e'",
+        pg_types!(
+            "(t.typtype IN ('e', 'r') OR (t.typtype = 'c' AND EXISTS \
+             (SELECT 1 FROM pg_class c WHERE c.oid = t.typrelid AND c.relkind = 'c')))"
+        ),
     ),
 ];
 
-/// `drop_everything` on SQLite: the views and tables, leaving SQLite's own.
+/// `drop_everything` on SQLite: the views and tables, leaving SQLite's own. A trigger goes with
+/// its table.
 const SQLITE_DROPS: &[(&str, &str)] = &[
-    ("VIEW", "SELECT name FROM sqlite_master WHERE type = 'view'"),
+    (
+        "VIEW",
+        "SELECT '\"' || replace(name, '\"', '\"\"') || '\"' FROM sqlite_master WHERE type = 'view'",
+    ),
     (
         "TABLE",
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+        "SELECT '\"' || replace(name, '\"', '\"\"') || '\"' FROM sqlite_master \
+         WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
     ),
 ];
+
+/// The tables and views a migration would find, in every schema it can name without a prefix.
+const POSTGRES_TABLES: &str = concat!(
+    "SELECT c.relname::text FROM pg_class c \
+     WHERE c.relnamespace IN (SELECT n::regnamespace FROM unnest(current_schemas(false)) n) \
+     AND c.relkind IN ('r', 'p', 'v', 'm', 'f')",
+    not_of_extension!("pg_class", "c.oid"),
+    " ORDER BY 1"
+);
+const SQLITE_TABLES: &str = "SELECT name FROM sqlite_master \
+     WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
 
 /// The ledger table's `CREATE TABLE IF NOT EXISTS`.
 fn ledger_ddl(ledger: &str, dialect: Dialect) -> String {
@@ -332,6 +423,13 @@ fn ledger_ddl(ledger: &str, dialect: Dialect) -> String {
          completed_operations integer NOT NULL DEFAULT 0)",
         quote(ledger)
     )
+}
+
+/// The versions a schema function names ([`Schema::versions`]); `None` when it names none.
+fn schema_versions(schema: fn(&mut Schema)) -> Option<Vec<i64>> {
+    let mut recording = Schema::default();
+    schema(&mut recording);
+    recording.versions
 }
 
 fn count(n: usize) -> u32 {
@@ -1033,8 +1131,8 @@ impl<'a> Migrator<'a> {
         .await
     }
 
-    /// Drop every table, view and enum type in the database (PostgreSQL: in the
-    /// current schema), then apply every migration.
+    /// Drop everything migrations can create in the database (PostgreSQL: in the current
+    /// schema, except what an extension owns), then apply every migration.
     pub async fn reset(&self) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
             self.drop_everything(s).await?;
@@ -1043,23 +1141,112 @@ impl<'a> Migrator<'a> {
         .await
     }
 
-    /// Rails `db:schema:load`: drop everything in the database, build it again from
-    /// `schema` (the `pub fn schema` a schema dump writes), and record every migration
-    /// as applied, so none is pending. The schema runs as one migration under the latest
-    /// version (version `0` when there are none); the result is that one run.
+    /// Rails `db:schema:load`: drop everything in the database and build it again from
+    /// `schema` (the `pub fn schema` a schema dump writes). The migrations the dump names
+    /// ([`Schema::versions`]) are recorded as applied; one that is newer than the dump stays
+    /// pending. A schema that names none records every migration. The schema runs as one
+    /// migration under the latest version it records (version `0` when there are none); the
+    /// result is that one run.
     pub async fn load_schema(&self, schema: fn(&mut Schema)) -> Result<Vec<Applied>> {
+        let versions = schema_versions(schema);
+        let loader = self.loader(schema, versions)?;
+        self.with_session(async |s| {
+            self.drop_everything(s).await?;
+            loader.up_in(s, i64::MAX, None).await
+        })
+        .await
+    }
+
+    /// Rails `db:prepare`, once the database exists: bring it up to date, whatever state it is
+    /// in, and drop nothing. On an empty database the `schema` given is loaded and the
+    /// migrations it does not hold run; without one, all of them run. On a database where
+    /// migrations are recorded, the pending ones run.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnrecordedDatabase`] when the database has tables but `schema_migrations` is
+    /// missing or empty: nothing tells what ran on it. `own_tables` are tables that do not
+    /// count (a queue that keeps its table in the same database). Nothing is changed then,
+    /// nor when `schema` does not say which migrations it holds ([`Schema::versions`]).
+    pub async fn prepare(
+        &self,
+        schema: Option<fn(&mut Schema)>,
+        own_tables: &[&str],
+    ) -> Result<Prepared> {
+        let loader = match schema {
+            None => None,
+            Some(schema) => {
+                let versions = schema_versions(schema);
+                let named = versions.is_some();
+                Some((self.loader(schema, versions)?, named))
+            }
+        };
+        self.with_session(async |s| {
+            let first = s.rows().await?.is_empty();
+            let mut from_schema = false;
+            if first {
+                let tables = self.user_tables(s, own_tables).await?;
+                if !tables.is_empty() {
+                    return Err(Error::UnrecordedDatabase { tables });
+                }
+                if let Some((loader, named)) = &loader {
+                    if !named {
+                        return Err(Error::Configuration(
+                            "the schema does not say which migrations it holds, so the ones to \
+                             run after it are unknown. Nothing was changed. Dump the schema \
+                             again: the dump names them in `s.versions(..)`"
+                                .to_owned(),
+                        ));
+                    }
+                    loader.up_in(s, i64::MAX, None).await?;
+                    from_schema = true;
+                }
+            }
+            let applied = self.up_in(s, i64::MAX, None).await?;
+            Ok(Prepared {
+                first,
+                loaded: from_schema,
+                applied,
+            })
+        })
+        .await
+    }
+
+    /// The migrator that builds the database from `schema` and records `versions`, or every
+    /// migration when the schema names none.
+    fn loader(&self, schema: fn(&mut Schema), versions: Option<Vec<i64>>) -> Result<Self> {
         let entries = self.entries()?;
-        let (version, name) = entries
-            .last()
-            .map_or_else(|| (0, "schema".to_owned()), |e| (e.version, e.name.clone()));
-        let body = Migrations::new().table_names(&self.migrations.names).add(
-            version,
-            &name,
-            SchemaBody(schema),
-        );
-        let loader = Migrator {
+        let name = |version: i64| {
+            entries
+                .iter()
+                .find(|e| e.version == version)
+                .map(|e| e.name.clone())
+                .unwrap_or_default()
+        };
+        let mut versions = versions.unwrap_or_else(|| entries.iter().map(|e| e.version).collect());
+        versions.sort_unstable();
+        versions.dedup();
+        let (version, latest) = versions
+            .pop()
+            .map_or_else(|| (0, "schema".to_owned()), |v| (v, name(v)));
+        let now = self.db.now().naive_utc().format("%Y-%m-%d %H:%M:%S%.6f");
+        let record = versions
+            .iter()
+            .map(|v| {
+                format!(
+                    "INSERT INTO {} (version, name, applied_at) VALUES ({v}, '{}', '{now}')",
+                    quote(&self.ledger),
+                    name(*v).replace('\'', "''")
+                )
+            })
+            .collect();
+        Ok(Migrator {
             db: self.db,
-            migrations: body,
+            migrations: Migrations::new().table_names(&self.migrations.names).add(
+                version,
+                &latest,
+                SchemaBody { schema, record },
+            ),
             lock_timeout: self.lock_timeout,
             listeners: Vec::new(),
             verbose: self.verbose,
@@ -1069,17 +1256,38 @@ impl<'a> Migrator<'a> {
             environment: self.environment.clone(),
             metadata: self.metadata.clone(),
             ledger: self.ledger.clone(),
-        };
-        self.with_session(async |s| {
-            self.drop_everything(s).await?;
-            let out = loader.up_in(s, i64::MAX, None).await?;
-            let now = self.db.now().naive_utc();
-            for entry in entries.iter().filter(|e| e.version != version) {
-                s.insert_row(entry, now, false).await?;
-            }
-            Ok(out)
         })
-        .await
+    }
+
+    /// The tables and views in the database that are neither the migrator's nor in `own`.
+    async fn user_tables(&self, s: &Session, own: &[&str]) -> Result<Vec<String>> {
+        let sql = match s.dialect {
+            Dialect::Postgres => POSTGRES_TABLES,
+            Dialect::Sqlite => SQLITE_TABLES,
+        };
+        let mut tables = Vec::new();
+        for row in s.fetch(sql, Vec::new()).await? {
+            let Some(name) = row.get_string(0)? else {
+                continue;
+            };
+            if name != self.ledger && name != self.metadata.table && !own.contains(&name.as_str()) {
+                tables.push(name);
+            }
+        }
+        Ok(tables)
+    }
+
+    /// Report the recorded migrations the code does not have ([`Event::MigrationUnknown`]).
+    /// Version `0` is a schema loaded with no migrations.
+    fn report_unknown(&self, rows: &BTreeMap<i64, Recorded>) {
+        for (version, row) in rows {
+            if *version != 0 && !self.migrations.contains(*version) {
+                self.emit(&Event::MigrationUnknown {
+                    version: *version,
+                    name: row.name.clone(),
+                });
+            }
+        }
     }
 
     /// The table `db:migrate:status` prints: a header, a rule, and one line per
@@ -1244,6 +1452,9 @@ impl<'a> Migrator<'a> {
         self.record_environment(s).await?;
         let entries = self.entries()?;
         let rows = s.rows().await?;
+        if only.is_none() {
+            self.report_unknown(&rows);
+        }
         dirty_error(&rows)?;
         let mut out = Vec::new();
         for entry in entries {
@@ -1584,14 +1795,14 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
-    /// `DROP <kind> IF EXISTS <name><suffix>` for each non-`NULL` name each `(kind, query)`
-    /// lists in its first column.
+    /// `DROP <kind> IF EXISTS <name><suffix>` for each non-`NULL` quoted name each
+    /// `(kind, query)` lists in its first column.
     async fn drops(s: &Session, queries: &[(&str, &str)], suffix: &str) -> Result<Vec<String>> {
         let mut statements = Vec::new();
         for (kind, sql) in queries {
             for row in s.fetch(*sql, Vec::new()).await? {
                 if let Some(name) = row.get_string(0)? {
-                    statements.push(format!("DROP {kind} IF EXISTS {}{suffix}", quote(&name)));
+                    statements.push(format!("DROP {kind} IF EXISTS {name}{suffix}"));
                 }
             }
         }

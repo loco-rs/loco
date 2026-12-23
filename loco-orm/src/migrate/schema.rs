@@ -3558,6 +3558,8 @@ pub struct Schema {
     /// `datetime_type` for this migration (`None`: the process-wide setting).
     pub(super) datetime_type: Option<DatetimeType>,
     pub(super) probe: Probe,
+    /// What [`Schema::versions`] was given.
+    pub(super) versions: Option<Vec<i64>>,
 }
 
 impl Schema {
@@ -3567,6 +3569,13 @@ impl Schema {
             probe,
             ..Self::default()
         }
+    }
+
+    /// The migrations a schema dump holds (the version of Rails' `ActiveRecord::Schema.define`):
+    /// loading the schema records these as applied, and any other migration stays pending.
+    /// `cargo loco db schema` writes the line; in a migration it does nothing.
+    pub fn versions(&mut self, versions: impl IntoIterator<Item = i64>) {
+        self.versions = Some(versions.into_iter().collect());
     }
 
     /// Rails `column_exists?(table, column)`: whether the table has the column when the

@@ -871,6 +871,13 @@ pub enum Error {
         /// How many migrations `seaql_migrations` lists.
         count: usize,
     },
+    /// The database has tables but `schema_migrations` records no migration, so
+    /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
+    /// Nothing was changed.
+    UnrecordedDatabase {
+        /// The tables and views found.
+        tables: Vec<String>,
+    },
     /// `seaql_migrations` names migrations that are not in the code, so
     /// [`Migrator::import`](crate::migrate::Migrator::import) changed nothing.
     UnmatchedMigrations {
@@ -1088,6 +1095,7 @@ impl Error {
             Self::InvalidMigrationTimestamp { .. } => "invalid_migration_timestamp",
             Self::PendingMigrations { .. } => "pending_migrations",
             Self::UnimportedMigrations { .. } => "unimported_migrations",
+            Self::UnrecordedDatabase { .. } => "unrecorded_database",
             Self::UnmatchedMigrations { .. } => "unmatched_migrations",
             Self::Database(_) => "database",
         }
@@ -1334,6 +1342,23 @@ impl fmt::Display for Error {
                  Run `cargo loco db migrations import` to carry the records over",
                 if *count == 1 { "" } else { "s" }
             ),
+            Self::UnrecordedDatabase { tables } => {
+                let shown = tables.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+                let more = match tables.len().saturating_sub(5) {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                };
+                write!(
+                    f,
+                    "the database has tables ({shown}{more}) but `schema_migrations` records no \
+                     migration, so there is no telling which ones ran on it. Nothing was changed. \
+                     If this is the wrong database, correct the connection URL. If migrations \
+                     built these tables, restore the rows of `schema_migrations` (one per \
+                     migration that ran). If they did not, run `cargo loco db migrate` to apply \
+                     every migration beside them, or `cargo loco db reset` to drop everything \
+                     and start again"
+                )
+            }
             Self::UnmatchedMigrations { names } => write!(
                 f,
                 "`seaql_migrations` lists migrations that are not in the app: {}. Nothing was \

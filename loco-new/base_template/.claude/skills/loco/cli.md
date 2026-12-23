@@ -48,7 +48,7 @@ With `--json`: `created` (boolean)
 
 ## `cargo loco db prepare`
 
-Create the database if it is missing, then load the schema (or migrate) and seed a database nothing has run on yet; migrate one that has
+Create the database if it is missing, then load the schema (or migrate) and seed an empty database, or migrate one that has recorded migrations. Drops nothing
 
 With `--json`: `output` (array)
 
@@ -84,7 +84,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco db reset`
 
-Drop all tables, then reapply all migrations
+Drop everything in the database, then reapply all migrations
 
 With `--json`: `output` (array)
 
@@ -122,7 +122,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco db schema load`
 
-Empty the database and build it from `Hooks::schema`, recording every migration as applied
+Empty the database and build it from `Hooks::schema`, recording the migrations the schema holds as applied
 
 With `--json`: `output` (array)
 

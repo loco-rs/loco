@@ -94,7 +94,7 @@ table compiled into the macro; when it guesses wrong, say so:
   way); `#[stored("..")]` on a variant overrides it.
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
-  `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
+  `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `json`, `jsonb` or `TEXT` column
   holding any `serde` type), `Id<M>`, and every `#[db_enum]`.
 
 Rails reads the columns from the database at boot. Loco reads them from the struct
@@ -1436,8 +1436,8 @@ to the primary.
 
 ## 15. JSON columns
 
-A `Json<T>` field is a JSON document with a Rust type: `jsonb` on PostgreSQL, text on
-SQLite. `T` is anything `serde` can read and write, so the document is checked on
+A `Json<T>` field is a JSON document with a Rust type: a `json` or `jsonb` column on PostgreSQL
+(`t.json`, `t.jsonb`), text on SQLite. `T` is anything `serde` can read and write, so the document is checked on
 the way in and on the way out, never handed to you as an untyped map (use
 `Json<serde_json::Value>` when you want one). An object's keys keep the order you wrote
 them in (a Ruby Hash does too), so a `Value` read back from SQLite text prints as it went in;

@@ -309,6 +309,12 @@ pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
             elapsed_ms = u64::try_from(applied.elapsed.as_millis()).unwrap_or(u64::MAX),
             "migration finished"
         ),
+        Event::MigrationUnknown { version, name } => tracing::warn!(
+            version,
+            name = name.as_str(),
+            "{}",
+            unknown_line(*version, name)
+        ),
         _ => {}
     })
 }
@@ -329,16 +335,33 @@ pub(crate) fn progress_line(applied: &loco_orm::migrate::Applied) -> String {
     )
 }
 
-/// `migrator` hands [`progress_line`] of each finished migration to `report`, and nothing
-/// else: the CLI's migrator, which prints the lines instead of logging them.
+/// What `migrate` and `prepare` say of a migration the database has and the code does not:
+/// Rails shows it as `NO FILE` in `db:migrate:status` only.
+fn unknown_line(version: i64, name: &str) -> String {
+    let name = if name.is_empty() {
+        String::new()
+    } else {
+        format!(" {name}")
+    };
+    format!(
+        "warning: migration {version}{name} is applied to the database but is not in the code: \
+         the database is ahead of this version of the app"
+    )
+}
+
+/// `migrator` hands [`progress_line`] of each finished migration and [`unknown_line`] of each
+/// one the code does not have to `report`, and nothing else: the CLI's migrator, which prints the
+/// lines instead of logging them.
 pub(crate) fn with_progress<F>(migrator: Migrator<'_>, report: F) -> Migrator<'_>
 where
     F: Fn(&str) + Send + Sync + 'static,
 {
-    migrator.on_event(move |event| {
-        if let loco_orm::migrate::Event::MigrationFinished(applied) = event {
-            report(&progress_line(applied));
+    migrator.on_event(move |event| match event {
+        loco_orm::migrate::Event::MigrationFinished(applied) => report(&progress_line(applied)),
+        loco_orm::migrate::Event::MigrationUnknown { version, name } => {
+            report(&unknown_line(*version, name));
         }
+        _ => {}
     })
 }
 
@@ -475,20 +498,24 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
     Ok(())
 }
 
-/// The live schema as loco-orm migration source (Rails' `schema.rb`).
+/// The live schema, to write as loco-orm migration source with
+/// [`SchemaDump::render`](loco_orm::migrate::SchemaDump::render) (Rails' `schema.rb`).
 ///
 /// One `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
-/// tables. Loco's own tables ([`IGNORED_TABLES`]) are left out.
+/// tables. It imports the DSL from `loco_rs::orm` and names the migrations it holds. Loco's
+/// own tables ([`IGNORED_TABLES`]) are left out; `not_dumped` names what the file cannot hold.
 ///
 /// # Errors
 ///
 /// When the catalog cannot be read.
-pub async fn dump_schema(db: &Db) -> Result<String> {
-    let mut options = loco_orm::migrate::DumpOptions::new();
+pub async fn dump_schema(db: &Db) -> Result<loco_orm::migrate::SchemaDump> {
+    let mut options = loco_orm::migrate::DumpOptions::new()
+        .crate_path("loco_rs::orm")
+        .versions();
     for table in IGNORED_TABLES {
         options = options.ignore(table);
     }
-    Ok(db.dump_schema(&options).await?.render())
+    Ok(db.dump_schema(&options).await?)
 }
 
 /// Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many.
@@ -665,6 +692,34 @@ mod progress_tests {
         assert_eq!(redo.len(), 2, "{redo:?}");
         assert_progress_line(&redo[0], 20_240_101_000_001, "create_posts", "reverted");
         assert_progress_line(&redo[1], 20_240_101_000_001, "create_posts", "migrated");
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn the_cli_migrator_names_a_migration_the_code_does_not_have() {
+        let db = connect(
+            &crate::tests_cfg::config::test_config().database,
+            &crate::clock::Clock::system(),
+        )
+        .await
+        .unwrap();
+        Migrator::new(&db, migrations()).up().await.unwrap();
+
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = lines.clone();
+        let older = Migrations::new().add(20_240_101_000_001, "create_posts", CreatePosts);
+        with_progress(Migrator::new(&db, older), move |line: &str| {
+            sink.lock().unwrap().push(line.to_string());
+        })
+        .up()
+        .await
+        .unwrap();
+        let lines = lines.lock().unwrap().clone();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(
+            lines[0].starts_with("warning: migration 20240101000002 create_comments is applied"),
+            "{lines:?}"
+        );
         db.close().await;
     }
 }

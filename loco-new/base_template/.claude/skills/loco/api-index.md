@@ -656,11 +656,11 @@ since they restate the trait's own API.
 - `variant` **FixturesLoad** — Replace the rows of every table that has a fixture file in the folder (Rails
 - `variant` **Migrate** — Apply pending migrations
 - `variant` **MigrationsImport** — Record in `schema_migrations` the migrations Loco 1.x applied, or only print them
-- `variant` **Prepare** — Load the schema (or migrate) and seed a database nothing has run on yet;
+- `variant` **Prepare** — Load the schema (or migrate) and seed an empty database; migrate one that has
 - `variant` **Redo** — Roll back the last `n` migrations and apply them again
 - `variant` **Reset** — Drop all tables, then reapply all migrations
 - `variant` **Schema** — Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`])
-- `variant` **SchemaLoad** — Empty the database and build it from [`Hooks::schema`], recording every
+- `variant` **SchemaLoad** — Empty the database and build it from [`Hooks::schema`], recording the
 - `variant` **Seed** — Seed database
 - `variant` **Status** — Check the status of all migrations
 - `variant` **Truncate** — Truncate tables, by executing the implementation in [`Hooks::truncate`]
@@ -1902,7 +1902,7 @@ since they restate the trait's own API.
 - `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`): Rails' `Created database
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
 - `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
-- `fn` **dump_schema**`(db: &Db) -> Result<String>` — The live schema as loco-orm migration source (Rails' `schema.rb`)
+- `fn` **dump_schema**`(db: &Db) -> Result<SchemaDump>` — The live schema, to write as loco-orm migration source with
 - `fn` **extract_db_name**`(conn_str: &str) -> Result<&str>` — The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`)
 - `fn` **load_fixtures**`(db: &Db, dir: &Path) -> Result<usize>` — Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
 - `fn` **migrate**`(db: &Db) -> Result<()>` — Apply every pending migration

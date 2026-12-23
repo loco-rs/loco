@@ -381,11 +381,121 @@ pub struct DbView {
     pub materialized: bool,
 }
 
-/// `CREATE VIEW "name" AS SELECT ..` (SQLite keeps the statement as written): the `SELECT`.
+/// The query of a SQLite view, whose `CREATE VIEW "name" [(a, b)] AS SELECT ..` is kept as written.
+/// A column list names the query's columns, so it becomes a `WITH "name" (a, b) AS (..)` around it.
 fn view_select(sql: &str) -> String {
-    let lower = sql.to_ascii_lowercase();
-    let from = lower.find(" as ").map_or(0, |i| i + 4);
-    sql[from..].trim().trim_end_matches(';').trim().to_owned()
+    let sql = strip_comments(sql);
+    let sql = sql.trim().trim_end_matches(';').trim_end();
+    // `CREATE [TEMP] VIEW [IF NOT EXISTS] [main.]name`
+    let mut rest = sql;
+    loop {
+        let (word, after) = first_word(rest);
+        if word.is_empty() {
+            return sql.to_owned();
+        }
+        rest = after;
+        if word.eq_ignore_ascii_case("view") {
+            break;
+        }
+    }
+    if let Some(after) = ["if", "not", "exists"].iter().try_fold(rest, |rest, word| {
+        let (first, after) = first_word(rest);
+        first.eq_ignore_ascii_case(word).then_some(after)
+    }) {
+        rest = after;
+    }
+    // The name ends at `AS` or at a column list.
+    let (name, columns, query) = loop {
+        let (word, after) = view_name_part(rest);
+        if word.is_empty() {
+            return sql.to_owned();
+        }
+        let after = after.trim_start();
+        if let Some(next) = after.strip_prefix('.') {
+            rest = next;
+            continue;
+        }
+        let (columns, after) = match balanced_group(after) {
+            Some((columns, after)) => (Some(columns), after),
+            None => (None, after),
+        };
+        let (keyword, query) = first_word(after);
+        if keyword.eq_ignore_ascii_case("as") {
+            break (word, columns, query.trim().to_owned());
+        }
+        // `AS(SELECT ..)`, without a space.
+        break (
+            word,
+            columns,
+            after
+                .trim_start()
+                .get(2..)
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+        );
+    };
+    match columns {
+        Some(columns) => format!("WITH {name} ({columns}) AS ({query}) SELECT * FROM {name}"),
+        None => query,
+    }
+}
+
+/// One part of a view's name (`main`, `"my view"`) and what follows it.
+fn view_name_part(text: &str) -> (&str, &str) {
+    let text = text.trim_start();
+    if text.starts_with(['"', '`', '[']) {
+        return first_word(text);
+    }
+    let end = text
+        .find(|c: char| c.is_whitespace() || matches!(c, '(' | '.'))
+        .unwrap_or(text.len());
+    text.split_at(end)
+}
+
+/// `sql` without its comments (`-- ..` and `/* .. */`), a space in their place.
+pub(super) fn strip_comments(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut quote: Option<char> = None;
+    let mut chars = sql.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quote, c, chars.peek()) {
+            (Some(q), _, _) => {
+                if c == q {
+                    quote = None;
+                }
+                out.push(c);
+            }
+            (None, '-', Some('-')) => {
+                for c in chars.by_ref() {
+                    if c == '\n' {
+                        break;
+                    }
+                }
+                out.push(' ');
+            }
+            (None, '/', Some('*')) => {
+                chars.next();
+                let mut last = ' ';
+                for c in chars.by_ref() {
+                    if last == '*' && c == '/' {
+                        break;
+                    }
+                    last = c;
+                }
+                out.push(' ');
+            }
+            (None, _, _) => {
+                if matches!(c, '\'' | '"' | '`') {
+                    quote = Some(c);
+                } else if c == '[' {
+                    quote = Some(']');
+                }
+                out.push(c);
+            }
+        }
+    }
+    out
 }
 
 /// `CREATE VIRTUAL TABLE "name" USING fts5(a, b UNINDEXED)` read back.
@@ -1029,7 +1139,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// One literal catalog statement, named `SCHEMA` and sent without binds (the text Rails sends on SQLite).
-    async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
+    pub(super) async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
         self.exec
             .__fetch(Statement {
                 skip_cache: true,
@@ -1265,9 +1375,27 @@ impl<E: Executor> SchemaReader<'_, E> {
             let (name, sql, kind) = (st(&r, 0)?, st(&r, 1)?, st(&r, 2)?);
             out.push(DbView {
                 name,
-                sql: view_select(&sql),
+                sql: if self.postgres() {
+                    // Already the query alone (`pg_get_viewdef`).
+                    sql.trim().trim_end_matches(';').trim_end().to_owned()
+                } else {
+                    view_select(&sql)
+                },
                 materialized: kind == "m",
             });
+        }
+        Ok(out)
+    }
+
+    /// The checks SQLite tables have on a column definition: `(table, index among the table's
+    /// checks, column)`.
+    pub(super) async fn sqlite_column_checks(&self) -> Result<Vec<(String, usize, String)>> {
+        let mut out = Vec::new();
+        for r in self.rows(Read::Checks, &[None]).await? {
+            let table = st(&r, 0)?;
+            for (index, column) in sqlite_table_text(&st(&r, 1)?, &table).on_column {
+                out.push((table.clone(), index, column));
+            }
         }
         Ok(out)
     }
@@ -2304,13 +2432,17 @@ fn balanced_group(text: &str) -> Option<(&str, &str)> {
 
 struct SqliteTableText {
     checks: Vec<DbCheck>,
+    /// The unnamed checks written on a column: the index in `checks` and the column.
+    on_column: Vec<(usize, String)>,
     /// `(columns, name, deferrable, immediate)` per foreign key clause, by its column list.
     foreign: Vec<(Vec<String>, Option<String>, bool, bool)>,
 }
 
 fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
+    let sql = &strip_comments(sql);
     let mut out = SqliteTableText {
         checks: Vec::new(),
+        on_column: Vec::new(),
         foreign: Vec::new(),
     };
     let check = |name: Option<String>, expr: &str| DbCheck {
@@ -2349,13 +2481,22 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
             // A column may carry several `CHECK (…)` clauses; the ones loco-orm writes for a
             // `varchar(n)` length or an integer's range are the type, not a constraint.
             let mut from = 0;
-            while let Some(at) = rest_upper[from..].find("CHECK") {
-                let start = from + at + 5;
+            while let Some(at) = find_word(rest, "CHECK", from) {
+                let start = at + 5;
                 let Some((expr, after)) = balanced_group(&rest[start..]) else {
-                    break;
+                    from = start;
+                    continue;
                 };
-                if !is_type_check(expr) {
-                    out.checks.push(check(None, expr));
+                // `CONSTRAINT name CHECK (..)`.
+                let name = find_word(&rest[..at], "CONSTRAINT", from)
+                    .map(|c| first_word(&rest[c + 10..at]))
+                    .filter(|(_, between)| between.trim().is_empty())
+                    .map(|(name, _)| bare(name));
+                if !is_type_check(expr, &rest[..at]) {
+                    if name.is_none() {
+                        out.on_column.push((out.checks.len(), bare(col)));
+                    }
+                    out.checks.push(check(name, expr));
                 }
                 from = rest.len() - after.len();
             }
@@ -2371,26 +2512,65 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
+/// Where `word` (uppercase) stands outside quotes and parentheses in `text`, from `from` on.
+fn find_word(text: &str, word: &str, from: usize) -> Option<usize> {
+    let mut depth = 0_i32;
+    let mut quote: Option<char> = None;
+    let mut before = ' ';
+    for (i, c) in text.char_indices().skip_while(|(i, _)| *i < from) {
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+        } else {
+            match c {
+                '\'' | '"' | '`' => quote = Some(c),
+                '[' => quote = Some(']'),
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if depth == 0
+                    && !before.is_alphanumeric()
+                    && before != '_'
+                    && text
+                        .get(i..i + word.len())
+                        .is_some_and(|t| t.eq_ignore_ascii_case(word))
+                    && !text[i + word.len()..]
+                        .starts_with(|c: char| c.is_alphanumeric() || c == '_') =>
+                {
+                    return Some(i);
+                }
+                _ => {}
+            }
+        }
+        before = c;
+    }
+    None
+}
+
 /// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
-/// give a SQLite column the range of its declared type.
-fn is_type_check(expr: &str) -> bool {
+/// give a SQLite column the range of its declared type. `declared` is the column definition in
+/// front of the check: a length is the type's only when the type says the same number, a range
+/// only when it is that of a whole number of bytes. Anything else is a check of the app's own.
+fn is_type_check(expr: &str, declared: &str) -> bool {
     let e = expr.trim();
     if let Some(rest) = e.strip_prefix("length(") {
-        return rest
-            .split_once(") <= ")
-            .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+        return rest.split_once(") <= ").is_some_and(|(_, n)| {
+            !n.is_empty()
+                && n.chars().all(|c| c.is_ascii_digit())
+                && declared.contains(&format!("({n})"))
+        });
     }
     if let Some(rest) = e.strip_prefix("typeof(") {
         return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
-            && range.split_once(" AND ").is_some_and(|(lo, hi)| {
-                lo.trim_start_matches('-')
-                    .chars()
-                    .all(|c| c.is_ascii_digit())
-                    && hi.chars().all(|c| c.is_ascii_digit())
-            })
+            && range
+                .split_once(" AND ")
+                .and_then(|(lo, hi)| Some((lo.parse::<i128>().ok()?, hi.parse::<i128>().ok()?)))
+                .is_some_and(|(lo, hi)| {
+                    (1..=8).any(|bytes| hi == (1_i128 << (bytes * 8 - 1)) - 1) && lo == -hi - 1
+                })
     })
 }
 

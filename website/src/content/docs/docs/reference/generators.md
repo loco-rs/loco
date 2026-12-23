@@ -165,7 +165,7 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 | `time` / `!` / `^` | `Option<Time>` / `Time` / `Time` | `t.time(..)` | — |
 | `date_time` / `!` / `^` | `Option<NaiveDateTime>` / `NaiveDateTime` / `NaiveDateTime` | `t.datetime(..)` | — |
 | `json` / `!` (no `^`) | `Option<orm::Json<serde_json::Value>>` / `orm::Json<serde_json::Value>` | `t.json(..)` | — |
-| `jsonb` / `!` / `^` | as `json` | `t.json(..)` (`jsonb` on PostgreSQL) | — |
+| `jsonb` / `!` / `^` | as `json` | `t.jsonb(..)` (`json` on SQLite) | — |
 | `blob` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` | — |
 | `money` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal(.., 19, 4)` | — |
 | `binary_len` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` (the length is not kept) | **1** (length) |

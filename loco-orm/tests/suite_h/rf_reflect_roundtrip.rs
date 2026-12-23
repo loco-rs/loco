@@ -161,18 +161,6 @@ async fn round_trip(
     .await?;
     let mut second = db2.dump_schema(&opts()).await?;
     second.extensions.clear();
-    // Rails' sqlite3 adapter reads `smallint` as a plain `integer` and dumps it so: the
-    // reloaded table has no smallint.
-    if url.starts_with("sqlite") {
-        for table in &mut first.tables {
-            for column in &mut table.columns {
-                if column.ty == loco_orm::reflect::DbColumnType::SmallInt {
-                    column.ty = loco_orm::reflect::DbColumnType::Integer;
-                    "INTEGER".clone_into(&mut column.sql_type);
-                }
-            }
-        }
-    }
     assert_eq!(
         first.tables, second.tables,
         "tables differ after the round trip"

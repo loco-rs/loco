@@ -172,6 +172,16 @@ let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migra
 # Ok(()) }
 ```
 
+The file imports the DSL from `loco_orm`; `DumpOptions::crate_path("loco_rs::orm")` names another
+path, and `DumpOptions::versions()` writes the migrations the database has as `s.versions([..])`.
+Objects with no word in the DSL (sequences, functions, triggers, composite types, domains, range
+types) are written as `s.execute(..)`; `dump.not_dumped` names what cannot be written at all.
+
+`Migrator::load_schema(schema)` drops everything and builds the database from the dump.
+`Migrator::prepare(Some(schema), &[])` drops nothing: it loads the dump into an empty database, then
+runs the migrations the dump does not hold. A database that has tables but no recorded migration is
+`Error::UnrecordedDatabase`, and is left as it was.
+
 `DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
 argument, and what it would print is returned.
 

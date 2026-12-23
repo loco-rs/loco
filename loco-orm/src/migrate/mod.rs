@@ -21,6 +21,7 @@ mod catalog;
 mod data;
 mod drift;
 mod dump;
+mod dump_objects;
 pub use dump::range_schema_literal;
 mod copy;
 mod files;
@@ -50,6 +51,7 @@ pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, DumpSchemas, SchemaDump};
+pub use dump_objects::DumpObject;
 pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
@@ -62,7 +64,7 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{
     advisory_lock_id, AdvisoryLock, Applied, Event, ImportedMigration, Mark, MigrationImport,
-    MigrationState, Migrator, Status,
+    MigrationState, Migrator, Prepared, Status,
 };
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,

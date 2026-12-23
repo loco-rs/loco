@@ -327,7 +327,18 @@ cargo loco db down         # roll back the last migration
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
+cargo loco db prepare      # first set-up or deploy: create, load the schema or migrate, seed
+cargo loco db schema       # write db/schema.rs
 ```
+
+`db prepare` drops nothing. A database that has tables but no recorded migration stops
+it with an error that says what to do. `db migrate` and `db prepare` print a warning
+that names each migration the database has and the code does not.
+
+`db/schema.rs` is Rails' `schema.rb`: return it from `Hooks::schema` and `db prepare`
+builds a new database from it, then runs the migrations it does not hold. Objects made with
+`s.execute` (functions, triggers, sequences, types) are in it as SQL; `db schema` prints
+the name of any it cannot write.
 
 `db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.

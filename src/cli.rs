@@ -689,7 +689,7 @@ enum DbCommands {
     /// Create the database
     Create,
     /// Create the database if it is missing, then load the schema (or migrate) and
-    /// seed a database nothing has run on yet; migrate one that has
+    /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
     #[cfg(loco_db)]
     Prepare,
     /// Drop the database
@@ -712,7 +712,7 @@ enum DbCommands {
         #[arg(default_value_t = 1)]
         steps: u32,
     },
-    /// Drop all tables, then reapply all migrations
+    /// Drop everything in the database, then reapply all migrations
     Reset,
     /// Migration status
     Status,
@@ -755,8 +755,8 @@ enum DbCommands {
 enum SchemaCommands {
     /// Write the database schema to `db/schema.rs`
     Dump,
-    /// Empty the database and build it from `Hooks::schema`, recording every
-    /// migration as applied
+    /// Empty the database and build it from `Hooks::schema`, recording the
+    /// migrations the schema holds as applied
     Load,
 }
 

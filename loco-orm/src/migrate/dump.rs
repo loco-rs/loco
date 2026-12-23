@@ -8,15 +8,18 @@
 //! that, run on an empty database, builds the same schema. Tables and indexes come in
 //! name order and foreign keys last, so the text is the same on every run.
 
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
+use super::dump_objects::{relation_key, DumpObject};
 use super::reflect::{
-    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbView, DbVirtualTable,
-    Reflect as _,
+    strip_comments, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbView,
+    DbVirtualTable, Reflect as _,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
+use crate::render::ddl::{quote, quote_table};
 use crate::render::reflect::{statement, Reflect};
 
 /// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
@@ -121,6 +124,7 @@ type NamePredicate = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 /// What to leave out of, or strip from, a dump.
 #[derive(Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct DumpOptions {
     ignore: Vec<NamePredicate>,
     fk_unnamed: Option<NamePredicate>,
@@ -130,6 +134,10 @@ pub struct DumpOptions {
     force_cascade: bool,
     datetime_type: Option<super::DatetimeType>,
     schemas: Option<DumpSchemas>,
+    crate_path: Option<String>,
+    versions: bool,
+    /// [`DumpOptions::only`]: objects no kept table needs are left out too.
+    partial: bool,
 }
 
 /// Which PostgreSQL schemas a dump covers (Rails `ActiveRecord.dump_schemas`).
@@ -179,7 +187,8 @@ impl DumpOptions {
 
     /// Dump only these tables (Rails' `dump_table_schema`): every other table is ignored.
     #[must_use]
-    pub fn only(self, tables: &[&str]) -> Self {
+    pub fn only(mut self, tables: &[&str]) -> Self {
+        self.partial = true;
         let keep: Vec<String> = tables.iter().map(|t| (*t).to_owned()).collect();
         self.ignore_where(move |name| !keep.iter().any(|k| k == name))
     }
@@ -219,6 +228,23 @@ impl DumpOptions {
     #[must_use]
     pub fn schemas(mut self, schemas: DumpSchemas) -> Self {
         self.schemas = Some(schemas);
+        self
+    }
+
+    /// The path the dump imports loco-orm by, `loco_orm` by default. A crate that has it as part
+    /// of another one names that: `loco_rs::orm`.
+    #[must_use]
+    pub fn crate_path(mut self, path: &str) -> Self {
+        self.crate_path = Some(path.to_owned());
+        self
+    }
+
+    /// Write the migrations the schema holds as `s.versions([..])`, so that loading the dump records
+    /// those and no others, and [`Migrator::prepare`](super::Migrator::prepare) runs the rest
+    /// (Rails' `Schema.define(version: ..)`).
+    #[must_use]
+    pub const fn versions(mut self) -> Self {
+        self.versions = true;
         self
     }
 
@@ -277,20 +303,94 @@ pub struct SchemaDump {
     /// The tables in name order, without `schema_migrations` / `ar_internal_metadata` or ignored ones.
     pub tables: Vec<DbTable>,
     /// Views and PostgreSQL materialized views, written after the tables
-    /// (`create_view`, `create_materialized_view`).
+    /// (`create_view`, `create_materialized_view`), one that reads another after it.
     pub views: Vec<DbView>,
+    /// With [`DumpOptions::versions`], the migrations recorded as applied. `None` when none are and
+    /// the database has tables all the same.
+    pub versions: Option<Vec<i64>>,
+    /// What the DSL has no word for (sequences, functions, triggers, composite types), written as
+    /// `s.execute(..)`.
+    pub objects: Vec<DumpObject>,
+    /// What the database has and the dump does not hold, by kind and name
+    /// (`"aggregate total(integer)"`). Loading the dump builds a database without these.
+    pub not_dumped: Vec<String>,
+    /// `(dependent, needed)`, by key.
+    dependencies: Vec<(String, String)>,
+    /// PostgreSQL tables created `UNLOGGED`.
+    unlogged: Vec<String>,
+    /// What only the text of a SQLite table says.
+    sqlite: HashMap<String, SqliteTable>,
+    /// The path of loco-orm in the text.
+    crate_path: String,
+}
+
+/// What a SQLite table has that the catalog tables do not tell.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SqliteTable {
+    /// The `UNIQUE` constraints, each by its columns.
+    uniques: Vec<Vec<String>>,
+    /// The checks written on a column: the index in `DbTable::checks` and the column.
+    column_checks: Vec<(usize, String)>,
+    /// The table's and its indexes' own statements, for a table the DSL cannot spell.
+    verbatim: Vec<String>,
 }
 
 impl Db {
     /// Read the schema (`SchemaDump`): tables in name order, each with its columns in
     /// table order, indexes and constraints in name order.
     pub async fn dump_schema(&self, options: &DumpOptions) -> Result<SchemaDump> {
+        let mut dump = self.dump_schemas(options).await?;
+        if !options.versions {
+            return Ok(dump);
+        }
+        let versions = self.recorded_versions().await?;
+        if !versions.is_empty() || dump.tables.is_empty() {
+            dump.versions = Some(versions);
+        }
+        Ok(dump)
+    }
+
+    /// The migrations recorded as finished, oldest first.
+    async fn recorded_versions(&self) -> Result<Vec<i64>> {
+        let schema = self.schema();
+        if !schema.table_exists("schema_migrations").await? {
+            return Ok(Vec::new());
+        }
+        // A table Rails made has no `dirty`.
+        let finished = if schema
+            .columns("schema_migrations")
+            .await?
+            .iter()
+            .any(|c| c.name == "dirty")
+        {
+            " WHERE NOT dirty"
+        } else {
+            ""
+        };
+        let rows: Vec<(String,)> = crate::raw::query(&format!(
+            "SELECT CAST(version AS text) FROM schema_migrations{finished}"
+        ))
+        .__in_all(self)
+        .await?;
+        let mut versions: Vec<i64> = rows
+            .iter()
+            .filter_map(|r| r.0.parse().ok())
+            .filter(|v| *v != 0)
+            .collect();
+        versions.sort_unstable();
+        Ok(versions)
+    }
+
+    async fn dump_schemas(&self, options: &DumpOptions) -> Result<SchemaDump> {
         let Some(spec) = options
             .schemas
             .clone()
             .filter(|_| self.dialect() == Dialect::Postgres)
         else {
-            return dump_on(self, options).await;
+            let mut dump = dump_on(self, options, None).await?;
+            dump.settle_keys();
+            dump.name_unlogged();
+            return Ok(dump);
         };
         let names: Vec<String> = match spec {
             DumpSchemas::Named(names) => names,
@@ -320,7 +420,7 @@ impl Db {
                     crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
                         .__in_run(tx)
                         .await?;
-                    dump_on(tx, options).await
+                    dump_on(tx, options, qualify.then_some(name.as_str())).await
                 })
                 .await?;
             if name != "public" {
@@ -337,13 +437,21 @@ impl Db {
                     all.virtual_tables.extend(part.virtual_tables);
                     all.tables.extend(part.tables);
                     all.views.extend(part.views);
+                    all.objects.extend(part.objects);
+                    all.dependencies.extend(part.dependencies);
+                    all.unlogged.extend(part.unlogged);
                 }
             }
         }
         let mut dump = match merged {
             Some(dump) => dump,
-            None => dump_on(self, options).await?,
+            None => dump_on(self, options, None).await?,
         };
+        if qualify && !options.partial {
+            dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
+        }
+        dump.settle_keys();
+        dump.name_unlogged();
         dump.tables.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(dump)
     }
@@ -830,10 +938,11 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         },
         (DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
-            if n.parse::<i64>().is_ok() {
-                DumpDefault::Literal(n)
-            } else {
-                DumpDefault::Sql(text.to_owned())
+            match n.parse::<i64>() {
+                // A bare literal is an `i32` in Rust.
+                Ok(v) if i32::try_from(v).is_err() => DumpDefault::Literal(format!("{v}_i64")),
+                Ok(_) => DumpDefault::Literal(n),
+                Err(_) => DumpDefault::Sql(text.to_owned()),
             }
         }
         (DumpType::Float | DumpType::Real | DumpType::Double, quoted) => {
@@ -866,6 +975,9 @@ fn rust_str(text: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -874,6 +986,23 @@ fn rust_str(text: &str) -> String {
 }
 
 // -------------------------------------------------------------------- SQLite
+
+/// SQL as a Rust literal: a raw string when it has several lines, so that a function reads as
+/// written.
+fn rust_sql(sql: &str) -> String {
+    if !sql.contains('\n')
+        || sql
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
+    {
+        return rust_str(sql);
+    }
+    let mut hashes = "#".to_owned();
+    while sql.contains(&format!("\"{hashes}")) {
+        hashes.push('#');
+    }
+    format!("r{hashes}\"{sql}\"{hashes}")
+}
 
 /// Rails' `type_map.lookup(sql_type).type` for SQLite: the column type a declared type string names
 /// (`varchar(255)` is `string`, `number(2,8)` is `decimal`), `None` when the type map has no entry.
@@ -984,7 +1113,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
     };
     DumpColumn {
         name: c.name.clone(),
-        null: if pg { c.null } else { c.null && !c.primary_key },
+        null: c.null && !c.primary_key,
         primary_key: c.primary_key,
         identity: c.identity,
         serial: c.serial,
@@ -1013,12 +1142,17 @@ fn action(a: &str) -> String {
 
 impl DumpColumn {
     /// `t.string("name").limit(10).null().default("x");`
-    fn render(&self, sole_key: bool, dialect: Dialect, timestamptz: bool) -> String {
+    fn render(&self, sole_key: bool, timestamptz: bool, table: &TableText<'_>) -> String {
         let n = rust_str(&self.name);
         let mut tail = String::new();
-        let Some(mut call) = self.type_call(&n, sole_key, dialect, timestamptz, &mut tail) else {
-            // Written after the table, as an `ALTER TABLE .. ADD COLUMN`.
-            return String::new();
+        let dialect = table.dialect;
+        let mut call = match self.type_call(&n, sole_key, dialect, timestamptz, &mut tail) {
+            Some(call) => call,
+            None if table.added_later(self) => return String::new(),
+            None => match &self.ty {
+                DumpType::Other(ty) => format!("t.composite({n}, {})", rust_str(ty)),
+                _ => return String::new(),
+            },
         };
         if call == "t.id()" {
             return match &self.comment {
@@ -1027,7 +1161,34 @@ impl DumpColumn {
             };
         }
         call.push_str(&tail);
-        self.push_modifiers(&mut call);
+        // `GENERATED .. AS IDENTITY` on a column `t.id()` is not for.
+        if dialect == Dialect::Postgres
+            && self.identity
+            && !self.serial
+            && self.default.is_none()
+            && !call.starts_with("t.id()")
+        {
+            call.push_str(".identity()");
+        }
+        self.push_modifiers(sole_key, table.uniques.contains(&self.name), &mut call);
+        match table
+            .column_checks
+            .get(self.name.as_str())
+            .map(Vec::as_slice)
+        {
+            None => {}
+            Some([check]) => {
+                let _ = write!(call, ".check({})", rust_str(check));
+            }
+            // A column takes one check.
+            Some(checks) => {
+                let _ = write!(
+                    call,
+                    ".check({})",
+                    rust_str(&format!("({})", checks.join(") AND (")))
+                );
+            }
+        }
         call.push(';');
         call
     }
@@ -1065,9 +1226,6 @@ impl DumpColumn {
     /// The call of a `SmallInt`, `Integer` or `BigInt` column (`t.id()` for the sole identity `id` key).
     fn integer_call(&self, n: &str, sole_key: bool, dialect: Dialect, tail: &mut String) -> String {
         match &self.ty {
-            // Rails' sqlite3 adapter reads a `smallint` column as a plain `integer` (no limit), so its
-            // `schema.rb` says `t.integer`; PostgreSQL keeps `limit: 2`.
-            DumpType::SmallInt if dialect == Dialect::Sqlite => format!("t.integer({n})"),
             DumpType::SmallInt => format!("t.small_integer({n})"),
             DumpType::Integer(None)
                 if dialect == Dialect::Sqlite
@@ -1090,7 +1248,12 @@ impl DumpColumn {
 
     /// The call of a `BigInt` column (`t.id()` for the sole identity `id` key).
     fn big_integer_call(&self, n: &str, sole_key: bool, dialect: Dialect) -> String {
-        if sole_key && self.name == "id" && self.primary_key && self.identity {
+        if sole_key
+            && self.name == "id"
+            && self.primary_key
+            && self.identity
+            && self.default.is_none()
+        {
             // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
             if dialect == Dialect::Postgres && !self.serial {
                 "t.id().identity()".to_owned()
@@ -1193,14 +1356,18 @@ impl DumpColumn {
     }
 
     /// Pushes the collation, key or null, default, generated and comment options to `call`.
-    fn push_modifiers(&self, call: &mut String) {
+    fn push_modifiers(&self, sole_key: bool, unique: bool, call: &mut String) {
         if let Some(collation) = &self.collation {
             let _ = write!(call, ".collation({})", collation_name(collation));
         }
-        if self.primary_key {
+        // A key of several columns is the table's (`t.primary_key([..])`).
+        if self.primary_key && sole_key {
             call.push_str(".primary_key()");
         } else if self.null {
             call.push_str(".null()");
+        }
+        if unique {
+            call.push_str(".unique()");
         }
         match &self.default {
             Some(DumpDefault::Literal(v)) => {
@@ -1366,7 +1533,13 @@ const fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
     }
 }
 
-async fn dump_on<E: Executor>(exec: &E, options: &DumpOptions) -> Result<SchemaDump> {
+/// The dump of the database `exec` is on: of its current schema on PostgreSQL. `part` is that
+/// schema when it is one of several, whose names are then written with it.
+async fn dump_on<E: Executor>(
+    exec: &E,
+    options: &DumpOptions,
+    part: Option<&str>,
+) -> Result<SchemaDump> {
     let schema = exec.schema();
     let mut dump = SchemaDump {
         dialect: exec.dialect(),
@@ -1394,7 +1567,22 @@ async fn dump_on<E: Executor>(exec: &E, options: &DumpOptions) -> Result<SchemaD
             .into_iter()
             .filter(|v| !options.ignored(&v.name))
             .collect(),
+        versions: None,
+        objects: Vec::new(),
+        not_dumped: Vec::new(),
+        dependencies: Vec::new(),
+        unlogged: Vec::new(),
+        sqlite: HashMap::new(),
+        crate_path: options
+            .crate_path
+            .clone()
+            .unwrap_or_else(|| "loco_orm".to_owned()),
     };
+    if dump.dialect == Dialect::Postgres {
+        dump.read_postgres_objects(exec, options, part).await?;
+    } else {
+        dump.read_sqlite_objects(exec, options).await?;
+    }
     // Names are dumped without the prefix and suffix; tables sort by their dumped name.
     for table in &mut dump.tables {
         table.name = options.strip(&table.name).to_owned();
@@ -1423,10 +1611,424 @@ async fn dump_on<E: Executor>(exec: &E, options: &DumpOptions) -> Result<SchemaD
             table.foreign_keys.clear();
         }
     }
+    if options.partial {
+        dump.drop_unneeded_objects(part);
+    }
     Ok(dump)
 }
 
+/// Whether `sql` says `word`, in any case, as a word of its own.
+fn mentions(sql: &str, word: &str) -> bool {
+    let (sql, word) = (sql.to_lowercase(), word.to_lowercase());
+    let inside = |c: char| c.is_alphanumeric() || c == '_';
+    sql.match_indices(&word)
+        .any(|(i, _)| !sql[..i].ends_with(inside) && !sql[i + word.len()..].starts_with(inside))
+}
+
+/// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
+/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
+fn sqlite_only(sql: &str) -> bool {
+    let after = sql.rsplit(')').next().unwrap_or_default();
+    if !after.trim().is_empty() {
+        return true;
+    }
+    // Outside quotes.
+    let mut bare = String::new();
+    let mut quote: Option<char> = None;
+    for c in sql.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None => match c {
+                '\'' | '"' | '`' => quote = Some(c),
+                '[' => quote = Some(']'),
+                _ => bare.push(if c.is_whitespace() { ' ' } else { c }),
+            },
+        }
+    }
+    let words: Vec<&str> = bare.split_whitespace().collect();
+    words.windows(2).any(|w| {
+        w[0].eq_ignore_ascii_case("on")
+            && w[1].len() >= 8
+            && w[1]
+                .get(..8)
+                .is_some_and(|c| c.eq_ignore_ascii_case("conflict"))
+    })
+}
+
 impl SchemaDump {
+    async fn read_postgres_objects<E: Executor>(
+        &mut self,
+        exec: &E,
+        options: &DumpOptions,
+        part: Option<&str>,
+    ) -> Result<()> {
+        let schema = exec.schema();
+        let views: Vec<String> = self.views.iter().map(|v| v.name.clone()).collect();
+        let schemas: Vec<String> = match part {
+            Some(name) => {
+                // With no schema of the app on the path, PostgreSQL writes every name with its own.
+                schema
+                    .schema_text("SELECT set_config('search_path', 'pg_catalog', true)".to_owned())
+                    .await?;
+                for (relation, column, ty, sql) in schema.qualified_texts(name).await? {
+                    if column.is_empty() {
+                        if let (Some(view), Some(sql)) =
+                            (self.views.iter_mut().find(|v| v.name == relation), sql)
+                        {
+                            sql.trim()
+                                .trim_end_matches(';')
+                                .trim_end()
+                                .clone_into(&mut view.sql);
+                        }
+                        continue;
+                    }
+                    let Some(c) = self
+                        .tables
+                        .iter_mut()
+                        .find(|t| t.name == relation)
+                        .and_then(|t| t.columns.iter_mut().find(|c| c.name == column))
+                    else {
+                        continue;
+                    };
+                    if let Some(ty) = ty {
+                        c.sql_type = ty;
+                    }
+                    if !c.serial && c.default_sql.is_some() && sql.is_some() {
+                        c.default_sql = sql;
+                    }
+                }
+                vec![name.to_owned()]
+            }
+            None => crate::raw::query::<(String,)>("SELECT unnest(current_schemas(false))::text")
+                .__in_all(exec)
+                .await?
+                .into_iter()
+                .map(|r| r.0)
+                .collect(),
+        };
+        let found = schema
+            .dump_objects(&schemas, part.is_some(), &self.tables, &views)
+            .await?;
+        self.objects = found.objects;
+        self.dependencies = found.dependencies;
+        self.unlogged = found.unlogged;
+        for table in &mut self.tables {
+            let name = table.name.clone();
+            table.foreign_keys.retain(|k| {
+                k.name.as_ref().is_none_or(|n| {
+                    !found
+                        .derived_foreign_keys
+                        .contains(&(name.clone(), n.clone()))
+                })
+            });
+        }
+        if part.is_none() && !options.partial {
+            let (first, rest) = schemas.split_at(schemas.len().min(1));
+            self.not_dumped = schema.not_dumped(first, rest).await?;
+        }
+        self.rekey(options, part);
+        Ok(())
+    }
+
+    async fn read_sqlite_objects<E: Executor>(
+        &mut self,
+        exec: &E,
+        options: &DumpOptions,
+    ) -> Result<()> {
+        let schema = exec.schema();
+        let statements = schema.sqlite_statements().await?;
+        // Triggers, each with the table or view it is on.
+        for (relation, name, sql) in schema.sqlite_triggers().await? {
+            if self.tables.iter().any(|t| t.name == relation)
+                || self.views.iter().any(|v| v.name == relation)
+            {
+                self.objects.push(DumpObject {
+                    kind: "trigger".to_owned(),
+                    name,
+                    sql,
+                    key: relation_key(&relation),
+                    after: true,
+                });
+            }
+        }
+        // A virtual table whose arguments the DSL cannot carry is written as it is.
+        for (kind, name, sql) in &statements {
+            let start = strip_comments(sql).to_uppercase();
+            if kind == "table"
+                && start.split_whitespace().nth(1) == Some("VIRTUAL")
+                && !options.ignored(name)
+                && !self.virtual_tables.iter().any(|v| v.name == *name)
+            {
+                self.objects.push(DumpObject {
+                    kind: "virtual table".to_owned(),
+                    name: name.clone(),
+                    sql: sql.clone(),
+                    key: relation_key(name),
+                    after: false,
+                });
+            }
+        }
+        // SQLite does not say what a view reads; its text names it.
+        for view in &self.views {
+            for other in self.views.iter().filter(|o| o.name != view.name) {
+                if mentions(&view.sql, &other.name) {
+                    self.dependencies
+                        .push((relation_key(&view.name), relation_key(&other.name)));
+                }
+            }
+        }
+        let mut uniques: Vec<(String, String, Vec<(String, String)>)> = Vec::new();
+        for (table, index, column, collation) in schema.sqlite_unique_columns().await? {
+            match uniques.last_mut() {
+                Some((_, i, columns)) if *i == index => columns.push((column, collation)),
+                _ => uniques.push((table, index, vec![(column, collation)])),
+            }
+        }
+        let checks = schema.sqlite_column_checks().await?;
+        for table in &self.tables {
+            let mut read = SqliteTable {
+                column_checks: checks
+                    .iter()
+                    .filter(|(t, ..)| *t == table.name)
+                    .map(|(_, i, column)| (*i, column.clone()))
+                    .collect(),
+                ..SqliteTable::default()
+            };
+            let mut odd = table
+                .columns
+                .iter()
+                .any(|c| matches!(sqlite_type(&c.sql_type), DumpType::Other(_)));
+            for (_, _, columns) in uniques.iter().filter(|(t, ..)| *t == table.name) {
+                // `UNIQUE (name COLLATE NOCASE)` on a column that compares another way.
+                odd |= columns.iter().any(|(name, collation)| {
+                    let own = table
+                        .columns
+                        .iter()
+                        .find(|c| c.name == *name)
+                        .and_then(|c| c.collation.as_deref())
+                        .unwrap_or("BINARY");
+                    !own.eq_ignore_ascii_case(collation)
+                });
+                read.uniques
+                    .push(columns.iter().map(|(name, _)| name.clone()).collect());
+            }
+            let own = statements.iter().filter(|(_, t, _)| *t == table.name);
+            odd |= own
+                .clone()
+                .any(|(kind, _, sql)| kind == "table" && sqlite_only(&strip_comments(sql)));
+            if odd && options.strip(&table.name) == table.name {
+                read.verbatim = own.map(|(_, _, sql)| sql.clone()).collect();
+            }
+            self.sqlite
+                .insert(options.strip(&table.name).to_owned(), read);
+        }
+        self.rekey(options, None);
+        Ok(())
+    }
+
+    /// Make every key that of the name a table or view is dumped by.
+    fn rekey(&mut self, options: &DumpOptions, part: Option<&str>) {
+        if options.prefix.is_empty() && options.suffix.is_empty() {
+            return;
+        }
+        let schema = part.map(|p| format!("{p}.")).unwrap_or_default();
+        let dumped = |name: &str| match name.strip_prefix(&schema) {
+            Some(bare) => format!("{schema}{}", options.strip(bare)),
+            None => name.to_owned(),
+        };
+        let rekeyed = |key: &mut String| {
+            if let Some(name) = key.strip_prefix(&relation_key("")) {
+                *key = relation_key(&dumped(name));
+            }
+        };
+        for object in &mut self.objects {
+            rekeyed(&mut object.key);
+        }
+        for (dependent, needed) in &mut self.dependencies {
+            rekeyed(dependent);
+            rekeyed(needed);
+        }
+        for name in &mut self.unlogged {
+            *name = dumped(name);
+        }
+    }
+
+    /// `UNLOGGED` is how one database keeps a table, so the dump leaves it out as Rails does, and
+    /// says so.
+    fn name_unlogged(&mut self) {
+        let dumped = self.tables.iter().map(|t| &t.name);
+        self.not_dumped.extend(
+            dumped
+                .filter(|name| self.unlogged.contains(name))
+                .map(|name| format!("UNLOGGED of table {name}")),
+        );
+    }
+
+    /// Key the objects by name, not by the number this database gave them, and keep only the
+    /// dependencies between things in the dump: equal schemas make equal dumps.
+    fn settle_keys(&mut self) {
+        let mut names: HashMap<String, String> = self
+            .tables
+            .iter()
+            .map(|t| &t.name)
+            .chain(self.views.iter().map(|v| &v.name))
+            .map(|name| (relation_key(name), relation_key(name)))
+            .collect();
+        for object in self.objects.iter_mut().filter(|o| !o.after) {
+            let name = format!("{} {}", object.kind, object.name);
+            names.insert(std::mem::replace(&mut object.key, name.clone()), name);
+        }
+        let mut needs: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (dependent, needed) in &self.dependencies {
+            needs.entry(dependent).or_default().push(needed);
+        }
+        let mut settled = Vec::new();
+        for (key, name) in &names {
+            // Through what the dump does not hold (an aggregate) to what it does.
+            let mut seen: HashSet<&str> = HashSet::from([key.as_str()]);
+            let mut left = vec![key.as_str()];
+            while let Some(at) = left.pop() {
+                for needed in needs.get(at).into_iter().flatten() {
+                    if !seen.insert(needed) {
+                        continue;
+                    }
+                    match names.get(*needed) {
+                        Some(needed) => settled.push((name.clone(), needed.clone())),
+                        None => left.push(needed),
+                    }
+                }
+            }
+        }
+        settled.sort();
+        self.dependencies = settled;
+    }
+
+    /// Leave out the objects no dumped table or view needs (a dump of a few tables).
+    fn drop_unneeded_objects(&mut self, part: Option<&str>) {
+        let schema = part.map(|p| format!("{p}.")).unwrap_or_default();
+        let mut wanted: Vec<String> = self
+            .tables
+            .iter()
+            .map(|t| &t.name)
+            .chain(self.views.iter().map(|v| &v.name))
+            .map(|name| relation_key(&format!("{schema}{name}")))
+            .collect();
+        let mut kept: HashSet<String> = HashSet::new();
+        while let Some(key) = wanted.pop() {
+            if !kept.insert(key.clone()) {
+                continue;
+            }
+            wanted.extend(
+                self.dependencies
+                    .iter()
+                    .filter(|(dependent, _)| *dependent == key)
+                    .map(|(_, needed)| needed.clone()),
+            );
+            // A trigger or a policy is no part of its table in the catalog: its text names the
+            // function.
+            let attached: Vec<&str> = self
+                .objects
+                .iter()
+                .filter(|o| o.after && o.key == key)
+                .map(|o| o.sql.as_str())
+                .collect();
+            wanted.extend(
+                self.objects
+                    .iter()
+                    .filter(|o| !o.after)
+                    .filter(|o| {
+                        let name = o.name.split('(').next().unwrap_or_default();
+                        attached.iter().any(|sql| mentions(sql, name))
+                    })
+                    .map(|o| o.key.clone()),
+            );
+        }
+        self.objects.retain(|o| kept.contains(&o.key));
+    }
+
+    /// Everything the dump creates, each thing after those it needs, and otherwise types,
+    /// sequences and functions first, then the tables and the views by name.
+    fn ordered(&self) -> Vec<Node> {
+        let mut keys: HashMap<&str, usize> = HashMap::new();
+        let mut nodes: Vec<(String, Node)> = Vec::new();
+        let rank = |o: &DumpObject| match o.kind.as_str() {
+            "function" | "procedure" => 2,
+            "sequence" => 1,
+            _ => 0,
+        };
+        let mut first: Vec<usize> = (0..self.objects.len())
+            .filter(|i| !self.objects[*i].after)
+            .collect();
+        first.sort_by_key(|i| rank(&self.objects[*i]));
+        nodes.extend(
+            first
+                .into_iter()
+                .map(|i| (self.objects[i].key.clone(), Node::Object(i))),
+        );
+        nodes.extend(
+            self.tables
+                .iter()
+                .enumerate()
+                .map(|(i, t)| (relation_key(&t.name), Node::Table(i))),
+        );
+        nodes.extend(
+            self.views
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (relation_key(&v.name), Node::View(i))),
+        );
+        for (i, (key, _)) in nodes.iter().enumerate() {
+            keys.insert(key, i);
+        }
+        let mut needs: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+        for (dependent, needed) in &self.dependencies {
+            if let (Some(d), Some(n)) = (keys.get(dependent.as_str()), keys.get(needed.as_str())) {
+                needs[*d].push(*n);
+            }
+        }
+        for list in &mut needs {
+            list.sort_unstable();
+        }
+        // Depth first, without recursion: a node is written when all it needs is.
+        let mut seen = vec![false; nodes.len()];
+        let mut out = Vec::with_capacity(nodes.len());
+        for start in 0..nodes.len() {
+            let mut stack = vec![(start, 0)];
+            while let Some((node, next)) = stack.pop() {
+                if next == 0 {
+                    if seen[node] {
+                        continue;
+                    }
+                    seen[node] = true;
+                }
+                if let Some(needed) = needs[node].get(next) {
+                    stack.push((node, next + 1));
+                    stack.push((*needed, 0));
+                } else {
+                    out.push(nodes[node].1);
+                }
+            }
+        }
+        out
+    }
+
+    /// `ty`, the type of a column the DSL has no name for, is one the dump itself creates.
+    fn creates_type(&self, ty: &str) -> bool {
+        let base = ty.trim_end_matches("[]").split('(').next().unwrap_or(ty);
+        let name = |n: &str| {
+            n.rsplit('.')
+                .next()
+                .unwrap_or(n)
+                .trim_matches('"')
+                .to_owned()
+        };
+        self.enums.iter().any(|e| name(&e.name) == name(base))
+            || self.objects.iter().any(|o| {
+                matches!(o.kind.as_str(), "type" | "domain" | "range type") && o.name == name(base)
+            })
+    }
+
     /// Write every name with `schema.` in front (a dump of several schemas).
     fn qualify(&mut self, schema: &str) {
         let q = |name: &mut String| {
@@ -1486,33 +2088,67 @@ impl SchemaDump {
         out.push_str(
             "// This file is auto-generated from the current state of the database. Instead\n\
              // of editing this file, please use the migrations feature to incrementally\n\
-             // modify your database, and then regenerate this schema definition.\n\n\
-             use loco_orm::migrate::prelude::*;\n\n\
-             pub fn schema(s: &mut Schema) {\n",
+             // modify your database, and then regenerate this schema definition.\n\n",
         );
+        let _ = write!(
+            out,
+            "use {}::migrate::prelude::*;\n\npub fn schema(s: &mut Schema) {{\n",
+            self.crate_path
+        );
+        if let Some(versions) = &self.versions {
+            self.render_versions(versions, &mut out);
+        }
         self.render_preamble(&mut out);
         let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
-        for table in &self.tables {
-            self.render_table(table, &enum_names, &mut out);
-        }
-        for table in &self.tables {
-            for fk in &table.foreign_keys {
-                let _ = writeln!(out, "    {}", render_foreign_key(fk));
+        let nodes = self.ordered();
+        let last_table = nodes.iter().rposition(|n| matches!(n, Node::Table(_)));
+        let mut functions = false;
+        for (i, node) in nodes.iter().enumerate() {
+            match *node {
+                Node::Object(o) => {
+                    let object = &self.objects[o];
+                    if !functions && matches!(object.kind.as_str(), "function" | "procedure") {
+                        // A body may name a table that comes later.
+                        out.push_str("    s.execute(\"SET LOCAL check_function_bodies = off\");\n");
+                        functions = true;
+                    }
+                    let _ = writeln!(out, "    s.execute({});", rust_sql(&object.sql));
+                    if !matches!(nodes.get(i + 1), Some(Node::Object(_))) {
+                        out.push('\n');
+                    }
+                }
+                Node::Table(t) => self.render_table(&self.tables[t], &enum_names, &mut out),
+                Node::View(v) => {
+                    let view = &self.views[v];
+                    // A materialized view is PostgreSQL's.
+                    let method = if view.materialized {
+                        "create_materialized_view"
+                    } else {
+                        "create_view"
+                    };
+                    let _ = writeln!(
+                        out,
+                        "    s.{method}({}, {});",
+                        rust_str(&view.name),
+                        rust_str(&view.sql)
+                    );
+                }
+            }
+            if last_table == Some(i) {
+                for table in self.tables.iter().filter(|t| !self.is_verbatim(t)) {
+                    // Sorted, as Rails does: SQLite lists them in no lasting order.
+                    let mut keys: Vec<String> =
+                        table.foreign_keys.iter().map(render_foreign_key).collect();
+                    keys.sort();
+                    for key in keys {
+                        let _ = writeln!(out, "    {key}");
+                    }
+                }
             }
         }
-        // Views read tables, so they come last (a materialized view is PostgreSQL's).
-        for view in &self.views {
-            let method = if view.materialized {
-                "create_materialized_view"
-            } else {
-                "create_view"
-            };
-            let _ = writeln!(
-                out,
-                "    s.{method}({}, {});",
-                rust_str(&view.name),
-                rust_str(&view.sql)
-            );
+        // What is on a table or a view comes once all of them are there.
+        for object in self.objects.iter().filter(|o| o.after) {
+            let _ = writeln!(out, "    s.execute({});", rust_sql(&object.sql));
         }
         // No blank line before the closing brace (rustfmt strips it from committed dumps).
         while out.ends_with("\n\n") {
@@ -1520,6 +2156,27 @@ impl SchemaDump {
         }
         out.push_str("}\n");
         out
+    }
+
+    fn is_verbatim(&self, table: &DbTable) -> bool {
+        self.sqlite
+            .get(&table.name)
+            .is_some_and(|t| !t.verbatim.is_empty())
+    }
+
+    /// Writes `s.versions([..])`, one version a line, so that two branches seldom touch the same.
+    #[allow(clippy::unused_self, reason = "beside the other parts of `render`")]
+    fn render_versions(&self, versions: &[i64], out: &mut String) {
+        out.push_str("    // The migrations this schema holds.\n");
+        if versions.is_empty() {
+            out.push_str("    s.versions([]);\n\n");
+            return;
+        }
+        out.push_str("    s.versions([\n");
+        for version in versions {
+            let _ = writeln!(out, "        {version},");
+        }
+        out.push_str("    ]);\n\n");
     }
 
     /// Writes the schemas, extensions, enums and virtual tables that come before the tables.
@@ -1571,11 +2228,33 @@ impl SchemaDump {
 
     fn render_table(&self, table: &DbTable, enums: &[String], out: &mut String) {
         let pg = self.dialect == Dialect::Postgres;
-        let columns: Vec<DumpColumn> = table
+        let own = SqliteTable::default();
+        let sqlite = self.sqlite.get(&table.name).unwrap_or(&own);
+        if !sqlite.verbatim.is_empty() {
+            if self.force_cascade {
+                let drop = format!("DROP TABLE IF EXISTS {}", quote(&table.name));
+                let _ = writeln!(out, "    s.execute({});", rust_str(&drop));
+            }
+            for sql in &sqlite.verbatim {
+                let _ = writeln!(out, "    s.execute({});", rust_sql(sql));
+            }
+            out.push('\n');
+            return;
+        }
+        let mut columns: Vec<DumpColumn> = table
             .columns
             .iter()
             .map(|c| lower_column(c, pg, enums))
             .collect();
+        for column in &mut columns {
+            // A range literal names its types by path.
+            if let (DumpType::Pg(_), Some(DumpDefault::Literal(v))) =
+                (&column.ty, &mut column.default)
+            {
+                *v = v.replace("loco_orm::", &format!("{}::", self.crate_path));
+            }
+        }
+        let text = self.table_text(table, &columns, sqlite);
         let key = table.primary_key();
         let sole = key.len() == 1;
         let call = if self.force_cascade {
@@ -1593,8 +2272,8 @@ impl SchemaDump {
         for column in &columns {
             let line = column.render(
                 sole,
-                self.dialect,
                 self.datetime_type == super::DatetimeType::Timestamptz,
+                &text,
             );
             if !line.is_empty() {
                 let _ = writeln!(out, "        {line}");
@@ -1604,10 +2283,29 @@ impl SchemaDump {
             let keys: Vec<String> = key.iter().map(|k| (*k).to_owned()).collect();
             let _ = writeln!(out, "        t.primary_key({});", list_array(&keys));
         }
-        for index in &table.indexes {
-            let _ = writeln!(out, "        {}", render_index(index));
+        let mut indexes: Vec<(&str, String)> = table
+            .indexes
+            .iter()
+            .map(|i| (i.name.as_str(), render_index(i)))
+            .collect();
+        indexes.extend(text.unique_indexes.iter().map(|(name, columns)| {
+            let call = format!(
+                "t.index({}).name({}).unique();",
+                list(columns),
+                rust_str(name)
+            );
+            (name.as_str(), call)
+        }));
+        indexes.sort_by_key(|(name, _)| *name);
+        for (_, index) in &indexes {
+            let _ = writeln!(out, "        {index}");
         }
-        for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {
+        for (i, check) in table
+            .checks
+            .iter()
+            .enumerate()
+            .filter(|(i, c)| c.validated && !text.inline_checks.contains(i))
+        {
             let _ = writeln!(
                 out,
                 "        t.check_constraint({}, {});",
@@ -1616,8 +2314,114 @@ impl SchemaDump {
             );
         }
         out.push_str("    });\n");
-        render_after_table(table, &columns, out);
+        render_after_table(table, &columns, &text, out);
         out.push('\n');
+    }
+
+    /// What the rendering of `table`'s columns has to know of the rest of it.
+    fn table_text<'a>(
+        &self,
+        table: &'a DbTable,
+        columns: &[DumpColumn],
+        sqlite: &'a SqliteTable,
+    ) -> TableText<'a> {
+        let mut text = TableText {
+            dialect: self.dialect,
+            in_table: HashSet::new(),
+            uniques: HashSet::new(),
+            unique_indexes: Vec::new(),
+            column_checks: HashMap::new(),
+            inline_checks: HashSet::new(),
+        };
+        let key = table.primary_key();
+        // `t.id()` takes no options.
+        let plain = |name: &str| {
+            table
+                .columns
+                .iter()
+                .any(|c| c.name == name && !(c.primary_key && c.identity && key.len() == 1))
+        };
+        for (i, column) in &sqlite.column_checks {
+            let Some(check) = table.checks.get(*i).filter(|_| plain(column)) else {
+                continue;
+            };
+            text.inline_checks.insert(*i);
+            text.column_checks
+                .entry(column)
+                .or_default()
+                .push(&check.expression);
+        }
+        for columns in &sqlite.uniques {
+            if let [one] = columns.as_slice()
+                && plain(one)
+            {
+                text.uniques.insert(one);
+                continue;
+            }
+            let mut name = format!("index_{}_on_{}", table.name, columns.join("_and_"));
+            while table.indexes.iter().any(|i| i.name == name)
+                || text.unique_indexes.iter().any(|(n, _)| *n == name)
+            {
+                name.push_str("_unique");
+            }
+            text.unique_indexes.push((name, columns));
+        }
+        for column in columns {
+            let DumpType::Other(ty) = &column.ty else {
+                continue;
+            };
+            let name = column.name.as_str();
+            let named = |sql: &str| mentions(sql, name);
+            if self.creates_type(ty)
+                || table.options.is_some()
+                || column.primary_key
+                || column.generated.is_some()
+                || column.comment.is_some()
+                || column.collation.is_some()
+                || columns
+                    .iter()
+                    .any(|c| c.generated.as_deref().is_some_and(named))
+                || table.checks.iter().any(|c| named(&c.expression))
+                || table.indexes.iter().any(|i| {
+                    i.columns.iter().chain(&i.include).any(|c| c == name)
+                        || i.expressions.iter().any(|e| named(e))
+                        || i.where_clause.as_deref().is_some_and(named)
+                })
+            {
+                text.in_table.insert(name.to_owned());
+            }
+        }
+        text
+    }
+}
+
+/// One thing the dump creates, by its place in the list it is in.
+#[derive(Clone, Copy)]
+enum Node {
+    Object(usize),
+    Table(usize),
+    View(usize),
+}
+
+/// What a column's line says beyond the column itself.
+struct TableText<'a> {
+    dialect: Dialect,
+    /// Columns of a type without a DSL name that something in the table's own block uses.
+    in_table: HashSet<String>,
+    /// Columns with a `UNIQUE` of their own.
+    uniques: HashSet<&'a String>,
+    /// The other `UNIQUE` constraints, as unique indexes.
+    unique_indexes: Vec<(String, &'a Vec<String>)>,
+    column_checks: HashMap<&'a str, Vec<&'a str>>,
+    /// The checks in `column_checks`, by index.
+    inline_checks: HashSet<usize>,
+}
+
+impl TableText<'_> {
+    /// The column is written after the table, as an `ALTER TABLE .. ADD COLUMN`.
+    fn added_later(&self, column: &DumpColumn) -> bool {
+        matches!(column.ty, DumpType::Other(_))
+            && (self.dialect != Dialect::Postgres || !self.in_table.contains(&column.name))
     }
 }
 
@@ -1631,7 +2435,13 @@ fn check_name(i: usize, check: &DbCheck) -> String {
 
 /// Writes what follows a table's block: its `NOT VALID` checks and the columns and constraints
 /// the DSL cannot spell, as SQL.
-fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String) {
+fn render_after_table(
+    table: &DbTable,
+    columns: &[DumpColumn],
+    text: &TableText<'_>,
+    out: &mut String,
+) {
+    let name = quote_table(&table.name);
     // A check added `NOT VALID` is written after the table (Rails `validate: false`).
     for (i, check) in table
         .checks
@@ -1647,12 +2457,9 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
             rust_str(&check.expression)
         );
     }
-    for column in columns {
+    for column in columns.iter().filter(|c| text.added_later(c)) {
         if let DumpType::Other(ty) = &column.ty {
-            let mut sql = format!(
-                "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
-                table.name, column.name
-            );
+            let mut sql = format!("ALTER TABLE {name} ADD COLUMN {} {ty}", quote(&column.name));
             if !column.null {
                 sql.push_str(" NOT NULL");
             }
@@ -1663,11 +2470,10 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
         }
     }
     for u in &table.uniques {
-        let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
+        let cols: Vec<String> = u.columns.iter().map(|c| quote(c)).collect();
         let sql = format!(
-            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({}){}",
-            table.name,
-            u.name,
+            "ALTER TABLE {name} ADD CONSTRAINT {} UNIQUE{} ({}){}",
+            quote(&u.name),
             if u.nulls_not_distinct {
                 " NULLS NOT DISTINCT"
             } else {
@@ -1680,8 +2486,10 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
     }
     for e in &table.exclusions {
         let mut sql = format!(
-            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" EXCLUDE USING {} ({})",
-            table.name, e.name, e.using, e.expression
+            "ALTER TABLE {name} ADD CONSTRAINT {} EXCLUDE USING {} ({})",
+            quote(&e.name),
+            e.using,
+            e.expression
         );
         if let Some(w) = &e.where_clause {
             let _ = write!(sql, " WHERE ({w})");
