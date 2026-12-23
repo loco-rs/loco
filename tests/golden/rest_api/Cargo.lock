@@ -1984,7 +1984,7 @@ dependencies = [
  "serde",
  "strum",
  "tera 1.20.1",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tracing",
  "tracing-subscriber",
  "tree-fs",
@@ -2012,7 +2012,7 @@ dependencies = [
  "serde_yaml_ng",
  "tera 1.20.1",
  "tera 2.4.0",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "toml",
  "tracing",
  "tree-fs",
@@ -2139,7 +2139,7 @@ dependencies = [
  "shlex",
  "sqlx",
  "tera 2.4.0",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tokio",
  "tokio-util",
  "tower",
@@ -2824,7 +2824,7 @@ version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "71ea98a177596a4579881992bd2bd4af27772fc95d0e5f5668a8f9535eca6380"
 dependencies = [
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2903,7 +2903,7 @@ dependencies = [
  "http",
  "mime",
  "rand 0.9.5",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -3355,7 +3355,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "smallvec",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tokio",
  "tokio-stream",
  "tracing",
@@ -3426,7 +3426,7 @@ dependencies = [
  "sha1",
  "sha2 0.11.3",
  "sqlx-core",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tracing",
  "uuid",
 ]
@@ -3463,7 +3463,7 @@ dependencies = [
  "smallvec",
  "sqlx-core",
  "stringprep",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tracing",
  "uuid",
  "whoami",
@@ -3489,7 +3489,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "sqlx-core",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "tracing",
  "url",
  "uuid",
@@ -3690,11 +3690,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.23"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9db61b622b9f55b89547fe01fd3aa62b9a706d134861ddb1756ee1ddab6749e2"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
- "thiserror-impl 2.0.23",
+ "thiserror-impl 2.0.24",
 ]
 
 [[package]]
@@ -3710,9 +3710,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.23"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "647b465dac7ed29b9fc76840e98499e8923b0a8f4c559590c8a5aead4a78422b"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3990,7 +3990,7 @@ checksum = "56e3fe0775abb70cbc66b077673efaa6dcaaf562728ff553d61e82537737a554"
 dependencies = [
  "crossbeam-channel",
  "symlink",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "time",
  "tracing-subscriber",
 ]
@@ -4080,7 +4080,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "756050066659291d47a554a9f558125db17428b073c5ffce1daf5dcb0f7231d8"
 dependencies = [
  "chrono",
- "thiserror 2.0.23",
+ "thiserror 2.0.24",
  "ts-rs-macros",
 ]
 

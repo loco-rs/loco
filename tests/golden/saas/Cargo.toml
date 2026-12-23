@@ -15,6 +15,10 @@ default = ["console"]
 # `cargo build --release --no-default-features`.
 console = ["loco-rs/console"]
 
+# A statement without `.await` does nothing: an error, not a warning.
+[lints.rust]
+unused_must_use = "deny"
+
 [workspace.dependencies]
 loco-rs = { version="*", path = "../../..", default-features = false }
 
@@ -74,6 +78,10 @@ opt-level = 0
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
 opt-level = 3
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3

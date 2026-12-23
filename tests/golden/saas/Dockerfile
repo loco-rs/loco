@@ -22,7 +22,7 @@ COPY config config
 # Translations are read from disk.
 COPY assets/i18n assets/i18n
 COPY assets/shared.ftl assets/shared.ftl
-RUN mkdir -p storage && chown app:app storage
+RUN mkdir -p storage log && chown app:app storage log
 USER app
 EXPOSE 5150
 ENTRYPOINT ["/app/bin/docker-entrypoint"]

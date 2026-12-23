@@ -18,7 +18,7 @@ ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"
 COPY --from=build /app/target/release/rest_api-cli bin/rest_api-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config
-RUN mkdir -p storage && chown app:app storage
+RUN mkdir -p storage log && chown app:app storage log
 USER app
 EXPOSE 5150
 ENTRYPOINT ["/app/bin/docker-entrypoint"]

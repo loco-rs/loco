@@ -9,6 +9,10 @@ default-run = "lightweight-cli"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+# A statement without `.await` does nothing: an error, not a warning.
+[lints.rust]
+unused_must_use = "deny"
+
 [workspace.dependencies]
 loco-rs = { version="*", path = "../../..", default-features = false }
 

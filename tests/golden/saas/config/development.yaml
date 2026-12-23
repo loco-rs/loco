@@ -25,6 +25,13 @@ server:
   binding: <%= get_env(name="BINDING", default="localhost") %>
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
+  # How long to wait for a client, in milliseconds; 0 turns one off.
+  # `headers`: all headers of a request. `body`: the next piece of a body.
+  # `idle`: the next request on an open connection; keep it above the idle
+  # time of a load balancer. `write`: the client taking more of a response.
+  # timeouts: { headers: 30000, body: 30000, idle: 65000, write: 60000 }
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
     static:
@@ -80,8 +87,8 @@ cache:
   # max_capacity: 10000
 
 # Error responses. A failed validation answers `422` with
-# `{ error, description, errors: { field: [messages] } }`. Remove this block
-# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+# `{ error, description, errors: { field: [messages] } }`. Set it to
+# `bad_request` for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
 errors:
   validation_response: unprocessable_entity
 
@@ -124,9 +131,9 @@ auth:
   # `jwt` or `api_key` (`Authorization: Bearer`).
   strategies: [session]
   session:
-    # Signs the session cookie. Production reads it from SESSION_SECRET;
-    # generate one with `openssl rand -hex 64`.
-    secret: development-session-secret-change-me-0123456789abcdef
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -hex 64`.
+    secret: development-only-dQGrlwqI1R30FctRNzw3Ac0gPGHx1m8q6pJlJkqLKhBQ6jo4
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -134,8 +141,9 @@ auth:
     sign_in_path: /session/new
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification
-    secret: RKvXyKCFVYkCmoXK4qyS
+    # Secret key for token generation and verification. Made for this app, and
+    # for development only: production reads JWT_SECRET and refuses this one.
+    secret: DevelopmentOnly/z8F6vcwUB9REI1GMMM9npyJ7lm994PnrmMjfbAQXAemXaQAD
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

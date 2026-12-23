@@ -7,14 +7,16 @@ pub struct PasswordsMailer;
 
 impl Mailer for PasswordsMailer {}
 
-/// What the `reset` templates see (`assets/views/passwords_mailer/`).
-#[derive(Debug, Serialize)]
+/// What the `reset` templates see (`assets/views/passwords_mailer/`). It has
+/// no `Debug`, so the link is not printed by accident.
+#[derive(Serialize)]
 pub struct Reset {
     pub reset_url: String,
 }
 
 impl PasswordsMailer {
     /// The link to set a new password with. It works for 15 minutes, once.
+    /// `PasswordResetJob` sends it, so the queue never holds the link.
     ///
     /// # Errors
     ///

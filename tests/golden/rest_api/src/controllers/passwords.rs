@@ -1,15 +1,24 @@
 //! Resetting a forgotten password by mail: `resources!(passwords).param("token")`.
+use std::time::Duration;
+
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+use crate::{
+    jobs::password_reset_job::{PasswordResetArgs, PasswordResetJob},
+    models::user::User,
+};
 
-#[derive(Debug, Deserialize)]
+/// How long the reset mail waits, so that writing it cannot slow down the
+/// answer and tell a known address from an unknown one.
+const RESET_MAIL_DELAY: Duration = Duration::from_secs(1);
+
+#[derive(FilteredDebug, Deserialize)]
 pub struct EmailParams {
     pub email: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct PasswordParams {
     pub password: String,
     pub password_confirmation: String,
@@ -19,16 +28,20 @@ pub struct PasswordParams {
 ///
 /// # Errors
 ///
-/// When the mail cannot be queued.
+/// When the job cannot be queued.
 pub async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
-    if let Some(user) = User::find_by_email(&params.email).await? {
-        PasswordsMailer::reset(&ctx, &user)?
-            .deliver_later(&ctx)
-            .await?;
-    }
+    // Queued for every address: looking it up here would show in the time the
+    // answer takes.
+    let args = Json(PasswordResetArgs {
+        email: params.email,
+    });
+    PasswordResetJob::set()
+        .wait(RESET_MAIL_DELAY)
+        .perform_later(&ctx, &args)
+        .await?;
     format::empty_json()
 }
 

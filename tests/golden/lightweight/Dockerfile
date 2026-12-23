@@ -16,7 +16,7 @@ ENV LOCO_ENV=production
 COPY --from=build /app/target/release/lightweight-cli bin/lightweight-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config
-RUN mkdir -p storage && chown app:app storage
+RUN mkdir -p storage log && chown app:app storage log
 USER app
 EXPOSE 5150
 ENTRYPOINT ["/app/bin/docker-entrypoint"]
