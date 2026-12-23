@@ -227,6 +227,62 @@ async fn cut_mid_statement_in_a_transaction_applies_nothing() {
         .unwrap();
 }
 
+/// The connection is lost during `COMMIT`: nobody knows whether it was applied, so neither
+/// `after_commit` nor `after_rollback` runs (Rails: the transaction is invalidated). A `COMMIT` that the
+/// server refused is a rollback, and `after_rollback` runs.
+#[tokio::test]
+async fn an_unknown_commit_runs_neither_callback() {
+    let Some(r) = rig("kp_commit6").await else {
+        return;
+    };
+    let ran = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let commit = async |sql: &str| {
+        let tx = r.through.begin().await.unwrap();
+        for what in ["commit", "rollback"] {
+            let ran = ran.clone();
+            let f = move || ran.lock().unwrap().push(what);
+            if what == "commit" {
+                tx.after_commit(f);
+            } else {
+                tx.after_rollback(f);
+            }
+        }
+        raw::execute(sql).run().on(&tx).await.unwrap();
+        tx.commit().await
+    };
+    for forward in [true, false] {
+        r.proxy.mode(Mode::CutOn {
+            pattern: b"COMMIT",
+            forward,
+        });
+        let err = commit("INSERT INTO kp_commit6 VALUES (1, 1)").await;
+        assert!(err.unwrap_err().outcome_unknown());
+        r.proxy.pass();
+        r.through.finish_callbacks().await;
+        assert!(ran.lock().unwrap().is_empty(), "forward: {forward}");
+        raw::execute("DELETE FROM kp_commit6")
+            .run()
+            .on(&r.direct)
+            .await
+            .unwrap();
+    }
+    raw::execute(
+        "ALTER TABLE kp_commit6 ADD CONSTRAINT kp6_u UNIQUE (n) DEFERRABLE INITIALLY DEFERRED",
+    )
+    .run()
+    .on(&r.direct)
+    .await
+    .unwrap();
+    let err = commit("INSERT INTO kp_commit6 VALUES (7, 7), (8, 7)").await;
+    assert!(!err.unwrap_err().outcome_unknown());
+    assert_eq!(*ran.lock().unwrap(), ["rollback"]);
+    raw::execute("DROP TABLE kp_commit6")
+        .run()
+        .on(&r.direct)
+        .await
+        .unwrap();
+}
+
 /// An autocommit write cut after the server got it: applied, outcome unknown, not retryable.
 #[tokio::test]
 async fn cut_mid_autocommit_write_is_unknown() {

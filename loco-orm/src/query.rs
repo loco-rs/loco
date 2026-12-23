@@ -4824,7 +4824,7 @@ impl crate::exec::Db {
         {
             Ok(locked) => locked,
             Err(error) => {
-                tx.rollback().await.ok();
+                tx.rollback_quietly().await;
                 return Err(error.into());
             }
         };
@@ -4834,7 +4834,7 @@ impl crate::exec::Db {
                 Ok(value)
             }
             Err(error) => {
-                tx.rollback().await.ok();
+                tx.rollback_quietly().await;
                 Err(error)
             }
         }

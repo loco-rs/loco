@@ -27,6 +27,11 @@ pub async fn tagged<F: std::future::Future>(what: Tagged, fut: F) -> F::Output {
     TAGGED.scope(what, fut).await
 }
 
+/// What the statements run now are tagged with.
+pub fn current_tag() -> Option<Tagged> {
+    TAGGED.try_with(Clone::clone).ok()
+}
+
 fn query_logs() -> QueryLogs {
     let read = |f: fn(&Tagged) -> Option<&'static str>| {
         move || {

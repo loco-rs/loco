@@ -1785,6 +1785,7 @@ since they restate the trait's own API.
 - **after_commit**`(self: &Self, f: F)`
 - **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>`
 - **clear_schema_cache**`(self: &Self)`
+- **close**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
 - **connect_with**`(options: ConnectOptions) -> Result<Self>`
@@ -1794,6 +1795,7 @@ since they restate the trait's own API.
 - **create_database_with**`(url: &str, options: &CreateDatabase) -> Result<bool>`
 - **dump_schema_cache**`(self: &Self) -> String`
 - **enable_lazy_transactions**`(self: &Self)`
+- **finish_callbacks**`(self: &Self)`
 - **load_schema_cache**`(self: &Self, text: &str) -> Result<()>`
 - **on_statement**`(self: &Self, hook: F)`
 - **on_strict_loading_violation**`(self: &Self, hook: F)`
@@ -1826,7 +1828,6 @@ since they restate the trait's own API.
 - **check_schema**`(self: &Self) -> Result<Vec<Drift>>`
 - **clear_query_logs**`(self: &Self)`
 - **clear_statement_cache**`(self: &Self)`
-- **close**`(self: &Self)`
 - **collation**`(self: &Self) -> Result<Option<String>>`
 - **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
 - **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
@@ -1846,6 +1847,7 @@ since they restate the trait's own API.
 - **lease_slot**`(self: &Self, id: u64) -> Result<()>`
 - **log_statements**`(self: &Self)`
 - **now**`(self: &Self) -> Timestamp`
+- **on_callback_error**`(self: &Self, observer: F)`
 - **on_deprecated_association**`(self: &Self, hook: F)`
 - **on_instantiation**`(self: &Self, hook: F)`
 - **on_statement_fallible**`(self: &Self, hook: F)`

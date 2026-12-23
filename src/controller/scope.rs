@@ -25,6 +25,12 @@ pub async fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> F::Output
     ERRORS.scope(errors, future).await
 }
 
+/// The config error responses are built from; `None` outside a request.
+#[cfg(loco_db)]
+pub fn errors() -> Option<Arc<Errors>> {
+    ERRORS.try_with(Clone::clone).ok()
+}
+
 /// How the request being served answers a failed validation. Outside a
 /// request (a unit test calling `into_response()` directly) it is the
 /// default, [`ValidationResponse::UnprocessableEntity`].

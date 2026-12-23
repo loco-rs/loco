@@ -117,7 +117,7 @@ The hooks and when they run:
 | `before_create`, `before_update`, `before_destroy` | before the statement; synchronous | yes: return `Err` (`orm::Error::aborted::<Self>(op)` is the typed "halted" error) |
 | `after_write` | async, after the statement, inside the same transaction | yes: an error rolls the transaction back |
 | `after_commit` | after the outermost transaction commits | no |
-| `after_rollback` | when the write was undone | no |
+| `after_rollback` | when the write was undone: an error, a panic, a request cut off, or the savepoint around it rolled back | no |
 
 Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) and `touch` skip callbacks; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
 

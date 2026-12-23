@@ -37,6 +37,8 @@ pub enum Hook {
     AfterWriteIn = 8,
     BeforeCommitIn = 16,
     AfterCommitIn = 32,
+    /// Does not decide on the transaction, only on [`Bare::carried`].
+    AfterCommit = 64,
 }
 
 /// The hooks a create or update calls: every one must be the default to skip.
@@ -52,8 +54,8 @@ static SEEN: Mutex<Vec<(TypeId, u8)>> = Mutex::new(Vec::new());
 thread_local! {
     /// This thread's copy of [`SEEN`] as last read: a default that ran before costs no lock.
     static KNOWN: RefCell<Vec<(TypeId, u8)>> = const { RefCell::new(Vec::new()) };
-    /// Decided models: `(model, update, skip)`.
-    static DECIDED: RefCell<Vec<(TypeId, bool, bool)>> = const { RefCell::new(Vec::new()) };
+    /// Decided models: `(model, update, skip, carried)`.
+    static DECIDED: RefCell<Vec<(TypeId, bool, bool, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
 fn bits(list: &[(TypeId, u8)], id: TypeId) -> u8 {
@@ -98,22 +100,49 @@ fn defaults<M: 'static>() -> bool {
     all & WRITE == WRITE
 }
 
-fn decided(id: TypeId, update: bool) -> Option<bool> {
+fn decided(id: TypeId, update: bool) -> Option<(bool, bool)> {
     DECIDED.with_borrow(|list| {
         list.iter()
-            .find(|(t, u, _)| *t == id && *u == update)
-            .map(|(_, _, skip)| *skip)
+            .find(|(t, u, ..)| *t == id && *u == update)
+            .map(|(_, _, skip, carried)| (*skip, *carried))
     })
 }
 
-fn decide(id: TypeId, update: bool, skip: bool) -> bool {
-    DECIDED.with_borrow_mut(|list| list.push((id, update, skip)));
-    skip
+fn decide(id: TypeId, update: bool, skip: bool) -> (bool, bool) {
+    // `after_commit` is called before `after_commit_in`, whose default has run by now if `skip`: the
+    // default of `after_commit` has reported too, or the model overrides it.
+    let carried = KNOWN.with_borrow(|known| bits(known, id) & Hook::AfterCommit as u8 == 0);
+    DECIDED.with_borrow_mut(|list| list.push((id, update, skip, carried)));
+    (skip, carried)
+}
+
+/// A write that needs no transaction of its own.
+pub(super) struct Bare<'a> {
+    pub pool: &'a Db,
+    /// The model has an `after_commit`: the statement commits it, so the write is carried through
+    /// when its caller goes away ([`crate::exec::carry::write`]).
+    pub carried: bool,
+}
+
+/// The pool a write of `M`, a model with no hooks of its own, runs on when a runtime callback
+/// (`Db::set_callback`) waits for its commit.
+pub(super) fn listened<M: Model, E: Executor>(db: &E) -> Option<&Db> {
+    let hooks = db.__hooks().filter(|h| h.dynamic.any())?;
+    let pool = db.__pool()?;
+    if db.__in_transaction() || pool.is_pinned() {
+        return None;
+    }
+    let commit = crate::exec::CallbackPhase::AfterCommit;
+    let waiting = !hooks
+        .dynamic
+        .resolve(TypeId::of::<M>(), commit, true)
+        .is_empty();
+    waiting.then_some(pool)
 }
 
 /// The pool a hooked create or update (`op`) of `M` on `db` may write on without a
 /// transaction, or `None` when it keeps one.
-pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<&Db> {
+pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<Bare<'_>> {
     if !M::HOOKED
         || M::QUERY_RULES
         || M::COUNTS
@@ -130,15 +159,15 @@ pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<&Db> {
     }
     let id = TypeId::of::<M>();
     let update = op == Op::Update;
-    let skip = match decided(id, update) {
-        Some(skip) => skip,
+    let (skip, carried) = match decided(id, update) {
+        Some(known) => known,
         None if !M::__chain().is_none_or(|chain| chain.only_before(op)) => {
             decide(id, update, false)
         }
         None if defaults::<M>() => decide(id, update, true),
-        None => false,
+        None => return None,
     };
-    skip.then_some(pool)
+    skip.then_some(Bare { pool, carried })
 }
 
 /// A create or update (`op`) of `M` went through its transaction and succeeded: every

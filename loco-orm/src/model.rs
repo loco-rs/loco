@@ -1410,7 +1410,9 @@ pub trait Callbacks: Record {
     /// After the enclosing transaction commits, in the order the writes were made. It
     /// cannot fail the write. Dropped, not run, when a savepoint around the write rolls
     /// back.
-    fn after_commit(&self, _op: Op) {}
+    fn after_commit(&self, _op: Op) {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterCommit);
+    }
 
     /// Just before the outermost transaction commits, inside it, once per row (Rails
     /// `before_commit { update(..) }`): it receives the transaction, so it may write; its
@@ -1449,8 +1451,8 @@ pub trait Callbacks: Record {
     }
 
     /// After the write was undone: the transaction rolled back or failed to commit, or a
-    /// savepoint around the write rolled back. Not run for a guard dropped without
-    /// `commit` or `rollback`.
+    /// savepoint around the write rolled back. Also run when the block was left by a panic
+    /// or a dropped future, and for a guard dropped without `commit` or `rollback`.
     fn after_rollback(&self, _op: Op) {}
 }
 

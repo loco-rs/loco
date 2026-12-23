@@ -34,6 +34,8 @@ async fn publish_with_first_comment(user_id: Id<User>) -> Result<Post> {
 
 If the comment fails a validation, the `?` returns early and the post is rolled back with it — nothing is stored.
 
+`after_rollback` callbacks run in every one of these cases, also when the client disconnected or the timeout middleware cut the request off. Once the `COMMIT` has been sent, a client that disconnects no longer matters: the `after_commit` callbacks run to their end. A callback that fails when the request is already gone is reported to `ctx.errors`, and a server that shuts down waits for callbacks in progress. If the connection to the database is lost while it answers the `COMMIT`, nobody knows whether the transaction was applied, and neither callback runs, as in Rails.
+
 <div class="infobox">
 The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding or <code>Ok::&lt;_, orm::Error&gt;(..)</code>. <code>transaction_with</code> (section 3) needs <code>orm::Result</code> because the error must also be able to report a database failure; a handler converts it back with <code>?</code>.
 </div>

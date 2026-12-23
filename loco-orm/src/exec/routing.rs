@@ -823,7 +823,7 @@ impl Routed {
                 Ok(value)
             }
             Err(error) => {
-                tx.rollback().await.ok();
+                tx.rollback_quietly().await;
                 Err(error)
             }
         }
