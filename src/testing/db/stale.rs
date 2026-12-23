@@ -168,10 +168,15 @@ mod postgres {
         .run()
         .on(&connection)
         .await?;
-        raw::execute(&format!("SELECT pg_advisory_lock({})", run.cast_signed()))
-            .run()
-            .on(&connection)
-            .await?;
+        // Shared: one run may reach the server by several URIs, each with its own
+        // connection here.
+        raw::execute(&format!(
+            "SELECT pg_advisory_lock_shared({})",
+            run.cast_signed()
+        ))
+        .run()
+        .on(&connection)
+        .await?;
         Ok(connection)
     }
 
