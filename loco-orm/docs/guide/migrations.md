@@ -94,12 +94,12 @@ name and return a `ColumnBuilder`:
 | Method | PostgreSQL | SQLite |
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
-| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
+| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same |
 | `float`, `double` | `real`, `double precision` | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
-| `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, with a length `CHECK` when limited |
-| `char(name, n)` | `char(n)` | `char(n)`, with a length `CHECK` |
+| `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, `varchar(n)` when limited |
+| `char(name, n)` | `char(n)` | `char(n)` |
 | `text` | `text` | `text` |
 | `binary` | `bytea` | `blob` |
 | `date`, `time` | `date`, `time(6)` | `date`, `time` |
@@ -112,8 +112,13 @@ name and return a `ColumnBuilder`:
 | `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |
 | `array(name, element)` | `element[]` | `Error::Unsupported` |
 
-The range and length checks on SQLite make an out-of-range or too-long value fail
-with `Error::ValueOutOfRange` and `Error::ValueTooLong`, as PostgreSQL does.
+SQLite does not enforce the length or the integer range of a column, and the DSL adds no
+`CHECK` for it, as in Rails. `#[validate(length(maximum = n))]` checks a length on both
+databases. PostgreSQL refuses a value that does not fit with `Error::ValueTooLong` or
+`Error::ValueOutOfRange`. An expression such as `Book::copies + 1` whose result does not fit an
+`i16` or `i32` field is `Error::ValueOutOfRange` on SQLite too, and the row is unchanged. Two cases
+are not checked on SQLite: raw SQL, and an `i32` counter moved by less than 65536 at a time (it
+would have to be within that of two billion already).
 
 Shorthands: `t.id()` (a `bigint` identity primary key), `t.uuid_id()` (a `uuid`
 primary key), `t.timestamps()` (`created_at` and `updated_at`; `.null()` and

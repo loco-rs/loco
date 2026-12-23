@@ -62,7 +62,8 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 ## 30. Array columns (PostgreSQL)
 
 A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i32`,
-`i64`, `f64`, `String` or `Uuid` (`Vec<u8>` is not an array: it is bytes), and
+`i64`, `f32`, `f64`, `Decimal`, `String`, `Uuid`, `Date`, `Time`, `NaiveDateTime`, `Timestamp`,
+`serde_json::Value`, `Json<T>` or `Vec<u8>` (`Vec<u8>` alone is not an array: it is bytes), and
 `Option<Vec<T>>` is a nullable one. In a migration the column is
 `t.array("tags", |e| { e.text(); })`.
 
@@ -410,7 +411,7 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 
 ## 210. Infinity and BC dates
 
-`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`, nullable or not. SQLite holds the infinities and refuses NaN (guide §600). Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
