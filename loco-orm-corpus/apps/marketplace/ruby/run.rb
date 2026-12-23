@@ -136,10 +136,24 @@ STEPS["M15"] = lambda do
   Listing.order(price: :desc, id: :asc).limit(3).map { |l| [l.id, dec(l.price, 2)] }
 end
 
+# SQLite keeps a value past its column's range, where Loco refuses it as PostgreSQL does: undone, so
+# that the rows after the step compare.
+def undone_on_sqlite
+  return yield unless DIALECT == :sqlite
+  out = nil
+  ActiveRecord::Base.transaction do
+    out = yield
+    raise ActiveRecord::Rollback
+  end
+  out
+end
+
 STEPS["M16"] = lambda do
-  l = Listing.create!(seller_id: 1, title: "huge", price: d("99999999999.99"), weight: d("1"),
-                      tax_rate: d("0"), stock: 1)
-  { "stored" => dec(Listing.find(l.id).price, 2) }
+  undone_on_sqlite do
+    l = Listing.create!(seller_id: 1, title: "huge", price: d("99999999999.99"), weight: d("1"),
+                        tax_rate: d("0"), stock: 1)
+    { "stored" => dec(Listing.find(l.id).price, 2) }
+  end
 rescue StandardError => e
   { "error" => label(e) }
 end

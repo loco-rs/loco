@@ -643,8 +643,21 @@ STEPS["38"] = lambda do
 end
 
 STEPS["39"] = -> { place(guest("free-1", "x", [["STICKER-1", 3]]).merge(customer: 5, email: nil)) }
+# SQLite keeps a value past its column's range, where Loco refuses it as PostgreSQL does: undone, so
+# that the rows after the step compare.
+def undone_on_sqlite
+  return yield unless DIALECT == :sqlite
+  out = nil
+  ActiveRecord::Base.transaction do
+    out = yield
+    raise ActiveRecord::Rollback
+  end
+  out
+end
+
 STEPS["40"] = lambda do
-  [place(guest("yacht-1", "yacht-1@example.test", [["YACHT-1", 1]])), place(guest("yacht-2", "yacht-2@example.test", [["YACHT-1", 2]]))]
+  first = place(guest("yacht-1", "yacht-1@example.test", [["YACHT-1", 1]]))
+  [first, undone_on_sqlite { place(guest("yacht-2", "yacht-2@example.test", [["YACHT-1", 2]])) }]
 end
 STEPS["41"] = lambda do
   v = place(guest("candy-1", "candy@example.test", [["CANDY-1", 1]]).merge(rate: dec("0.500000")))

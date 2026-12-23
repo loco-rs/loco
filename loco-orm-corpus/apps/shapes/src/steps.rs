@@ -416,10 +416,27 @@ async fn h06(db: &Db) -> Value {
 }
 
 /// H07 decimals at the precision limit, rounding, exactness of sums.
-async fn h07(_db: &Db) -> Value {
+async fn h07(db: &Db) -> Value {
+    // The largest values of 15 digits on SQLite: it would round longer ones, so they are refused.
+    let sqlite = db.dialect() == loco_orm::Dialect::Sqlite;
+    let (most, least, wide, widest) = if sqlite {
+        (
+            "999999999.999999",
+            "-999999999.999999",
+            "12345.1234567891",
+            "99999.9999999999",
+        )
+    } else {
+        (
+            "999999999999.999999",
+            "-999999999999.999999",
+            "123456789012345678.1234567891",
+            "999999999999999999.9999999999",
+        )
+    };
     let amts = [
-        "999999999999.999999",
-        "-999999999999.999999",
+        most,
+        least,
         "0.000001",
         "0.0000005",
         "0.0000004",
@@ -435,12 +452,7 @@ async fn h07(_db: &Db) -> Value {
     for a in amts {
         ids.push(num!("amt").set(Num::amt, d(a)).create().await.unwrap().id);
     }
-    let wides = [
-        "123456789012345678.1234567891",
-        "-0.0000000001",
-        "0.0000000005",
-        "999999999999999999.9999999999",
-    ];
+    let wides = [wide, "-0.0000000001", "0.0000000005", widest];
     for w in wides {
         ids.push(num!("wide").set(Num::wide, d(w)).create().await.unwrap().id);
     }

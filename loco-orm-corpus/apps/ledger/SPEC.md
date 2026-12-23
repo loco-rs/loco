@@ -293,7 +293,7 @@ Amounts in inputs are given as decimal strings and are exact.
 
 **G35 `recompute_balances`.** Repair job: set every account's `balance` and `entries_count` from its posted entries with one correlated update (or per-account updates). Returns `{changed}` — the number of accounts whose stored values differed.
 
-**G36 `decimal_extremes`.** Create accounts `X-MIN` and `X-MAX` (asset, USD) in `acme-us`; post debit `X-MIN` `0.0001`, credit `X-MAX` `0.0001` — rejected `validation:precision` (USD has 2 places); then post debit `X-MAX` `9999999999999999.99`, credit `9000` the same. Returns `{small, max_balance}`: `small` is `{"error":"validation:precision"}`, `max_balance` the balance of `X-MAX` read back (scale 4). Account `9000` has no entries at seed.
+**G36 `decimal_extremes`.** Create accounts `X-MIN` and `X-MAX` (asset, USD) in `acme-us`; post debit `X-MIN` `0.0001`, credit `X-MAX` `0.0001` — rejected `validation:precision` (USD has 2 places); then post debit `X-MAX` `9999999999999999.99`, credit `9000` the same (on SQLite `99999999999.99`: it keeps 15 digits). Returns `{small, max_balance}`: `small` is `{"error":"validation:precision"}`, `max_balance` the balance of `X-MAX` read back (scale 4). Account `9000` has no entries at seed.
 
 ### 6.3 Concurrency and failure
 

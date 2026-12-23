@@ -341,7 +341,7 @@ async fn m15(_db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-/// M16 a value that does not fit `decimal(12,2)`: PostgreSQL refuses it, SQLite stores it.
+/// M16 a value that does not fit `decimal(12,2)`: refused on both, though SQLite would store it.
 async fn m16(_db: &Db) -> Value {
     let made = Listing::new()
         .set(Listing::seller_id, Id::new(1))

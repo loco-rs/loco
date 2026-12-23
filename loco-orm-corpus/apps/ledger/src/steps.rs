@@ -1337,7 +1337,11 @@ async fn g36(db: &Db) -> Value {
         Ok(_) => json!("posted"),
         Err(e) => post_error(e),
     };
-    let big = d("9999999999999999.99");
+    // SQLite keeps 15 digits of a decimal, and the balance it is added to has four after the point.
+    let big = d(match db.dialect() {
+        loco_orm::Dialect::Sqlite => "99999999999.99",
+        _ => "9999999999999999.99",
+    });
     post(vec![("X-MAX", big), ("9000", -big)]).await.unwrap();
     let max = Account::filter(Account::book_id.eq(book) & Account::code.eq("X-MAX"))
         .first()

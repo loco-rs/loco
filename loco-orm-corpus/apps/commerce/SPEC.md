@@ -472,7 +472,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.39 zero_total_order**. In: PLACE, customer 5, key `free-1`, line STICKER-1 × 3, discount none, shipping 0.00. Out: commerce.18 shape. All amounts are zero; none may print as `-0.00`. Cov: S.dec.precision.
 
-**commerce.40 money_overflow**. In: two PLACE calls in sequence: key `yacht-1` with YACHT-1 × 1, then key `yacht-2` with YACHT-1 × 2, tax 0, shipping 0. Out: `[<commerce.18 shape>, {"error":"out_of_range"}]`. The second line total 19999999999.98 exceeds `decimal(12,2)`. Note: SQLite has no numeric range, so the outcome there depends on client-side checks (**unverified** for ActiveRecord). Compared per dialect; a difference is logged as a divergence. Cov: S.dec.precision.
+**commerce.40 money_overflow**. In: two PLACE calls in sequence: key `yacht-1` with YACHT-1 × 1, then key `yacht-2` with YACHT-1 × 2, tax 0, shipping 0. Out: `[<commerce.18 shape>, {"error":"out_of_range"}]`. The second line total 19999999999.98 exceeds `decimal(12,2)`. Note: SQLite has no numeric range: Loco refuses the value before it is sent, ActiveRecord stores it, and the step undoes that. Cov: S.dec.precision.
 
 **commerce.41 rounding_half_away**. In: PLACE, guest, key `candy-1`, line CANDY-1 × 1 (0.05) with tax_rate `0.500000`. Out: `{"tax_amount"}` of the line. The product 0.025 is an exact tie, so the step distinguishes half-away-from-zero from banker's rounding. Cov: S.dec.precision rounding mode.
 

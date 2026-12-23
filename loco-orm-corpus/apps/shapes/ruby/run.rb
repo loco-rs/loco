@@ -124,6 +124,18 @@ STEPS["H05"] = lambda do
     too_long: too_long, exact: exact }
 end
 
+# SQLite keeps a value past its column's range, where Loco refuses it as PostgreSQL does: undone, so
+# that the rows after the step compare.
+def undone_on_sqlite
+  return yield unless DIALECT == :sqlite
+  out = nil
+  ActiveRecord::Base.transaction do
+    out = yield
+    raise ActiveRecord::Rollback
+  end
+  out
+end
+
 STEPS["H06"] = lambda do
   bigs = [-(2**63), -(2**63) + 1, -1, 0, 1, 2**63 - 2, 2**63 - 1]
   ids = bigs.map { |b| num("big", big: b) }
@@ -136,8 +148,8 @@ STEPS["H06"] = lambda do
   pair = base.where(big: [-(2**63), 2**63 - 1]).pluck(Arel.sql("SUM(big)")).first
   over = err_of { Num.where(id: ids[6]).update_all("big = big + 1") }
   under = err_of { Num.where(id: ids[0]).update_all("big = big - 1") }
-  tiny_over = err_of { Num.where(id: b).update_all("tiny = tiny + 1") }
-  mid_over = err_of { Num.where(id: b).update_all("mid = mid + 1") }
+  tiny_over = undone_on_sqlite { err_of { Num.where(id: b).update_all("tiny = tiny + 1") } }
+  mid_over = undone_on_sqlite { err_of { Num.where(id: b).update_all("mid = mid + 1") } }
   after = base.order(:id).pluck(:big, :tiny, :mid)
   { bigs: bigs_back, max: base.where(tag: "big").maximum(:big), min: base.where(tag: "big").minimum(:big),
     around: around, pair_sum: pair&.to_i&.to_s, over: over, under: under, tiny_over: tiny_over,
@@ -145,10 +157,13 @@ STEPS["H06"] = lambda do
 end
 
 STEPS["H07"] = lambda do
-  amts = %w[999999999999.999999 -999999999999.999999 0.000001 0.0000005 0.0000004 -0.0000005 0.1 0.2 0.3
+  # The largest values of 15 digits on SQLite: it rounds longer ones, and Loco refuses them.
+  long = DIALECT == :sqlite ? %w[999999999.999999 -999999999.999999] : %w[999999999999.999999 -999999999999.999999]
+  amts = long + %w[0.000001 0.0000005 0.0000004 -0.0000005 0.1 0.2 0.3
             1234567.891234 100 0]
   ids = amts.map { |a| num("amt", amt: BigDecimal(a)) }
-  wides = %w[123456789012345678.1234567891 -0.0000000001 0.0000000005 999999999999999999.9999999999]
+  first, last = DIALECT == :sqlite ? %w[12345.1234567891 99999.9999999999] : %w[123456789012345678.1234567891 999999999999999999.9999999999]
+  wides = [first, "-0.0000000001", "0.0000000005", last]
   ids += wides.map { |w| num("wide", wide: BigDecimal(w)) }
   base = Num.where(id: ids)
   amt_rows = base.where(tag: "amt").order(:id).map { |n| dec(n.amt, 6) }

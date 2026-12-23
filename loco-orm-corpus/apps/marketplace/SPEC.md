@@ -21,7 +21,7 @@ same dialect.
 | M13 | aggregates over no rows Cov: S.rows.empty |
 | M14 | payout fee rounded half away vs half even Cov: S.dec.precision |
 | M15, M19 | numeric (not text) ordering of decimals |
-| M16 | out-of-range value: `out_of_range` on PostgreSQL, stored on SQLite Cov: S.int.overflow, S.dec.precision |
+| M16 | out-of-range value: `out_of_range`; on SQLite Rails stores it, and the step undoes that Cov: S.int.overflow, S.dec.precision |
 | M17 | CHECK `price >= 0` Cov: E.violation.check |
 | M18 | `round(price * tax_rate, 2)` in SQL, avg and sum of rates Cov: S.dec.precision |
 | M20 | delete by decimal comparison, then sum Cov: S.dec.precision |

@@ -340,6 +340,10 @@ EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key deri
                  ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes",
                  ("schemadumpx", "D01"): "sqlite: Loco dumps a smallint column as small_integer; Rails reads the declared type smallint as integer and loses it",
                  ("jsonx2", "X01"): "D2701: a Loco model's attribute order is its struct's field order (Rails reads the table's column order); declare fields in table order, as `generate model` does"}
+EXPECTED_DIFF.update({
+    ("shapes", "H06"): "sqlite: a sum past the column's integer range: Rails stores what no integer of that width holds, Loco refuses the update as PostgreSQL does",
+    ("marketplace", "M16"): "sqlite: a price past decimal(12,2): Rails stores it, Loco refuses it as PostgreSQL does",
+    ("commerce", "40"): "sqlite: a total past decimal(12,2): Rails stores it, Loco refuses it as PostgreSQL does"})
 PG_RUN = False
 
 
@@ -357,7 +361,9 @@ EXPECTED_DIFF.update({("callbacksx3", s): "D2207: a CREATE whose around_* does n
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
 # ("#" + 1000 + id) printed by later steps (39, 40) differs under load; the rest of the output is compared.
-STEP_SUBS = {"commerce": ({"21", "22", "23"}, [(re.compile(r'"number":"#\d+"'), '"number":"#<seq>"')])}
+STEP_SUBS = {"commerce": ({"21", "22", "23"}, [(re.compile(r'"number":"#\d+"'), '"number":"#<seq>"')]),
+             # B03: whether Rails' background thread has already answered is a race in Rails.
+             "asyncx2": ({"B03"}, [(re.compile(r'"pending_before":\s*(true|false)'), '"pending_before":"<race>"')])}
 
 
 def _sub_steps(app, steps, outs):

@@ -596,7 +596,8 @@ STEPS["G36"] = lambda do
   rescue ValidationError => e
     { error: "validation:#{e.message}" }
   end
-  big = d("9999999999999999.99")
+  # SQLite keeps 15 digits of a decimal, and the balance it is added to has four after the point.
+  big = d(IS_PG ? "9999999999999999.99" : "99999999999.99")
   post_in_tx.call([["X-MAX", big], ["9000", -big]])
   { small: small, max_balance: dec(Account.find_by!(book_id: book, code: "X-MAX").balance, 4) }
 end
