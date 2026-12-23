@@ -70,8 +70,25 @@ fn nan_over_nan_is_no_change() {
 }
 
 #[test]
-fn a_type_error_comes_from_the_read() {
+fn infinity_is_nil_for_an_integer() {
     let n = Attribute::from_user("n", f64::INFINITY, Arc::new(Integer::new()));
+    assert_eq!(n.value().unwrap(), &AttributeInput::Nil);
+}
+
+struct Refuses;
+
+impl ValueType for Refuses {
+    fn cast(&self, _: AttributeInput) -> Result<AttributeInput> {
+        Err(Error::ValueOutOfRange {
+            column: None,
+            message: "no value fits".to_owned(),
+        })
+    }
+}
+
+#[test]
+fn a_type_error_comes_from_the_read() {
+    let n = Attribute::from_user("n", 1, Arc::new(Refuses));
     assert!(matches!(n.value(), Err(Error::ValueOutOfRange { .. })));
 }
 
