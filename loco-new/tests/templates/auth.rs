@@ -68,6 +68,7 @@ fn the_starter_ships_what_the_generator_writes() {
         "src/mailers/passwords_mailer.rs",
         "assets/views/passwords_mailer/reset.html.tera",
         "tests/requests/sessions.rs",
+        "licenses/ruby-on-rails.txt",
     ] {
         assert!(generator.path(file).exists(), "{file}");
     }

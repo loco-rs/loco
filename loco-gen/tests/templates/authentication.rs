@@ -144,6 +144,24 @@ fn writes_the_files_and_wires_them() {
     }
 }
 
+/// The generated sign-in reuses Rails' texts, so the app gets Rails' notice.
+#[test]
+fn the_app_gets_the_notice_of_rails() {
+    let notice = include_str!("../../../loco-new/base_template/licenses/ruby-on-rails.txt");
+    assert!(notice.contains("Copyright (c) David Heinemeier Hansson"));
+    assert!(notice.contains("Permission is hereby granted, free of charge"));
+    for kind in ["html", "inertia", "api"] {
+        let tree = app(kind);
+        run(&tree).unwrap();
+        // The copy `loco new` writes is the same file.
+        assert_eq!(
+            read(&tree, "licenses/ruby-on-rails.txt").trim_end(),
+            notice.trim_end(),
+            "{kind}"
+        );
+    }
+}
+
 #[test]
 fn an_app_without_a_routes_file_is_told_and_left_alone() {
     let tree = app("html");
