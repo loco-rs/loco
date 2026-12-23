@@ -608,6 +608,32 @@ impl<const P: u32, const S: u32> crate::types::AttributeType for DecimalAttr<P, 
     }
 }
 
+/// `attribute :x, :decimal` with no precision and no scale: an integer or a string is exact, a float is the shortest
+/// decimal that reads back as it, and nothing is rounded.
+#[derive(Debug, Clone, Copy)]
+pub struct ExactDecimalAttr;
+
+impl crate::types::AttributeType for ExactDecimalAttr {
+    type Value = Decimal;
+    type Db = Decimal;
+    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Decimal>> {
+        let input = match input {
+            crate::types::AttributeInput::Float(f) => {
+                crate::types::AttributeInput::Text(f.to_string())
+            }
+            other => other,
+        };
+        // `DecimalAttr` rounds nothing at the largest scale a `Decimal` holds.
+        DecimalAttr::<28, 28>::cast(input)
+    }
+    fn deserialize(db: Decimal) -> Decimal {
+        db
+    }
+    fn serialize(value: &Decimal) -> Decimal {
+        *value
+    }
+}
+
 /// `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF` and a zero number are false,
 /// everything else true.
 pub struct BooleanAttr;

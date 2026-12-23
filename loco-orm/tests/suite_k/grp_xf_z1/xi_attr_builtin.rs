@@ -3,7 +3,7 @@
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, ExactDecimalAttr, JsonAttr};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::{Attr, AttributeInput};
@@ -131,4 +131,41 @@ async fn postgres() -> Result<()> {
         .on(&db)
         .await?;
     Ok(())
+}
+
+#[test]
+fn a_decimal_without_precision_is_not_rounded() {
+    let cast = |input: AttributeInput| {
+        Attr::<ExactDecimalAttr>::cast(input)
+            .unwrap()
+            .map(|a| a.0.to_string())
+    };
+    assert_eq!(cast(12.3.into()).as_deref(), Some("12.3"));
+    assert_eq!(cast("1.23456789".into()).as_deref(), Some("1.23456789"));
+    assert_eq!(cast(7.into()).as_deref(), Some("7"));
+    assert_eq!(cast("".into()), None);
+}
+
+#[test]
+fn a_date_time_reads_its_zone() {
+    let cast = |text: &str| {
+        Attr::<loco_orm::types::DateTimeAttr<6>>::cast(text)
+            .unwrap()
+            .map(|a| a.0.to_string())
+    };
+    for text in [
+        "1999-12-31 12:34:56 UTC",
+        "1999-12-31T12:34:56Z",
+        "1999-12-31 07:34:56 EST",
+        "1999-12-31 17:34:56 +05",
+        "1999-12-31T18:04:56+05:30",
+        "1999-12-31 12:34:56",
+    ] {
+        assert_eq!(cast(text).as_deref(), Some("1999-12-31 12:34:56"), "{text}");
+    }
+    assert_eq!(
+        cast("1999-12-31 12:34 UTC").as_deref(),
+        Some("1999-12-31 12:34:00")
+    );
+    assert_eq!(cast("1999-12-31").as_deref(), Some("1999-12-31 00:00:00"));
 }

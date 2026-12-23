@@ -1892,16 +1892,40 @@ fn ruby_float_text(f: f64) -> String {
     }
 }
 
+/// The offset of a time zone abbreviation, as Ruby's `Date._parse` knows them.
+fn zone_offset(name: &str) -> Option<&'static str> {
+    Some(match name.to_ascii_uppercase().as_str() {
+        "UTC" | "GMT" | "UT" | "Z" => "+0000",
+        "EST" | "CDT" => "-0500",
+        "EDT" => "-0400",
+        "CST" | "MDT" => "-0600",
+        "MST" | "PDT" => "-0700",
+        "PST" => "-0800",
+        "BST" | "CET" => "+0100",
+        "CEST" | "EET" => "+0200",
+        "MSK" => "+0300",
+        "IST" => "+0530",
+        "JST" => "+0900",
+        _ => return None,
+    })
+}
+
 /// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
 fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
     let t = text.trim();
+    // A zone by name (`Time#to_s` ends in `UTC`) stands for its offset.
+    let word = t.trim_end_matches(|c: char| c.is_ascii_alphabetic()).len();
+    let zoned = zone_offset(&t[word..]).map(|offset| t[..word].trim_end().to_owned() + offset);
+    let zoned = zoned.as_deref().unwrap_or(t);
     // An offset is applied (`"1999-12-31 12:34:56.789 -1000"` is 22:34:56.789 UTC).
     for f in [
-        "%Y-%m-%d %H:%M:%S%.f %z",
-        "%Y-%m-%dT%H:%M:%S%.f%:z",
-        "%Y-%m-%dT%H:%M:%S%.f%z",
+        "%Y-%m-%d %H:%M:%S%.f %#z",
+        "%Y-%m-%d %H:%M:%S%.f%#z",
+        "%Y-%m-%dT%H:%M:%S%.f%#z",
+        "%Y-%m-%d %H:%M %#z",
+        "%Y-%m-%d %H:%M%#z",
     ] {
-        if let Ok(d) = chrono::DateTime::parse_from_str(t, f) {
+        if let Ok(d) = chrono::DateTime::parse_from_str(zoned, f) {
             return Some(d.naive_utc());
         }
     }
