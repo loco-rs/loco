@@ -67,10 +67,15 @@ impl Shared {
                 .except_on
                 .get_or_insert_default()
                 .extend(context_variants(&pair.value)?),
-            ("when", Meta::NameValue(pair)) => joined(&mut self.when, condition(p, &pair.value)?),
+            ("when", Meta::NameValue(pair)) => {
+                for one in conditions(p, &pair.value)? {
+                    joined(&mut self.when, one);
+                }
+            }
             ("unless", Meta::NameValue(pair)) => {
-                let one = condition(p, &pair.value)?;
-                joined(&mut self.unless, quote!(!(#one)));
+                for one in conditions(p, &pair.value)? {
+                    joined(&mut self.unless, quote!(!(#one)));
+                }
             }
             _ => return Ok(false),
         }
@@ -94,6 +99,10 @@ impl Shared {
         let Meta::List(list) = &meta else {
             return Ok((self.clone(), meta));
         };
+        // `options(..)` holds the caller's own names.
+        if list.path.is_ident("options") {
+            return Ok((self.clone(), meta));
+        }
         let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
         let before = metas.len();
         let (own, rest) = Self::split(p, metas.into_iter().collect())?;
@@ -159,6 +168,14 @@ pub fn not_blank(p: &Tokens) -> Tokens {
     }}
 }
 
+/// `when = f` or `when = [f, g]`: every condition of the list.
+pub fn conditions(p: &Tokens, value: &Expr) -> Result<Vec<Tokens>> {
+    match value {
+        Expr::Array(array) => array.elems.iter().map(|one| condition(p, one)).collect(),
+        one => Ok(vec![condition(p, one)?]),
+    }
+}
+
 /// `when = f`: the path of a `fn(&Draft<Self>) -> bool`, or a closure over the draft or nothing.
 fn condition(p: &Tokens, value: &Expr) -> Result<Tokens> {
     match value {
@@ -166,7 +183,7 @@ fn condition(p: &Tokens, value: &Expr) -> Result<Tokens> {
         Expr::Closure(_) => Ok(call_closure(p, value)),
         other => Err(Error::new(
             other.span(),
-            "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
+            "`when` and `unless` take a `fn(&Draft<Self>) -> bool` (a path or a closure), or a list of them",
         )),
     }
 }

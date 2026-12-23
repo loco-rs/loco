@@ -68,7 +68,9 @@ pub struct ModelArgs {
     pub(crate) timestamps: bool,
     /// `#[model(validate = f)]` / `validate(with = f, on = ..)`: model-level validators in
     /// the order written, each with the contexts it runs in (empty: every context).
-    pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    pub(crate) validators: Vec<ModelCheck>,
+    /// `#[model(contexts = [publish, archive])]`: contexts no rule names, for callbacks.
+    pub(crate) contexts: Vec<Ident>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype.
     pub(crate) sti: Option<StiArgs>,
@@ -259,33 +261,50 @@ pub fn string_value(expr: &Expr) -> Result<String> {
     }
 }
 
-/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])`.
-pub fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+/// One `#[model(validate(..))]`: the validator, the contexts it runs in and its conditions.
+#[derive(Clone)]
+pub struct ModelCheck {
+    pub with: Expr,
+    pub contexts: Vec<Ident>,
+    /// `when = ..` (false) and `unless = ..` (true), as written.
+    pub gates: Vec<(bool, Expr)>,
+}
+
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special], when = g)`: `with` is a
+/// function's path or the value of a type that implements `ModelValidator`.
+pub fn parse_model_validator(list: &syn::MetaList) -> Result<ModelCheck> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut with = None;
     let mut contexts = Vec::new();
+    let mut gates = Vec::new();
     for meta in &metas {
         let Meta::NameValue(pair) = meta else {
             return Err(Error::new(
                 meta.span(),
-                "expected `with = f` or `on = context`",
+                "expected `with = f`, `on = context`, `when = f` or `unless = f`",
             ));
         };
         if pair.path.is_ident("with") {
-            with = Some(path_value(&pair.value, "`with` takes a function path")?);
+            with = Some(pair.value.clone());
         } else if pair.path.is_ident("on") {
             contexts.extend(context_variants(&pair.value)?);
+        } else if pair.path.is_ident("when") || pair.path.is_ident("unless") {
+            gates.push((pair.path.is_ident("unless"), pair.value.clone()));
         } else {
             return Err(Error::new(
                 pair.path.span(),
-                "`#[model(validate(..))]` takes `with = f` and `on = ..`",
+                "`#[model(validate(..))]` takes `with = f`, `on = ..`, `when = ..` and `unless = ..`",
             ));
         }
     }
     let Some(with) = with else {
         return Err(Error::new(list.span(), "`validate(..)` needs `with = f`"));
     };
-    Ok((with, contexts))
+    Ok(ModelCheck {
+        with,
+        contexts,
+        gates,
+    })
 }
 
 pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
@@ -609,12 +628,21 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(primary_key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[primary_key]`",
                 ));
             }
+            ("contexts", Meta::NameValue(pair)) => out.contexts = context_variants(&pair.value)?,
             ("validate", Meta::NameValue(pair)) => {
                 let path = path_value(
                     &pair.value,
                     "`validate` takes the path of a `fn(&Validator<Self>)`",
                 )?;
-                out.validators.push((path, Vec::new()));
+                out.validators.push(ModelCheck {
+                    with: Expr::Path(syn::ExprPath {
+                        attrs: Vec::new(),
+                        qself: None,
+                        path,
+                    }),
+                    contexts: Vec::new(),
+                    gates: Vec::new(),
+                });
             }
             ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
             ("schema", _) => {
@@ -626,7 +654,7 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table_name = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`",
+                    "unknown `#[model]` option; expected `table_name = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `contexts = [..]`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`",
                 ));
             }
         }

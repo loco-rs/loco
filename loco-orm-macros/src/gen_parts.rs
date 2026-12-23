@@ -111,17 +111,24 @@ impl Generator<'_> {
                     .filter(|f| f.rules.iter().any(|r| r.query == query))
                     .map(|f| {
                         let ident = &f.ident;
-                        let rules = f
-                            .rules
-                            .iter()
-                            .filter(|r| r.query == query)
-                            .map(|r| r.in_context(&p, &ctx_enum));
+                        // `confirmation` also runs when the write sets only the confirmation: its block
+                        // is entered for either, and each other rule keeps its own gate.
+                        let also: Vec<&Ident> =
+                            f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
+                        let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
+                            let stmt = r.in_context(&p, &ctx_enum);
+                            if !also.is_empty() && r.also.is_none() && !query {
+                                quote! { if __d.__applies(Self::#ident) { #stmt } }
+                            } else {
+                                stmt
+                            }
+                        });
                         // A query rule gates itself: `unique` also looks at its scope columns
                         // and at an unchanged NULL.
                         let applies = if query {
                             quote!(true)
                         } else {
-                            quote!(__d.__applies(Self::#ident))
+                            quote!(__d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))*)
                         };
                         quote! {
                             if #applies {
@@ -148,7 +155,8 @@ impl Generator<'_> {
                         if r.query {
                             body
                         } else {
-                            quote! { if __d.__applies(Self::#ident) { #body } }
+                            let also = r.also.iter();
+                            quote! { if __d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))* { #body } }
                         }
                     });
                     quote! {
@@ -177,10 +185,28 @@ impl Generator<'_> {
             let mut sync_blocks = blocks_of(false);
             let sync_field_blocks = sync_blocks.len();
             // Model-level validators: after the field rules, in the order written.
-            for (path, contexts) in &self.validators {
-                let call_validator = quote_spanned! { path.span() =>
-                    #p::ModelValidator::<Self>::run(&#path, &__v);
+            for check in &self.validators {
+                let with = &check.with;
+                let call_validator = quote_spanned! { with.span() =>
+                    #p::ModelValidator::<Self>::run(&#with, &__v);
                 };
+                let mut gates = Vec::new();
+                if !check.contexts.is_empty() {
+                    let masks = check
+                        .contexts
+                        .iter()
+                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                    gates.push(quote!(__d.__in_context(0u64 #(#masks)*)));
+                }
+                for (negate, value) in &check.gates {
+                    match crate::rule_options::conditions(&quote!(#krate), value) {
+                        Ok(calls) if *negate => {
+                            gates.extend(calls.iter().map(|call| quote!(!#call)));
+                        }
+                        Ok(calls) => gates.extend(calls),
+                        Err(error) => gates.push(error.to_compile_error()),
+                    }
+                }
                 let call = quote! {
                     {
                         let __v = #p::Validator::new(__d);
@@ -188,13 +214,10 @@ impl Generator<'_> {
                         __v.finish(__e);
                     }
                 };
-                sync_blocks.push(if contexts.is_empty() {
+                sync_blocks.push(if gates.is_empty() {
                     call
                 } else {
-                    let masks = contexts
-                        .iter()
-                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                    quote! { if __d.__in_context(0u64 #(#masks)*) #call }
+                    quote! { if #(#gates)&&* #call }
                 });
             }
             sync_blocks.extend(self.secure_rules());

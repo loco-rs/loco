@@ -17,7 +17,7 @@ use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 pub mod hints;
-mod signed;
+pub(crate) mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
 /// What Loco knows about one column.
@@ -1551,14 +1551,18 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub const fn __in_context(&self, rule: u64) -> bool {
-        let active = if self.contexts != 0 {
+        rule == 0 || self.active_contexts() & rule != 0
+    }
+
+    /// The contexts asked for, or the write's own.
+    pub(crate) const fn active_contexts(&self) -> u64 {
+        if self.contexts != 0 {
             self.contexts
         } else if self.record.is_none() {
             1
         } else {
             2
-        };
-        rule == 0 || active & rule != 0
+        }
     }
 
     /// Whether a rule on the column applies by name (see `__applies`).
@@ -1672,8 +1676,8 @@ impl<'a, M: Model> Draft<'a, M> {
     #[must_use]
     pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
         match &self.slot {
-            DraftSlot::Create(values) => {
-                !values.iter().any(|(n, _)| *n == C::NAME)
+            DraftSlot::Create(_) => {
+                self.bind_of(C::NAME).is_none()
                     && crate::model::column_index(M::COLUMNS, C::NAME)
                         .is_some_and(|at| M::COLUMNS[at].has_default)
             }

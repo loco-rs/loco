@@ -4,10 +4,18 @@ use std::fmt;
 
 use super::{humanize, interpolate, ErrorKey, ErrorKind, Messages};
 
-/// The indices of the entries a `strict` rule filed. Boxed in [`ValidationErrors`] so an error set without one
+/// What few entries carry, by index. Boxed in [`ValidationErrors`] so an error set without any
 /// stays one pointer wide: `Error` carries a `ValidationErrors` inline.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub(super) struct StrictMarks(Vec<usize>);
+pub(super) struct Marks {
+    /// The entries a `strict` rule filed: Rails raises `StrictValidationFailed` on the first.
+    strict: Vec<usize>,
+    /// The key a message catalogue is asked for instead of the entry's kind (Rails
+    /// `message: :custom_error`).
+    keys: Vec<(usize, &'static str)>,
+    /// Values of the rule's own for its message (`options(extra = "..")`, `%{extra}`).
+    options: Vec<(usize, &'static str, String)>,
+}
 
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
@@ -23,8 +31,8 @@ pub struct ValidationErrors {
     /// `generate_message` always passes `value:`, so `%{value}` fills in a message whatever the kind),
     /// by index. `values` is the subset Rails prints in `errors.details`.
     pub(super) attempts: Vec<(usize, serde_json::Value)>,
-    /// Entries a `strict` rule filed, by index: Rails raises `StrictValidationFailed` on the first.
-    pub(super) strict: Option<Box<StrictMarks>>,
+    /// What few entries carry.
+    pub(super) marks: Option<Box<Marks>>,
 }
 
 impl ValidationErrors {
@@ -44,10 +52,60 @@ impl ValidationErrors {
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
     pub fn mark_strict(&mut self, from: usize) {
-        self.strict
+        let entries = from..self.errors.len();
+        self.marks
             .get_or_insert_with(Box::default)
-            .0
-            .extend(from..self.errors.len());
+            .strict
+            .extend(entries);
+    }
+
+    /// Every entry added since the set held `from` entries asks a message catalogue for `key`
+    /// (Rails `message: :custom_error`).
+    #[doc(hidden)]
+    pub fn message_key_since(&mut self, from: usize, key: &'static str) {
+        let entries = (from..self.errors.len()).map(|at| (at, key));
+        self.marks
+            .get_or_insert_with(Box::default)
+            .keys
+            .extend(entries);
+    }
+
+    /// Give every entry added since the set held `from` entries values its message may read
+    /// (`%{extra}`).
+    #[doc(hidden)]
+    pub fn options_since(&mut self, from: usize, options: &[(&'static str, String)]) {
+        for at in from..self.errors.len() {
+            for (name, value) in options {
+                if self.explicit.contains(&at) {
+                    let text = &mut self.errors[at].2;
+                    *text = text.replace(&format!("%{{{name}}}"), value);
+                }
+                self.marks
+                    .get_or_insert_with(Box::default)
+                    .options
+                    .push((at, name, value.clone()));
+            }
+        }
+    }
+
+    /// The key entry `at` asks a catalogue for: its rule's own, else its kind's.
+    pub(crate) fn message_key(&self, at: usize) -> &'static str {
+        self.marks
+            .iter()
+            .flat_map(|m| &m.keys)
+            .find(|(i, _)| *i == at)
+            .map_or_else(|| self.errors[at].1.code(), |(_, key)| key)
+    }
+
+    /// `text` with the values entry `at` carries of its own.
+    pub(crate) fn fill_options(&self, at: usize, text: String) -> String {
+        self.marks
+            .iter()
+            .flat_map(|m| &m.options)
+            .filter(|(i, _, _)| *i == at)
+            .fold(text, |text, (_, name, value)| {
+                text.replace(&format!("%{{{name}}}"), value)
+            })
     }
 
     /// The full message of the first failure a `strict` rule filed: what Rails raises as
@@ -55,7 +113,7 @@ impl ValidationErrors {
     /// [`Error::StrictValidation`](crate::Error::StrictValidation).
     #[must_use]
     pub fn strict_failure(&self) -> Option<String> {
-        let at = *self.strict.as_deref()?.0.iter().min()?;
+        let at = *self.marks.as_deref()?.strict.iter().min()?;
         self.full_messages().into_iter().nth(at)
     }
 
@@ -92,7 +150,7 @@ impl ValidationErrors {
             if self.explicit.contains(&at) && self.errors[at].2.contains("%{") {
                 let text = self.attempt_text(at);
                 let count = self.errors[at].1.count();
-                let attribute = humanize(&self.errors[at].0);
+                let attribute = Self::attribute_of(&self.errors[at].0, &self.errors[at].1);
                 self.errors[at].2 = interpolate(
                     &self.errors[at].2,
                     Some(&attribute),
@@ -100,6 +158,14 @@ impl ValidationErrors {
                     text.as_deref(),
                 );
             }
+        }
+    }
+
+    /// What `%{attribute}` reads for an entry: its attribute, or the one a confirmation confirms.
+    fn attribute_of(name: &str, kind: &ErrorKind) -> String {
+        match kind {
+            ErrorKind::Confirmation { attribute } => attribute.clone(),
+            _ => humanize(name),
         }
     }
 
@@ -141,6 +207,16 @@ impl ValidationErrors {
             .iter()
             .filter_map(|at| map.get(*at).copied().flatten())
             .collect();
+        if let Some(marks) = &mut self.marks {
+            let to = |at: usize| map.get(at).copied().flatten();
+            marks.strict = marks.strict.iter().filter_map(|at| to(*at)).collect();
+            marks
+                .keys
+                .retain_mut(|(at, _)| to(*at).map(|n| *at = n).is_some());
+            marks
+                .options
+                .retain_mut(|(at, _, _)| to(*at).map(|n| *at = n).is_some());
+        }
         for list in [&mut self.values, &mut self.attempts] {
             *list = std::mem::take(list)
                 .into_iter()
@@ -197,11 +273,16 @@ impl ValidationErrors {
     /// Record a typed failure for a column with a message of your own
     /// (Rails `errors.add(:title, :blank, message: "Empty")`).
     pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
+        self.add_kind_with_named(column.error_key(), kind, message);
+    }
+
+    /// [`add_kind_with`](Self::add_kind_with) under a name that is not a column (`"base"`, a relation).
+    pub fn add_kind_with_named(&mut self, name: &str, kind: ErrorKind, message: &str) {
         // `%{attribute}` and `%{count}` are filled in; `%{value}` only through
         // `Messages::generate_message`, which is given the value.
-        let key = column.error_key();
-        let message = interpolate(message, Some(&humanize(key)), kind.count().as_deref(), None);
-        self.errors.push((key.to_string(), kind, message));
+        let attribute = Self::attribute_of(name, &kind);
+        let message = interpolate(message, Some(&attribute), kind.count().as_deref(), None);
+        self.errors.push((name.to_owned(), kind, message));
         self.explicit.push(self.errors.len() - 1);
     }
 
@@ -352,6 +433,14 @@ impl ValidationErrors {
         if other.explicit.contains(&index) {
             self.explicit.push(at);
         }
+        if let Some(marks) = &other.marks {
+            let own = self.marks.get_or_insert_with(Box::default);
+            let keys = marks.keys.iter().filter(|(i, _)| *i == index);
+            own.keys.extend(keys.map(|(_, key)| (at, *key)));
+            let options = marks.options.iter().filter(|(i, _, _)| *i == index);
+            own.options
+                .extend(options.map(|(_, name, value)| (at, *name, value.clone())));
+        }
         if let Some((_, v)) = other.values.iter().find(|(i, _)| *i == index) {
             self.values.push((at, v.clone()));
         }
@@ -401,6 +490,13 @@ impl ValidationErrors {
             .extend(other.values.iter().map(|(i, v)| (i + base, v.clone())));
         self.attempts
             .extend(other.attempts.iter().map(|(i, v)| (i + base, v.clone())));
+        if let Some(marks) = other.marks.take() {
+            let own = self.marks.get_or_insert_with(Box::default);
+            own.keys
+                .extend(marks.keys.into_iter().map(|(i, key)| (i + base, key)));
+            own.options
+                .extend(marks.options.into_iter().map(|(i, n, v)| (i + base, n, v)));
+        }
         self.errors.append(&mut other.errors);
     }
 
@@ -437,6 +533,16 @@ impl ValidationErrors {
     /// list (`is_empty`, `len`, `first`, `contains`, `to_vec`) and iterates as `&str`.
     pub fn on<C: ErrorKey>(&self, column: C) -> Messages<'_> {
         let key = column.error_key();
+        self.on_name(key)
+    }
+
+    /// The messages about the record as a whole (Rails `errors[:base]`).
+    #[must_use]
+    pub fn base(&self) -> Messages<'_> {
+        self.on_name("base")
+    }
+
+    fn on_name(&self, key: &str) -> Messages<'_> {
         let items = self
             .errors
             .iter()

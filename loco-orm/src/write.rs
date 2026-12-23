@@ -817,15 +817,6 @@ fn protected_encryption_rule<M: Model>(
     }
 }
 
-/// The write a draft belongs to: a create until it holds a stored record.
-const fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
-    if draft.record().is_none() {
-        Op::Create
-    } else {
-        Op::Update
-    }
-}
-
 /// `Ok` for no errors, else the (strict) validation failure.
 fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
@@ -862,8 +853,7 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         M::__validate(draft, &mut errors);
     }
     if let Some(chain) = chain {
-        let op = op_of(draft);
-        chain.validate_all(draft, op, &mut errors);
+        chain.validate_all(draft, &mut errors);
     }
     validation_result(errors)
 }
@@ -871,17 +861,16 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
 /// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
 fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
-    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if let Some(chain) = chain
-        && chain.run_before_validation(draft, op).is_err()
+        && chain.run_before_validation(draft).is_err()
     {
         return Err(crate::error::ValidationErrors::new());
     }
     let outcome = rule_errors(check_rules::<M>(draft));
     // Rails runs `after_validation` whether or not the rules passed.
     if let Some(chain) = chain {
-        let _ = chain.run_after_validation(draft, op);
+        let _ = chain.run_after_validation(draft);
     }
     outcome
 }
@@ -889,18 +878,17 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
 /// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
 /// are the model's chain (none for a model without hooks).
 async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
-    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if M::DEFAULTS {
         M::__defaults(draft, db).await?;
     }
     if let Some(chain) = chain {
-        chain.run_before_validation(draft, op)?;
+        chain.run_before_validation(draft)?;
     }
     let checked = check_all::<M, E>(draft, db).await;
     // Rails runs `after_validation` whether or not the rules passed; a failed rule still wins.
     if let Some(chain) = chain {
-        let after = chain.run_after_validation(draft, op);
+        let after = chain.run_after_validation(draft);
         checked?;
         after?;
     } else {
@@ -944,8 +932,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         return Ok(());
     }
     if let Some(chain) = chain {
-        let op = op_of(draft);
-        chain.validate_all(draft, op, &mut errors);
+        chain.validate_all(draft, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
     // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
