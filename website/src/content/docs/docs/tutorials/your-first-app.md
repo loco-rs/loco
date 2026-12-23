@@ -143,7 +143,7 @@ And list it back:
 
 ```sh
 $ curl localhost:5150/api/posts
-{"items":[{"id":1,"title":"My first Loco post","content":"It works.","created_at":"...","updated_at":"..."}],"page":1,"page_size":25,"total_pages":1,"total_items":1}
+{"results":[{"id":1,"title":"My first Loco post","content":"It works.","created_at":"...","updated_at":"..."}],"pagination":{"page":1,"page_size":25,"total_pages":1,"total_items":1}}
 ```
 
 The list endpoint is paginated, so it answers with a page envelope rather than a bare array. `page` and `page_size` are query parameters — `curl 'localhost:5150/api/posts?page=2&page_size=10'` — and the metadata field names are the same ones the framework's own [pagination helpers](/docs/how-to/paginate) use.

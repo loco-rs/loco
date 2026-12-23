@@ -338,7 +338,7 @@ fn test_combination(
                             // `/` is escaped in the page object.
                             body_contains: &[
                                 r#""component":"public_notes\/Index""#,
-                                "\"items\"",
+                                "\"results\"",
                                 "\"total_items\"",
                             ],
                         },
@@ -356,7 +356,8 @@ fn test_combination(
                             accept: "*/*",
                             status: 200,
                             body_contains: &[
-                                "\"items\"",
+                                "\"results\"",
+                                "\"pagination\"",
                                 "\"page\"",
                                 "\"page_size\"",
                                 "\"total_pages\"",

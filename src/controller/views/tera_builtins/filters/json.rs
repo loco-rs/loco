@@ -4,6 +4,7 @@ use tera::{Error, Kwargs, State, TeraResult, Value};
 
 /// `{{ post.settings | to_json }}` renders the value as JSON text, as Rails'
 /// `to_json` does. Rendered into HTML it is escaped like any other text.
+///
 /// The keys of a map come out in one order every time: a template's own map
 /// has none.
 ///
