@@ -204,7 +204,7 @@ mode in agent-written Loco code.
 
 | You need | Use | Not |
 |---|---|---|
-| send email | a mailer in `src/mailers/`, `PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx)` | `lettre`, a hand-built SMTP client |
+| send email | a mailer in `src/mailers/`, `PostMailer::updated(&post, &user).deliver_later(&ctx)`; one with a token goes through a job on the record | `lettre`, a hand-built SMTP client |
 | sign users in | `cargo loco generate authentication` | hand-written sign-in |
 | store a password | `#[has_secure_password]` on the model | `argon2`, `bcrypt`, `rand` directly |
 | hash another secret | `loco_rs::hash::hash_password` / `verify_password` | the same |

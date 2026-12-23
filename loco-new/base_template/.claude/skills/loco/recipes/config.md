@@ -203,6 +203,9 @@ handler keeps the knowledge of where settings come from.
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
   (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc`).
+  `card_number` is not in it. `#[encrypts]` columns are added by themselves. It also
+  covers panic text, database errors and `cargo loco jobs`; derive `FilteredDebug`
+  instead of `Debug` on a params type.
 - `LOCO_MASTER_KEY` (environment, not YAML): opens the encrypted credentials, and
   keys `#[encrypts]` columns when the credentials have no `active_record_encryption`
   (`model-and-migration.md`).

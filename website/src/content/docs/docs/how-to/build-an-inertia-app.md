@@ -80,7 +80,7 @@ Props are sent to the browser, so give `render` a view struct or `data!`, never 
 The rules are on the struct the form is read into:
 
 ```rust
-#[derive(Debug, Deserialize, Validate)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 #[validate(crate = "loco_rs::validator")]
 pub struct GreetingParams {
     #[validate(length(min = 2, max = 50, message = "must be 2 to 50 characters long"))]

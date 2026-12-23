@@ -99,12 +99,16 @@ user's request. See `background-job.md`.
 ## `Mail` with templates on disk
 
 The generated `PasswordsMailer` shows the other shape: a `Mail` built from
-`assets/views/passwords_mailer/reset.{html,text}.tera` and sent in the
-background:
+`assets/views/passwords_mailer/reset.{html,text}.tera` and sent by a
+job, `src/jobs/password_reset_mail_job.rs`:
 
 ```rust no-syntax-check="fragment of a handler"
-PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx).await?;
+PasswordResetMailJob::perform_later(&ctx, &user).await?;
 ```
+
+`mail.deliver_later(&ctx)` queues the rendered text. For a mail that carries a
+token, queue the record and make the token in the job, as above: the queue table
+then never holds it.
 
 ## Configuration
 

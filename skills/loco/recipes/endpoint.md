@@ -623,7 +623,7 @@ Error` produced.
 Define a params struct, derive `Deserialize`, and extract it.
 
 ```rust
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct ListParams {
     pub page: Option<u64>,
 }
@@ -636,7 +636,7 @@ run, and the handler only sees a value that passed. Rails' strong params plus
 `validates`, Laravel's `FormRequest`.
 
 ```rust no-syntax-check="handler fragment; the model is the app's"
-#[derive(Debug, Deserialize, Validate)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct CreatePost {
     #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,

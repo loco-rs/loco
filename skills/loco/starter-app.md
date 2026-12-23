@@ -74,6 +74,7 @@ src/
     user.rs                 the `#[model]` User: `#[has_secure_password]`, finders, validation
     session.rs              one row per signed-in browser or client
   mailers/passwords_mailer.rs  the reset link; templates in assets/views/passwords_mailer/
+  jobs/password_reset_mail_job.rs  sends that mail; the queue holds the user, not the link
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
   jobs/download_job.rs      a working Job
