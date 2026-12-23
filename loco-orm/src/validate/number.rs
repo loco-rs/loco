@@ -409,7 +409,7 @@ mod tests {
     fn numbers_print_as_ruby_prints_them() {
         for (number, text) in [
             (Number::from(97.18), "97.18"),
-            (Number::from(1_234_567_890.123_456_78), "1234567890.12346"),
+            (Number::from(1_234_567_890.123_456_7), "1234567890.12346"),
             (Number::from(1e20), "100000000000000000000.0"),
             (Number::from(1e-7), "0.0000001"),
             (Number::from(1e300), &format!("1{}.0", "0".repeat(300))),
