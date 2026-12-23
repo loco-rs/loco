@@ -5,7 +5,6 @@ use serde::Deserialize;
 
 /// What the form sends.
 #[derive(Debug, Deserialize, Validate)]
-#[validate(crate = "loco_rs::validator")]
 pub struct GreetingParams {
     #[validate(length(min = 2, max = 50, message = "must be 2 to 50 characters long"))]
     pub name: String,

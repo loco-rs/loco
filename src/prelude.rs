@@ -104,7 +104,7 @@ pub use crate::notifications::{self, Notifier};
 pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
 #[cfg(feature = "testing")]
 pub use crate::testing::prelude::*;
-pub use validator::Validate;
+pub use crate::validator::Validate;
 
 pub use crate::controller::extractor::valid::{Invalid, Valid};
 #[cfg(loco_db)]
