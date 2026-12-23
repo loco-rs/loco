@@ -13,7 +13,7 @@ injections:
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
             routes.scope("/api", |routes| {
-                let period = std::time::Duration::from_secs(180);
+                let period = std::time::Duration::from_mins(3);
                 routes
                     .post("/session", controllers::sessions::create)
                     .rate_limit(10, period);
