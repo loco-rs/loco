@@ -174,6 +174,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `Session::purge_older_than(days)` in the generated `Session` model.
 - Validation errors as objects, like Rails' `ActiveModel::Error`: `push`, `objects`, `matching(&ErrorFilter)`, `added`, `group_by_attribute`, `to_json_full`, and `ErrorKind::Named` for a type of your own. A message missing from the catalog is an error on request: `Error::MissingTranslation`.
 - `strict = MyError` on a model's rule returns your own error, and `numericality` works on text columns.
+- More of Rails' validation on models: `confirmation`, `with = MyValidator`, `inclusion` in a text or an open range, `format(without = ..)`, `when` and `unless` with lists and closures, and contexts of your own with `#[model(contexts = [..])]`, `on` and `except_on`.
 - `loco_orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_orm::model_callbacks`: callbacks on a type that is no model.
 - On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
 - `password_salt()`, `password::set_cost` and `password::set_min_cost`. An app booted in the test environment hashes with the lowest cost.

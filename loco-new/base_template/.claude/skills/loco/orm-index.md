@@ -21,7 +21,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EachValidator`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `ModelName`, `ModelValidator`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
 
 ## `loco_rs::orm`
 
@@ -191,6 +191,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **context**`(self: Self, context: impl Trait) -> Self`
 - **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **create_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **hash_passwords**`(self: Self) -> Result<Self>`
 - **insert**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **predicate**`(self: &Self, column: C) -> bool`
 - **present**`(self: &Self, column: C) -> bool`
@@ -958,6 +959,118 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **read_only**`(self: Self) -> Self` — `READ ONLY` (PostgreSQL; `Error::Unsupported` on SQLite): a write fails with `Error::ReadOnly`
 - `fn` **retry**`(self: Self, policy: Retry) -> Self` — Run the block again, in a new transaction, when it fails with a retryable error
 - `fn` **statement_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL statement_timeout` for this transaction (PostgreSQL; `Error::Unsupported` on SQLite)
+## `attributes`
+
+- `struct` **Attribute** — A named value with its type and the value it replaced (Rails `ActiveModel::Attribute`)
+- `struct` **AttributeRegistration** — The attributes a program declares while it runs: their types, defaults and decorators (Rails…
+- `struct` **AttributeSet** — Attributes by name, in order (Rails `ActiveModel::AttributeSet`)
+- `struct` **AttributeTypes** — Attribute types by name, with the type of a name that has none
+- `struct` **Builder** — Makes an [`AttributeSet`] of what a query returned (Rails `AttributeSet::Builder`)
+- `struct` **Typed** — A compile-time [`AttributeType`] used at run time: `Typed::<FloatAttr>::new()`
+- `struct` **UserDefault** — The default of an attribute: a value, or a function called for each new set of attributes (Rails…
+- `struct` **Value** — The type that leaves a value as it is, and the type of an attribute that names none (Rails…
+- `trait` **ValueType** — The type of a run-time attribute (Rails `ActiveModel::Type::Value`)
+
+### `Attribute`
+
+
+#### `impl`
+
+- **came_from_user**`(self: &Self) -> bool`
+- **changed**`(self: &Self) -> Result<bool>`
+- **changed_in_place**`(self: &Self) -> Result<bool>`
+- **forgetting_assignment**`(self: &Self) -> Result<Self>`
+- **from_database**`(name: &str, value: impl Trait, ty: Arc<dyn ValueType>) -> Self`
+- **from_user**`(name: &str, value: impl Trait, ty: Arc<dyn ValueType>) -> Self`
+- **has_been_read**`(self: &Self) -> bool`
+- **initialized**`(self: &Self) -> bool`
+- **name**`(self: &Self) -> &str`
+- **null**`(name: &str) -> Self`
+- **original_value**`(self: &Self) -> Result<AttributeInput>`
+- **uninitialized**`(name: &str, ty: Arc<dyn ValueType>) -> Self`
+- **value**`(self: &Self) -> Result<&AttributeInput>`
+- **value_before_type_cast**`(self: &Self) -> &AttributeInput`
+- **value_for_database**`(self: &Self) -> Result<AttributeInput>`
+- **value_mut**`(self: &mut Self) -> Result<&mut AttributeInput>`
+- **value_or**`(self: &Self, missing: impl Trait) -> Result<AttributeInput>`
+- **value_type**`(self: &Self) -> &Arc<dyn ValueType>`
+- **with_cast_value**`(self: &Self, value: impl Trait) -> Result<Self>`
+- **with_type**`(self: &Self, ty: Arc<dyn ValueType>) -> Result<Self>`
+- **with_user_default**`(self: &Self, default: impl Trait) -> Self`
+- **with_value_from_database**`(self: &Self, value: impl Trait) -> Result<Self>`
+- **with_value_from_user**`(self: &Self, value: impl Trait) -> Result<Self>`
+
+### `AttributeRegistration`
+
+- `fn` **alias_attribute**`(self: &Self, alias: &str, name: &str) -> &Self` — Gives an attribute a second name (Rails `alias_attribute :alias, :name`), which…
+- `fn` **attribute**`(self: &Self, name: &str, ty: impl Trait) -> &Self` — Declares an attribute (Rails `attribute :name, type`)
+- `fn` **attribute_shared**`(self: &Self, name: &str, ty: Arc<dyn ValueType>) -> &Self` — `attribute` with a type that is already shared, such as one a `TypeRegistry` looked up by name
+- `fn` **attribute_types**`(self: &Self) -> AttributeTypes` — The types of the declared attributes
+- `fn` **attribute_untyped**`(self: &Self, name: &str) -> &Self` — Declares an attribute without a type (Rails `attribute :name`): it keeps the type it has, or is a…
+- `fn` **decorate_attributes**`(self: &Self, names: Option<&[&str]>, decorator: impl Trait) -> &Self` — Wraps the types of the attributes called `names`, or of all of them, in what `decorator` makes of…
+- `fn` **default_attributes**`(self: &Self) -> AttributeSet` — A new set of the declared attributes, with their defaults
+- `fn` **default_value**`(self: &Self, name: &str, default: impl Trait) -> &Self` — Declares the default of an attribute (Rails `attribute :name, default: ..`)
+- `fn` **inherit**`(self: &Self) -> Self` — Declarations that start from these, as a subclass starts from its superclass
+- `fn` **new**`() -> Self` — No attributes
+- `fn` **type_for_attribute**`(self: &Self, name: &str) -> Arc<dyn ValueType>` — The type of an attribute or an alias of one; [`Value`] when it is not declared
+
+### `AttributeSet`
+
+- `fn` **accessed**`(self: &Self) -> Vec<&str>` — The names of the attributes whose value was read
+- `fn` **assign**`(self: &mut Self, attributes: impl Trait) -> Result<()>` — Assigns several values (Rails `assign_attributes`), from any iterator of names and values
+- `fn` **attribute**`(self: &Self, name: &str) -> Cow<Attribute>` — The attribute called `name`; a null attribute, whose value is `nil`, when there is none
+- `fn` **attribute_mut**`(self: &mut Self, name: &str) -> Option<&mut Attribute>` — The attribute called `name`, to change its value in place
+- `fn` **cast_types**`(self: &Self) -> AttributeTypes` — The types of the attributes
+- `fn` **contains_key**`(self: &Self, name: &str) -> bool` — Whether the set knows `name` and the attribute was loaded or assigned
+- `fn` **fetch_value**`(self: &Self, name: &str) -> Result<&AttributeInput>` — The value of `name`: `nil` when it is unknown or was not loaded
+- `fn` **fetch_value_or**`(self: &Self, name: &str, missing: impl Trait) -> Result<AttributeInput>` — The value of `name`, or what `missing` makes of the name when the attribute was not loaded
+- `fn` **insert**`(self: &mut Self, attribute: Attribute)` — Puts an attribute into the set, in place of the one of the same name
+- `fn` **iter**`(self: &Self) -> impl Trait` — The attributes, in order
+- `fn` **keys**`(self: &Self) -> Vec<&str>` — The names of the attributes that were loaded or assigned
+- `fn` **map**`(self: &Self, change: impl Trait) -> Result<Self>` — The set of what `change` makes of each attribute
+- `fn` **new**`() -> Self` — An empty set
+- `fn` **to_hash**`(self: &Self) -> Result<Vec<(String, AttributeInput)>>` — Names and cast values, in order, without the attributes that were not loaded
+- `fn` **values_before_type_cast**`(self: &Self) -> Vec<(String, AttributeInput)>` — Names and values before the type cast
+- `fn` **values_for_database**`(self: &Self) -> Result<Vec<(String, AttributeInput)>>` — Names and the values the database stores
+- `fn` **write_cast_value**`(self: &mut Self, name: &str, value: impl Trait) -> Result<()>` — Writes a value its type does not cast
+- `fn` **write_from_database**`(self: &mut Self, name: &str, value: impl Trait) -> Result<()>` — Writes a value the database returned
+- `fn` **write_from_user**`(self: &mut Self, name: &str, value: impl Trait) -> Result<()>` — Assigns a value
+
+### `AttributeTypes`
+
+- `fn` **contains_key**`(self: &Self, name: &str) -> bool` — Whether `name` has a type of its own
+- `fn` **get**`(self: &Self, name: &str) -> &Arc<dyn ValueType>` — The type of `name`, or the default type
+- `fn` **keys**`(self: &Self) -> impl Trait` — The names that have a type of their own
+- `fn` **new**`() -> Self` — No types; every name has the type [`Value`]
+- `fn` **with**`(self: Self, name: &str, ty: impl Trait) -> Self` — Adds a type
+- `fn` **with_shared**`(self: Self, name: &str, ty: Arc<dyn ValueType>) -> Self` — Adds a type that is already shared
+
+### `Builder`
+
+- `fn` **build_from_database**`(self: &Self, values: impl Trait, additional: &AttributeTypes) -> AttributeSet` — The set for the returned `values`
+- `fn` **defaults**`(self: Self, defaults: AttributeSet) -> Self` — The attributes to use for the names the query does not return
+- `fn` **new**`(types: AttributeTypes) -> Self` — A builder of attributes of these types
+
+### `Typed<T>`
+
+- `fn` **new**`() -> Self` — The type
+
+### `UserDefault`
+
+- `fn` **with**`(make: impl Trait) -> Self` — A default made by `make`
+
+### `ValueType`
+
+- `fn` **assert_valid_value**`(self: &Self, _input: &AttributeInput) -> Result<()>` — Refuses a value before it is assigned (Rails `assert_valid_value`)
+- `fn` **cast**`(self: &Self, input: AttributeInput) -> Result<AttributeInput>` — The value an assignment makes
+- `fn` **changed**`(self: &Self, old: &AttributeInput, new: &AttributeInput, _input: &AttributeInput) -> bool` — Whether assigning over `old` a value that became `new` is a change
+- `fn` **changed_in_place**`(self: &Self, raw: &AttributeInput, new: &AttributeInput) -> bool` — Whether `new` differs from the value the database holds as `raw`
+- `fn` **deserialize**`(self: &Self, raw: AttributeInput) -> Result<AttributeInput>` — The value for what the database holds
+- `fn` **limit**`(self: &Self) -> Option<usize>` — `limit`
+- `fn` **precision**`(self: &Self) -> Option<u32>` — `precision`
+- `fn` **scale**`(self: &Self) -> Option<u32>` — `scale`
+- `fn` **serialize_cast_value**`(self: &Self, value: AttributeInput) -> Result<AttributeInput>` — `serialize_value` for a value `cast` made, for a type that can skip work then
+- `fn` **serialize_value**`(self: &Self, value: AttributeInput) -> Result<AttributeInput>` — What the database stores for a value
 ## `coded`
 
 - `trait` **Codec** — How a value is stored in a `text` column
@@ -1430,6 +1543,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **Deprecation** — What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the…
 - `enum` **Dialect** — The SQL dialect an executor talks
 - `enum` **Error** — Every failure loco-orm reports
+- `struct` **ErrorFilter** — What to look for among the failures (the arguments of Rails' `errors.where` and `error.match?`)
 - `enum` **ErrorKind** — Why a validation rule failed: Rails' error `type` (`errors.add(:title, :blank)`)
 - `struct` **KeyLookup**` { columns: Vec<&str>, ids: Vec<String>, found: usize, conditions: Option<String> }` — The key a `find` looked for and found nothing under
 - `const` **MASK** — What a filtered value shows as (Rails `[FILTERED]`)
@@ -1442,6 +1556,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **ScopeError** — A statement without `.on(..)` that had nothing to run on: no database is in scope, or a `Db::begin`…
 - `enum` **TimeoutSource** — Who raised a statement timeout
 - `enum` **UseContext** — Why a deprecated association was used (Rails' `context:` of…
+- `struct` **ValidationError** — One validation failure: the attribute, the kind, and what else is known about it (Rails…
 - `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one column, per name…
 - `struct` **Violation**` { constraint: Option<String>, table: Option<String>, column: Option<String>, message: String }` — A constraint violation reported by the database
 - `struct` **Warning**` { level: String, message: String, sqlstate: String, sql: String }` — One warning a statement raised
@@ -1514,6 +1629,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **MigrationDirty** — A migration stopped half way
 - `variant` **MigrationLocked** — Another process holds the migration lock
 - `variant` **MissingAttribute** — A column of a `Partial` record was read that the select did not name (Rails `MissingAttributeError`)
+- `variant` **MissingTranslation** — No message catalog has this text (Rails `I18n::MissingTranslationData`)
 - `variant` **MultiparameterAssignment** — Multiparameter attributes that could not be assigned (Rails…
 - `variant` **MultipleRows** — `one()` matched more than one row
 - `variant` **NestedNotFound** — Nested attributes named an id the owner does not have (Rails `RecordNotFound`: "Couldn't find Ship…
@@ -1523,6 +1639,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **NotDestroyed** — Replacing a collection could not destroy a member that leaves it: its `before_destroy` hook stopped…
 - `variant` **NotFound** — A row that had to exist does not
 - `variant` **NotNullViolation** — NOT NULL violation
+- `variant` **PasswordQueueFull** — Too many callers wait to hash or check a password already
 - `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails `PendingMigrationError`)…
 - `variant` **PoolClosed** — The pool was closed
 - `variant` **PoolTimeout** — No connection became free in time (Rails `ConnectionTimeoutError`)
@@ -1535,6 +1652,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **SerializationFailure** — Serializable or repeatable-read conflict
 - `variant` **Stale** — Optimistic lock failure
 - `variant` **StatementTimeout** — The statement ran past its deadline
+- `variant` **StrictCustom** — A rule declared `strict = MyError` failed (Rails `strict: MyError`)
 - `variant` **StrictLoading** — A record marked `strict_loading` was asked to read an association it did not preload (Rails…
 - `variant` **StrictValidation** — A rule declared `strict` failed (Rails `ActiveModel::StrictValidationFailed`): the first such…
 - `variant` **Suppressed** — A `create` or `update` through a `Suppressed` executor: Rails' `Model.suppress { .. }` makes the…
@@ -1572,12 +1690,20 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **statement**`(self: &Self) -> Option<&str>` — The SQL of the statement a database error came from (Rails `StatementInvalid#sql`)
 - `fn` **validation**`(self: &Self) -> Option<&ValidationErrors>` — The validation failures, when validation stopped the write
 
+### `ErrorFilter`
+
+- `fn` **code**`(self: Self, code: &str) -> Self` — Only the failures with this [`ErrorKind::code`]
+- `fn` **named**`(name: impl Trait) -> Self` — The failures filed under a name that is not a column
+- `fn` **on**`(column: C) -> Self` — The failures of a column
+- `fn` **option**`(self: Self, name: &str, value: impl Trait) -> Self` — Only the failures whose option `name` has this value (`count`, `value`, or one of the app's)
+
 ### `ErrorKind`
 
 - `variant` **Accepted** — `acceptance`: the value is not an accepted one (Rails `:accepted`)
 - `variant` **Blank** — `presence`: nil, empty or blank
-- `variant` **Confirmation** — `#[has_secure_password]`: a confirmation that differs from the attribute it confirms
+- `variant` **Confirmation** — `confirmation`, `#[has_secure_password]`: a confirmation that differs from the attribute it confirms
 - `variant` **Custom** — A message of the caller's own (`errors.add(column, "text")`, a `custom` rule)
+- `variant` **Empty** — Nil or empty (Rails `:empty`, which no built-in rule files)
 - `variant` **EqualTo** — `numericality(equal_to)`: not the value (Rails `:equal_to`)
 - `variant` **Even** — `numericality(even)`: the number is odd
 - `variant` **Exclusion** — `exclusion`: in the list
@@ -1588,10 +1714,12 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Invalid** — `format` or `custom` said no
 - `variant` **LessThan** — `numericality(less_than)`: not below the bound (Rails `:less_than`)
 - `variant` **LessThanOrEqualTo** — `range(max)`: above the bound
+- `variant` **Named** — A type of the app's own (Rails `errors.add(:name, :not_enough)`)
 - `variant` **NotANumber** — `numericality`: the value is not a number; `value` is what was rejected (`None` for the NULL of a…
 - `variant` **NotAnInteger** — `numericality(only_integer)`: a fraction (Rails `:not_an_integer`)
 - `variant` **Odd** — `numericality(odd)`: the number is even
 - `variant` **OtherThan** — `numericality(other_than)`: the forbidden value (Rails `:other_than`)
+- `variant` **PasswordTooLong** — `#[has_secure_password]`: a password of more than 72 bytes (Rails `:password_too_long`)
 - `variant` **Present** — `absence`: a value was given
 - `variant` **Required** — A required `belongs_to` whose parent is missing or unset (Rails `:required`)
 - `variant` **Restricted** — `dependent: :restrict_with_error`: the owner still has `relation` rows (`many`: a collection, else…
@@ -1662,6 +1790,23 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Through** — It is a hop of a `through` association: `association` is the `through` one, declared on `model`
 - `variant` **Touch** — `touch:` has a side effect through it
 
+### `ValidationError`
+
+- `fn` **attribute**`(self: &Self) -> &str` — The name the failure is filed under
+- `fn` **details**`(self: &Self) -> Map<String, Value>` — Rails `error.details`: `{"error": "too_long", "count": 25}`
+- `fn` **full_message**`(self: &Self) -> String` — The message after the attribute's name (Rails `error.full_message`)
+- `fn` **kind**`(self: &Self) -> &ErrorKind` — Why it failed (Rails `error.type`)
+- `fn` **matches**`(self: &Self, filter: &ErrorFilter) -> bool` — Rails `error.match?(:mineral, :not_enough, count: 2)`: whether everything `filter` names is so
+- `fn` **message**`(self: &Self) -> String` — The message (Rails `error.message`), with the built-in English text of the kind when the caller…
+- `fn` **named**`(name: impl Trait, kind: ErrorKind) -> Self` — A failure filed under a name that is not a column (`"family_members.name"`, `"base"`)
+- `fn` **new**`(column: C, kind: ErrorKind) -> Self` — A failure of `kind` on a column (Rails `ActiveModel::Error.new(record, :title, :blank)`)
+- `fn` **of_kind**`(self: Self, kind: ErrorKind) -> Self` — The same failure under another kind, its message unchanged (Rails…
+- `fn` **on**`(self: Self, column: C) -> Self` — The same failure on another column, its message unchanged (Rails…
+- `fn` **on_named**`(self: Self, name: impl Trait) -> Self` — `on` for a name that is not a column
+- `fn` **options**`(self: &Self) -> Map<String, Value>` — Everything known about the failure (Rails `error.options`): the options given, the kind's `count`…
+- `fn` **with_message**`(self: Self, text: impl Trait) -> Self` — Use this text instead of the kind's own (Rails `message:`)
+- `fn` **with_option**`(self: Self, name: &str, value: impl Trait) -> Self` — Add an option: shown in `details`, and filled in for `%{name}` in the message
+
 ### `ValidationErrors`
 
 
@@ -1672,21 +1817,33 @@ Inherent methods and trait methods are listed under their type; trait
 - **add_kind**`(self: &mut Self, column: C, kind: ErrorKind)`
 - **add_kind_named**`(self: &mut Self, name: &str, kind: ErrorKind)`
 - **add_kind_with**`(self: &mut Self, column: C, kind: ErrorKind, message: &str)`
+- **add_kind_with_named**`(self: &mut Self, key: &str, kind: ErrorKind, message: &str)`
+- **added**`(self: &Self, error: &ValidationError) -> bool`
 - **added_message**`(self: &Self, column: C, message: &str) -> bool`
 - **append**`(self: &mut Self, other: Self)`
 - **associated**`(self: &mut Self, _relation: R, results: I)`
 - **associated_with**`(self: &mut Self, _relation: R, results: I, message: &str)`
 - **attribute_names**`(self: &Self) -> Vec<&str>`
+- **base**`(self: &Self) -> Messages`
 - **children**`(self: &mut Self, children: impl Trait)`
 - **children_in**`(self: &mut Self, children: impl Trait, context: Option<ContextName>)`
+- **clear**`(self: &mut Self)`
 - **delete**`(self: &mut Self, column: C) -> Vec<String>`
 - **delete_kind**`(self: &mut Self, column: C, kind: &ErrorKind) -> Vec<String>`
+- **delete_matching**`(self: &mut Self, filter: &ErrorFilter) -> Vec<String>`
 - **details**`(self: &Self) -> impl Trait`
 - **details_flagged**`(self: &Self) -> impl Trait`
+- **details_json**`(self: &Self) -> Map<String, Value>`
 - **details_valued**`(self: &Self) -> impl Trait`
+- **first**`(self: &Self) -> Option<ValidationError>`
+- **full_message**`(column: C, message: &str) -> String`
+- **full_message_named**`(name: &str, message: &str) -> String`
 - **full_messages**`(self: &Self) -> Vec<String>`
 - **full_messages_for**`(self: &Self, column: C) -> Vec<String>`
+- **group_by_attribute**`(self: &Self) -> Vec<(String, Vec<ValidationError>)>`
 - **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool`
+- **include**`(self: &Self, column: C) -> bool`
+- **into_error**`(self: Self) -> Error`
 - **is_empty**`(self: &Self) -> bool`
 - **iter**`(self: &Self) -> impl Trait`
 - **kinds_on**`(self: &Self, column: C) -> impl Trait`
@@ -1695,18 +1852,23 @@ Inherent methods and trait methods are listed under their type; trait
 - **kinds_on_relation**`(self: &Self, _relation: R) -> impl Trait`
 - **len**`(self: &Self) -> usize`
 - **mark_last_explicit**`(self: &mut Self)`
+- **matching**`(self: &Self, filter: &ErrorFilter) -> Vec<ValidationError>`
 - **merge**`(self: &mut Self, other: &Self)`
 - **nested**`(self: &Self, _relation: R, owner: &R::Source) -> impl Trait`
 - **new**`() -> Self`
+- **objects**`(self: &Self) -> impl Trait`
 - **of_kind**`(self: &Self, column: C, code: &str) -> bool`
 - **on**`(self: &Self, column: C) -> Messages`
 - **on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
 - **on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
 - **on_relation**`(self: &Self, _relation: R) -> impl Trait`
+- **push**`(self: &mut Self, error: ValidationError)`
 - **push_entry**`(self: &mut Self, name: String, kind: ErrorKind, message: String)`
 - **record_invalid_message**`(self: &Self) -> String`
 - **size_of**`(self: &mut Self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>)`
 - **strict_failure**`(self: &Self) -> Option<String>`
+- **to_json**`(self: &Self) -> Map<String, Value>`
+- **to_json_full**`(self: &Self) -> Map<String, Value>`
 - **with_last_value**`(self: &mut Self, value: Value)`
 ## `exec`
 
@@ -2484,7 +2646,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **CacheFormat** — How a cache key writes its timestamp (Rails `cache_timestamp_format`, `to_fs(:usec)`)
 - `trait` **CacheKey** — `model_name.cache_key`, the record's key and its timestamp: Rails' `cache_key`, `cache_version` and…
 - `struct` **KeyedRows** — A query's rows read once and kept (Rails `relation.load`): `cache_key` reads them and sends nothing
-- `trait` **ToParam** — Rails `to_param` of a stored record
+- `trait` **ToParam** — Rails `to_key` and `to_param` of a stored record
 - `fn` **parameterize**`(text: &str) -> String` — Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`, no leading…
 - `fn` **truncate_words**`(text: &str, length: usize) -> String` — Rails `truncate(length, separator: /-/, omission: "")`: past `length` characters, cut at the last…
 
@@ -2510,6 +2672,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `ToParam`
 
+- `fn` **to_key**`(self: &Self) -> Vec<Bind>` — The key's values (Rails `to_key`): one, or each column's of a composite key
 - `fn` **to_param**`(self: &Self) -> String` — The key as text (a composite key joined by `#[model(param_delimiter = ..)]`, `_` by default); with…
 ## `integrity`
 
@@ -2712,22 +2875,29 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl`
 
-- **attribute_format**`(self: Self, _column: C, text: impl Trait) -> Self`
-- **attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self`
-- **attribute_name**`(self: Self, _column: C, name: impl Trait) -> Self`
+- **attribute_format**`(self: Self, column: C, text: impl Trait) -> Self`
+- **attribute_message**`(self: Self, column: C, kind: &ErrorKind, text: impl Trait) -> Self`
+- **attribute_message_at**`(self: Self, path: &str, kind: &ErrorKind, text: impl Trait) -> Self`
+- **attribute_name**`(self: Self, column: C, name: impl Trait) -> Self`
+- **attribute_name_at**`(self: Self, path: &str, name: impl Trait) -> Self`
 - **customize_full_message**`(self: Self) -> Self`
+- **customizes_full_message**`(self: &Self) -> bool`
 - **default_message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self`
 - **fallback**`(self: Self, parent: Self) -> Self`
 - **format**`(self: Self, text: impl Trait) -> Self`
+- **full_message**`(self: &Self, column: C, message: &str) -> String`
+- **full_message_at**`(self: &Self, name: &str, message: &str) -> String`
 - **full_messages**`(self: &Self, errors: &ValidationErrors) -> Vec<String>`
 - **full_messages_for**`(self: &Self, errors: &ValidationErrors, column: C) -> Vec<String>`
 - **full_messages_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> Vec<String>`
 - **generate_message**`(self: &Self, column: C, kind: &ErrorKind, message: Option<&str>, value: Option<&str>) -> String`
-- **global_attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self`
+- **global_attribute_message**`(self: Self, column: C, kind: &ErrorKind, text: impl Trait) -> Self`
+- **global_attribute_name**`(self: Self, path: &str, name: impl Trait) -> Self`
 - **human_attribute**`(self: &Self, name: &str, default: Option<&str>) -> String`
-- **human_attribute_name**`(self: &Self, _column: C) -> String`
+- **human_attribute_name**`(self: &Self, column: C) -> String`
 - **human_model_name**`(self: &Self) -> String`
 - **human_model_name_count**`(self: &Self, count: i64) -> String`
+- **human_model_name_or**`(self: &Self, default: &str) -> String`
 - **inherits**`(self: Self) -> Self`
 - **message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self`
 - **model_format**`(self: Self, text: impl Trait) -> Self`
@@ -2735,16 +2905,23 @@ Inherent methods and trait methods are listed under their type; trait
 - **model_name**`(self: Self, name: impl Trait) -> Self`
 - **model_name_forms**`(self: Self, one: impl Trait, other: impl Trait) -> Self`
 - **nested_attribute_name**`(self: Self, _relation: R, column: &str, name: impl Trait) -> Self`
+- **nested_format**`(self: Self, path: &str, text: impl Trait) -> Self`
 - **new**`() -> Self`
+- **path_format**`(self: Self, path: &str, text: impl Trait) -> Self`
+- **path_name**`(self: Self, path: &str, name: impl Trait) -> Self`
 - **record_invalid**`(self: Self, text: impl Trait) -> Self`
 - **record_invalid_message**`(self: &Self, errors: &ValidationErrors) -> String`
 - **record_invalid_message_of**`(self: &Self, errors: &ValidationErrors) -> String`
 - **relation_format**`(self: Self, _relation: R, format: impl Trait) -> Self`
 - **relation_message**`(self: Self, _relation: R, kind: &ErrorKind, text: impl Trait) -> Self`
 - **relation_name**`(self: Self, _relation: R, name: impl Trait) -> Self`
+- **text**`(self: Self, key: &str, text: impl Trait) -> Self`
+- **text_of**`(self: &Self, key: &str) -> Option<&str>`
+- **to_json_full**`(self: &Self, errors: &ValidationErrors) -> Map<String, Value>`
 - **translate**`(self: &Self, errors: &ValidationErrors) -> ValidationErrors`
 - **translate_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> ValidationErrors`
 - **translate_with_values**`(self: &Self, errors: &ValidationErrors, value_of: impl Trait) -> ValidationErrors`
+- **try_human_attribute**`(self: &Self, name: &str) -> Result<String>`
 ## `migrate`
 
 - `trait` **AdapterTask** — Rails `ActiveRecord::Tasks::*DatabaseTasks`: what one adapter does for the database tasks
@@ -4089,6 +4266,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **maximum**`(expr: X) -> Run<impl Trait, AnyExec>`
 - **minimum**`(expr: X) -> Run<impl Trait, AnyExec>`
 - **none**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
+- **normalize_value_for**`(column: C, value: V) -> Option<C::Type>`
 - **paginate**`(page: u64, page_size: u64) -> Run<impl Trait, AnyExec>`
 - **pretty_print**`(self: &Self) -> String`
 - **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
@@ -4187,6 +4365,59 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Writable`
 
 - `fn` **insert_select**`(columns: C, query: Select<S, T>) -> InsertSelect<Self>` — `INSERT INTO table (columns) SELECT …`: copy what a typed select returns into this model's table in…
+## `model::access`
+
+- `trait` **Access** — Rails `ActiveModel::Access` for every model
+- `trait` **Attributes** — A column, or a tuple of columns, read from a record in the order given
+
+### `Access`
+
+- `fn` **slice**`(self: &Self, columns: A) -> Vec<(&str, Bind)>` — The columns' names and values, in the order asked for (Rails `record.slice(:z, :x)`)
+- `fn` **values_at**`(self: &Self, columns: A) -> A::Values` — The columns' values, in the order asked for (Rails `record.values_at(:z, :x)`)
+## `model::naming`
+
+- `trait` **Conversion** — Rails `ActiveModel::Naming` and `ActiveModel::Conversion` for every model
+- `struct` **ModelName**` { name: String, singular: String, plural: String, element: String, human: String, collection: String, singular_route_key: String, route_key: String, param_key: String, i18n_key: String, uncountable: bool }` — Rails `ActiveModel::Name`: every field is derived from the name and can be replaced
+
+### `Conversion`
+
+- `fn` **model_name**`() -> ModelName` — The model's name in every form (Rails `Post.model_name`)
+- `fn` **to_model**`(self: &Self) -> &Self` — The record itself (Rails `to_model`)
+- `fn` **to_partial_path**`(self: &Self) -> String` — The path of the partial that renders one record: `posts/post`
+
+### `ModelName`
+
+- `fn` **in_namespace**`(name: &str, namespace: &str) -> Self` — The forms of a name in an isolated namespace: routes and parameters leave the namespace out (Rails…
+- `fn` **new**`(name: &str) -> Self` — The forms of `name`; `::` separates a namespace, as in Ruby
+- `fn` **with_inflections**`(name: &str, namespace: Option<&str>, plural_of: impl Trait, singular_of: impl Trait) -> Self` — The forms with another language's plural and singular rules (Rails' `locale` argument)
+## `model_callbacks`
+
+- `enum` **Kind** — When a callback runs
+- `struct` **ModelCallbacks** — The steps of `T` and the callbacks around them
+- `type` **Rest** — The rest of the run, which an `around` callback calls (Ruby's `yield`)
+- `enum` **Stop** — Why a `before` callback ends the run
+
+### `Kind`
+
+- `variant` **After** — After the step, unless a callback stopped it or it answered `false`
+- `variant` **Around** — Around the step: it calls the step itself
+- `variant` **Before** — Before the step; it may stop it
+
+### `ModelCallbacks<T>`
+
+- `fn` **after**`(self: &mut Self, step: &str, callback: impl Trait) -> Result<&mut Self>` — Registers a callback that runs after the step
+- `fn` **around**`(self: &mut Self, step: &str, callback: impl Trait) -> Result<&mut Self>` — Registers a callback that runs around the step: it is given the rest of the run and calls it
+- `fn` **before**`(self: &mut Self, step: &str, callback: impl Trait) -> Result<&mut Self>` — Registers a callback that runs before the step
+- `fn` **define**`(self: &mut Self, step: &str) -> &mut Self` — Rails `define_model_callbacks :create`: a step that takes callbacks of every kind
+- `fn` **define_only**`(self: &mut Self, step: &str, kinds: &[Kind]) -> &mut Self` — Rails `define_model_callbacks :initialize, only: :after`: a step that takes callbacks of these…
+- `fn` **new**`() -> Self` — No steps
+- `fn` **responds_to**`(self: &Self, name: &str) -> bool` — Whether a callback can be registered under `name`, such as `before_create`
+- `fn` **run**`(self: &Self, step: &str, model: &mut T, block: impl Trait) -> Result<bool>` — Rails `run_callbacks :create do .. end`: runs `block` between the callbacks of `step`, and answers…
+
+### `Stop`
+
+- `variant` **Abort** — Rails `throw :abort`: the step and the `after` callbacks do not run, and [`ModelCallbacks::run`]…
+- `variant` **Failed** — An error, which [`ModelCallbacks::run`] returns
 ## `msgpack`
 
 - `trait` **BinaryScheme** — Which keys a binary attribute uses (see `Scheme`)
@@ -4234,13 +4465,18 @@ Inherent methods and trait methods are listed under their type; trait
 - `const` **MAX_ARGON2_PASSWORD_BYTES** — The longest password an argon2id column takes, in bytes
 - `const` **MAX_PASSWORD_BYTES** — The longest password bcrypt reads, in bytes
 - `const` **MAX_VERIFY_COST** — The highest cost `verify` accepts in a stored digest
+- `const` **MIN_COST** — The lowest cost bcrypt takes (Rails' `BCrypt::Engine::MIN_COST`): what [`set_min_cost`] turns on
 - `struct` **PasswordInput**` { password: Option<&str>, confirmation: Option<&str>, challenge: Option<&str> }` — What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`…
 - `struct` **Passwords** — The passwords `authenticate_by` checks; build with [`password`] and [`Passwords::and`]
 - `struct` **ResetToken** — The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten…
 - `trait` **ResetsPassword** — A `#[column(secure_password)]` column that has a reset token (every one, unless it says…
 - `trait` **Secret** — A password value: `&str`, `String`, or an `Option` of either
 - `trait` **SecurePassword** — A `String` digest column declared `#[column(secure_password)]` (Rails `has_secure_password`)
+- `fn` **cost**`() -> u32` — The cost of a new digest whose column declares none (Rails `BCrypt::Engine.cost`)
+- `fn` **min_cost**`() -> bool` — Whether [`set_min_cost`] is on (Rails `ActiveModel::SecurePassword.min_cost`)
 - `fn` **password**`(column: C, secret: impl Trait) -> Passwords<C::Model>` — One password to check against `column` (Rails `authenticate_by(password: ..)`)
+- `fn` **set_cost**`(cost: u32)` — Set the cost of a new digest whose column declares none (Rails `BCrypt::Engine.cost = n`)…
+- `fn` **set_min_cost**`(on: bool)` — Make every new digest cost [`MIN_COST`], whatever its column declares (Rails…
 - `fn` **validate_password**`(digest: Option<&str>, digest_was: Option<&str>, input: PasswordInput) -> Vec<(&str, &str)>` — Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order
 - `fn` **verify**`(stored: &str, plain: &str) -> bool` — Whether `stored` is a bcrypt or argon2id digest of `plain`
 
@@ -4268,6 +4504,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **authenticate**`(self: Self, record: &Self::Model, plain: &str) -> Option<&Self::Model>` — Rails `authenticate(password)`: the record when its digest matches, `None` otherwise (also for a…
 - `fn` **digest**`(self: Self, plain: &str) -> Result<String, ValidationErrors>` — The digest of `plain`: the value to write to the column (Rails `password=`)
+- `fn` **salt**`(self: Self, record: &Self::Model) -> Option<String>` — The salt of the stored digest, `None` when the digest is blank (Rails `password_salt`)
 ## `pg`
 
 - `trait` **AreaOps** — `area(self)`: boxes, paths (closed) and circles
@@ -5551,6 +5788,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **Spec** — The options of one level: which columns stay, and what each included relation keeps
 - `fn` **decimal**`(value: &Decimal, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'…
 - `fn` **decimal_opt**`(value: &Option<Decimal>, serializer: S) -> Result<S::Ok, S::Error>` — [`decimal`] for an optional column (`None` is `null`)
+- `fn` **from_json**`(text: &str, include_root: bool) -> Result<M>` — The record a JSON object describes (Rails `Contact.new.from_json(json, include_root)`)
 - `fn` **timestamp**`(value: &Timestamp, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'…
 - `fn` **timestamp_opt**`(value: &Option<Timestamp>, serializer: S) -> Result<S::Ok, S::Error>` — [`timestamp`] for an optional column (`None` is `null`)
 - `fn` **to_json_list**`(values: &[T], spec: &Spec<M>, root: Option<&str>) -> Result<String>` — A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`); `root`…
@@ -5562,13 +5800,16 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Serializable<T, M>`
 
+- `fn` **as_json**`(self: &Self) -> Result<Value>` — What `to_json` writes, as a value, under the root when there is one (Rails `as_json`)
 - `fn` **computed**`(self: Self, name: &str, compute: impl Trait) -> Self` — A computed key on the top level of a value loaded with relations (Rails…
 - `fn` **except**`(self: Self, column: C) -> Self` — Leave this column out (`except`)
 - `fn` **include**`(self: Self, relation: R, spec: Spec<R::Target>) -> Self` — Include a loaded relation with its own spec
 - `fn` **include_root**`(self: Self) -> Self` — Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's…
+- `fn` **no_columns**`(self: Self) -> Self` — Keep no column at all (`only: []`), see [`Spec::no_columns`]
 - `fn` **of**`(value: &T) -> Self` — Wrap a value loaded with its relations (`Author::find(1).includes(Author::posts)`), or a model, of…
 - `fn` **only**`(self: Self, column: C) -> Self` — Keep this column (`only`)
 - `fn` **root**`(self: Self, name: &str) -> Self` — Wrap the object under a root key, `{"author": {..}}` (Rails `include_root_in_json`, whose key is…
+- `fn` **serializable_hash**`(self: &Self) -> Result<Map<String, Value>>` — The attributes, computed keys and included relations left by the options, under their names and in…
 - `fn` **to_json**`(self: &Self) -> Result<String>` — The JSON text: the columns left by the options, then the `method` values, then one key per loaded…
 
 ### `Spec<M>`
@@ -5577,6 +5818,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **include**`(self: Self, _relation: R, spec: Spec<R::Target>) -> Self` — Include a loaded relation, filtered by its own spec (`include: { rel: { only: .. } }`)
 - `fn` **method**`(self: Self, name: &str, compute: impl Trait) -> Self` — A computed key on this level (Rails `include: { rel: { methods: [:name] } }`): `compute` runs on…
 - `fn` **new**`() -> Self` — Every column, no relation
+- `fn` **no_columns**`(self: Self) -> Self` — Keep no column at all (`only: []`): the computed keys and the included relations are what is left
 - `fn` **only**`(self: Self, _column: C) -> Self` — Keep this column (`only: [..]`; call once per column)
 ## `serialized`
 
@@ -5689,7 +5931,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **EnumLabels** — The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by label…
 - `struct` **FloatAttr** — `attribute :x, :float` over a `double` column
 - `struct` **Id** — A typed primary or foreign key: `Id<User>` cannot be passed where `Id<Post>` is expected
-- `struct` **IntegerAttr** — `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..)
+- `struct` **IntegerAttr** — `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, `i32`, `i16`)
 - `trait` **IntoBind** — A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text
 - `struct` **Json** — A JSON column holding a typed document
 - `struct` **LenientJson**` { value: Option<T>, raw: String }` — A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the shape…
@@ -5716,6 +5958,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `AttributeInput`
 
+- `variant` **BigInt** — An integer past 64 bits
 - `variant` **Bool** — `true` / `false`
 - `variant` **Bytes** — Bytes
 - `variant` **Date** — A date
@@ -5724,13 +5967,16 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Int** — An integer
 - `variant` **Json** — A JSON document
 - `variant` **Nil** — `nil`
+- `variant` **Ratio** — A fraction, numerator and denominator (Ruby's `Rational`)
 - `variant` **Text** — A string
 - `variant` **Time** — A date and time
+- `fn` **is_non_numeric**`(self: &Self) -> bool` — Whether this is something other than a number that does not start like one (Rails…
 
 ### `AttributeType`
 
 - `fn` **cast**`(input: AttributeInput) -> Result<Option<Self::Value>>` — The value an assignment makes (`None` is nil); an error for what the type refuses (Rails raises…
 - `fn` **changed**`(old: &Self::Value, new: &Self::Value) -> bool` — Whether assigning `new` over `old` is a change (Rails `Type::Value#changed?(old, new, _)`, which a…
+- `fn` **changed_by**`(old: Option<&Self::Value>, new: Option<&Self::Value>, input: &AttributeInput) -> bool` — Whether an assignment changes the attribute, told by what was assigned too (Rails…
 - `fn` **deserialize**`(db: Self::Db) -> Self::Value` — The model's value for what the column holds
 - `fn` **serialize**`(value: &Self::Value) -> Self::Db` — What the column stores for the model's value
 - `fn` **try_serialize**`(value: &Self::Value) -> Result<Self::Db, String>` — `serialize` for a type whose value may not fit the column
@@ -5798,21 +6044,28 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **as_str**`(self: &Self) -> Option<&str>` — The text, when this is text
 ## `types::cast`
 
+- `struct` **BigIntegerAttr** — `attribute :x, :big_integer` over a `numeric` column: a whole number past 64 bits
+- `struct` **BinaryAttr** — `attribute :x, :binary`: bytes
 - `struct` **BooleanAttr** — `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF`…
 - `struct` **Casted** — A value together with the text it came from (Rails `<attr>_before_type_cast` and…
 - `struct` **DateAttr** — `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` /…
-- `struct` **DecimalAttr** — `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is…
+- `struct` **DecimalAttr** — `attribute :x, :decimal, precision: P, scale: S` over a decimal column: the value [`decimal_value`]…
+- `struct` **ExactDecimalAttr** — `attribute :x, :decimal` with no precision and no scale: an integer or a string is exact, a float…
 - `struct` **JsonAttr** — `attribute :x, :json` over a text column: an assigned value is the document it encodes (a string…
 - `struct` **RangeError** — A number out of range for the column's size (Rails `ActiveModel::RangeError`)
+- `struct` **TimeAttr** — `attribute :x, :time, precision: P` over a `time` column: a clock, with its offset applied
 - `fn` **boolean**`(text: &str) -> Option<bool>` — `ActiveModel::Type::Boolean#cast`: `nil` for the empty string, false for…
 - `fn` **date**`(text: &str) -> Option<NaiveDate>` — `ActiveModel::Type::Date#cast`: `nil` for the empty string, an ISO `YYYY-MM-DD`, then the free…
 - `fn` **datetime**`(text: &str) -> Option<DateTime<Utc>>` — `ActiveRecord::Type::DateTime#cast` of text, in UTC (`default_timezone :utc`): an ISO…
 - `fn` **decimal**`(text: &str) -> Option<Decimal>` — `ActiveModel::Type::Decimal#cast`: Ruby's `String#to_d` (`"12.50"` is 12.5, `"1,5"` is 1, `"abc"`…
+- `fn` **decimal_value**`(input: AttributeInput, precision: Option<u32>, scale: Option<u32>) -> Option<Decimal>` — `ActiveModel::Type::Decimal#cast` for a type with a `precision` and a `scale`, either of which may…
 - `fn` **float**`(text: &str) -> Option<f64>` — `ActiveModel::Type::Float#cast`
 - `fn` **integer**`(text: &str) -> Option<i64>` — `ActiveModel::Type::Integer#cast`: `nil` for a blank string, else `to_i`
 - `fn` **integer_for_write**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0)…
+- `fn` **integer_in_range**`(value: i128, bytes: u32) -> Result<i64, RangeError>` — `ActiveModel::Type::Integer#serialize` of a number, for a column of `bytes` bytes (4 for `integer`…
 - `fn` **integer_serialize**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment…
 - `fn` **time**`(text: &str) -> Option<NaiveTime>` — `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails
+- `fn` **time_on_day_one**`(text: &str) -> Option<NaiveDateTime>` — [`time`] as the moment Rails holds: the clock on `2000-01-01`, in UTC
 - `fn` **unsigned_integer_serialize**`(value: i128, bytes: u32) -> Result<u64, RangeError>` — `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for…
 
 ### `Casted<T>`
@@ -5823,6 +6076,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **from_database**`(raw: impl Trait, value: Option<T>) -> Self` — A value read from the database: its text, and no user
 - `fn` **from_user**`(raw: &str, cast: impl Trait) -> Self` — Text from a user (a request parameter) cast by `cast`
 - `fn` **value**`(self: &Self) -> &Option<T>` — The cast value (Rails `<attr>`)
+
+### `RangeError`
+
+- `fn` **into_error**`(self: Self) -> Error` — The `Error::ValueOutOfRange` a write reports for it
 ## `types::registry`
 
 - `struct` **Options** — How a registration is made: `adapter:` and `override:`
@@ -5931,25 +6188,31 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **Blank** — What Rails calls `blank?`
 - `trait` **ChildCheck** — Anything that checks an owner's children against the relation's rules
 - `struct` **Children** — The children of an owner, tied to the relation they belong to: `Owner::pets.holding(&pets)`
+- `trait` **Comparable** — A value `comparison` can hold against a bound of type `B`
 - `enum` **Context** — The two contexts every model has
 - `struct` **ContextName** — The name of a validation context, as it travels from an owner to its associated records
 - `enum` **DecimalInput** — What a decimal transient (`#[transient(decimal(precision = p, scale = s))]`) takes on assignment: a…
+- `trait` **EachValidator** — What `#[validate(with = v)]` takes (Rails `ActiveModel::EachValidator`): a validator for one…
 - `trait` **Holding** — `owner.holding(children)`: the relation's children, to check with `ValidationErrors::children` or…
-- `struct` **RuleInfo**` { column: &str, rule: &str }` — One declared `#[validate(..)]` rule (Rails `Model.validators`)
+- `struct` **MessageData**` { attribute: String, value: Option<Value> }` — What a `message = |record, data| ..` function is told about the failure (Rails passes `model:`…
+- `trait` **ModelValidator** — What `#[model(validate = f)]` and `#[model(validate(with = v))]` take (Rails `validates_with`): a…
+- `enum` **Number** — A number as `numericality` compares it: exact, so `0.1` is one tenth
+- `trait` **Numeric** — A value `numericality` can read as a number
+- `struct` **RuleInfo**` { column: &str, rule: &str, options: &[(&str, &str)] }` — One declared `#[validate(..)]` rule (Rails `Model.validators`)
 - `trait` **Valid** — A record or create shape that can say whether it is valid: what an association's children are
 - `trait` **ValidationContext** — A validation context (Rails `on:`): when a rule runs
+- `trait` **ValidationContexts** — One context, or a list of them (Rails `on: :publish`, `on: [:publish, :archive]`)
 - `struct` **Validator** — What a model-level validator (`#[model(validate = f)]`) sees: the record as the write leaves it…
 - `fn` **absence**`(value: Option<&T>) -> Option<ErrorKind>` — `absence`: NULL or blank
-- `fn` **acceptance**`(value: Option<&bool>) -> Option<ErrorKind>` — `acceptance` (Rails `validates_acceptance_of`): `NULL` or `true`; `false` is refused
+- `fn` **acceptance**`(value: Option<&T>) -> Option<ErrorKind>` — `acceptance` (Rails `validates_acceptance_of`): NULL, `true` or `"1"`
 - `fn` **email**`(value: Option<&str>) -> Option<ErrorKind>` — `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose labels are not…
 - `fn` **enum_label**`(label: Option<&str>) -> Result<Option<E>, ErrorKind>` — Rails' `enum :x, .., validate: true`: text naming no variant is an `inclusion` error on the column…
-- `fn` **exclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `exclusion(list)`; a NULL value passes
+- `fn` **exclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `exclusion(list)`: the value is not one of the list, or of the range
 - `fn` **format**`(value: Option<&T>, ok: _) -> Option<ErrorKind>` — `format(predicate)`: the typed predicate says whether the value is well formed
-- `fn` **inclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `inclusion(list)`; a NULL value passes
-- `fn` **length**`(value: Option<&T>, min: Option<usize>, max: Option<usize>, is: Option<usize>) -> Option<ErrorKind>` — `length(min, max, is)`; a NULL value passes (Rails `allow_nil`)
-- `fn` **numericality**`(value: Option<&T>) -> Option<ErrorKind>` — `numericality`: the column holds a number
+- `fn` **inclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `inclusion(list)`: the value is one of the list, or of the range
+- `fn` **numericality**`(value: Option<&T>) -> Option<ErrorKind>` — `numericality`: the value is a number
 - `fn` **presence**`(value: Option<&T>) -> Option<ErrorKind>` — `presence`: not NULL, not blank
-- `fn` **range**`(value: Option<&T>, min: Option<&T>, max: Option<&T>) -> Option<ErrorKind>` — `range(min, max)` on any ordered value; a NULL value passes
+- `fn` **range**`(value: Option<&T>, min: Option<&T>, max: Option<&T>) -> Option<ErrorKind>` — `range(min, max)` on any ordered value
 - `fn` **url**`(value: Option<&str>) -> Option<ErrorKind>` — `url`: an `http` or `https` URL with a host
 - `fn` **uuid**`(value: Option<&str>) -> Option<ErrorKind>` — `uuid`: the canonical 8-4-4-4-12 hexadecimal text
 
@@ -5957,6 +6220,10 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **message**`(self: Self, text: impl Trait) -> Self` — `validates_associated .., message: ".."`: the text filed under the relation
 - `fn` **on**`(self: Self, context: impl Trait) -> Self` — `validates_associated .., on: :context`: the check runs only when the owner is validated in this…
+
+### `Comparable`
+
+- `fn` **compare**`(self: &Self, bound: &B) -> Option<Ordering>` — The order of the two, or `None` when they have none
 
 ### `Context`
 
@@ -5970,9 +6237,33 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Number** — A `BigDecimal` or an integer
 - `variant` **Text** — A `String`: blank is nil, otherwise Ruby's `String#to_d` prefix parse
 
+### `EachValidator`
+
+- `fn` **validate_each**`(self: &Self, record: &Validator<M>, attribute: &str, value: Option<&T>)` — Check one attribute of the record
+
 ### `Holding`
 
 - `fn` **holding**`(self: Self, items: &[T]) -> Children<Self, T>` — The children this owner holds through the relation
+
+### `ModelValidator`
+
+- `fn` **validate**`(self: &Self, validator: &Validator<M>)` — Check the record, filing what is wrong with [`Validator::error`] and its siblings
+
+### `Number`
+
+- `variant` **Decimal** — A number with a fraction, or a whole one of a decimal type
+- `variant` **Float** — A number `Decimal` cannot hold: an infinity, or a very large or very small float
+- `variant` **Integer** — A whole number
+
+### `Numeric`
+
+- `fn` **is_integer**`(self: &Self) -> bool` — Whether it is written as an integer, for `only_integer`
+- `fn` **number**`(self: &Self) -> Option<Number>` — The number, or `None` when the value is not one (`not_a_number`)
+- `fn` **text**`(self: &Self) -> Option<&str>` — The text of a value that holds text, whatever it says; `only_numeric` refuses it
+
+### `RuleInfo`
+
+- `fn` **option**`(self: &Self, name: &str) -> Option<&str>` — One option as written (Rails `validator.options[:minimum]`): `Some("10")`, `"true"` for an option…
 
 ### `Valid`
 
@@ -5984,16 +6275,28 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **context_name**`(self: Self) -> ContextName` — The context's name (`create`, `update`, or the name a rule gave with `on = name`): what travels…
 - `fn` **mask**`(self: Self) -> u64` — The context as a bit of a set
 
+### `ValidationContexts`
+
+- `fn` **masks**`(self: &Self) -> u64` — The contexts as a set of bits
+
 ### `Validator<M>`
 
+- `fn` **absence**`(self: &Self, column: C)` — Rails' `validates_absence_of :column` on the record
+- `fn` **add**`(self: &Self, attribute: &str, kind: ErrorKind)` — `errors.add(attribute, :kind)` for an attribute given by name, as an [`EachValidator`] gets it
+- `fn` **add_message**`(self: &Self, attribute: &str, message: impl Trait)` — `errors.add(attribute, "message")` for an attribute given by name
+- `fn` **add_with**`(self: &Self, attribute: &str, kind: ErrorKind, message: impl Trait)` — `errors.add(attribute, :kind, message: "message")` for an attribute given by name (`"base"` for the…
 - `fn` **base**`(self: &Self, message: impl Trait)` — `errors.add(:base, "message")`: not about one column
 - `fn` **changed**`(self: &Self, column: C) -> bool` — Whether this write sets the column (Rails `attribute_changed?` for a create or a changeset)
 - `fn` **error**`(self: &Self, column: C, message: impl Trait)` — `errors.add(:column, "message")`
 - `fn` **error_kind**`(self: &Self, column: C, kind: ErrorKind)` — `errors.add(:column, :kind)` with the kind's default message (`ErrorKind::Taken`, ..)
 - `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column after this write: the value the write sets, else the stored one
+- `fn` **length**`(self: &Self, column: C, range: impl Trait)` — Rails' `validates_length_of :column, in: range` on the record…
 - `fn` **new_record**`(self: &Self) -> bool` — Whether the record is being created
 - `fn` **persisted**`(self: &Self) -> bool` — Whether the record has a row (Rails `persisted?`): an update, not a create
+- `fn` **presence**`(self: &Self, column: C)` — Rails' `validates_presence_of :column` on the record: `blank` when the column is NULL or blank
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
+- `fn` **validates_each**`(self: &Self, column: C, validator: &impl Trait)` — Run a validator of one attribute on a column (Rails' `validates_each`), as `#[validate(with = v)]`…
+- `fn` **validates_with**`(self: &Self, validator: &impl Trait)` — Run a shared validator from within another one (Rails' `validates_with` in a `validate` method)
 ## `write`
 
 - `struct` **BelongsToOf** — What `record.assoc(Rel)` answers for a `belongs_to`
@@ -6042,6 +6345,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Insert the row and return it as stored
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a record from `new`)…
 - `fn` **read**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row reads for the column, as Rails reads an attribute of a record from `new`…
+- `fn` **to_key**`(self: &Self) -> Option<Vec<Bind>>` — Rails `to_key` of a record from `new`: `None` until a key column is set; a part of a composite key…
 - `fn` **to_param**`(self: &Self) -> Option<String>` — Rails `to_param` of a record from `new`: `None` until every key column is set
 - `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a new record)…
 
@@ -6078,6 +6382,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **clear_changes**`(self: Self) -> Self`
 - **composed**`(self: &Self) -> Option<V>`
 - **has_changes_to_save**`(self: &Self) -> bool`
+- **hash_passwords**`(self: Self) -> impl Trait`
 - **morph_changed**`(self: &Self, field: P) -> bool`
 - **rekey**`(self: Self, key: impl Trait) -> Self`
 - **restore**`(self: Self, column: C) -> Self`
@@ -6302,7 +6607,8 @@ Inherent methods and trait methods are listed under their type; trait
 - **after_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **after_update_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **after_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
-- **after_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
+- **after_validation_except_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
+- **after_validation_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
 - **around_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_create_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
@@ -6322,7 +6628,8 @@ Inherent methods and trait methods are listed under their type; trait
 - **before_save_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **before_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **before_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
-- **before_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
+- **before_validation_except_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
+- **before_validation_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
 - **commit_in_definition_order**`(self: &mut Self) -> &mut Self`
 - **commit_in_reverse_order**`(self: &mut Self) -> &mut Self`
 - **dependents**`(self: &mut Self) -> &mut Self`
@@ -6336,7 +6643,8 @@ Inherent methods and trait methods are listed under their type; trait
 - **try_after_rollback**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **try_before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **validate**`(self: &mut Self, callback: impl Trait) -> &mut Self`
-- **validate_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
+- **validate_except_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
+- **validate_on**`(self: &mut Self, contexts: impl Trait, callback: impl Trait) -> &mut Self`
 
 ### `Pending<M>`
 
@@ -6409,8 +6717,9 @@ Inherent methods and trait methods are listed under their type; trait
 ## `write::tracked`
 
 - `type` **AttributeHandler** — What an attribute method answers: the attribute's name and the call's arguments
+- `struct` **AttributeMethodMatch**` { attr_name: &str, proxy_target: String }` — An attribute method name taken apart (Rails `AttributeMethodPattern::AttributeMethod`)
 - `struct` **AttributeMethods** — Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`…
-- `struct` **Tracked** — A record and the values it had when it was wrapped
+- `struct` **Tracked** — A record and the values it had when it was wrapped (Rails `ActiveModel::Dirty`)
 - `fn` **attribute_names**`() -> Vec<&str>` — Rails `attribute_names` of a record, by name
 - `fn` **read_attribute**`(record: &M, name: &str) -> Option<Bind>` — Rails `read_attribute(name)`: the value of the attribute (or alias) called `name`; `None` for a…
 
@@ -6418,21 +6727,40 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **affix**`(self: Self, prefix: &str, suffix: &str, handler: AttributeHandler) -> Self` — `attribute_method_affix prefix:, suffix:`
 - `fn` **call**`(self: &Self, record: &M, name: &str, args: &[Value]) -> Result<Value>` — Rails `public_send(name, *args)`: the declared affix's handler, or the attribute read
+- `fn` **match_name**`(self: &Self, name: &str) -> Option<AttributeMethodMatch>` — The attribute and the declared affix `name` is made of (what Rails hands to `attribute_missing`)…
 - `fn` **new**`() -> Self` — No declared affixes
+- `fn` **patterns**`(self: &Self) -> Vec<(&str, &str)>` — Rails `attribute_method_patterns`: the declared `(prefix, suffix)` pairs
 - `fn` **prefix**`(self: Self, prefix: &str, handler: AttributeHandler) -> Self` — `attribute_method_prefix prefix`
 - `fn` **responds_to**`(self: &Self, name: &str) -> bool` — Rails `respond_to?(name)` for the attribute methods
 - `fn` **suffix**`(self: Self, suffix: &str, handler: AttributeHandler) -> Self` — `attribute_method_suffix suffix`
 
 ### `Tracked<M>`
 
-- `fn` **attribute_changed**`(self: &Self, _column: C) -> bool` — Rails `title_changed?` for the column `C`
-- `fn` **attribute_was**`(self: &Self, name: &str) -> Option<Bind>` — Rails `attribute_was("name")`: the original value
-- `fn` **changed**`(self: &Self) -> bool` — Rails `changed?`
-- `fn` **changes**`(self: &Self) -> Vec<(&str, Bind, Bind)>` — Rails `changes`: `(name, was, now)` of every changed attribute
-- `fn` **into_record**`(self: Self) -> M` — The record, dropping the snapshot
-- `fn` **new**`(record: M) -> Self` — Wrap `record`: its present values are the original ones
-- `fn` **normalize_changed_in_place**`(self: &mut Self)` — Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed…
-- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes…
+
+#### `impl where M: Model + Clone`
+
+- **attribute_change**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_changed**`(self: &Self, _column: C) -> bool`
+- **attribute_previous_change**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_previously_changed**`(self: &Self, _column: C) -> bool`
+- **attribute_was**`(self: &Self, name: &str) -> Option<Bind>`
+- **changed**`(self: &Self) -> bool`
+- **changed_attributes**`(self: &Self) -> Vec<(&str, Bind)>`
+- **changed_names**`(self: &Self) -> Vec<&str>`
+- **changes**`(self: &Self) -> Vec<(&str, Bind, Bind)>`
+- **changes_applied**`(self: &mut Self)`
+- **clear_changes**`(self: &mut Self)`
+- **into_record**`(self: Self) -> M`
+- **new**`(record: M) -> Self`
+- **normalize_attribute**`(self: &mut Self, _column: C)`
+- **normalize_changed_in_place**`(self: &mut Self)`
+- **original**`(self: &Self) -> &M`
+- **previous_changes**`(self: &Self) -> &[(&str, Bind, Bind)]`
+- **restore**`(self: &mut Self, _column: C)`
+- **restore_all**`(self: &mut Self)`
+- **set**`(self: &mut Self, key: K, value: V)`
+- **validate**`(self: &mut Self) -> Result<(), ValidationErrors>`
+- **will_change**`(self: &mut Self, _column: C)`
 ## `zone`
 
 - `struct` **TimeWithZone** — `ActiveSupport::TimeWithZone`: an instant shown in a zone
