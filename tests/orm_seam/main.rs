@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod convert_sqlite_values;
+mod cut_short;
 mod loco_1;
 mod own_database;
 mod schema_dump;
@@ -215,12 +216,14 @@ impl Hooks for SeamApp {
             notes.get("/{id}/model", show_model);
             notes.get("/page/{page}", page);
         });
+        routes.post("/stuck/{slug}", cut_short::stuck);
         routes.get("/me/jwt", me_jwt);
         routes.get("/me/key", me_key);
     }
 
     fn tasks(tasks: &mut Tasks) {
         tasks.register(MakeNote);
+        tasks.register(cut_short::LeaveOpen);
     }
 
     fn jobs(jobs: &mut loco_rs::jobs::Jobs) {

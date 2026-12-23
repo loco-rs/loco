@@ -2107,9 +2107,14 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
 - `after_rollback` runs for every queued write when the write was undone: the
   transaction rolled back or failed to commit (callbacks run after the ROLLBACK, in
   write order), or a savepoint around the write rolled back (they run when the
-  savepoint rolls back and the queued `after_commit` of those writes is dropped). It is
-  not run for a guard dropped without `commit`/`rollback`, whose rollback the driver
-  sends on its own.
+  savepoint rolls back and the queued `after_commit` of those writes is dropped). It also
+  runs when the block is left by a panic or a dropped future, and for a guard dropped
+  without `commit`/`rollback`: the rollback and the callbacks then run in the background.
+- Once `COMMIT` has been sent, the outcome and the callbacks are carried through even if
+  the caller's future is dropped, for a single write on the pool too. A connection lost
+  during `COMMIT` leaves the outcome unknown: neither callback runs (Rails).
+- What a callback fails with when no caller is left goes to `Db::on_callback_error`;
+  `Db::finish_callbacks` and `Db::close` wait for callbacks in progress.
 - `insert_only` on a hooked model reads the row back (hooks see the stored row).
 - Bulk operations (`insert_many`, `upsert*`, `update_all`, `delete_all`,
   `insert_select`) and `touch` run no hooks.

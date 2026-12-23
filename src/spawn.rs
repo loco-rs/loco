@@ -57,6 +57,52 @@ where
     })
 }
 
+/// Puts a future back in the context [`context`] was called in.
+#[cfg(loco_db)]
+type Carrier = Box<dyn FnOnce(Work) -> Work + Send>;
+#[cfg(loco_db)]
+type Work = std::pin::Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// The clock, attachments, route table, app and request of the code running now, for the
+/// callbacks of a transaction whose code is being dropped
+/// ([`Db::on_callback_error`](loco_orm::Db::on_callback_error)). The ORM carries its own scope.
+#[cfg(loco_db)]
+pub fn context() -> Carrier {
+    use crate::{controller::scope, instrumentation};
+
+    let clock = crate::clock::current();
+    let attachments = crate::attachments::scoped();
+    let routes = scope::routes();
+    let app = scope::context();
+    let errors = scope::errors();
+    let request = instrumentation::current();
+    let tag = instrumentation::sql::current_tag();
+    Box::new(move |mut work| {
+        if let Some(tag) = tag {
+            work = Box::pin(instrumentation::sql::tagged(tag, work));
+        }
+        if let Some(request) = request {
+            work = Box::pin(request.scope(work));
+        }
+        if let Some(errors) = errors {
+            work = Box::pin(scope::with_errors(errors, work));
+        }
+        if let Some(app) = app {
+            work = Box::pin(scope::with_context(app, work));
+        }
+        if let Some(routes) = routes {
+            work = Box::pin(scope::with_routes(routes, work));
+        }
+        if let Some(service) = attachments {
+            work = Box::pin(service.scope(work));
+        }
+        if let Some(clock) = clock {
+            work = Box::pin(async move { clock.scope(work).await });
+        }
+        work
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::{TimeZone, Utc};

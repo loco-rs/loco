@@ -1018,9 +1018,9 @@ the error comes back from the call unchanged, no statement is sent, and
 same transaction after the statement, and an error from it fails the call, so the
 enclosing block rolls back. `after_commit` runs once the outermost transaction has
 committed, in the order the writes were made; `after_rollback` runs when the write was
-undone, whether the transaction rolled back, failed to commit, or a savepoint around
-the write rolled back (a savepoint that rolls back drops the `after_commit` of the
-writes inside it). Bulk operations (`insert_all`, `update_all`, `delete_all`,
+undone, whether the transaction rolled back (§10 lists the ways), failed to commit, or a
+savepoint around the write rolled back (a savepoint that rolls back drops the
+`after_commit` of the writes inside it). Bulk operations (`insert_all`, `update_all`, `delete_all`,
 `upsert_all`) and `touch` run no hooks.
 
 ## 8. Migrations
@@ -1129,6 +1129,26 @@ let order: Order = db.transaction(async |tx| {
 Every operation takes the executor as its last argument: the pool (`db`), a
 transaction (`tx`), a savepoint, or a replica. `Ok` commits; `Err`, a panic, or a
 cancelled request rolls back.
+
+The `after_rollback` callbacks run in all of these cases, as they do in Rails when an
+exception or a killed thread leaves the block: after an `Err`, a panic, a client that
+disconnects, a timeout, and a `begin()` guard dropped without `commit` or `rollback`.
+When the caller is gone there is nobody to wait for, so the `ROLLBACK` and the callbacks
+run in the background, on the same connection, which then goes back to the pool.
+
+Once `COMMIT` has been sent, a caller that goes away no longer changes anything: the
+answer of the database is read and `after_commit` or `after_rollback` runs to its end.
+This also holds for a single `create`, `update` or `delete` on the pool. Before `COMMIT`
+is sent, the transaction rolls back.
+
+If the connection is lost while `COMMIT` is being answered, nobody knows whether the
+transaction was applied. As in Rails, neither `after_commit` nor `after_rollback` runs;
+the call returns `Error::ConnectionLost` and `error.outcome_unknown()` is true.
+
+An error or a panic of a callback that runs in the background has no caller to return to.
+`db.on_callback_error(|error| ..)` receives it; a Loco app sends it to `ctx.errors`.
+`db.finish_callbacks().await` waits for the callbacks in progress; `db.close()`, the
+shutdown of a Loco app and the end of a task do so too.
 
 Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
 transaction: the same verb at every depth, and it never takes a second connection.
@@ -1905,7 +1925,9 @@ is one statement and runs none ([associations, section 8.2](associations.md#82-c
 
 ### 19.6 Transaction callbacks
 
-- `after_commit` and `after_rollback` run once the outermost transaction has ended;
+- `after_commit` runs once the outermost transaction has committed. `after_rollback` runs
+  as soon as the write is undone: when the savepoint around it rolls back, or else when the
+  transaction does;
   `after_commit_on(&[Op::Create], ..)`, `after_commit_on(&[Op::Update], ..)` and
   `after_commit_on(&[Op::Delete], ..)` are Rails' `after_create_commit`,
   `after_update_commit` and `after_destroy_commit`, and `after_commit_on(&[Op::Create, Op::Update], ..)`

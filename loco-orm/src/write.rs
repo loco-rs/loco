@@ -421,19 +421,35 @@ where
     E: Executor + Suits<M::Write>,
 {
     match pool_of::<M, E>(db)? {
-        // Nothing after the statement can fail it or wait for a commit: one statement, no
-        // transaction.
-        Some(pool) if probe::bare::<M, E>(db, Op::Create).is_some() => {
-            insert_in::<M, _>(given, pool).await
-        }
         Some(pool) => {
+            // Nothing after the statement can fail it or wait for a commit: one statement, no
+            // transaction.
+            if let Some(bare) = probe::bare::<M, E>(db, Op::Create) {
+                return if bare.carried {
+                    insert_carried(given, bare.pool).await
+                } else {
+                    insert_in::<M, _>(given, bare.pool).await
+                };
+            }
             let mut body = (Some(given), None::<M>);
             in_transaction(pool, &mut body).await?;
             probe::probed::<M>(Op::Create);
             committed(body.1)
         }
-        None => insert_in::<M, E>(given, db).await,
+        None => match probe::listened::<M, E>(db) {
+            Some(pool) => insert_carried(given, pool).await,
+            None => insert_in::<M, E>(given, db).await,
+        },
     }
+}
+
+/// [`insert_in`] on a pool, for a row something waits to see committed.
+async fn insert_carried<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    pool: &crate::exec::Db,
+) -> Result<M> {
+    let db = pool.clone();
+    crate::exec::carry::write(pool, async move { insert_in::<M, _>(given, &db).await }).await
 }
 
 /// The future of a [`TxBody`] and of [`in_transaction`].
@@ -3270,11 +3286,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         E: Executor + Suits<M::Write>,
     {
         Ok(match pool_of::<M, E>(db)? {
-            // Nothing after the statement can fail it or wait for a commit.
-            Some(pool) if probe::bare::<M, E>(db, Op::Update).is_some() => {
-                Box::pin(self.update_in(pool, track)).await?
-            }
             Some(pool) => {
+                // Nothing after the statement can fail it or wait for a commit.
+                if let Some(bare) = probe::bare::<M, E>(db, Op::Update) {
+                    return if bare.carried {
+                        self.update_carried(bare.pool, track).await
+                    } else {
+                        Box::pin(self.update_in(bare.pool, track)).await
+                    };
+                }
                 let mut body: UpdateTx<M> = (Some(self), track, None);
                 in_transaction(pool, &mut body).await?;
                 probe::probed::<M>(Op::Update);
@@ -3300,8 +3320,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 })
                 .await?
             }
-            None => self.update_in(db, track).await?,
+            None => match probe::listened::<M, E>(db) {
+                Some(pool) => self.update_carried(pool, track).await?,
+                None => self.update_in(db, track).await?,
+            },
         })
+    }
+
+    /// [`update_in`](Self::update_in) on a pool, for a row something waits to see committed.
+    async fn update_carried(
+        self,
+        pool: &crate::exec::Db,
+        track: bool,
+    ) -> Result<(M, Vec<AttributeChange<M>>)> {
+        let db = pool.clone();
+        crate::exec::carry::write(pool, async move { self.update_in(&db, track).await }).await
     }
 
     /// Write from inside a callback hook (`Callbacks::after_write`): the hook's executor is the
@@ -4365,7 +4398,15 @@ async fn delete_erased<M: Keyed>(
             }
             None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
         },
-        None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
+        None => match probe::listened::<M, Erased<'_>>(db) {
+            Some(pool) => {
+                let (record, db) = (record.clone(), pool.clone());
+                let delete =
+                    async move { delete_in::<M>(&record, &Erased::new(&db), force, assoc).await };
+                crate::exec::carry::write(pool, delete).await
+            }
+            None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
+        },
     }
 }
 

@@ -193,6 +193,7 @@ impl Db {
             scoped: None,
             inner: Arc::new(DbInner {
                 tx_faults: TxFaults::default(),
+                carrying: super::carry::Carrying::default(),
                 pool,
                 replica: None,
                 async_destroyer: from.async_destroyer.clone(),

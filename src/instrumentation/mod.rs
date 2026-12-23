@@ -83,6 +83,24 @@ tokio::task_local! {
     static CURRENT: Arc<State>;
 }
 
+/// The request being served, for work that outlives it.
+#[cfg(loco_db)]
+pub struct Serving(Arc<State>);
+
+/// The request being served; `None` outside one.
+#[cfg(loco_db)]
+pub fn current() -> Option<Serving> {
+    CURRENT.try_with(|state| Serving(state.clone())).ok()
+}
+
+#[cfg(loco_db)]
+impl Serving {
+    /// Runs `future` as part of this request.
+    pub async fn scope<F: std::future::Future>(self, future: F) -> F::Output {
+        CURRENT.scope(self.0, future).await
+    }
+}
+
 /// Run `f` on the current request's record, if this is a request that is being
 /// recorded.
 fn collecting<R>(f: impl FnOnce(&mut RequestRecord) -> R) -> Option<R> {

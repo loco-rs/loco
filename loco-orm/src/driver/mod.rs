@@ -488,6 +488,7 @@ async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
     };
     if out.is_ok() {
         opts.lost.store(false, Ordering::Release);
+        crate::exec::carry::reached();
     }
     out
 }
@@ -1082,6 +1083,18 @@ impl Tx {
             Self::Sqlite(tx) => tx.throw_away(),
             #[cfg(feature = "postgres")]
             Self::Postgres(Some(tx), _) => tx.throw_away(),
+            _ => {}
+        }
+    }
+
+    /// Roll back a transaction whose caller is gone, on its connection as it was left. Nothing to
+    /// answer: a connection that cannot roll back is closed, which does.
+    pub(crate) async fn abandon(self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(tx) => tx.abandon().await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(Some(tx), _) => tx.abandon().await,
             _ => {}
         }
     }
@@ -1754,7 +1767,9 @@ pub fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
 
 #[cfg(feature = "sqlite")]
 async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
-    pool.checkout().await
+    let lease = pool.checkout().await?;
+    crate::exec::carry::reached();
+    Ok(lease)
 }
 
 #[cfg(test)]

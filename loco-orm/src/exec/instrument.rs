@@ -24,6 +24,8 @@ type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
 type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
 type StrictHook = Arc<dyn Fn(&StrictLoadingEvent<'_>) + Send + Sync>;
+type CallbackErrorHook = Arc<dyn Fn(&crate::error::Error) + Send + Sync>;
+type CarrierHook = Arc<dyn Fn() -> super::carry::Carrier + Send + Sync>;
 
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
@@ -220,6 +222,10 @@ pub struct Hooks {
     /// runs and is reported to `strict_list` instead of failing.
     strict_log: std::sync::atomic::AtomicBool,
     strict_list: RwLock<Vec<StrictHook>>,
+    /// Who hears the errors of transaction callbacks no caller gets.
+    callback_errors: RwLock<Vec<CallbackErrorHook>>,
+    /// Takes the framework's task-locals along to callbacks that run on a task of their own.
+    carrier: RwLock<Option<CarrierHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
     /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
     error_on_ignored_order: std::sync::atomic::AtomicBool,
@@ -794,6 +800,41 @@ impl Hooks {
 
     pub fn strict_log(&self) -> bool {
         self.strict_log.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn add_callback_error(&self, hook: CallbackErrorHook) {
+        match self.callback_errors.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    /// Report the error of a transaction callback; `false` when nobody listens.
+    pub fn callback_failed(&self, error: &crate::error::Error) -> bool {
+        let list = match self.callback_errors.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        for hook in &list {
+            hook(error);
+        }
+        !list.is_empty()
+    }
+
+    pub fn set_carrier(&self, hook: CarrierHook) {
+        match self.carrier.write() {
+            Ok(mut slot) => *slot = Some(hook),
+            Err(poisoned) => *poisoned.into_inner() = Some(hook),
+        }
+    }
+
+    /// The framework's context here, to run a callback in.
+    pub fn carrier(&self) -> Option<super::carry::Carrier> {
+        let hook = match self.carrier.read() {
+            Ok(slot) => slot.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        hook.map(|capture| capture())
     }
 
     pub fn add_strict(&self, hook: StrictHook) {

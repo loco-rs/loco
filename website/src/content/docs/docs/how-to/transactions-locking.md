@@ -34,6 +34,8 @@ async fn publish_with_first_comment(user_id: Id<User>) -> Result<Post> {
 
 If the comment fails a validation, the `?` returns early and the post is rolled back with it — nothing is stored.
 
+`after_rollback` callbacks run in every one of these cases, also when the client disconnected or the timeout middleware cut the request off. Once the `COMMIT` has been sent, a client that disconnects no longer matters: the `after_commit` callbacks run to their end. A callback that fails when the request is already gone is reported to `ctx.errors`, and a server that shuts down waits for callbacks in progress. If the connection to the database is lost while it answers the `COMMIT`, nobody knows whether the transaction was applied, and neither callback runs, as in Rails.
+
 <div class="infobox">
 The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding or <code>Ok::&lt;_, orm::Error&gt;(..)</code>. <code>transaction_with</code> (section 3) needs <code>orm::Result</code> because the error must also be able to report a database failure; a handler converts it back with <code>?</code>.
 </div>
@@ -158,6 +160,28 @@ async fn touch_up(db: &Db, id: Id<Post>) -> orm::Result<()> {
     .await
 }
 ```
+
+Two transactions that lock the same rows in opposite order deadlock on PostgreSQL, and it aborts one of them. Ask for a retry with `TxOptions::retry`; the block may then run more than once, so keep side effects outside it:
+
+```rust
+use std::time::Duration;
+use loco_rs::orm::{Retry, TxOptions};
+
+async fn swap_titles(db: &Db, a: Id<Post>, b: Id<Post>) -> orm::Result<()> {
+    let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
+    db.transaction_with(TxOptions::new().retry(retry), async |_tx| {
+        let first = Post::filter(Post::id.eq(a)).lock().one().await?;
+        let second = Post::filter(Post::id.eq(b)).lock().one().await?;
+        let title = first.title.clone();
+        first.change().set(Post::title, second.title.clone()).update().await?;
+        second.change().set(Post::title, title).update().await?;
+        Ok(())
+    })
+    .await
+}
+```
+
+Nothing is retried unless you ask. A deadlock (`orm::Error::Deadlock`) or serialization failure (`orm::Error::SerializationFailure`) that reaches a handler's `?` answers **500 Internal Server Error**, as an unrescued `ActiveRecord::Deadlocked` does in Rails.
 
 ## 4. Detect concurrent edits (optimistic)
 

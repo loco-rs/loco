@@ -144,7 +144,22 @@ pub async fn start<H: Hooks>(
         }
         _ => {}
     }
+    // The transactions of requests and jobs that were cut short.
+    #[cfg(loco_db)]
+    select! {
+        biased;
+        () = finish_database_work(&app_context) => {}
+        () = shutdown_signal() => {}
+    }
     Ok(())
+}
+
+/// Before the process exits: waits for the commit and rollback callbacks whose
+/// caller is gone, then for the attachment deletes a commit queued.
+#[cfg(loco_db)]
+async fn finish_database_work(app_context: &AppContext) {
+    app_context.db.finish_callbacks().await;
+    crate::attachments::finish_deletes().await;
 }
 
 /// Waits for `shutdown` to resolve, then runs [`Hooks::on_shutdown`].
@@ -214,9 +229,8 @@ pub async fn run_task<H: Hooks>(
         let ran = app_context
             .db_scope(|| tasks.run(app_context, task, vars))
             .await;
-        // The process exits next: let queued attachment deletes finish.
         #[cfg(loco_db)]
-        crate::attachments::finish_deletes().await;
+        finish_database_work(app_context).await;
         ran?;
     } else {
         let list = tasks.list();
@@ -457,7 +471,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                     set_up_queue(app_context).await?;
                 }
                 H::seed(app_context, &from).await?;
-                crate::attachments::finish_deletes().await;
+                finish_database_work(app_context).await;
             }
         }
         RunDbCommand::Schema => {
@@ -611,6 +625,16 @@ pub(crate) async fn create_context_on<H: Hooks>(
     let errors = crate::error_reporter::ErrorReporter::new(config.errors.sinks.clone());
     #[cfg(loco_db)]
     crate::instrumentation::sql::install(&db, &config, environment);
+    // A transaction whose request is gone still ends, and its callbacks run in
+    // that request's context; what they fail with has no caller to go to.
+    #[cfg(loco_db)]
+    {
+        db.__carry_context(crate::spawn::context);
+        let errors = errors.clone();
+        db.on_callback_error(move |err| {
+            errors.report(err, crate::context!(source = "transaction callback"));
+        });
+    }
     // Every process has the route table, not just the server: a task, a seed,
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.

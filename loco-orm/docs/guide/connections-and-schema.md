@@ -1009,7 +1009,13 @@ db.transaction_with(TxOptions::new().retry(retry), async |tx| {
 Rails writes `rescue ActiveRecord::Deadlocked; retry`. Two transfers that touch the same two rows in opposite order
 deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::Deadlock` (`is_retryable()`), and
 `TxOptions::retry` runs the whole closure again in a new transaction, so both transfers commit and the totals are
-unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
+unchanged. The closure may run more than once; keep side effects outside it.
+
+Nothing is retried unless you ask. Without `retry`, or when the last attempt fails too, the block returns
+`Error::Deadlock` or `Error::SerializationFailure`, and a Loco handler that passes it on with `?` answers
+HTTP 500, as Rails does for an unrescued `ActiveRecord::Deadlocked` or `ActiveRecord::SerializationFailure`.
+
+SQLite takes one database-wide write
 lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
 Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 

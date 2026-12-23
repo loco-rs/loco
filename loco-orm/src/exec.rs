@@ -19,6 +19,7 @@ use crate::types::{truncate_micros, Timestamp};
 
 mod async_destroy;
 mod cache;
+pub(crate) mod carry;
 mod erased;
 mod explain;
 mod guard;
@@ -1196,6 +1197,9 @@ impl Deferred {
     /// runs a row's commit callbacks once.
     fn dedupe(queue: Vec<Self>) -> Vec<Self> {
         use crate::error::Op;
+        if queue.len() < 2 {
+            return queue;
+        }
         let mut out: Vec<Self> = Vec::with_capacity(queue.len());
         for mut d in queue {
             let Some(id) = d.identity.clone() else {
@@ -1406,6 +1410,8 @@ impl TxFaults {
 struct DbInner {
     /// One-shot failures armed by `Db::fail_next_tx` (Rails stubs `begin_db_transaction` and friends).
     tx_faults: TxFaults,
+    /// The transactions that end on a task of their own, their caller gone.
+    carrying: carry::Carrying,
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
@@ -2379,6 +2385,7 @@ impl Db {
             pin: None,
             inner: Arc::new(DbInner {
                 tx_faults: TxFaults::default(),
+                carrying: carry::Carrying::default(),
                 pool,
                 replica,
                 async_destroyer: options.async_destroyer,
@@ -3069,7 +3076,7 @@ impl Db {
                 return tx.finish().await;
             }
             let expired = clear_expired && tx.core.cache_expired.load(Ordering::Relaxed);
-            tx.rollback().await.ok();
+            tx.rollback_quietly().await;
             if expired {
                 self.clear_statement_cache().await;
             }
@@ -3395,8 +3402,10 @@ impl Db {
             .await
     }
 
-    /// Close the pool.
+    /// Close the pool, once the transactions whose caller went away have ended and their callbacks
+    /// have run ([`Db::finish_callbacks`]).
     pub async fn close(&self) {
+        self.finish_callbacks().await;
         self.inner.pool.close().await;
         if let Some(replica) = &self.inner.replica {
             replica.close().await;
@@ -4409,7 +4418,7 @@ async fn send_later(
 /// went out). Armed faults stand in for a `COMMIT` or `ROLLBACK` that raises.
 async fn end_commit(
     mut tx: driver::Tx,
-    open: TxOpen,
+    open: &TxOpen,
     pool: &Db,
     sent: Result<()>,
     begun: bool,
@@ -4463,7 +4472,7 @@ async fn end_commit(
 async fn after_commit_callbacks(
     deferred: Vec<Deferred>,
     pool: &Db,
-    callback_error: StdMutex<Option<Error>>,
+    left: Option<Error>,
 ) -> Result<()> {
     for mut d in deferred {
         let after = d.take_after_in();
@@ -4472,15 +4481,14 @@ async fn after_commit_callbacks(
             (Ok(()), Some((op, f))) => f(op, pool).await,
             (done, _) => done,
         };
-        done?;
+        if let Err(e) = done {
+            if let Some(left) = left {
+                pool.callback_failed(&left);
+            }
+            return Err(e);
+        }
     }
-    match callback_error
-        .into_inner()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-    {
-        Some(e) => Err(e),
-        None => Ok(()),
-    }
+    left.map_or(Ok(()), Err)
 }
 
 /// A statement on a held connection that has not finished: dropped before it does (a cancelled
@@ -4728,7 +4736,7 @@ impl TxOpen {
     }
 
     /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
-    async fn close(self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
+    async fn close(&self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
         self.open.store(false, Ordering::Relaxed);
         let traced = self.hooks.start_control(sql, self.dialect);
         instrument::finished(traced, run.await)
@@ -4742,6 +4750,29 @@ impl Drop for TxOpen {
         {
             let _ = p.finished(&Ok(()));
         }
+    }
+}
+
+impl Drop for TxCore {
+    /// A transaction dropped open (a panic, a cancelled future, a guard nobody ended) rolls back, and
+    /// what was queued for a rollback runs after the `ROLLBACK`, as Rails does when an exception or a
+    /// killed thread unwinds the block.
+    fn drop(&mut self) {
+        let open = self
+            .state
+            .compare_exchange(0, 2, Ordering::Relaxed, Ordering::Relaxed);
+        if open.is_err() {
+            return;
+        }
+        // A test harness's transaction is not one the app opened. With nothing queued the driver
+        // rolls back when `tx` drops.
+        if *self.fixture.get_mut()
+            || (lock(&self.deferred).is_empty() && lock(&self.callback_error).is_none())
+        {
+            return;
+        }
+        let tx = std::mem::replace(self.tx.get_mut(), driver::Tx::Gone);
+        carry::abandoned(tx, self.undone());
     }
 }
 
@@ -4831,6 +4862,111 @@ impl TxCore {
             .hooks
             .tag(&mut statement, self.open.context.as_deref());
         statement
+    }
+
+    /// The `COMMIT` (or the `ROLLBACK`, when what came before it failed) and the callbacks after it.
+    async fn end_committing(self: Arc<Self>, sent: Result<()>, begun: bool) -> Result<()> {
+        let tx = std::mem::replace(&mut *self.tx.lock().await, driver::Tx::Gone);
+        // Out of `core` before the `COMMIT` goes: its drop would run the rollback callbacks of a
+        // transaction that may have committed.
+        let mut deferred = if sent.is_ok() {
+            std::mem::take(&mut *lock(&self.deferred))
+        } else {
+            Vec::new()
+        };
+        let outcome = end_commit(tx, &self.open, &self.pool, sent, begun).await;
+        self.state
+            .store(if outcome.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
+        self.events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Commit
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
+        let left = lock(&self.callback_error).take();
+        deferred.append(&mut lock(&self.deferred));
+        match outcome {
+            Ok(()) => after_commit_callbacks(Deferred::dedupe(deferred), &self.pool, left).await,
+            // Nobody knows whether it committed: neither kind of callback would be right (Rails
+            // `commit_transaction`: `rescue ConnectionFailed` invalidates the transaction and runs none).
+            Err(error) if error.outcome_unknown() => {
+                if let Some(left) = left {
+                    self.pool.callback_failed(&left);
+                }
+                Err(error)
+            }
+            Err(error) => {
+                if let Err(e) = carry::Undone::new(deferred, left, self.pool.clone()).run() {
+                    self.pool.callback_failed(&e);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// The `ROLLBACK` and the callbacks after it. `quiet`: nobody reads the result, report a
+    /// callback's error.
+    async fn end_rolling_back(self: Arc<Self>, quiet: bool) -> Result<()> {
+        let mut tx = std::mem::replace(&mut *self.tx.lock().await, driver::Tx::Gone);
+        self.state.store(2, Ordering::Relaxed);
+        let undone = self.undone();
+        if !tx.is_pending() {
+            for sql in &self.plan.teardown {
+                tx.execute(plain(sql.clone())).await.ok();
+            }
+        }
+        let faults = &self.pool.inner.tx_faults;
+        let outcome = if tx.is_pending() {
+            tx.rollback().await
+        } else {
+            let text = self.open.control_text("ROLLBACK");
+            if let Some(message) = faults.take(TxStep::Rollback) {
+                faults.fire(TxStep::Rollback, tx.slot_id());
+                tx.throw_away();
+                Err(Error::Configuration(message))
+            } else {
+                self.open.close(&text.clone(), tx.rollback_with(text)).await
+            }
+        };
+        self.events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Rollback
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
+        let called = undone.run();
+        if let Err(e) = &called
+            && (quiet || outcome.is_err())
+        {
+            self.pool.callback_failed(e);
+        }
+        outcome?;
+        called
+    }
+
+    /// Run the `before_commit` callbacks, once per row, up to the first error. They leave the queue
+    /// first: if one panics, the rollback callbacks beside them still run.
+    fn before_committing(&self) -> Result<()> {
+        let hooks: Vec<_> = {
+            let mut queue = lock(&self.deferred);
+            *queue = Deferred::dedupe(std::mem::take(&mut *queue));
+            queue
+                .iter_mut()
+                .filter_map(|d| d.before_commit.take().map(|f| (d.op, f)))
+                .collect()
+        };
+        hooks.into_iter().try_for_each(|(op, f)| f(op))
+    }
+
+    /// Take what the transaction owes when it is undone.
+    fn undone(&self) -> carry::Undone {
+        let queue = std::mem::take(&mut *lock(&self.deferred));
+        let left = lock(&self.callback_error).take();
+        carry::Undone::new(queue, left, self.pool.clone())
     }
 
     async fn traced_execute(&self, tx: &mut driver::Tx, statement: Statement) -> Result<u64> {
@@ -5152,7 +5288,7 @@ impl TxCore {
                 .before_committing()
                 .and_then(|()| deferred.committed());
             if let Err(e) = result {
-                lock(&self.callback_error).get_or_insert(e);
+                self.keep_error(e);
             }
             return;
         }
@@ -5173,7 +5309,7 @@ impl TxCore {
                 .before_committing()
                 .and_then(|()| deferred.committed());
             if let Err(e) = result {
-                lock(&self.callback_error).get_or_insert(e);
+                self.keep_error(e);
             }
         }
     }
@@ -5215,9 +5351,20 @@ impl TxCore {
         // it run no callback (Rails `rollback_records`: the exception unwinds `run_action_on_records`).
         for deferred in Deferred::dedupe(taken) {
             if let Err(e) = deferred.rolled_back() {
-                lock(&self.callback_error).get_or_insert(e);
+                self.keep_error(e);
                 break;
             }
+        }
+    }
+
+    /// Keep the first error of a callback for the end of the transaction; report any other.
+    fn keep_error(&self, error: Error) {
+        let mut kept = lock(&self.callback_error);
+        if kept.is_none() {
+            *kept = Some(error);
+        } else {
+            drop(kept);
+            self.pool.callback_failed(&error);
         }
     }
 }
@@ -5283,9 +5430,13 @@ impl Transaction<'_> {
         })
     }
 
-    /// The transaction's state, to end it: a [`Current`] kept past its block still holds it.
-    fn into_core(self) -> Result<TxCore> {
-        Arc::try_unwrap(self.core).map_err(|_| Self::outlived())
+    /// The transaction can end only when nothing else holds it: a [`Current`] kept past its block does.
+    fn sole(&self) -> Result<()> {
+        if Arc::strong_count(&self.core) == 1 {
+            Ok(())
+        } else {
+            Err(Self::outlived())
+        }
     }
 
     fn outlived() -> Error {
@@ -5462,86 +5613,57 @@ impl Transaction<'_> {
     /// `Error::RolledBack`. An error of a `try_before_commit` callback rolls back and is
     /// returned; an error of a `try_after_commit` callback (or of a rolled-back savepoint's
     /// `try_after_rollback`) is returned after the commit.
+    ///
+    /// Once the `COMMIT` is sent the commit no longer depends on the caller: if this future is
+    /// dropped, the reply is still waited for and the callbacks run, on a task of their own.
+    /// Dropped before that, the transaction rolls back. A connection lost during the `COMMIT` leaves
+    /// the outcome unknown ([`Error::outcome_unknown`]): neither the `after_commit` nor the
+    /// `after_rollback` callbacks run, as in Rails.
     pub async fn commit(self) -> Result<()> {
         // A `Current` kept past the block still holds the transaction: fail before any callback runs.
-        if Arc::strong_count(&self.core) != 1 {
-            return Err(Self::outlived());
-        }
+        self.sole()?;
         if self.core.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
-        self.begin_for_touch_later().await?;
-        let hooked = self.run_before_commit_in().await;
-        let TxCore {
-            tx,
-            pending,
-            later,
-            deferred,
-            callback_error,
-            open,
-            events,
-            dialect,
-            pool,
-            state,
-            plan,
-            ..
-        } = self.into_core()?;
-        let mut tx = tx.into_inner();
-        let queued = pending
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let deferred = deferred
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut deferred = Deferred::dedupe(deferred);
-        let mut sent = hooked;
-        let queued = if tx.is_pending() { Vec::new() } else { queued };
-        if let Err(e) = send_queued(&mut tx, &open, dialect, queued).await {
-            sent = Err(e);
-        }
-        // `touch_later`: the queued touches go out now, once per record (Rails
-        // `before_committed!`).
+        let mut sent = self.begin_for_touch_later().await;
         if sent.is_ok() {
-            let later = later
-                .into_inner()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            sent = send_later(&mut tx, &open, dialect, later).await;
+            sent = self.run_before_commit_in().await;
         }
-        // `before_commit` runs ahead of the `COMMIT`; an error of one takes the
-        // transaction back and is the error of the commit (Rails: the exception rolls
-        // the transaction back and propagates).
-        if sent.is_ok() {
-            sent = deferred
-                .iter_mut()
-                .try_for_each(Deferred::before_committing);
-        }
-        // A transaction whose `BEGIN` never went out ends without a word.
-        let begun = !tx.is_pending();
-        if begun {
-            for sql in &plan.teardown {
-                tx.execute(plain(sql.clone())).await.ok();
+        self.sole()?;
+        // Dropped up to here, the transaction rolls back: everything it owes is still in `core`.
+        let core = &*self.core;
+        let begun = {
+            let mut tx = core.tx.lock().await;
+            let queued = std::mem::take(&mut *lock(&core.pending));
+            let queued = if tx.is_pending() { Vec::new() } else { queued };
+            if let Err(e) = send_queued(&mut tx, &core.open, core.dialect, queued).await {
+                sent = Err(e);
             }
-        }
-        let outcome = end_commit(tx, open, &pool, sent, begun).await;
-        state.store(if outcome.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
-        events.close(
-            0,
-            if outcome.is_ok() {
-                TransactionOutcome::Commit
-            } else {
-                TransactionOutcome::Incomplete
-            },
-        );
-        match outcome {
-            Ok(()) => after_commit_callbacks(deferred, &pool, callback_error).await,
-            Err(error) => {
-                for d in Deferred::dedupe(deferred) {
-                    d.rolled_back().ok();
+            // `touch_later`: the queued touches go out now, once per record (Rails
+            // `before_committed!`).
+            if sent.is_ok() {
+                let later = std::mem::take(&mut *lock(&core.later));
+                sent = send_later(&mut tx, &core.open, core.dialect, later).await;
+            }
+            // `before_commit` runs ahead of the `COMMIT`; an error of one takes the
+            // transaction back and is the error of the commit (Rails: the exception rolls
+            // the transaction back and propagates).
+            if sent.is_ok() {
+                sent = core.before_committing();
+            }
+            // A transaction whose `BEGIN` never went out ends without a word.
+            let begun = !tx.is_pending();
+            if begun {
+                for sql in &core.plan.teardown {
+                    tx.execute(plain(sql.clone())).await.ok();
                 }
-                Err(error)
             }
-        }
+            drop(tx);
+            begun
+        };
+        let pool = core.pool.clone();
+        carry::Carried::new(pool, Box::pin(self.core.end_committing(sent, begun))).await
     }
 
     /// A queued `touch_later` is a write: the transaction begins for it even though nothing else was sent.
@@ -5580,62 +5702,22 @@ impl Transaction<'_> {
 
     /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`; the first
     /// error of a `try_after_rollback` callback is returned.
+    ///
+    /// Dropped while it runs, the rollback and its callbacks go on without the caller.
     pub async fn rollback(self) -> Result<()> {
-        let TxCore {
-            tx,
-            open,
-            deferred,
-            callback_error,
-            events,
-            pool,
-            state,
-            plan,
-            ..
-        } = self.into_core()?;
-        state.store(2, Ordering::Relaxed);
-        let mut tx = tx.into_inner();
-        if !tx.is_pending() {
-            for sql in &plan.teardown {
-                tx.execute(plain(sql.clone())).await.ok();
-            }
+        self.sole()?;
+        let pool = self.core.pool.clone();
+        carry::Carried::new(pool, Box::pin(self.core.end_rolling_back(false))).await
+    }
+
+    /// Roll back for a block that failed: its error is the one returned, so the error of a rollback
+    /// callback goes to [`Db::on_callback_error`], and the error of the `ROLLBACK` is dropped.
+    pub(crate) async fn rollback_quietly(self) {
+        if self.sole().is_ok() {
+            let pool = self.core.pool.clone();
+            let end = Box::pin(self.core.end_rolling_back(true));
+            carry::Carried::new(pool, end).await.ok();
         }
-        let outcome = if tx.is_pending() {
-            tx.rollback().await
-        } else {
-            let text = open.control_text("ROLLBACK");
-            if let Some(message) = pool.inner.tx_faults.take(TxStep::Rollback) {
-                pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
-                tx.throw_away();
-                Err(Error::Configuration(message))
-            } else {
-                open.close(&text.clone(), tx.rollback_with(text)).await
-            }
-        };
-        events.close(
-            0,
-            if outcome.is_ok() {
-                TransactionOutcome::Rollback
-            } else {
-                TransactionOutcome::Incomplete
-            },
-        );
-        let deferred = match deferred.into_inner() {
-            Ok(deferred) => deferred,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        // The first error of an `after_rollback` is the error of the rollback; the rows after it run
-        // no callback (Rails `rollback_records`).
-        let mut first = callback_error
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for d in Deferred::dedupe(deferred) {
-            if let Err(e) = d.rolled_back() {
-                first.get_or_insert(e);
-                break;
-            }
-        }
-        outcome?;
-        first.map_or(Ok(()), Err)
     }
 
     /// Commit, or roll back when `set_rollback_only` was called.
@@ -6052,7 +6134,13 @@ impl Drop for Savepoint<'_> {
         if !self.open {
             return;
         }
-        self.discard_callbacks();
+        // A panic may be unwinding here: one of a callback must not leave this drop.
+        if let Err(e) = carry::caught_sync(|| {
+            self.discard_callbacks();
+            Ok(())
+        }) {
+            self.core.keep_error(e);
+        }
         self.core.drop_later(self.later_mark);
         self.core.events.close(
             self.frame,
