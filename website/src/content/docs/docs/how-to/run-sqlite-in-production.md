@@ -70,6 +70,7 @@ SQLite lets many connections read at once but only one write at a time, per file
 - **Big pools.** More connections do not mean more writes. `max_connections` of 5 to 10 is plenty.
 - **More than one machine.** The file lives on one disk. Do not put it on a network filesystem and do not run two app servers against it. If you need that, use Postgres.
 - **Multiple processes on one machine are fine**, for example a web process and a worker process that share the same file.
+- **Jobs and transactions.** With the queue in its own file, a job queued inside `transaction(..)` is stored just after the commit. Point `queue.uri` at the app's file to store both in one transaction, at the price of the worker's writes sharing its write lock. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
 ## 4. Back up with Litestream
 

@@ -2,12 +2,15 @@
 use std::time::Duration;
 
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
+#[cfg(loco_db)]
+use super::transactional::{self, SameDatabase};
 use super::{
-    sql::{to_job, Driver},
-    JobHandler, JobStatus, Queue, QueueProvider, RetryPolicy,
+    process::{self, Processes},
+    sql::{to_job, Claim, Driver},
+    JobHandler, JobStatus, NewJob, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
-    config::{RetentionConfig, SqliteQueueConfig},
+    config::{RetentionConfig, SqliteQueueConfig, WorkerProcessConfig},
     Result,
 };
 use async_trait::async_trait;
@@ -15,7 +18,7 @@ use chrono::{DateTime, Utc};
 pub use sqlx::SqlitePool;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow},
-    AssertSqlSafe, ConnectOptions, QueryBuilder,
+    AssertSqlSafe, ConnectOptions, QueryBuilder, SqliteConnection,
 };
 use std::fmt::Write;
 use std::sync::Arc;
@@ -34,47 +37,68 @@ impl Driver for SqliteDriver {
         pool.num_idle()
     }
 
-    async fn dequeue(pool: &Self::Pool, tags: &[String]) -> crate::Result<Option<Job>> {
-        dequeue(pool, tags).await
+    async fn dequeue(
+        pool: &Self::Pool,
+        tags: &[String],
+        claim: Claim<'_>,
+    ) -> crate::Result<Option<Job>> {
+        dequeue(pool, tags, claim).await
     }
 
     async fn complete_job(
         pool: &Self::Pool,
         id: &JobId,
         interval: Option<i64>,
+        claim: Claim<'_>,
     ) -> crate::Result<()> {
-        complete_job(pool, id, interval).await
+        complete_job(pool, id, interval, claim).await
     }
 
-    async fn fail_job(pool: &Self::Pool, id: &JobId, error: &crate::Error) -> crate::Result<()> {
-        fail_job(pool, id, error).await
+    async fn fail_job(
+        pool: &Self::Pool,
+        id: &JobId,
+        error: &crate::Error,
+        claim: Claim<'_>,
+    ) -> crate::Result<()> {
+        fail_job(pool, id, error, claim).await
     }
 
     async fn record_attempt(
         pool: &Self::Pool,
         id: &JobId,
         error: &crate::Error,
+        claim: Claim<'_>,
     ) -> crate::Result<u32> {
         let (message, backtrace) = super::error_parts(error);
-        let attempts: i64 = sqlx::query_scalar(
+        let attempts: Option<i64> = sqlx::query_scalar(
             "UPDATE sqlt_loco_queue SET attempts = attempts + 1, last_error = $2, backtrace = $3 \
-             WHERE id = $1 RETURNING attempts",
+             WHERE id = $1 AND ($4 IS NULL OR (process_id = $4 AND status = 'processing')) \
+             RETURNING attempts",
         )
         .bind(id)
         .bind(message)
         .bind(backtrace)
-        .fetch_one(pool)
+        .bind(claim)
+        .fetch_optional(pool)
         .await?;
-        Ok(u32::try_from(attempts).unwrap_or(u32::MAX))
+        // No row: the job went to another worker, and the write that follows
+        // finds the same.
+        Ok(attempts.map_or(0, |attempts| u32::try_from(attempts).unwrap_or(u32::MAX)))
     }
 
-    async fn retry_job(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>) -> crate::Result<()> {
+    async fn retry_job(
+        pool: &Self::Pool,
+        id: &JobId,
+        run_at: DateTime<Utc>,
+        claim: Claim<'_>,
+    ) -> crate::Result<()> {
         requeue_unless_twin(
             pool,
             id,
             JobStatus::Processing,
             JobStatus::Cancelled,
             Some(run_at),
+            claim,
         )
         .await?;
         Ok(())
@@ -98,6 +122,78 @@ pub struct SqliteQueue {
     pub registry: Arc<tokio::sync::Mutex<JobRegistry>>,
     pub run_opts: RunOpts,
     pub token: CancellationToken,
+    /// Set once the tables exist.
+    ready: tokio::sync::OnceCell<()>,
+    /// The queue's database file; empty for one in memory.
+    #[cfg(loco_db)]
+    file: tokio::sync::OnceCell<String>,
+    /// The app's pools whose database the queue is in, or is not.
+    #[cfg(loco_db)]
+    apps: SameDatabase,
+}
+
+/// The file of the database a connection is on; empty for one in memory.
+#[cfg(loco_db)]
+const DATABASE_FILE: &str =
+    "SELECT COALESCE(file, '') FROM pragma_database_list WHERE name = 'main'";
+
+impl SqliteQueue {
+    /// Creates the tables on the first call, when no worker or migration has.
+    async fn ready(&self) -> Result<()> {
+        self.ready
+            .get_or_try_init(|| initialize_database(&self.pool))
+            .await?;
+        Ok(())
+    }
+
+    /// Whether `tx` is on the queue's database.
+    #[cfg(loco_db)]
+    async fn is_reached_by(&self, tx: &loco_orm::Current) -> Result<bool> {
+        if loco_orm::Executor::dialect(tx) != loco_orm::Dialect::Sqlite {
+            return Ok(false);
+        }
+        if let Some(known) = self.apps.known(tx) {
+            return Ok(known);
+        }
+        let ours = self
+            .file
+            .get_or_try_init(|| sqlx::query_scalar(DATABASE_FILE).fetch_one(&self.pool))
+            .await?;
+        let theirs = loco_orm::raw::query::<(String,)>(DATABASE_FILE)
+            .first()
+            .on(tx)
+            .await?;
+        let reached = !ours.is_empty() && theirs.is_some_and(|(theirs,)| theirs == *ours);
+        self.apps.remember(tx, reached);
+        Ok(reached)
+    }
+
+    /// Creates the tables in `tx` when they do not exist. `tx` can hold the
+    /// write lock, which [`SqliteQueue::ready`] would wait for.
+    #[cfg(loco_db)]
+    async fn ready_in(&self, tx: &loco_orm::Current) -> Result<()> {
+        if self.ready.initialized() {
+            return Ok(());
+        }
+        let columns: Vec<(String, i64)> =
+            sqlx::query_as(TABLE_COLUMNS).fetch_all(&self.pool).await?;
+        if is_set_up(&columns) {
+            // Another call can have set it meanwhile.
+            let _ = self.ready.set(());
+            return Ok(());
+        }
+        // Not remembered: `tx` can still roll back.
+        let columns = loco_orm::raw::query::<(String, i64)>(TABLE_COLUMNS)
+            .all()
+            .on(tx)
+            .await?;
+        if !is_set_up(&columns) {
+            for statement in setup_statements(&columns) {
+                loco_orm::raw::execute(&statement).run().on(tx).await?;
+            }
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -110,6 +206,7 @@ impl QueueProvider for SqliteQueue {
         tags: Option<Vec<String>>,
         priority: Option<i32>,
     ) -> Result<Option<String>> {
+        self.ready().await?;
         Ok(Some(
             enqueue(
                 &self.pool,
@@ -132,6 +229,7 @@ impl QueueProvider for SqliteQueue {
         jobs: Vec<(serde_json::Value, Option<i32>)>,
         tags: Option<Vec<String>>,
     ) -> Result<Vec<JobId>> {
+        self.ready().await?;
         enqueue_batch(&self.pool, &class, jobs, tags).await
     }
 
@@ -144,6 +242,7 @@ impl QueueProvider for SqliteQueue {
         priority: Option<i32>,
         run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
+        self.ready().await?;
         Ok(Some(
             enqueue(&self.pool, &class, args, run_at, None, tags, priority)
                 .await
@@ -160,9 +259,40 @@ impl QueueProvider for SqliteQueue {
         priority: Option<i32>,
         key: String,
     ) -> Result<Option<String>> {
+        self.ready().await?;
         Ok(Some(
             enqueue_unique(&self.pool, &class, args, tags, priority, &key).await?,
         ))
+    }
+
+    #[cfg(loco_db)]
+    async fn enqueue_in(
+        &self,
+        tx: &loco_orm::Current,
+        jobs: &[NewJob],
+    ) -> Result<Option<Vec<JobId>>> {
+        if !self.is_reached_by(tx).await? {
+            return Ok(None);
+        }
+        self.ready_in(tx).await?;
+        let ids =
+            transactional::insert(tx, "sqlt_loco_queue", UNIQUE_QUEUED, timestamp, jobs).await?;
+        Ok(Some(ids))
+    }
+
+    fn prepare(&self, job: &mut NewJob) -> Result<()> {
+        job.id = Some(job.id_or_new());
+        Ok(())
+    }
+
+    async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
+        self.ready().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for job in &jobs {
+            insert_with_id(&mut tx, job).await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
@@ -178,13 +308,14 @@ impl QueueProvider for SqliteQueue {
         if let Some(reaper) = self.run_opts.reaper.clone() {
             let pool = self.pool.clone();
             let token = self.token.clone();
+            let max_recoveries = self.run_opts.process.max_recoveries;
             tokio::spawn(async move {
                 let interval = std::time::Duration::from_secs(reaper.interval_seconds);
                 loop {
                     tokio::select! {
                         () = token.cancelled() => break,
                         () = tokio::time::sleep(interval) => {
-                            if let Err(err) = requeue(&pool, &reaper.age_minutes).await {
+                            if let Err(err) = reap(&pool, reaper.age_minutes, max_recoveries).await {
                                 tracing::error!(error = %err, "reaper: failed to requeue stale jobs");
                             }
                         }
@@ -209,13 +340,20 @@ impl QueueProvider for SqliteQueue {
                 }
             });
         }
-        let handles = self.registry.lock().await.run::<SqliteDriver>(
-            &self.pool,
-            &self.run_opts,
-            &self.token.clone(),
-            &tags,
-        );
-        super::process_worker_handles(handles).await
+        let processes = SqliteProcesses(self.pool.clone());
+        let beats = processes.clone();
+        let registry = self.registry.clone().lock_owned().await;
+        let start = move |token: &CancellationToken, process| {
+            registry.run::<SqliteDriver>(&self.pool, &self.run_opts, token, &tags, Some(&process))
+        };
+        process::supervise(
+            processes,
+            move || Ok(beats),
+            &self.run_opts.process,
+            &self.token,
+            start,
+        )
+        .await
     }
 
     async fn setup(&self) -> Result<()> {
@@ -298,15 +436,34 @@ async fn connect(cfg: &SqliteQueueConfig) -> Result<SqlitePool> {
     Ok(pool)
 }
 
-/// Initialize job tables
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
-    debug!("Initializing job database tables");
-    sqlx::query(AssertSqlSafe(format!(r"
-            CREATE TABLE IF NOT EXISTS sqlt_loco_queue (
+/// Columns added after the first release, on new and existing tables alike.
+/// `SQLite` has no `ADD COLUMN IF NOT EXISTS`. A table with the last one was set
+/// up by this version, since setup is one transaction.
+const LATER_COLUMNS: [(&str, &str); 7] = [
+    ("priority", "INTEGER NOT NULL DEFAULT 0"),
+    ("attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("unique_key", "TEXT"),
+    ("last_error", "TEXT"),
+    ("backtrace", "TEXT"),
+    ("process_id", "TEXT"),
+    ("recoveries", "INTEGER NOT NULL DEFAULT 0"),
+];
+
+/// Lists the columns of the queue table: name, and place in the primary key.
+const TABLE_COLUMNS: &str = "SELECT name, pk FROM pragma_table_info('sqlt_loco_queue')";
+
+fn is_set_up(columns: &[(String, i64)]) -> bool {
+    columns
+        .iter()
+        .any(|(name, _)| name == LATER_COLUMNS[LATER_COLUMNS.len() - 1].0)
+}
+
+/// The statements that bring the queue's tables up to date, given the columns the
+/// queue table has now (none when it does not exist).
+fn setup_statements(columns: &[(String, i64)]) -> Vec<String> {
+    let mut statements = vec![
+        format!(
+            "CREATE TABLE IF NOT EXISTS sqlt_loco_queue (
                 id TEXT NOT NULL PRIMARY KEY,
                 name TEXT NOT NULL,
                 task_data JSON NOT NULL,
@@ -317,44 +474,85 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 tags JSON,
                 priority INTEGER NOT NULL DEFAULT 0
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_sqlt_queue_status_run_at ON sqlt_loco_queue(status, run_at);
-
-            DROP TABLE IF EXISTS sqlt_loco_queue_lock;
-            ", JobStatus::Queued),
-    ))
-    .execute(pool)
-    .await?;
-
-    // Auto-migrate: add the priority column to pre-existing databases.
-    let priority_exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS (
-            SELECT 1 FROM pragma_table_info('sqlt_loco_queue')
-            WHERE name = 'priority'
-        )",
-    )
-    .fetch_one(pool)
-    .await?;
-    if !priority_exists {
-        debug!("Adding priority column to existing sqlt_loco_queue table");
-        sqlx::query("ALTER TABLE sqlt_loco_queue ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
-            .execute(pool)
-            .await?;
+            )",
+            JobStatus::Queued
+        ),
+        "CREATE TABLE IF NOT EXISTS sqlt_loco_queue_processes (
+            id TEXT NOT NULL PRIMARY KEY,
+            pid INTEGER NOT NULL,
+            started_at TIMESTAMP NOT NULL,
+            last_heartbeat_at TIMESTAMP NOT NULL
+        )"
+        .to_string(),
+        "DROP TABLE IF EXISTS sqlt_loco_queue_lock".to_string(),
+    ];
+    for (column, definition) in LATER_COLUMNS {
+        let exists = if columns.is_empty() {
+            column == "priority"
+        } else {
+            columns.iter().any(|(name, _)| name == column)
+        };
+        if !exists {
+            statements.push(format!(
+                "ALTER TABLE sqlt_loco_queue ADD COLUMN {column} {definition}"
+            ));
+        }
     }
-
     // Tables created before the primary key existed. SQLite cannot add one
     // with ALTER, so a unique index on `id` stands in for it.
-    let has_primary_key: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('sqlt_loco_queue') WHERE pk > 0)",
-    )
-    .fetch_one(pool)
-    .await?;
-    if !has_primary_key {
+    if !columns.is_empty() && columns.iter().all(|(_, pk)| *pk == 0) {
+        statements.push(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sqlt_queue_id ON sqlt_loco_queue(id)"
+                .to_string(),
+        );
+    }
+    statements.extend([
+        "CREATE INDEX IF NOT EXISTS idx_sqlt_queue_status_run_at ON sqlt_loco_queue(status, run_at)"
+            .to_string(),
+        // Dequeue order for queued jobs, and the (status, updated_at) scans of
+        // the reaper and retention sweeps.
+        "CREATE INDEX IF NOT EXISTS idx_sqlt_queue_dequeue ON sqlt_loco_queue(priority DESC, \
+         run_at, id) WHERE status = 'queued'"
+            .to_string(),
+        "CREATE INDEX IF NOT EXISTS idx_sqlt_queue_status_updated_at ON \
+         sqlt_loco_queue(status, updated_at)"
+            .to_string(),
+        // At most one *queued* job per (name, unique_key); see `enqueue_unique`.
+        format!(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sqlt_queue_unique_queued ON \
+             sqlt_loco_queue(name, unique_key) WHERE {UNIQUE_QUEUED}"
+        ),
+    ]);
+    statements
+}
+
+/// Initialize job tables
+///
+/// Any number of processes can do this at once: the tables are created in one
+/// transaction that holds the write lock from the start.
+///
+/// # Errors
+///
+/// This function will return an error if it fails
+pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
+    let columns: Vec<(String, i64)> = sqlx::query_as(TABLE_COLUMNS).fetch_all(pool).await?;
+    if is_set_up(&columns) {
+        return Ok(());
+    }
+
+    debug!("Initializing job database tables");
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    // Read again under the lock: another process may have been first.
+    let columns: Vec<(String, i64)> = sqlx::query_as(TABLE_COLUMNS).fetch_all(&mut *tx).await?;
+    if is_set_up(&columns) {
+        tx.rollback().await?;
+        return Ok(());
+    }
+    if !columns.is_empty() {
         let duplicate: Option<String> = sqlx::query_scalar(
             "SELECT id FROM sqlt_loco_queue GROUP BY id HAVING COUNT(*) > 1 LIMIT 1",
         )
-        .fetch_optional(pool)
+        .fetch_optional(&mut *tx)
         .await?;
         if let Some(id) = duplicate {
             return Err(crate::Error::string(&format!(
@@ -362,59 +560,174 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
                  than once. Remove the duplicate rows (keep one per id) and start again"
             )));
         }
-        sqlx::query("CREATE UNIQUE INDEX IF NOT EXISTS idx_sqlt_queue_id ON sqlt_loco_queue(id)")
-            .execute(pool)
+    }
+    for statement in setup_statements(&columns) {
+        sqlx::query(AssertSqlSafe(statement))
+            .execute(&mut *tx)
             .await?;
     }
-
-    // Columns added after the first release, on new and existing tables
-    // alike. SQLite has no `ADD COLUMN IF NOT EXISTS`.
-    for (column, definition) in [
-        ("attempts", "INTEGER NOT NULL DEFAULT 0"),
-        ("unique_key", "TEXT"),
-        ("last_error", "TEXT"),
-        ("backtrace", "TEXT"),
-    ] {
-        let exists: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('sqlt_loco_queue') WHERE name = $1)",
-        )
-        .bind(column)
-        .fetch_one(pool)
-        .await?;
-        if !exists {
-            debug!(column, "Adding column to existing sqlt_loco_queue table");
-            sqlx::query(AssertSqlSafe(format!(
-                "ALTER TABLE sqlt_loco_queue ADD COLUMN {column} {definition}"
-            )))
-            .execute(pool)
-            .await?;
-        }
-    }
-
-    // Dequeue order for queued jobs, and the (status, updated_at) scans of the
-    // reaper and retention sweeps.
-    sqlx::query(
-        "CREATE INDEX IF NOT EXISTS idx_sqlt_queue_dequeue ON sqlt_loco_queue(priority DESC, \
-         run_at, id) WHERE status = 'queued'",
-    )
-    .execute(pool)
-    .await?;
-    sqlx::query(
-        "CREATE INDEX IF NOT EXISTS idx_sqlt_queue_status_updated_at ON \
-         sqlt_loco_queue(status, updated_at)",
-    )
-    .execute(pool)
-    .await?;
-
-    // At most one *queued* job per (name, unique_key); see `enqueue_unique`.
-    sqlx::query(AssertSqlSafe(format!(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_sqlt_queue_unique_queued ON sqlt_loco_queue(name, \
-         unique_key) WHERE {UNIQUE_QUEUED}"
-    )))
-    .execute(pool)
-    .await?;
-
+    tx.commit().await?;
     Ok(())
+}
+
+/// The current time in the format `run_at` is stored in. `CURRENT_TIMESTAMP` has
+/// whole seconds only.
+const NOW: &str = "strftime('%Y-%m-%d %H:%M:%f', 'now')";
+
+/// A time as `run_at` stores it, which compares correctly as text with [`NOW`] and
+/// with the whole seconds older versions stored. A time to come is rounded up to
+/// the millisecond, so that the job never starts early.
+fn timestamp(at: DateTime<Utc>) -> String {
+    let at = if at > Utc::now() {
+        at + chrono::Duration::nanoseconds(999_999)
+    } else {
+        at
+    };
+    at.format("%Y-%m-%d %H:%M:%S%.3f").to_string()
+}
+
+/// Adds a job under the id it already has. A unique job is dropped when its
+/// twin is queued.
+async fn insert_with_id(conn: &mut sqlx::SqliteConnection, job: &NewJob) -> Result<()> {
+    sqlx::query(AssertSqlSafe(format!(
+        "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, unique_key) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (name, unique_key) WHERE {UNIQUE_QUEUED} \
+         DO NOTHING"
+    )))
+    .bind(job.id_or_new())
+    .bind(&job.args)
+    .bind(&job.class)
+    .bind(timestamp(job.run_at.unwrap_or_else(Utc::now)))
+    .bind(job.tags.as_ref().map(|tags| serde_json::json!(tags)))
+    .bind(job.priority.unwrap_or(0))
+    .bind(&job.unique_key)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// The [`Processes`] of a `SQLite` queue.
+#[derive(Clone)]
+struct SqliteProcesses(SqlitePool);
+
+impl Processes for SqliteProcesses {
+    async fn register(&self, id: &str) -> Result<()> {
+        sqlx::query(AssertSqlSafe(format!(
+            "INSERT INTO sqlt_loco_queue_processes (id, pid, started_at, last_heartbeat_at) \
+             VALUES ($1, $2, {NOW}, {NOW})"
+        )))
+        .bind(id)
+        .bind(i64::from(std::process::id()))
+        .execute(&self.0)
+        .await?;
+        Ok(())
+    }
+
+    async fn beat(&self, id: &str) -> Result<bool> {
+        let updated = sqlx::query(AssertSqlSafe(format!(
+            "UPDATE sqlt_loco_queue_processes SET last_heartbeat_at = {NOW} WHERE id = $1"
+        )))
+        .bind(id)
+        .execute(&self.0)
+        .await?
+        .rows_affected();
+        Ok(updated > 0)
+    }
+
+    async fn recover(&self, config: &WorkerProcessConfig) -> Result<u64> {
+        let mut tx = self.0.begin_with("BEGIN IMMEDIATE").await?;
+        sqlx::query(
+            "DELETE FROM sqlt_loco_queue_processes WHERE last_heartbeat_at <= \
+             strftime('%Y-%m-%d %H:%M:%f', 'now', $1)",
+        )
+        .bind(format!("-{} seconds", config.alive_threshold_seconds))
+        .execute(&mut *tx)
+        .await?;
+        let orphans: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT id, recoveries FROM sqlt_loco_queue WHERE status = 'processing' AND \
+             process_id IS NOT NULL AND process_id NOT IN (SELECT id FROM \
+             sqlt_loco_queue_processes) ORDER BY id",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        for (id, recoveries) in &orphans {
+            if *recoveries >= i64::from(config.max_recoveries) {
+                give_up(&mut tx, id, config.max_recoveries).await?;
+            } else {
+                release(&mut tx, id, 1).await?;
+            }
+        }
+        tx.commit().await?;
+        Ok(orphans.len() as u64)
+    }
+
+    async fn deregister(&self, id: &str) -> Result<u64> {
+        let mut tx = self.0.begin_with("BEGIN IMMEDIATE").await?;
+        let held: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM sqlt_loco_queue WHERE status = 'processing' AND process_id = $1 \
+             ORDER BY id",
+        )
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+        for job in &held {
+            release(&mut tx, job, 0).await?;
+        }
+        sqlx::query("DELETE FROM sqlt_loco_queue_processes WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(held.len() as u64)
+    }
+}
+
+/// Puts a job its worker did not finish back in the queue, at its old place.
+async fn release(conn: &mut SqliteConnection, id: &str, recovered: i64) -> Result<()> {
+    sqlx::query(AssertSqlSafe(format!(
+        "UPDATE sqlt_loco_queue SET status = CASE WHEN {QUEUED_TWIN} THEN 'cancelled' ELSE \
+         'queued' END, process_id = NULL, recoveries = recoveries + $2, updated_at = \
+         CURRENT_TIMESTAMP WHERE id = $1 AND status = 'processing'"
+    )))
+    .bind(id)
+    .bind(recovered)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Fails a job whose workers keep dying.
+async fn give_up(conn: &mut SqliteConnection, id: &str, recoveries: u32) -> Result<()> {
+    let message = process::gave_up_message(recoveries);
+    tracing::error!(job_id = %id, error = %message, "Job failed");
+    sqlx::query(
+        "UPDATE sqlt_loco_queue SET status = 'failed', process_id = NULL, last_error = $2, \
+         backtrace = NULL, updated_at = CURRENT_TIMESTAMP, task_data = CASE WHEN \
+         json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $3) ELSE task_data \
+         END WHERE id = $1 AND status = 'processing'",
+    )
+    .bind(id)
+    .bind(&message)
+    .bind(serde_json::json!({ "error": message }))
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// One round of the optional reaper: [`requeue`], except that a job requeued too
+/// often already is failed.
+async fn reap(pool: &SqlitePool, age_minutes: i64, max_recoveries: u32) -> Result<()> {
+    let exhausted: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT id FROM sqlt_loco_queue WHERE status = 'processing' AND updated_at <= \
+         DATETIME('now', '-{age_minutes} minute') AND recoveries >= $1"
+    )))
+    .bind(i64::from(max_recoveries))
+    .fetch_all(pool)
+    .await?;
+    for id in exhausted {
+        give_up(&mut *pool.acquire().await?, &id, max_recoveries).await?;
+    }
+    requeue(pool, &age_minutes).await
 }
 
 /// Predicate of the partial unique index behind `enqueue_unique`. The
@@ -430,27 +743,34 @@ const QUEUED_TWIN: &str = "unique_key IS NOT NULL AND EXISTS (SELECT 1 FROM sqlt
 /// Moves job `id` from `from` back to queued. If a twin with the same unique
 /// key is already queued, it moves to `on_twin` instead: the twin will do the
 /// work, and requeueing would violate the unique index behind
-/// `enqueue_unique`. `run_at: None` keeps the current `run_at`. Returns
-/// whether the job was queued.
+/// `enqueue_unique`. `run_at: None` keeps the current `run_at` and counts as a
+/// recovery from a dead worker. Returns whether the job was queued.
 async fn requeue_unless_twin(
     pool: &SqlitePool,
     id: &str,
     from: JobStatus,
     on_twin: JobStatus,
     run_at: Option<DateTime<Utc>>,
+    claim: Claim<'_>,
 ) -> Result<bool> {
     let status: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
         "UPDATE sqlt_loco_queue SET status = CASE WHEN {QUEUED_TWIN} THEN $1 ELSE $2 END, \
-         updated_at = CURRENT_TIMESTAMP, run_at = COALESCE(DATETIME($3), run_at) WHERE id = $4 AND status = $5 \
+         updated_at = CURRENT_TIMESTAMP, run_at = COALESCE($3, run_at), process_id = NULL, \
+         recoveries = CASE WHEN $3 IS NULL THEN recoveries + 1 ELSE 0 END \
+         WHERE id = $4 AND status = $5 AND ($6 IS NULL OR process_id = $6) \
          RETURNING status"
     )))
     .bind(on_twin.to_string())
     .bind(JobStatus::Queued.to_string())
-    .bind(run_at)
+    .bind(run_at.map(timestamp))
     .bind(id)
     .bind(from.to_string())
+    .bind(claim)
     .fetch_optional(pool)
     .await?;
+    if status.is_none() && claim.is_some() {
+        super::sql::taken_over(&id.to_string());
+    }
     let queued = status.as_deref() == Some(JobStatus::Queued.to_string().as_str());
     if status.is_some() && !queued {
         debug!(job_id = %id, "A twin with the same unique key is queued; not requeueing");
@@ -483,7 +803,7 @@ pub async fn enqueue_unique(
         let id = Ulid::new().to_string();
         let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
             "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, \
-             unique_key) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $5, $6) ON CONFLICT (name, \
+             unique_key) VALUES ($1, $2, $3, {NOW}, $4, $5, $6) ON CONFLICT (name, \
              unique_key) WHERE {UNIQUE_QUEUED} DO NOTHING RETURNING id"
         )))
         .bind(&id)
@@ -543,12 +863,12 @@ pub async fn enqueue(
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, priority = ?priority, "Enqueueing job");
     sqlx::query(
         "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority) VALUES \
-         ($1, $2, $3, DATETIME($4), $5, $6, $7)",
+         ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(id.clone())
     .bind(data)
     .bind(name)
-    .bind(run_at)
+    .bind(timestamp(run_at))
     .bind(interval_ms)
     .bind(tags_json)
     .bind(priority.unwrap_or(0))
@@ -587,13 +907,7 @@ pub async fn enqueue_batch(
         return Ok(Vec::new());
     }
 
-    // Store `run_at` in SQLite's canonical `YYYY-MM-DD HH:MM:SS` text format so
-    // it compares correctly against `CURRENT_TIMESTAMP` in `dequeue` — the same
-    // normalization the single-job `enqueue` gets from its `DATETIME($4)` wrap.
-    // Binding a `DateTime<Utc>` directly would store RFC3339 (`...T...+00:00`),
-    // which sorts after `CURRENT_TIMESTAMP` and would hide the job until the
-    // next day.
-    let run_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let run_at = timestamp(Utc::now());
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -626,7 +940,11 @@ pub async fn enqueue_batch(
     Ok(ids)
 }
 
-async fn dequeue(client: &SqlitePool, worker_tags: &[String]) -> Result<Option<Job>> {
+async fn dequeue(
+    client: &SqlitePool,
+    worker_tags: &[String],
+    claim: Claim<'_>,
+) -> Result<Option<Job>> {
     // `BEGIN IMMEDIATE` takes SQLite's write lock up front, so the SELECT below
     // and the UPDATE that claims the row cannot interleave with another worker's
     // — two workers can never be handed the same job. A plain `BEGIN` defers the
@@ -634,12 +952,12 @@ async fn dequeue(client: &SqlitePool, worker_tags: &[String]) -> Result<Option<J
     // workers serialize here, waiting out the connection's `busy_timeout`.
     let mut tx = client.begin_with("BEGIN IMMEDIATE").await?;
 
-    let mut query = String::from(
+    let mut query = format!(
         "SELECT id, name, task_data, status, run_at, interval, tags, priority
         FROM sqlt_loco_queue
         WHERE
             status = 'queued' AND
-            run_at <= CURRENT_TIMESTAMP",
+            run_at <= {NOW}"
     );
 
     // An untagged worker takes only untagged jobs; a tagged one takes any job
@@ -671,13 +989,23 @@ async fn dequeue(client: &SqlitePool, worker_tags: &[String]) -> Result<Option<J
 
     if let Some(job) = row {
         trace!(job_id = %job.id, job_name = %job.name, job_tags = ?job.tags, "Dequeueing job for processing");
-        sqlx::query(
-            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+        // A process that was taken for dead must not claim jobs: nobody would
+        // recover them.
+        let claimed = sqlx::query(
+            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, process_id = \
+             $3 WHERE id = $2 AND ($3 IS NULL OR EXISTS (SELECT 1 FROM sqlt_loco_queue_processes \
+             WHERE id = $3))",
         )
         .bind(JobStatus::Processing.to_string())
         .bind(&job.id)
+        .bind(claim)
         .execute(&mut *tx)
-        .await?;
+        .await?
+        .rows_affected();
+        if claimed == 0 {
+            tx.rollback().await?;
+            return Ok(None);
+        }
 
         tx.commit().await?;
         Ok(Some(job))
@@ -688,8 +1016,13 @@ async fn dequeue(client: &SqlitePool, worker_tags: &[String]) -> Result<Option<J
     }
 }
 
-async fn complete_job(pool: &SqlitePool, id: &JobId, interval_ms: Option<i64>) -> Result<()> {
-    if let Some(interval_ms) = interval_ms {
+async fn complete_job(
+    pool: &SqlitePool,
+    id: &JobId,
+    interval_ms: Option<i64>,
+    claim: Claim<'_>,
+) -> Result<()> {
+    let done = if let Some(interval_ms) = interval_ms {
         let next_run_at = Utc::now() + chrono::Duration::milliseconds(interval_ms);
         trace!(
             job_id = %id,
@@ -698,41 +1031,58 @@ async fn complete_job(pool: &SqlitePool, id: &JobId, interval_ms: Option<i64>) -
             "Rescheduling recurring job"
         );
         sqlx::query(
-            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, run_at = \
-             DATETIME($2) WHERE id = $3",
+            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, run_at = $2, \
+             process_id = NULL, recoveries = 0 WHERE id = $3 AND ($4 IS NULL OR (process_id = $4 \
+             AND status = 'processing'))",
         )
         .bind(JobStatus::Queued.to_string())
-        .bind(next_run_at)
+        .bind(timestamp(next_run_at))
         .bind(id)
+        .bind(claim)
         .execute(pool)
-        .await?;
+        .await?
     } else {
         trace!(job_id = %id, status = "completed", "Marking job as completed");
         sqlx::query(
-            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+            "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, process_id = \
+             NULL WHERE id = $2 AND ($3 IS NULL OR (process_id = $3 AND status = 'processing'))",
         )
         .bind(JobStatus::Completed.to_string())
         .bind(id)
+        .bind(claim)
         .execute(pool)
-        .await?;
+        .await?
+    };
+    if done.rows_affected() == 0 && claim.is_some() {
+        super::sql::taken_over(id);
     }
     Ok(())
 }
 
-async fn fail_job(pool: &SqlitePool, id: &JobId, error: &crate::Error) -> Result<()> {
+async fn fail_job(
+    pool: &SqlitePool,
+    id: &JobId,
+    error: &crate::Error,
+    claim: Claim<'_>,
+) -> Result<()> {
     let (msg, _) = super::error_parts(error);
     debug!(job_id = %id, error = %msg, "Marking job as failed");
     let error_json = serde_json::json!({ "error": msg });
-    sqlx::query(
-        "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, task_data = \
-         CASE WHEN json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $2) \
-         ELSE task_data END WHERE id = $3",
+    let failed = sqlx::query(
+        "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, process_id = \
+         NULL, task_data = CASE WHEN json_type(task_data) IN ('object', 'null') THEN \
+         json_patch(task_data, $2) ELSE task_data END WHERE id = $3 AND ($4 IS NULL OR \
+         (process_id = $4 AND status = 'processing'))",
     )
     .bind(JobStatus::Failed.to_string())
     .bind(error_json)
     .bind(id)
+    .bind(claim)
     .execute(pool)
     .await?;
+    if failed.rows_affected() == 0 && claim.is_some() {
+        super::sql::taken_over(id);
+    }
     Ok(())
 }
 
@@ -811,8 +1161,8 @@ pub async fn requeue(pool: &SqlitePool, age_minutes: &i64) -> Result<()> {
 
     debug!(age_minutes = age_minutes, "Requeueing stalled jobs");
     sqlx::query(AssertSqlSafe(format!(
-        "UPDATE sqlt_loco_queue SET status = $2, updated_at = CURRENT_TIMESTAMP WHERE {stale} AND \
-         unique_key IS NULL"
+        "UPDATE sqlt_loco_queue SET status = $2, updated_at = CURRENT_TIMESTAMP, process_id = NULL, \
+         recoveries = recoveries + 1 WHERE {stale} AND unique_key IS NULL"
     )))
     .bind(JobStatus::Processing.to_string())
     .bind(JobStatus::Queued.to_string())
@@ -827,7 +1177,15 @@ pub async fn requeue(pool: &SqlitePool, age_minutes: &i64) -> Result<()> {
     .fetch_all(pool)
     .await?;
     for id in unique {
-        requeue_unless_twin(pool, &id, JobStatus::Processing, JobStatus::Cancelled, None).await?;
+        requeue_unless_twin(
+            pool,
+            &id,
+            JobStatus::Processing,
+            JobStatus::Cancelled,
+            None,
+            None,
+        )
+        .await?;
     }
 
     Ok(())
@@ -858,15 +1216,15 @@ pub async fn retry_failed(pool: &SqlitePool, id: Option<&str>) -> Result<u64> {
                 .await?;
         let Some(id) = id else { return Ok(0) };
         let queued =
-            requeue_unless_twin(pool, &id, JobStatus::Failed, JobStatus::Failed, now).await?;
+            requeue_unless_twin(pool, &id, JobStatus::Failed, JobStatus::Failed, now, None).await?;
         return Ok(u64::from(queued));
     }
 
     debug!("Retrying every failed job");
-    let mut moved = sqlx::query(
-        "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, run_at = CURRENT_TIMESTAMP \
-         WHERE status = $2 AND unique_key IS NULL",
-    )
+    let mut moved = sqlx::query(AssertSqlSafe(format!(
+        "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, run_at = {NOW}, \
+         recoveries = 0 WHERE status = $2 AND unique_key IS NULL"
+    )))
     .bind(JobStatus::Queued.to_string())
     .bind(JobStatus::Failed.to_string())
     .execute(pool)
@@ -879,7 +1237,7 @@ pub async fn retry_failed(pool: &SqlitePool, id: Option<&str>) -> Result<u64> {
     .fetch_all(pool)
     .await?;
     for id in unique {
-        if requeue_unless_twin(pool, &id, JobStatus::Failed, JobStatus::Failed, now).await? {
+        if requeue_unless_twin(pool, &id, JobStatus::Failed, JobStatus::Failed, now, None).await? {
             moved += 1;
         }
     }
@@ -988,6 +1346,7 @@ async fn build_provider(qcfg: &SqliteQueueConfig) -> Result<SqliteQueue> {
         poll_interval = qcfg.poll_interval_sec,
         "Creating job queue provider"
     );
+    process::check(&qcfg.process)?;
     let pool = connect(qcfg).await.map_err(Box::from)?;
     let registry = JobRegistry::new();
     let token = CancellationToken::new();
@@ -999,8 +1358,14 @@ async fn build_provider(qcfg: &SqliteQueueConfig) -> Result<SqliteQueue> {
             poll_interval_sec: qcfg.poll_interval_sec,
             reaper: qcfg.reaper.clone(),
             retention: qcfg.retention.clone(),
+            process: qcfg.process.clone(),
         },
         token,
+        ready: tokio::sync::OnceCell::new(),
+        #[cfg(loco_db)]
+        file: tokio::sync::OnceCell::new(),
+        #[cfg(loco_db)]
+        apps: SameDatabase::default(),
     })
 }
 
@@ -1082,7 +1447,10 @@ mod tests {
     fn reduction() -> &'static [(&'static str, &'static str)] {
         &[
             ("[A-Z0-9]{26}", "<REDACTED>"),
-            (r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", "<REDACTED>"),
+            (
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z",
+                "<REDACTED>",
+            ),
         ]
     }
 
@@ -1111,6 +1479,7 @@ mod tests {
             poll_interval_sec: 1,
             num_workers: 1,
             reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             pragmas: std::collections::BTreeMap::new(),
         }
@@ -1237,7 +1606,7 @@ mod tests {
         // predicate in `dequeue` would never match and this would return None.
         std::thread::sleep(std::time::Duration::from_secs(1));
         for expected_user in [2, 1, 3] {
-            let job = dequeue(&pool, &[])
+            let job = dequeue(&pool, &[], None)
                 .await
                 .expect("dequeue ok")
                 .expect("a batched job must be dequeueable (run_at format regression)");
@@ -1260,7 +1629,7 @@ mod tests {
         .expect("tagged batch enqueue");
         assert_eq!(tagged.len(), 1);
         std::thread::sleep(std::time::Duration::from_secs(1));
-        let dequeued = dequeue(&pool, &["email".to_string()])
+        let dequeued = dequeue(&pool, &["email".to_string()], None)
             .await
             .expect("dequeue ok");
         assert!(
@@ -1342,7 +1711,7 @@ mod tests {
 
         std::thread::sleep(std::time::Duration::from_secs(1));
 
-        assert!(dequeue(&pool, &[]).await.is_ok());
+        assert!(dequeue(&pool, &[], None).await.is_ok());
 
         let job_after_dequeue = get_all_jobs(&pool)
             .await
@@ -1373,7 +1742,7 @@ mod tests {
 
         assert_eq!(job.status, JobStatus::Queued);
         let run_at_before = job.run_at;
-        assert!(complete_job(&pool, &job.id, None).await.is_ok());
+        assert!(complete_job(&pool, &job.id, None, None).await.is_ok());
 
         let job = get_job(&pool, "01JDM0X8EVAM823JZBGKYNBA99").await;
 
@@ -1399,7 +1768,7 @@ mod tests {
 
         std::thread::sleep(std::time::Duration::from_secs(1));
 
-        assert!(complete_job(&pool, &before_complete_job.id, Some(10))
+        assert!(complete_job(&pool, &before_complete_job.id, Some(10), None)
             .await
             .is_ok());
 
@@ -1437,7 +1806,8 @@ mod tests {
         assert!(fail_job(
             &pool,
             &before_fail_job.id,
-            &crate::Error::string("some error")
+            &crate::Error::string("some error"),
+            None
         )
         .await
         .is_ok());
@@ -1578,7 +1948,7 @@ mod tests {
         // More pollers than jobs, so every job is contended and the tail of the
         // run also proves an empty queue stays empty.
         let claimed = futures_util::future::join_all(
-            (0..JOBS * 2).map(|_| async { dequeue(&pool, &[]).await.expect("dequeue") }),
+            (0..JOBS * 2).map(|_| async { dequeue(&pool, &[], None).await.expect("dequeue") }),
         )
         .await;
 
@@ -1600,12 +1970,16 @@ mod tests {
         initialize_database(&pool).await.expect("init database");
 
         let provider = SqliteQueue {
+            ready: tokio::sync::OnceCell::new(),
+            file: tokio::sync::OnceCell::new(),
+            apps: SameDatabase::default(),
             pool: pool.clone(),
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,
                 poll_interval_sec: 1,
                 reaper: None,
+                process: crate::config::WorkerProcessConfig::default(),
                 retention: None,
             },
             token: CancellationToken::new(),
@@ -1625,7 +1999,7 @@ mod tests {
             .expect("enqueue_at");
 
         assert!(
-            dequeue(&pool, &[]).await.expect("dequeue").is_none(),
+            dequeue(&pool, &[], None).await.expect("dequeue").is_none(),
             "a job scheduled for the future must not be dequeued early"
         );
         let jobs = get_all_jobs(&pool).await;
@@ -1643,7 +2017,7 @@ mod tests {
             )
             .await
             .expect("enqueue_at in the past");
-        let job = dequeue(&pool, &[]).await.expect("dequeue");
+        let job = dequeue(&pool, &[], None).await.expect("dequeue");
         assert_eq!(job.map(|j| j.name), Some("PastJob".to_string()));
     }
 
@@ -1673,7 +2047,7 @@ mod tests {
         .await
         .expect("enqueue");
 
-        let job = dequeue(&pool, &[]).await.expect("dequeue");
+        let job = dequeue(&pool, &[], None).await.expect("dequeue");
         assert_eq!(
             job.map(|j| j.name),
             Some("PostCleanupJob".to_string()),
@@ -2003,6 +2377,7 @@ mod tests {
             idle_timeout: 500,
             poll_interval_sec: 1,
             num_workers: 1,
+            process: crate::config::WorkerProcessConfig::default(),
             reaper: Some(crate::config::ReaperConfig {
                 age_minutes: 5,
                 interval_seconds: 30,
@@ -2040,6 +2415,7 @@ mod tests {
             poll_interval_sec: 1,
             num_workers: 1,
             reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             pragmas: std::collections::BTreeMap::new(),
         };
@@ -2126,19 +2502,19 @@ mod tests {
             (&job_id_1, 10),
             (&job_id_4, 5),
         ] {
-            let job = dequeue(&pool, &[])
+            let job = dequeue(&pool, &[], None)
                 .await
                 .expect("dequeue failed")
                 .expect("expected a job");
             assert_eq!(&job.id, expected_id);
             assert_eq!(job.priority, expected_priority);
-            complete_job(&pool, &job.id, None)
+            complete_job(&pool, &job.id, None, None)
                 .await
                 .expect("Failed to complete job");
         }
 
         // No more jobs
-        let job = dequeue(&pool, &[]).await.expect("dequeue failed");
+        let job = dequeue(&pool, &[], None).await.expect("dequeue failed");
         assert!(job.is_none());
     }
 
@@ -2187,9 +2563,10 @@ mod tests {
             poll_interval_sec: 1,
             reaper: None,
             retention: None,
+            process: WorkerProcessConfig::default(),
         };
         let token = CancellationToken::new();
-        let handles = registry.run::<SqliteDriver>(&pool, &opts, &token, &[]);
+        let handles = registry.run::<SqliteDriver>(&pool, &opts, &token, &[], None);
 
         // Wait a bit for the worker to process the job
         sleep(Duration::from_secs(1)).await;
@@ -2291,19 +2668,19 @@ mod tests {
         assert_eq!(all_jobs.len(), 4);
 
         // 1. Worker with no tags should only get untagged jobs
-        let job = dequeue(&pool, &[]).await.expect("dequeue failed");
+        let job = dequeue(&pool, &[], None).await.expect("dequeue failed");
         assert!(job.is_some());
         let job = job.unwrap();
         assert_eq!(job.id, no_tag_id);
         assert!(job.tags.is_none());
 
         // Mark the job as completed to remove it from the queued items
-        complete_job(&pool, &job.id, None)
+        complete_job(&pool, &job.id, None, None)
             .await
             .expect("Failed to complete job");
 
         // 2. Worker with "email" tag should get one of the email-tagged jobs
-        let job = dequeue(&pool, &["email".to_string()])
+        let job = dequeue(&pool, &["email".to_string()], None)
             .await
             .expect("dequeue failed");
         assert!(job.is_some());
@@ -2316,12 +2693,12 @@ mod tests {
         assert!(job.tags.as_ref().unwrap().contains(&"email".to_string()));
 
         // Mark the job as completed
-        complete_job(&pool, &job.id, None)
+        complete_job(&pool, &job.id, None, None)
             .await
             .expect("Failed to complete job");
 
         // 3. Worker with "email" tag should get the remaining email job
-        let job = dequeue(&pool, &["email".to_string()])
+        let job = dequeue(&pool, &["email".to_string()], None)
             .await
             .expect("dequeue failed");
         assert!(job.is_some());
@@ -2334,12 +2711,12 @@ mod tests {
         assert!(job.tags.as_ref().unwrap().contains(&"email".to_string()));
 
         // Mark the job as completed
-        complete_job(&pool, &job.id, None)
+        complete_job(&pool, &job.id, None, None)
             .await
             .expect("Failed to complete job");
 
         // 4. Worker with "sms" tag should get the sms job
-        let job = dequeue(&pool, &["sms".to_string()])
+        let job = dequeue(&pool, &["sms".to_string()], None)
             .await
             .expect("dequeue failed");
         assert!(job.is_some());
@@ -2349,18 +2726,18 @@ mod tests {
         assert_eq!(job.tags.as_ref().unwrap(), &vec!["sms".to_string()]);
 
         // Mark the job as completed
-        complete_job(&pool, &job.id, None)
+        complete_job(&pool, &job.id, None, None)
             .await
             .expect("Failed to complete job");
 
         // 5. No more jobs should be available
-        let job = dequeue(&pool, &["email".to_string()])
+        let job = dequeue(&pool, &["email".to_string()], None)
             .await
             .expect("dequeue failed");
         assert!(job.is_none());
 
         // 6. No more jobs should be available for untagged worker
-        let job = dequeue(&pool, &[]).await.expect("dequeue failed");
+        let job = dequeue(&pool, &[], None).await.expect("dequeue failed");
         assert!(job.is_none());
     }
 
@@ -2414,7 +2791,10 @@ mod tests {
         let first = enqueue_unique(&pool, "Sync", data.clone(), None, None, "k")
             .await
             .unwrap();
-        let running = dequeue(&pool, &[]).await.unwrap().expect("job is due");
+        let running = dequeue(&pool, &[], None)
+            .await
+            .unwrap()
+            .expect("job is due");
         assert_eq!(running.id, first);
 
         let second = enqueue_unique(&pool, "Sync", data.clone(), None, None, "k")
@@ -2440,7 +2820,7 @@ mod tests {
         let first = enqueue_unique(pool, "Sync", serde_json::json!(null), None, None, "k")
             .await
             .unwrap();
-        let running = dequeue(pool, &[]).await.unwrap().expect("job is due");
+        let running = dequeue(pool, &[], None).await.unwrap().expect("job is due");
         assert_eq!(running.id, first);
         let twin = enqueue_unique(pool, "Sync", serde_json::json!(null), None, None, "k")
             .await
@@ -2460,7 +2840,7 @@ mod tests {
         let (_tree, pool) = fresh_queue().await;
         let (first, twin) = running_job_with_queued_twin(&pool).await;
 
-        SqliteDriver::retry_job(&pool, &first, Utc::now())
+        SqliteDriver::retry_job(&pool, &first, Utc::now(), None)
             .await
             .expect("retry must not hit the unique index");
 
@@ -2474,9 +2854,12 @@ mod tests {
         let first = enqueue_unique(&pool, "Sync", serde_json::json!(null), None, None, "k")
             .await
             .unwrap();
-        dequeue(&pool, &[]).await.unwrap().expect("job is due");
+        dequeue(&pool, &[], None)
+            .await
+            .unwrap()
+            .expect("job is due");
 
-        SqliteDriver::retry_job(&pool, &first, Utc::now())
+        SqliteDriver::retry_job(&pool, &first, Utc::now(), None)
             .await
             .unwrap();
 
@@ -2519,7 +2902,10 @@ mod tests {
     async fn reaping_stale_unique_twins_requeues_one() {
         let (_tree, pool) = fresh_queue().await;
         let (first, twin) = running_job_with_queued_twin(&pool).await;
-        dequeue(&pool, &[]).await.unwrap().expect("twin is due");
+        dequeue(&pool, &[], None)
+            .await
+            .unwrap()
+            .expect("twin is due");
         age_every_job(&pool).await;
 
         requeue(&pool, &1).await.unwrap();
@@ -2536,7 +2922,7 @@ mod tests {
     async fn retry_failed_skips_a_unique_job_whose_twin_is_queued() {
         let (_tree, pool) = fresh_queue().await;
         let (first, twin) = running_job_with_queued_twin(&pool).await;
-        fail_job(&pool, &first, &crate::Error::string("boom"))
+        fail_job(&pool, &first, &crate::Error::string("boom"), None)
             .await
             .unwrap();
 
@@ -2660,9 +3046,10 @@ mod tests {
             poll_interval_sec: 1,
             reaper: None,
             retention: None,
+            process: WorkerProcessConfig::default(),
         };
         let token = CancellationToken::new();
-        let handles = registry.run::<SqliteDriver>(pool, &opts, &token, &[]);
+        let handles = registry.run::<SqliteDriver>(pool, &opts, &token, &[], None);
         sleep(wait).await;
         for handle in handles {
             handle.abort();
@@ -2798,7 +3185,10 @@ mod tests {
         )
         .await
         .unwrap();
-        dequeue(&pool, &[]).await.unwrap().expect("job is due");
+        dequeue(&pool, &[], None)
+            .await
+            .unwrap()
+            .expect("job is due");
         // Pretend the job was picked up an hour ago.
         age_an_hour(&pool).await;
 
@@ -2832,7 +3222,10 @@ mod tests {
         )
         .await
         .unwrap();
-        dequeue(&pool, &[]).await.unwrap().expect("job is due");
+        dequeue(&pool, &[], None)
+            .await
+            .unwrap()
+            .expect("job is due");
         age_an_hour(&pool).await;
 
         requeue(&pool, &30).await.unwrap();

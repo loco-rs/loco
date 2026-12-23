@@ -94,3 +94,30 @@ async fn no_default_a_scope_is_the_way_in() {
     assert!(matches!(Current::get(), Err(Error::Configuration(_))));
     drop((first, second));
 }
+
+/// A guard is not the scope by itself; `scope` makes it one, savepoints included.
+#[tokio::test]
+async fn a_begin_guard_can_be_the_scope() {
+    let db = tagged("guard").await;
+    let count = || async {
+        let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM def_t").one().await?;
+        Ok::<_, Error>(n)
+    };
+    let insert = || raw::execute("INSERT INTO def_t VALUES ('more')").run();
+
+    let tx = db.begin().await.unwrap();
+    tx.scope(async { insert().await.unwrap() }).await;
+    let sp = tx.savepoint("sp").await.unwrap();
+    let in_savepoint = sp
+        .scope(async {
+            insert().await.unwrap();
+            count().await.unwrap()
+        })
+        .await;
+    assert_eq!(in_savepoint, 3);
+    sp.rollback().await.unwrap();
+    assert_eq!(tx.scope(async { count().await.unwrap() }).await, 2);
+    tx.rollback().await.unwrap();
+    assert_eq!(db.scope(async { count().await.unwrap() }).await, 1);
+    assert!(Current::get().is_err());
+}

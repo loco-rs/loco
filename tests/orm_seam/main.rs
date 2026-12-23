@@ -763,6 +763,59 @@ async fn truncate_status_and_reset() {
     .await;
 }
 
+/// Jobs can be queued before a worker has ever started, on the tables the
+/// database commands leave.
+#[tokio::test]
+async fn db_commands_create_the_queue() {
+    use loco_rs::{
+        boot::{run_db, RunDbCommand},
+        config::{QueueConfig, WorkerMode},
+    };
+
+    for command in [
+        || RunDbCommand::Migrate,
+        || RunDbCommand::Prepare,
+        || RunDbCommand::Reset,
+    ] {
+        on_each_dialect(|test_db| async move {
+            let mut config = test_db.config();
+            config.database.auto_migrate = false;
+            config.workers.mode = WorkerMode::BackgroundQueue;
+            let (kind, table) = if config.database.uri.starts_with("sqlite") {
+                ("Sqlite", "sqlt_loco_queue")
+            } else {
+                ("Postgres", "pg_loco_queue")
+            };
+            let queue: QueueConfig = serde_json::from_value(
+                serde_json::json!({ "kind": kind, "uri": config.database.uri }),
+            )
+            .unwrap();
+            config.queue = Some(queue);
+            let mut ctx = loco_rs::boot::create_context::<SeamApp>(&Environment::Test, config)
+                .await
+                .expect("context");
+
+            run_db::<SeamApp>(&ctx, command()).await.unwrap();
+            for table in [table.to_string(), format!("{table}_processes")] {
+                let (rows,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM {table}"))
+                    .one()
+                    .on(&ctx.db)
+                    .await
+                    .unwrap();
+                assert_eq!(rows, 0);
+            }
+            // The queue's tables are not the app's.
+            let schema = db::dump_schema(&ctx.db).await.unwrap();
+            assert!(!schema.contains("loco_queue"), "{schema}");
+
+            ctx.queue_provider = None;
+            ctx.db.close().await;
+            test_db.drop_db().await;
+        })
+        .await;
+    }
+}
+
 #[tokio::test]
 async fn db_prepare_fixtures_load_and_drop() {
     use loco_rs::boot::{run_db, RunDbCommand};

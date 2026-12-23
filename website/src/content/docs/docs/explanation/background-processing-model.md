@@ -24,6 +24,14 @@ You implement `Job::perform`, register the job in `Hooks::jobs`, and enqueue wor
 
 The batch form, `perform_all_later`, follows the same contract for many jobs at once: one `Vec` of ids back, in input order, and one round trip to the queue instead of one per job. Each built-in provider implements `QueueProvider::enqueue_batch` atomically — a single transaction on Postgres/SQLite, a `MULTI`/`EXEC` pipeline on Redis — so a batch either fully enqueues or leaves nothing behind. The trait has a default `enqueue_batch` that loops over `enqueue`, so a third-party provider keeps compiling and gets the batch semantics without the atomicity until it overrides the method. This mirrors Rails' `ActiveJob.perform_all_later`, which falls back to individual enqueues on adapters without bulk support.
 
+## At least once
+
+A queued job runs at least once, and in rare cases twice. Each worker process keeps a heartbeat in the queue's database, as Solid Queue's do. When a process stops writing it, another worker returns its jobs to the queue. Nobody can tell from outside how far such a job had come, so it starts again from the beginning. The alternative, not to run it again, loses work silently. That is why a job should do no harm when it runs twice.
+
+The heartbeat belongs to the process and not to the job, and has a thread of its own. How long a job runs, or whether it ever yields, says nothing about whether its worker is alive. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies).
+
+A job queued in a database transaction follows that transaction: see [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
+
 ## The two SQL backends share one implementation
 
 Postgres and SQLite queueing used to be two independent, parallel implementations that had to be kept in sync by hand. As of the 1.0 line they're de-duplicated behind one internal `Driver` trait:
