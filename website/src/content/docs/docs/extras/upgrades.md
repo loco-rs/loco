@@ -87,7 +87,7 @@ loco-rs = { workspace = true, features = ["testing"] }
 
 Keep `validator` and `uuid` if your own code names them; `Uuid` and `Validate`
 are in `loco_rs::prelude`. Keep `async-trait` while an initializer or
-`Authenticable` uses it. Remove a direct `sqlx` dependency or match its
+`SessionUser` uses it. Remove a direct `sqlx` dependency or match its
 version to Loco's.
 
 Several features were renamed. The old names still work in 2.0 and are removed
@@ -330,7 +330,9 @@ impl Change for Migration {
 ### Step 4: models
 
 Delete `src/models/_entities/`. Each table is one `#[model]` struct, with the
-relations and validations on it.
+relations and validations on it. Its file is named after the struct, as in
+Rails: `src/models/user.rs`, not `users.rs`. The generators look for models
+under that name.
 
 ```rust no-syntax-check="before and after in one block"
 // before: src/models/users.rs, beside the generated _entities/users.rs
@@ -364,14 +366,14 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-// after: src/models/users.rs
+// after: src/models/user.rs
 fn new_api_key() -> String {
     format!("lo-{}", Uuid::new_v4())
 }
 
 #[model(crate = loco_rs::orm)]
 #[derive(Deserialize)]
-#[has_many(posts: super::posts::Post)]
+#[has_many(posts: super::post::Post)]
 pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
@@ -461,7 +463,7 @@ impl User {
     }
 }
 
-let user = ctx.db.transaction(async |_tx| {
+let user = transaction(async |_tx| {
     user.change().set(User::name, name).update().await
 }).await?;
 ```
@@ -488,25 +490,47 @@ impl User {
 user.verified().await?;
 ```
 
-`Utc` is not in the prelude: in `src/models/users.rs`, `use
+`Utc` is not in the prelude: in `src/models/user.rs`, `use
 chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
 
-A model method that needs a transaction has no `ctx`: it calls the prelude's
-`transaction(async |_tx| { .. }).await`. The block may return `ModelResult`.
+`transaction` is in the prelude and runs on the database in scope, so a model
+method can call it too. The block may return `ModelResult`.
 
-If the model signs users in, `Authenticable` keeps its `#[async_trait]` and
-takes the database last:
+If the model signs users in, `Authenticable` becomes `SessionUser`, which names
+no database:
 
 ```rust no-syntax-check="before and after in one block"
 // before
-async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-    Self::find_by_api_key(db, api_key).await
+#[async_trait]
+impl Authenticable for Model {
+    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
+        Self::find_by_api_key(db, api_key).await
+    }
+    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
+        Self::find_by_pid(db, claims_key).await
+    }
 }
 
 // after
-async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-    db.scope(Self::find_by_api_key(api_key)).await
+#[async_trait]
+impl SessionUser for User {
+    async fn find_by_session_id(_ctx: &AppContext, pid: &str) -> Result<Option<Self>> {
+        let Ok(pid) = Uuid::parse_str(pid) else { return Ok(None) };
+        Ok(Self::find_by(Self::pid.eq(pid)).await?)
+    }
+    async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
+        Ok(Self::find_by(Self::api_key.eq(key)).await?)
+    }
 }
+```
+
+The default `find_by_claims` hands the token's `pid` to `find_by_session_id`,
+so tokens that 1.x issued keep working. Say in `config/*.yaml` how a request may
+sign in; without it only the session cookie counts:
+
+```yaml
+auth:
+  strategies: [jwt, api_key]
 ```
 
 Requests, jobs and tasks have a database in scope. Elsewhere, or to use a second
@@ -614,7 +638,19 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   `Page::from_query` (`src/dtos/common.rs`), import `loco_rs::orm::Page` under
   another name (`use loco_rs::orm::Page as OrmPage;`), `res.page` becomes `res.items` and
   `res.meta.page` becomes `res.page`, and so on for the other three. `?page=0`
-  now answers with `page: 1`.
+  now answers with `page: 1`. Loco's own envelope, which new apps use, is
+  `Pager::from(page)`: `{"results": [..], "pagination": {..}}`. Keep your `Page`
+  if clients read its JSON.
+- One extractor says who is signed in, whatever the credential. `auth::JWT`,
+  `auth::JWTWithUser<T>`, `auth::ApiToken<T>` and `Authenticable` are gone:
+
+  | 1.x | 2.0 |
+  |---|---|
+  | `auth: auth::JWT`, then `User::find_by_pid(&ctx.db, &auth.claims.pid)` | `CurrentUser(user): CurrentUser<User>` |
+  | `auth: auth::JWTWithUser<User>`, `auth::ApiToken<User>`, then `auth.user` | the same |
+
+  A route that must accept only API keys needs its own check, because
+  `auth.strategies` holds for the whole app.
 - A handler that only used `ctx` for `&ctx.db` can drop `State(ctx)`; the
   compiler warns about each one.
 - `#[debug_handler]` needs `(state = AppContext)` in a handler that no longer
@@ -808,6 +844,9 @@ impl Hooks for App {
 - `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
   db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
   stops with an error.
+- `Hooks::middlewares` returned a list; `Hooks::middleware(stack)` changes the
+  default one, outermost layer first: `stack.push(..)`, `insert_before::<M>(..)`,
+  `swap::<M>(..)`, `remove::<M>()`.
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
 - Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}` and your own
@@ -1138,7 +1177,7 @@ auth:
 
 **A reset link is not queued.** A mail sent with `deliver_later` is queued as rendered text, link included. The generated authentication now queues `PasswordResetJob` with the address, and the token is made when the job runs. An app generated earlier keeps its code; to change it, copy the job from [Send an email](/docs/how-to/send-email#a-mail-with-a-secret-in-it).
 
-**New apps get a different sign-in.** `loco new` now writes the output of `cargo loco generate authentication` (`User` and `Session` models, `/api/session` and `/api/passwords`, or HTML forms) in place of the `/api/auth/*` starter. An existing app keeps its own code and needs no change. Do not run the generator over it: it stops when `src/models/users.rs` exists.
+**New apps get a different sign-in.** `loco new` now writes the output of `cargo loco generate authentication` (`User` and `Session` models, `/api/session` and `/api/passwords`, or HTML forms) in place of the `/api/auth/*` starter. An existing app keeps its own code and needs no change. Do not run the generator over it: it stops when the app has a `User` model.
 
 ## Background work is a `Job`
 
@@ -1320,16 +1359,15 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 | `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create()` |
 | `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()` |
 | `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy()` / `Post::filter(c).delete_all()` |
-| `db.transaction(\|txn\| Box::pin(async move { .. }))` | `db.transaction(async \|tx\| { .. })` |
+| `db.transaction(\|txn\| Box::pin(async move { .. }))` | `transaction(async \|_tx\| { .. })`, or `db.transaction(..)` for another database |
 | `DbErr` / `ModelError::DbErr(e)` | `orm::Error` / `ModelError::Orm(e)` (boxed) |
 | `loco_rs::model::query::*` (`condition()`, `date_range`, `paginate`) | removed: use `Cond`, `between` / `in_range`, and `.paginate(..)` ([Query DSL & pagination](/docs/reference/query-pagination)) |
 | `TenantEntity` / `TenantActiveModelExt` | `TenantModel` / `TenantQueryExt` (`multi-tenancy` feature) |
 
 Other API changes that come with it:
 
-- **`Authenticable`** takes the database last:
-  `find_by_api_key(key, db)` / `find_by_claims_key(key, db)`, with
-  `db: &Db`.
+- **`Authenticable`** is gone: implement `SessionUser` and take
+  `CurrentUser<User>` ([Step 5](#step-5-queries)).
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
   404, `UniqueViolation` / `Stale` 409, the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
@@ -1341,8 +1379,8 @@ Other API changes that come with it:
 
 `cargo loco db entities` no longer exists, so you can uninstall `sea-orm-cli`
 and drop it from CI. `cargo loco doctor` no longer checks for it. The
-database commands are `cargo loco db create | migrate | down | redo | reset |
-status | truncate | seed | schema | migrations import` (see the [CLI reference](/docs/reference/cli)).
+database commands are `cargo loco db create | migrate | rollback | redo |
+reset | status | truncate | seed | schema | migrations import` (see the [CLI reference](/docs/reference/cli)).
 
 ## Upgrade from 1.0.x to 1.1
 
