@@ -190,7 +190,7 @@ impl Generator<'_> {
                 // Not of the expression's span: written inside a macro, that one does not see it.
                 let seen = quote!(&__v);
                 let call_validator = quote_spanned! { with.span() =>
-                    #p::ModelValidator::<Self>::run(&#with, #seen);
+                    #p::ModelValidator::<Self>::validate(&#with, #seen);
                 };
                 let mut gates = Vec::new();
                 if !check.contexts.is_empty() {

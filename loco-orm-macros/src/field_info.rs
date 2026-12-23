@@ -502,7 +502,7 @@ pub fn parse_validate(
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     // `options(extra = "..")` beside the rules: values of your own a message reads as `%{extra}`.
-    let mut options: Vec<(String, Expr)> = Vec::new();
+    let mut user_options: Vec<(String, Expr)> = Vec::new();
     for meta in &metas {
         if let Meta::List(list) = meta
             && list.path.is_ident("options")
@@ -513,7 +513,7 @@ pub fn parse_validate(
                 let Some(name) = pair.path.get_ident() else {
                     return Err(Error::new(pair.path.span(), "expected `name = value`"));
                 };
-                options.push((name.unraw().to_string(), pair.value));
+                user_options.push((name.unraw().to_string(), pair.value));
             }
         }
     }
@@ -972,8 +972,8 @@ pub fn parse_validate(
         let filed = also
             .as_ref()
             .map_or_else(|| col.clone(), |also| quote!(Self::#also));
-        let extras = (!options.is_empty()).then(|| {
-            let (names, values): (Vec<_>, Vec<_>) = options.iter().cloned().unzip();
+        let extras = (!user_options.is_empty()).then(|| {
+            let (names, values): (Vec<_>, Vec<_>) = user_options.iter().cloned().unzip();
             quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
         });
         let stmt = quote! {

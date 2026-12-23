@@ -1673,7 +1673,7 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 | `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
 | `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `without` for the opposite, `with_by`/`without_by = f` for a regex per record; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z`; NULL is matched as `""` |
 | `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
-| `acceptance` | `acceptance`, `acceptance(accept = "yes")` | a tick that is not stored is a `#[transient]` field; NULL passes unless `acceptance(allow_nil = false)` |
+| `acceptance` | `acceptance`, `acceptance(accept = "yes")` | a tick that is not stored is a `#[transient]` field; NULL passes unless `allow_nil = false` |
 | `confirmation` | `confirmation`, `confirmation(case_sensitive = false)`, and a `#[transient]` field `<name>_confirmation` | not checked while the confirmation is NULL; the error is on the confirmation (below) |
 | `validates_associated` | `Graph::save` validates what it attaches ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns) of the querying guide); `validate`/`validate = false` on the relation | a loaded collection is never validated implicitly |
 | `validates_each` | `with = f` with `fn(&Validator<M>, &'static str, Option<&T>)`, or `custom = fn(&T) -> Result<(), String>` | one function can serve many columns |
@@ -1764,7 +1764,7 @@ use loco_orm::{error::ErrorKind, model::Model};
 struct Closed { reason: &'static str }
 
 impl<M: Model> ModelValidator<M> for Closed {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.base(self.reason);
     }
 }
