@@ -142,8 +142,14 @@ pub struct PaginationQuery {
   }
   ```
 
+- A `page_size` in a request that is above `server.max_page_size` (default 100, `0` for no maximum) is lowered to it. A `PaginationQuery` that your code builds, and `paginate` itself, have no maximum.
+- `PaginationUpTo<MAX>` is a `PaginationQuery` whose maximum is `MAX` instead of the setting: `Query(p): Query<PaginationUpTo<1000>>`, then `p.page` and `p.page_size`.
 - `PaginationQuery::page(page: u64) -> Self` — the given page with the default page size.
 - `impl Default for PaginationQuery` — `page_size = 25`, `page = 1`.
+
+### Keyset pagination
+
+`Query::keyset(&keyset)` orders by a keyset, `.after(cursor)` starts after a row, and `.limit(n).page(cursor_of)` returns the rows and the next cursor. `limit` takes the number it is given: when the number comes from a request, read it with `PaginationQuery` or `PaginationUpTo` so it has a maximum. loco-orm's guide (`loco-orm/docs/guide/querying.md`) describes keysets in full.
 
 ### `Pager<T>` and `PagerMeta`
 

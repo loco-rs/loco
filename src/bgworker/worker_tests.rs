@@ -32,6 +32,8 @@ enum Kind {
 struct Backend {
     kind: Kind,
     uri: String,
+    /// How long the jobs of a stopping worker may take to finish.
+    stop: Duration,
     _keep: Box<dyn Any>,
 }
 
@@ -44,25 +46,32 @@ const KINDS: &[Kind] = &[
     Kind::Redis,
 ];
 
-/// A queue at `uri`; `process` is its `process:` settings, null for none.
-async fn queue(kind: Kind, uri: &str, process: &serde_json::Value) -> Queue {
+/// A queue at `uri`; `process` is its `process:` settings, null for none. Running
+/// jobs get `stop` to finish.
+async fn queue(kind: Kind, uri: &str, process: &serde_json::Value, stop: Duration) -> Queue {
     let mut config = json!({ "uri": uri, "num_workers": 1 });
     if !process.is_null() {
         config["process"] = process.clone();
     }
     match kind {
         #[cfg(feature = "sqlite")]
-        Kind::Sqlite => super::sqlt::create_provider(&serde_json::from_value(config).unwrap())
-            .await
-            .unwrap(),
+        Kind::Sqlite => {
+            super::sqlt::create_provider(&serde_json::from_value(config).unwrap(), stop)
+                .await
+                .unwrap()
+        }
         #[cfg(feature = "postgres")]
-        Kind::Postgres => super::pg::create_provider(&serde_json::from_value(config).unwrap())
-            .await
-            .unwrap(),
+        Kind::Postgres => {
+            super::pg::create_provider(&serde_json::from_value(config).unwrap(), stop)
+                .await
+                .unwrap()
+        }
         #[cfg(feature = "redis")]
-        Kind::Redis => super::redis::create_provider(&serde_json::from_value(config).unwrap())
-            .await
-            .unwrap(),
+        Kind::Redis => {
+            super::redis::create_provider(&serde_json::from_value(config).unwrap(), stop)
+                .await
+                .unwrap()
+        }
     }
 }
 
@@ -91,12 +100,13 @@ impl Backend {
         Self {
             kind,
             uri,
+            stop: Duration::from_secs(5),
             _keep: keep,
         }
     }
 
     async fn queue(&self, process: &serde_json::Value) -> Queue {
-        queue(self.kind, &self.uri, process).await
+        queue(self.kind, &self.uri, process, self.stop).await
     }
 
     /// Moves the last heartbeat of every worker process `seconds` back.
@@ -137,7 +147,6 @@ fn fast(max_recoveries: u32) -> serde_json::Value {
     json!({
         "heartbeat_interval_seconds": 1,
         "alive_threshold_seconds": 3,
-        "shutdown_timeout_seconds": 0,
         "max_recoveries": max_recoveries,
     })
 }
@@ -190,10 +199,10 @@ impl Victim {
             .enable_all()
             .build()
             .unwrap();
-        let (kind, uri) = (backend.kind, backend.uri.clone());
+        let (kind, uri, stop) = (backend.kind, backend.uri.clone(), backend.stop);
         let handler = handler(&runs, std::future::pending);
         runtime.spawn(async move {
-            let queue = queue(kind, &uri, &process).await;
+            let queue = queue(kind, &uri, &process, stop).await;
             queue
                 .0
                 .register_handler("Job".to_string(), handler)
@@ -355,9 +364,9 @@ fn a_job_that_keeps_killing_its_worker_fails() {
 
 #[test]
 fn a_worker_that_stops_returns_unfinished_jobs_after_the_timeout() {
-    on_each(|backend| async move {
-        let mut settings = fast(0);
-        settings["shutdown_timeout_seconds"] = 2.into();
+    on_each(|mut backend| async move {
+        backend.stop = Duration::from_secs(2);
+        let settings = fast(0);
         let queue = backend.queue(&settings).await;
         let id = enqueue(&queue, "Job").await;
         let runs = Arc::new(AtomicUsize::new(0));

@@ -366,6 +366,30 @@ These compile, and some of them answer 200:
 | ``the response was not sent: `app::views::PostView` does not serialize to JSON: key must be a string. What the handler wrote to the database before this is saved`` | The 500 came after the write, as when a Rails view raises. Fix the type (here a map whose keys are not strings). The same goes for any error after a commit, such as `no route runs the handler` from `path()` (§14): what must not be saved without the response goes in the same `transaction(..)` block. |
 | ``configuration: fixtures posts `hello`: `user: anne` names no row: the users fixtures have no `anne`, they have `ann`, `bob` `` | A reference in `tests/fixtures/posts.yml` to a label that `users.yml` does not have. |
 
+## 17. The log says "this request blocked a server thread", or every request is slow at once
+
+The handler ran for more than 250 ms without an `.await` (the warning is logged
+in development only; `path` names the request). While it does, other requests
+wait, also `/_ping`. Look for `std::thread::sleep`, `std::fs`, a blocking HTTP
+client or driver, hashing, image work, a long loop.
+
+| The work | Fix |
+|---|---|
+| has an async version | use it: `tokio::time::sleep`, `tokio::fs`, `reqwest::Client`, the ORM |
+| is CPU work or a blocking library, and the client needs the result | `tokio::task::spawn_blocking(move \|\| work(input)).await.map_err(Error::wrap)?` |
+| can finish after the response | a `Job` with `perform_later` |
+
+`timeout_request` does not help: it can only stop a handler at an `.await`.
+
+## 18. The client sees a closed connection, or fewer rows than it asked for
+
+| Symptom | Cause |
+|---|---|
+| `page_size` in the response is lower than asked | A request can ask for `server.max_page_size` rows (100). Use `Query<PaginationUpTo<1000>>` on the endpoint, or raise the setting |
+| reading the body fails with `the client sent no data for 30000 ms` | `server.timeouts.body`: the client stopped in the middle of the body |
+| a load balancer reports resets on reused connections | `server.timeouts.idle` (65 s) must be longer than the balancer's idle time |
+| a request is cut off at a deploy | It took longer than `shutdown_timeout` (25 s). Long work belongs in a job |
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors

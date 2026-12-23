@@ -69,6 +69,7 @@ pub mod net;
 pub mod notifications;
 mod say;
 pub mod scheduler;
+mod server;
 mod spawn;
 pub use spawn::spawn;
 pub mod task;

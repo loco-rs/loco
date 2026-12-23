@@ -651,24 +651,27 @@ async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
         .drop(true)
         .create()
         .expect("temp dir");
-    let queue = sqlt::create_provider(&crate::config::SqliteQueueConfig {
-        uri: format!(
-            "sqlite://{}?mode=rwc",
-            tree.root.join("queue.sqlite").display()
-        ),
-        dangerously_flush: false,
-        enable_logging: false,
-        max_connections: 1,
-        min_connections: 1,
-        connect_timeout: 500,
-        idle_timeout: 500,
-        poll_interval_sec: 1,
-        num_workers: 1,
-        reaper: None,
-        process: crate::config::WorkerProcessConfig::default(),
-        retention: None,
-        pragmas: BTreeMap::new(),
-    })
+    let queue = sqlt::create_provider(
+        &crate::config::SqliteQueueConfig {
+            uri: format!(
+                "sqlite://{}?mode=rwc",
+                tree.root.join("queue.sqlite").display()
+            ),
+            dangerously_flush: false,
+            enable_logging: false,
+            max_connections: 1,
+            min_connections: 1,
+            connect_timeout: 500,
+            idle_timeout: 500,
+            poll_interval_sec: 1,
+            num_workers: 1,
+            reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
+            retention: None,
+            pragmas: BTreeMap::new(),
+        },
+        std::time::Duration::from_secs(5),
+    )
     .await
     .expect("sqlite queue");
     queue.setup().await.expect("queue setup");

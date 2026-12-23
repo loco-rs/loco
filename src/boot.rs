@@ -117,16 +117,27 @@ pub async fn start<H: Hooks>(
             H::serve(router, &app_context, &server_config).await?;
         }
         (Some(router), Some(tags)) => {
-            let handle = if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
-                Some(start_queue_worker(&app_context, tags)?)
+            if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
+                let handle = start_queue_worker(&app_context, tags)?;
+                // An override of `Hooks::serve` may return without a signal.
+                let served = tokio::sync::Notify::new();
+                let serve = async {
+                    H::serve(router, &app_context, &server_config).await?;
+                    served.notify_one();
+                    Ok(())
+                };
+                // The worker stops at the signal, not after the last request:
+                // both then have the same `shutdown_timeout`.
+                let work = async {
+                    select! {
+                        () = shutdown_signal() => {}
+                        () = served.notified() => {}
+                    }
+                    shutdown_and_await_queue_worker(&app_context, handle).await
+                };
+                tokio::try_join!(serve, work)?;
             } else {
-                None
-            };
-
-            H::serve(router, &app_context, &server_config).await?;
-
-            if let Some(handle) = handle {
-                shutdown_and_await_queue_worker(&app_context, handle).await?;
+                H::serve(router, &app_context, &server_config).await?;
             }
         }
         (None, Some(tags)) => {
@@ -136,11 +147,24 @@ pub async fn start<H: Hooks>(
                 None
             };
 
-            await_shutdown_then_run_hook::<H>(&app_context, shutdown_signal()).await;
-
-            if let Some(handle) = handle {
-                shutdown_and_await_queue_worker(&app_context, handle).await?;
-            }
+            shutdown_signal().await;
+            let hook = async {
+                let hook = await_shutdown_then_run_hook::<H>(&app_context, std::future::ready(()));
+                if tokio::time::timeout(shutdown_limit(&app_context), hook)
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("the shutdown limit has passed; on_shutdown did not finish");
+                }
+                Ok(())
+            };
+            let work = async {
+                match handle {
+                    Some(handle) => shutdown_and_await_queue_worker(&app_context, handle).await,
+                    None => Ok(()),
+                }
+            };
+            tokio::try_join!(hook, work)?;
         }
         _ => {}
     }
@@ -194,10 +218,24 @@ fn start_queue_worker(app_context: &AppContext, tags: Vec<String>) -> Result<Joi
     Err(Error::QueueProviderMissing)
 }
 
+/// The time a process has to stop, from the signal: the config's
+/// [`shutdown_timeout`](Config::shutdown_timeout), for requests and jobs alike.
+fn shutdown_limit(app_context: &AppContext) -> std::time::Duration {
+    std::time::Duration::from_millis(app_context.config.shutdown_timeout)
+}
+
+/// How long a worker has after [`shutdown_limit`] to return the jobs it stopped
+/// to the queue.
+const RETURN_JOBS_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Tells the queue worker to take no more jobs and waits for the ones it is
+/// running. The worker stops what is left at [`shutdown_limit`] and returns it to
+/// the queue; one that takes longer than [`RETURN_JOBS_LIMIT`] is left behind.
 async fn shutdown_and_await_queue_worker(
     app_context: &AppContext,
     handle: JoinHandle<()>,
 ) -> Result<(), Error> {
+    let limit = shutdown_limit(app_context);
     if let Some(queue) = &app_context.queue_provider {
         queue.shutdown()?;
     }
@@ -206,6 +244,10 @@ async fn shutdown_and_await_queue_worker(
     select! {
         _ = handle => {}
         () = shutdown_signal() => {}
+        () = tokio::time::sleep(limit + RETURN_JOBS_LIMIT) => tracing::warn!(
+            limit_ms = limit.as_millis(),
+            "the shutdown limit has passed and the queue worker is still busy; leaving it"
+        ),
     }
     Ok(())
 }
@@ -508,6 +550,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             let prepared = db::cli_migrator::<H>(&app_context.db)
                 .prepare(H::schema(), db::IGNORED_TABLES)
                 .await?;
+            // Before the seeds, which can enqueue jobs.
+            set_up_queue(app_context).await?;
             if prepared.loaded {
                 say!("Loaded the schema from `Hooks::schema`");
             }
@@ -859,7 +903,12 @@ async fn setup_routes_scoped<H: Hooks>(
 
     // `mount_routes` scoped the routes it mounted; this covers what the
     // `after_routes` hooks added (the clock, `errors:` and route table).
-    Ok(crate::controller::scope_requests(router, app_context))
+    let router = crate::controller::scope_requests(router, app_context);
+    if app_context.environment == Environment::Development {
+        let watch = axum::middleware::from_fn(crate::controller::blocking::warn_when_blocking);
+        return Ok(router.layer(watch));
+    }
+    Ok(router)
 }
 
 pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
@@ -1338,6 +1387,220 @@ mod tests {
             shutdown_hook_fired.load(Ordering::SeqCst),
             "on_shutdown should fire after shutdown resolves"
         );
+    }
+
+    /// Stops a real process while it runs a job, for a worker alone and for a
+    /// server with a worker: the job has `shutdown_timeout` from the signal and
+    /// then goes back to the queue, whether it waits or blocks its thread.
+    #[cfg(all(unix, feature = "sqlite"))]
+    #[test]
+    fn a_stopping_process_returns_its_jobs_at_the_shutdown_limit() {
+        use std::time::{Duration, Instant};
+
+        use crate::bgworker::{self, JobStatus, Queue};
+
+        const CHILD: &str = "LOCO_TEST_STOPPING_PROCESS";
+        const LIMIT: Duration = Duration::from_millis(1500);
+
+        struct Endless;
+
+        impl crate::jobs::Job for Endless {
+            type Args = crate::jobs::Json<bool>;
+
+            async fn perform(
+                _ctx: &AppContext,
+                crate::jobs::Json(blocks): Self::Args,
+            ) -> Result<()> {
+                if blocks {
+                    std::thread::sleep(Duration::from_secs(60));
+                }
+                std::future::pending().await
+            }
+        }
+
+        async fn context(uri: &str) -> (AppContext, Arc<Queue>) {
+            let mut ctx = get_app_context().await;
+            ctx.config.shutdown_timeout = u64::try_from(LIMIT.as_millis()).unwrap();
+            ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+            ctx.config.queue = serde_json::from_value(serde_json::json!({
+                "kind": "Sqlite", "uri": uri, "num_workers": 1,
+            }))
+            .unwrap();
+            let queue = bgworker::create_queue_provider(&ctx.config)
+                .await
+                .unwrap()
+                .unwrap();
+            queue.setup().await.unwrap();
+            ctx.queue_provider = Some(queue.clone());
+            (ctx, queue)
+        }
+
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+
+        // The process that is stopped: this test again, with its part given.
+        if let Ok(part) = env::var(CHILD) {
+            let (kind, uri) = part.split_once(' ').unwrap();
+            runtime.block_on(async {
+                let (app_context, queue) = context(uri).await;
+                queue.register_job::<Endless>(&app_context).await.unwrap();
+                let boot = BootResult {
+                    app_context,
+                    router: kind.contains("server").then(Router::new),
+                    worker: Some(vec![]),
+                    run_scheduler: false,
+                };
+                let params = ServeParams {
+                    port: 0,
+                    binding: "127.0.0.1".to_string(),
+                };
+                start::<ShutdownFlagHooks>(boot, params, true)
+                    .await
+                    .unwrap();
+            });
+            // The blocked thread is the command line's to deal with.
+            std::process::exit(0);
+        }
+
+        let check = |kind: &'static str| {
+            let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+            let uri = format!("sqlite://{}?mode=rwc", dir.root.join("queue").display());
+            let (_ctx, queue) = runtime.block_on(context(&uri));
+            let status = || {
+                let jobs = runtime.block_on(queue.get_jobs(None, None)).unwrap();
+                jobs[0].status.clone()
+            };
+            runtime
+                .block_on(queue.enqueue(
+                    <Endless as crate::jobs::Job>::job_name().to_string(),
+                    None,
+                    kind.contains("blocks"),
+                    None,
+                    None,
+                ))
+                .unwrap();
+            let mut process = std::process::Command::new(env::current_exe().unwrap())
+                .args(["--exact", "--test-threads=1"])
+                .arg("boot::tests::a_stopping_process_returns_its_jobs_at_the_shutdown_limit")
+                .env(CHILD, format!("{kind} {uri}"))
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            let within = |what: &str, limit: Duration, done: &mut dyn FnMut() -> bool| {
+                let since = Instant::now();
+                while !done() {
+                    assert!(since.elapsed() < limit, "{kind}: {what}");
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                since.elapsed()
+            };
+            within("the job starts", Duration::from_secs(30), &mut || {
+                status() == JobStatus::Processing
+            });
+            std::process::Command::new("kill")
+                .args(["-TERM", &process.id().to_string()])
+                .status()
+                .unwrap();
+            let mut exit = None;
+            let took = within("the process ends", LIMIT + RETURN_JOBS_LIMIT, &mut || {
+                exit = process.try_wait().unwrap();
+                exit.is_some()
+            });
+            assert!(exit.unwrap().success(), "{kind}: {exit:?}");
+            assert!(took >= LIMIT, "{kind}: stopped after {took:?}");
+            assert_eq!(status(), JobStatus::Queued, "{kind}");
+        };
+        let check = &check;
+        std::thread::scope(|scope| {
+            for kind in [
+                "worker",
+                "server-worker",
+                "worker-blocks",
+                "server-worker-blocks",
+            ] {
+                scope.spawn(move || check(kind));
+            }
+        });
+    }
+
+    #[tokio::test]
+    async fn jobs_have_the_shutdown_limit_to_finish() {
+        let mut ctx = get_app_context().await;
+        ctx.config.shutdown_timeout = 200;
+        let (log, _logging) = crate::server::tests::Log::collect();
+        let stop = |job| async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                shutdown_and_await_queue_worker(&ctx, tokio::spawn(job)),
+            )
+            .await
+            .expect("the shutdown ends")
+            .unwrap();
+        };
+
+        let (finished, finishes) = tokio::sync::oneshot::channel();
+        stop(Box::pin(async {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            finished.send(()).unwrap();
+        }) as futures_util::future::BoxFuture<'static, ()>)
+        .await;
+        assert_eq!(finishes.await, Ok(()));
+        assert!(!log.text().contains("shutdown limit"), "{}", log.text());
+
+        stop(Box::pin(std::future::pending())).await;
+        assert!(
+            log.text().contains("the shutdown limit has passed"),
+            "{}",
+            log.text()
+        );
+    }
+
+    /// An app with one route whose handler keeps its thread.
+    struct BlockingHooks;
+
+    async fn block() -> Result<axum::response::Response> {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        crate::controller::format::empty()
+    }
+
+    impl Hooks for BlockingHooks {
+        fn app_name() -> &'static str {
+            "blocking_hooks_test"
+        }
+
+        #[cfg(loco_db)]
+        fn migrations() -> loco_orm::migrate::Migrations {
+            loco_orm::migrate::Migrations::new()
+        }
+
+        fn routes(routes: &mut RouteSet) {
+            routes.get("/block", block);
+        }
+    }
+
+    #[tokio::test]
+    async fn only_development_warns_about_a_blocked_thread() {
+        for (environment, warns) in [
+            (Environment::Development, true),
+            (Environment::Production, false),
+        ] {
+            let mut ctx = get_app_context().await;
+            ctx.environment = environment;
+            let router = setup_routes_scoped::<BlockingHooks>(&ctx, &[])
+                .await
+                .unwrap();
+            let (log, _logging) = crate::server::tests::Log::collect();
+            let request = axum::http::Request::get("/block?token=secret")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            tower::ServiceExt::oneshot(router, request).await.unwrap();
+            let log = log.text();
+            assert_eq!(
+                log.contains("this request blocked a server thread"),
+                warns,
+                "{log}"
+            );
+            assert_eq!(log.contains("method=GET path=\"/block\""), warns, "{log}");
+        }
     }
 }
 

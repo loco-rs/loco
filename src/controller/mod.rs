@@ -55,6 +55,7 @@ use crate::model::ModelError;
 use crate::{config::ValidationResponse, errors::Error, instrumentation::scrub, Result};
 
 mod backtrace;
+pub(crate) mod blocking;
 pub mod extractor;
 pub mod format;
 pub mod inertia;

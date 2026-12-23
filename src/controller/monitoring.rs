@@ -466,14 +466,17 @@ mod tests {
 
         // Create Redis queue provider directly with failing Redis connection
         ctx.queue_provider = Some(std::sync::Arc::new(
-            bgworker::redis::create_provider(&config::RedisQueueConfig {
-                uri: failure_redis_url.to_string(),
-                dangerously_flush: false,
-                queues: None,
-                num_workers: 1,
-                reaper: None,
-                process: loco_rs::config::WorkerProcessConfig::default(),
-            })
+            bgworker::redis::create_provider(
+                &config::RedisQueueConfig {
+                    uri: failure_redis_url.to_string(),
+                    dangerously_flush: false,
+                    queues: None,
+                    num_workers: 1,
+                    reaper: None,
+                    process: loco_rs::config::WorkerProcessConfig::default(),
+                },
+                std::time::Duration::from_secs(5),
+            )
             .await
             .expect("Failed to create Redis queue provider"),
         ));

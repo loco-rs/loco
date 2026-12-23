@@ -25,6 +25,27 @@ pub struct ListQueryParams {
 }
 ```
 
+### The largest page
+
+A request cannot ask for the whole table. `PaginationQuery` lowers a `page_size` above `server.max_page_size` to that value, 100 unless you change it:
+
+```yaml
+server:
+  max_page_size: 200   # 0 allows any size
+```
+
+The response's `page_size` is the size that was used. One endpoint can have its own maximum. `PaginationUpTo` allows more (or less) than the setting:
+
+```rust
+// `?page_size=5000` gives 1000 rows.
+pub async fn export(Query(p): Query<PaginationUpTo<1000>>) -> Result<Response> {
+    let page = Post::query().order(Post::id).paginate(p.page, p.page_size).await?;
+    format::json(Pager::from(page.map(PostView::from)))
+}
+```
+
+Only what comes from a request is capped. `Post::paginate(1, 50_000)` in a job or a task reads 50,000 rows. If you read a page size from a request in another way, cap it yourself with `.min(..)`.
+
 ## 2. Paginate a model query
 
 `.paginate(page, page_size)` is a terminal on every query, like `.all()`. Build the query with your filters and order first, then page it:
@@ -51,6 +72,20 @@ Because `paginate` is just a terminal, there is nothing special about a query yo
 let page = Post::filter(Post::user_id.eq(user_id))
     .order(Post::created_at.desc())
     .paginate(2, 25)
+    .await?;
+```
+
+### With a cursor
+
+[Keyset pagination](/docs/reference/query-pagination#keyset-pagination) continues after the last row of the page before. Take its size from `PaginationQuery` too, so the same maximum applies:
+
+```rust
+let newest = Keyset::by((Post::created_at.desc(), Post::id.desc()));
+let page = Post::query()
+    .keyset(&newest)
+    .after(cursor)
+    .limit(params.pagination.page_size)
+    .page(|post| (post.created_at, post.id))
     .await?;
 ```
 

@@ -1276,6 +1276,22 @@ where
     }
 }
 
+/// Ends a process that is still there a little after its shutdown limit.
+/// Stopping is over by then, but tokio waits without a limit for a thread that
+/// is busy with blocking work (a command of the scheduler is one), so `main`
+/// may never return.
+fn exit_after_shutdown(ctx: &AppContext) {
+    let limit = std::time::Duration::from_millis(ctx.config.shutdown_timeout);
+    tokio::spawn(async move {
+        boot::shutdown_signal().await;
+        std::thread::spawn(move || {
+            std::thread::sleep(limit + std::time::Duration::from_secs(4));
+            tracing::warn!("blocking work is still running after the shutdown limit; exiting");
+            exit(0);
+        });
+    });
+}
+
 fn print_reply(format: OutputFormat, reply: &Reply) {
     match format {
         OutputFormat::Json => println!("{}", output::success_json(&reply.json)),
@@ -1607,6 +1623,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
+            exit_after_shutdown(&boot_result.app_context);
             start::<H>(boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
             Ok(Reply::silent())
@@ -1675,6 +1692,7 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
+            exit_after_shutdown(&app_context);
             run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
         }
         #[cfg(debug_assertions)]
@@ -1953,6 +1971,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
+            exit_after_shutdown(&boot_result.app_context);
             start::<H>(boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
             Ok(Reply::silent())

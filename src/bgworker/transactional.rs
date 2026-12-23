@@ -348,7 +348,9 @@ mod tests {
         let config: SqliteQueueConfig =
             serde_json::from_value(serde_json::json!({ "uri": url })).unwrap();
         // No `setup`: the queue creates its tables when the first job arrives.
-        sqlt::create_provider(&config).await.unwrap()
+        sqlt::create_provider(&config, std::time::Duration::from_secs(5))
+            .await
+            .unwrap()
     }
 
     /// Every pairing of an app database and a queue this build has.
@@ -378,7 +380,9 @@ mod tests {
             use crate::{bgworker::pg, tests_cfg::postgres::setup_postgres_database};
             async fn queue(url: &str) -> Queue {
                 let config = serde_json::from_value(serde_json::json!({ "uri": url })).unwrap();
-                pg::create_provider(&config).await.unwrap()
+                pg::create_provider(&config, std::time::Duration::from_secs(5))
+                    .await
+                    .unwrap()
             }
             let (url, server) = setup_postgres_database().await;
             let same = queue(&url).await;
@@ -393,9 +397,10 @@ mod tests {
         {
             let (redis, server) = tests_cfg::redis::setup_redis_container().await;
             let config = serde_json::from_value(serde_json::json!({ "uri": redis })).unwrap();
-            let queue = crate::bgworker::redis::create_provider(&config)
-                .await
-                .unwrap();
+            let queue =
+                crate::bgworker::redis::create_provider(&config, std::time::Duration::from_secs(5))
+                    .await
+                    .unwrap();
             let dir = folder();
             let url = sqlite_url(&dir, "app.sqlite");
             let keep: Vec<Box<dyn std::any::Any>> = vec![Box::new(dir), Box::new(server)];
@@ -712,7 +717,9 @@ mod tests {
             "uri": url, "num_workers": 2, "poll_interval_sec": 1,
         }))
         .unwrap();
-        let queue = sqlt::create_provider(&config).await.unwrap();
+        let queue = sqlt::create_provider(&config, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         let app = App::new("SQLite", &url, queue, true, vec![Box::new(dir)]).await;
         let ctx = &app.ctx;
         let queue = ctx.queue_provider.clone().unwrap();

@@ -28,6 +28,9 @@ pub fn test_config() -> Config {
             ident: None,
             hosts: None,
             csp: None,
+            timeouts: config::Timeouts::default(),
+            max_connections: None,
+            max_page_size: 100,
             middlewares: middleware::Config::default(),
         },
         #[cfg(loco_db)]
@@ -43,6 +46,7 @@ pub fn test_config() -> Config {
         initializers: None,
         settings: None,
         errors: config::Errors::default(),
+        shutdown_timeout: 25_000,
         credentials: crate::credentials::Credentials::default(),
         sources: config::Sources::default(),
         development_secrets: config::DevelopmentSecrets::default(),

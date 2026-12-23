@@ -1498,21 +1498,29 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
 pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>> {
     if config.workers.mode == config::WorkerMode::BackgroundQueue {
         if let Some(queue) = &config.queue {
+            #[cfg(any(feature = "redis", feature = "postgres", feature = "sqlite"))]
+            let shutdown_timeout = std::time::Duration::from_millis(config.shutdown_timeout);
             match queue {
                 #[cfg(feature = "redis")]
                 config::QueueConfig::Redis(qcfg) => {
                     tracing::debug!("Creating Redis queue provider");
-                    Ok(Some(Arc::new(redis::create_provider(qcfg).await?)))
+                    Ok(Some(Arc::new(
+                        redis::create_provider(qcfg, shutdown_timeout).await?,
+                    )))
                 }
                 #[cfg(feature = "postgres")]
                 config::QueueConfig::Postgres(qcfg) => {
                     tracing::debug!("Creating Postgres queue provider");
-                    Ok(Some(Arc::new(pg::create_provider(qcfg).await?)))
+                    Ok(Some(Arc::new(
+                        pg::create_provider(qcfg, shutdown_timeout).await?,
+                    )))
                 }
                 #[cfg(feature = "sqlite")]
                 config::QueueConfig::Sqlite(qcfg) => {
                     tracing::debug!("Creating SQLite queue provider");
-                    Ok(Some(Arc::new(sqlt::create_provider(qcfg).await?)))
+                    Ok(Some(Arc::new(
+                        sqlt::create_provider(qcfg, shutdown_timeout).await?,
+                    )))
                 }
 
                 #[allow(unreachable_patterns)]
@@ -1574,7 +1582,7 @@ mod tests {
             .create()
             .expect("create temp folder");
         let qcfg = sqlite_config(tree_fs.root.as_path());
-        let queue = sqlt::create_provider(&qcfg)
+        let queue = sqlt::create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
             .expect("create sqlite queue");
 
@@ -1604,7 +1612,7 @@ mod tests {
             .create()
             .expect("create temp folder");
         let qcfg = sqlite_config(tree_fs.root.as_path());
-        let queue = sqlt::create_provider(&qcfg)
+        let queue = sqlt::create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
             .expect("create sqlite queue");
 
@@ -1643,9 +1651,10 @@ mod tests {
     }
 
     async fn sqlite_queue(db_path: &Path) -> Queue {
-        let queue = sqlt::create_provider(&sqlite_config(db_path))
-            .await
-            .expect("create sqlite queue");
+        let queue =
+            sqlt::create_provider(&sqlite_config(db_path), std::time::Duration::from_secs(5))
+                .await
+                .expect("create sqlite queue");
         queue.setup().await.expect("setup sqlite db");
         queue
     }

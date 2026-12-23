@@ -25,7 +25,7 @@ Have a default implementation; override to change behavior.
 |---|---|---|
 | `app_version` | `fn app_version() -> String` (`:587`) | Returns `"dev".to_string()`. |
 | `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` (`:609`) | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, truncate, seed as configured) and the queue, then runs the app. Override only to boot differently. |
-| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` (`:627`) | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and runs `axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())` with graceful shutdown; on shutdown, calls `Self::on_shutdown(&ctx)`. |
+| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` (`:627`) | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and answers requests with the limits of [`server.timeouts`, `server.max_connections`](/docs/reference/configuration#server) and [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) until a shutdown signal; then calls `Self::on_shutdown(&ctx)`. |
 | `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` (`:647`) | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
 | `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` (`:655`) | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
 | `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` (`:665`) | Returns `Ok(AxumRouter::new())` — an empty router. |
@@ -106,7 +106,7 @@ Runs before the app starts serving/running (applies to the server and to other r
 async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>
 ```
 
-Runs when the app is started in server mode. The default binds a `TcpListener` and calls `axum::serve` with `app.into_make_service_with_connect_info::<SocketAddr>()` — the `connect_info` layer is required for `remote_ip`/client-address extraction in controllers — wrapped in graceful shutdown that calls `on_shutdown`. Override only to change the transport/serve mechanics (e.g. custom TLS termination); overriding without preserving `into_make_service_with_connect_info` will break connect-info extraction.
+Runs when the app is started in server mode. The default binds a `TcpListener`, limits how long it waits for a client and for the shutdown, calls `on_shutdown` at the shutdown signal, and gives every request its `ConnectInfo<SocketAddr>`, which `remote_ip` and client-address extraction need. Override only to change the transport (e.g. your own TLS termination). `axum::serve` in an override has none of these limits: it waits for ever for a half-sent request, also at shutdown. It also needs `app.into_make_service_with_connect_info::<SocketAddr>()` for the client address.
 
 ### `app_version` — composite version string
 

@@ -88,8 +88,8 @@ pub(super) fn check(config: &WorkerProcessConfig) -> Result<()> {
 }
 
 /// Runs the workers `start` spawns as one registered process until `token` is
-/// cancelled, then gives their jobs the shutdown timeout and returns what is
-/// left to the queue.
+/// cancelled, then gives their jobs `shutdown_timeout` and returns what is left
+/// to the queue.
 ///
 /// `beats` builds the handle the heartbeat thread uses, on that thread: a
 /// connection cannot move between runtimes.
@@ -100,6 +100,7 @@ pub(super) async fn supervise<P: Processes>(
     processes: P,
     beats: impl FnOnce() -> Result<P> + Send + 'static,
     config: &WorkerProcessConfig,
+    shutdown_timeout: Duration,
     token: &CancellationToken,
     start: impl FnOnce(&CancellationToken, ProcessId) -> Vec<JoinHandle<()>>,
 ) -> Result<()> {
@@ -111,7 +112,7 @@ pub(super) async fn supervise<P: Processes>(
     let aborts: Vec<_> = handles.iter().map(JoinHandle::abort_handle).collect();
     let deadline = async {
         token.cancelled().await;
-        sleep(shutdown_timeout(config) + SHUTDOWN_GRACE).await;
+        sleep(shutdown_timeout + SHUTDOWN_GRACE).await;
     };
     let result = tokio::select! {
         result = super::process_worker_handles(handles) => result,
@@ -140,10 +141,6 @@ pub(super) async fn supervise<P: Processes>(
         }
     }
     result
-}
-
-pub(super) const fn shutdown_timeout(config: &WorkerProcessConfig) -> Duration {
-    Duration::from_secs(config.shutdown_timeout_seconds)
 }
 
 /// Waits until the process is registered and returns its id, or `None` when

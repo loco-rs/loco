@@ -1085,7 +1085,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **Jobs of a killed worker are run again.** Nothing has to be configured any more. A job may therefore run twice, so check that a second run does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies). Jobs that were already stuck in `processing` when you upgraded do not say which process had them, and are left alone: once every old worker has stopped, run `cargo loco jobs requeue` (with `--write` in production). If you had set `queue.reaper` for this alone, you can remove it.
 
-**A stopping worker waits 5 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. If yours need longer, raise `queue.process.shutdown_timeout_seconds`. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
+**A stopping worker waits 25 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. The limit is the top-level `shutdown_timeout`, which also holds for requests. `docker stop` waits only 10 seconds, so raise that time or lower the setting. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 **`perform_later` inside `transaction(..)` waits for the commit**, and a rollback drops the job. Code that queued a job in a transaction and waited for its result before the commit now waits forever; queue it before or after the block. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 

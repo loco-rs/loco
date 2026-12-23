@@ -254,8 +254,7 @@ done, use `find_or_create_by`, pass an idempotency key to a payment provider.
 A long job on a live worker is never taken over. A job whose worker dies 4 times
 in a row is marked `failed`.
 
-On `SIGTERM` a worker gives running jobs 5 seconds, then returns them to the
-queue. The defaults:
+The defaults:
 
 ```yaml
 queue:
@@ -265,7 +264,6 @@ queue:
     heartbeat_interval_seconds: 60
     alive_threshold_seconds: 300
     max_recoveries: 3
-    shutdown_timeout_seconds: 5
 ```
 
 ## Execution mode
@@ -295,6 +293,15 @@ Plain `cargo loco start` is the server only: in `BackgroundQueue` mode it
 enqueues jobs and nothing runs them. If jobs enqueue but never execute, the
 worker process is not running — that is the usual cause, not a code bug. Put
 the right command in the README and the Procfile/Dockerfile.
+
+At shutdown, jobs in progress get `shutdown_timeout` (25 s, top level of the
+config, counted from the signal and shared with requests) to finish; then they
+stop and go back to the queue. The platform must wait longer before it kills the
+process: Kubernetes waits 30 s, but `docker stop` only 10 s, so raise that
+(`docker stop -t 30`, `stop_grace_period: 30s`) or lower the setting. A killed worker's
+jobs come back about 5 minutes later, and that counts towards `max_recoveries`. A job must not block its thread either: wrap blocking work in
+`tokio::task::spawn_blocking(..).await`, or it stops the other jobs, and with
+`--server-and-worker` the requests too.
 
 A job that opens a transaction holds one pool connection until it commits,
 including while it waits on HTTP calls or on a lock (`pg_advisory_xact_lock`).

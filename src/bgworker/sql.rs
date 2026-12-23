@@ -142,8 +142,10 @@ pub struct RunOpts {
     /// Opt-in deletion of finished jobs, populated from the queue config.
     /// `None` keeps every job forever (default, backward-compatible).
     pub retention: Option<RetentionConfig>,
-    /// Heartbeat, recovery and shutdown settings of the worker process.
+    /// Heartbeat and recovery settings of the worker process.
     pub process: WorkerProcessConfig,
+    /// How long running jobs may take to finish once the worker is told to stop.
+    pub shutdown_timeout: Duration,
 }
 
 /// The id of the worker process a job is claimed under; `None` claims it for no
@@ -452,7 +454,7 @@ impl JobRegistry {
                     tags: tags.to_vec(),
                     process: process.cloned(),
                     poll_interval: Duration::from_secs(opts.poll_interval_sec.into()),
-                    shutdown_timeout: process::shutdown_timeout(&opts.process),
+                    shutdown_timeout: opts.shutdown_timeout,
                     heartbeat: heartbeat_every(opts.reaper.as_ref()),
                 };
                 tokio::spawn(worker.run())

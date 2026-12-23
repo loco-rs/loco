@@ -143,16 +143,23 @@ queue:
     heartbeat_interval_seconds: 60 # default 60
     alive_threshold_seconds: 300 # default 300; must be more than the interval
     max_recoveries: 3 # default 3
-    shutdown_timeout_seconds: 5 # default 5, see below
 ```
 
 The clock of the queue's database (or Redis) is used throughout on Postgres and Redis, so workers whose clocks differ do not take each other's jobs. The workers of a SQLite queue share one machine and its clock.
 
 ### Stopping a worker
 
-On `SIGTERM` or ctrl-c a worker takes no more jobs and gives the running ones `queue.process.shutdown_timeout_seconds` to finish, 5 by default. Jobs still running then are stopped at their next `.await` and go back to the queue, for the next worker to run from the start. This does not count as a failure or as a recovery.
+On `SIGTERM` or ctrl-c a worker takes no more jobs and gives the running ones [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to finish, 25 seconds by default. It is a setting at the top level of the config, and in a process that also serves requests the same limit holds for both. Jobs still running then are stopped at their next `.await` and go back to the queue, for the next worker to run from the start. This does not count as a failure or as a recovery.
 
-Set the timeout to a little more than your usual job takes, and the time your platform waits between `SIGTERM` and `SIGKILL` to more than the timeout: `terminationGracePeriodSeconds` on Kubernetes (30 by default), `docker stop --time` (10 by default), `TimeoutStopSec` in systemd (90 by default). A worker killed before it could return its jobs is recovered as above, minutes later.
+Your platform must wait a few seconds longer than that between `SIGTERM` and `SIGKILL`:
+
+| Platform | Waits by default | Change it with |
+|---|---|---|
+| Kubernetes | 30 seconds | `terminationGracePeriodSeconds` |
+| Docker | 10 seconds | `docker stop --time 30`, or `stop_grace_period: 30s` in Compose |
+| systemd | 90 seconds | `TimeoutStopSec` |
+
+On Docker, raise the wait or lower `shutdown_timeout` to about 5 seconds. Otherwise a long job is killed with its worker. It is recovered as above, about 5 minutes later, and that counts towards `max_recoveries`.
 
 ### Requeue by age (reaper)
 

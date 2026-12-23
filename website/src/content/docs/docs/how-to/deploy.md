@@ -120,11 +120,13 @@ export HOST='https://myapp.example.com'
 
 In production a request for a host other than the one in `HOST` gets `403`. Set it to the public URL: with `http://localhost` and no `server.hosts` the app does not start. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
+At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10: use `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
+
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 
 See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Configuration reference](/docs/reference/configuration) for every key in the file.
 
-Stop workers with `SIGTERM` and give them time: a worker lets running jobs finish for `queue.process.shutdown_timeout_seconds` (5 by default) and returns the rest to the queue. The grace period of your platform must be longer than that. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
+Stop workers with `SIGTERM` and give them time. The same `shutdown_timeout` holds for them: a worker lets running jobs finish for 25 seconds and returns the rest to the queue. If the platform kills it before that, its jobs wait about 5 minutes for another worker to recover them, and a job is recovered only a few times before it fails. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 ## 6. Run `loco doctor` before going live
 

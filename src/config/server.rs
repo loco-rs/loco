@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::controller::middleware;
@@ -50,14 +52,100 @@ pub struct Server {
     /// The `Content-Security-Policy` header. None is sent without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub csp: Option<middleware::content_security_policy::ContentSecurityPolicy>,
+    /// How long the server waits for a client; see [`Timeouts`].
+    #[serde(default)]
+    pub timeouts: Timeouts,
+    /// The most connections open at once, websockets included. One more waits
+    /// until another closes. Without it, or with `0`, the operating system's
+    /// limit on open files is the only one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_connections: Option<usize>,
+    /// The largest `page_size` a request can ask for through
+    /// [`PaginationQuery`](crate::controller::views::pagination::PaginationQuery).
+    /// A larger one is lowered to this. One endpoint can allow more with
+    /// [`PaginationUpTo`](crate::controller::views::pagination::PaginationUpTo).
+    /// `0` allows any size. Default 100.
+    #[serde(default = "default_max_page_size")]
+    pub max_page_size: u64,
     /// Middleware configurations for the server, including payload limits,
     /// logging, and error handling.
     #[serde(default)]
     pub middlewares: middleware::Config,
 }
 
+/// How long the server waits for a client before it closes the connection, in
+/// milliseconds. `0` turns a limit off. The defaults are Puma's, except
+/// `write`.
+///
+/// None of them limits how long the app takes to answer: that is the
+/// `timeout_request` middleware.
+///
+/// ```yaml
+/// server:
+///   timeouts:
+///     headers: 30000
+///     body: 30000
+///     idle: 65000
+///     write: 60000
+/// ```
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Timeouts {
+    /// For the complete headers of a request, from its first byte or from the
+    /// opening of the connection. Default 30000.
+    pub headers: u64,
+    /// For the next piece of a request body. It starts again with every
+    /// piece, so a slow upload that makes progress is not cut off. Default
+    /// 30000.
+    pub body: u64,
+    /// For the next request on a connection that is kept open. Set it higher
+    /// than the idle time of a load balancer in front of the app. Default
+    /// 65000.
+    pub idle: u64,
+    /// For the client to take more of a response. It starts again whenever
+    /// the client takes some. Default 60000.
+    pub write: u64,
+}
+
+impl Default for Timeouts {
+    fn default() -> Self {
+        Self {
+            headers: 30_000,
+            body: 30_000,
+            idle: 65_000,
+            write: 60_000,
+        }
+    }
+}
+
+impl Timeouts {
+    pub(crate) fn headers(&self) -> Option<Duration> {
+        limit(self.headers)
+    }
+
+    pub(crate) fn body(&self) -> Option<Duration> {
+        limit(self.body)
+    }
+
+    pub(crate) fn idle(&self) -> Option<Duration> {
+        limit(self.idle)
+    }
+
+    pub(crate) fn write(&self) -> Option<Duration> {
+        limit(self.write)
+    }
+}
+
+fn limit(ms: u64) -> Option<Duration> {
+    (ms > 0).then(|| Duration::from_millis(ms))
+}
+
 fn default_binding() -> String {
     "localhost".to_string()
+}
+
+const fn default_max_page_size() -> u64 {
+    Server::DEFAULT_MAX_PAGE_SIZE
 }
 
 impl Server {
@@ -94,6 +182,9 @@ impl Server {
         let end = host.len() - rest.len() + authority.len();
         format!("{}:{}{}", &host[..end], self.port, &host[end..])
     }
+
+    /// The default of [`max_page_size`](Self::max_page_size).
+    pub(crate) const DEFAULT_MAX_PAGE_SIZE: u64 = 100;
 }
 
 /// Background worker configuration
@@ -136,6 +227,9 @@ mod tests {
             ident: None,
             hosts: None,
             csp: None,
+            timeouts: Timeouts::default(),
+            max_connections: None,
+            max_page_size: default_max_page_size(),
             middlewares: middleware::Config::default(),
         }
         .full_url()
@@ -167,5 +261,23 @@ mod tests {
         assert_eq!(url("http://localhost/app"), "http://localhost:5150/app");
         assert_eq!(url("http://localhost:3000"), "http://localhost:3000");
         assert_eq!(url("http://[::1]:3000"), "http://[::1]:3000");
+    }
+
+    #[test]
+    fn limits_have_defaults_and_refuse_a_wrong_name() {
+        let parse = |yaml: &str| {
+            serde_yaml::from_str::<Server>(&format!("port: 1\nhost: http://localhost\n{yaml}"))
+        };
+        let server = parse("").unwrap();
+        assert_eq!(server.timeouts, Timeouts::default());
+        assert_eq!(server.max_connections, None);
+        assert_eq!(server.max_page_size, 100);
+
+        let timeouts = parse("timeouts: {body: 0, idle: 5000}").unwrap().timeouts;
+        assert_eq!(timeouts.body(), None);
+        assert_eq!(timeouts.idle(), Some(Duration::from_secs(5)));
+        assert_eq!(timeouts.headers(), Some(Duration::from_secs(30)));
+
+        assert!(parse("timeouts: {header: 5000}").is_err());
     }
 }

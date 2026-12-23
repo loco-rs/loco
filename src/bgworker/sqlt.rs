@@ -350,6 +350,7 @@ impl QueueProvider for SqliteQueue {
             processes,
             move || Ok(beats),
             &self.run_opts.process,
+            self.run_opts.shutdown_timeout,
             &self.token,
             start,
         )
@@ -1340,7 +1341,10 @@ pub async fn ping(pool: &SqlitePool) -> Result<()> {
 /// Builds the [`SqliteQueue`] provider (pool, registry, run options, token)
 /// from config. Factored out of [`create_provider`] so tests can inspect the
 /// resulting `run_opts` without needing to downcast the opaque [`Queue`].
-async fn build_provider(qcfg: &SqliteQueueConfig) -> Result<SqliteQueue> {
+async fn build_provider(
+    qcfg: &SqliteQueueConfig,
+    shutdown_timeout: Duration,
+) -> Result<SqliteQueue> {
     debug!(
         num_workers = qcfg.num_workers,
         poll_interval = qcfg.poll_interval_sec,
@@ -1359,6 +1363,7 @@ async fn build_provider(qcfg: &SqliteQueueConfig) -> Result<SqliteQueue> {
             reaper: qcfg.reaper.clone(),
             retention: qcfg.retention.clone(),
             process: qcfg.process.clone(),
+            shutdown_timeout,
         },
         token,
         ready: tokio::sync::OnceCell::new(),
@@ -1369,13 +1374,20 @@ async fn build_provider(qcfg: &SqliteQueueConfig) -> Result<SqliteQueue> {
     })
 }
 
-/// Create this provider
+/// Create this provider. `shutdown_timeout` is how long running jobs may take to
+/// finish once the worker is told to stop; the app passes its config's
+/// `shutdown_timeout`.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
-pub async fn create_provider(qcfg: &SqliteQueueConfig) -> Result<Queue> {
-    Ok(Queue::from_provider(Arc::new(build_provider(qcfg).await?)))
+pub async fn create_provider(
+    qcfg: &SqliteQueueConfig,
+    shutdown_timeout: Duration,
+) -> Result<Queue> {
+    Ok(Queue::from_provider(Arc::new(
+        build_provider(qcfg, shutdown_timeout).await?,
+    )))
 }
 
 /// Retrieves a list of jobs from the `sqlt_loco_queue` table in the database.
@@ -1980,6 +1992,7 @@ mod tests {
                 poll_interval_sec: 1,
                 reaper: None,
                 process: crate::config::WorkerProcessConfig::default(),
+                shutdown_timeout: std::time::Duration::from_secs(5),
                 retention: None,
             },
             token: CancellationToken::new(),
@@ -2386,7 +2399,9 @@ mod tests {
             pragmas: std::collections::BTreeMap::new(),
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         let reaper = provider
             .run_opts
             .reaper
@@ -2420,7 +2435,9 @@ mod tests {
             pragmas: std::collections::BTreeMap::new(),
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         assert!(provider.run_opts.reaper.is_none());
     }
 
@@ -2564,6 +2581,7 @@ mod tests {
             reaper: None,
             retention: None,
             process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
         let token = CancellationToken::new();
         let handles = registry.run::<SqliteDriver>(&pool, &opts, &token, &[], None);
@@ -3047,6 +3065,7 @@ mod tests {
             reaper: None,
             retention: None,
             process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
         let token = CancellationToken::new();
         let handles = registry.run::<SqliteDriver>(pool, &opts, &token, &[], None);

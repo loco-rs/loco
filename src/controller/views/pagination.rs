@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::{config::Server, controller::scope};
+
 /// Set the default pagination page size.
 pub(crate) const fn default_page_size() -> u64 {
     25
@@ -12,6 +14,12 @@ pub(crate) const fn default_page() -> u64 {
 
 /// Structure representing the pagination query parameters.
 /// This struct allows to get the struct parameters from the query parameters.
+///
+/// A request cannot ask for more than `server.max_page_size` rows (100 unless
+/// the config says otherwise): a larger `page_size` is lowered to it. Use
+/// [`PaginationUpTo`] for an endpoint that allows more, and
+/// `pagination.page_size.min(n)` for one that allows less. A value your code
+/// builds is taken as it is.
 ///
 /// # Example
 ///
@@ -32,7 +40,7 @@ pub struct PaginationQuery {
     #[serde(
         default = "default_page_size",
         rename = "page_size",
-        deserialize_with = "deserialize_pagination_filter"
+        deserialize_with = "deserialize_page_size"
     )]
     pub page_size: u64,
     #[serde(
@@ -61,6 +69,65 @@ impl Default for PaginationQuery {
             page: default_page(),
         }
     }
+}
+
+/// [`PaginationQuery`] for an endpoint with its own largest `page_size`, in
+/// place of `server.max_page_size`.
+///
+/// ```
+/// use loco_rs::prelude::*;
+///
+/// // `?page_size=5000` gives 1000 rows.
+/// pub async fn export(Query(pagination): Query<PaginationUpTo<1000>>) -> String {
+///     format!("{} rows of page {}", pagination.page_size, pagination.page)
+/// }
+/// ```
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct PaginationUpTo<const MAX: u64>(pub PaginationQuery);
+
+impl<const MAX: u64> std::ops::Deref for PaginationUpTo<MAX> {
+    type Target = PaginationQuery;
+
+    fn deref(&self) -> &PaginationQuery {
+        &self.0
+    }
+}
+
+impl<'de, const MAX: u64> Deserialize<'de> for PaginationUpTo<MAX> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Asked {
+            #[serde(
+                default = "default_page_size",
+                deserialize_with = "deserialize_pagination_filter"
+            )]
+            page_size: u64,
+            #[serde(
+                default = "default_page",
+                deserialize_with = "deserialize_pagination_filter"
+            )]
+            page: u64,
+        }
+
+        let asked = Asked::deserialize(deserializer)?;
+        Ok(Self(PaginationQuery {
+            page_size: asked.page_size.min(MAX),
+            page: asked.page,
+        }))
+    }
+}
+
+/// The page size a request asks for, at most `server.max_page_size`.
+fn deserialize_page_size<'de, D>(deserializer: D) -> Result<u64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let max = scope::context().map_or(Server::DEFAULT_MAX_PAGE_SIZE, |ctx| {
+        ctx.config.server.max_page_size
+    });
+    let asked = deserialize_pagination_filter(deserializer)?;
+    Ok(if max == 0 { asked } else { asked.min(max) })
 }
 
 /// Deserialize pagination filter from string to u64 following a bug in

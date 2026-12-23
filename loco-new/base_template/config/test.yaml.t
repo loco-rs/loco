@@ -20,6 +20,8 @@ server:
   port: 5150
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
   {%- if settings.asset %}   

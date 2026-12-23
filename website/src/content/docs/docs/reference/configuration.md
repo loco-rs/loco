@@ -49,6 +49,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 | `webhooks` | `BTreeMap<String, `[`Webhook`](#webhooks)`>` | optional — `#[serde(default)]`, empty | `webhooks.rs`; signing secrets for incoming webhooks, keyed by source name |
 | `initializers` | `Option<Initializers>` (= `Option<BTreeMap<String, serde_json::Value>>`) | optional | `mod.rs:85`, type alias at `mod.rs:117` |
 | `settings` | `Option<serde_json::Value>` | optional — `#[serde(default)]` | `mod.rs:99-100`; free-form app settings, surfaced at `ctx.config.settings` |
+| `shutdown_timeout` | `u64` (milliseconds) | optional, default `25000` | How long the process may take to stop after the shutdown signal; see [`shutdown_timeout`](#shutdown_timeout) |
 | `scheduler` | `Option<scheduler::Config>` | optional | `mod.rs:102`; struct owned by the scheduler area, not detailed here |
 
 ## `auth`
@@ -154,6 +155,13 @@ server:
   hosts: [example.com]   # optional — the hosts the app answers for
   csp:                   # optional — Content-Security-Policy
     default_src: [self, https]
+  timeouts:              # optional, milliseconds, 0 turns one off
+    headers: 30000
+    body: 30000
+    idle: 65000
+    write: 60000
+  max_connections: 10000 # optional, default: no limit
+  max_page_size: 100     # optional, default 100
   middlewares: {}        # optional, default {} — see the middleware catalog reference
 ```
 
@@ -165,8 +173,20 @@ server:
 | `server.ident` | `Option<String>` | optional | `server.rs:40`. When set, replaces the `Server` header value |
 | `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host`, and does not start when that is no public host; other environments allow any. `["*"]` turns the check off, with a warning in production, where an empty list does not start. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
 | `server.csp` | `Option<ContentSecurityPolicy>` | optional | No header without it. See [`content_security_policy`](/docs/reference/middleware#content_security_policy) for the directives |
+| `server.timeouts.headers` | `u64` (milliseconds) | optional, default `30000` | For the complete headers of a request, from the first byte or from the opening of the connection |
+| `server.timeouts.body` | `u64` (milliseconds) | optional, default `30000` | For the next piece of a request body. It starts again with every piece, so a slow upload that makes progress is not cut off. After it, reading the body fails in the handler |
+| `server.timeouts.idle` | `u64` (milliseconds) | optional, default `65000` | For the next request on a connection that is kept open. Set it higher than the idle time of a load balancer in front of the app, or the balancer sends requests on connections that are just closing |
+| `server.timeouts.write` | `u64` (milliseconds) | optional, default `60000` | For the client to take more of a response. It starts again whenever the client takes some |
+| `server.max_connections` | `Option<usize>` | optional, default no limit | The most connections open at once, websockets included. One more waits, unanswered, until another closes. Without it (or with `0`) the operating system's limit on open files is the only one |
+| `server.max_page_size` | `u64` | optional, default `100` | The largest `page_size` a request can ask for through `PaginationQuery`; `0` allows any. See [Paginate query results](/docs/how-to/paginate#the-largest-page) |
 | `server.middlewares` | `middleware::Config` | optional — `#[serde(default)]` | `server.rs:44`. Struct is owned by the middleware area; see the middleware catalog reference for every middleware's keys |
 | `server.middlewares.respond_to` | `Option<respond_to::Config>` | optional, disabled by default | `enable`, `extension` (default `false`), `prefix`, `sign_in_path`. Serves routes as JSON at `<path>.json` and under `prefix`; see [Respond in multiple formats](/docs/how-to/respond-formats) |
+
+The timeouts are about waiting for the client. They do not limit how long the app takes to answer (that is the [`timeout_request`](/docs/reference/middleware#7-timeout_request) middleware), so a stream or server-sent events may be quiet for as long as they like, and a websocket has no limit once it is open. They, and `max_connections`, belong to the default `Hooks::serve`; an app that overrides it has its own.
+
+A request can have 100 headers, and gets `431` with more. A body can have 2 MB unless [`limit_payload`](/docs/reference/middleware#1-limit_payload) says otherwise.
+
+HTTP/2 is off by default, as it is in axum. Turn on Loco's `http2` feature if a proxy in front of the app speaks unencrypted HTTP/2 to it.
 
 Forgery protection is one of those middlewares, off by default:
 
@@ -183,6 +203,21 @@ server:
 See the middleware catalog (`forgery_protection`) for the token-mode keys.
 
 `Server::full_url() -> String` returns `server.host`, the app's public URL, as written (without a trailing slash). Only a plain-HTTP loopback host that names no port (`http://localhost`) gets `:{port}` added.
+
+## `shutdown_timeout`
+
+```yaml
+shutdown_timeout: 25000   # optional, milliseconds, default 25000
+```
+
+One limit for the whole process, counted from the shutdown signal (`SIGTERM` or Ctrl+C):
+
+- The server takes no new connections. Connections with no request in progress, or with half a request, are closed.
+- Requests and background jobs in progress go on, both at the same time, until they finish or the limit passes.
+- What is left at the limit is cut off. Each request is logged as a warning with its method and path. Jobs go back to the queue, which can take a few seconds more.
+- The exit status is 0 in both cases.
+
+Keep it about 5 seconds below the time your platform waits before it kills the process. Kubernetes waits 30 seconds. `docker stop` waits 10, so with Docker raise that time or lower this setting, see [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker). `0` cuts everything off at once, and so does a second signal.
 
 ## `workers`
 
@@ -348,7 +383,6 @@ queue:
   #   heartbeat_interval_seconds: 60    # optional, default 60
   #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
   #   max_recoveries: 3                 # optional, default 3 — then the job is failed
-  #   shutdown_timeout_seconds: 5       # optional, default 5 — time running jobs get on SIGTERM
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -369,7 +403,6 @@ queue:
   #   heartbeat_interval_seconds: 60    # optional, default 60
   #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
   #   max_recoveries: 3                 # optional, default 3 — then the job is failed
-  #   shutdown_timeout_seconds: 5       # optional, default 5 — time running jobs get on SIGTERM
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -413,11 +446,10 @@ queue:
 | **Sqlite** (`SqliteQueueConfig`, `queue.rs:59-86`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
 | — | otherwise identical fields to Postgres, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
-| **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes, recovery of the jobs of a dead one, and shutdown. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
+| **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes and recovery of the jobs of a dead one. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
 | `queue.process.heartbeat_interval_seconds` | `u64` | optional, default `60` | Seconds between two heartbeats of a worker process. Each one also looks for dead processes |
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |
 | `queue.process.max_recoveries` | `u32` | optional, default `3` | How often in a row a job is taken back from a dead worker before it is marked `failed` |
-| `queue.process.shutdown_timeout_seconds` | `u64` | optional, default `5` | How long a stopping worker waits for its running jobs before it returns them to the queue |
 | **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs that have been `processing` for longer than an age you give. Jobs of a dead worker are recovered without it, see `queue.process`. |
 | `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes |
 | `queue.reaper.interval_seconds` | `u64` | optional, default `60` (`default_reaper_interval_seconds()`) | How often the reaper sweeps for stale jobs |

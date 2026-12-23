@@ -90,6 +90,28 @@ Prefix Verb URI Pattern        Controller#Action
 
 There is a method for every verb (`get`, `post`, `put`, `patch`, `delete`, `head`, `options`), `any` for all of them, and `root` for `/`. The built-in `/_ping`, `/_health` and `/_readiness` endpoints are always there.
 
+### Do not block the thread
+
+The server runs on a few threads, one per CPU core, and all requests share them. A thread is free for others only while a handler waits at an `.await`. A handler that keeps its thread without one stops every request on that thread, the health check included; a few such requests at once stop the whole server.
+
+Typical causes are `std::thread::sleep`, `std::fs`, a blocking HTTP client or database driver, resizing an image, and a long loop. Three ways out:
+
+- **Use the async version**: `tokio::time::sleep`, `tokio::fs`, `reqwest`'s async client, the ORM.
+- **Move the work to a thread that may block**, and wait for it:
+
+  ```rust
+  pub async fn thumbnail(body: axum::body::Bytes) -> Result<Response> {
+      let small = tokio::task::spawn_blocking(move || resize(&body))
+          .await
+          .map_err(Error::wrap)?;
+      format::render().text(&small)
+  }
+  ```
+
+- **Use a [background job](/docs/how-to/add-worker)** when the client does not have to wait for the result.
+
+In development Loco logs a warning when a request keeps its thread for more than 250 ms: `this request blocked a server thread`, with the method, the path and the time. Other environments do not measure it. A panic or a timeout does not help either: `timeout_request` can only end a handler at an `.await`.
+
 ## 4. Draw a whole resource
 
 `resources!` draws Rails' standard actions from the controller's handler names:

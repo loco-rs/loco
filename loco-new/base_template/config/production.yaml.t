@@ -26,6 +26,11 @@ logger:
   # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
   # override_filter: trace
 
+# How long requests and jobs in progress may take to finish after a shutdown
+# signal, in milliseconds. Keep it below the time your platform waits before it
+# kills the process, often 30 seconds.
+shutdown_timeout: 25000
+
 # Web server configuration
 server:
   # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
@@ -41,6 +46,22 @@ server:
   # the one in `host`. `.example.com` includes the subdomains, and `["*"]`
   # turns the check off, for example behind a proxy that does it.
   # hosts: [example.com, .example.com]
+  # How long to wait for a client, in milliseconds; 0 turns one off.
+  timeouts:
+    # For all headers of a request.
+    headers: 30000
+    # For the next piece of a request body.
+    body: 30000
+    # For the next request on an open connection. Keep it above the idle time
+    # of a load balancer in front of the app.
+    idle: 65000
+    # For the client to take more of a response.
+    write: 60000
+  # The most connections open at once, websockets included; more wait. Without
+  # it, the limit on open files is the only one.
+  # max_connections: 10000
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
   {%- if settings.asset %}

@@ -137,6 +137,9 @@ server:
 - HTML forms reach `PATCH`, `PUT` and `DELETE` routes with a hidden
   `_method` field. On by default (`method_override`).
 
+- `server.timeouts` limits how long the server waits for a client;
+  `timeout_request` limits how long the app may take (`config.md`).
+
 For request limits see "Rate limit" in `auth.md`: it is a route method, not
 config.
 

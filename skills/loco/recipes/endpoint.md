@@ -183,6 +183,18 @@ from `loco_rs::prelude::*`. Do not import them from `axum::` — if you are
 reaching into `axum::` in a controller, check the prelude list in
 `api-index.md` first.
 
+**Do not block in a handler.** All requests share a few threads, and only an
+`.await` frees one. For a blocking library or CPU work:
+
+```rust
+let hash = tokio::task::spawn_blocking(move || expensive(&input))
+    .await
+    .map_err(Error::wrap)?;
+```
+
+or a job, when the client does not need the result. In development the log warns
+with `this request blocked a server thread` after 250 ms.
+
 ## Drawing routes
 
 All routes are drawn in `src/routes.rs`, as in Rails' `config/routes.rb`:
@@ -336,6 +348,12 @@ type and `Pager::from` builds the envelope. The body is:
 ```json
 { "results": [ ... ], "pagination": { "page": 1, "page_size": 25, "total_pages": 4, "total_items": 87 } }
 ```
+
+A `page_size` above `server.max_page_size` (100) is lowered to it. For an
+endpoint that allows more, take `Query(p): Query<PaginationUpTo<1000>>`. Do not
+read a page size or a `limit` from a request in another way: nothing caps it.
+For a cursor list, pass the same `p.page_size` to `.keyset(..).limit(..)`.
+`paginate` and `limit` called from your own code have no maximum.
 
 Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
 query: `Post::filter(cond).paginate(..)`. A scaffold's typed `views::common::Page`

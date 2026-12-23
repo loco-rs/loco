@@ -173,6 +173,8 @@ A browser that falls more than the buffer size behind gets a `refresh` instead o
 
 When the server shuts down, the default `Hooks::serve` ends every open stream after `on_shutdown` runs, so connected browsers do not keep the server from stopping. Turbo reconnects when the server is back. If you override `serve`, call `Broadcaster::from_store(&ctx.shared_store)?.shutdown()` in your shutdown path.
 
+A stream may be quiet for as long as it likes; `server.timeouts` does not close it. Every open page is one connection, so count them in if you set `server.max_connections`.
+
 ## Limitations
 
 - **Single process only.** The broadcaster lives in memory. A broadcast reaches the browsers connected to the same process, and no others. If you run several app processes behind a load balancer, each one only reaches its own connections.
