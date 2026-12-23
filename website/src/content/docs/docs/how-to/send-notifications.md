@@ -101,10 +101,10 @@ async fn pause(
 # config/production.yaml
 notifications:
   slack:
-    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL", default="") %>
+    webhook_url: '<%= get_env(name="SLACK_WEBHOOK_URL", default="") %>'
   webhook:
     url: https://hooks.example.com/loco
-    secret: <%= get_env(name="WEBHOOK_SECRET", default="") %>
+    secret: '<%= get_env(name="WEBHOOK_SECRET", default="") %>'
     headers:
       Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN", default="") %>
   email:
