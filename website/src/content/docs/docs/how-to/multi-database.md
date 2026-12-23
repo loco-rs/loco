@@ -20,7 +20,7 @@ initializers:
       uri: postgres://loco:loco@localhost:5432/loco_app
       enable_logging: false
       connect_timeout: 5000
-      idle_timeout: 500
+      idle_timeout: 300000
       min_connections: 1
       max_connections: 1
       auto_migrate: false
@@ -37,7 +37,7 @@ initializers:
       uri: postgres://loco:loco@localhost:5432/loco_app
       enable_logging: false
       connect_timeout: 5000
-      idle_timeout: 500
+      idle_timeout: 300000
       min_connections: 1
       max_connections: 1
       auto_migrate: false
@@ -47,7 +47,7 @@ initializers:
       uri: postgres://loco:loco@localhost:5432/loco_app_reporting
       enable_logging: false
       connect_timeout: 5000
-      idle_timeout: 500
+      idle_timeout: 300000
       min_connections: 1
       max_connections: 1
       auto_migrate: false

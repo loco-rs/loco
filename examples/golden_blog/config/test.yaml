@@ -22,7 +22,7 @@ database:
   uri: <%= get_env(name="GOLDEN_BLOG_DATABASE_URL", default="sqlite://golden_blog_test.sqlite?mode=rwc") %>
   enable_logging: false
   connect_timeout: 5000
-  idle_timeout: 500
+  idle_timeout: 300000
   min_connections: 1
   max_connections: 5
   auto_migrate: true

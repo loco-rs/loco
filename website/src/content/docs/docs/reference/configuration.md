@@ -251,7 +251,7 @@ database:
   min_connections: 1         # required
   max_connections: 1         # required
   connect_timeout: 5000      # required, milliseconds
-  idle_timeout: 500          # required, milliseconds
+  idle_timeout: 300000          # required, milliseconds
   acquire_timeout: 5000      # optional, milliseconds; used in place of connect_timeout
   auto_migrate: true         # optional, default false
   dangerously_truncate: false # optional, default false
@@ -277,7 +277,7 @@ database:
 | `database.run_on_start` | `Option<String>` | optional | `database.rs`. Arbitrary SQL statements executed once, on one connection, after the pool is up. Not a way to set per-connection SQLite PRAGMAs; use `database.sqlite.pragmas` |
 | `database.sqlite.pragmas` | `Map<String, String>` | optional, default empty | SQLite only. Merged over Loco's defaults and applied to **every** connection of the pool: `journal_mode=WAL` (not for `:memory:`), `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `journal_size_limit=67108864`, `mmap_size=134217728`, `cache_size=2000`. Names must be plain identifiers. See [Run SQLite in production](/docs/how-to/run-sqlite-in-production) |
 
-Note: the `db_min_conn()=1` / `db_max_conn()=20` / `db_connect_timeout()=5000` / `db_idle_timeout()=500` helper functions in `database.rs:86-100` are **not** defaults for `Database` itself (whose numeric fields have no `#[serde(default)]` and are required) — they are reused as the `#[serde(default = ...)]` values for the Postgres/Sqlite [`queue`](#queue) configs below.
+Note: the `db_min_conn()=1` / `db_max_conn()=20` / `db_connect_timeout()=5000` / `db_idle_timeout()=300000` helper functions in `database.rs:86-100` are **not** defaults for `Database` itself (whose numeric fields have no `#[serde(default)]` and are required) — they are reused as the `#[serde(default = ...)]` values for the Postgres/Sqlite [`queue`](#queue) configs below.
 
 ## `logger`
 
@@ -396,7 +396,7 @@ queue:
   max_connections: 20                   # optional, default 20
   min_connections: 1                    # optional, default 1
   connect_timeout: 5000                 # optional, default 5000 (ms)
-  idle_timeout: 500                     # optional, default 500 (ms)
+  idle_timeout: 300000                     # optional, default 300000 (ms)
   poll_interval_sec: 1                  # optional, default 1
   num_workers: 2                        # optional, default 2
   # process:                            # optional — workers that die or stop
@@ -437,7 +437,7 @@ queue:
 | `queue.max_connections` | `u32` | optional, default `20` (`db_max_conn()`) | `queue.rs:40-41` |
 | `queue.min_connections` | `u32` | optional, default `1` (`db_min_conn()`) | `queue.rs:43-44` |
 | `queue.connect_timeout` | `u64` (ms) | optional, default `5000` (`db_connect_timeout()`) | `queue.rs:46-47` |
-| `queue.idle_timeout` | `u64` (ms) | optional, default `500` (`db_idle_timeout()`) | `queue.rs:49-50` |
+| `queue.idle_timeout` | `u64` (ms) | optional, default `300000` (`db_idle_timeout()`) | `queue.rs:49-50` |
 | `queue.poll_interval_sec` | `u32` | optional, default `1` (`pgq_poll_interval()`) | `queue.rs:52-53` |
 | `queue.num_workers` | `u32` | optional, default `2` | `queue.rs:55-56` |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |

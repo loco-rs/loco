@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 ///   # replica_uri: {{ get_env(name="DATABASE_REPLICA_URL", default="...") }}
 ///   enable_logging: true
 ///   connect_timeout: 5000
-///   idle_timeout: 500
+///   idle_timeout: 300000
 ///   min_connections: 1
 ///   max_connections: 1
 ///   auto_migrate: true
@@ -133,7 +133,7 @@ pub fn db_connect_timeout() -> u64 {
 
 #[must_use]
 pub fn db_idle_timeout() -> u64 {
-    500
+    300_000
 }
 
 #[cfg(test)]
@@ -144,6 +144,7 @@ mod tests {
     #[test]
     fn a_connection_is_waited_for_as_long_as_in_rails() {
         assert_eq!(db_connect_timeout(), 5000);
+        assert_eq!(db_idle_timeout(), 300_000);
     }
 
     #[test]

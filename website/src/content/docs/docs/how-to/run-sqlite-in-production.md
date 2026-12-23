@@ -17,7 +17,7 @@ database:
   min_connections: 1
   max_connections: 8
   connect_timeout: 5000
-  idle_timeout: 500
+  idle_timeout: 300000
 
 queue:
   kind: Sqlite

@@ -61,7 +61,7 @@ queue:
   max_connections: 20
   min_connections: 1
   connect_timeout: 5000 # ms
-  idle_timeout: 500 # ms
+  idle_timeout: 300000 # ms
   poll_interval_sec: 1
   num_workers: 2
 ```
