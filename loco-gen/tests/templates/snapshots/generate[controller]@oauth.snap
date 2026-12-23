@@ -12,7 +12,7 @@ expression: "read(&tree, \"src/controllers/oauth.rs\")"
 //! Providers live in `config/*.yaml` under `auth.oauth.providers`.
 //! Read the signed-in user in any handler with `CurrentUser<String>` (the id
 //! `on_sign_in` returned), or implement `SessionUser` for your user model and
-//! take `CurrentUser<users::Model>`.
+//! take `CurrentUser<User>`.
 use loco_rs::prelude::*;
 
 pub struct OAuth;

@@ -1,5 +1,5 @@
 ---
-source: tests/models/users.rs
+source: tests/models/user.rs
 expression: "errors.iter().collect::<Vec<_>>()"
 ---
 [

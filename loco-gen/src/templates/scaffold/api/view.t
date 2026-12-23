@@ -12,7 +12,11 @@ injections:
   content: |2-
 
     impl {{ pascal_singular }} {
-        /// The {{ human_singular }} if it is `user`'s; someone else's answers 404.
+        /// The {{ human_singular }} if it is `user`'s.
+        ///
+        /// # Errors
+        ///
+        /// `Error::NotFound` (a 404) when it is someone else's.
         pub fn owned_by(self, user: &User) -> Result<Self> {
             if {{ owned_by }} {
                 Ok(self)
