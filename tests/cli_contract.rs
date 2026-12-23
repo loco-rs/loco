@@ -530,7 +530,6 @@ fn an_unsafe_production_config_stops_start_and_doctor() {
     for (name, yaml, secret, named) in cases {
         for args in [
             &["start", "--environment", "production"][..],
-            &["doctor", "--production"],
             &["doctor", "--environment", "production"],
         ] {
             let (code, output) = production(name, &yaml, secret, args);

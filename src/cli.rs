@@ -2850,6 +2850,7 @@ mod tests {
             reads   skills --check
             files   app update
             files   generate *
+            files   destroy scaffold post
             reads   console
             reads   console --sandbox
             reads   console --read-only
