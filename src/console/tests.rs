@@ -97,6 +97,69 @@ mod handlers {
         Ok("done".to_string())
     }
 
+    async fn add(title: &str) -> crate::Result<()> {
+        let post = ConsolePost::new().set(ConsolePost::title, title.to_string());
+        post.create().await?;
+        Ok(())
+    }
+
+    /// Reaches the database each way a handler can, and commits a row there.
+    pub async fn way(
+        axum::extract::State(ctx): axum::extract::State<crate::app::AppContext>,
+        axum::extract::Path(way): axum::extract::Path<String>,
+    ) -> crate::Result<String> {
+        use crate::jobs::Job;
+        let insert = "INSERT INTO console_posts (title) VALUES ('w')";
+        match way.as_str() {
+            "begin" => {
+                let tx = ctx.db.begin().await?;
+                raw::execute(insert).run().on(&tx).await?;
+                tx.commit().await?;
+            }
+            "nested" => {
+                let tx = ctx.db.begin().await?;
+                let inner = tx.begin_savepoint().await?;
+                raw::execute(insert).run().on(&inner).await?;
+                inner.commit().await?;
+                tx.commit().await?;
+            }
+            "transaction" => {
+                ctx.db
+                    .transaction(async |tx| raw::execute(insert).run().on(tx).await)
+                    .await?;
+            }
+            "free" => loco_orm::transaction(async |_| add("w").await).await?,
+            "scope" => ctx.db.scope(add("w")).await?,
+            "named" => {
+                raw::execute(insert).run().on(&ctx.db).await?;
+            }
+            "acquire" => {
+                let conn = ctx.db.acquire().await?;
+                raw::execute(insert).run().on(&conn).await?;
+            }
+            "stream" => {
+                let mut rows = ConsolePost::query().stream().on(&ctx.db).await?;
+                while rows.next().await?.is_some() {}
+                add("w").await?;
+            }
+            "job" => {
+                super::PostJob::perform_later(&ctx, &crate::jobs::Json(1)).await?;
+            }
+            _ => return Err(crate::Error::NotFound),
+        }
+        Ok("done".to_string())
+    }
+
+    pub async fn sign_in(
+        session: crate::auth::session::Session,
+    ) -> impl axum::response::IntoResponse {
+        (session.renew().set_user_id("7"), "in")
+    }
+
+    pub async fn me(session: crate::auth::session::Session) -> String {
+        session.user_id().unwrap_or_default()
+    }
+
     pub async fn login() -> ([(&'static str, &'static str); 1], &'static str) {
         ([("set-cookie", "sid=abc; HttpOnly; Path=/")], "in")
     }
@@ -121,6 +184,19 @@ impl crate::jobs::Job for NoteJob {
     }
 }
 
+struct PostJob;
+
+impl crate::jobs::Job for PostJob {
+    type Args = crate::jobs::Json<i64>;
+
+    async fn perform(ctx: &AppContext, _: Self::Args) -> crate::Result<()> {
+        let tx = ctx.db.begin().await?;
+        let insert = raw::execute("INSERT INTO console_posts (title) VALUES ('w')");
+        insert.run().on(&tx).await?;
+        Ok(tx.commit().await?)
+    }
+}
+
 struct App;
 
 #[async_trait::async_trait]
@@ -133,6 +209,9 @@ impl Hooks for App {
         routes.get("/posts/{id}", handlers::show);
         routes.post("/posts", handlers::create);
         routes.get("/report/{what}", handlers::report);
+        routes.get("/way/{way}", handlers::way);
+        routes.get("/sign_in", handlers::sign_in);
+        routes.get("/me", handlers::me);
         routes.get("/login", handlers::login);
         routes.get("/whoami", handlers::whoami);
     }
@@ -513,6 +592,234 @@ async fn a_get_leaves_mail_jobs_files_and_the_cache_alone() {
             Some("old")
         );
     }
+}
+
+const WAYS: [&str; 7] = [
+    "begin",
+    "nested",
+    "transaction",
+    "free",
+    "scope",
+    "named",
+    "stream",
+];
+
+/// A handler that opens a transaction of its own is in the session's too, and
+/// does not wait for the connection the session holds.
+#[tokio::test]
+async fn a_sandbox_holds_whatever_way_a_handler_writes() {
+    for ctx in databases("ways").await {
+        with_session(&ctx, Mode::Sandbox, |s| {
+            for (at, way) in WAYS.into_iter().enumerate() {
+                let started = std::time::Instant::now();
+                let got = eval(s, &format!(r#"app.get("/way/{way}").body"#));
+                assert_eq!(got, Ok(json!("done")), "{way}");
+                assert!(started.elapsed().as_secs() < 3, "{way} waited");
+                assert_eq!(posts(s), 2 + i64::try_from(at).unwrap(), "{way}");
+            }
+            // A connection of its own cannot be in the transaction, so there is none.
+            let done = s.eval(r#"app.get("/way/acquire").status"#, console::json);
+            assert_eq!(done.value.unwrap(), json!(500));
+            assert!(!done.refusals.is_empty(), "acquire gives no reason");
+        })
+        .await;
+        with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+    }
+}
+
+/// The handler answers 500; the reason is with the line, and is what `eval`
+/// fails with.
+#[tokio::test]
+async fn read_only_refuses_whatever_way_a_handler_writes_and_says_why() {
+    for ctx in databases("ways_refused").await {
+        with_session(&ctx, Mode::ReadOnly, |s| {
+            for way in WAYS.into_iter().chain(["acquire"]) {
+                let line = format!(r#"app.get("/way/{way}").status"#);
+                let done = s.eval(&line, console::json);
+                assert_eq!(done.value.unwrap(), json!(500), "{way}");
+                assert!(!done.refusals.is_empty(), "{way} gives no reason");
+                let mut input = Input::Pipe(Box::new(std::io::Cursor::new(line)));
+                let mut out = Vec::new();
+                read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
+                let out = String::from_utf8(out).unwrap();
+                assert!(out.contains("refused: "), "{way}: {out}");
+                assert_eq!(posts(s), 1, "{way}");
+            }
+        })
+        .await;
+        let source = r#"app.get("/way/begin").status"#.to_string();
+        let format = crate::cli::output::OutputFormat::Json;
+        let error = super::eval::<App>(ctx.clone(), source, Mode::ReadOnly, format)
+            .await
+            .err()
+            .expect("refused");
+        assert_eq!(error.exit, ExitCode::NeedsConfirmation);
+        assert!(error.message.contains("INSERT"), "{}", error.message);
+        with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+    }
+}
+
+/// A job that runs in the app's process runs in the sandbox's transaction; one
+/// for a queue is held.
+#[tokio::test]
+async fn a_job_of_a_sandbox_stays_inside_it() {
+    use crate::config::WorkerMode;
+    for mut ctx in databases("jobs").await {
+        for (mode, rows) in [
+            (WorkerMode::BackgroundAsync, 2),
+            (WorkerMode::ForegroundBlocking, 2),
+            (WorkerMode::BackgroundQueue, 1),
+        ] {
+            ctx.config.workers.mode = mode;
+            with_session(&ctx, Mode::Sandbox, move |s| {
+                let got = eval(s, r#"app.get("/way/job").body"#);
+                assert_eq!(got, Ok(json!("done")));
+                assert_eq!(posts(s), rows);
+            })
+            .await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+        }
+        ctx.config.workers.mode = WorkerMode::BackgroundAsync;
+        with_session(&ctx, Mode::ReadOnly, |s| {
+            let done = s.eval(r#"app.get("/way/job").status"#, console::json);
+            assert_eq!(done.value.unwrap(), json!(500));
+            assert!(!done.refusals.is_empty());
+        })
+        .await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+    }
+}
+
+/// The database session store opens transactions of its own.
+#[tokio::test]
+async fn signing_in_works_with_the_database_session_store() {
+    use crate::config::{Auth, SessionConfig, SessionStoreKind};
+    for mut ctx in databases("sign_in").await {
+        ctx.config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                secret: Some("a-secret-of-the-console-tests-long-enough".to_string()),
+                store: SessionStoreKind::Database,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        for mode in [Mode::Sandbox, Mode::ReadWrite] {
+            // Each session has a process of its own, so nothing is built yet.
+            ctx.shared_store = std::sync::Arc::default();
+            with_session(&ctx, mode, move |s| {
+                let got = eval(s, r#"app.get("/sign_in").body"#);
+                assert_eq!(got, Ok(json!("in")), "{mode:?}");
+                assert_eq!(eval(s, r#"app.get("/me").body"#), Ok(json!("7")));
+                let rows = eval(s, r#"sql("SELECT count(*) AS n FROM loco_sessions")[0].n"#);
+                assert_eq!(rows, Ok(json!(1)), "{mode:?}");
+            })
+            .await;
+            let kept = raw::select_all("SELECT id_hash FROM loco_sessions");
+            let kept = kept.run().on(&ctx.db).await;
+            assert_eq!(kept.is_ok(), mode == Mode::ReadWrite, "{mode:?}");
+        }
+    }
+}
+
+/// The database cache writes on the session's connection as well.
+#[tokio::test]
+async fn a_sandbox_holds_the_database_cache() {
+    for mut ctx in databases("db_cache").await {
+        let prepared = |ctx: &AppContext| {
+            crate::cache::drivers::db::new(&crate::config::DatabaseCacheConfig::default(), &ctx.db)
+        };
+        ctx.cache = prepared(&ctx).into();
+        ctx.cache.insert("kept", &"old").await.unwrap();
+        // As at boot: the cache is built over the pinned database.
+        let outside = ctx.clone();
+        ctx.db = ctx
+            .db
+            .pinned_protected(loco_orm::Protection::Sandbox)
+            .await
+            .unwrap();
+        let cache = prepared(&ctx);
+        cache.insert("kept", &"new").await.unwrap();
+        assert_eq!(
+            cache.get::<String>("kept").await.unwrap().as_deref(),
+            Some("new")
+        );
+        ctx.db.unpin().await.unwrap();
+        let after = prepared(&outside).get::<String>("kept").await.unwrap();
+        assert_eq!(after.as_deref(), Some("old"));
+    }
+}
+
+/// Ctrl-C ends the line, not the session: its variables and connection live on.
+#[tokio::test]
+async fn an_interrupt_stops_the_line_and_keeps_the_session() {
+    for ctx in databases("interrupt").await {
+        let slow = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT 1 FROM n) \
+                    SELECT count(*) AS s FROM n";
+        for mode in [Mode::ReadWrite, Mode::Sandbox, Mode::ReadOnly] {
+            let query = format!(r#"sql("{slow}")"#);
+            with_session(&ctx, mode, move |s| {
+                let interrupt = s.interruptible().unwrap();
+                eval(s, "let keep = 41;").unwrap();
+                if mode == Mode::Sandbox {
+                    eval(s, r#"ConsolePost::create(#{title: "kept"})"#).unwrap();
+                }
+                let rows = posts(s);
+                for (line, after) in [
+                    (query.clone(), 300),
+                    (format!("try {{ {query} }} catch {{ 1 }}"), 300),
+                    // Short, as a script may only take so many steps.
+                    ("loop {}".to_string(), 30),
+                ] {
+                    let interrupt = interrupt.clone();
+                    let presses = std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(after));
+                        interrupt.set();
+                    });
+                    let started = std::time::Instant::now();
+                    let error = s.eval(&line, console::json).value.unwrap_err();
+                    let error = super::message(&error);
+                    assert!(error.contains("interrupted"), "{mode:?} {line}: {error}");
+                    assert!(started.elapsed().as_secs() < 5, "{mode:?} {line}");
+                    presses.join().unwrap();
+                    assert_eq!(eval(s, "keep + 1"), Ok(json!(42)), "{mode:?} {line}");
+                    assert_eq!(posts(s), rows, "{mode:?} {line}");
+                }
+            })
+            .await;
+        }
+    }
+}
+
+/// The line editor puts back what handled the signal before it opened, so the signal must be taken
+/// by then and not some time later.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn ctrl_c_is_taken_before_the_line_editor_opens() {
+    let ctx = databases("ctrl_c").await.remove(0);
+    let runtime = tokio::runtime::Handle::current();
+    let caught = with_session(&ctx, Mode::ReadWrite, move |s| {
+        // Keeps the runtime's only thread busy, so nothing else can take the signal meanwhile.
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        let (busy, is_busy) = std::sync::mpsc::channel();
+        runtime.spawn(async move {
+            busy.send(()).unwrap();
+            let _ = wait.recv_timeout(std::time::Duration::from_secs(10));
+        });
+        is_busy.recv().unwrap();
+        s.stop_line_on_ctrl_c().unwrap();
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        done.send(()).unwrap();
+        let mask = status
+            .lines()
+            .find_map(|line| line.strip_prefix("SigCgt:"))
+            .unwrap();
+        u64::from_str_radix(mask.trim(), 16).unwrap()
+    })
+    .await;
+    // Bit 1 is signal 2, SIGINT.
+    assert_ne!(caught & 0b10, 0, "{caught:x}");
 }
 
 /// `eval` fails with status 3 for whatever it refused, also when the script

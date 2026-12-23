@@ -109,6 +109,9 @@ pub async fn eval<H: Hooks>(
 /// The error as the prompt prints it: what to change, when a method exists but
 /// is not callable from a script.
 fn message(e: &EvalAltResult) -> String {
+    if let EvalAltResult::ErrorTerminated(why, _) = e.unwrap_inner() {
+        return why.to_string();
+    }
     loco_orm::console::explain(e).unwrap_or_else(|| e.to_string())
 }
 

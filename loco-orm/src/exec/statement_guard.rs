@@ -158,6 +158,15 @@ const PG_HARMLESS: [&str; 37] = [
     "uuidv7",
 ];
 
+/// Locks that end with the transaction, as those on rows do. A sandbox takes them; the lock is held
+/// until it is rolled back.
+const PG_SANDBOX_LOCKS: [&str; 4] = [
+    "pg_advisory_xact_lock",
+    "pg_advisory_xact_lock_shared",
+    "pg_try_advisory_xact_lock",
+    "pg_try_advisory_xact_lock_shared",
+];
+
 /// Functions of PostgreSQL's own extensions that are declared stable and run the SQL text they are
 /// given.
 const PG_RUNS_SQL: [&str; 7] = [
@@ -732,6 +741,7 @@ pub struct StatementGuard {
     /// The connection of an in-memory SQLite database, which has no other one to open read-only: it
     /// is held by `PRAGMA query_only`, which [`StatementGuard::lift`] takes back.
     query_only: bool,
+    in_memory: bool,
     plain_strings: bool,
     /// [`PG_STATE`] when the transaction began.
     state: String,
@@ -795,6 +805,7 @@ impl StatementGuard {
             protection,
             dialect,
             query_only,
+            in_memory,
             plain_strings,
             state,
             unverified: AtomicBool::new(false),
@@ -814,7 +825,12 @@ impl StatementGuard {
         Ok(())
     }
 
-    fn refuse(&self, reason: impl Into<String>) -> Error {
+    /// Whether the session runs on the pool it was made from: an in-memory SQLite database.
+    pub(super) const fn shares_its_pool(&self) -> bool {
+        self.in_memory
+    }
+
+    pub(super) fn refuse(&self, reason: impl Into<String>) -> Error {
         let reason = reason.into();
         lock(&self.refusals).push(reason.clone());
         Error::Refused(reason)
@@ -968,11 +984,18 @@ impl StatementGuard {
             // A NULL is a function with no volatile overload of that shape.
             let is = |at: usize| row.get_string(at).map(|v| v.as_deref() == Some("true"));
             let (volatile, foreign, on_row) = (is(1)?, is(2)?, is(3)?);
-            let harmless = !volatile || (!foreign && PG_HARMLESS.contains(&name.as_str()));
+            let lock = !foreign && PG_SANDBOX_LOCKS.contains(&name.as_str());
+            let harmless = !volatile
+                || (!foreign && PG_HARMLESS.contains(&name.as_str()))
+                || (lock && self.protection == Protection::Sandbox);
             if (called.contains(&name) && !harmless)
                 || (dotted.contains(&name) && on_row && !harmless)
             {
-                return Err(self.refuse(effects(&name)));
+                return Err(self.refuse(if lock {
+                    format!("`{name}` takes a lock, which a read-only session does not")
+                } else {
+                    effects(&name)
+                }));
             }
             found.insert(name);
         }

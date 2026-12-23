@@ -314,6 +314,30 @@ fn script(engine: &console::rhai::Engine) {
         r#"Comment::find_by(#{ body: "b" }).destroy(); Comment::count() == 1"#,
     );
 
+    check(
+        engine,
+        r#"Comment::first().delete() && Comment::count() == 0"#,
+    );
+
+    // The values of columns.
+    check(
+        engine,
+        r#"Post::pluck("title").len() == 2 && Post::pluck("title").contains("uno")"#,
+    );
+    check(
+        engine,
+        r#"Post::query().filter(#{ title: "uno" }).pluck("views") == [7]"#,
+    );
+    check(
+        engine,
+        r#"Post::order("title desc").limit(1).pluck(["title", "views"]) == [["uno", 7]]"#,
+    );
+    refused(
+        engine,
+        r#"Post::pluck("nope")"#,
+        "Post has no column `nope`",
+    );
+
     // Marked methods, and the others.
     check(
         engine,

@@ -8,7 +8,6 @@
     reason = "test code"
 )]
 
-#[allow(dead_code)]
 #[path = "w4_support/common.rs"]
 mod common;
 
@@ -253,7 +252,6 @@ async fn the_transaction_cannot_be_ended_or_changed() {
 async fn functions_with_effects_are_refused() {
     let postgres = [
         "SELECT pg_advisory_lock(1)",
-        "SELECT pg_try_advisory_xact_lock(1)",
         "SELECT pg_notify('a', 'b')",
         "SELECT * FROM pg_notify('a', 'b')",
         "SELECT pg_terminate_backend(0)",
@@ -297,6 +295,25 @@ async fn functions_with_effects_are_refused() {
             pinned.unpin().await.unwrap();
         }
     }
+}
+
+/// An advisory lock of the transaction goes with it, so only a sandbox takes one.
+#[tokio::test]
+async fn a_lock_of_the_transaction_is_for_a_sandbox() {
+    let Some(db) = self::postgres("xact_lock").await else {
+        return;
+    };
+    let sql = "SELECT pg_advisory_xact_lock(7241)";
+    let free = "SELECT 1 WHERE pg_try_advisory_xact_lock(7241)";
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    let error = run(&pinned, sql).await.expect_err(sql);
+    assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    pinned.unpin().await.unwrap();
+    let pinned = db.pinned_protected(Protection::Sandbox).await.unwrap();
+    run(&pinned, sql).await.unwrap();
+    pinned.unpin().await.unwrap();
+    let rows = raw::select_all(free).run().on(&db).await.unwrap();
+    assert_eq!(rows.rows().len(), 1, "the lock outlived the sandbox");
 }
 
 #[tokio::test]
@@ -619,4 +636,134 @@ async fn backslashes_are_refused_when_strings_are_not_standard() {
     assert!(matches!(error, Error::Refused(_)), "{error:?}");
     run(&pinned, "SELECT 'plain'").await.unwrap();
     pinned.unpin().await.unwrap();
+}
+
+async fn insert(tx: &impl loco_orm::Transact) -> loco_orm::Result<u64> {
+    raw::execute("INSERT INTO guarded VALUES (7, 'seven')")
+        .run()
+        .on(tx)
+        .await
+}
+
+/// `begin` on a protected handle is a savepoint of the session's transaction, at any depth.
+#[tokio::test]
+async fn a_transaction_begun_in_a_sandbox_stays_in_it() {
+    for site in sites("begun").await {
+        let pinned = site.db.pinned_protected(Protection::Sandbox).await.unwrap();
+        let started = std::time::Instant::now();
+
+        let tx = pinned.begin().await.unwrap();
+        insert(&tx).await.unwrap();
+        // Nothing commits, so what waits for the commit never runs.
+        let committed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ran = std::sync::Arc::clone(&committed);
+        tx.after_commit(move || ran.store(true, std::sync::atomic::Ordering::Relaxed));
+        // On another handle of the same session, while the first is open.
+        let other = pinned.clone();
+        let inner = other.begin().await.unwrap();
+        inner.rollback().await.unwrap();
+        let state = tx.handle();
+        tx.commit().await.unwrap();
+        assert_eq!(state.state(), loco_orm::TransactionState::Committed);
+        assert_eq!(count(&pinned).await, 2);
+
+        let tx = pinned.begin().await.unwrap();
+        run(&pinned, "DELETE FROM guarded").await.unwrap();
+        tx.rollback().await.unwrap();
+        assert_eq!(count(&pinned).await, 2);
+
+        let tx = pinned.begin().await.unwrap();
+        run(&pinned, "DELETE FROM guarded").await.unwrap();
+        drop(tx);
+        assert_eq!(count(&pinned).await, 2);
+
+        let tx = pinned.begin().await.unwrap();
+        run(&pinned, "DELETE FROM guarded").await.unwrap();
+        tx.set_rollback_only();
+        assert!(matches!(tx.commit().await, Err(Error::RolledBack)));
+        assert_eq!(count(&pinned).await, 2);
+
+        pinned
+            .scope(async {
+                loco_orm::transaction(async |_| run(&pinned, "DELETE FROM guarded").await).await?;
+                let db = loco_orm::Current::db().unwrap();
+                let tx = db.begin().await?;
+                insert(&tx).await?;
+                tx.commit().await
+            })
+            .await
+            .unwrap();
+        assert_eq!(count(&pinned).await, 1);
+
+        // Another connection would wait for the lock this one holds.
+        assert!(started.elapsed() < std::time::Duration::from_secs(4));
+        assert_eq!(pinned.take_refusals(), Vec::<String>::new());
+        pinned.unpin().await.unwrap();
+        assert!(!committed.load(std::sync::atomic::Ordering::Relaxed));
+        assert_eq!(count(&site.db).await, 1);
+        let (name,): (String,) = raw::query("SELECT name FROM guarded")
+            .one()
+            .on(&site.db)
+            .await
+            .unwrap();
+        assert_eq!(name, "one");
+    }
+}
+
+#[tokio::test]
+async fn a_transaction_begun_in_a_read_only_session_cannot_write() {
+    for site in sites("begun_ro").await {
+        let pinned = site
+            .db
+            .pinned_protected(Protection::ReadOnly)
+            .await
+            .unwrap();
+        let tx = pinned.begin().await.unwrap();
+        insert(&tx).await.unwrap_err();
+        tx.rollback().await.unwrap();
+        assert!(!pinned.take_refusals().is_empty());
+        let tx = pinned.begin().await.unwrap();
+        assert_eq!(count(&pinned).await, 1);
+        tx.commit().await.unwrap();
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&site.db).await, 1);
+    }
+}
+
+/// The pool behind the session gives out no other connection, before or after its end; the
+/// handle the session was made from is not affected once it is over.
+#[tokio::test]
+async fn a_protected_session_takes_no_second_connection() {
+    for site in sites("second").await {
+        for protection in BOTH {
+            let pinned = site.db.pinned_protected(protection).await.unwrap();
+            let error = pinned.acquire().await.err().expect("a second connection");
+            assert!(matches!(error, Error::Refused(_)), "{error:?}");
+            assert_eq!(pinned.take_refusals().len(), 1);
+            // A replica reads what the session wrote.
+            if protection == Protection::Sandbox {
+                insert(&pinned).await.unwrap();
+                let (n,): (i64,) = raw::query("SELECT count(*) FROM guarded")
+                    .one()
+                    .on(&pinned.replica())
+                    .await
+                    .unwrap();
+                assert_eq!(n, 2);
+            }
+            let kept = pinned.clone();
+            pinned.unpin().await.unwrap();
+            if site.postgres || site._dir.is_some() {
+                assert!(matches!(kept.begin().await, Err(Error::Refused(_))));
+                assert!(run(&kept, "DELETE FROM guarded").await.is_err());
+            }
+            drop(kept);
+            site.db.acquire().await.unwrap();
+            assert_eq!(count(&site.db).await, 1);
+        }
+        // Dropped without `unpin`.
+        drop(site.db.pinned_protected(Protection::Sandbox).await.unwrap());
+        run(&site.db, "UPDATE guarded SET name = 'two'")
+            .await
+            .unwrap();
+    }
 }

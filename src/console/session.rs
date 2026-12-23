@@ -11,13 +11,13 @@ use loco_orm::{
     console::{
         self,
         rhai::{Dynamic, Engine, Map, ParseErrorType, Scope, AST},
-        ConsoleRuntime, ScriptResult,
+        ConsoleRuntime, Interrupt, ScriptResult,
     },
     raw, Protection,
 };
 
 use super::{
-    contain::{contain, Refusals},
+    contain::{contain, sandbox_jobs, Refusals},
     http,
 };
 use crate::{
@@ -120,6 +120,8 @@ impl Prepared {
         let contained = mode.contained(&ctx.environment).map(Refusals::new);
         if let Some(refusals) = &contained {
             ctx = contain(ctx, refusals);
+        } else if mode == Mode::Sandbox {
+            ctx = sandbox_jobs(ctx);
         }
         Ok(Self {
             ctx,
@@ -154,6 +156,7 @@ impl Prepared {
         scope.push_constant("app", http::App::new::<H>(self.ctx, self.contained.clone()));
         Session {
             runtime,
+            interrupt: None,
             engine,
             scope,
             functions: AST::empty(),
@@ -208,6 +211,7 @@ fn cell(value: &raw::Cast) -> Dynamic {
 /// The engine with its variables, on the console's thread.
 pub(super) struct Session {
     runtime: ConsoleRuntime,
+    interrupt: Option<Interrupt>,
     engine: Engine,
     scope: Scope<'static>,
     /// The functions defined at the prompt so far.
@@ -229,6 +233,9 @@ impl Session {
         source: &str,
         show: impl FnOnce(&Engine, &Dynamic) -> ScriptResult<T>,
     ) -> Done<T> {
+        if let Some(interrupt) = &self.interrupt {
+            interrupt.clear();
+        }
         self.take_sql();
         let started = Instant::now();
         let runtime = self.runtime.clone();
@@ -245,6 +252,30 @@ impl Session {
             sql: self.take_sql(),
             refusals,
         }
+    }
+
+    /// Lets the handle returned stop the line that runs, and keeps the session.
+    pub(super) fn interruptible(&mut self) -> Result<Interrupt> {
+        let interrupt = self.runtime.interruptible()?;
+        console::stop_on(&mut self.engine, interrupt.clone());
+        self.interrupt = Some(interrupt.clone());
+        Ok(interrupt)
+    }
+
+    /// Makes Ctrl-C stop the line that runs instead of the program. At the prompt the terminal
+    /// hands it over as a key, so this only sees the ones in between.
+    ///
+    /// The signal is taken when this returns. Call it before the line editor opens: the editor
+    /// puts back after each line whatever handled the signal before it.
+    pub(super) fn stop_line_on_ctrl_c(&mut self) -> Result<()> {
+        let interrupt = self.interruptible()?;
+        let mut pressed = self.runtime.block_on(async { ctrl_c() })?;
+        self.runtime.spawn(async move {
+            while pressed.recv().await.is_some() {
+                interrupt.set();
+            }
+        });
+        Ok(())
     }
 
     /// Whether anything was refused since the session began.
@@ -358,6 +389,16 @@ impl Session {
             tracing::debug!(err = %e, "the console's transaction did not roll back cleanly");
         }
     }
+}
+
+#[cfg(unix)]
+fn ctrl_c() -> std::io::Result<tokio::signal::unix::Signal> {
+    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
+}
+
+#[cfg(windows)]
+fn ctrl_c() -> std::io::Result<tokio::signal::windows::CtrlC> {
+    tokio::signal::windows::ctrl_c()
 }
 
 #[cfg(test)]

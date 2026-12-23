@@ -186,7 +186,6 @@ pub use encryption::{
 #[cfg(feature = "encryption")]
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
-pub use exec::Protection;
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
     Cached, CallbackPhase, Clock, ConnectOptions, Connection, Current, Db, DefaultTimezone,
@@ -207,6 +206,7 @@ pub use exec::{
     Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
     SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
 };
+pub use exec::{Canceller, Protection};
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
     LikePattern, RawKey, RowCompare, Sort, Text, Window,

@@ -1530,7 +1530,12 @@ impl Handle {
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
+        if g.closed
+            || self.slots.is_sealed()
+            || self.slots.is_tracked()
+            || g.waiting > 0
+            || g.connected == 0
+            || g.size.is_some_and(|max| g.busy >= max)
         {
             return None;
         }

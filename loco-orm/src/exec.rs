@@ -60,6 +60,7 @@ pub use instrument::{
     TransactionOutcome,
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
+pub use pinned::Canceller;
 pub use routing::{
     Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
     SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
@@ -1642,7 +1643,7 @@ impl Current {
     fn pool_behind(&self) -> Option<Db> {
         self.__pool()
             .cloned()
-            .or_else(|| Some(self.__tx_ref()?.core().pool.clone()))
+            .or_else(|| Some(self.__tx_ref()?.core().home()))
     }
 
     /// [`Transaction::after_commit`] of the transaction statements run in; with none open the
@@ -3059,6 +3060,7 @@ impl Db {
                     .as_ref()
                     .and_then(|pin| pin.guard())
                     .map_or_else(std::sync::OnceLock::new, std::sync::OnceLock::from),
+                pin: std::sync::OnceLock::new(),
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
@@ -3665,6 +3667,9 @@ impl Executor for Db {
         Some(self)
     }
     fn __defer(&self, deferred: Deferred) -> Result<()> {
+        if self.protection().is_some() && !deferred.enqueue {
+            return Ok(());
+        }
         deferred.committed()
     }
     fn transaction_uuid(&self) -> Option<String> {
@@ -4601,6 +4606,8 @@ pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// What a protected pinned transaction accepts; every statement passes it.
     guard: std::sync::OnceLock<Arc<statement_guard::StatementGuard>>,
+    /// The pin whose transaction this is ([`Db::pinned`]).
+    pin: std::sync::OnceLock<std::sync::Weak<pinned::Pin>>,
     /// The `BEGIN` text, the `SET LOCAL`s after it, the isolation level, lazy or eager.
     plan: BeginPlan,
     /// The open blocks and which of them sent their `SAVEPOINT`.
@@ -4954,6 +4961,11 @@ impl TxCore {
         );
         let left = lock(&self.callback_error).take();
         deferred.append(&mut lock(&self.deferred));
+        if outcome.is_ok() && self.pool.protection().is_some() {
+            // Nothing is ever committed in a protected session. A job goes to its queue, which
+            // knows what to do with it there.
+            deferred.retain(|d| d.enqueue);
+        }
         match outcome {
             Ok(()) => after_commit_callbacks(Deferred::dedupe(deferred), &self.pool, left).await,
             // Nobody knows whether it committed: neither kind of callback would be right (Rails
@@ -5104,7 +5116,7 @@ impl TxCore {
         result
     }
 
-    async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         self.open_block(format!("loco_sp_{n}"), true, depth, true)
             .await
@@ -5188,7 +5200,7 @@ impl TxCore {
         explicit: bool,
         depth: u32,
         joinable: bool,
-    ) -> Result<Savepoint<'_>> {
+    ) -> Result<Savepoint<'static>> {
         {
             let mut blocks = lock(&self.blocks);
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
@@ -5603,14 +5615,14 @@ impl Transaction<'_> {
 
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint(1).await
+        self.core.begin_savepoint(self.depth() + 1).await
     }
 
     /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
     /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
     /// [`Savepoint::release`] ends it.
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name, 1).await
+        self.core.begin_named(name, self.depth() + 1).await
     }
 
     /// The isolation level this transaction was begun with: the one `TxOptions` named, else
@@ -5796,7 +5808,11 @@ impl Transaction<'_> {
 
     /// Commit, or roll back when `set_rollback_only` was called.
     pub(crate) async fn finish(self) -> Result<()> {
-        if self.core.rollback_only.load(Ordering::Relaxed) {
+        let rollback_only = match &self.block {
+            Some((rollback_only, ..)) => rollback_only,
+            None => &self.core.rollback_only,
+        };
+        if rollback_only.load(Ordering::Relaxed) {
             self.rollback().await
         } else {
             self.commit().await

@@ -32,8 +32,9 @@ static MODELS: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 /// What every model has: calling one of these wrongly is not about `#[console]`.
 const BUILT_IN: &[&str] = &[
-    "all", "count", "create", "destroy", "exists", "filter", "find", "find_by", "first", "inspect",
-    "is_empty", "last", "len", "limit", "offset", "order", "query", "save", "to_a", "update",
+    "all", "count", "create", "delete", "destroy", "exists", "filter", "find", "find_by", "first",
+    "inspect", "is_empty", "last", "len", "limit", "offset", "order", "pluck", "query", "save",
+    "to_a", "update",
 ];
 
 /// Columns the console neither reads nor writes: encrypted ones whose sealing only their field
@@ -364,6 +365,33 @@ impl<M: Model> ConsoleQuery<M> {
         Ok(found.map_or(Dynamic::UNIT, |record| {
             Dynamic::from(ConsoleRecord::new(record))
         }))
+    }
+
+    /// The values of `columns`, one entry per row: the value itself for one column, an array for
+    /// several (Rails `pluck`). The rows are read whole, so a value is what the record shows.
+    fn pluck(self, columns: &[Dynamic]) -> ScriptResult<rhai::Array> {
+        let columns = columns
+            .iter()
+            .map(|name| {
+                let name = name
+                    .clone()
+                    .into_immutable_string()
+                    .map_err(|_| error("pluck takes column names, as text"))?;
+                let info = column::<M>(&name)?;
+                index::<M>(info.name)
+                    .map(|at| (at, info))
+                    .ok_or_else(|| error(format!("{} has no column `{name}`", M::NAME)))
+            })
+            .collect::<ScriptResult<Vec<_>>>()?;
+        let values = |record: &ConsoleRecord<M>| match columns.as_slice() {
+            [(at, info)] => record.read(*at, info),
+            several => several
+                .iter()
+                .map(|(at, info)| record.read(*at, info))
+                .collect::<Vec<_>>()
+                .into(),
+        };
+        Ok(self.load()?.iter().map(values).collect())
     }
 
     fn none(self) -> Self {
@@ -808,6 +836,22 @@ impl<'e, M: Model> Registration<'e, M> {
             });
         self.module
             .set_native_fn("order", move |terms: rhai::Map| order_by_map(all(), terms));
+        self.module
+            .set_native_fn("pluck", move |name: rhai::ImmutableString| {
+                all().pluck(&[name.into()])
+            });
+        self.module
+            .set_native_fn("pluck", move |names: rhai::Array| all().pluck(&names));
+        self.engine
+            .register_fn(
+                "pluck",
+                |it: &mut ConsoleQuery<M>, name: rhai::ImmutableString| {
+                    it.clone().pluck(&[name.into()])
+                },
+            )
+            .register_fn("pluck", |it: &mut ConsoleQuery<M>, names: rhai::Array| {
+                it.clone().pluck(&names)
+            });
         self.engine
             .register_iterator_result::<ConsoleQuery<M>, ConsoleRecord<M>>();
         self.engine
@@ -935,7 +979,7 @@ where
     for<'t> crate::exec::Transaction<'t>: Suits<<M as Model>::Write>,
 {
     /// `Post::create(#{ .. })`, `post.save()`, `post.update(#{ .. })` and `post.destroy()`, with
-    /// the model's validations and callbacks. `defaults` is what `Post::new()` starts from.
+    /// the model's validations and callbacks, and `post.delete()`, without them. `defaults` is what `Post::new()` starts from.
     pub fn writable(&mut self, defaults: fn() -> Vec<(&'static str, Bind)>) {
         self.engine
             .register_fn("save", |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
@@ -967,6 +1011,13 @@ where
             "destroy",
             |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
                 wait(it.record.clone().destroy())?;
+                Ok(true)
+            },
+        );
+        self.engine.register_fn(
+            "delete",
+            |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
+                wait(it.record.clone().delete())?;
                 Ok(true)
             },
         );

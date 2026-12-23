@@ -478,6 +478,9 @@ fn an_unsafe_production_config_stops_start_and_doctor() {
     }
 
     // The same config is fine without the mistake.
+    let migrate = ["db", "migrate", "--write", "--environment", "production"];
+    let (code, output) = production("fine", PRODUCTION, SESSION_SECRET, &migrate);
+    assert_eq!(code, Some(0), "{output}");
     let (code, output) = production("fine", PRODUCTION, SESSION_SECRET, &["doctor", "-p"]);
     assert_eq!(code, Some(0), "{output}");
 }

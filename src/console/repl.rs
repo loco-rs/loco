@@ -43,8 +43,11 @@ pub(super) fn run<H: Hooks>(
     let mode = prepared.mode();
     let prompt = prompt(prepared.environment(), mode);
     println!("{}", banner(prepared.environment(), mode));
-    let mut input = Input::open()?;
     let mut session = prepared.session::<H>();
+    if std::io::stdin().is_terminal() {
+        session.stop_line_on_ctrl_c()?;
+    }
+    let mut input = Input::open()?;
     let end = read_lines(
         &mut session,
         &mut input,
