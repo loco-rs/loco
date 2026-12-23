@@ -926,6 +926,35 @@ its base once in the catalog (`inherits`).
 
 `loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
 
+## 552. Errors as objects
+
+`errors.add` in Rails returns an `ActiveModel::Error`, and `errors` is a list of them. `ValidationError` is that object:
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
+# fn main() {}
+# #[model(table_name = "xi_posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# fn run() {
+let mut errors = ValidationErrors::new();
+errors.push(ValidationError::new(Post::title, ErrorKind::TooLong { count: 5 }));
+errors.push(ValidationError::new(Post::title, ErrorKind::Named("odd")).with_message("is odd"));  // a type of your own
+for error in errors.objects() {
+    error.attribute(); error.kind(); error.options(); error.details(); error.message(); error.full_message();
+}
+errors.matching(&ErrorFilter::on(Post::title).code("too_long").option("count", 5));   // errors.where(:title, :too_long, count: 5)
+errors.delete_matching(&ErrorFilter::on(Post::title).code("odd"));                    // errors.delete(:title, :odd)
+errors.added(&ValidationError::new(Post::title, ErrorKind::TooLong { count: 5 }));    // errors.added?(:title, :too_long, count: 5)
+errors.group_by_attribute();
+errors.to_json(); errors.to_json_full(); errors.details_json();                       // as_json, as_json(full_messages: true), details
+# }
+```
+
+`Named("odd")` without a message or a catalog entry reads `Translation missing: ..`, as in Rails. An error does not hold its
+record (`error.base`). `Messages::try_human_attribute` answers `Error::MissingTranslation` for a name the catalog does not
+have (Rails' `raise_on_missing_translations`).
+
 ## 553. Commit callback order: `run_after_transaction_callbacks_in_order_defined`
 
 `after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
