@@ -63,7 +63,8 @@ pub fn verify_signature(secret: &str, timestamp: &str, body: &[u8], signature: &
     let Some(hex) = signature.strip_prefix("sha256=") else {
         return false;
     };
-    if hex.len() % 2 != 0 {
+    // Only the lower-case digits [`sign`] writes, so one signature has one spelling.
+    if hex.len() % 2 != 0 || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
         return false;
     }
     let bytes: Option<Vec<u8>> = (0..hex.len())
@@ -158,6 +159,14 @@ mod tests {
             &sig
         ));
         assert!(!verify_signature("other", "1700000000", b"{\"a\":1}", &sig));
+        let upper = format!("sha256={}", sig["sha256=".len()..].to_uppercase());
+        assert_ne!(upper, sig);
+        assert!(!verify_signature(
+            "s3cret",
+            "1700000000",
+            b"{\"a\":1}",
+            &upper
+        ));
         assert!(!verify_signature(
             "s3cret",
             "1700000000",

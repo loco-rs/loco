@@ -782,3 +782,168 @@ fn the_code_that_writes_to_production_is_recorded() {
         assert_eq!(codes[2], "1 +\n1");
     }
 }
+
+/// A `credentials edit` whose editor saves nothing and waits to be stopped.
+/// It needs a terminal, which `script` gives it (Linux has it everywhere, and
+/// other systems take other arguments).
+#[cfg(target_os = "linux")]
+struct Editing {
+    script: std::process::Child,
+    dir: PathBuf,
+    tmp: PathBuf,
+    pid: String,
+}
+
+#[cfg(target_os = "linux")]
+impl Editing {
+    /// Starts one that keeps its temporary files in `name`, and returns once
+    /// the editor has the decrypted file open.
+    fn start(name: &str) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch().join(name);
+        let tmp = dir.join("tmp");
+        let config = dir.join("config");
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::create_dir_all(&config).unwrap();
+        let editor = dir.join("editor.sh");
+        let ready = dir.join("ready");
+        let _ = std::fs::remove_file(&ready);
+        std::fs::write(&editor, "#!/bin/sh\n: > \"$READY\"\nexec sleep 60\n").unwrap();
+        std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut script = Command::new("script")
+            .args(["--quiet", "--return", "--command"])
+            .arg("echo $$ > pid; exec \"$CLI\" credentials edit 2> stderr")
+            .arg("/dev/null")
+            .current_dir(&dir)
+            .env("SHELL", "/bin/sh")
+            .env("CLI", binary())
+            .env("READY", &ready)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", &config)
+            .env("EDITOR", &editor)
+            .env("TMPDIR", &tmp)
+            .env_remove("VISUAL")
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        for _ in 0..600 {
+            if ready.exists() {
+                let pid = std::fs::read_to_string(dir.join("pid")).unwrap();
+                return Self {
+                    script,
+                    tmp,
+                    pid: pid.trim().to_string(),
+                    dir,
+                };
+            }
+            if let Some(status) = script.try_wait().unwrap() {
+                let text = std::fs::read_to_string(dir.join("stderr")).unwrap_or_default();
+                panic!("the command ended before its editor started: {status}: {text}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let _ = script.kill();
+        panic!("the editor did not start");
+    }
+
+    fn folders(&self) -> Vec<PathBuf> {
+        let mut found: Vec<_> = std::fs::read_dir(&self.tmp)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        found.sort();
+        found
+    }
+
+    /// Sends the command (not its editor) a signal, and gives its exit code.
+    fn stop(&mut self, signal: &str) -> Option<i32> {
+        let sent = Command::new("kill")
+            .args([format!("-{signal}"), self.pid.clone()])
+            .status()
+            .unwrap();
+        assert!(sent.success());
+        self.script.wait().unwrap().code()
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn credentials_edit_removes_the_decrypted_file_on_a_signal() {
+    for (signal, code) in [
+        ("HUP", 129),
+        ("INT", 130),
+        ("QUIT", 131),
+        ("TERM", 143),
+        ("ALRM", 142),
+    ] {
+        let mut editing = Editing::start(&format!("signal-{signal}"));
+        let folders = editing.folders();
+        assert_eq!(folders.len(), 1, "{signal}");
+        assert!(folders[0].join("credentials.yml").exists(), "{signal}");
+        assert_eq!(editing.stop(signal), Some(code), "{signal}");
+        assert!(editing.folders().is_empty(), "{signal}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut killed = Editing::start("leftovers");
+    killed.stop("KILL");
+    let left = killed.folders();
+    assert_eq!(left.len(), 1, "nothing can clean up after SIGKILL");
+    // An editor's own copy of the file does not keep the folder.
+    std::fs::write(left[0].join(".credentials.yml.swp"), "x").unwrap();
+
+    let folder = |name: &str, mode: u32, file: &str| {
+        let path = killed.tmp.join(name);
+        std::fs::create_dir(&path).unwrap();
+        std::fs::write(path.join(file), "x").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        path
+    };
+    let outside = killed.tmp.with_file_name("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("credentials.yml"), "x").unwrap();
+    let link = killed.tmp.join("loco-credentials-00000000000000aa");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    let kept = [
+        folder("loco-credentials-notes", 0o700, "credentials.yml"),
+        folder(
+            "loco-credentials-00000000000000AB",
+            0o700,
+            "credentials.yml",
+        ),
+        folder(
+            "loco-credentials-00000000000000ac",
+            0o755,
+            "credentials.yml",
+        ),
+        folder("loco-credentials-00000000000000ad", 0o700, "thesis.txt"),
+        outside.join("credentials.yml"),
+        link,
+    ];
+
+    let mut first = Editing::start("leftovers");
+    assert!(!left[0].exists(), "the leftover is removed");
+    let text = std::fs::read_to_string(first.dir.join("stderr")).unwrap();
+    assert!(text.contains(left[0].to_str().unwrap()), "{text}");
+    let live: Vec<_> = first
+        .folders()
+        .into_iter()
+        .filter(|path| !kept.contains(path))
+        .collect();
+    assert_eq!(live.len(), 1);
+    // A run beside it leaves the folder that is in use alone.
+    let mut second = Editing::start("leftovers");
+    assert!(live[0].join("credentials.yml").exists());
+    second.stop("TERM");
+    first.stop("TERM");
+    for path in &kept {
+        assert!(path.exists(), "{}", path.display());
+    }
+    assert!(!live[0].exists());
+}

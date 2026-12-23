@@ -1102,7 +1102,11 @@ fn sql_text_is_quoted_in_one_place() {
             "one escaped by the function it calls, and a time",
         ),
         ("render/ddl.rs", 2, "a date in a JSON array"),
-        ("render/sql.rs", 3, "a date, and dates in a JSON array"),
+        (
+            "render/sql.rs",
+            5,
+            "a date, and dates and times in an array value",
+        ),
     ];
     check_sources(NOT_SQL, quoted_by_hand);
 }

@@ -75,12 +75,14 @@ async fn domain_column_acts_like_its_base_type_and_reverses() {
 
     // The inverse drops the domain (after its table).
     Migrator::new(&db, migrations()).down(1).await.unwrap();
-    let (n,): (i64,) =
-        raw::query::<(i64,)>("SELECT count(*) FROM pg_type WHERE typname = 'custom_money'")
-            .one()
-            .on(&db)
-            .await
-            .unwrap();
+    let (n,): (i64,) = raw::query::<(i64,)>(
+        "SELECT count(*) FROM pg_type WHERE typname = 'custom_money' AND typnamespace = \
+             current_schema()::regnamespace",
+    )
+    .one()
+    .on(&db)
+    .await
+    .unwrap();
     assert_eq!(n, 0);
 }
 

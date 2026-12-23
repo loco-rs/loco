@@ -15,6 +15,7 @@ fn get_name_blocklist() -> &'static Vec<Regex> {
             "^__clone",
             "^<loco_rs::errors::Error as",
             "^loco_rs::errors::Error::bt",
+            "^loco_rs::backtrace::",
         ]
         .iter()
         .map(|s| Regex::new(s).unwrap())

@@ -120,6 +120,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A value the database cannot give back unchanged is refused before the write, with `Error::UnstorableValue` (`400` in a response): on SQLite a decimal it cannot hold exactly; on both, NaN in JSON and JSON nested too deep.
 - A `decimal(p, s)` field is rounded to its scale when it is assigned.
 - The async closure given to `find_each`, `find_in_batches`, `each` or `each_record` cannot change a captured variable: write `|x| { n += 1; async { Ok(()) } }`. The closures given to `transaction_with` and `Connection::transaction` must be `Clone`.
+- Hex signatures in credentials files, signed ids and tokens, and Loco's own webhooks must be lower case, as Loco and Rails write them. The webhook extractor refuses `+` in hex.
+- More than one `active_record_encryption.deterministic_key` is an error at boot.
+- `.set` on a nullable encrypted column takes `Option<String>`, not `Option<Encrypted<..>>`.
+- The generated password reset, verification and magic-link mails are sent by a job that carries the user, so the queue never holds the token.
 - When the connection is lost during `COMMIT`, neither `after_commit` nor `after_rollback` runs, as in Rails.
 - In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`. `hosts: ["*"]` accepts any, with a warning at start. Production does not start with `hosts: []`, or without a list when `server.host` names no public host.
 - An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
@@ -135,6 +139,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- Encryption key rotation: `active_record_encryption.primary_key` takes a list; the last key encrypts and every key decrypts. See the how-to "Rotate encryption keys".
+- `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
 - `queue.process` settings for worker heartbeats and recovery, `Transaction::scope`, `Savepoint::scope`, `Db::on_callback_error`, `Db::finish_callbacks` and `Db::pinned_protected`.
 - `cargo loco db migrations import [--dry-run]` carries the migration records of a Loco 1.x database over from SeaORM's `seaql_migrations` to `schema_migrations`, in one transaction and without touching any other table. A record that matches no migration of the app stops it. Until it has run, `db migrate`, `prepare`, `reset`, `truncate` and the other schema commands, and `auto_migrate` at boot, refuse such a database before changing anything and name the command. The upgrade guide has a new [Upgrade from 1.x to 2.0](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) section with every step, before and after, a migration for the dates and UUIDs 1.x wrote to SQLite, and what to do about each published extension.
 - Inertia, as a starter: `loco new --assets inertia` (or "Saas App with Inertia" in the wizard) writes an app whose controllers render React pages, with a worked page, form and request tests. In such an app `generate scaffold` and `generate authentication` write Inertia pages. The guide is [Build an Inertia app](https://loco.rs/docs/how-to/build-an-inertia-app).
@@ -171,6 +177,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
+- `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
+- `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
+- Boot logs an error when stored values cannot be decrypted with the configured keys.
 - `after_commit` callbacks are no longer lost when the caller goes away after `COMMIT` was sent.
 - `after_rollback` callbacks also run after a panic, a client disconnect, a timeout or a dropped transaction. An error with no caller left goes to `ctx.errors`.
 - `find_each`, `find_in_batches`, `in_batches`, `transaction_with`, `cached` and `uncached` compile in handlers, jobs, tasks and `loco_rs::spawn`.

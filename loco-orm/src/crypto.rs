@@ -749,3 +749,100 @@ impl TextEncryptor for ReadOnlyNull {
         false
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hex(bytes: &[u8]) -> String {
+        use std::fmt::Write as _;
+        bytes.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
+    }
+
+    /// RFC 6070, section 2, without the vector of 16777216 iterations.
+    #[test]
+    fn pbkdf2_sha1_gives_the_published_keys() {
+        let vectors: [(&[u8], &[u8], u32, usize, &str); 5] = [
+            (
+                b"password",
+                b"salt",
+                1,
+                20,
+                "0c60c80f961f0e71f3a9b524af6012062fe037a6",
+            ),
+            (
+                b"password",
+                b"salt",
+                2,
+                20,
+                "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957",
+            ),
+            (
+                b"password",
+                b"salt",
+                4096,
+                20,
+                "4b007901b765489abead49d926f721d065a429c1",
+            ),
+            (
+                b"passwordPASSWORDpassword",
+                b"saltSALTsaltSALTsaltSALTsaltSALTsalt",
+                4096,
+                25,
+                "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038",
+            ),
+            (
+                b"pass\0word",
+                b"sa\0lt",
+                4096,
+                16,
+                "56fa6aa75548099dcc37d7f03425e0c3",
+            ),
+        ];
+        for (password, salt, iterations, len, key) in vectors {
+            assert_eq!(
+                hex(&pbkdf2::<Hmac<Sha1>>(password, salt, iterations, len)),
+                key
+            );
+        }
+    }
+
+    /// RFC 7914, section 11.
+    #[test]
+    fn pbkdf2_sha256_gives_the_published_keys() {
+        assert_eq!(
+            hex(&pbkdf2::<Hmac<Sha256>>(b"passwd", b"salt", 1, 64)),
+            "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc\
+             49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783"
+        );
+        assert_eq!(
+            hex(&pbkdf2::<Hmac<Sha256>>(b"Password", b"NaCl", 80000, 64)),
+            "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56\
+             a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d"
+        );
+    }
+
+    /// The `compressed` header is not covered by the tag (Rails adds it after encrypting), but text
+    /// never opens as other text when it is added or removed.
+    #[test]
+    fn text_with_a_changed_compressed_header_does_not_open() {
+        let keys = [Key::derive_from("password", "salt")];
+        let encryptor = ContentEncryptor::<Zlib>::new(true);
+        for clear in ["short".to_owned(), "long enough to compress. ".repeat(20)] {
+            let stored = encryptor
+                .encrypt(clear.as_bytes(), &keys[0], false)
+                .unwrap();
+            assert_eq!(encryptor.decrypt(&stored, &keys).unwrap(), clear.as_bytes());
+            let mut json: serde_json::Value = serde_json::from_str(&stored).unwrap();
+            let headers = json["h"].as_object_mut().unwrap();
+            if headers.remove("c").is_none() {
+                headers.insert("c".to_owned(), true.into());
+            }
+            let opened = encryptor.decrypt(&json.to_string(), &keys);
+            assert!(opened.is_err() || String::from_utf8(opened.unwrap()).is_err());
+        }
+    }
+}

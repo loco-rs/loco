@@ -1947,7 +1947,9 @@ is one statement and runs none ([associations, section 8.2](associations.md#82-c
   once when no transaction is open, and `tx.after_commit` inside one: the same "run it
   when it is safe" contract.
 - A callback that may fail registers with `try_after_commit` / `try_before_commit`; a
-  `before_commit` error rolls the transaction back and is the write's error.
+  `before_commit` error rolls the transaction back and is the write's error. An
+  `after_commit` error is returned too, but the data is already committed; as in Rails,
+  the callbacks after it, and the jobs queued to start at the commit, do not run.
 
 ```rust
 # use loco_orm::prelude::*;

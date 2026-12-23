@@ -7,8 +7,8 @@
 //! (envelope encryption). Rails' global `store_key_references` switch is a constructor argument
 //! here, and the key derivation salt is passed in instead of read from global config.
 //!
-//! Divergences: a [`Key`]'s id is the first four hex digits of `SHA-256(secret)` (Rails: SHA-1),
-//! and an id the provider does not know yields no keys (so decryption fails with `Decryption`).
+//! A [`Key`]'s id is Rails' `Key#id`, the first four hex digits of `SHA-1(secret)`; an id the
+//! provider does not know yields no keys (so decryption fails with `Decryption`).
 
 use sha2::Digest as _;
 
@@ -268,4 +268,17 @@ pub fn decrypt_with(
         ));
     }
     content.decrypt_message(&message, &keys)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_id_is_the_start_of_the_sha1_of_the_secret() {
+        // FIPS 180's example: SHA-1("abc") is a9993e36..., SHA-256("abc") is ba7816bf...
+        let mut key = Key::derive_from("password", "salt");
+        key.secret = b"abc".to_vec();
+        assert_eq!(key_id(&key), "a999");
+    }
 }

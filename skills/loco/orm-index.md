@@ -1107,7 +1107,7 @@ since they restate the trait's own API.
 - `struct` **EncryptedSerialized** — A `text` column holding an encrypted, serialized value (Rails `serialize :state` with…
 - `struct` **EncryptionConfig**` { primary_key: OneOrMany, deterministic_key: OneOrMany, key_derivation_salt: String, support_unencrypted_data: bool, compress: bool, hash_digest_class: Digest }` — The `active_record_encryption` settings (Rails `config.active_record.encryption`)
 - `struct` **Encryptor** — A built key set: key providers for both modes, encrypts and decrypts messages
-- `enum` **OneOrMany** — One key or several (the first encrypts, every one decrypts), as Rails' `primary_key`
+- `enum` **OneOrMany** — One key or several, oldest first (the last encrypts, every one decrypts), as Rails' `primary_key`
 - `struct` **Previous**` { encryptor: _, deterministic: bool, downcase: bool }` — A scheme the data may still be stored under (Rails `previous:`): tried when decrypting, and queried…
 - `trait` **Scheme** — Which keys an attribute uses and whether it is queryable by equality
 - `trait` **TextCodec** — A custom text transform in place of the key-based cipher (Rails `encrypts :x, encryptor: ..`), also…
@@ -1158,7 +1158,7 @@ since they restate the trait's own API.
 
 - `fn` **compress**`(self: &Self) -> bool` — Whether payloads over the threshold are compressed (Rails `encryptor.compress?`)
 - `fn` **content**`(self: &Self) -> &ContentEncryptor<Zlib>` — The content encryptor the scheme encrypts the payload with
-- `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying the current key then the retired ones
+- `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying each key in the order listed
 - `fn` **decrypt_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Decrypt a `MessagePack` message
 - `fn` **decrypt_json_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>, support_unencrypted: Option<bool>) -> Res<Vec<u8>>` — The bytes a stored message holds
 - `fn` **decrypt_via**`(self: &Self, stored: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — `decrypt` with the attribute's own key provider
@@ -1177,7 +1177,7 @@ since they restate the trait's own API.
 
 ### `OneOrMany`
 
-- `variant` **Many** — A list: the first is the current key, the rest are retired keys still readable
+- `variant` **Many** — A list in the order the keys were added: the last is the current key, which encrypts; the ones…
 - `variant` **One** — A single key
 
 ### `Scheme`

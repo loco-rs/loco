@@ -107,6 +107,31 @@ async fn binary_round_trip(db: &Db) {
     }
 }
 
+/// The guide's "What the encryption does not protect": without its `compressed` header, which
+/// is not authenticated (as in Rails), a bytes column gives the compressed bytes.
+async fn compressed_header_is_not_authenticated(db: &Db) {
+    let all = bytes(0..=255);
+    let book = Book::new()
+        .set(Book::logo, Some(EncryptedBytes::new(all.clone())))
+        .create()
+        .on(db)
+        .await
+        .unwrap();
+    let raw = RawBook::find(Id::new(*book.id.get())).on(db).await.unwrap();
+    let mut message: serde_json::Value =
+        serde_json::from_slice(raw.logo.as_ref().unwrap()).unwrap();
+    assert!(message["h"].as_object_mut().unwrap().remove("c").is_some());
+    raw.change()
+        .set(RawBook::logo, Some(serde_json::to_vec(&message).unwrap()))
+        .update()
+        .on(db)
+        .await
+        .unwrap();
+    let read = Book::find(book.id).on(db).await.unwrap().logo.unwrap().0;
+    assert_ne!(read, all);
+    assert_eq!(read[0], 0x78, "a zlib stream");
+}
+
 async fn serialized_round_trip(db: &Db) {
     // `test_serialized_binary_data_can_be_encrypted`: a JSON-serialized value in a binary column.
     let json: Vec<String> = (32u8..=127).map(|b| char::from(b).to_string()).collect();
@@ -145,6 +170,7 @@ async fn binary_data_can_be_encrypted() {
         .await
         .unwrap();
     binary_round_trip(&db).await;
+    compressed_header_is_not_authenticated(&db).await;
 }
 
 #[tokio::test]
@@ -174,6 +200,7 @@ async fn binary_data_can_be_encrypted_postgres() {
         raw::execute(sql).run().on(&db).await.unwrap();
     }
     binary_round_trip(&db).await;
+    compressed_header_is_not_authenticated(&db).await;
     serialized_round_trip(&db).await;
     for sql in ["DROP TABLE bin_books", "DROP TABLE bin_lights"] {
         raw::execute(sql).run().on(&db).await.unwrap();

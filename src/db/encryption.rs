@@ -10,6 +10,11 @@
 //!   key_derivation_salt: ..
 //! ```
 //!
+//! `primary_key` may be a list, oldest first: the last one encrypts and every
+//! one decrypts. To rotate, append the new key, re-encrypt the rows, then
+//! remove the old one. `deterministic_key` cannot be rotated: more than one
+//! is an error when the app boots.
+//!
 //! Without them the keys are made from `LOCO_MASTER_KEY`. Setting the three
 //! later changes the keys, so columns written before are no longer readable.
 //! With neither, the app boots, and reading or writing an encrypted column is
@@ -36,15 +41,21 @@ pub trait KeySource {
 impl KeySource for Credentials {
     fn keys(&self) -> Result<Option<EncryptionConfig>> {
         const NAMES: [&str; 3] = ["primary_key", "deterministic_key", "key_derivation_salt"];
-        let values = NAMES.map(|name| {
-            self.get(&format!("active_record_encryption.{name}"))
-                .filter(|value| !value.trim().is_empty())
-        });
-        match values {
-            [None, None, None] => Ok(None),
-            [Some(primary), Some(deterministic), Some(salt)] => {
-                Ok(Some(config(primary, deterministic, salt)))
-            }
+        let list = |name: &str| self.get_list(&format!("active_record_encryption.{name}"));
+        let primary = list(NAMES[0])?;
+        let deterministic = list(NAMES[1])?;
+        let mut salt = list(NAMES[2])?;
+        match (primary.is_empty(), deterministic.is_empty(), salt.len()) {
+            (true, true, 0) => Ok(None),
+            (false, false, 1) => Ok(Some(config(
+                OneOrMany::Many(primary),
+                OneOrMany::Many(deterministic),
+                salt.remove(0),
+            ))),
+            (_, _, 2..) => Err(Error::string(
+                "active_record_encryption.key_derivation_salt must be one value: every key is \
+                 derived with the same salt",
+            )),
             _ => Err(Error::Message(format!(
                 "the credentials need all of active_record_encryption.{{{}}}",
                 NAMES.join(", ")
@@ -53,10 +64,10 @@ impl KeySource for Credentials {
     }
 }
 
-fn config(primary: String, deterministic: String, salt: String) -> EncryptionConfig {
+fn config(primary: OneOrMany, deterministic: OneOrMany, salt: String) -> EncryptionConfig {
     EncryptionConfig {
-        primary_key: OneOrMany::One(primary),
-        deterministic_key: OneOrMany::One(deterministic),
+        primary_key: primary,
+        deterministic_key: deterministic,
         key_derivation_salt: salt,
         support_unencrypted_data: false,
         compress: true,
@@ -89,8 +100,8 @@ fn from_master_key(key: &str) -> Result<EncryptionConfig> {
         )));
     }
     Ok(config(
-        format!("primary_key:{key}"),
-        format!("deterministic_key:{key}"),
+        OneOrMany::One(format!("primary_key:{key}")),
+        OneOrMany::One(format!("deterministic_key:{key}")),
         "loco.active_record_encryption".to_string(),
     ))
 }
@@ -174,5 +185,83 @@ mod tests {
         let err = salt("active_record_encryption: {primary_key: hunter2}").unwrap_err();
         assert!(err.to_string().contains("deterministic_key"), "{err}");
         assert!(!err.to_string().contains("hunter2"), "{err}");
+    }
+
+    fn from_yaml(yaml: &str) -> Result<Encryptor> {
+        let config = Credentials::from_yaml(yaml)?.keys()?.expect("keys");
+        Encryptor::new(&config).map_err(|err| Error::string(&err.to_string()))
+    }
+
+    #[test]
+    fn the_last_primary_key_encrypts_and_every_one_decrypts() {
+        let keys = |primary: &str| {
+            from_yaml(&format!(
+                "active_record_encryption:\n  primary_key: {primary}\n  \
+                 deterministic_key: det\n  key_derivation_salt: salt\n"
+            ))
+            .unwrap()
+        };
+        let (old, new) = (keys("old"), keys("new"));
+        let both = keys("[old, new]");
+
+        let before = old.encrypt("secret", false).unwrap();
+        assert_eq!(both.decrypt(&before, false).unwrap(), "secret");
+
+        let after = both.encrypt("secret", false).unwrap();
+        assert_eq!(new.decrypt(&after, false).unwrap(), "secret");
+        assert!(old.decrypt(&after, false).is_err());
+
+        // A list of one is that key.
+        assert_eq!(keys("[old]").decrypt(&before, false).unwrap(), "secret");
+    }
+
+    #[test]
+    fn a_key_list_that_cannot_work_is_refused() {
+        let err = |yaml: &str| {
+            let err = from_yaml(yaml).err().expect("refused").to_string();
+            assert!(!err.contains("hunter"), "{err}");
+            err
+        };
+        let found = err(
+            "active_record_encryption: {primary_key: a, deterministic_key: \
+                         [hunter1, hunter2], key_derivation_salt: c}",
+        );
+        assert!(
+            found.contains("Deterministic encryption keys can't be rotated"),
+            "{found}"
+        );
+        let found = err(
+            "active_record_encryption: {primary_key: a, deterministic_key: b, \
+                         key_derivation_salt: [hunter1, hunter2]}",
+        );
+        assert!(found.contains("key_derivation_salt"), "{found}");
+        let found = err("active_record_encryption: {primary_key: [hunter1, ''], \
+                         deterministic_key: b, key_derivation_salt: c}");
+        assert!(found.contains("primary_key"), "{found}");
+        let found = err("active_record_encryption: {primary_key: {a: hunter1}, \
+                         deterministic_key: b, key_derivation_salt: c}");
+        assert!(found.contains("primary_key"), "{found}");
+        let found = err(
+            "active_record_encryption: {primary_key: [], deterministic_key: b, \
+                         key_derivation_salt: c}",
+        );
+        assert!(found.contains("need all of"), "{found}");
+    }
+
+    /// The how-to's way from `LOCO_MASTER_KEY` to keys of their own.
+    #[test]
+    fn the_master_keys_can_be_written_out_as_credentials() {
+        let master = "0123456789abcdef0123456789abcdef";
+        let derived = Encryptor::new(&from_master_key(master).unwrap()).unwrap();
+        let written = from_yaml(&format!(
+            "active_record_encryption:\n  primary_key: ['primary_key:{master}', new]\n  \
+             deterministic_key: 'deterministic_key:{master}'\n  \
+             key_derivation_salt: loco.active_record_encryption\n"
+        ))
+        .unwrap();
+        for deterministic in [false, true] {
+            let stored = derived.encrypt("secret", deterministic).unwrap();
+            assert_eq!(written.decrypt(&stored, deterministic).unwrap(), "secret");
+        }
     }
 }

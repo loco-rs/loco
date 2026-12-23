@@ -271,7 +271,7 @@ logger:
 | Key | Type | Required? | Notes |
 |---|---|---|---|
 | `logger.enable` | `bool` | required | `logger.rs:24` |
-| `logger.pretty_backtrace` | `bool` | optional — `#[serde(default)]` | `logger.rs:28-29`. When `true`, forces nicely-formatted backtraces (development-friendly); turn off in performance-sensitive production deployments |
+| `logger.pretty_backtrace` | `bool` | optional — `#[serde(default)]` | `logger.rs:28-29`. When `true`, captures backtraces of errors and panics as `RUST_BACKTRACE=1` does, without setting the variable (development-friendly); turn off in performance-sensitive production deployments |
 | `logger.level` | `logger::LogLevel` | required | `logger.rs:34`. Variants: `off`, `trace`, `debug`, `info` (enum's own `#[default]`, but the field itself has no `#[serde(default)]` so it must be present in YAML), `warn`, `error` (`src/logger.rs:15-36`) |
 | `logger.format` | `logger::Format` | required | `logger.rs:39`. Variants: `compact` (`#[default]`), `pretty`, `json` (`src/logger.rs:39-48`) |
 | `logger.override_filter` | `Option<String>` | optional | `logger.rs:45`. A `tracing-subscriber` `EnvFilter` directive string |
@@ -569,7 +569,7 @@ webhooks:
 | `LOCO_DATA` | Data folder path | `src/env_vars.rs:20` |
 | `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only used with the `postgres` feature) | `src/env_vars.rs:8` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file | `src/env_vars.rs:18` |
-| `RUST_BACKTRACE` | Effectively forced to `1` when `logger.pretty_backtrace: true` | logger init |
+| `RUST_BACKTRACE` | `1` captures backtraces of errors and panics. `logger.pretty_backtrace: true` does the same for Loco's own, and does not set the variable | Rust's standard library |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs:16-32` |
 
 Secrets (JWT `secret`, SMTP `password`, database `uri` credentials) are plain `String` fields with no dedicated vault type; the convention is to inject them via `<%= get_env(name="...") %>` at config-load time rather than hardcoding them in the YAML file.

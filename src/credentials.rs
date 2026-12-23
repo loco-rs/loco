@@ -61,6 +61,16 @@ impl fmt::Debug for Credentials {
     }
 }
 
+/// A single value as text; `None` for a list, a mapping or nothing.
+fn scalar(node: &serde_yaml::Value) -> Option<String> {
+    match node {
+        serde_yaml::Value::String(s) => Some(s.clone()),
+        serde_yaml::Value::Number(n) => Some(n.to_string()),
+        serde_yaml::Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
 impl Credentials {
     /// Parses decrypted credentials YAML.
     ///
@@ -80,15 +90,48 @@ impl Credentials {
     /// as text. `None` when it is absent or is not a scalar.
     #[must_use]
     pub fn get(&self, name: &str) -> Option<String> {
-        let mut node = &self.tree;
-        for part in name.split('.') {
-            node = node.as_mapping()?.get(part)?;
-        }
-        match node {
-            serde_yaml::Value::String(s) => Some(s.clone()),
-            serde_yaml::Value::Number(n) => Some(n.to_string()),
-            serde_yaml::Value::Bool(b) => Some(b.to_string()),
-            _ => None,
+        self.node(name).and_then(scalar)
+    }
+
+    fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
+        name.split('.')
+            .try_fold(&self.tree, |node, part| node.as_mapping()?.get(part))
+    }
+
+    /// The scalars at a dotted name that holds one value or a list of them, as
+    /// text. Empty when it is absent or blank.
+    ///
+    /// # Errors
+    /// When it is neither, or an entry of the list is blank. The message names
+    /// the credential, not its value.
+    #[cfg(loco_db)]
+    pub(crate) fn get_list(&self, name: &str) -> Result<Vec<String>> {
+        match self.node(name) {
+            None | Some(serde_yaml::Value::Null) => Ok(Vec::new()),
+            Some(serde_yaml::Value::Sequence(items)) => items
+                .iter()
+                .map(|item| {
+                    scalar(item)
+                        .filter(|value| !value.trim().is_empty())
+                        .ok_or_else(|| {
+                            Error::string(&format!(
+                                "the credential {name} has an entry that is empty or not a \
+                                 single value"
+                            ))
+                        })
+                })
+                .collect(),
+            Some(node) => {
+                let value = scalar(node).ok_or_else(|| {
+                    Error::string(&format!(
+                        "the credential {name} must be one value or a list of them"
+                    ))
+                })?;
+                Ok(Some(value)
+                    .filter(|value| !value.trim().is_empty())
+                    .into_iter()
+                    .collect())
+            }
         }
     }
 
@@ -526,11 +569,14 @@ pub fn decrypt(key: &[u8; KEY_LEN], env: &str, text: &str) -> Result<String> {
     if parts.next() != Some(PREFIX) {
         return Err(bad());
     }
+    // Only the spelling `encrypt` writes: upper-case hex would be the same bytes,
+    // so a changed file would still open.
+    let written = |text: &str| from_hex(text).filter(|bytes| to_hex(bytes) == text);
     let nonce = parts
         .next()
-        .and_then(from_hex)
+        .and_then(written)
         .filter(|n| n.len() == NONCE_LEN);
-    let sealed = parts.next().and_then(from_hex);
+    let sealed = parts.next().and_then(written);
     let (Some(nonce), Some(sealed)) = (nonce, sealed) else {
         return Err(bad());
     };
@@ -560,7 +606,8 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+    // `from_str_radix` alone would take a leading `+`.
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -601,6 +648,30 @@ mod tests {
         ] {
             assert!(decrypt(&KEY, "production", text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn a_file_with_one_character_changed_does_not_open() {
+        let sealed = encrypt(&KEY, "production", "smtp:\n  password: hunter2\n").unwrap();
+        for at in 0..sealed.len() {
+            for byte in (0..128_u8).filter(|byte| *byte != sealed.as_bytes()[at]) {
+                let mut changed = sealed.clone().into_bytes();
+                changed[at] = byte;
+                let changed = String::from_utf8(changed).unwrap();
+                assert!(
+                    decrypt(&KEY, "production", &changed).is_err(),
+                    "{changed:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_is_read_in_either_case_but_only_as_hex() {
+        let key = "ab".repeat(KEY_LEN);
+        assert_eq!(parse_key(&key).unwrap(), [0xab; KEY_LEN]);
+        assert_eq!(parse_key(&key.to_uppercase()).unwrap(), [0xab; KEY_LEN]);
+        assert!(parse_key(&"+b".repeat(KEY_LEN)).is_err());
     }
 
     #[test]

@@ -8,8 +8,10 @@
 
 mod convert_sqlite_values;
 mod cut_short;
+mod key_rotation;
 mod loco_1;
 mod own_database;
+mod pretty_backtrace;
 mod schema_dump;
 mod send_futures;
 

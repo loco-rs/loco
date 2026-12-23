@@ -264,7 +264,7 @@ active_record_encryption:
   key_derivation_salt: <openssl rand -hex 32>
 ```
 
-Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding the credentials later changes the keys, and values stored before can no longer be read. With neither, the app boots, and reading or writing an encrypted column is an error.
+Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding other keys to the credentials later makes values stored before unreadable; to change a key, follow [Rotate encryption keys](/docs/how-to/rotate-encryption-keys). With neither, the app boots, and reading or writing an encrypted column is an error.
 
 When the keys are wrong or were changed, a lookup by equality finds nothing, because the same text encrypts to something else. So the app checks at boot: for each model in `Hooks::models` it decrypts the encrypted text columns of the first and the last 20 rows, and logs an error that names the table and the column when a value does not decrypt. The app still starts.
 
