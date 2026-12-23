@@ -40,8 +40,30 @@ let encryptor = Encryptor::new(&config).unwrap();
 # let _ = encryptor;
 ```
 
-`.store_key_references(true)` writes the key id (SHA-256, not Rails' SHA-1) in the message
-headers; decryption then picks the key by id before trying the others.
+`primary_key` may be a list, oldest first: the last key encrypts, and every key decrypts (Rails
+`KeyProvider#encryption_key`). To rotate, append the new key, call `encrypt()` on every row (§225),
+then remove the old key. `deterministic_key` cannot be rotated: more than one is an error.
+
+```rust
+use loco_orm::encryption::{EncryptionConfig, Encryptor};
+
+let keys = |primary: serde_json::Value| {
+    let config: EncryptionConfig = serde_json::from_value(serde_json::json!({
+        "primary_key": primary, "deterministic_key": "same", "key_derivation_salt": "salt"
+    })).unwrap();
+    Encryptor::new(&config).unwrap()
+};
+let before = keys("old".into()).encrypt("text", false).unwrap();
+let rotating = keys(serde_json::json!(["old", "new"]));
+assert_eq!(rotating.decrypt(&before, false).unwrap(), "text");
+
+let after = rotating.encrypt("text", false).unwrap();
+assert_eq!(keys("new".into()).decrypt(&after, false).unwrap(), "text");
+assert!(keys("old".into()).decrypt(&after, false).is_err());
+```
+
+`.store_key_references(true)` writes the key id (the first four hex digits of the key's SHA-1, as
+Rails) in the message headers; decryption then picks the key by id before trying the others.
 
 Per attribute, a scheme names its provider (`encrypts :x, key_provider: ..`):
 
@@ -77,6 +99,28 @@ let _ = DerivedSecretKeyProvider::new(&["a", "b"], "salt");
 let _ = DeterministicKeyProvider::new(&["only-one"], "salt").unwrap();
 let _ = EnvelopeEncryptionKeyProvider::new(&["a"], "salt");
 ```
+
+**What the encryption does not protect.** A stored value cannot be read or changed without the key,
+but it says nothing about where it belongs. As in Rails, the row and the column are not part of
+what is authenticated, so a value copied to another row, or to another column with the same keys and
+the same `deterministic` setting, still opens there. Someone who can write to the database but does
+not have the key can use this:
+
+- They can put one user's encrypted value in another user's row, and the app will show or act on it
+  as that user's: a bank account number, or a second-factor secret they know for their own account.
+- They can copy a hidden value into a column the app shows them, and read it through the app.
+- They can put back an older value of the same column.
+
+Encryption protects the data in a stolen database or backup. It does not protect against someone who
+can write to the live database. When that matters, encrypt the owner's id together with the value
+and compare it after reading, or give a column its own key with `key_provider`, which stops copies
+between columns.
+
+The headers beside the ciphertext, such as `c` (compressed), are not authenticated either, also as
+in Rails. Adding or removing `c` makes reading a text column an error. In an `EncryptedBytes` column
+removing it gives the compressed bytes instead of the original ones, so check the format of such
+bytes if somebody else can write to the table. Loco keeps Rails' format in both cases, so that each
+can read what the other wrote.
 
 ## 2. Contexts
 

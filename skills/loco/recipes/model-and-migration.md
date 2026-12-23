@@ -255,7 +255,10 @@ over a `text` column. `deterministic` allows `filter`/`find_by` by equality;
 `downcase` lowercases the value. The keys are the credentials
 `active_record_encryption.{primary_key, deterministic_key, key_derivation_salt}`
 (all three), else made from `LOCO_MASTER_KEY` (`openssl rand -hex 32`). Changing
-from one to the other makes stored values unreadable. With neither the app
+a key makes stored values unreadable. To rotate, append the new key to
+`primary_key: [old, new]` (the last encrypts, every one decrypts), call
+`record.encrypt()` on every row in a task, then remove the old key (how-to
+`rotate-encryption-keys`). `deterministic_key` cannot be rotated. With neither the app
 boots, and reading or writing such a column is an error. Passwords are not encrypted: use
 `#[has_secure_password]` (`auth.md`).
 

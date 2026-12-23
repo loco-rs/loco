@@ -264,7 +264,7 @@ active_record_encryption:
   key_derivation_salt: <openssl rand -hex 32>
 ```
 
-Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding the credentials later changes the keys, and values stored before can no longer be read. With neither, the app boots, and reading or writing an encrypted column is an error. The column's name is also added to the [log filter](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log). Passwords are not encrypted: see [Hash and verify passwords](/docs/how-to/hash-passwords).
+Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding other keys to the credentials later makes values stored before unreadable; to change a key, follow [Rotate encryption keys](/docs/how-to/rotate-encryption-keys). With neither, the app boots, and reading or writing an encrypted column is an error. The column's name is also added to the [log filter](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log). Passwords are not encrypted: see [Hash and verify passwords](/docs/how-to/hash-passwords).
 
 ## Next
 

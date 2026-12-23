@@ -46,13 +46,15 @@ use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::key_provider::{self, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider};
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
-/// One key or several (the first encrypts, every one decrypts), as Rails' `primary_key`.
+/// One key or several, oldest first (the last encrypts, every one decrypts), as Rails'
+/// `primary_key`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum OneOrMany {
     /// A single key.
     One(String),
-    /// A list: the first is the current key, the rest are retired keys still readable.
+    /// A list in the order the keys were added: the last is the current key, which encrypts;
+    /// the ones before it are retired and only decrypt.
     Many(Vec<String>),
 }
 
@@ -72,9 +74,10 @@ const fn default_true() -> bool {
 /// The `active_record_encryption` settings (Rails `config.active_record.encryption`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct EncryptionConfig {
-    /// Key material for non-deterministic attributes.
+    /// Key material for non-deterministic attributes. To rotate, append the new key: the last
+    /// one encrypts.
     pub primary_key: OneOrMany,
-    /// Key material for deterministic attributes.
+    /// Key material for deterministic attributes. Exactly one key: it cannot be rotated.
     pub deterministic_key: OneOrMany,
     /// Salt for key derivation.
     pub key_derivation_salt: String,
@@ -113,11 +116,17 @@ fn check(secret: &str) -> Res<()> {
 }
 
 impl Encryptor {
-    /// Derive the keys from the config. An empty key is an error, and so are several
-    /// deterministic keys (they cannot be rotated).
+    /// Derive the keys from the config. The last primary key encrypts. An empty key or an empty
+    /// list is an error, and so are several deterministic keys (they cannot be rotated).
     pub fn new(config: &EncryptionConfig) -> Res<Self> {
         let list = |m: &OneOrMany| -> Res<Vec<String>> {
             let keys: Vec<String> = m.list().into_iter().map(str::to_owned).collect();
+            if keys.is_empty() {
+                return Err(EncryptionError::of(
+                    ErrorKind::Configuration,
+                    "a list of encryption keys must not be empty",
+                ));
+            }
             keys.iter().try_for_each(|k| check(k))?;
             Ok(keys)
         };
@@ -260,7 +269,7 @@ impl Encryptor {
         self.codec().is_message(stored)
     }
 
-    /// Decrypt a stored message, trying the current key then the retired ones. With
+    /// Decrypt a stored message, trying each key in the order listed. With
     /// `support_unencrypted_data`, text that is not a message is returned as is.
     pub fn decrypt(&self, stored: &str, deterministic: bool) -> Res<String> {
         self.decrypt_via(stored, deterministic, None)
@@ -1177,4 +1186,38 @@ pub fn auto_filtered_parameters<M: crate::model::Model>(excluded: &[&str]) -> Ve
         .filter(|c| c.encryption.is_some() && !excluded.contains(&c.name))
         .map(|c| format!("{model}.{}", c.name))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(primary: serde_json::Value) -> EncryptionConfig {
+        serde_json::from_value(serde_json::json!({
+            "primary_key": primary, "deterministic_key": "same", "key_derivation_salt": "salt"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn the_last_primary_key_encrypts_and_every_one_decrypts() {
+        let with = |keys| Encryptor::new(&config(keys)).unwrap();
+        let old = with(serde_json::json!("old"));
+        let both = with(serde_json::json!(["old", "new"]));
+        let new = with(serde_json::json!("new"));
+        let before = old.encrypt("text", false).unwrap();
+        let after = both.encrypt("text", false).unwrap();
+        assert_eq!(both.decrypt(&before, false).unwrap(), "text");
+        assert_eq!(both.decrypt(&after, false).unwrap(), "text");
+        assert_eq!(new.decrypt(&after, false).unwrap(), "text");
+        assert!(old.decrypt(&after, false).is_err());
+    }
+
+    #[test]
+    fn an_empty_key_list_is_an_error() {
+        let error = Encryptor::new(&config(serde_json::json!([])))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("must not be empty"), "{error}");
+    }
 }

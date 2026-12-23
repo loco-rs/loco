@@ -143,6 +143,7 @@ export default defineConfig({
                 { slug: 'docs/how-to/api-key-auth' },
                 { slug: 'docs/how-to/jwt-locations' },
                 { slug: 'docs/how-to/hash-passwords' },
+                { slug: 'docs/how-to/rotate-encryption-keys' },
               ],
             },
             {

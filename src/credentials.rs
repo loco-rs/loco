@@ -61,6 +61,16 @@ impl fmt::Debug for Credentials {
     }
 }
 
+/// A single value as text; `None` for a list, a mapping or nothing.
+fn scalar(node: &serde_yaml::Value) -> Option<String> {
+    match node {
+        serde_yaml::Value::String(s) => Some(s.clone()),
+        serde_yaml::Value::Number(n) => Some(n.to_string()),
+        serde_yaml::Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
 impl Credentials {
     /// Parses decrypted credentials YAML.
     ///
@@ -80,15 +90,48 @@ impl Credentials {
     /// as text. `None` when it is absent or is not a scalar.
     #[must_use]
     pub fn get(&self, name: &str) -> Option<String> {
-        let mut node = &self.tree;
-        for part in name.split('.') {
-            node = node.as_mapping()?.get(part)?;
-        }
-        match node {
-            serde_yaml::Value::String(s) => Some(s.clone()),
-            serde_yaml::Value::Number(n) => Some(n.to_string()),
-            serde_yaml::Value::Bool(b) => Some(b.to_string()),
-            _ => None,
+        self.node(name).and_then(scalar)
+    }
+
+    fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
+        name.split('.')
+            .try_fold(&self.tree, |node, part| node.as_mapping()?.get(part))
+    }
+
+    /// The scalars at a dotted name that holds one value or a list of them, as
+    /// text. Empty when it is absent or blank.
+    ///
+    /// # Errors
+    /// When it is neither, or an entry of the list is blank. The message names
+    /// the credential, not its value.
+    #[cfg(loco_db)]
+    pub(crate) fn get_list(&self, name: &str) -> Result<Vec<String>> {
+        match self.node(name) {
+            None | Some(serde_yaml::Value::Null) => Ok(Vec::new()),
+            Some(serde_yaml::Value::Sequence(items)) => items
+                .iter()
+                .map(|item| {
+                    scalar(item)
+                        .filter(|value| !value.trim().is_empty())
+                        .ok_or_else(|| {
+                            Error::string(&format!(
+                                "the credential {name} has an entry that is empty or not a \
+                                 single value"
+                            ))
+                        })
+                })
+                .collect(),
+            Some(node) => {
+                let value = scalar(node).ok_or_else(|| {
+                    Error::string(&format!(
+                        "the credential {name} must be one value or a list of them"
+                    ))
+                })?;
+                Ok(Some(value)
+                    .filter(|value| !value.trim().is_empty())
+                    .into_iter()
+                    .collect())
+            }
         }
     }
 
