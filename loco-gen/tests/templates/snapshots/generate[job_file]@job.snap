@@ -10,7 +10,7 @@ pub struct NotifyCommentersJob;
 /// What `NotifyCommentersJob::perform_later` queues, as JSON. A model can be the
 /// argument instead (`type Args = Post;`): it is queued as its id and loaded
 /// again before `perform` runs.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct NotifyCommentersJobArgs {}
 
 impl Job for NotifyCommentersJob {

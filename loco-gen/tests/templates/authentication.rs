@@ -129,9 +129,18 @@ fn writes_the_files_and_wires_them() {
             assert_snapshot!("generate[migration]", migration(&tree));
             assert_snapshot!("generate[user]", read(&tree, "src/models/user.rs"));
             assert_snapshot!("generate[session]", read(&tree, "src/models/session.rs"));
+            assert_snapshot!(
+                "generate[reset_job]",
+                read(&tree, "src/jobs/password_reset_mail_job.rs")
+            );
             assert_snapshot!("inject[cargo_toml]", read(&tree, "Cargo.toml"));
             assert_snapshot!("inject[lib_rs]", read(&tree, "src/lib.rs"));
         }
+        // The queue gets the user, never the link: the token is made in the job.
+        let passwords = read(&tree, "src/controllers/passwords.rs");
+        assert!(passwords.contains("PasswordResetMailJob::perform_later(&ctx, &user)"));
+        assert!(!passwords.contains("deliver_later"), "{passwords}");
+        assert!(read(&tree, "src/app.rs").contains("PasswordResetMailJob"));
         assert_eq!(
             tree.root.join("assets/views/sessions/new.html").exists(),
             html

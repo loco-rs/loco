@@ -66,6 +66,7 @@ fn the_starter_ships_what_the_generator_writes() {
         "src/controllers/sessions.rs",
         "src/controllers/passwords.rs",
         "src/mailers/passwords_mailer.rs",
+        "src/jobs/password_reset_mail_job.rs",
         "assets/views/passwords_mailer/reset.html.tera",
         "tests/requests/sessions.rs",
     ] {

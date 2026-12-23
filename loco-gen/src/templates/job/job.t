@@ -20,7 +20,7 @@ pub struct {{struct_name}};
 /// What `{{struct_name}}::perform_later` queues, as JSON. A model can be the
 /// argument instead (`type Args = Post;`): it is queued as its id and loaded
 /// again before `perform` runs.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct {{struct_name}}Args {}
 
 impl Job for {{struct_name}} {

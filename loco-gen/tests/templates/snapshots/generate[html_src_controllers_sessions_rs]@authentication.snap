@@ -12,13 +12,13 @@ use serde::Deserialize;
 
 use crate::models::{session::Session, user::User};
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct NewParams {
     /// Where a signed-out browser was going.
     pub return_to: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct SessionParams {
     pub email: String,
     pub password: String,
