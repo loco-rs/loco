@@ -928,8 +928,8 @@ slug made from the title), and a row still without it when it is written fails w
 ### Built-in formats and rule messages
 
 `#[validate(email)]`, `#[validate(url)]` (`http` or `https` with a host) and
-`#[validate(uuid)]` check a `String` column (`email(message = "..")` to give a message); a NULL passes, as for every rule but
-`presence`. `format = f` takes a `fn(&str) -> bool` on a `String` column.
+`#[validate(uuid)]` check a `String` column (`email(message = "..")` to give a message); a NULL passes
+(`format`, `inclusion`, `length` and `range` refuse it unless `allow_nil` is given). `format = f` takes a `fn(&str) -> bool` on a `String` column.
 
 Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
 `kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
@@ -1589,7 +1589,7 @@ pub struct Event {
     pub seats: i32,
     #[validate(inclusion = ["talk".to_string(), "workshop".to_string()])]
     pub kind: String,
-    #[validate(format = is_code)]
+    #[validate(format = is_code, allow_nil)]
     pub room: Option<String>,
     #[validate(email)]
     pub contact: String,
@@ -1669,14 +1669,14 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 | `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
 | `numericality` | the column's number type, plus `numericality` on a number column | a NULL in a number column is `NotANumber` |
 | `comparison`, `numericality: { greater_than: }` | `range(min = .., max = ..)` for constants; a `chain.validate` rule for another column | `range` bounds are inclusive |
-| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]` | the list is typed like the column; `#[db_enum]` columns need neither |
-| `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z` |
+| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
+| `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `without` for the opposite, `with_by`/`without_by = f` for a regex per record; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z`; NULL is matched as `""` |
 | `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
-| `acceptance` | a `bool` column and `custom = accepted` (above) | a terms-of-service tick that is not stored: check it in the handler |
-| `confirmation` | compare the two form fields in the handler; there is no virtual `_confirmation` attribute | the model has no attributes that are not columns |
+| `acceptance` | `acceptance` on a `#[transient]` field | a terms-of-service tick that is not stored; NULL passes unless `acceptance(allow_nil = false)` |
+| `confirmation` | `confirmation`, `confirmation(case_sensitive = false)`, and a `#[transient]` field `<name>_confirmation` | not checked while the confirmation is NULL; the error is on the confirmation (below) |
 | `validates_associated` | `Graph::save` validates what it attaches ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns) of the querying guide); `validate`/`validate = false` on the relation | a loaded collection is never validated implicitly |
-| `validates_each` | `custom = fn(&T) -> Result<(), String>` on each column | one function can serve many columns |
-| `validates_with` | `chain.validate(|draft, errors| ..)` | the callback sees the whole row |
+| `validates_each` | `with = f` with `fn(&Validator<M>, &'static str, Option<&T>)`, or `custom = fn(&T) -> Result<(), String>` | one function can serve many columns |
+| `validates_with` | `#[model(validate(with = V, on = .., when = ..))]` with a `ModelValidator`, `with = V` on a field with an `EachValidator`, or `chain.validate(..)` | V keeps its options in its fields ([section 18.6](#186-custom-validations)) |
 
 `inclusion` and `exclusion`:
 
@@ -1693,14 +1693,36 @@ pub struct Subdomain {
 }
 ```
 
+A range works as Ruby's. `inclusion = 1..=5` compares. A range of texts counts instead: `"aaa"..="bbb"` holds
+`"aab"` and not `"aaab"`; a range without an end, `"aaa"..`, compares. `inclusion = "text"` takes the pieces of
+the text, as `in: "text"` does.
+
+`confirmation`:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table_name = "guide_signups")]
+pub struct Signup {
+    pub id: Id<Signup>,
+    #[validate(confirmation(case_sensitive = false))]
+    pub email: String,
+    #[transient]
+    pub email_confirmation: Option<String>,
+}
+```
+
 ### 18.3 Options
 
 - `:allow_nil` / `:allow_blank`. `allow_nil` beside the rules, or in one rule's list, skips
-  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range` and
-  `numericality` refuse a NULL as Rails does, so a nullable column (`Option<T>`) that may
+  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range`,
+  `numericality`, `inclusion` and `format` refuse a NULL as Rails does, so a nullable column (`Option<T>`) that may
   stay empty says `allow_nil`.
 - `:message`. `message = ".."` on any rule; the text changes, the kind stays typed
   (`errors.kinds_on(Event::slug)` still says `Taken`). Rails' default texts are the defaults.
+  `message_key = custom_error` is `message: :custom_error`: the text of that key in the `Messages` catalogue.
+- Options of your own. `options(hint = "..")` beside a rule gives its text a `%{hint}`.
 - `:except_on`. `except_on = create`: the contexts a rule does not run in.
 - `:on`. `on = create`, `on = update`, or a name of your own: `#[validate(presence, on = import)]`
   and `new.context(EventContext::Import)` (Rails `valid?(:import)`). A write runs the
@@ -1712,6 +1734,7 @@ pub struct Subdomain {
 `fn(&Draft<Self>) -> bool` or a closure, beside the rules or in one rule's list
 ([allow_nil, allow_blank and strict](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field)).
 
+- Several conditions are a list, and all must hold: `when = [f, |d| d.is_set(Event::kind)]`.
 - A condition on the *operation* is `on = ..` (above).
 - A condition on *other columns* is a `chain.validate` rule: `if draft.get(Event::kind).as_deref() == Some("workshop") && .. { errors.add(..) }`.
 - A group of rules that applies to some rows (`with_options if:`) is one `chain.validate`
@@ -1729,7 +1752,42 @@ Rails' `strict: true` is `strict` beside the rules or in one rule's list: the wr
 *Custom validators and custom methods* are functions: a `custom = f` rule
 (`fn(&T) -> Result<(), String>`), a `format = f` predicate, or the model's
 `chain.validate(..)` rule (above), which adds to the same errors. *Custom contexts* are
-the `on = name` rules and `.context(..)` of [section 18.3](#183-options). *Listing validators* (`Model.validators`) is
+the `on = name` rules and `.context(..)` of [section 18.3](#183-options). *Shared validators* are types:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+use loco_orm::{error::ErrorKind, model::Model};
+
+/// Rails' `ActiveModel::Validator`: it checks a record.
+struct Closed { reason: &'static str }
+
+impl<M: Model> ModelValidator<M> for Closed {
+    fn run(&self, record: &Validator<'_, M>) {
+        record.base(self.reason);
+    }
+}
+
+/// Rails' `ActiveModel::EachValidator`: it checks one attribute.
+struct Lowercase;
+
+impl<M: Model> EachValidator<M, String> for Lowercase {
+    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&String>) {
+        if value.is_some_and(|v| v.chars().any(char::is_uppercase)) {
+            record.add_with(attribute, ErrorKind::Invalid, "must be lowercase");
+        }
+    }
+}
+
+#[model(table_name = "guide_polls", validate(with = Closed { reason: "is closed" }, on = vote))]
+pub struct Poll {
+    pub id: Id<Poll>,
+    #[validate(with = Lowercase)]
+    pub slug: String,
+}
+```
+
+*Listing validators* (`Model.validators`) is
 not built: the declared rules are the attributes on the struct, and the ORM keeps no runtime
 list of them to ask.
 
@@ -1743,7 +1801,7 @@ The Rails calls and their typed counterparts:
 | `errors[:title]` | `errors.on(Event::title)` |
 | `errors.where(:title)` and the error object (`type`, `options`) | `errors.kinds_on(Event::title)`; `ErrorKind::code()` is the stable name (`"too_short"`) for an API body |
 | `errors.add(:title, "..")` | `errors.add(Event::title, "..")` |
-| `errors[:base]` | `errors.add_base("event", "is closed")` |
+| `errors[:base]` | `errors.base()`; `errors.add_base("event", "is closed")` adds one |
 | `errors.size` / `errors.empty?` | `errors.is_empty()`, `errors.iter().count()` |
 | `errors.clear` | not needed: an error value is built by the write and not reused |
 

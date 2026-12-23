@@ -1995,7 +1995,7 @@ Built: `email`, `url` (`http`/`https` with a host) and `uuid` on `String` column
 Built: `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclusion = [..]`,
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
 `presence(message = "..")`-style messages; failures carry a typed `ErrorKind` (`kinds_on`,
-`full_messages`). `None` passes every rule but `presence`. Updates check the columns they set.
+`full_messages`). `None` fails `presence`, `length` (`minimum`, `is`), `range`, `numericality`, `inclusion` and `format` unless `allow_nil` is given. Updates check the columns they set.
 `.skip_validation()` on a create shape and on `PostChanges<OneRow>` is `save(validate: false)`.
 Built: `unique`, `unique(scope = col | (a, b))`, `unique(case_insensitive)`, `unique(allow_null)`,
 `unique(message = "..")`: a `SELECT 1 .. LIMIT 1` on the write's own executor (inside its transaction),
