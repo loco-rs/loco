@@ -1325,6 +1325,7 @@ since they restate the trait's own API.
 - `variant` **PoolTimeout** — No connection became free in time (Rails `ConnectionTimeoutError`)
 - `variant` **ProtectedEnvironment** — A destructive task against a database whose stored environment is protected (Rails…
 - `variant` **ReadOnly** — A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message is…
+- `variant` **Refused** — A statement a protected session does not run (`Db::pinned_protected`), and why
 - `variant` **ReplaceNotSaved** — Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a failed…
 - `variant` **RolledBack** — `commit` was called after `set_rollback_only`; the work was rolled back
 - `variant` **SerializationFailure** — Serializable or repeatable-read conflict
@@ -1551,6 +1552,7 @@ since they restate the trait's own API.
 - `struct` **PreventWrites** — `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that changes data…
 - `trait` **Primary** — An executor that reaches the primary database and may write through the typed API
 - `struct` **PrimaryOnly** — [`Run`]'s marker for a write of kind `W`: only an executor that `Suits` it runs it (a `Connection`…
+- `enum` **Protection** — What a protected pinned database may do; see `Db::pinned_protected`
 - `trait` **Purpose** — A signing purpose, declared as a type with `purpose!`: a purpose is never a stray string, so…
 - `enum` **QueryCacheSetting** — The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache off…
 - `struct` **RawConnection** — What `raw_connection` answers: the connection an executor runs on, as a handle that runs a…
@@ -1799,7 +1801,9 @@ since they restate the trait's own API.
 - **on_strict_loading_violation**`(self: &Self, hook: F)`
 - **on_transaction**`(self: &Self, hook: F)`
 - **pinned**`(self: &Self) -> Result<Self>`
+- **pinned_protected**`(self: &Self, protection: Protection) -> Result<Self>`
 - **pool_id**`(self: &Self, role: Role) -> u64`
+- **protection_lost**`(self: &Self) -> Option<String>`
 - **query_cache**`(self: &Self) -> Cached<Self>`
 - **reset_column_information**`(self: &Self, table: impl Trait)`
 - **scope**`(self: &Self, fut: F) -> impl Trait`
@@ -1809,6 +1813,7 @@ since they restate the trait's own API.
 - **shared_cache**`(self: &Self) -> bool`
 - **transaction**`(self: &Self, f: F) -> Result<T, Er>`
 - **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>`
+- **unpin**`(self: &Self) -> Result<bool>`
 - **with_executor**`(self: &Self, app: impl Trait) -> Result<T, Er>`
 - **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>`
 - **with_query_context**`(self: &Self, context: QueryContext) -> Db`
@@ -1855,6 +1860,7 @@ since they restate the trait's own API.
 - **prepared_statements**`(self: &Self) -> Vec<String>`
 - **prepared_statements_enabled**`(self: &Self) -> bool`
 - **prepopulate**`(self: &Self) -> Result<u32>`
+- **protection**`(self: &Self) -> Option<Protection>`
 - **raw_connection**`(self: &Self) -> RawConnection<Self>`
 - **refresh_materialized_view**`(self: &Self, concurrently: bool) -> Result<()>`
 - **replica**`(self: &Self) -> Replica`
@@ -1876,7 +1882,7 @@ since they restate the trait's own API.
 - **supports_concurrent_connections**`(self: &Self) -> bool`
 - **supports_extensions**`(self: &Self) -> bool`
 - **sync_scope**`(self: &Self, f: impl Trait) -> R`
-- **unpin**`(self: &Self) -> Result<bool>`
+- **take_refusals**`(self: &Self) -> Vec<String>`
 - **unprepared_statement**`(self: &Self, future: F) -> F::Output`
 - **warnings**`(self: &Self, policy: impl Trait) -> WarningPolicy`
 - **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Self>`
@@ -2003,6 +2009,11 @@ since they restate the trait's own API.
 ### `PreventWrites<E>`
 
 - `fn` **allowing_writes**`(self: &Self) -> &E` — Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes` block: the…
+
+### `Protection`
+
+- `variant` **ReadOnly** — The database refuses every write
+- `variant` **Sandbox** — Rows and tables can be changed; the transaction is rolled back at the end
 
 ### `QueryCacheSetting`
 

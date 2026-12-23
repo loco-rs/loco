@@ -75,9 +75,40 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 | `cargo loco console` | are saved. In production the console is read-only instead |
 | `cargo loco console --sandbox` | go into one transaction, rolled back when you leave |
 | `cargo loco console --read-only` | are refused by the database |
-| `cargo loco console --write` | are saved, in production too |
+| `cargo loco console --write` | are saved, in production too. There it needs `LOCO_ACTOR`, and [records what you type](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) |
 
-Requests made with `app` follow the same rule. Jobs sent to Redis, email and files are outside the transaction: a sandbox does not undo them.
+### What a read-only session does
+
+- The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
+- `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless.
+- `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
+- During a `GET`, mail is kept instead of sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
+- If the transaction ends all the same, for example because the connection is lost, the session stops.
+
+Whatever is refused makes the command exit with status 3, also when your script caught the error.
+
+`--sandbox` lets you write to the database and undoes it. In production, the rules for `app`, mail, jobs, storage and the cache are those of a read-only session. In other environments they are not: a sandbox there does not undo mail, files or jobs sent to Redis.
+
+### What it cannot promise
+
+- **Your own SQL functions.** A function, operator, cast or view of yours that is declared stable but calls something with an effect gets through. PostgreSQL trusts the declaration, and so does Loco.
+- **A superuser role.** A superuser can read and write files on the server and end other sessions. Loco refuses the ways it knows, but the database does not stop such a role.
+- **A handler's own code.** A handler that opens its own database connection, calls another service, starts a process or writes a file without `ctx.storage` does so on a `GET` as well. So do sessions kept in Redis and code in `Hooks::after_context`.
+- **Sequences and locks in a sandbox.** Rows are undone. The numbers they took from a PostgreSQL sequence are not, and the locks they need are held until you leave.
+
+For a guarantee that does not depend on Loco, give the console a database role that can only read:
+
+```sql
+CREATE ROLE app_reader LOGIN PASSWORD '..' NOSUPERUSER;
+GRANT USAGE ON SCHEMA public TO app_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_reader;
+```
+
+```sh
+DATABASE_URL=postgres://app_reader:..@db/my_app cargo loco console --environment production
+```
+
+Use a role that owns no tables, and that may not run the functions you want to keep it from.
 
 ## 4. Evaluate one expression
 
@@ -89,7 +120,7 @@ cargo loco eval 'Post::count()' --json
 {"ok":true,"value":3,"sql":["SELECT COUNT(*) FROM \"posts\""],"ms":1.2}
 ```
 
-`eval` is read-only in every environment unless you add `--write`. A failure prints `{"ok":false,"error":{..}}` and exits with a status other than 0.
+`eval` is read-only in every environment unless you add `--write`. A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when something was refused.
 
 ## 5. Run a Rust script
 
@@ -106,7 +137,7 @@ println!("{count} posts, arguments {args:?}");
 cargo loco runner scripts/report.rs --since 2024
 ```
 
-The file is compiled as an example of your app, so it can use everything the app and its dev-dependencies export. Writes are saved.
+The file is compiled as an example of your app, so it can use everything the app and its dev-dependencies export. Writes are saved. In production it needs `--write` and `LOCO_ACTOR`.
 
 ## 6. Describe the app
 

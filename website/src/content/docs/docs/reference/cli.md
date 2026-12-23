@@ -161,7 +161,7 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
 
-In production, a command that writes needs `--write`.
+In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 
 ### 2.3 `jobs` subcommands
 

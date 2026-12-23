@@ -52,7 +52,13 @@ lazy association read an error. Load with `includes(..)`.
 
 ## Production writes
 
-In production, `db`, `jobs` and `task` commands that write, `runner`, and
-`eval`/`console` that are to write, need `--write`; without it they exit 3.
-With it they print an audit line naming `LOCO_ACTOR`. Never add `--write` to a
-command the user has not asked you to run against production.
+In production, a command that changes something (`db`, `jobs`, `task <name>`,
+`credentials edit`, `runner`, and `eval`/`console` that are to write) needs
+`--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
+recorded in `log/audit.jsonl` (or the file in `LOCO_AUDIT_LOG`), and does not run
+if that fails. Never add `--write` to a command the user has not asked you to run
+against production.
+
+`eval` and `console` without `--write` read only: the database refuses writes,
+`app` sends only GET, HEAD and OPTIONS, and mail, jobs, `ctx.storage` and
+`ctx.cache` are left alone. A handler's own code outside `ctx` is not contained.
