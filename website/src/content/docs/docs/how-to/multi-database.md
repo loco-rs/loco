@@ -19,7 +19,7 @@ initializers:
     secondary_db:
       uri: postgres://loco:loco@localhost:5432/loco_app
       enable_logging: false
-      connect_timeout: 500
+      connect_timeout: 5000
       idle_timeout: 500
       min_connections: 1
       max_connections: 1
@@ -36,7 +36,7 @@ initializers:
     secondary_db:
       uri: postgres://loco:loco@localhost:5432/loco_app
       enable_logging: false
-      connect_timeout: 500
+      connect_timeout: 5000
       idle_timeout: 500
       min_connections: 1
       max_connections: 1
@@ -46,7 +46,7 @@ initializers:
     third_db:
       uri: postgres://loco:loco@localhost:5432/loco_app_reporting
       enable_logging: false
-      connect_timeout: 500
+      connect_timeout: 5000
       idle_timeout: 500
       min_connections: 1
       max_connections: 1

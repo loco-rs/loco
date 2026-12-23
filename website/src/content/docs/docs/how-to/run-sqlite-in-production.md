@@ -16,7 +16,7 @@ database:
   enable_logging: false
   min_connections: 1
   max_connections: 8
-  connect_timeout: 500
+  connect_timeout: 5000
   idle_timeout: 500
 
 queue:
