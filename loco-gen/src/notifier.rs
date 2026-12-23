@@ -109,7 +109,8 @@ fn add_config(content: &str, env: &str) -> Option<String> {
         "notifications:\n  stub: true\n  slack:\n    webhook_url: \"https://hooks.slack.com/services/test\"\n  outbound:\n    allow: [localhost, 127.0.0.1, \"::1\"]\n"
             .to_string()
     } else {
-        let mut block = "notifications:\n  slack:\n    webhook_url: <%= get_env(name=\"SLACK_WEBHOOK_URL\", default=\"\") %>\n"
+        // Quoted, so a value that is empty or all digits is still a string.
+        let mut block = "notifications:\n  slack:\n    webhook_url: '<%= get_env(name=\"SLACK_WEBHOOK_URL\", default=\"\") %>'\n"
             .to_string();
         if env == "development" {
             // Non-public addresses are refused by default; let a receiver
@@ -137,7 +138,7 @@ mod tests {
     #[test]
     fn config_block_is_added_once() {
         let added = add_config("logger:\n  enable: true\n", "development").unwrap();
-        assert!(added.contains("notifications:\n  slack:\n    webhook_url: <%= get_env("));
+        assert!(added.contains("notifications:\n  slack:\n    webhook_url: '<%= get_env("));
         assert!(
             added.contains("  outbound:\n    allow: [localhost"),
             "{added}"
@@ -145,6 +146,24 @@ mod tests {
         assert_eq!(add_config(&added, "development"), None);
         let production = add_config("", "production").unwrap();
         assert!(!production.contains("outbound"), "{production}");
+    }
+
+    /// The URL defaults to empty. It must stay a string whatever the variable
+    /// holds, or the app's config no longer loads.
+    #[test]
+    fn webhook_url_is_a_string_whatever_the_environment_holds() {
+        let expression = regex::Regex::new("<%=.*?%>").unwrap();
+        for env in ["development", "production"] {
+            let added = add_config("", env).unwrap();
+            for value in ["", "123456", "null"] {
+                let config: serde_yaml::Value =
+                    serde_yaml::from_str(&expression.replace_all(&added, value)).unwrap();
+                assert_eq!(
+                    config["notifications"]["slack"]["webhook_url"], value,
+                    "{env}"
+                );
+            }
+        }
     }
 
     #[test]
