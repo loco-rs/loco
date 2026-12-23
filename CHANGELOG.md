@@ -113,7 +113,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
 - The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
 - In production, `cargo loco db` write commands, `jobs` write commands and `task <name>` need `--write`, and leave an audit line naming `LOCO_ACTOR`.
-- In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`.
+- In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`. `hosts: ["*"]` accepts any, with a warning at start. Production does not start with `hosts: []`, or without a list when `server.host` names no public host.
+- An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
+- Production does not start with an unsafe `auth.session.secret` or `auth.jwt.secret`: missing, shorter than 32 characters, a placeholder such as `changeme`, Loco's development secret, or one that `development.yaml` or `test.yaml` holds. The session secret is required, also in an app that only uses JWT. Generate one with `openssl rand -base64 64`.
+- The `cors` middleware has no default for `allow_origins`: enabled without it, the app does not start. Write `allow_origins: ["*"]` to allow any site.
 - `url_for`, mail links and OAuth callbacks use `server.host` as written, and add `server.port` only to a plain-http loopback host such as `http://localhost`. An app reached directly at another host, such as `http://10.0.0.5:5150`, must put the port in `server.host`.
 - Every log line is filtered, by default with Rails' list (`passw`, `email`, `secret`, `token`, `_key`, ...). Set `logger.filter_parameters` to change it.
 - `loco_rs::prelude::*` now exports more common names: `Clock`, `clock`, `Service`, `Settings`, `path`, `header`, `StatusCode`, `Valid`, `Invalid`, `Rules`, `Record`, `Mail`, `Flash`, `Inertia`, `Id`, `Db`, `select`, `sql` and others. An app that glob-imports the prelude and defines or imports its own item of such a name must name one explicitly. Gone from it, besides the SeaORM names: `DateTimeUtc` and `DateTimeWithTimeZone` (use `Timestamp`), `query` and `model`.
@@ -158,6 +161,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
+- A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
+- `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.
+- `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
 - The `static` middleware no longer sends `cache_control` with a `404` or another error response, so a missing file is not cached.

@@ -44,6 +44,8 @@ pub fn test_config() -> Config {
         settings: None,
         errors: config::Errors::default(),
         credentials: crate::credentials::Credentials::default(),
+        sources: config::Sources::default(),
+        development_secrets: config::DevelopmentSecrets::default(),
         scheduler: Some(scheduler::Config {
             jobs: HashMap::from([(
                 "job 1".to_string(),

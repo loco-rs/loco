@@ -1373,20 +1373,16 @@ fn exit_despite_stopped_jobs() {
     }
 }
 
-#[cfg(loco_db)]
-async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
-    let environment: Environment = cli
-        .environment
-        .clone()
-        .unwrap_or_else(resolve_from_env)
-        .into();
-    // `doctor --production` used to be a filter over which checks ran, while the
-    // config it checked stayed whatever the ambient environment resolved to —
+/// The environment the command runs in: `doctor --production` checks the
+/// production one.
+fn checked_environment(command: &Commands, environment: Environment) -> Environment {
+    // The flag used to be a filter over which checks ran, while the config it
+    // checked stayed whatever the ambient environment resolved to —
     // `development` unless LOCO_ENV said otherwise. On a server that had not set
     // LOCO_ENV, it reported a clean bill of health for the development database
     // and never opened the production config at all. Resolve it here, before
     // anything is loaded, so the flag selects the environment it names.
-    let environment = match cli.command {
+    match command {
         Commands::Doctor {
             production: true, ..
         } if environment != Environment::Production => {
@@ -1397,7 +1393,37 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             Environment::Production
         }
         _ => environment,
-    };
+    }
+}
+
+/// Refuses to `start` an unsafe production config before anything connects.
+/// For `doctor` it returns the failed check, to show if the app cannot boot:
+/// a database that is down must not hide it.
+fn check_production_config(
+    command: &Commands,
+    environment: &Environment,
+    config: &Config,
+) -> crate::Result<Option<doctor::Check>> {
+    match command {
+        Commands::Start { .. } => {
+            crate::config::refuse_unsafe(config, environment)?;
+            Ok(None)
+        }
+        Commands::Doctor { .. } if *environment == Environment::Production => {
+            Ok(Some(doctor::check_production_safety(config)).filter(|check| !check.valid()))
+        }
+        _ => Ok(None),
+    }
+}
+
+#[cfg(loco_db)]
+async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
+    let environment = checked_environment(&cli.command, environment);
 
     show_logs(&cli.command, &environment, cli.output);
 
@@ -1439,7 +1465,10 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let pinned = console_mode != crate::console::Mode::ReadWrite;
     #[cfg(not(feature = "console"))]
     let pinned = false;
-    let app_context = Box::pin(boot::create_context_on::<H>(&environment, config, pinned)).await?;
+    let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
+    let app_context = Box::pin(boot::create_context_on::<H>(&environment, config, pinned))
+        .await
+        .inspect_err(|_| unsafe_config.iter().for_each(|check| eprintln!("{check}")))?;
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
@@ -1705,13 +1734,17 @@ fn version_reply(version: &str) -> Reply {
     }
 }
 
-/// A layer's config for `--json`: only with `--config`, and masked.
+/// A layer's config: only with `--config`, and masked.
 fn layer_config(layer: &boot::MiddlewareInfo, show_config: bool) -> serde_json::Value {
     if !show_config {
         return serde_json::Value::Null;
     }
     let mut config = serde_json::from_str::<serde_json::Value>(&layer.detail).unwrap_or_default();
-    crate::credentials::mask(&mut config, &crate::credentials::Credentials::default());
+    crate::credentials::mask(
+        &mut config,
+        &crate::credentials::Credentials::default(),
+        &crate::config::Sources::default(),
+    );
     config
 }
 
@@ -1724,10 +1757,9 @@ fn middleware_reply(layers: &[boot::MiddlewareInfo], show_config: bool) -> Reply
     let mut items = Vec::new();
     for layer in layers.iter().filter(|m| m.enabled) {
         position += 1;
-        let detail = if show_config {
-            layer.detail.as_str()
-        } else {
-            ""
+        let detail = match layer_config(layer, show_config) {
+            serde_json::Value::Null => String::new(),
+            config => config.to_string(),
         };
         let _ = writeln!(text, "{position:>2}. {:<22} {detail}", layer.id);
         items.push(serde_json::json!({
@@ -1764,6 +1796,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .clone()
         .unwrap_or_else(resolve_from_env)
         .into();
+    let environment = checked_environment(&cli.command, environment);
 
     show_logs(&cli.command, &environment, cli.output);
 
@@ -1773,7 +1806,10 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     let config = H::load_config(&environment).await?;
     let audit = gate(&mut cli, &environment)?;
-    let app_context = create_context::<H>(&environment, config).await?;
+    let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
+    let app_context = create_context::<H>(&environment, config)
+        .await
+        .inspect_err(|_| unsafe_config.iter().for_each(|check| eprintln!("{check}")))?;
 
     // Under `--json` the app's own logger is skipped, and ours writes its
     // console lines to stderr: stdout holds the one object.

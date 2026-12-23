@@ -50,7 +50,7 @@ If **any** check comes back `NotOk`, the process exits with a non-zero status �
 
 Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
-In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
+In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a development or short secret, an open `server.hosts`, a loopback `server.binding`, `logger.pretty_backtrace`, and similar). It names each setting, and any of them makes `doctor` exit with an error.
 
 ## 3. Check a production environment
 
@@ -75,7 +75,7 @@ cargo loco doctor --config
 Environment: development
 ```
 
-This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk.
+This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk. Secrets print as `[secret]`.
 
 ## 5. Add your own checks
 

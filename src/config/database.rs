@@ -106,7 +106,7 @@ pub struct Database {
 ///   sqlite:
 ///     pragmas:
 ///       synchronous: FULL
-///       cache_size: -20000
+///       cache_size: "-20000"
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct SqliteConfig {

@@ -115,6 +115,10 @@ database:
 
 # Authentication Configuration
 auth:
+  # Signs the session cookie. The app does not start without one of at least 32
+  # random characters. Generate it with `openssl rand -base64 64`.
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
   # JWT authentication
   jwt:
     # Secret key for token generation and verification. Required: a secret

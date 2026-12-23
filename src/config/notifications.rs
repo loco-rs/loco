@@ -19,10 +19,10 @@ use crate::net::OutboundGuard;
 /// ```yaml
 /// notifications:
 ///   slack:
-///     webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL", default="") %>
+///     webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL") %>
 ///   webhook:
 ///     url: https://example.com/hooks/loco
-///     secret: <%= get_env(name="WEBHOOK_SECRET", default="") %>
+///     secret: <%= get_env(name="WEBHOOK_SECRET") %>
 ///   email:
 ///     to: [ops@example.com]
 ///   max_retries: 5

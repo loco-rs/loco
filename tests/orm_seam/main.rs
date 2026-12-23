@@ -805,7 +805,7 @@ async fn db_commands_create_the_queue() {
                 assert_eq!(rows, 0);
             }
             // The queue's tables are not the app's.
-            let schema = db::dump_schema(&ctx.db).await.unwrap();
+            let schema = db::dump_schema(&ctx.db).await.unwrap().render();
             assert!(!schema.contains("loco_queue"), "{schema}");
 
             ctx.queue_provider = None;

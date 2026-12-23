@@ -17,7 +17,7 @@ include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE", "/THIRD-PAR
 [features]
 with-db = []
 # `app update`: renders `loco new`'s templates to compare an app against them.
-app-update = ["with-db", "dep:toml", "dep:tree-fs", "dep:rand", "dep:tera1"]
+app-update = ["with-db", "dep:toml", "dep:tree-fs", "dep:tera1"]
 
 [lib]
 path = "src/lib.rs"
@@ -44,7 +44,7 @@ heck = { workspace = true }
 duct = { workspace = true }
 clap = { version = "4.4.7", features = ["derive"] }
 include_dir = { version = "0.7.4" }
-rand = { version = "0.9", optional = true }
+rand = "0.9"
 # `loco new`'s templates are Tera 1; the generators' are Tera 2.
 tera1 = { package = "tera", version = "1.20", default-features = false, optional = true }
 toml = { version = "0.8", optional = true }

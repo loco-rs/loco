@@ -127,7 +127,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `doctor` | — | — | `-c/--config`, `-p/--production` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. `--production` is **deprecated** and is not a check filter — it switches the resolved *environment* to `production` (printing a warning pointing at `--environment production`), so the checks run against the production config. Which checks apply then follows from the environment (`cli.rs:152-157,756-767,874`) |
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
 | `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
-| `config show` | — | — | none | Print the merged configuration, secrets hidden |
+| `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
 | `credentials edit`, `credentials show` | — | — | see `--help` | Encrypted credentials |
 | `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
 | `describe` | — | — | none | Print the app's models, routes, jobs and tasks |

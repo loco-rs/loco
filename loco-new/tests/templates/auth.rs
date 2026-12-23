@@ -86,7 +86,7 @@ fn test_config_file_development_rand_secret() {
     assertion::yaml::assert_path_value_eq_string(
         &content,
         &["auth", "jwt", "secret"],
-        "IhPi3oZCnaWvL2oIeA07",
+        "DevelopmentOnly/IhPi3oZCnaWvL2oIeA07mg3ZtJzh0NoAKhdDqpQ2dfgaDFWT",
     );
 }
 
@@ -97,8 +97,26 @@ fn test_config_file_test_rand_secret() {
     assertion::yaml::assert_path_value_eq_string(
         &content,
         &["auth", "jwt", "secret"],
-        "mg3ZtJzh0NoAKhdDqpQ2",
+        "TestOnlycIylNhZKp3bM477b3ppzOWkYYmEGbCym4cPB4JQYAfz9f28i",
     );
+}
+
+/// Tokens are signed with the bytes the secret encodes, so one that is not
+/// standard base64 fails every sign-in.
+#[test]
+fn the_generated_jwt_secrets_are_base64() {
+    let generator = run_generator(true, DBOption::Sqlite);
+    for env in ["development", "test"] {
+        let content = assertion::yaml::load(generator.path(&format!("config/{env}.yaml")));
+        let secret = content["auth"]["jwt"]["secret"].as_str().expect("a secret");
+        assert!(
+            secret.len() % 4 == 0
+                && secret
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/')),
+            "{env}: {secret}"
+        );
+    }
 }
 
 #[rstest]

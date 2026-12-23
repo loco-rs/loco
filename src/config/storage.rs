@@ -30,6 +30,7 @@ pub enum StorageConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct LocalStorageConfig {
     /// Root directory for stored files. Defaults to the process working
     /// directory when omitted.
@@ -37,6 +38,7 @@ pub struct LocalStorageConfig {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AwsStorageConfig {
     pub bucket: String,
     pub region: String,
@@ -47,12 +49,14 @@ pub struct AwsStorageConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct GcpStorageConfig {
     pub bucket: String,
     pub credential_path: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AzureStorageConfig {
     pub container: String,
     pub account_name: String,

@@ -12,6 +12,7 @@ use crate::driver::Row;
 use crate::error::Result;
 use crate::exec::Executor;
 use crate::render::ddl::quote;
+use crate::render::quote::text as lit;
 
 /// One database object the dump writes as SQL.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,11 +53,6 @@ fn text(row: &Row, i: usize) -> Result<String> {
     Ok(row.get_string(i)?.unwrap_or_default())
 }
 
-/// A SQL string literal.
-fn lit(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
-}
-
 /// Not part of an extension (`CREATE EXTENSION` brings those), and no function or cast PostgreSQL
 /// makes for a range type.
 fn own(class: &str, oid: &str) -> String {
@@ -65,8 +61,9 @@ fn own(class: &str, oid: &str) -> String {
         _ => "'e'",
     };
     format!(
-        "NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = '{class}'::regclass \
-         AND x.objid = {oid} AND x.deptype IN ({made}))"
+        "NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = {}::regclass \
+         AND x.objid = {oid} AND x.deptype IN ({made}))",
+        lit(class)
     )
 }
 

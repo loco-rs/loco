@@ -1,4 +1,8 @@
-use std::{cell::RefCell, collections::BTreeSet, path::Path};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use tera::{Context, Kwargs, State, Tera, TeraResult, Value};
 
@@ -16,6 +20,52 @@ thread_local! {
     /// The credentials a config file may read with `credential(name=..)`
     /// while it renders; set by [`credential_scope`].
     static CREDENTIALS: RefCell<Option<(Credentials, String)>> = const { RefCell::new(None) };
+}
+
+/// What a config file reads its values from.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Variable {
+    /// `get_env(name="..")`
+    Env(String),
+    /// `credential(name="..")`
+    Credential(String),
+}
+
+impl std::fmt::Display for Variable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Env(name) => write!(f, "environment variable `{name}`"),
+            Self::Credential(name) => write!(f, "credential `{name}`"),
+        }
+    }
+}
+
+/// Variables and their values.
+pub type Reads = BTreeMap<Variable, String>;
+
+thread_local! {
+    /// Set while a config file renders: the variables it read, and the values
+    /// to hand out in place of the real ones.
+    static READS: RefCell<Option<(Reads, Reads)>> = const { RefCell::new(None) };
+}
+
+thread_local! {
+    /// Set while a config renders without the environment, by
+    /// [`render_config_defaults`].
+    static DEFAULTS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Notes that `variable` was read as `value`, and returns the value to use.
+fn record(variable: Variable, value: String) -> String {
+    READS.with(|reads| {
+        let mut reads = reads.borrow_mut();
+        let Some((seen, replace)) = reads.as_mut() else {
+            return value;
+        };
+        let used = replace.get(&variable).cloned();
+        seen.insert(variable, value.clone());
+        used.unwrap_or(value)
+    })
 }
 
 /// Makes `credentials` readable by `credential(name="a.b")` in config
@@ -49,16 +99,22 @@ impl Drop for CredentialScope {
 #[allow(clippy::needless_pass_by_value)]
 fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     let name: String = kwargs.must_get("name")?;
+    if DEFAULTS_ONLY.get() {
+        return Ok(Value::from(""));
+    }
     CREDENTIALS.with(|c| match c.borrow().as_ref() {
         None => Err(tera::Error::message(
             "`credential()` is only available in config files",
         )),
-        Some((creds, file)) => creds.get(&name).map(Value::from).ok_or_else(|| {
-            tera::Error::message(format!(
-                "credential `{name}` not found in {file}: run `cargo loco credentials edit` to \
-                 add it"
-            ))
-        }),
+        Some((creds, file)) => creds
+            .get(&name)
+            .map(|value| Value::from(record(Variable::Credential(name.clone()), value)))
+            .ok_or_else(|| {
+                tera::Error::message(format!(
+                    "credential `{name}` not found in {file}: run `cargo loco credentials edit` \
+                     to add it"
+                ))
+            }),
     })
 }
 
@@ -80,8 +136,13 @@ const INLINE_TEMPLATE: &str = "__loco_inline";
 #[allow(clippy::needless_pass_by_value)]
 fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     let name: String = kwargs.must_get("name")?;
+    if DEFAULTS_ONLY.get() {
+        return Ok(kwargs
+            .get::<Value>("default")?
+            .unwrap_or_else(|| Value::from("")));
+    }
     if let Some(value) = env_vars::var(&name) {
-        return Ok(Value::from(value));
+        return Ok(Value::from(record(Variable::Env(name), value)));
     }
     if let Some(default) = kwargs.get::<Value>("default")? {
         return Ok(default);
@@ -167,6 +228,7 @@ struct CollectGuard;
 impl Drop for CollectGuard {
     fn drop(&mut self) {
         MISSING_ENV.with(|missing| *missing.borrow_mut() = None);
+        READS.with(|reads| *reads.borrow_mut() = None);
     }
 }
 
@@ -178,26 +240,76 @@ impl Drop for CollectGuard {
 /// along (`| int`) may fail on it. The missing variables are the root cause,
 /// so their error wins and carries the Tera error as its source.
 ///
+/// Returns the text and the variables it read. A variable in `replace` renders
+/// as the value given there instead of its own.
+///
 /// # Errors
 /// [`Error::MissingEnvVars`] when variables are missing, otherwise whatever
-/// rendering returns.
-pub fn render_config_string(tera_template: &str, file: &Path) -> Result<String> {
+/// rendering returns, without the values of the variables read.
+pub fn render_config_string(
+    tera_template: &str,
+    file: &Path,
+    replace: Reads,
+) -> Result<(String, Reads)> {
     MISSING_ENV.with(|missing| *missing.borrow_mut() = Some(BTreeSet::new()));
+    READS.with(|reads| *reads.borrow_mut() = Some((Reads::new(), replace)));
     let guard = CollectGuard;
     let rendered = render_string(tera_template, &serde_json::json!({}));
     let missing = MISSING_ENV
         .with(|missing| missing.borrow_mut().take())
         .unwrap_or_default();
+    let reads = READS
+        .with(|reads| reads.borrow_mut().take())
+        .unwrap_or_default()
+        .0;
     drop(guard);
+    // A filter that fails (`| int`) may quote its input.
+    let rendered = rendered.map_err(|err| hide_values(err, &reads));
 
     if missing.is_empty() {
-        return rendered;
+        return rendered.map(|text| (text, reads));
     }
     Err(Error::MissingEnvVars {
         file: file.to_path_buf(),
         names: missing.into_iter().collect(),
         cause: rendered.err().map(Box::new),
     })
+}
+
+/// Renders a config file's template as if no environment variable were set:
+/// `get_env` gives its `default`, or `""` when it has none.
+///
+/// # Errors
+/// Whatever rendering returns.
+pub fn render_config_defaults(tera_template: &str) -> Result<String> {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            DEFAULTS_ONLY.set(false);
+        }
+    }
+    DEFAULTS_ONLY.set(true);
+    let _reset = Reset;
+    render_string(tera_template, &serde_json::json!({}))
+}
+
+/// `err`, or its text without the values of `reads` if it quotes one.
+fn hide_values(err: Error, reads: &Reads) -> Error {
+    let mut message = err.to_string();
+    let mut source = std::error::Error::source(&err);
+    while let Some(cause) = source {
+        let cause_message = cause.to_string();
+        if !message.contains(&cause_message) {
+            message = format!("{message}: {cause_message}");
+        }
+        source = cause.source();
+    }
+    let hidden = crate::config::redact(&message, &reads.values().cloned().collect());
+    if hidden == message {
+        err
+    } else {
+        Error::Message(hidden)
+    }
 }
 
 #[cfg(test)]

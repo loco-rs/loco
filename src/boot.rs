@@ -652,6 +652,7 @@ pub async fn create_app<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<BootResult> {
+    crate::config::refuse_unsafe(&config, environment)?;
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
@@ -678,11 +679,16 @@ pub async fn create_app<H: Hooks>(
 /// Run the application with the  given mode
 /// # Errors
 ///
-/// When could not create the application
+/// When could not create the application, or in production when a secret or
+/// `server.hosts` is unsafe
 pub async fn run_app<H: Hooks>(
     mode: &StartMode,
     mut app_context: AppContext,
 ) -> Result<BootResult> {
+    crate::config::refuse_unsafe(&app_context.config, &app_context.environment)?;
+    if app_context.environment == Environment::Production {
+        crate::controller::middleware::host_authorization::warn_any_host(&app_context.config);
+    }
     // A context made with the builder has no route table yet.
     if app_context.routes.is_empty() {
         app_context.routes = route_table::<H>(&app_context.config);

@@ -1,4 +1,4 @@
-use super::utils::ROUTES_RS;
+use super::utils::{without_secrets, ROUTES_RS};
 use insta::assert_snapshot;
 use loco_gen::{collect_messages, generate, AppInfo, Component, RRgen};
 use std::fs;
@@ -103,9 +103,12 @@ fn can_generate() {
     assert_snapshot!("inject[routes_rs]", read(&tree, "src/routes.rs"));
     assert_snapshot!(
         "inject[development_yaml]",
-        read(&tree, "config/development.yaml")
+        without_secrets(&read(&tree, "config/development.yaml"))
     );
-    assert_snapshot!("inject[test_yaml]", read(&tree, "config/test.yaml"));
+    assert_snapshot!(
+        "inject[test_yaml]",
+        without_secrets(&read(&tree, "config/test.yaml"))
+    );
     assert_snapshot!(
         "inject[production_yaml]",
         read(&tree, "config/production.yaml")
@@ -140,7 +143,7 @@ fn every_environment_gets_a_parseable_provider_and_session() {
     assert!(production.contains("get_env(name=\"GITHUB_CLIENT_SECRET\") %>"));
     assert!(production.contains("get_env(name=\"SESSION_SECRET\") %>"));
     assert!(
-        !production.contains("change-me"),
+        !production.contains("change-me") && !production.contains("-only-"),
         "production must not ship a committed secret"
     );
 }
@@ -159,6 +162,25 @@ fn credentials_are_strings_whatever_the_environment_holds() {
             assert_eq!(github["client_id"], value, "{env}");
             assert_eq!(github["client_secret"], value, "{env}");
         }
+    }
+}
+
+#[test]
+fn every_app_gets_its_own_development_secret() {
+    let secret = |env: &str| {
+        let tree = app();
+        run(&tree, "github").unwrap();
+        let config = parsed(&read(&tree, &format!("config/{env}.yaml")));
+        config["auth"]["session"]["secret"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    for env in ["development", "test"] {
+        let (one, other) = (secret(env), secret(env));
+        assert_ne!(one, other);
+        // The name is how production knows it when it is copied there.
+        assert_eq!(without_secrets(&one), format!("{env}-only-RANDOM"));
     }
 }
 

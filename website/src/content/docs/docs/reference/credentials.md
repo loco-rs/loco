@@ -47,11 +47,17 @@ In code, by dotted name: `ctx.credential("smtp.password")` or
 cargo loco config show --environment production --json
 ```
 
-prints the merged config with every secret as `"[secret]"`: values that came
+prints the merged config with every secret as `"[secret]"`: values under
+`settings:` or `initializers:` that came from an environment variable, values that came
 from credentials (anywhere, including inside a longer string), values under
 keys named like a secret (`password`, `token`, `api_key`, `access_key`,
 `authorization`, `webhook_url`, anything under `headers`, ...), and the
 password of a URI (`postgres://user:[secret]@host/db`). `doctor --config` and
-`{:?}` of a `Config` mask the same way. Masking is by name and by value: a
-secret under an ordinary key and not in the credentials file prints as is.
-Keep secrets in credentials.
+`{:?}` of a `Config` mask the same way. What prints
+as is: a value written in the YAML file under a key that is not named like a
+secret, and a framework setting from an environment variable whose name and key
+are not secret, such as the port. Keep secrets in credentials or the
+environment, never in the file.
+
+Errors about the config do not quote a value that came from a variable or a
+credential; they name the setting.

@@ -14,7 +14,10 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 
   If neither exists, loading fails with `Error::Message("no configuration file found in folder: ...")`.
 - Before parsing, the entire YAML file is rendered as a template (`Config::load_yaml_value`, `src/config/mod.rs:211-217`; `src/config/template.rs`). Config files use the YAML-safe `<%= expr %>` / `<% stmt %>` / `<%# comment %>` delimiters — `<` is not a YAML indicator character, so a templated value like `port: <%= get_env(name="PORT", default="5150") %>` is still valid, unmangled YAML before it's ever rendered. Under the hood these are translated into Tera's native `{{ }}`/`{% %}`/`{# #}` delimiters (`to_tera_syntax`, `src/config/template.rs:95-145`) and then rendered by `tera::render_string` (`src/tera.rs:55-60`), which builds a bare Tera instance and registers Loco's own functions on it. It cannot use `Tera::one_off`, because that renders with only Tera's built-ins — and `get_env(name=.., default=..)`, used throughout the shipped config files, is **not** one of them: Tera 1 shipped it, Tera 2 dropped it, and Loco now registers its own (`src/tera.rs:16-32`). Tera's native `{{ }}`/`{% %}` delimiters still render for backward compatibility, but they are deprecated (they are YAML flow-mapping syntax, not a plain scalar, so a YAML formatter can rewrite and break them — see [The configuration model](/docs/explanation/configuration-model#the-yaml-is-templated-first-a-config-file-second)) and log a warning when used.
-- Parse failures raise `Error::YAMLFile(err, path)` (`src/config/mod.rs:172-173`).
+- An unknown key is an error, in every environment: the message names the key, its path and the closest valid name. Free-form are `settings`, the app's own `initializers`, and maps whose names you choose (jobs, webhooks, providers, headers, SQLite pragmas).
+- A value from `get_env` or `credential` that is only digits, or `true`, still fills a string setting such as a password. Errors never quote a value that came from a variable or a credential.
+- In production the app does not start with an unsafe [secret](#authsession-and-authoauth) or without [`server.hosts`](#server) when `server.host` names no public host.
+- To see the result, run `cargo loco config show`. Secrets print as `[secret]`; see [Encrypted credentials](/docs/reference/credentials#seeing-the-config-without-the-secrets).
 - `Config` implements `Display` by dumping itself back to YAML (`src/config/mod.rs:191-196`).
 - `Config::get_jwt_config(&self) -> Result<&JWT>` (`src/config/mod.rs:180-188`) returns an error if `auth` or `auth.jwt` is absent.
 
@@ -67,7 +70,7 @@ auth:
 | `auth.strategies` | `Option<Vec<AuthStrategy>>` | optional, default `[session]` | How a request may say who it is, tried in order: `session` (the cookie), `jwt` (a token at `auth.jwt.location`), `api_key` (`Authorization: Bearer`). `CurrentUser` and `RequireAuthentication` read it |
 | `auth.jwt` | `Option<JWT>` | optional | `auth.rs:30` |
 | `auth.jwt.location` | `Option<JWTLocationConfig>` | optional, default: `Bearer` (resolved by `get_jwt_locations`, `src/controller/extractor/auth.rs:181-189`) | `auth.rs:203` |
-| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); a non-base64 string fails at token generation/validation time, not at config load time |
+| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); a non-base64 string fails at token generation/validation time, not at config load time. Production refuses the same secrets as for `auth.session.secret` |
 | `auth.jwt.expiration` | `u64` (seconds) | required | `auth.rs:207` |
 
 `JWTLocationConfig` (`auth.rs:236-280`) accepts either form:
@@ -118,7 +121,7 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
-| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning; in production cookie extractors fail and `doctor --production` reports it, and also flags secrets under 32 characters |
+| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -base64 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |
@@ -160,7 +163,7 @@ server:
 | `server.port` | `i32` | required | `server.rs:36` |
 | `server.host` | `String` | required | `server.rs:38` |
 | `server.ident` | `Option<String>` | optional | `server.rs:40`. When set, replaces the `Server` header value |
-| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host` (unless that is this machine) and other environments allow any; `[]` turns the check off. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
+| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host`, and does not start when that is no public host; other environments allow any. `["*"]` turns the check off, with a warning in production, where an empty list does not start. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
 | `server.csp` | `Option<ContentSecurityPolicy>` | optional | No header without it. See [`content_security_policy`](/docs/reference/middleware#content_security_policy) for the directives |
 | `server.middlewares` | `middleware::Config` | optional — `#[serde(default)]` | `server.rs:44`. Struct is owned by the middleware area; see the middleware catalog reference for every middleware's keys |
 | `server.middlewares.respond_to` | `Option<respond_to::Config>` | optional, disabled by default | `enable`, `extension` (default `false`), `prefix`, `sign_in_path`. Serves routes as JSON at `<path>.json` and under `prefix`; see [Respond in multiple formats](/docs/how-to/respond-formats) |
@@ -216,8 +219,8 @@ database:
   idle_timeout: 500          # required, milliseconds
   acquire_timeout: 500       # optional, milliseconds
   auto_migrate: true         # optional, default false
-  dangerously_truncate: false# optional, default false
-  dangerously_recreate: false# optional, default false
+  dangerously_truncate: false # optional, default false
+  dangerously_recreate: false # optional, default false
   run_on_start: <sql/pragma> # optional
   sqlite:                    # optional, SQLite only
     pragmas:
@@ -297,7 +300,9 @@ mailer:
     host: localhost    # required
     port: 1025         # required
     secure: false      # required — legacy shorthand, see below
+```
 
+```yaml
 # production: implicit TLS on port 465 (SMTPS)
 mailer:
   smtp:
@@ -541,9 +546,9 @@ If the corresponding feature (`storage-s3` / `storage-gcs` / `storage-azure`) is
 ```yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped
 ```
 

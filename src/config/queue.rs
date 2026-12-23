@@ -32,6 +32,7 @@ impl QueueConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
     #[serde(default)]
@@ -55,6 +56,7 @@ pub struct RedisQueueConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostgresQueueConfig {
     pub uri: String,
 
@@ -98,6 +100,7 @@ pub struct PostgresQueueConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg(feature = "sqlite")]
+#[serde(deny_unknown_fields)]
 pub struct SqliteQueueConfig {
     pub uri: String,
 
@@ -164,6 +167,7 @@ pub struct SqliteQueueConfig {
 ///   #   interval_seconds: 60
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReaperConfig {
     /// Requeue jobs that have been in the `processing` state for longer than
     /// this many minutes.
@@ -196,6 +200,7 @@ pub struct ReaperConfig {
 ///   #   interval_seconds: 3600
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetentionConfig {
     /// Delete `completed` jobs this many days after they completed.
     #[serde(default)]
@@ -238,7 +243,7 @@ impl RetentionConfig {
 /// another worker puts the jobs it was running back in the queue. The age of a
 /// job plays no part, so a long job on a live worker is never taken over.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct WorkerProcessConfig {
     /// Seconds between two heartbeats, `60` by default. Each heartbeat also looks
     /// for dead processes and recovers their jobs.

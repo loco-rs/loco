@@ -1050,6 +1050,17 @@ fn names_in_sql_text_are_quoted() {
             "quoted in the named arguments below the text",
         ),
         (
+            "migrate/dump_objects.rs",
+            2,
+            "a sequence option, and a sequence name the server quoted",
+        ),
+        (
+            "migrate/reflect.rs",
+            1,
+            "a view name as its own statement writes it",
+        ),
+        ("migrate/runner.rs", 1, "names the query quoted"),
+        (
             "migrate/schema.rs",
             2,
             "the SELECT of a view, raw by design",

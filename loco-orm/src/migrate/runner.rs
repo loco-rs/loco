@@ -12,6 +12,7 @@ use crate::driver::Row;
 use crate::error::{Dialect, Error, Result, Violation};
 use crate::exec::{Connection, Db, Executor};
 use crate::render::ddl::quote;
+use crate::render::quote::text;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
 mod import;
@@ -1229,14 +1230,20 @@ impl<'a> Migrator<'a> {
         let (version, latest) = versions
             .pop()
             .map_or_else(|| (0, "schema".to_owned()), |v| (v, name(v)));
-        let now = self.db.now().naive_utc().format("%Y-%m-%d %H:%M:%S%.6f");
+        let now = self
+            .db
+            .now()
+            .naive_utc()
+            .format("%Y-%m-%d %H:%M:%S%.6f")
+            .to_string();
         let record = versions
             .iter()
             .map(|v| {
                 format!(
-                    "INSERT INTO {} (version, name, applied_at) VALUES ({v}, '{}', '{now}')",
+                    "INSERT INTO {} (version, name, applied_at) VALUES ({v}, {}, {})",
                     quote(&self.ledger),
-                    name(*v).replace('\'', "''")
+                    text(&name(*v)),
+                    text(&now)
                 )
             })
             .collect();

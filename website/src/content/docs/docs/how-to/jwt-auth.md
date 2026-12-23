@@ -123,6 +123,8 @@ auth:
     expiration: 604800 # required, seconds (7 days)
 ```
 
+Production does not start with a secret that is shorter than 32 characters, a placeholder, or the one in `development.yaml` or `test.yaml`. It needs [`auth.session.secret`](/docs/reference/configuration#authsession-and-authoauth) as well.
+
 Two facts that will save you a confusing error message:
 
 - **The secret must be valid base64.** Loco encodes/decodes tokens with `EncodingKey::from_base64_secret` / `DecodingKey::from_base64_secret`. A plain, non-base64 string doesn't fail at config-load time — it fails later, when a token is generated or validated, with an error that doesn't obviously point at the config. Generate a base64 secret, e.g. `openssl rand -base64 64`, and inject it via `get_env` as above rather than hardcoding it.

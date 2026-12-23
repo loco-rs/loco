@@ -57,8 +57,8 @@ pub enum AuthStrategy {
 /// The secret every signed cookie is keyed off when `auth.session.secret` is
 /// not set.
 ///
-/// Fine on a laptop; `cargo loco doctor -e production` reports it, and
-/// a production app refuses to sign or read cookies with it.
+/// Fine on a laptop. A production app does not start with it, and
+/// `cargo loco doctor -e production` reports it.
 pub const DEV_SESSION_SECRET: &str =
     "loco-development-session-secret-do-not-use-in-production-0123456789";
 
@@ -107,9 +107,10 @@ pub fn uses_default_session_secret(config: &super::Config) -> bool {
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct SessionConfig {
-    /// The key material for signed (and encrypted) cookies. Any length is
-    /// accepted (it is stretched with SHA-512); use at least 32 random
-    /// characters. Defaults to [`DEV_SESSION_SECRET`].
+    /// The key material for signed (and encrypted) cookies, stretched with
+    /// SHA-512. Defaults to [`DEV_SESSION_SECRET`] outside production.
+    /// Production does not start without a random one of at least 32
+    /// characters that the development and test configs do not hold.
     pub secret: Option<String>,
     /// Name of the session cookie. Default `loco_session`.
     pub cookie_name: Option<String>,
@@ -317,7 +318,8 @@ pub struct JWT {
     /// The location(s) where JWT tokens are expected to be found during
     /// authentication. Can be a single location or an array of locations.
     pub location: Option<JWTLocationConfig>,
-    /// The secret key For JWT token
+    /// The secret key for JWT tokens, in base64. Production refuses the same
+    /// ones as for [`SessionConfig::secret`].
     pub secret: String,
     /// The expiration time for authentication tokens
     pub expiration: u64,
@@ -328,7 +330,7 @@ pub struct JWT {
 /// This enum represents various ways to authenticate using JSON Web Tokens
 /// (JWT) within middleware.
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(tag = "from")]
+#[serde(tag = "from", deny_unknown_fields)]
 pub enum JWTLocation {
     /// Authenticate using a Bearer token.
     Bearer,

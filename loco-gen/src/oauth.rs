@@ -8,6 +8,7 @@
 
 use std::{fs, path::Path};
 
+use rand::{distr::Alphanumeric, Rng};
 use serde_json::json;
 
 use super::{AppInfo, Error, GenerateResults, Result};
@@ -129,16 +130,26 @@ fn provider_stanza(provider: &str, env: &str) -> Vec<String> {
     lines
 }
 
+fn random(length: usize) -> String {
+    rand::rng()
+        .sample_iter(Alphanumeric)
+        .take(length)
+        .map(char::from)
+        .collect()
+}
+
 fn session_stanza(env: &str) -> Vec<String> {
     let secret = match env {
         "production" => "<%= get_env(name=\"SESSION_SECRET\") %>".to_string(),
-        // Not a secret: development and test cookies need only be stable.
-        _ => format!("{env}-session-secret-change-me-0123456789abcdef"),
+        // It is committed, so it is made for this app only, and its name lets
+        // production refuse it.
+        _ => format!("{env}-only-{}", random(48)),
     };
     vec![
         "session:".to_string(),
-        "  # Signs the session cookie. Production reads it from SESSION_SECRET;".to_string(),
-        "  # generate one with `openssl rand -base64 64`.".to_string(),
+        "  # Signs the session cookie. Production reads SESSION_SECRET and needs at least"
+            .to_string(),
+        "  # 32 random characters: `openssl rand -base64 64`.".to_string(),
         format!("  secret: {secret}"),
         "  # Where sessions live: `cookie` (the cookie holds the data), or `database` /"
             .to_string(),

@@ -181,7 +181,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: {{20 | random_string }}
+    secret: TestOnly{{48 | random_string }}
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 {%- endif %}
@@ -191,7 +191,7 @@ auth:
   # Signs the session cookie, which carries flash messages and validation
   # errors to the next page. Production reads it from SESSION_SECRET.
   session:
-    secret: test-session-secret-change-me-0123456789abcdef
+    secret: test-only-{{48 | random_string }}
 {%- endif %}
 
 # The app's own settings, read as `AppSettings` (src/settings.rs).

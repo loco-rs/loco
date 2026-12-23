@@ -280,6 +280,7 @@ async fn cors(
 
     let mut middleware = Cors {
         enable,
+        allow_origins: vec!["*".to_string()],
         ..Default::default()
     };
 

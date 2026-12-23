@@ -197,8 +197,9 @@ database:
 auth:
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification
-    secret: {{20 | random_string }}
+    # Secret key for token generation and verification. Made for this app, and
+    # for development only: production reads JWT_SECRET and refuses this one.
+    secret: DevelopmentOnly/{{48 | random_string }}
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.
@@ -216,9 +217,10 @@ auth:
 
 auth:
   # Signs the session cookie, which carries flash messages and validation
-  # errors to the next page. Production reads it from SESSION_SECRET.
+  # errors to the next page. Made for this app, and for development only:
+  # production reads SESSION_SECRET and refuses this one.
   session:
-    secret: development-session-secret-change-me-0123456789abcdef
+    secret: development-only-{{48 | random_string }}
 {%- endif %}
 
 # The app's own settings, read as `AppSettings` (src/settings.rs): validated at

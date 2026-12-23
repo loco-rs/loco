@@ -345,10 +345,11 @@ pub fn check_production_safety(config: &Config) -> Check {
     // the symptom — connection refused through the proxy — points at the proxy.
     let binding = config.server.binding.as_str();
     if binding == "localhost" || binding == "127.0.0.1" || binding == "::1" {
-        problems.push(format!(
-            "server.binding is `{binding}`, which only accepts connections from the machine \
-             itself. Use `0.0.0.0` to serve traffic from outside it."
-        ));
+        problems.push(
+            "server.binding is a loopback address, which only accepts connections from the \
+             machine itself. Use `0.0.0.0` to serve traffic from outside it."
+                .to_string(),
+        );
     }
 
     if config.logger.pretty_backtrace {
@@ -378,28 +379,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         problems.push("the queue is configured to flush all jobs on startup.".to_string());
     }
 
-    #[cfg(feature = "auth")]
-    {
-        let secret = config
-            .auth
-            .as_ref()
-            .and_then(|a| a.session.as_ref())
-            .and_then(|s| s.secret.as_deref());
-        if crate::auth::cookies::uses_default_secret(config) {
-            problems.push(
-                "auth.session.secret is not set, so session and OAuth cookies would be signed \
-                 with the public development default (and are refused in production). Set it \
-                 from the environment, e.g. `secret: {{ get_env(name=\"SESSION_SECRET\") }}`."
-                    .to_string(),
-            );
-        } else if secret.is_some_and(|s| s.len() < 32) {
-            problems.push(
-                "auth.session.secret is shorter than 32 characters; use a long random value \
-                 (`openssl rand -base64 64`)."
-                    .to_string(),
-            );
-        }
-    }
+    problems.extend(config::problems(config));
 
     if problems.is_empty() {
         Check {

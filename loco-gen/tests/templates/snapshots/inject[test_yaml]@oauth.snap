@@ -1,6 +1,6 @@
 ---
 source: loco-gen/tests/templates/oauth.rs
-expression: "read(&tree, \"config/test.yaml\")"
+expression: "without_secrets(&read(&tree, \"config/test.yaml\"))"
 ---
 server:
   port: 5150
@@ -8,9 +8,9 @@ server:
 # Authentication Configuration
 auth:
   session:
-    # Signs the session cookie. Production reads it from SESSION_SECRET;
-    # generate one with `openssl rand -base64 64`.
-    secret: test-session-secret-change-me-0123456789abcdef
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -base64 64`.
+    secret: test-only-RANDOM
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie

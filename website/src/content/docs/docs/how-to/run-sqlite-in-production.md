@@ -50,7 +50,7 @@ database:
   sqlite:
     pragmas:
       synchronous: FULL
-      cache_size: -20000 # a negative number is KiB
+      cache_size: "-20000" # a negative number is KiB
       temp_store: MEMORY
 
 queue:

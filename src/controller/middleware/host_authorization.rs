@@ -13,7 +13,9 @@
 //! ```
 //!
 //! In production it is on without a list too, for the host in `server.host`.
-//! `hosts: []` turns it off. The health checks (`/_ping`, `/_health`,
+//! `hosts: ["*"]` accepts any host, and logs a warning in production. An empty
+//! list does not turn the check off: production does not start with one, nor
+//! without a list when `server.host` names no public host. The health checks (`/_ping`, `/_health`,
 //! `/_readiness`) answer whatever the host is, since a load balancer calls
 //! them by address.
 
@@ -29,7 +31,8 @@ use axum::{
 use serde::Serialize;
 
 use crate::{
-    app::AppContext, controller::middleware::MiddlewareLayer, environment::Environment, Result,
+    app::AppContext, config::Config, controller::middleware::MiddlewareLayer,
+    environment::Environment, Result,
 };
 
 /// Paths a load balancer calls, by address.
@@ -54,13 +57,8 @@ impl HostAuthorization {
         let hosts = match &server.hosts {
             Some(hosts) => hosts.clone(),
             None if production => own_host(&server.host).map_or_else(
-                || {
-                    tracing::warn!(
-                        "every Host header is accepted: `server.host` names no public host. \
-                         List the app's hosts in `server.hosts`"
-                    );
-                    Vec::new()
-                },
+                // Production does not start like this: see `config::problems`.
+                Vec::new,
                 |host| vec![host],
             ),
             None => Vec::new(),
@@ -80,9 +78,20 @@ impl HostAuthorization {
     }
 }
 
+/// Logs that `server.hosts` accepts any host.
+pub(crate) fn warn_any_host(config: &Config) {
+    let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
+    if config.server.hosts.as_ref().is_some_and(any) {
+        tracing::warn!(
+            "every Host header is accepted: `server.hosts` lists `*`. List the app's hosts \
+             instead, unless a proxy in front of it checks the header"
+        );
+    }
+}
+
 /// The host in `server.host` (`https://example.com`), unless it is this
 /// machine's.
-fn own_host(url: &str) -> Option<String> {
+pub(crate) fn own_host(url: &str) -> Option<String> {
     let host = url
         .parse::<Uri>()
         .ok()
@@ -404,6 +413,43 @@ mod tests {
             config.server.hosts = hosts;
             ctx.config = config.clone();
             assert_eq!(HostAuthorization::new(&ctx).hosts, want, "{host}");
+        }
+    }
+
+    #[test]
+    fn accepting_any_host_is_warned_about() {
+        #[derive(Clone, Default)]
+        struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+        impl std::io::Write for Log {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(data);
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        for (hosts, warns) in [
+            (vec!["*"], true),
+            (vec!["example.com", " * "], true),
+            (vec!["example.com"], false),
+        ] {
+            let log = Log::default();
+            let writer = log.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .finish();
+            let mut config = tests_cfg::config::test_config();
+            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
+            tracing::subscriber::with_default(subscriber, || warn_any_host(&config));
+
+            let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+            assert_eq!(
+                log.contains("WARN") && log.contains("server.hosts"),
+                warns,
+                "{hosts:?}: {log}"
+            );
         }
     }
 }

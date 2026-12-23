@@ -38,7 +38,8 @@ server:
   # Required: links in outgoing mail have to name the real host.
   host: <%= get_env(name="HOST") %>
   # The hosts this app answers for; any other gets a 403. Without a list it is
-  # the one in `host`. `.example.com` includes the subdomains.
+  # the one in `host`. `.example.com` includes the subdomains, and `["*"]`
+  # turns the check off, for example behind a proxy that does it.
   # hosts: [example.com, .example.com]
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
@@ -211,6 +212,8 @@ auth:
   jwt:
     # Secret key for token generation and verification. Required: a secret
     # committed to the repository is a secret your users can forge tokens with.
+    # The app does not start with a secret from development.yaml or test.yaml,
+    # nor with a short one. Generate it with `openssl rand -base64 64`.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days
@@ -219,7 +222,8 @@ auth:
 
 auth:
   # Signs the session cookie, which carries flash messages and validation
-  # errors to the next page. Generate one with `openssl rand -base64 64`.
+  # errors to the next page. The app does not start with a short one or one
+  # from development.yaml. Generate it with `openssl rand -base64 64`.
   session:
     secret: <%= get_env(name="SESSION_SECRET") %>
 {%- endif %}

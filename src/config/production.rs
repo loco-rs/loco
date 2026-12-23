@@ -1,0 +1,346 @@
+//! What production refuses to start with.
+//!
+//! A secret that is missing, public or easy to guess lets anyone sign their
+//! own session, and an empty host list accepts any `Host` header. Neither shows
+//! in development, so the app does not start instead.
+//! [`refuse_unsafe`] is the check at start; `cargo loco doctor` lists the same
+//! [`problems`].
+
+use std::{collections::BTreeSet, fs, path::Path};
+
+use super::{template, AuthStrategy, Config};
+use crate::{controller::middleware::host_authorization, environment::Environment, Error, Result};
+
+/// The shortest secret production takes, in characters.
+const MIN_SECRET: usize = 32;
+
+/// The fewest different characters in a secret. 32 random hex digits have
+/// about 14.
+const MIN_VARIETY: usize = 8;
+
+/// Words of a secret that somebody wrote, without case and punctuation.
+/// Random text does not contain them.
+const PLACEHOLDERS: [&str; 13] = [
+    "changeme",
+    "changethis",
+    "replaceme",
+    "replacethis",
+    "placeholder",
+    "donotuse",
+    "development",
+    "testonly",
+    "insecure",
+    "notasecret",
+    "yoursecret",
+    "supersecret",
+    "password",
+];
+
+const GENERATE: &str = "Generate one with `openssl rand -base64 64`";
+
+/// The secrets that the development and test configs next to the production
+/// one hold. They are in the repository, so production cannot use them.
+#[derive(Debug, Clone, Default)]
+pub struct DevelopmentSecrets(BTreeSet<String>);
+
+impl DevelopmentSecrets {
+    /// Reads them from the config folder. A file that is not there or does not
+    /// parse has none.
+    pub fn in_folder(folder: &Path) -> Self {
+        let mut secrets = BTreeSet::new();
+        for name in ["development", "test"] {
+            for file in [format!("{name}.yaml"), format!("{name}.local.yaml")] {
+                let Some(config) = fs::read_to_string(folder.join(file))
+                    .ok()
+                    .and_then(|content| template::render_defaults(&content).ok())
+                    .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(&text).ok())
+                else {
+                    continue;
+                };
+                for section in ["session", "jwt"] {
+                    let secret = config
+                        .get("auth")
+                        .and_then(|auth| auth.get(section))
+                        .and_then(|section| section.get("secret"))
+                        .and_then(serde_yaml::Value::as_str);
+                    secrets.extend(
+                        secret
+                            .filter(|secret| !secret.trim().is_empty())
+                            .map(ToString::to_string),
+                    );
+                }
+            }
+        }
+        Self(secrets)
+    }
+}
+
+/// Fails in production when the config has any of the [`problems`].
+///
+/// # Errors
+///
+/// Names every setting to change.
+pub fn refuse_unsafe(config: &Config, environment: &Environment) -> Result<()> {
+    if *environment != Environment::Production {
+        return Ok(());
+    }
+    let problems = problems(config);
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(Error::Message(format!(
+        "the production configuration is unsafe:\n   {}",
+        problems.join("\n   ")
+    )))
+}
+
+/// Every setting that production refuses, one sentence each. They do not quote
+/// a value.
+pub fn problems(config: &Config) -> Vec<String> {
+    let mut problems = Vec::new();
+    let auth = config.auth.as_ref();
+
+    problems.extend(session_secret_problem(config));
+
+    let jwt = auth.and_then(|auth| auth.jwt.as_ref());
+    let takes_jwt = auth
+        .and_then(|auth| auth.strategies.as_ref())
+        .is_some_and(|strategies| strategies.contains(&AuthStrategy::Jwt));
+    if jwt.is_some() || takes_jwt {
+        problems.extend(secret_problem(
+            "auth.jwt.secret",
+            "JWT_SECRET",
+            jwt.map(|jwt| jwt.secret.as_str()),
+            &config.development_secrets,
+        ));
+    }
+
+    let any_host = "write `hosts: [\"*\"]` to accept any host on purpose";
+    match &config.server.hosts {
+        Some(hosts) if hosts.iter().all(|host| host.trim().is_empty()) => problems.push(format!(
+            "server.hosts is empty, so any Host header would be accepted. List the app's hosts, \
+             or {any_host}."
+        )),
+        None if host_authorization::own_host(&config.server.host).is_none() => {
+            problems.push(format!(
+                "server.hosts is not set and server.host names no public host, so any Host \
+                 header would be accepted. Set server.host to the app's public URL, list its \
+                 hosts in server.hosts, or {any_host}."
+            ));
+        }
+        _ => {}
+    }
+    problems
+}
+
+/// What is wrong with `auth.session.secret`, for production.
+pub fn session_secret_problem(config: &Config) -> Option<String> {
+    let secret = config
+        .auth
+        .as_ref()
+        .and_then(|auth| auth.session.as_ref())
+        .and_then(|session| session.secret.as_deref());
+    // Without the `auth` feature there is no cookie to sign.
+    if cfg!(not(feature = "auth")) && secret.is_none() {
+        return None;
+    }
+    secret_problem(
+        "auth.session.secret",
+        "SESSION_SECRET",
+        secret,
+        &config.development_secrets,
+    )
+}
+
+/// What is wrong with the secret at `key`, and how to set it.
+fn secret_problem(
+    key: &str,
+    variable: &str,
+    secret: Option<&str>,
+    development: &DevelopmentSecrets,
+) -> Option<String> {
+    let secret = secret.unwrap_or_default().trim();
+    let words: String = secret
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    let variety = secret.chars().collect::<BTreeSet<_>>().len();
+
+    let problem = if secret.is_empty() {
+        "is not set".to_string()
+    } else if secret == super::DEV_SESSION_SECRET {
+        "is not set to a secret of the app: it is the one Loco uses in development, which is \
+         public"
+            .to_string()
+    } else if development.0.contains(secret) {
+        "is the secret of the development or test config, which is not secret".to_string()
+    } else if PLACEHOLDERS.iter().any(|word| words.contains(word)) {
+        "is a placeholder or a development secret, not a random one".to_string()
+    } else if secret.chars().count() < MIN_SECRET {
+        format!("is shorter than {MIN_SECRET} characters")
+    } else if variety < MIN_VARIETY {
+        "repeats a few characters, so it is easy to guess".to_string()
+    } else {
+        return None;
+    };
+    Some(format!(
+        "{key} {problem}. {GENERATE} and set it from the environment: `secret: <%= \
+         get_env(name=\"{variable}\") %>`."
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::*;
+    use crate::config::{Auth, SessionConfig, JWT};
+
+    const RANDOM: &str = "kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO";
+
+    fn config(session: Option<&str>, jwt: Option<&str>) -> Config {
+        let mut config = crate::tests_cfg::config::test_config();
+        config.server.host = "https://example.com".to_string();
+        config.server.hosts = None;
+        config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                secret: session.map(ToString::to_string),
+                ..Default::default()
+            }),
+            jwt: jwt.map(|secret| JWT {
+                location: None,
+                secret: secret.to_string(),
+                expiration: 60,
+            }),
+            ..Default::default()
+        });
+        config
+    }
+
+    #[test]
+    fn random_secrets_and_a_public_host_are_fine() {
+        assert_eq!(problems(&config(Some(RANDOM), Some(RANDOM))), [""; 0]);
+    }
+
+    #[rstest]
+    #[case::empty("")]
+    #[case::blank("   ")]
+    #[case::ours(crate::config::DEV_SESSION_SECRET)]
+    #[case::old_template("development-session-secret-change-me-0123456789abcdef")]
+    #[case::new_template("development-only-kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP")]
+    #[case::new_test_template("test-only-kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuE")]
+    #[case::new_jwt_template("DevelopmentOnly/kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP")]
+    #[case::new_jwt_test_template("TestOnlykX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP")]
+    #[case::changeme("changeme")]
+    #[case::long_placeholder("Please-CHANGE_ME-to-something-long-and-random")]
+    #[case::short("kX3vQ9zR7mB2nL8wT5cY")]
+    #[case::repeated("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    fn a_secret_that_is_no_secret_is_refused(#[case] secret: &str) {
+        for (config, key) in [
+            (config(Some(secret), Some(RANDOM)), "auth.session.secret"),
+            (config(Some(RANDOM), Some(secret)), "auth.jwt.secret"),
+        ] {
+            let found = problems(&config);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].starts_with(key), "{found:?}");
+            assert!(found[0].contains("openssl rand -base64 64"), "{found:?}");
+            if !secret.trim().is_empty() {
+                assert!(!found[0].contains(secret), "{found:?}");
+            }
+
+            assert!(refuse_unsafe(&config, &Environment::Production).is_err());
+            assert!(refuse_unsafe(&config, &Environment::Development).is_ok());
+            assert!(refuse_unsafe(&config, &Environment::Test).is_ok());
+        }
+    }
+
+    #[cfg(feature = "auth")]
+    #[test]
+    fn a_missing_session_secret_is_refused() {
+        for auth in [
+            None,
+            config(None, None).auth,
+            Some(Auth {
+                jwt: config(None, Some(RANDOM)).auth.and_then(|auth| auth.jwt),
+                ..Default::default()
+            }),
+        ] {
+            let mut config = config(None, None);
+            config.auth = auth;
+            let found = problems(&config);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].starts_with("auth.session.secret is not set"));
+        }
+    }
+
+    #[test]
+    fn taking_a_jwt_needs_its_secret() {
+        let mut config = config(Some(RANDOM), None);
+        config.auth.as_mut().unwrap().strategies = Some(vec![AuthStrategy::Jwt]);
+        let found = problems(&config);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("auth.jwt.secret is not set"));
+    }
+
+    #[test]
+    fn a_secret_copied_from_the_development_config_is_refused() {
+        let folder = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_file(
+                "development.yaml",
+                "server:\n  port: <%= get_env(name=\"LOCO_NOT_SET_HERE\") %>\nauth:\n  jwt:\n    \
+                 secret: Zp4Lk9Wq2Xr7Vt5Bn8Mc3Jh6Gd1Fs0Ay\n",
+            )
+            .add_file(
+                "test.yaml",
+                "auth:\n  session:\n    secret: <%= get_env(name=\"PATH\", \
+                 default=\"Uy6Tr3Ew9Qa1Sd7Fg4Hj8Kl2Zx5Cv0Bn\") %>\n",
+            )
+            .create()
+            .unwrap();
+        let development = DevelopmentSecrets::in_folder(&folder.root);
+
+        for secret in [
+            "Zp4Lk9Wq2Xr7Vt5Bn8Mc3Jh6Gd1Fs0Ay",
+            "Uy6Tr3Ew9Qa1Sd7Fg4Hj8Kl2Zx5Cv0Bn",
+        ] {
+            let mut config = config(Some(secret), None);
+            assert_eq!(problems(&config), [""; 0]);
+            config.development_secrets = development.clone();
+            let found = problems(&config);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].contains("development or test config"), "{found:?}");
+        }
+
+        // The variable that development reads as well is not one of them.
+        let mut config = config(Some(&std::env::var("PATH").unwrap()), None);
+        config.development_secrets = development;
+        assert!(!problems(&config)
+            .iter()
+            .any(|problem| problem.contains("development or test config")));
+    }
+
+    #[rstest]
+    #[case::empty_list(Some(vec![]), "https://example.com", false)]
+    #[case::blank_host(Some(vec![" "]), "https://example.com", false)]
+    #[case::no_list_local(None, "http://localhost", false)]
+    #[case::no_list_no_host(None, "", false)]
+    #[case::own_host(None, "https://example.com", true)]
+    #[case::listed(Some(vec!["example.com"]), "http://localhost", true)]
+    #[case::any_on_purpose(Some(vec!["*"]), "http://localhost", true)]
+    fn production_needs_to_know_its_hosts(
+        #[case] hosts: Option<Vec<&str>>,
+        #[case] host: &str,
+        #[case] fine: bool,
+    ) {
+        let mut config = config(Some(RANDOM), None);
+        config.server.host = host.to_string();
+        config.server.hosts = hosts.map(|h| h.into_iter().map(ToString::to_string).collect());
+        let found = problems(&config);
+        assert_eq!(found.is_empty(), fine, "{found:?}");
+        if !fine {
+            assert!(found[0].starts_with("server.hosts"), "{found:?}");
+        }
+    }
+}
