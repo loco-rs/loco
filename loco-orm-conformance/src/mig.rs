@@ -22,6 +22,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use loco_orm::migrate::{Applied, Change, Direction, Event, Migrations, Migrator, Schema};
+use loco_orm::reflect::DbColumn;
 use loco_orm::{raw, ConnectOptions, Db};
 use serde_json::{json, Value};
 use sqlx::{Connection as _, Executor as _};
@@ -531,6 +532,60 @@ pub const fn created(dialect: Dialect) -> Value {
         Dialect::Sqlite => json!([]),
         Dialect::Postgres => Value::Null,
     }
+}
+
+/// A column read back from the database, spelled as the recorded `SQLite3::Column` or `PostgreSQL::Column`
+/// (`__column` with the parts its `==` compares).
+#[must_use]
+pub fn rails_column(dialect: Dialect, c: &DbColumn) -> Value {
+    let virtual_ = c.generated.is_some();
+    let mut parts = json!({
+        "name": c.name,
+        "sql_type": c.rails_sql_type(),
+        "type": c.rails_type(),
+        "null": c.null,
+        "default": c.default_text(),
+        "comment": c.comment,
+        "collation": c.collation,
+        "limit": c.limit,
+        "precision": c.precision,
+        "scale": c.scale,
+        "virtual": virtual_,
+    });
+    let class = match dialect {
+        Dialect::Sqlite => {
+            let expression = c.generated.as_deref().filter(|e| !e.is_empty());
+            parts["default_function"] = json!(expression.or_else(|| c.default_function()));
+            // `extract_value_from_default`: a bare TRUE or FALSE is a boolean, not text.
+            match c.default_sql.as_deref() {
+                Some(d) if d.eq_ignore_ascii_case("true") => parts["default"] = json!(true),
+                Some(d) if d.eq_ignore_ascii_case("false") => parts["default"] = json!(false),
+                _ => {}
+            }
+            parts["auto_increment"] = if c.auto_increment {
+                json!(true)
+            } else {
+                Value::Null
+            };
+            parts["rowid"] = json!(c.identity);
+            parts["generated_type"] = json!(c.generated.as_ref().map(|_| {
+                if c.generated_virtual {
+                    "virtual"
+                } else {
+                    "stored"
+                }
+            }));
+            "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+        }
+        Dialect::Postgres => {
+            parts["default_function"] =
+                json!(c.generated.as_deref().or_else(|| c.default_function()));
+            parts["serial"] = if c.serial { json!(true) } else { Value::Null };
+            parts["identity"] = if c.identity { json!(true) } else { Value::Null };
+            "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+        }
+    };
+    json!({ "__column": class, "parts": parts })
 }
 
 /// Rails' `test/migrations` fixture tree (`MIGRATIONS_ROOT`), copied into the crate.

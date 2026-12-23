@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::vi::{nil_peg, validation_of, ViGuitar, ViPeg, ViPe
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::ser_foreign::inner_error;
 
 #[tokio::test]
 async fn associations__nested_error__test_index_in_association_order() {
@@ -29,16 +30,25 @@ async fn associations__nested_error__test_index_in_association_order() {
         .await
         .unwrap();
     let graph = Graph::update(guitar.clone().change())
-        .has_many(Guitar::tuning_pegs, Graph::update(peg1.change()))
+        .has_many(Guitar::tuning_pegs, Graph::update(peg1.clone().change()))
         .has_many(
             Guitar::tuning_pegs,
-            Graph::update(peg2.change().set(TuningPeg::pitch, None::<f64>)),
+            Graph::update(peg2.clone().change().set(TuningPeg::pitch, None::<f64>)),
         )
         .index_errors();
+    // The pegs as assigned: the error's index says which one it is about.
+    let pegs = [
+        peg1,
+        TuningPeg {
+            pitch: None,
+            ..peg2
+        },
+    ];
     let errors = graph.validate().unwrap_err();
     let error = errors.nested(Guitar::tuning_pegs, &guitar).next().unwrap();
     check("L17", &serde_json::json!({ "__class": error.class_name() }));
-    check("L18", &error.inner_error());
+    let failing = &pegs[error.index().unwrap()];
+    check("L18", &inner_error(&error.inner_error(), &failing.ser()));
     check("L19", &Sym::new(error.attribute()));
     check("L20", &Sym::new(error.kind().code()));
     check("L21", &error.message());
@@ -76,7 +86,11 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
         .next()
         .unwrap();
     check("L51", &serde_json::json!({ "__class": error.class_name() }));
-    check("L52", &error.inner_error());
+    let failing = ViPeg {
+        pitch: None,
+        ..peg2
+    };
+    check("L52", &inner_error(&error.inner_error(), &failing.ser()));
     check("L53", &Sym::new(error.attribute()));
     check("L54", &Sym::new(error.kind().code()));
     check("L55", &error.message());
@@ -160,7 +174,14 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
         "L106",
         &serde_json::json!({ "__class": error.class_name() }),
     );
-    check("L107", &error.inner_error());
+    // The pet is unsaved: no attribute has a value.
+    let pet = serde_json::json!({
+        "__record": "Pet",
+        "attributes": {
+            "pet_id": null, "name": null, "owner_id": null, "integer": null, "created_at": null, "updated_at": null
+        }
+    });
+    check("L107", &inner_error(&error.inner_error(), &pet));
     check("L108", &Sym::new(error.attribute()));
     check("L109", &Sym::new(error.kind().code()));
     check("L110", &error.message());

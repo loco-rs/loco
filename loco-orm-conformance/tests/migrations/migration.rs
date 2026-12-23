@@ -1357,6 +1357,13 @@ async fn column(m: &Mig, name: &str) -> Option<String> {
         .map(|c| c.name)
 }
 
+/// `column(name)`, the whole column as recorded.
+async fn recorded(m: &Mig, name: &str) -> Option<serde_json::Value> {
+    let all = columns(m).await;
+    let c = all.iter().find(|c| c.name == name)?;
+    Some(mig::rails_column(m.dialect(), c))
+}
+
 /// `indexes`.
 async fn indexes(m: &Mig) -> Vec<DbIndex> {
     m.db()
@@ -1412,18 +1419,15 @@ async fn migration__test_rename_columns() {
         t.string("qualification").null();
     })
     .await;
-    check("L1286", &column(&m, "qualification").await.is_some());
+    check("L1286", &recorded(&m, "qualification").await);
     bulk(&mut m, |t| {
         t.rename("qualification", "experience");
         t.string("qualification_experience").null();
     })
     .await;
     check("L1293", &column(&m, "qualification").await);
-    check("L1294", &column(&m, "experience").await.is_some());
-    check(
-        "L1295",
-        &column(&m, "qualification_experience").await.is_some(),
-    );
+    check("L1294", &recorded(&m, "experience").await);
+    check("L1295", &recorded(&m, "qualification_experience").await);
 }
 
 #[tokio::test]
@@ -1437,8 +1441,8 @@ async fn migration__test_removing_columns() {
         t.string("experience").null();
     })
     .await;
-    check("L1303", &column(&m, "qualification").await.is_some());
-    check("L1303#1", &column(&m, "experience").await.is_some());
+    check("L1303", &recorded(&m, "qualification").await);
+    check("L1303#1", &recorded(&m, "experience").await);
     let count = bulk(&mut m, |t| {
         t.remove("qualification");
         t.remove("experience");
@@ -1448,10 +1452,7 @@ async fn migration__test_removing_columns() {
     check("L1305", &count);
     check("L1312", &column(&m, "qualification").await);
     check("L1312#1", &column(&m, "experience").await);
-    check(
-        "L1313",
-        &column(&m, "qualification_experience").await.is_some(),
-    );
+    check("L1313", &recorded(&m, "qualification_experience").await);
 }
 
 #[tokio::test]
@@ -1464,15 +1465,15 @@ async fn migration__test_adding_timestamps() {
         t.string("title").null();
     })
     .await;
-    check("L1321", &column(&m, "title").await.is_some());
+    check("L1321", &recorded(&m, "title").await);
     let count = bulk(&mut m, |t| {
         t.timestamps();
         t.remove("title");
     })
     .await;
     check("L1323", &count);
-    check("L1330", &column(&m, "created_at").await.is_some());
-    check("L1330#1", &column(&m, "updated_at").await.is_some());
+    check("L1330", &recorded(&m, "created_at").await);
+    check("L1330#1", &recorded(&m, "updated_at").await);
     check("L1331", &column(&m, "title").await);
 }
 
@@ -1486,8 +1487,8 @@ async fn migration__test_removing_timestamps() {
         t.timestamps();
     })
     .await;
-    check("L1339", &column(&m, "created_at").await.is_some());
-    check("L1339#1", &column(&m, "updated_at").await.is_some());
+    check("L1339", &recorded(&m, "created_at").await);
+    check("L1339#1", &recorded(&m, "updated_at").await);
     let count = bulk(&mut m, |t| {
         t.remove("created_at");
         t.remove("updated_at");
@@ -1497,7 +1498,7 @@ async fn migration__test_removing_timestamps() {
     check("L1341", &count);
     check("L1348", &column(&m, "created_at").await);
     check("L1348#1", &column(&m, "updated_at").await);
-    check("L1349", &column(&m, "title").await.is_some());
+    check("L1349", &recorded(&m, "title").await);
 }
 
 #[tokio::test]

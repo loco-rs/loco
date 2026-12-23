@@ -3,8 +3,9 @@
 use loco_orm::pg::Xml;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm::reflect::Reflect;
+use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "xml_data_type")]
@@ -156,16 +157,10 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
         .on(cx.db())
         .await
         .unwrap();
-    // `assert @column`: the column exists.
-    let found = raw::query::<(String,)>(
-        "SELECT data_type FROM information_schema.columns \
-         WHERE table_name = 'bytea_enc' AND column_name = 'payload'",
-    )
-    .all()
-    .on(cx.db())
-    .await
-    .unwrap();
-    check_held("L42", &["assert"], found == vec![("bytea".to_owned(),)]);
+    // `assert @column`
+    let columns = cx.db().schema().columns("bytea_enc").await.unwrap();
+    let payload = columns.iter().find(|c| c.name == "payload");
+    check("L42", &payload.map(|c| rails_column(Dialect::Postgres, c)));
     // `data = "\u001F\x8B"`: a Rust `str` literal is UTF-8; the bytes read back from a bytea
     // column are an untyped `Vec<u8>`, Ruby's ASCII-8BIT (binary).
     let data = "\u{1f}\u{8b}";
