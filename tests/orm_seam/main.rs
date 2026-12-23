@@ -589,6 +589,14 @@ async fn every_orm_error_maps_to_a_status() {
             "bad_request",
         ),
         (
+            E::UnstorableValue {
+                column: Some("title".into()),
+                message: "x".into(),
+            },
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+        ),
+        (
             E::Deadlock,
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_server_error",

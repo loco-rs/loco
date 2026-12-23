@@ -386,7 +386,9 @@ impl CacheDriver for Database {
                 };
                 if matches!(
                     err,
-                    loco_orm::Error::ValueOutOfRange { .. } | loco_orm::Error::InvalidText { .. }
+                    loco_orm::Error::ValueOutOfRange { .. }
+                        | loco_orm::Error::InvalidText { .. }
+                        | loco_orm::Error::UnstorableValue { .. }
                 ) || matches!(code, Some("22003" | "22P02"))
                     || message.contains("out of range")
                     || message.contains("invalid input syntax")

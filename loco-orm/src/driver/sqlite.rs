@@ -7,7 +7,7 @@ use sqlx::Row as _;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
+use super::{sqlite_decimal, translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -416,13 +416,12 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(quoted_time(v)),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             // A whole decimal is an integer (Rails binds an Integer `BigDecimal` as one: `2**62` reads back exact).
-            Bind::Decimal(v) => match (
-                v.fract().is_zero().then(|| i64::try_from(v).ok()).flatten(),
-                decimal_as_real(&v),
-            ) {
-                (Some(whole), _) => query.bind(whole),
-                (None, Some(real)) => query.bind(real),
-                (None, None) => query.bind(v.to_string()),
+            Bind::Decimal(v) => match sqlite_decimal::whole(&v) {
+                Some(whole) => query.bind(whole),
+                None => match sqlite_decimal::as_real(&v) {
+                    Some(real) => query.bind(real),
+                    None => query.bind(v.to_string()),
+                },
             },
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Enum(_, label) => query.bind(label),
@@ -445,6 +444,28 @@ fn prepare(mut statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
+/// `error` with its statement; an expression too big for its integer column names the column.
+fn failed(error: Error, sql: &std::sync::Arc<str>) -> Error {
+    let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
+        && sql.contains(crate::render::NARROW_FAILS);
+    if !past_the_range {
+        return super::attach(error, sql);
+    }
+    let mut parts = sql.split(crate::render::NARROW_FAILS);
+    let column = match (parts.next(), parts.next(), parts.next()) {
+        // `.. "copies" = CASE WHEN (..) NOT BETWEEN ..`
+        (Some(before), Some(_), None) => before
+            .rsplit_once("\" = CASE WHEN (")
+            .and_then(|(head, _)| head.rsplit_once('"'))
+            .map(|(_, name)| name.to_owned()),
+        _ => None,
+    };
+    Error::ValueOutOfRange {
+        column,
+        message: "integer out of range".to_owned(),
+    }
+}
+
 pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
@@ -456,7 +477,7 @@ where
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
@@ -511,7 +532,7 @@ where
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -524,7 +545,7 @@ where
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql))?;
+        .map_err(|e| failed(translate(e, Dialect::Sqlite), &sql))?;
     Ok(done.rows_affected())
 }
 
@@ -790,37 +811,6 @@ pub(super) fn get_uuid(row: &SRow, index: usize) -> Result<Option<Uuid>> {
     }
 }
 
-/// A decimal SQLite compares correctly against a numeric expression such as `SUM(..)`: bound as
-/// a number when the float reads back as the same decimal, else as text (a text bind is only
-/// coerced by a column's affinity, never against an aggregate).
-pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
-    use std::str::FromStr;
-    let f = f64::try_from(*v).ok()?;
-    let back = Decimal::from_str(&format!("{f}")).ok()?;
-    (back == *v).then_some(f)
-}
-
-/// The shortest scientific text of `f`, cut to 16 significant digits (no rounding).
-fn truncate_16_digits(f: f64) -> Option<String> {
-    let text = format!("{f:e}");
-    let (mantissa, exp) = text.split_once('e')?;
-    let (sign, digits) = mantissa
-        .strip_prefix('-')
-        .map_or(("", mantissa), |m| ("-", m));
-    let mut kept = 0;
-    let mut out = String::new();
-    for c in digits.chars() {
-        if c.is_ascii_digit() {
-            if kept == 16 {
-                continue;
-            }
-            kept += 1;
-        }
-        out.push(c);
-    }
-    Some(format!("{sign}{out}e{exp}"))
-}
-
 pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
     // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
     // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
@@ -829,12 +819,8 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
             .kind_at(index)?
             .is_some_and(|k| k.eq_ignore_ascii_case("REAL"));
         if real && let Some(f) = get_f64(row, index)? {
-            // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
-            // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
-            if let Some(cut) = truncate_16_digits(f)
-                && let Ok(d) = Decimal::from_scientific(&cut)
-            {
-                return Ok(Some(d.normalize()));
+            if let Some(d) = sqlite_decimal::from_real(f) {
+                return Ok(Some(d));
             }
             return Decimal::from_str(&format!("{f}"))
                 .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
@@ -849,6 +835,10 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a decimal: {e}"))),
     }
+}
+
+pub(super) fn get_numeric(row: &SRow, index: usize) -> Result<Option<String>> {
+    Ok(get_decimal(row, index)?.map(|d| d.to_string()))
 }
 
 pub(super) const fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
@@ -1461,16 +1451,10 @@ fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
             Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
             Bind::Time(v) => Param::Text(Cow::Owned(quoted_time(*v))),
             Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
-            Bind::Decimal(v) => match (
-                v.fract()
-                    .is_zero()
-                    .then(|| i64::try_from(*v).ok())
-                    .flatten(),
-                decimal_as_real(v),
-            ) {
-                (Some(whole), _) => Param::Int(whole),
-                (None, Some(real)) => Param::Real(real),
-                (None, None) => Param::Text(Cow::Owned(v.to_string())),
+            Bind::Decimal(v) => match sqlite_decimal::whole(v) {
+                Some(whole) => Param::Int(whole),
+                None => sqlite_decimal::as_real(v)
+                    .map_or_else(|| Param::Text(Cow::Owned(v.to_string())), Param::Real),
             },
             Bind::Json(v) => Param::Text(Cow::Owned(v.to_string())),
             Bind::Enum(_, label) => Param::Text(Cow::Borrowed(label.as_str())),

@@ -132,9 +132,9 @@ pub(super) async fn connect(
 }
 
 /// A text parameter the server types from context (parameter type OID 0).
-struct Untyped(String);
+struct Untyped<'a>(&'a str);
 
-impl sqlx::Type<sqlx::Postgres> for Untyped {
+impl sqlx::Type<sqlx::Postgres> for Untyped<'_> {
     fn type_info() -> sqlx::postgres::PgTypeInfo {
         sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
     }
@@ -143,20 +143,48 @@ impl sqlx::Type<sqlx::Postgres> for Untyped {
     }
 }
 
-impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped<'_> {
     fn encode_by_ref(
         &self,
         buf: &mut sqlx::postgres::PgArgumentBuffer,
     ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0, buf)
     }
 }
 
 type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
+/// A JSON document sent as `jsonb`. A whole float keeps a fraction digit (`1e16` goes out as
+/// `10000000000000000.0`): `jsonb` stores numbers as `numeric` and would hand it back as an integer.
+struct Document<'a>(&'a serde_json::Value);
+
+impl sqlx::Type<sqlx::Postgres> for Document<'_> {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <serde_json::Value as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+}
+
+impl sqlx::postgres::PgHasArrayType for Document<'_> {
+    fn array_type_info() -> sqlx::postgres::PgTypeInfo {
+        <serde_json::Value as sqlx::postgres::PgHasArrayType>::array_type_info()
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for Document<'_> {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        // The version byte of `jsonb`'s binary form.
+        buf.push(1);
+        crate::types::write_jsonb(&mut **buf, self.0)?;
+        Ok(sqlx::encode::IsNull::No)
+    }
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-fn prepare(statement: Statement) -> Result<Query> {
+fn prepare(statement: &Statement) -> Result<Query> {
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
     // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
@@ -184,7 +212,7 @@ fn prepare(statement: Statement) -> Result<Query> {
     );
     let sql = super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?;
     let mut query: Query = sqlx::query_with(sql, args).persistent(cached);
-    for bind in statement.binds {
+    for bind in &statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
                 LogicalType::Bool => query.bind(None::<bool>),
@@ -210,6 +238,10 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Integer => query.bind(None::<Vec<i32>>),
                     Element::BigInt => query.bind(None::<Vec<i64>>),
                     Element::Double => query.bind(None::<Vec<f64>>),
+                    Element::Real => query.bind(None::<Vec<f32>>),
+                    Element::Date => query.bind(None::<Vec<Date>>),
+                    Element::Time => query.bind(None::<Vec<Time>>),
+                    Element::Bytes => query.bind(None::<Vec<Vec<u8>>>),
                     Element::Text | Element::Enum(..) => query.bind(None::<Vec<String>>),
                     Element::Uuid => query.bind(None::<Vec<Uuid>>),
                     Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
@@ -218,29 +250,29 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
                 },
             },
-            Bind::Bool(v) => query.bind(v),
-            Bind::I16(v) => query.bind(v),
-            Bind::I32(v) => query.bind(v),
-            Bind::I64(v) => query.bind(v),
-            Bind::F32(v) => query.bind(v),
-            Bind::F64(v) => query.bind(v),
+            Bind::Bool(v) => query.bind(*v),
+            Bind::I16(v) => query.bind(*v),
+            Bind::I32(v) => query.bind(*v),
+            Bind::I64(v) => query.bind(*v),
+            Bind::F32(v) => query.bind(*v),
+            Bind::F64(v) => query.bind(*v),
             // A value with trailing blanks is a `char(n)` lookup the model padded. Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
             Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
-            Bind::Text(v) => query.bind(v),
-            Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(v),
-            Bind::NaiveDateTime(v) => query.bind(v),
-            Bind::Date(v) => query.bind(v),
-            Bind::Time(v) => query.bind(v),
-            Bind::Uuid(v) => query.bind(v),
-            Bind::Decimal(v) => query.bind(v),
+            Bind::Text(v) => query.bind(v.as_str()),
+            Bind::Bytes(v) => query.bind(v.as_slice()),
+            Bind::Timestamp(v) => query.bind(*v),
+            Bind::NaiveDateTime(v) => query.bind(crate::types::whole_micros(*v)),
+            Bind::Date(v) => query.bind(*v),
+            Bind::Time(v) => query.bind(crate::types::whole_micros(*v)),
+            Bind::Uuid(v) => query.bind(*v),
+            Bind::Decimal(v) => query.bind(*v),
             Bind::Numeric(v) => query.bind(
                 v.parse::<bigdecimal::BigDecimal>()
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
-            Bind::Json(v) => query.bind(v),
+            Bind::Json(v) => query.bind(Document(v)),
             Bind::Pg(..) | Bind::Enum(..) => {
                 return Err(Error::Configuration(
                     "a PostgreSQL value reached the driver without its cast".to_owned(),
@@ -249,11 +281,11 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
-                    ($variant:ident, $t:ty) => {{
+                    ($variant:ident, $t:ty, |$v:ident| $get:expr) => {{
                         let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
                         for item in items {
                             match item {
-                                Bind::$variant(v) => out.push(Some(v)),
+                                Bind::$variant($v) => out.push(Some($get)),
                                 Bind::Null(_) => out.push(None),
                                 other => {
                                     return Err(Error::Configuration(format!(
@@ -266,17 +298,21 @@ fn prepare(statement: Statement) -> Result<Query> {
                     }};
                 }
                 match element {
-                    Element::Bool => typed!(Bool, bool),
-                    Element::SmallInt => typed!(I16, i16),
-                    Element::Integer => typed!(I32, i32),
-                    Element::BigInt => typed!(I64, i64),
-                    Element::Double => typed!(F64, f64),
-                    Element::Text => typed!(Text, String),
-                    Element::Uuid => typed!(Uuid, Uuid),
-                    Element::NaiveDateTime => typed!(NaiveDateTime, NaiveDateTime),
-                    Element::Timestamp => typed!(Timestamp, Timestamp),
-                    Element::Decimal => typed!(Decimal, Decimal),
-                    Element::Json => typed!(Json, serde_json::Value),
+                    Element::Bool => typed!(Bool, bool, |v| *v),
+                    Element::SmallInt => typed!(I16, i16, |v| *v),
+                    Element::Integer => typed!(I32, i32, |v| *v),
+                    Element::BigInt => typed!(I64, i64, |v| *v),
+                    Element::Double => typed!(F64, f64, |v| *v),
+                    Element::Text => typed!(Text, &str, |v| v.as_str()),
+                    Element::Real => typed!(F32, f32, |v| *v),
+                    Element::Date => typed!(Date, Date, |v| *v),
+                    Element::Time => typed!(Time, Time, |v| *v),
+                    Element::Bytes => typed!(Bytes, &[u8], |v| v.as_slice()),
+                    Element::Uuid => typed!(Uuid, Uuid, |v| *v),
+                    Element::NaiveDateTime => typed!(NaiveDateTime, NaiveDateTime, |v| *v),
+                    Element::Timestamp => typed!(Timestamp, Timestamp, |v| *v),
+                    Element::Decimal => typed!(Decimal, Decimal, |v| *v),
+                    Element::Json => typed!(Json, Document<'_>, |v| Document(v)),
                     Element::Enum(..) => {
                         return Err(Error::Configuration(
                             "an enum array reached the driver without its cast".to_owned(),
@@ -284,7 +320,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     }
                 }
             }
-            Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
             Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
                 return Err(Error::Configuration(
@@ -299,7 +335,7 @@ fn prepare(statement: Statement) -> Result<Query> {
 pub(super) async fn fetch<'c, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
+    cfg: &super::PgOpts,
 ) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
@@ -307,14 +343,19 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
-    let rows = super::warnings::watch(warnings, &sql, async {
+    let query = prepare(&statement)?;
+    let mut rejected = super::stored::Rejected::default();
+    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
         query
             .fetch_all(executor)
             .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+            .map_err(|e| super::attach(rejected.note(e, read), &sql))
     })
-    .await?;
+    .await;
+    let rows = match sent {
+        Ok(rows) => rows,
+        Err(error) => return Err(rejected.named(error, &statement, cfg).await),
+    };
     if let Some(first) = rows.first() {
         warn_unknown_oids(first);
     }
@@ -420,21 +461,27 @@ pub(super) async fn copy_or_run(
     cfg: &super::PgOpts,
 ) -> Result<u64> {
     let sql = statement.sql.shared();
-    super::warnings::watch(
+    let mut rejected = super::stored::Rejected::default();
+    let sent = super::warnings::watch(
         &cfg.warnings,
         &sql,
-        copy_or_run_inner(conn, plan, statement, cfg),
+        copy_or_run_inner(conn, plan, &statement, cfg, &mut rejected),
     )
-    .await
+    .await;
+    match sent {
+        Ok(count) => Ok(count),
+        Err(error) => Err(rejected.named(error, &statement, cfg).await),
+    }
 }
 
 async fn copy_or_run_inner(
     conn: &mut sqlx::PgConnection,
     plan: super::copy::Plan,
-    statement: Statement,
+    statement: &Statement,
     cfg: &super::PgOpts,
+    rejected: &mut super::stored::Rejected,
 ) -> Result<u64> {
-    let fail = |e| translate(e, Dialect::Postgres);
+    let mut fail = |e| rejected.note(e, false);
     let cached = cfg.types.get(&plan.table);
     let types: std::sync::Arc<Vec<(String, String)>> = if let Some(types) = cached {
         types
@@ -446,7 +493,7 @@ async fn copy_or_run_inner(
         .bind(&plan.table)
         .fetch_all(&mut *conn)
         .await
-        .map_err(fail)?;
+        .map_err(&mut fail)?;
         cfg.types.put(&plan.table, read)
     };
     let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
@@ -457,8 +504,8 @@ async fn copy_or_run_inner(
             .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
     });
     if matches && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
-        let command = super::statement_text(&plan.command).map_err(fail)?.0;
-        let mut copy = conn.copy_in_raw(command).await.map_err(fail)?;
+        let command = super::statement_text(&plan.command).map_err(&mut fail)?.0;
+        let mut copy = conn.copy_in_raw(command).await.map_err(&mut fail)?;
         let sent = match copy.send(data).await {
             Ok(_) => copy.finish().await,
             Err(e) => Err(e),
@@ -482,14 +529,14 @@ pub(super) async fn stream_into<'c, X>(
     executor: X,
     statement: Statement,
     out: tokio::sync::mpsc::Sender<Result<Row>>,
-    warnings: &super::warnings::Slot,
+    cfg: &super::PgOpts,
 ) where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = match prepare(statement) {
+    let query = match prepare(&statement) {
         Ok(query) => query,
         Err(error) => {
             out.send(Err(error)).await.ok();
@@ -498,7 +545,7 @@ pub(super) async fn stream_into<'c, X>(
     };
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
-    let result = super::warnings::watch(warnings, &sql, async {
+    let result = super::warnings::watch(&cfg.warnings, &sql, async {
         let mut rows = query.fetch(executor);
         while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
             let item = match next {
@@ -527,7 +574,7 @@ pub(super) async fn stream_into<'c, X>(
 pub(super) async fn fetch_first<'c, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
+    cfg: &super::PgOpts,
 ) -> Result<Option<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
@@ -535,21 +582,26 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
-    let row = super::warnings::watch(warnings, &sql, async {
+    let query = prepare(&statement)?;
+    let mut rejected = super::stored::Rejected::default();
+    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
         query
             .fetch_optional(executor)
             .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+            .map_err(|e| super::attach(rejected.note(e, read), &sql))
     })
-    .await?;
+    .await;
+    let row = match sent {
+        Ok(row) => row,
+        Err(error) => return Err(rejected.named(error, &statement, cfg).await),
+    };
     Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
 }
 
 pub(super) async fn execute<'c, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
+    cfg: &super::PgOpts,
 ) -> Result<u64>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
@@ -560,7 +612,7 @@ where
     if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
         let text =
             super::statement_text(sql.clone()).map_err(|e| translate(e, Dialect::Postgres))?;
-        let done = super::warnings::watch(warnings, &sql, async {
+        let done = super::warnings::watch(&cfg.warnings, &sql, async {
             sqlx::raw_sql(text)
                 .execute(executor)
                 .await
@@ -569,14 +621,19 @@ where
         .await?;
         return Ok(done.rows_affected());
     }
-    let query = prepare(statement)?;
-    let done = super::warnings::watch(warnings, &sql, async {
+    let query = prepare(&statement)?;
+    let mut rejected = super::stored::Rejected::default();
+    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
         query
             .execute(executor)
             .await
-            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+            .map_err(|e| super::attach(rejected.note(e, false), &sql))
     })
-    .await?;
+    .await;
+    let done = match sent {
+        Ok(done) => done,
+        Err(error) => return Err(rejected.named(error, &statement, cfg).await),
+    };
     Ok(done.rows_affected())
 }
 
@@ -604,6 +661,10 @@ pub(super) fn get_array_nullable(
         Element::BigInt => read!(i64, Bind::I64),
         Element::Double => read!(f64, Bind::F64),
         Element::Text => read!(String, Bind::Text),
+        Element::Real => read!(f32, Bind::F32),
+        Element::Date => read!(Date, Bind::Date),
+        Element::Time => read!(Time, Bind::Time),
+        Element::Bytes => read!(Vec<u8>, Bind::Bytes),
         Element::Uuid => read!(Uuid, Bind::Uuid),
         Element::NaiveDateTime => read!(NaiveDateTime, Bind::NaiveDateTime),
         Element::Timestamp => read!(Timestamp, Bind::Timestamp),
@@ -776,6 +837,59 @@ pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
     }
     let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
     Ok(Some(bytes.to_vec()))
+}
+
+/// A `numeric` as text, whatever its size: the binary form is base-10000 digits, the place of the
+/// first one, the sign and the number of decimals to show.
+pub(super) fn get_numeric(row: &PgRow, index: usize) -> Result<Option<String>> {
+    use sqlx::ValueRef;
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    if raw.format() == sqlx::postgres::PgValueFormat::Text {
+        let text = raw.as_str().map_err(|e| fail(index, e))?;
+        return Ok(Some(text.to_owned()));
+    }
+    let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
+    numeric_text(bytes)
+        .map(Some)
+        .ok_or_else(|| fail(index, "the stored numeric is not a finite number"))
+}
+
+fn numeric_text(bytes: &[u8]) -> Option<String> {
+    use std::fmt::Write as _;
+    let mut fields = bytes.chunks_exact(2).map(|b| [b[0], b[1]]);
+    let count = usize::from(u16::from_be_bytes(fields.next()?));
+    let weight = i32::from(i16::from_be_bytes(fields.next()?));
+    let sign = u16::from_be_bytes(fields.next()?);
+    let scale = usize::from(u16::from_be_bytes(fields.next()?));
+    let digits: Vec<u16> = fields.map(u16::from_be_bytes).collect();
+    if digits.len() != count || !matches!(sign, 0 | 0x4000) {
+        return None;
+    }
+    let digit = |place: i32| {
+        usize::try_from(weight - place)
+            .ok()
+            .and_then(|at| digits.get(at))
+            .copied()
+            .unwrap_or(0)
+    };
+    let mut out = String::from(if sign == 0 { "" } else { "-" });
+    // Writing to a `String` cannot fail.
+    let _ = write!(out, "{}", digit(weight.max(0)));
+    for place in (0..weight.max(0)).rev() {
+        let _ = write!(out, "{:04}", digit(place));
+    }
+    if scale > 0 {
+        out.push('.');
+        let end = out.len() + scale;
+        for place in 1..=i32::try_from(scale.div_ceil(4)).ok()? {
+            let _ = write!(out, "{:04}", digit(-place));
+        }
+        out.truncate(end);
+    }
+    Some(out)
 }
 
 /// An array of any dimension in PostgreSQL's binary format: the length of each dimension and the

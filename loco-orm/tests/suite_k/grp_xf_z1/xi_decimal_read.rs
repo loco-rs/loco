@@ -64,16 +64,31 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         drift(db).await?;
     }
 
-    // A `numeric(28, 10)` is exact (PostgreSQL), and SQLite keeps an integral value as an INTEGER: neither is cut to a float's 16 digits.
-    let big = Line::new()
+    // A `numeric(28, 10)` is exact (PostgreSQL); SQLite has only a float for it and refuses the value.
+    let wide = Line::new()
         .set(Line::price, d("1"))
         .set(Line::wide, d("1234567890123456.1234567891"))
         .create()
         .on(db)
-        .await?;
-    let read = Line::find(big.id).on(db).await?;
-    assert!(read.wide.is_some());
-    if !sqlite {
+        .await;
+    if sqlite {
+        assert!(
+            matches!(&wide, Err(Error::UnstorableValue { column: Some(c), .. }) if c == "wide"),
+            "{wide:?}"
+        );
+        // An integral value is kept as an INTEGER, not cut to a float's 16 digits.
+        let whole = Line::new()
+            .set(Line::price, d("1"))
+            .set(Line::wide, d("123456789012345678"))
+            .create()
+            .on(db)
+            .await?;
+        assert_eq!(
+            Line::find(whole.id).on(db).await?.wide,
+            Some(d("123456789012345678"))
+        );
+    } else {
+        let read = Line::find(wide?.id).on(db).await?;
         assert_eq!(read.wide, Some(d("1234567890123456.1234567891")));
         // 17 significant digits did not come from a float: PostgreSQL's exact numeric is kept as stored.
         let w = Line::new()

@@ -2544,6 +2544,7 @@ pub enum Error {
     ValueOutOfRange { column: Option<String>, message: String },
     ValueTooLong { column: Option<String>, message: String },
     InvalidText { message: String },
+    UnstorableValue { column: Option<String>, message: String },
     // -- concurrency and time
     Deadlock,
     SerializationFailure,
@@ -2593,7 +2594,8 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `StrictLoading { model, association }` | — | — (raised client-side, label `strict_loading`, before any statement) | no |
 | `ValueOutOfRange` | 22003, 22008 | 275 on a `loco_range_*` constraint; client check | no |
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
-| `InvalidText` | 22021, 22P05 (a NUL in a text or JSON value) | — (stored) | no |
+| `InvalidText` | 22021, 22P05 (a NUL in a text or JSON value that names no column) | — (stored) | no |
+| `UnstorableValue` | client check (a leap second, a NUL in an array, JSON too deep); 22021, 22P05 in a write | client check (a decimal past 16 digits, a JSON number past 64 bits) | no |
 | `Deadlock` | 40P01 | — | yes |
 | `SerializationFailure` | 40001 | — | yes |
 | `LockTimeout` | 55P03 | 6 (LOCKED), 262, 518 | yes |

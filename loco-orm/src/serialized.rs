@@ -74,9 +74,9 @@ where
 {
     const LOGICAL: LogicalType = LogicalType::Bytes;
     fn to_bind(&self) -> Bind {
-        match serde_json::to_vec(&self.0) {
-            Ok(bytes) => Bind::Bytes(bytes),
-            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        match crate::json_document::text_of(&self.0) {
+            Ok(text) => Bind::Bytes(text.into_bytes()),
+            Err(message) => Bind::Unencodable(message),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
@@ -119,7 +119,10 @@ impl<T: SqlType> SqlType for AsText<T> {
     const LOGICAL: LogicalType = LogicalType::Text;
     fn to_bind(&self) -> Bind {
         match self.0.to_bind() {
-            Bind::Json(value) => Bind::Text(value.to_string()),
+            Bind::Json(value) => match crate::json_document::too_deep(&value) {
+                None => Bind::Text(value.to_string()),
+                Some(message) => Bind::Unencodable(message),
+            },
             other => other,
         }
     }

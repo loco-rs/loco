@@ -67,12 +67,12 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 | Method | PostgreSQL | SQLite |
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
-| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
+| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same |
 | `float`, `double` | `real`, `double precision` | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
-| `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, with a length `CHECK` when limited |
-| `char(name, n)` | `char(n)` | `char(n)`, with a length `CHECK` |
+| `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, `varchar(n)` when limited |
+| `char(name, n)` | `char(n)` | `char(n)` |
 | `text` | `text` | `text` |
 | `binary` | `bytea` | `blob` |
 | `date`, `time` | `date`, `time(6)` | `date`, `time` |
@@ -85,6 +85,8 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 | `enum_int(name, values)` | `smallint` + `CHECK` | same |
 | `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |
 | `array(name, element)` | `element[]` | unsupported |
+
+SQLite does not enforce a column's length or integer range, and Loco adds no `CHECK` for it, as in Rails. `#[validate(length(maximum = n))]` checks a length on both databases. A Rust integer field cannot hold a value outside its own type.
 
 Shorthands: `t.timestamps()` (`created_at` and `updated_at`, `NOT NULL`), `t.soft_delete()` (a nullable `deleted_at`) and `t.lock_version()` (an `integer` defaulting to 0).
 

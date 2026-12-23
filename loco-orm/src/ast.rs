@@ -117,6 +117,46 @@ pub enum Func {
     /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
     /// array of ranges, because sqlx cannot describe a multirange type.
     MultirangeRead,
+    /// The value of a `SET` for a 16 or 32 bit integer column. SQLite would store a result past
+    /// the column's range, and the row would no longer load; there the statement fails instead.
+    Narrow {
+        low: i32,
+        high: i32,
+    },
+}
+
+/// Rails' counter update, `COALESCE(col, 0) + 1`, by a small step. On an `i32` column it keeps
+/// Rails' SQL: the counter would have to stand within one step of two billion to leave its range.
+fn is_counter_step(node: &Node) -> bool {
+    let Node::Binary(lhs, BinOp::Add | BinOp::Sub, rhs) = node else {
+        return false;
+    };
+    let step = match **rhs {
+        Node::Bind(Bind::I32(n)) => i64::from(n),
+        Node::Bind(Bind::I64(n)) => n,
+        _ => return false,
+    };
+    matches!(&**lhs, Node::Func(Func::Coalesce, _)) && step.unsigned_abs() < 1 << 16
+}
+
+/// [`Func::Narrow`] around every expression `sets` gives an `i16` or `i32` column. A bind has the
+/// column's own type already; raw SQL is left as written.
+pub fn narrow(sets: &mut [(&'static str, Node)], columns: &'static [crate::model::ColumnInfo]) {
+    for (name, node) in sets {
+        if matches!(
+            node,
+            Node::Bind(_) | Node::Column { .. } | Node::Fragment { .. }
+        ) {
+            continue;
+        }
+        let (low, high) = match crate::model::column_info(columns, name).map(|c| c.logical) {
+            Some(LogicalType::SmallInt) => (i32::from(i16::MIN), i32::from(i16::MAX)),
+            Some(LogicalType::Integer) if !is_counter_step(node) => (i32::MIN, i32::MAX),
+            _ => continue,
+        };
+        let value = std::mem::replace(node, Node::NoRows);
+        *node = Node::Func(Func::Narrow { low, high }, vec![value]);
+    }
 }
 
 /// How `Func::RoundMode` settles the digits it drops.

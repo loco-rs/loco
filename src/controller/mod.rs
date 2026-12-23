@@ -252,8 +252,8 @@ fn validation_error_response(
 /// The response for a loco-orm error: the rows the caller asked for that
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
-/// like every other validation failure), a text value the database cannot store (a NUL on
-/// PostgreSQL) `400`, and anything else a generic `500`.
+/// like every other validation failure), a value the database cannot store (such as a NUL
+/// in text on PostgreSQL) `400`, and anything else a generic `500`.
 #[cfg(loco_db)]
 fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
     use loco_orm::Error as E;
@@ -276,6 +276,10 @@ fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
         E::InvalidText { .. } => (
             StatusCode::BAD_REQUEST,
             ErrorDetail::new("bad_request", "A text value holds a NUL character"),
+        ),
+        E::UnstorableValue { .. } => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail::new("bad_request", "A value cannot be stored"),
         ),
         E::Aborted { .. } => (
             StatusCode::UNPROCESSABLE_ENTITY,

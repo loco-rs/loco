@@ -367,6 +367,7 @@ since they restate the trait's own API.
 - `variant` **Min**
 - `variant` **MinDistinct**
 - `variant` **MultirangeRead** — `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an array of…
+- `variant` **Narrow** — The value of a `SET` for a 16 or 32 bit integer column
 - `variant` **Ntile** — `NTILE(n)`: the bucket 1..=n a row falls in, over a window
 - `variant` **Pg** — A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only
 - `variant` **RTrim**
@@ -1344,6 +1345,7 @@ since they restate the trait's own API.
 - `variant` **UnknownMigrationVersion** — `up_to`, `down_to` or `Migrator::run` named a version that is not in the code (Rails…
 - `variant` **UnknownPrimaryKey** — A reflection asked for the primary key of a model that has none (Rails…
 - `variant` **UnmatchedMigrations** — `seaql_migrations` names migrations that are not in the code, so `Migrator::import` changed nothing
+- `variant` **UnstorableValue** — A value the database could not give back equal, refused before anything is stored: a decimal with…
 - `variant` **Unsupported** — The dialect cannot do this
 - `variant` **Validation** — Validation failed before any statement was sent
 - `variant` **ValueOutOfRange** — A numeric or date value is outside the column's range

@@ -28,6 +28,7 @@ fn column_vars(col: &column::Column) -> Value {
         "rust_type": col.orm_rust_type(),
         "validate": col.orm_validate(),
         "default": col.is_counter(),
+        "decimal": col.orm_decimal(),
         "enum_name": enum_def.as_ref().map(|(n, _)| n.clone()),
         "enum_variants": enum_def.map(|(_, v)| v),
     })

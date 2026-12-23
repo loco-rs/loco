@@ -823,7 +823,8 @@ async fn a_statement_that_does_not_prepare_is_an_error() {
     assert_eq!(one, 1);
 }
 
-/// A NUL in a value: SQLite stores it, PostgreSQL cannot and says so with an error of its own.
+/// A NUL in a value: SQLite stores it, PostgreSQL cannot; a write names the column, a lookup says
+/// the text is invalid.
 #[tokio::test]
 async fn nul_in_a_value_is_invalid_text() {
     for db in dbs("sql_text_nul_value").await {
@@ -836,7 +837,10 @@ async fn nul_in_a_value_is_invalid_text() {
             .await;
         let found = Post::filter(Post::title.eq("a\0b")).first().on(&db).await;
         if db.dialect() == Dialect::Postgres {
-            assert!(matches!(made, Err(Error::InvalidText { .. })), "{made:?}");
+            assert!(
+                matches!(&made, Err(Error::UnstorableValue { column: Some(c), .. }) if c == "title"),
+                "{made:?}"
+            );
             assert!(matches!(found, Err(Error::InvalidText { .. })), "{found:?}");
         } else {
             assert_eq!(made.unwrap().title, "a\0b");

@@ -171,7 +171,7 @@ odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL 
 tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
 `ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
 enforce `varchar(n)` (`#[validate(length(maximum = n))]` works on both); SQLite refuses NaN as a NOT NULL
-violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
+violation, in a nullable column too; a U+0000 character is `UnstorableValue` on PostgreSQL only; default NULL ordering differs, so use
 `nulls_first` / `nulls_last` to be portable.
 
 ### 339.4 Sizes and structures across dialects
