@@ -61,9 +61,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -147,9 +145,9 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-02 17:02:33.525369",
-                "2026-12-02 17:02:33.525369",
-                "2026-12-02"
+                "2026-12-23 09:40:54.030433",
+                "2026-12-23 09:40:54.030433",
+                "2026-12-23"
               ]
             },
             {
@@ -276,7 +274,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T17:02:33.480207Z",
+              "updated_at": "2026-12-23T09:40:53.943843Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -300,7 +298,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T17:02:33.480207Z",
+              "updated_at": "2026-12-23T09:40:53.943843Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -361,9 +359,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 200,
@@ -378,9 +374,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -415,7 +409,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T17:02:33.480207Z",
+              "updated_at": "2026-12-23T09:40:53.943843Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -439,7 +433,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T17:02:33.480207Z",
+              "updated_at": "2026-12-23T09:40:53.943843Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -474,7 +468,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"comments\";\nDELETE FROM \"ratings\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:33.479216', '2026-12-02 17:02:33.479216'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:33.479216', '2026-12-02 17:02:33.479216');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, 15);\nINSERT INTO \"ratings\" (\"id\", \"comment_id\", \"value\") VALUES (1, 8, 1), (2, 6, 1), (3, 12, 1)",
+              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"comments\";\nDELETE FROM \"ratings\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-23 09:40:53.939118', '2026-12-23 09:40:53.939118', '2026-12-23'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:40:53.939118', '2026-12-23 09:40:53.939118', '2026-12-23'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:40:53.939118', '2026-12-23 09:40:53.939118', '2026-12-23'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:40:53.939118', '2026-12-23 09:40:53.939118', '2026-12-23');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:40:53.941956', '2026-12-23 09:40:53.941956'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:40:53.941956', '2026-12-23 09:40:53.941956');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-23 09:40:53.943843', NULL, NULL, 15);\nINSERT INTO \"ratings\" (\"id\", \"comment_id\", \"value\") VALUES (1, 8, 1), (2, 6, 1), (3, 12, 1)",
               "name": "Fixtures Load"
             },
             {
@@ -540,9 +534,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 186,
@@ -557,9 +549,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -623,9 +613,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -689,9 +677,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -755,9 +741,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -813,9 +797,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 88,
@@ -838,9 +820,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 90,
@@ -855,9 +835,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 91,
@@ -878,9 +856,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 92,
@@ -903,9 +879,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -950,9 +924,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 126,
@@ -974,9 +946,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 127,
@@ -1000,9 +970,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 128,
@@ -1026,9 +994,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1093,9 +1059,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1146,7 +1110,7 @@
               "name": "Book Update",
               "binds": [
                 1,
-                "2026-12-02 17:02:33.504101",
+                "2026-12-23 09:40:53.978862",
                 4
               ]
             },
@@ -1178,9 +1142,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 156,
@@ -1191,9 +1153,7 @@
             "lambda": false
           },
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 159,
@@ -1296,7 +1256,7 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:02:33.559776",
+                "2026-12-23 09:40:54.069751",
                 1
               ]
             },
@@ -1327,9 +1287,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 173,
@@ -1344,9 +1302,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1410,9 +1366,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 61,
@@ -1433,9 +1387,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 62,
@@ -1458,9 +1410,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1524,9 +1474,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 42,
@@ -1547,9 +1495,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 43,
@@ -1572,9 +1518,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1619,9 +1563,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 140,
@@ -1643,9 +1585,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 141,
@@ -1669,9 +1609,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 142,
@@ -1699,9 +1637,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1765,9 +1701,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 114,
@@ -1790,9 +1724,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 115,
@@ -1815,9 +1747,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1859,10 +1789,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "VnCGytpRTm3cT5nNYW58tN1f",
-                "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
-                "2026-12-02 17:02:33.517056",
-                "2026-12-02 17:02:33.517056"
+                "1bYGm8gnX8f5KnBWJ4VFfCzd",
+                "cawJ3WtdZbddChmJEyz6cfR8WmjX9eNArdXB",
+                "2026-12-23 09:40:54.014884",
+                "2026-12-23 09:40:54.014884"
               ]
             },
             {
@@ -1907,9 +1837,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 102,
@@ -1919,24 +1847,24 @@
             "__record": "User",
             "attributes": {
               "id": 1,
-              "token": "VnCGytpRTm3cT5nNYW58tN1f",
-              "auth_token": "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
+              "token": "1bYGm8gnX8f5KnBWJ4VFfCzd",
+              "auth_token": "cawJ3WtdZbddChmJEyz6cfR8WmjX9eNArdXB",
               "password_digest": null,
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:02:33.517056Z",
-              "updated_at": "2026-12-02T17:02:33.517056Z"
+              "created_at": "2026-12-23T09:40:54.014884Z",
+              "updated_at": "2026-12-23T09:40:54.014884Z"
             }
           },
           "value": {
             "__record": "User",
             "attributes": {
               "id": 1,
-              "token": "VnCGytpRTm3cT5nNYW58tN1f",
-              "auth_token": "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
+              "token": "1bYGm8gnX8f5KnBWJ4VFfCzd",
+              "auth_token": "cawJ3WtdZbddChmJEyz6cfR8WmjX9eNArdXB",
               "password_digest": null,
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:02:33.517056Z",
-              "updated_at": "2026-12-02T17:02:33.517056Z"
+              "created_at": "2026-12-23T09:40:54.014884Z",
+              "updated_at": "2026-12-23T09:40:54.014884Z"
             }
           },
           "inner": [
@@ -1946,9 +1874,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.token",
@@ -2049,9 +1975,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2140,9 +2064,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 300,
@@ -2156,9 +2078,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2224,9 +2144,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 289,
@@ -2249,9 +2167,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2309,9 +2225,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 309,
@@ -2335,9 +2249,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 310,
@@ -2351,9 +2263,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2371,9 +2281,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             ":wheels": {
@@ -2405,9 +2313,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             ":engine": {
@@ -2423,18 +2329,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 256,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             ":car": {
@@ -2450,9 +2352,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2514,9 +2414,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 269,
@@ -2537,9 +2435,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 272,
@@ -2562,9 +2458,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 275,
@@ -2587,9 +2481,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 278,
@@ -2612,9 +2504,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2695,10 +2585,10 @@
               "binds": [
                 "Gorbypuff",
                 1,
-                "2026-12-02 17:02:33.464987",
-                "2026-12-02 17:02:33.464987",
-                "2026-12-02 17:02:33.464987",
-                "2026-12-02 17:02:33.464987"
+                "2026-12-23 09:40:53.921750",
+                "2026-12-23 09:40:53.921750",
+                "2026-12-23 09:40:53.921750",
+                "2026-12-23 09:40:53.921750"
               ]
             },
             {
@@ -2906,9 +2796,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 756,
@@ -2923,9 +2811,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 758,
@@ -2940,9 +2826,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3041,9 +2925,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 767,
@@ -3058,9 +2940,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 769,
@@ -3075,9 +2955,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3143,9 +3021,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 729,
@@ -3160,9 +3036,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3237,9 +3111,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 897,
@@ -3254,9 +3126,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 899,
@@ -3271,9 +3141,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3338,9 +3206,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 739,
@@ -3355,9 +3221,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 743,
@@ -3396,9 +3260,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 747,
@@ -3413,9 +3275,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3595,9 +3455,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3780,9 +3638,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 780,
@@ -3801,9 +3657,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 782,
@@ -3822,9 +3676,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3894,9 +3746,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 912,
@@ -3911,9 +3761,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4494,9 +4342,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 794,
@@ -4512,9 +4358,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 796,
@@ -4530,9 +4374,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4683,7 +4525,7 @@
               "name": "Comment Update",
               "binds": [
                 2,
-                "2026-12-02 17:02:33.683287",
+                "2026-12-23 09:40:54.254977",
                 1
               ]
             },
@@ -4791,9 +4633,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 675,
@@ -4816,9 +4656,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5083,9 +4921,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5388,8 +5224,8 @@
               "name": "Cpk::Order Create",
               "binds": [
                 "paid",
-                "2026-12-02 17:02:33.655939",
-                "2026-12-02 17:02:33.655939"
+                "2026-12-23 09:40:54.238467",
+                "2026-12-23 09:40:54.238467"
               ]
             },
             {
@@ -5461,7 +5297,7 @@
                 1,
                 "New Comment",
                 1,
-                "2026-12-02 17:02:33.696413"
+                "2026-12-23 09:40:54.266921"
               ]
             },
             {
@@ -5560,9 +5396,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 470,
@@ -5578,9 +5412,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 466,
@@ -5596,9 +5428,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 468,
@@ -5614,9 +5444,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 470,
@@ -5632,9 +5460,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 466,
@@ -5650,9 +5476,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 468,
@@ -5668,9 +5492,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 470,
@@ -5686,9 +5508,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 476,
@@ -5737,9 +5557,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 480,
@@ -5755,9 +5573,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 476,
@@ -5773,9 +5589,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 478,
@@ -5791,9 +5605,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 480,
@@ -5809,9 +5621,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 476,
@@ -5827,9 +5637,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 478,
@@ -5845,9 +5653,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 480,
@@ -5863,9 +5669,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5932,9 +5736,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 437,
@@ -5950,9 +5752,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 433,
@@ -5968,9 +5768,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 435,
@@ -5986,9 +5784,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 437,
@@ -6004,9 +5800,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 433,
@@ -6022,9 +5816,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 435,
@@ -6040,9 +5832,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 437,
@@ -6058,9 +5848,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6127,9 +5915,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 449,
@@ -6145,9 +5931,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 445,
@@ -6163,9 +5947,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 447,
@@ -6181,9 +5963,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 449,
@@ -6199,9 +5979,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 445,
@@ -6217,9 +5995,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 447,
@@ -6235,9 +6011,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 449,
@@ -6253,9 +6027,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 445,
@@ -6271,9 +6043,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 447,
@@ -6289,9 +6059,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 449,
@@ -6307,9 +6075,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 445,
@@ -6325,9 +6091,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 447,
@@ -6343,9 +6107,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 449,
@@ -6361,9 +6123,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 454,
@@ -6404,9 +6164,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 458,
@@ -6422,9 +6180,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6535,9 +6291,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 574,
@@ -6562,9 +6316,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6634,9 +6386,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 489,
@@ -6651,9 +6401,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 491,
@@ -6668,9 +6416,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 493,
@@ -6685,9 +6431,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6773,9 +6517,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 512,
@@ -6790,9 +6532,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 514,
@@ -6807,9 +6547,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 516,
@@ -6824,9 +6562,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6909,9 +6645,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 502,
@@ -6926,9 +6660,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 504,
@@ -6943,9 +6675,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7044,9 +6774,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 542,
@@ -7061,9 +6789,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 544,
@@ -7078,9 +6804,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7218,9 +6942,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 554,
@@ -7235,9 +6957,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 556,
@@ -7252,9 +6972,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7298,9 +7016,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7443,9 +7159,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 585,
@@ -7453,9 +7167,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 586,
@@ -7463,9 +7175,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7812,9 +7522,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 658,
@@ -7829,9 +7537,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7992,9 +7698,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 407,
@@ -8009,9 +7713,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 409,
@@ -8026,9 +7728,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8094,9 +7794,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 334,
@@ -8111,9 +7809,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8178,9 +7874,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 344,
@@ -8195,9 +7889,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 348,
@@ -8236,9 +7928,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 352,
@@ -8253,9 +7943,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8346,9 +8034,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 361,
@@ -8363,9 +8049,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 363,
@@ -8380,9 +8064,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8490,9 +8172,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 372,
@@ -8507,9 +8187,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 374,
@@ -8524,9 +8202,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8633,9 +8309,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 383,
@@ -8650,9 +8324,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 385,
@@ -8667,9 +8339,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8768,9 +8438,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 395,
@@ -8785,9 +8453,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 397,
@@ -8802,9 +8468,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8874,9 +8538,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 422,
@@ -8891,9 +8553,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8999,9 +8659,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -9113,9 +8771,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Human",
@@ -9231,9 +8887,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 936,
@@ -9248,9 +8902,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9326,9 +8978,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 966,
@@ -9343,9 +8993,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 968,
@@ -9360,9 +9008,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9465,9 +9111,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 946,
@@ -9482,9 +9126,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 950,
@@ -9531,9 +9173,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 954,
@@ -9548,9 +9188,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9915,9 +9553,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1012,
@@ -9936,9 +9572,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1014,
@@ -9957,9 +9591,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9977,9 +9609,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -10081,9 +9711,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Human",
@@ -10334,9 +9962,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1026,
@@ -10352,9 +9978,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1028,
@@ -10370,9 +9994,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

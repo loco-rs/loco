@@ -9,9 +9,7 @@
   "tables": [
     {
       "table": "dashboards",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "dashboard_id",
@@ -34,9 +32,7 @@
           "name": "second"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

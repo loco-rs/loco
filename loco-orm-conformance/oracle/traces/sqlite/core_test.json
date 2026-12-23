@@ -74,9 +74,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 279,
@@ -90,9 +88,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 280,
@@ -106,9 +102,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 281,
@@ -122,9 +116,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 282,
@@ -138,9 +130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -157,8 +147,8 @@
           "line": 286,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": -1493126615134134647,
-          "value": -1493126615134134647,
+          "expected": 2130256330185755255,
+          "value": 2130256330185755255,
           "inner": [
             {
               "kind": "assert",
@@ -186,8 +176,8 @@
           "line": 288,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": -1493126615134134647,
-          "value": 868257589563887512,
+          "expected": 2130256330185755255,
+          "value": -1494697069889783877,
           "inner": [
             {
               "kind": "refute",
@@ -199,9 +189,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -212,8 +200,8 @@
           "line": 289,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": -1360274448094842849,
-          "value": -4455962482976298009,
+          "expected": 2374553484902254018,
+          "value": -2765575268992705235,
           "inner": [
             {
               "kind": "refute",
@@ -225,9 +213,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -238,8 +224,8 @@
           "line": 290,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 4265935533951730383,
-          "value": -3432853532701704794,
+          "expected": 3639800841900616197,
+          "value": -1462047315131284644,
           "inner": [
             {
               "kind": "refute",
@@ -251,9 +237,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -264,8 +248,8 @@
           "line": 291,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 677498190731973758,
-          "value": -1264564622155625307,
+          "expected": -3720400678613739324,
+          "value": 2684166737450824172,
           "inner": [
             {
               "kind": "refute",
@@ -277,9 +261,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -290,8 +272,8 @@
           "line": 292,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": -4062874344142854195,
-          "value": 4370652627848339173,
+          "expected": -2419968949224550777,
+          "value": 3971932023857129407,
           "inner": [
             {
               "kind": "refute",
@@ -303,9 +285,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -423,8 +403,8 @@
           "line": 104,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
-          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -504,9 +484,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 17,
@@ -527,9 +505,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -625,8 +601,8 @@
           "line": 22,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
-          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -720,7 +696,7 @@
           "expected": {
             "__regexp": "id: 1"
           },
-          "value": "#<TitlePrimaryKeyTopic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "value": "#<TitlePrimaryKeyTopic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -915,7 +891,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:59.186375', '2026-12-23 09:47:59.186375'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:59.186375', '2026-12-23 09:47:59.186375'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:59.186375', '2026-12-23 09:47:59.186375'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:59.186375', '2026-12-23 09:47:59.186375'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:59.186375', '2026-12-23 09:47:59.186375')",
               "name": "Fixtures Load"
             },
             {
@@ -966,7 +942,7 @@
           "expected": {
             "__regexp": "#<Class:#<Topic:\\w+>>"
           },
-          "value": "#<Class:#<Topic:0x00007f1efdc05788>>",
+          "value": "#<Class:#<Topic:0x00007fd602e2d350>>",
           "inner": [
             {
               "kind": "assert",
@@ -1009,8 +985,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 71,
-          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
-          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -1060,7 +1036,7 @@
           "expected": {
             "__regexp": "title: \"THE FIRST TOPIC\""
           },
-          "value": "#<Topic id: 1, title: \"THE FIRST TOPIC\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "value": "#<Topic id: 1, title: \"THE FIRST TOPIC\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-23 09:47:59.186375000 +0000\", updated_at: \"2026-12-23 09:47:59.186375000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -1114,7 +1090,7 @@
           "expected": {
             "__regexp": "\\A#<Topic:0x\\w+\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11\\.223300000 \\+0000\",\n bonus_time: \"2000-01-01 14:28:00\\.000000000 \\+0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: [^,]+,\n updated_at: [^,>]+>\n\\z"
           },
-          "value": "#<Topic:0x00007f1efdc017c8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "value": "#<Topic:0x00007fd602e29b10\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-23 09:47:59.186375000 +0000\",\n updated_at: \"2026-12-23 09:47:59.186375000 +0000\">\n",
           "inner": [
             {
               "kind": "assert",
@@ -1183,9 +1159,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1240,7 +1214,7 @@
           "expected": {
             "__regexp": "\\A#<Topic:0x\\w+\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11\\.223300000 \\+0000\",\n bonus_time: \"2000-01-01 14:28:00\\.000000000 \\+0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: [^,]+,\n updated_at: [^,>]+>\n\\z"
           },
-          "value": "#<Topic:0x00007f1efdc03fc8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "value": "#<Topic:0x00007fd602e2bcd0\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-23 09:47:59.186375000 +0000\",\n updated_at: \"2026-12-23 09:47:59.186375000 +0000\">\n",
           "inner": [
             {
               "kind": "assert",
@@ -1310,9 +1284,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1332,7 +1304,7 @@
           "expected": {
             "__regexp": "id: 1"
           },
-          "value": "#<TitlePrimaryKeyTopic:0x00007f1efdc580c8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "value": "#<TitlePrimaryKeyTopic:0x00007fd603c0dd58\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-23 09:47:59.186375000 +0000\",\n updated_at: \"2026-12-23 09:47:59.186375000 +0000\">\n",
           "inner": [
             {
               "kind": "assert",
@@ -1386,7 +1358,7 @@
           "expected": {
             "__regexp": "title: \"THE FIRST TOPIC\""
           },
-          "value": "#<Topic:0x00007f1efdc59c48\n id: 1,\n title: \"THE FIRST TOPIC\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "value": "#<Topic:0x00007fd603be0290\n id: 1,\n title: \"THE FIRST TOPIC\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-23 09:47:59.186375000 +0000\",\n updated_at: \"2026-12-23 09:47:59.186375000 +0000\">\n",
           "inner": [
             {
               "kind": "assert",

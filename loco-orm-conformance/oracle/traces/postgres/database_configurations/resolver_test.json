@@ -58,7 +58,7 @@
           },
           "value": {
             "__exception": "TypeError",
-            "message": "Invalid type for configuration. Expected Symbol, String, or Hash. Got #<Object:0x00007ff08610de38>"
+            "message": "Invalid type for configuration. Expected Symbol, String, or Hash. Got #<Object:0x00007fc192d97500>"
           },
           "inner": [
             {

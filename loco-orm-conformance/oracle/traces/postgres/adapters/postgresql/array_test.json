@@ -66,7 +66,7 @@
             },
             {
               "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff762633b78> Create",
+              "name": "#<Class:0x00007f4bcff826c8> Create",
               "binds": [
                 "{one,two}"
               ]
@@ -132,7 +132,7 @@
             },
             {
               "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
-              "name": "#<Class:0x00007ff762633b78> Update",
+              "name": "#<Class:0x00007f4bcff826c8> Update",
               "binds": [
                 "{three,four}",
                 1
@@ -1340,10 +1340,10 @@
           "kind": "assert_equal",
           "at": 303,
           "expected": [
-            "2026-12-10T19:42:48.000000Z"
+            "2026-12-23T10:05:07.000000Z"
           ],
           "value": [
-            "2026-12-10T19:42:48.000000Z"
+            "2026-12-23T10:05:07.000000Z"
           ],
           "inner": [
             {
@@ -1398,10 +1398,34 @@
           "kind": "assert_equal",
           "at": 303,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -1419,10 +1443,10 @@
           "kind": "assert_equal",
           "at": 303,
           "expected": [
-            "2026-12-10T19:42:48.000000Z"
+            "2026-12-23T10:05:07.000000Z"
           ],
           "value": [
-            "2026-12-10T19:42:48.000000Z"
+            "2026-12-23T10:05:07.000000Z"
           ],
           "inner": [
             {
@@ -1440,7 +1464,7 @@
               "sql": "INSERT INTO \"pg_arrays\" (\"datetimes\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlArrayTest::PgArray Create",
               "binds": [
-                "{\"2026-12-10 19:42:48\"}"
+                "{\"2026-12-23 10:05:07\"}"
               ]
             },
             {
@@ -1469,10 +1493,34 @@
           "kind": "assert_equal",
           "at": 303,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -2733,7 +2781,7 @@
               "sql": "INSERT INTO \"pg_arrays\" (\"timestamps\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlArrayTest::PgArray Create",
               "binds": [
-                "{\"2026-12-10 19:42:43.000123\"}"
+                "{\"2026-12-23 10:05:00.000123\"}"
               ]
             },
             {
@@ -4310,7 +4358,7 @@
             },
             {
               "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff762753850> Create",
+              "name": "#<Class:0x00007f4bcd823848> Create",
               "binds": [
                 "{black,blue}"
               ]

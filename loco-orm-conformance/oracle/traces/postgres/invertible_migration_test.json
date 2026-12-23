@@ -209,9 +209,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -244,9 +242,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -272,9 +268,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 429,
@@ -508,9 +502,7 @@
           "line": 604,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -568,9 +560,7 @@
           "line": 592,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -637,9 +627,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -727,9 +715,7 @@
           "line": 580,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -784,9 +770,7 @@
           "at": 330,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 326,
@@ -795,9 +779,7 @@
           "at": 330,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 327,
@@ -806,9 +788,7 @@
           "at": 330,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 331,
@@ -856,9 +836,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 333,
@@ -866,9 +844,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 326,
@@ -891,9 +867,7 @@
           "at": 334,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 326,
@@ -902,9 +876,7 @@
           "at": 334,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 327,
@@ -913,9 +885,7 @@
           "at": 334,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 335,
@@ -969,9 +939,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 337,
@@ -985,9 +953,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1790,9 +1756,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1902,9 +1866,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 567,

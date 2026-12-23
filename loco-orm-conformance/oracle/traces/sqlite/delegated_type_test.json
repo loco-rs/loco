@@ -42,7 +42,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.247231"
+                "2026-12-23 09:41:45.584343"
               ]
             },
             {
@@ -61,14 +61,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.248555"
+                "2026-12-23 09:41:45.589828"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.249020",
+                "2026-12-23 09:41:45.590232",
                 1
               ]
             },
@@ -95,14 +95,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.250184"
+                "2026-12-23 09:41:45.591076"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.250685",
+                "2026-12-23 09:41:45.591384",
                 1
               ]
             },
@@ -129,14 +129,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.251711"
+                "2026-12-23 09:41:45.592324"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.252150",
+                "2026-12-23 09:41:45.592950",
                 1
               ]
             },
@@ -159,9 +159,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 77,
@@ -169,9 +167,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 78,
@@ -185,9 +181,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -239,7 +233,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.203548"
+                "2026-12-23 09:41:45.561981"
               ]
             },
             {
@@ -258,14 +252,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.204392"
+                "2026-12-23 09:41:45.562904"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.204828",
+                "2026-12-23 09:41:45.563240",
                 1
               ]
             },
@@ -292,14 +286,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.205868"
+                "2026-12-23 09:41:45.565817"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.209714",
+                "2026-12-23 09:41:45.566318",
                 1
               ]
             },
@@ -326,14 +320,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.214884"
+                "2026-12-23 09:41:45.567093"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.219261",
+                "2026-12-23 09:41:45.567391",
                 1
               ]
             },
@@ -356,9 +350,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -373,9 +365,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 86,
@@ -389,9 +379,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -404,9 +392,7 @@
       "line": 89,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 30,
       "schema_queries": 21
     },
@@ -456,7 +442,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.176185"
+                "2026-12-23 09:41:45.507511"
               ]
             },
             {
@@ -475,14 +461,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.177186"
+                "2026-12-23 09:41:45.510848"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.177715",
+                "2026-12-23 09:41:45.511333",
                 1
               ]
             },
@@ -509,14 +495,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.178905"
+                "2026-12-23 09:41:45.515283"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.179367",
+                "2026-12-23 09:41:45.516022",
                 1
               ]
             },
@@ -543,14 +529,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.180387"
+                "2026-12-23 09:41:45.519088"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.180928",
+                "2026-12-23 09:41:45.520210",
                 1
               ]
             },
@@ -578,9 +564,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -636,7 +620,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.183223"
+                "2026-12-23 09:41:45.529727"
               ]
             },
             {
@@ -655,14 +639,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.190572"
+                "2026-12-23 09:41:45.532013"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.191059",
+                "2026-12-23 09:41:45.533251",
                 1
               ]
             },
@@ -689,14 +673,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.192149"
+                "2026-12-23 09:41:45.539132"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.192692",
+                "2026-12-23 09:41:45.541460",
                 1
               ]
             },
@@ -723,14 +707,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.193806"
+                "2026-12-23 09:41:45.545723"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.194270",
+                "2026-12-23 09:41:45.546075",
                 1
               ]
             },
@@ -758,9 +742,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -816,7 +798,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.314012"
+                "2026-12-23 09:41:45.639078"
               ]
             },
             {
@@ -835,14 +817,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.315668"
+                "2026-12-23 09:41:45.639658"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.316386",
+                "2026-12-23 09:41:45.639919",
                 1
               ]
             },
@@ -869,14 +851,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.318393"
+                "2026-12-23 09:41:45.640775"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.319328",
+                "2026-12-23 09:41:45.641626",
                 1
               ]
             },
@@ -903,14 +885,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.321359"
+                "2026-12-23 09:41:45.642361"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.322379",
+                "2026-12-23 09:41:45.642739",
                 1
               ]
             },
@@ -938,9 +920,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 39,
@@ -959,9 +939,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1013,7 +991,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.229930"
+                "2026-12-23 09:41:45.574466"
               ]
             },
             {
@@ -1032,14 +1010,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.240615"
+                "2026-12-23 09:41:45.575170"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.241567",
+                "2026-12-23 09:41:45.575454",
                 1
               ]
             },
@@ -1066,14 +1044,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.243075"
+                "2026-12-23 09:41:45.576226"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.243657",
+                "2026-12-23 09:41:45.576515",
                 1
               ]
             },
@@ -1100,14 +1078,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.244840"
+                "2026-12-23 09:41:45.581455"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.245289",
+                "2026-12-23 09:41:45.582778",
                 1
               ]
             },
@@ -1135,9 +1113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 46,
@@ -1152,9 +1128,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 47,
@@ -1173,9 +1147,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1231,7 +1203,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.254093"
+                "2026-12-23 09:41:45.596575"
               ]
             },
             {
@@ -1250,14 +1222,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.255124"
+                "2026-12-23 09:41:45.597815"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.255516",
+                "2026-12-23 09:41:45.598173",
                 1
               ]
             },
@@ -1284,14 +1256,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.256584"
+                "2026-12-23 09:41:45.598948"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.257063",
+                "2026-12-23 09:41:45.599302",
                 1
               ]
             },
@@ -1318,14 +1290,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.258103"
+                "2026-12-23 09:41:45.600020"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.258569",
+                "2026-12-23 09:41:45.600313",
                 1
               ]
             },
@@ -1348,9 +1320,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 54,
@@ -1369,9 +1339,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 55,
@@ -1385,9 +1353,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1443,7 +1409,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.290732"
+                "2026-12-23 09:41:45.630080"
               ]
             },
             {
@@ -1462,14 +1428,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.292278"
+                "2026-12-23 09:41:45.630669"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.293100",
+                "2026-12-23 09:41:45.630931",
                 1
               ]
             },
@@ -1496,14 +1462,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.295187"
+                "2026-12-23 09:41:45.631580"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.296045",
+                "2026-12-23 09:41:45.631941",
                 1
               ]
             },
@@ -1530,14 +1496,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.298140"
+                "2026-12-23 09:41:45.632559"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.299056",
+                "2026-12-23 09:41:45.633096",
                 1
               ]
             },
@@ -1560,9 +1526,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 61,
@@ -1576,9 +1540,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1636,7 +1598,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.279122"
+                "2026-12-23 09:41:45.625727"
               ]
             },
             {
@@ -1655,14 +1617,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.280201"
+                "2026-12-23 09:41:45.626330"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.280975",
+                "2026-12-23 09:41:45.626582",
                 1
               ]
             },
@@ -1689,14 +1651,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.283222"
+                "2026-12-23 09:41:45.627324"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.284148",
+                "2026-12-23 09:41:45.627690",
                 1
               ]
             },
@@ -1723,14 +1685,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.286468"
+                "2026-12-23 09:41:45.628513"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.287456",
+                "2026-12-23 09:41:45.628909",
                 1
               ]
             },
@@ -1795,7 +1757,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.196265"
+                "2026-12-23 09:41:45.547569"
               ]
             },
             {
@@ -1814,14 +1776,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.197462"
+                "2026-12-23 09:41:45.550655"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.198018",
+                "2026-12-23 09:41:45.551004",
                 1
               ]
             },
@@ -1848,14 +1810,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.199068"
+                "2026-12-23 09:41:45.551862"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.199492",
+                "2026-12-23 09:41:45.552193",
                 1
               ]
             },
@@ -1882,14 +1844,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.200490"
+                "2026-12-23 09:41:45.553784"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.200976",
+                "2026-12-23 09:41:45.555871",
                 1
               ]
             },
@@ -1990,7 +1952,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.302099"
+                "2026-12-23 09:41:45.634376"
               ]
             },
             {
@@ -2009,14 +1971,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.303522"
+                "2026-12-23 09:41:45.634983"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.304329",
+                "2026-12-23 09:41:45.635238",
                 1
               ]
             },
@@ -2043,14 +2005,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.306224"
+                "2026-12-23 09:41:45.635964"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.307085",
+                "2026-12-23 09:41:45.636257",
                 1
               ]
             },
@@ -2077,14 +2039,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.308960"
+                "2026-12-23 09:41:45.637169"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.309952",
+                "2026-12-23 09:41:45.637549",
                 1
               ]
             },
@@ -2118,8 +2080,8 @@
           "line": 108,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:03:10.000000Z",
-          "value": "2026-12-02T17:03:05.264771Z",
+          "expected": "2026-12-23T09:41:50.000000Z",
+          "value": "2026-12-23T09:41:45.605392Z",
           "inner": [
             {
               "kind": "refute",
@@ -2157,7 +2119,7 @@
               "name": "Message Create",
               "binds": [
                 "Hello world!",
-                "2026-12-02 17:03:05.260404"
+                "2026-12-23 09:41:45.601881"
               ]
             },
             {
@@ -2176,14 +2138,14 @@
                 "Message",
                 1,
                 1,
-                "2026-12-02 17:03:05.261280"
+                "2026-12-23 09:41:45.602452"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.261776",
+                "2026-12-23 09:41:45.602794",
                 1
               ]
             },
@@ -2210,14 +2172,14 @@
                 "Comment",
                 1,
                 1,
-                "2026-12-02 17:03:05.262808"
+                "2026-12-23 09:41:45.603523"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.263289",
+                "2026-12-23 09:41:45.604115",
                 1
               ]
             },
@@ -2244,14 +2206,14 @@
                 "Post",
                 1,
                 1,
-                "2026-12-02 17:03:05.264284"
+                "2026-12-23 09:41:45.605042"
               ]
             },
             {
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:05.264771",
+                "2026-12-23 09:41:45.605392",
                 1
               ]
             },
@@ -2284,7 +2246,7 @@
               "sql": "UPDATE \"entries\" SET \"updated_at\" = ? WHERE \"entries\".\"id\" = ?",
               "name": "Entry Update",
               "binds": [
-                "2026-12-02 17:03:10",
+                "2026-12-23 09:41:50",
                 1
               ]
             },
@@ -2300,7 +2262,7 @@
               "sql": "UPDATE \"messages\" SET \"updated_at\" = ? WHERE \"messages\".\"id\" = ?",
               "name": "Message Update",
               "binds": [
-                "2026-12-02 17:03:10",
+                "2026-12-23 09:41:50",
                 1
               ]
             },
@@ -2308,7 +2270,7 @@
               "sql": "UPDATE \"entries\" SET \"updated_at\" = ? WHERE \"entries\".\"id\" = ?",
               "name": "Entry Update",
               "binds": [
-                "2026-12-02 17:03:10",
+                "2026-12-23 09:41:50",
                 1
               ]
             },
@@ -2316,7 +2278,7 @@
               "sql": "UPDATE \"accounts\" SET \"updated_at\" = ? WHERE \"accounts\".\"id\" = ?",
               "name": "Account Update",
               "binds": [
-                "2026-12-02 17:03:10",
+                "2026-12-23 09:41:50",
                 1
               ]
             },
@@ -2352,8 +2314,8 @@
           "line": 109,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:03:10.000000Z",
-          "value": "2026-12-02T17:03:05.261280Z",
+          "expected": "2026-12-23T09:41:50.000000Z",
+          "value": "2026-12-23T09:41:45.602452Z",
           "inner": [
             {
               "kind": "refute",
@@ -2385,8 +2347,8 @@
           "line": 110,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:03:10.000000Z",
-          "value": "2026-12-02T17:03:05.260404Z",
+          "expected": "2026-12-23T09:41:50.000000Z",
+          "value": "2026-12-23T09:41:45.601881Z",
           "inner": [
             {
               "kind": "refute",

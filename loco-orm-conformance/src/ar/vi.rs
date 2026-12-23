@@ -255,6 +255,13 @@ pub struct ViPeg {
     #[validate(numericality)]
     pub pitch: Option<f64>,
 }
+impl crate::ser::Ser for ViPeg {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["__record"] = serde_json::json!("TuningPeg");
+        v
+    }
+}
 
 /// `Owner` of `AssociationsNestedErrorWithSingularAssociationTest`: `has_one :pet`,
 /// `accepts_nested_attributes_for :pet`, `validates_associated :pet`.

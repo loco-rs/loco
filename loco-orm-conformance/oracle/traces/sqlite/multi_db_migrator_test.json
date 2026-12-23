@@ -61,9 +61,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 80,
@@ -79,9 +77,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 81,
@@ -97,9 +93,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 80,
@@ -115,9 +109,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 81,
@@ -133,9 +125,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -151,9 +141,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 86,
@@ -169,9 +157,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -187,9 +173,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 86,
@@ -205,9 +189,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -282,9 +264,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 151,
@@ -332,9 +312,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -397,7 +375,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:59.663063' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:43:15.500229' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -557,12 +535,8 @@
           "line": 124,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -698,12 +672,8 @@
           "line": 136,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -795,7 +765,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:03:59.701339', '2026-12-02 17:03:59.701341') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-23 09:43:15.539429', '2026-12-23 09:43:15.539431') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -1086,7 +1056,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:59.727233' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:43:15.563703' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -1178,7 +1148,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:03:59.733317', '2026-12-02 17:03:59.733319') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-23 09:43:15.567340', '2026-12-23 09:43:15.567342') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -1253,7 +1223,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:59.684843' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:43:15.519727' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -1423,7 +1393,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:03:59.691847', '2026-12-02 17:03:59.691849') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-23 09:43:15.526442', '2026-12-23 09:43:15.526444') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -1613,9 +1583,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -1630,9 +1598,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 75,
@@ -1647,9 +1613,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,

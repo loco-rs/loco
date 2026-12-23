@@ -231,8 +231,10 @@ module Oracle
   module TestTracking
     def run
       # A test run from inside another test (fixtures_test's nested test case):
-      # its assertions belong to the test being recorded, which stays current.
-      return super if Oracle.current
+      # its assertions belong to the test being recorded, which stays current and lists the inner test.
+      if Oracle.current
+        return Oracle.respond_to?(:on_nested_test) ? Oracle.on_nested_test(self) { super } : super
+      end
 
       run_tracked { super }
     end

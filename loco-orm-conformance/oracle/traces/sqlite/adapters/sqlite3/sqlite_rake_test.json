@@ -59,7 +59,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "undefined method `collation' for #<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007efff936d710>"
+            "message": "undefined method `collation' for #<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007efc6fb76048>"
           },
           "inner": [
             {

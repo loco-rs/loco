@@ -47,9 +47,7 @@
           "taggings_count": 0
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

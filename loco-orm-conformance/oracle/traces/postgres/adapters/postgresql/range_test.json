@@ -5664,21 +5664,21 @@
           "expected": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -5686,7 +5686,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -5694,21 +5694,21 @@
           "value": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -5716,7 +5716,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -5844,10 +5844,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5865,10 +5889,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5886,10 +5934,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5907,10 +5979,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5928,10 +6024,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5949,10 +6069,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -5972,21 +6116,21 @@
           "expected": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -5994,7 +6138,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6002,21 +6146,21 @@
           "value": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -6024,7 +6168,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6045,7 +6189,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"ts_ranges\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "{\"[2026-12-10 21:16:13,2026-12-10 22:16:13)\",\"[2026-12-10 21:16:13,2026-12-10 22:16:13]\",\"[2026-12-10 21:16:13,infinity)\",\"[,2026-12-10 22:16:13]\"}"
+                "{\"[2026-12-23 10:18:17,2026-12-23 11:18:17)\",\"[2026-12-23 10:18:17,2026-12-23 11:18:17]\",\"[2026-12-23 10:18:17,infinity)\",\"[,2026-12-23 11:18:17]\"}"
               ]
             },
             {
@@ -6084,10 +6228,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6105,10 +6273,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6126,10 +6318,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6147,10 +6363,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6168,10 +6408,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6189,10 +6453,34 @@
           "kind": "assert_equal",
           "at": 376,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6223,21 +6511,21 @@
           "expected": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -6245,7 +6533,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6253,21 +6541,21 @@
           "value": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -6275,7 +6563,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6403,10 +6691,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6424,10 +6736,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6445,10 +6781,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6466,10 +6826,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6487,10 +6871,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6508,10 +6916,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6531,21 +6963,21 @@
           "expected": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -6553,7 +6985,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6561,21 +6993,21 @@
           "value": [
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 true
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             },
             {
               "__range": [
-                "2026-12-10T21:16:13.000000Z",
+                "2026-12-23T10:18:17.000000Z",
                 null,
                 true
               ]
@@ -6583,7 +7015,7 @@
             {
               "__range": [
                 null,
-                "2026-12-10T22:16:13.000000Z",
+                "2026-12-23T11:18:17.000000Z",
                 false
               ]
             }
@@ -6604,7 +7036,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"tstz_ranges\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "{\"[2026-12-10 21:16:13,2026-12-10 22:16:13)\",\"[2026-12-10 21:16:13,2026-12-10 22:16:13]\",\"[2026-12-10 21:16:13,infinity)\",\"[,2026-12-10 22:16:13]\"}"
+                "{\"[2026-12-23 10:18:17,2026-12-23 11:18:17)\",\"[2026-12-23 10:18:17,2026-12-23 11:18:17]\",\"[2026-12-23 10:18:17,infinity)\",\"[,2026-12-23 11:18:17]\"}"
               ]
             },
             {
@@ -6643,10 +7075,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6664,10 +7120,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6685,10 +7165,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6706,10 +7210,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6727,10 +7255,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6748,10 +7300,34 @@
           "kind": "assert_equal",
           "at": 234,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6782,14 +7358,14 @@
           "expected": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
@@ -6906,10 +7482,34 @@
           "kind": "assert_equal",
           "at": 356,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -6929,14 +7529,14 @@
           "expected": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
@@ -6956,7 +7556,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"ts_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[,2026-12-10 21:16:12]"
+                "[,2026-12-23 10:18:17]"
               ]
             },
             {
@@ -6985,10 +7585,34 @@
           "kind": "assert_equal",
           "at": 356,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7019,14 +7643,14 @@
           "expected": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
@@ -7143,10 +7767,34 @@
           "kind": "assert_equal",
           "at": 214,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7166,14 +7814,14 @@
           "expected": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
               null,
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
@@ -7193,7 +7841,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"tstz_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[,2026-12-10 21:16:12]"
+                "[,2026-12-23 10:18:16]"
               ]
             },
             {
@@ -7222,10 +7870,34 @@
           "kind": "assert_equal",
           "at": 214,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7255,14 +7927,14 @@
           "at": 336,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               null,
               true
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               null,
               true
             ]
@@ -7380,10 +8052,34 @@
           "kind": "assert_equal",
           "at": 336,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7402,14 +8098,14 @@
           "at": 336,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               null,
               true
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               null,
               true
             ]
@@ -7430,7 +8126,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"ts_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[2026-12-10 21:16:12,infinity)"
+                "[2026-12-23 10:18:16,infinity)"
               ]
             },
             {
@@ -7459,10 +8155,34 @@
           "kind": "assert_equal",
           "at": 336,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7492,14 +8212,14 @@
           "at": 194,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:10.000000Z",
+              "2026-12-23T10:18:15.000000Z",
               null,
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:10.000000Z",
+              "2026-12-23T10:18:15.000000Z",
               null,
               false
             ]
@@ -7617,10 +8337,34 @@
           "kind": "assert_equal",
           "at": 194,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7639,14 +8383,14 @@
           "at": 194,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:10.000000Z",
+              "2026-12-23T10:18:15.000000Z",
               null,
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:10.000000Z",
+              "2026-12-23T10:18:15.000000Z",
               null,
               false
             ]
@@ -7667,7 +8411,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"tstz_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[2026-12-10 21:16:10,infinity]"
+                "[2026-12-23 10:18:15,infinity]"
               ]
             },
             {
@@ -7696,10 +8440,34 @@
           "kind": "assert_equal",
           "at": 194,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7729,15 +8497,15 @@
           "at": 316,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
@@ -7856,10 +8624,34 @@
           "kind": "assert_equal",
           "at": 316,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7878,15 +8670,15 @@
           "at": 316,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:12.000000Z",
-              "2026-12-10T21:16:12.000000Z",
+              "2026-12-23T10:18:17.000000Z",
+              "2026-12-23T10:18:17.000000Z",
               false
             ]
           },
@@ -7906,7 +8698,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"ts_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[2026-12-10 21:16:12,2026-12-10 21:16:12]"
+                "[2026-12-23 10:18:17,2026-12-23 10:18:17]"
               ]
             },
             {
@@ -7937,10 +8729,34 @@
           "kind": "assert_equal",
           "at": 316,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8099,10 +8915,34 @@
           "kind": "assert_equal",
           "at": 433,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8188,10 +9028,34 @@
           "kind": "assert_equal",
           "at": 433,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8237,15 +9101,15 @@
           "at": 174,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:11.000000Z",
-              "2026-12-10T21:16:11.000000Z",
+              "2026-12-23T10:18:16.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:11.000000Z",
-              "2026-12-10T21:16:11.000000Z",
+              "2026-12-23T10:18:16.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
@@ -8364,10 +9228,34 @@
           "kind": "assert_equal",
           "at": 174,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8386,15 +9274,15 @@
           "at": 174,
           "expected": {
             "__range": [
-              "2026-12-10T21:16:11.000000Z",
-              "2026-12-10T21:16:11.000000Z",
+              "2026-12-23T10:18:16.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
           "value": {
             "__range": [
-              "2026-12-10T21:16:11.000000Z",
-              "2026-12-10T21:16:11.000000Z",
+              "2026-12-23T10:18:16.000000Z",
+              "2026-12-23T10:18:16.000000Z",
               false
             ]
           },
@@ -8414,7 +9302,7 @@
               "sql": "INSERT INTO \"postgresql_ranges\" (\"tstz_range\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlRange Create",
               "binds": [
-                "[2026-12-10 21:16:11,2026-12-10 21:16:11]"
+                "[2026-12-23 10:18:16,2026-12-23 10:18:16]"
               ]
             },
             {
@@ -8445,10 +9333,34 @@
           "kind": "assert_equal",
           "at": 174,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {

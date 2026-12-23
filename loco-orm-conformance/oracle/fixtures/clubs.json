@@ -47,9 +47,7 @@
           "category_id": 1
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

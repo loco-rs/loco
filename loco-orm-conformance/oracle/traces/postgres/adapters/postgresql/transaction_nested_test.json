@@ -24,7 +24,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::SerializationFailure",
-            "message": "PG::TRSerializationFailure: ERROR:  could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on conflict out to pivot 273923, during read.\nHINT:  The transaction might succeed if retried.\n"
+            "message": "PG::TRSerializationFailure: ERROR:  could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on conflict out to pivot 505017, during read.\nHINT:  The transaction might succeed if retried.\n"
           },
           "inner": [
             {
@@ -321,10 +321,6 @@
               ]
             },
             {
-              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
-              "name": "TRANSACTION"
-            },
-            {
               "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
               "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
               "binds": [
@@ -334,6 +330,10 @@
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             },
             {
@@ -360,8 +360,7 @@
               "sql": "COMMIT",
               "name": "TRANSACTION"
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 210,
@@ -415,7 +414,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::Deadlocked",
-            "message": "PG::TRDeadlockDetected: ERROR:  deadlock detected\nDETAIL:  Process 9445 waits for ShareLock on transaction 271142; blocked by process 9454.\nProcess 9454 waits for ShareLock on transaction 271145; blocked by process 9445.\nHINT:  See server log for query details.\nCONTEXT:  while updating tuple (0,2) in relation \"samples\"\n"
+            "message": "PG::TRDeadlockDetected: ERROR:  deadlock detected\nDETAIL:  Process 6986 waits for ShareLock on transaction 504798; blocked by process 6995.\nProcess 6995 waits for ShareLock on transaction 504800; blocked by process 6986.\nHINT:  See server log for query details.\nCONTEXT:  while updating tuple (0,2) in relation \"samples\"\n"
           },
           "inner": [
             {
@@ -542,19 +541,19 @@
               ]
             },
             {
-              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
-              "name": "TRANSACTION"
-            },
-            {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             },
             {
-              "sql": "ROLLBACK",
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             },
             {
               "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
               "name": "TRANSACTION"
             }
           ],

@@ -40,7 +40,7 @@
               "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = ? LIMIT ?",
               "name": "EncryptedAuthor Exists?",
               "binds": [
-                "{\"p\":\"r4Nx8Q8=\",\"h\":{\"iv\":\"UjVdIoUVL5I3rbTr\",\"at\":\"bBgO+BfObRdIwGrKgOYBnw==\"}}",
+                "{\"p\":\"9ktd/p8=\",\"h\":{\"iv\":\"mgxxHHdPHizuFf0q\",\"at\":\"R7R74z9oHlu/OTwiFyRVEA==\"}}",
                 1
               ]
             },
@@ -48,7 +48,7 @@
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
               "name": "EncryptedAuthor Create",
               "binds": [
-                "{\"p\":\"pDy/Q50=\",\"h\":{\"iv\":\"WiyOYoLnNTyhVYNi\",\"at\":\"RG7YwCOB6hkOG/IlWgwzog==\"}}"
+                "{\"p\":\"t/ajHpA=\",\"h\":{\"iv\":\"y8DxGU8nX4EHsd5L\",\"at\":\"UPZk3osi5Q7O/s91fLm0JA==\"}}"
               ]
             },
             {
@@ -63,7 +63,7 @@
               "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = ? AND \"authors\".\"id\" != ? LIMIT ?",
               "name": "EncryptedAuthor Exists?",
               "binds": [
-                "{\"p\":\"sBd0\",\"h\":{\"iv\":\"NQTRGRpBtgFRYwwz\",\"at\":\"8ZyQWEYWm2cRChAj6/xcbg==\"}}",
+                "{\"p\":\"1Fof\",\"h\":{\"iv\":\"dESKAat8BdBzk/Dv\",\"at\":\"lFG5tjFT3zvB388jtVdNIQ==\"}}",
                 1,
                 1
               ]
@@ -72,7 +72,7 @@
               "sql": "UPDATE \"authors\" SET \"name\" = ? WHERE \"authors\".\"id\" = ?",
               "name": "EncryptedAuthor Update",
               "binds": [
-                "{\"p\":\"sBd0\",\"h\":{\"iv\":\"NQTRGRpBtgFRYwwz\",\"at\":\"8ZyQWEYWm2cRChAj6/xcbg==\"}}",
+                "{\"p\":\"1Fof\",\"h\":{\"iv\":\"dESKAat8BdBzk/Dv\",\"at\":\"lFG5tjFT3zvB388jtVdNIQ==\"}}",
                 1
               ]
             },
@@ -138,7 +138,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b812d348> Create",
+              "name": "#<Class:0x00007f454baa2a98> Create",
               "binds": [
                 "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}"
               ]
@@ -189,7 +189,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8ad6f48> Create",
+              "name": "#<Class:0x00007f454cbb15f0> Create",
               "binds": [
                 "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
               ]
@@ -240,7 +240,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8b8e080> Create",
+              "name": "#<Class:0x00007f454c4d9110> Create",
               "binds": [
                 "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
               ]
@@ -313,7 +313,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8d1c3c0> Create",
+              "name": "#<Class:0x00007f454c56fde0> Create",
               "binds": [
                 "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
               ]
@@ -406,7 +406,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8af80d0> Create",
+              "name": "#<Class:0x00007f454c475ac0> Create",
               "binds": [
                 "some invalid ciphertext"
               ]
@@ -465,7 +465,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b80ec8c0> Create",
+              "name": "#<Class:0x00007f454ba51eb8> Create",
               "binds": [
                 "some ciphertext"
               ]
@@ -810,7 +810,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8196a50> Create",
+              "name": "#<Class:0x00007f454b9899e0> Create",
               "binds": [
                 "1"
               ]
@@ -850,7 +850,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8196a50> Create",
+              "name": "#<Class:0x00007f454b9899e0> Create",
               "binds": [
                 "2"
               ]
@@ -925,7 +925,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8195d30> Create",
+              "name": "#<Class:0x00007f454bafb738> Create",
               "binds": [
                 "1"
               ]
@@ -965,7 +965,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8195d30> Create",
+              "name": "#<Class:0x00007f454bafb738> Create",
               "binds": [
                 "2"
               ]
@@ -1046,7 +1046,7 @@
             },
             {
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fc1b8083de8> Create",
+              "name": "#<Class:0x00007f454ba278c0> Create",
               "binds": [
                 "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}"
               ]

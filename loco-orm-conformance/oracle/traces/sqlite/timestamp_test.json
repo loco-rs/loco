@@ -56,7 +56,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.809313",
+                "2026-11-23 09:46:48.938918",
                 1
               ]
             },
@@ -85,8 +85,8 @@
           "line": 632,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -125,7 +125,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.799500",
+                "2026-11-23 09:46:48.894141",
                 1
               ]
             },
@@ -139,8 +139,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 17:05:15.800043",
-                "2026-12-02 17:05:15.800043"
+                "2026-12-23 09:46:48.894568",
+                "2026-12-23 09:46:48.894568"
               ]
             },
             {
@@ -157,8 +157,8 @@
               "binds": [
                 4,
                 3,
-                "2026-12-02 17:05:15.800727",
-                "2026-12-02 17:05:15.800727"
+                "2026-12-23 09:46:48.895164",
+                "2026-12-23 09:46:48.895164"
               ]
             },
             {
@@ -184,7 +184,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 17:05:15.802138",
+                "2026-12-23 09:46:48.896120",
                 1,
                 2
               ]
@@ -197,7 +197,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 2
               ]
@@ -206,7 +206,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 3,
                 4
               ]
@@ -238,7 +238,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1,
                 2
               ]
@@ -247,7 +247,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 3,
                 4
               ]
@@ -268,6 +268,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -276,8 +277,8 @@
           "line": 633,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -302,6 +303,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ]
         }
@@ -320,8 +322,8 @@
           "line": 615,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -360,7 +362,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.598974",
+                "2026-11-23 09:46:48.485780",
                 1
               ]
             },
@@ -374,8 +376,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 17:05:15.601990",
-                "2026-12-02 17:05:15.601990"
+                "2026-12-23 09:46:48.489231",
+                "2026-12-23 09:46:48.489231"
               ]
             },
             {
@@ -392,8 +394,8 @@
               "binds": [
                 3,
                 1,
-                "2026-12-02 17:05:15.603037",
-                "2026-12-02 17:05:15.603037"
+                "2026-12-23 09:46:48.501224",
+                "2026-12-23 09:46:48.501224"
               ]
             },
             {
@@ -419,7 +421,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 17:05:15.608743",
+                "2026-12-23 09:46:48.505715",
                 1,
                 2
               ]
@@ -432,7 +434,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 2
               ]
@@ -441,7 +443,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 3
               ]
@@ -472,7 +474,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1,
                 2
               ]
@@ -481,7 +483,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1,
                 3
               ]
@@ -502,6 +504,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -510,8 +513,8 @@
           "line": 616,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -536,6 +539,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ]
         }
@@ -554,8 +558,8 @@
           "line": 437,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.594854Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:48.479910Z",
           "inner": [
             {
               "kind": "refute",
@@ -589,7 +593,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cars\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"tasks\";\nDELETE FROM \"toys\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:05:15.556895', '2026-12-02 17:05:15.556895'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:05:15.556895', '2026-12-02 17:05:15.556895');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:15.560807', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:15.560807', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (2, 'chew', 2, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366');\nINSERT INTO \"tasks\" (\"id\", \"starting\", \"ending\") VALUES (1, '2005-03-30 05:30:00', '2005-03-30 07:30:00'), (2, NULL, NULL);\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567'), (2, 'Doll', 2, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567'), (3, 'Bulbuli', 4, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567')",
+              "sql": "DELETE FROM \"cars\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"tasks\";\nDELETE FROM \"toys\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:46:48.354545', '2026-12-23 09:46:48.354545'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:46:48.354545', '2026-12-23 09:46:48.354545');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:46:48.363472', '2026-12-23 09:46:48.363472');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:46:48.366467', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:46:48.366467', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:46:48.366889', '2026-12-23 09:46:48.366889'), (2, 'chew', 2, NULL, '2026-12-23 09:46:48.366889', '2026-12-23 09:46:48.366889'), (3, 'mochi', 2, NULL, '2026-12-23 09:46:48.366889', '2026-12-23 09:46:48.366889'), (4, 'bulbul', 1, NULL, '2026-12-23 09:46:48.366889', '2026-12-23 09:46:48.366889');\nINSERT INTO \"tasks\" (\"id\", \"starting\", \"ending\") VALUES (1, '2005-03-30 05:30:00', '2005-03-30 07:30:00'), (2, NULL, NULL);\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-23 09:46:48.385378', '2026-12-23 09:46:48.385378'), (2, 'Doll', 2, NULL, '2026-12-23 09:46:48.385378', '2026-12-23 09:46:48.385378'), (3, 'Bulbuli', 4, NULL, '2026-12-23 09:46:48.385378', '2026-12-23 09:46:48.385378')",
               "name": "Fixtures Load"
             },
             {
@@ -630,7 +634,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.580684",
+                "2026-11-23 09:46:48.435177",
                 1
               ]
             },
@@ -670,7 +674,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1
               ]
             },
@@ -678,7 +682,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 2
               ]
             },
@@ -688,10 +692,10 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"pet_id\" = ?, \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186c73350> Update",
+              "name": "#<Class:0x00007f94764d64a0> Update",
               "binds": [
                 2,
-                "2026-12-02 17:05:15.592728",
+                "2026-12-23 09:46:48.475429",
                 1
               ]
             },
@@ -723,7 +727,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-12-02 17:05:15.593882",
+                "2026-12-23 09:46:48.476398",
                 1
               ]
             },
@@ -731,7 +735,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:15.595694",
+                "2026-12-23 09:46:48.480677",
                 1
               ]
             },
@@ -739,7 +743,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-12-02 17:05:15.594854",
+                "2026-12-23 09:46:48.479910",
                 2
               ]
             },
@@ -747,7 +751,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:15.596200",
+                "2026-12-23 09:46:48.481170",
                 2
               ]
             },
@@ -774,6 +778,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -782,8 +787,8 @@
           "line": 438,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.593882Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:48.476398Z",
           "inner": [
             {
               "kind": "refute",
@@ -795,11 +800,10 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ]
         }
@@ -818,8 +822,8 @@
           "line": 495,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.724698Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:48.719447Z",
           "inner": [
             {
               "kind": "refute",
@@ -858,7 +862,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.715219",
+                "2026-11-23 09:46:48.703825",
                 1
               ]
             },
@@ -884,7 +888,7 @@
             },
             {
               "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186b9e7e0> Create",
+              "name": "#<Class:0x00007f947652e600> Create",
               "binds": [
                 "Car",
                 1
@@ -892,9 +896,9 @@
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f3186b63488> Update",
+              "name": "#<Class:0x00007f94764fff08> Update",
               "binds": [
-                "2026-12-02 17:05:15.722322",
+                "2026-12-23 09:46:48.714556",
                 1,
                 1,
                 0
@@ -906,18 +910,18 @@
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f3186b63488> Update",
+              "name": "#<Class:0x00007f94764fff08> Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 1
               ]
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186b60f08> Update",
+              "name": "#<Class:0x00007f94764f9108> Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 3
               ]
             },
@@ -927,7 +931,7 @@
             },
             {
               "sql": "UPDATE \"wheels\" SET \"wheelable_type\" = ?, \"wheelable_id\" = ? WHERE \"wheels\".\"id\" = ?",
-              "name": "#<Class:0x00007f3186b9e7e0> Update",
+              "name": "#<Class:0x00007f947652e600> Update",
               "binds": [
                 "Toy",
                 3,
@@ -946,7 +950,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
               "name": "Car Update",
               "binds": [
-                "2026-12-02 17:05:15.724698",
+                "2026-12-23 09:46:48.719447",
                 2,
                 1,
                 1
@@ -954,9 +958,9 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186b60f08> Update",
+              "name": "#<Class:0x00007f94764f9108> Update",
               "binds": [
-                "2026-12-02 17:05:15.724815",
+                "2026-12-23 09:46:48.719527",
                 3
               ]
             },
@@ -975,6 +979,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -983,8 +988,8 @@
           "line": 496,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.724815Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:48.719527Z",
           "inner": [
             {
               "kind": "refute",
@@ -1008,6 +1013,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ]
         }
@@ -1026,8 +1032,8 @@
           "line": 464,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.827024Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.008295Z",
           "inner": [
             {
               "kind": "refute",
@@ -1066,7 +1072,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.814806",
+                "2026-11-23 09:46:48.978246",
                 1
               ]
             },
@@ -1092,7 +1098,7 @@
             },
             {
               "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3187123210> Create",
+              "name": "#<Class:0x00007f9476031198> Create",
               "binds": [
                 "Car",
                 1
@@ -1100,9 +1106,9 @@
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f318712a330> Update",
+              "name": "#<Class:0x00007f9476034618> Update",
               "binds": [
-                "2026-12-02 17:05:15.824695",
+                "2026-12-23 09:46:48.993195",
                 1,
                 1,
                 0
@@ -1114,18 +1120,18 @@
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f318712a330> Update",
+              "name": "#<Class:0x00007f9476034618> Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 1
               ]
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f318712a330> Update",
+              "name": "#<Class:0x00007f9476034618> Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 2,
                 0
               ]
@@ -1136,7 +1142,7 @@
             },
             {
               "sql": "UPDATE \"wheels\" SET \"wheelable_id\" = ? WHERE \"wheels\".\"id\" = ?",
-              "name": "#<Class:0x00007f3187123210> Update",
+              "name": "#<Class:0x00007f9476031198> Update",
               "binds": [
                 2,
                 1
@@ -1154,7 +1160,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
               "name": "Car Update",
               "binds": [
-                "2026-12-02 17:05:15.827024",
+                "2026-12-23 09:46:49.008295",
                 2,
                 1,
                 1
@@ -1162,9 +1168,9 @@
             },
             {
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f318712a330> Update",
+              "name": "#<Class:0x00007f9476034618> Update",
               "binds": [
-                "2026-12-02 17:05:15.827121",
+                "2026-12-23 09:46:49.008376",
                 1,
                 2,
                 0
@@ -1185,6 +1191,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -1193,8 +1200,8 @@
           "line": 465,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.827121Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.008376Z",
           "inner": [
             {
               "kind": "refute",
@@ -1218,6 +1225,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ]
         }
@@ -1236,8 +1244,8 @@
           "line": 516,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.784118Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:48.856149Z",
           "inner": [
             {
               "kind": "refute",
@@ -1276,7 +1284,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.778369",
+                "2026-11-23 09:46:48.839031",
                 1
               ]
             },
@@ -1300,7 +1308,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1
               ]
             },
@@ -1310,10 +1318,10 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"pet_id\" = ?, \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186c1f7a0> Update",
+              "name": "#<Class:0x00007f947605e8a0> Update",
               "binds": [
                 null,
-                "2026-12-02 17:05:15.783220",
+                "2026-12-23 09:46:48.846499",
                 1
               ]
             },
@@ -1337,7 +1345,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-12-02 17:05:15.784118",
+                "2026-12-23 09:46:48.856149",
                 1
               ]
             },
@@ -1345,7 +1353,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:15.785191",
+                "2026-12-23 09:46:48.856938",
                 1
               ]
             },
@@ -1364,6 +1372,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -1383,8 +1392,8 @@
           "line": 325,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.560807Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.366467Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -1423,7 +1432,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.793615",
+                "2026-11-23 09:46:48.878338",
                 1
               ]
             },
@@ -1457,7 +1466,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -1488,8 +1497,8 @@
           "line": 599,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:50.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -1528,7 +1537,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.836335",
+                "2026-11-23 09:46:49.033590",
                 1
               ]
             },
@@ -1542,8 +1551,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 17:05:15.836856",
-                "2026-12-02 17:05:15.836856"
+                "2026-12-23 09:46:49.034121",
+                "2026-12-23 09:46:49.034121"
               ]
             },
             {
@@ -1569,7 +1578,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 17:05:15.838278",
+                "2026-12-23 09:46:49.041077",
                 1,
                 2
               ]
@@ -1582,7 +1591,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 2
               ]
@@ -1604,7 +1613,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:50",
                 1,
                 2
               ]
@@ -1625,6 +1634,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -1685,7 +1695,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.834323",
+                "2026-11-23 09:46:49.025899",
                 1
               ]
             }
@@ -1710,9 +1720,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 185,
@@ -1735,9 +1743,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 186,
@@ -1760,16 +1766,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 187,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-02T17:05:15.834323Z",
-          "value": "2026-11-02T17:05:15.834323Z",
+          "expected": "2026-11-23T09:46:49.025899Z",
+          "value": "2026-11-23T09:46:49.025899Z",
           "inner": [
             {
               "kind": "assert",
@@ -1777,9 +1781,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -1845,7 +1847,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.741354",
+                "2026-11-23 09:46:48.746798",
                 1
               ]
             }
@@ -1928,7 +1930,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.830352",
+                "2026-11-23 09:46:49.012549",
                 1
               ]
             },
@@ -1957,8 +1959,8 @@
           "line": 29,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.841842Z",
-          "value": "2026-12-02T17:05:15.842377Z",
+          "expected": "2026-11-23T09:46:49.052909Z",
+          "value": "2026-12-23T09:46:49.053399Z",
           "inner": [
             {
               "kind": "refute",
@@ -1997,7 +1999,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.841842",
+                "2026-11-23 09:46:49.052909",
                 1
               ]
             },
@@ -2010,8 +2012,8 @@
               "name": "Developer Update",
               "binds": [
                 "Jack Bauer",
-                "2026-12-02 17:05:15.842377",
-                "2026-12-02 17:05:15.842377",
+                "2026-12-23 09:46:49.053399",
+                "2026-12-23 09:46:49.053399",
                 1
               ]
             },
@@ -2082,7 +2084,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.789417",
+                "2026-11-23 09:46:48.869481",
                 1
               ]
             },
@@ -2094,8 +2096,8 @@
               "sql": "INSERT INTO \"pets\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"pet_id\"",
               "name": "Pet Create",
               "binds": [
-                "2026-12-02 17:05:15.791482",
-                "2026-12-02 17:05:15.791482"
+                "2026-12-23 09:46:48.871286",
+                "2026-12-23 09:46:48.871286"
               ]
             },
             {
@@ -2121,7 +2123,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "2150-10-10T16:00:00.000000Z",
-          "value": "2026-12-02T17:05:15.739534Z",
+          "value": "2026-12-23T09:46:48.744498Z",
           "inner": [
             {
               "kind": "refute",
@@ -2160,7 +2162,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.734716",
+                "2026-11-23 09:46:48.727365",
                 1
               ]
             },
@@ -2185,10 +2187,10 @@
             },
             {
               "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
-              "name": "#<Class:0x00007f3186c17aa0> Update",
+              "name": "#<Class:0x00007f94765c4e20> Update",
               "binds": [
                 "Fluffy the Third",
-                "2026-12-02 17:05:15.738933",
+                "2026-12-23 09:46:48.743263",
                 1
               ]
             },
@@ -2196,8 +2198,8 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ?, \"happy_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:15.739534",
-                "2026-12-02 17:05:15.739534",
+                "2026-12-23 09:46:48.744498",
+                "2026-12-23 09:46:48.744498",
                 1
               ]
             },
@@ -2227,8 +2229,8 @@
           "line": 313,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.560807Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.366467Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -2267,7 +2269,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.811149",
+                "2026-11-23 09:46:48.952440",
                 1
               ]
             },
@@ -2295,7 +2297,7 @@
               "name": "Pet Update",
               "binds": [
                 "Fluffy the Third",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -2303,7 +2305,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -2334,8 +2336,8 @@
           "line": 35,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-02T17:05:15.807136Z",
-          "value": "2026-11-02T17:05:15.807136Z",
+          "expected": "2026-11-23T09:46:48.920770Z",
+          "value": "2026-11-23T09:46:48.920770Z",
           "inner": [
             {
               "kind": "assert",
@@ -2370,7 +2372,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.807136",
+                "2026-11-23 09:46:48.920770",
                 1
               ]
             }
@@ -2437,7 +2439,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.624229",
+                "2026-11-23 09:46:48.542948",
                 1
               ]
             },
@@ -2447,12 +2449,12 @@
             },
             {
               "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186ade080> Create",
+              "name": "#<Class:0x00007f9475f50968> Create",
               "binds": [
-                "2026-12-02 17:05:15.636493",
-                "2026-12-02 17:05:15.636493",
-                "2026-12-02 17:05:15.636493",
-                "2026-12-02 17:05:15.636493"
+                "2026-12-23 09:46:48.548203",
+                "2026-12-23 09:46:48.548203",
+                "2026-12-23 09:46:48.548203",
+                "2026-12-23 09:46:48.548203"
               ]
             },
             {
@@ -2465,11 +2467,11 @@
             },
             {
               "sql": "UPDATE \"developers\" SET \"name\" = ?, \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
-              "name": "#<Class:0x00007f3186ade080> Update",
+              "name": "#<Class:0x00007f9475f50968> Update",
               "binds": [
                 "Jack Bauer",
-                "2026-12-02 17:05:16",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
+                "2026-12-23 09:46:49",
                 12
               ]
             },
@@ -2484,8 +2486,8 @@
           "line": 246,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.636493Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.548203Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -2497,9 +2499,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -2561,7 +2561,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.761720",
+                "2026-11-23 09:46:48.793229",
                 1
               ]
             },
@@ -2571,12 +2571,12 @@
             },
             {
               "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186b45d20> Create",
+              "name": "#<Class:0x00007f9475fa3b68> Create",
               "binds": [
-                "2026-12-02 17:05:15.764896",
-                "2026-12-02 17:05:15.764896",
-                "2026-12-02 17:05:15.764896",
-                "2026-12-02 17:05:15.764896"
+                "2026-12-23 09:46:48.795967",
+                "2026-12-23 09:46:48.795967",
+                "2026-12-23 09:46:48.795967",
+                "2026-12-23 09:46:48.795967"
               ]
             },
             {
@@ -2589,11 +2589,11 @@
             },
             {
               "sql": "UPDATE \"developers\" SET \"name\" = ?, \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
-              "name": "#<Class:0x00007f3186b45d20> Update",
+              "name": "#<Class:0x00007f9475fa3b68> Update",
               "binds": [
                 "Jack Bauer",
-                "2026-12-02 17:05:16",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
+                "2026-12-23 09:46:49",
                 12
               ]
             },
@@ -2616,8 +2616,8 @@
           "line": 276,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.764896Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.795967Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -2629,9 +2629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -2653,8 +2651,8 @@
           "line": 300,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T17:05:15.650754Z",
-          "value": "2026-12-02T17:05:15.650754Z",
+          "expected": "2026-12-23T09:46:48.574629Z",
+          "value": "2026-12-23T09:46:48.574629Z",
           "inner": [
             {
               "kind": "assert",
@@ -2689,7 +2687,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.647689",
+                "2026-11-23 09:46:48.571951",
                 1
               ]
             },
@@ -2699,12 +2697,12 @@
             },
             {
               "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186afb5e0> Create",
+              "name": "#<Class:0x00007f9475fbeda0> Create",
               "binds": [
-                "2026-12-02 17:05:15.650754",
-                "2026-12-02 17:05:15.650754",
-                "2026-12-02 17:05:15.650754",
-                "2026-12-02 17:05:15.650754"
+                "2026-12-23 09:46:48.574629",
+                "2026-12-23 09:46:48.574629",
+                "2026-12-23 09:46:48.574629",
+                "2026-12-23 09:46:48.574629"
               ]
             },
             {
@@ -2742,8 +2740,8 @@
           "line": 585,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:00:00.000000Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-20T09:00:00.000000Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -2782,7 +2780,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.756098",
+                "2026-11-23 09:46:48.781732",
                 1
               ]
             },
@@ -2796,8 +2794,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 17:05:15.756594",
-                "2026-12-02 17:05:15.756594"
+                "2026-12-23 09:46:48.782658",
+                "2026-12-23 09:46:48.782658"
               ]
             },
             {
@@ -2823,7 +2821,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 17:05:15.758135",
+                "2026-12-23 09:46:48.783807",
                 1,
                 2
               ]
@@ -2836,7 +2834,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-11-29 17:00:00",
+                "2026-12-20 09:00:00",
                 1,
                 2
               ]
@@ -2858,7 +2856,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1,
                 2
               ]
@@ -2879,6 +2877,7 @@
           ],
           "volatile": true,
           "volatile_paths": [
+            "expected",
             "value"
           ],
           "statements_volatile": true
@@ -2927,7 +2926,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.663686",
+                "2026-11-23 09:46:48.616155",
                 1
               ]
             }
@@ -2938,8 +2937,8 @@
           "line": 85,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-02T17:05:15.663686Z",
-          "value": "2026-11-02T17:05:15.663686Z",
+          "expected": "2026-11-23T09:46:48.616155Z",
+          "value": "2026-11-23T09:46:48.616155Z",
           "inner": [
             {
               "kind": "assert",
@@ -2986,8 +2985,8 @@
           "line": 73,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-02T17:05:15.661117Z",
-          "value": "2026-11-02T17:05:15.661117Z",
+          "expected": "2026-11-23T09:46:48.613532Z",
+          "value": "2026-11-23T09:46:48.613532Z",
           "inner": [
             {
               "kind": "assert",
@@ -3022,7 +3021,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.661117",
+                "2026-11-23 09:46:48.613532",
                 1
               ]
             },
@@ -3105,7 +3104,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.614785",
+                "2026-11-23 09:46:48.516171",
                 1
               ]
             },
@@ -3174,7 +3173,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.746061",
+                "2026-11-23 09:46:48.760585",
                 1
               ]
             },
@@ -3203,7 +3202,7 @@
           "line": 529,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "2026-12-02T17:05:15.776043Z",
+          "value": "2026-12-23T09:46:48.832091Z",
           "inner": [
             {
               "kind": "refute",
@@ -3242,7 +3241,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.768201",
+                "2026-11-23 09:46:48.813269",
                 1
               ]
             },
@@ -3252,12 +3251,12 @@
             },
             {
               "sql": "INSERT INTO \"people\" (\"first_name\", \"born_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f318717c770> Create",
+              "name": "#<Class:0x00007f9477477f80> Create",
               "binds": [
                 "David",
-                "2026-12-02 17:05:15.776043",
-                "2026-12-02 17:05:15.776043",
-                "2026-12-02 17:05:15.776043",
+                "2026-12-23 09:46:48.832091",
+                "2026-12-23 09:46:48.832091",
+                "2026-12-23 09:46:48.832091",
                 0
               ]
             },
@@ -3287,7 +3286,7 @@
           "line": 556,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "2026-12-02T17:05:15.751266Z",
+          "value": "2026-12-23T09:46:48.768631Z",
           "inner": [
             {
               "kind": "refute",
@@ -3326,7 +3325,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.748004",
+                "2026-11-23 09:46:48.765997",
                 1
               ]
             },
@@ -3336,12 +3335,12 @@
             },
             {
               "sql": "INSERT INTO \"people\" (\"first_name\", \"born_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186b2f8e0> Create",
+              "name": "#<Class:0x00007f9475f578a8> Create",
               "binds": [
                 "David",
-                "2026-12-02 17:05:15.751266",
-                "2026-12-02 17:05:15.751266",
-                "2026-12-02 17:05:15.751266",
+                "2026-12-23 09:46:48.768631",
+                "2026-12-23 09:46:48.768631",
+                "2026-12-23 09:46:48.768631",
                 0
               ]
             },
@@ -3371,7 +3370,7 @@
           "line": 543,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "2026-12-02T17:05:15.686124Z",
+          "value": "2026-12-23T09:46:48.636771Z",
           "inner": [
             {
               "kind": "refute",
@@ -3410,7 +3409,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.671961",
+                "2026-11-23 09:46:48.630130",
                 1
               ]
             },
@@ -3420,11 +3419,11 @@
             },
             {
               "sql": "INSERT INTO \"people\" (\"first_name\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3187179d90> Create",
+              "name": "#<Class:0x00007f94764d05a0> Create",
               "binds": [
                 "David",
-                "2026-12-02 17:05:15.686124",
-                "2026-12-02 17:05:15.686124",
+                "2026-12-23 09:46:48.636771",
+                "2026-12-23 09:46:48.636771",
                 0
               ]
             },
@@ -3438,11 +3437,11 @@
             },
             {
               "sql": "UPDATE \"people\" SET \"first_name\" = ?, \"born_at\" = ?, \"updated_at\" = ?, \"lock_version\" = ? WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
-              "name": "#<Class:0x00007f3187179d90> Update",
+              "name": "#<Class:0x00007f94764d05a0> Update",
               "binds": [
                 "John",
-                "2026-12-02 17:05:15.686124",
-                "2026-12-02 17:05:15.688010",
+                "2026-12-23 09:46:48.636771",
+                "2026-12-23 09:46:48.645668",
                 1,
                 1,
                 0
@@ -3515,7 +3514,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.787348",
+                "2026-11-23 09:46:48.859922",
                 1
               ]
             }
@@ -3544,9 +3543,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 162,
@@ -3569,9 +3566,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 163,
@@ -3594,16 +3589,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-02T17:05:15.787348Z",
-          "value": "2026-11-02T17:05:15.787348Z",
+          "expected": "2026-11-23T09:46:48.859922Z",
+          "value": "2026-11-23T09:46:48.859922Z",
           "inner": [
             {
               "kind": "assert",
@@ -3611,9 +3604,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -3635,8 +3626,8 @@
           "line": 390,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:05:15.644061Z",
-          "value": "2026-12-02T17:05:15.645231Z",
+          "expected": "2026-12-20T09:46:48.569378Z",
+          "value": "2026-12-23T09:46:48.570351Z",
           "inner": [
             {
               "kind": "refute",
@@ -3675,7 +3666,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.639587",
+                "2026-11-23 09:46:48.554802",
                 1
               ]
             },
@@ -3706,7 +3697,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-11-29 17:05:15.644061",
+                "2026-12-20 09:46:48.569378",
                 1
               ]
             },
@@ -3716,9 +3707,9 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186c55008> Update",
+              "name": "#<Class:0x00007f94764f26c8> Update",
               "binds": [
-                "2026-12-02 17:05:15.644459",
+                "2026-12-23 09:46:48.569766",
                 1
               ]
             },
@@ -3726,7 +3717,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-12-02 17:05:15.644882",
+                "2026-12-23 09:46:48.570078",
                 1
               ]
             },
@@ -3734,7 +3725,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:15.645231",
+                "2026-12-23 09:46:48.570351",
                 1
               ]
             },
@@ -3773,8 +3764,8 @@
           "line": 412,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-29T17:05:15.699245Z",
-          "value": "2026-12-02T17:05:15.703974Z",
+          "expected": "2026-12-20T09:46:48.674034Z",
+          "value": "2026-12-23T09:46:48.682799Z",
           "inner": [
             {
               "kind": "refute",
@@ -3813,7 +3804,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.696435",
+                "2026-11-23 09:46:48.656502",
                 1
               ]
             },
@@ -3826,9 +3817,9 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186af62c0> Update",
+              "name": "#<Class:0x00007f9476b63340> Update",
               "binds": [
-                "2026-11-29 17:05:15.699245",
+                "2026-12-20 09:46:48.674034",
                 1
               ]
             },
@@ -3838,7 +3829,7 @@
             },
             {
               "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3186af3ca0> Create",
+              "name": "#<Class:0x00007f9476b9e760> Create",
               "binds": [
                 "Toy",
                 1
@@ -3846,9 +3837,9 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186af62c0> Update",
+              "name": "#<Class:0x00007f9476b63340> Update",
               "binds": [
-                "2026-12-02 17:05:15.703295",
+                "2026-12-23 09:46:48.682032",
                 1
               ]
             },
@@ -3862,9 +3853,9 @@
             },
             {
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
-              "name": "#<Class:0x00007f3186af62c0> Update",
+              "name": "#<Class:0x00007f9476b63340> Update",
               "binds": [
-                "2026-12-02 17:05:15.703974",
+                "2026-12-23 09:46:48.682799",
                 1
               ]
             },
@@ -3895,8 +3886,8 @@
           "line": 43,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.658115Z",
-          "value": "2026-12-02T17:05:15.658516Z",
+          "expected": "2026-11-23T09:46:48.593240Z",
+          "value": "2026-12-23T09:46:48.593556Z",
           "inner": [
             {
               "kind": "refute",
@@ -3935,7 +3926,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.658115",
+                "2026-11-23 09:46:48.593240",
                 1
               ]
             },
@@ -3947,8 +3938,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-12-02 17:05:15.658516",
-                "2026-12-02 17:05:15.658516",
+                "2026-12-23 09:46:48.593556",
+                "2026-12-23 09:46:48.593556",
                 1
               ]
             },
@@ -3977,9 +3968,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 45,
@@ -3998,9 +3987,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 46,
@@ -4019,9 +4006,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 47,
@@ -4040,9 +4025,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 48,
@@ -4061,9 +4044,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 49,
@@ -4084,9 +4065,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 52,
@@ -4127,8 +4106,8 @@
           "line": 372,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.560807Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.366467Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -4167,7 +4146,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.705816",
+                "2026-11-23 09:46:48.686709",
                 1
               ]
             },
@@ -4190,7 +4169,7 @@
               "sql": "UPDATE \"owners\" SET \"happy_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-11-29 17:05:15.709394",
+                "2026-12-20 09:46:48.695198",
                 1
               ]
             },
@@ -4200,10 +4179,10 @@
             },
             {
               "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
-              "name": "#<Class:0x00007f3186c7a830> Update",
+              "name": "#<Class:0x00007f94760523c0> Update",
               "binds": [
                 "I'm a parrot",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -4211,7 +4190,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -4242,8 +4221,8 @@
           "line": 59,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.666102Z",
-          "value": "2026-12-02T17:05:15.669204Z",
+          "expected": "2026-11-23T09:46:48.622039Z",
+          "value": "2026-12-23T09:46:48.628101Z",
           "inner": [
             {
               "kind": "refute",
@@ -4282,7 +4261,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.666102",
+                "2026-11-23 09:46:48.622039",
                 1
               ]
             },
@@ -4294,8 +4273,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "DeveloperCalledJamis Update",
               "binds": [
-                "2026-12-02 17:05:15.669204",
-                "2026-12-02 17:05:15.669204",
+                "2026-12-23 09:46:48.628101",
+                "2026-12-23 09:46:48.628101",
                 1
               ]
             },
@@ -4332,9 +4311,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 61,
@@ -4353,9 +4330,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 62,
@@ -4376,16 +4351,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 65,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.666102Z",
-          "value": "2026-12-02T17:05:15.669204Z",
+          "expected": "2026-11-23T09:46:48.622039Z",
+          "value": "2026-12-23T09:46:48.628101Z",
           "inner": [
             {
               "kind": "refute",
@@ -4429,9 +4402,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -4468,7 +4439,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.690421",
+                "2026-11-23 09:46:48.649070",
                 1
               ]
             },
@@ -4487,7 +4458,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
               "name": "Car Update",
               "binds": [
-                "2026-12-02 17:05:15.694490",
+                "2026-12-23 09:46:48.652136",
                 1,
                 1,
                 0
@@ -4516,7 +4487,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "2005-03-30T07:30:00.000000Z",
-          "value": "2026-12-02T17:05:15.656156Z",
+          "value": "2026-12-23T09:46:48.588405Z",
           "inner": [
             {
               "kind": "refute",
@@ -4555,7 +4526,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.654186",
+                "2026-11-23 09:46:48.586898",
                 1
               ]
             },
@@ -4574,7 +4545,7 @@
               "sql": "UPDATE \"tasks\" SET \"ending\" = ? WHERE \"tasks\".\"id\" = ?",
               "name": "Task Update",
               "binds": [
-                "2026-12-02 17:05:15.656156",
+                "2026-12-23 09:46:48.588405",
                 1
               ]
             },
@@ -4593,8 +4564,8 @@
           "line": 124,
           "occurrence": 0,
           "kind": "assert_in_delta",
-          "expected": "2026-12-02T17:05:15.656818Z",
-          "value": "2026-12-02T17:05:15.656156Z",
+          "expected": "2026-12-23T09:46:48.592139Z",
+          "value": "2026-12-23T09:46:48.588405Z",
           "inner": [
             {
               "kind": "assert",
@@ -4602,9 +4573,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -4661,7 +4630,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.753593",
+                "2026-11-23 09:46:48.777217",
                 1
               ]
             },
@@ -4673,9 +4642,9 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ?, \"legacy_created_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-12-02 17:05:16",
-                "2026-12-02 17:05:16",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
+                "2026-12-23 09:46:49",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -4698,16 +4667,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 105,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.558363Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-12-23T09:46:48.363472Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -4719,9 +4686,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -4732,8 +4697,8 @@
           "line": 106,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.753593Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-11-23T09:46:48.777217Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -4745,9 +4710,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -4769,7 +4732,7 @@
           "line": 133,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:15.558363Z",
+          "expected": "2026-12-23T09:46:48.363472Z",
           "value": "2015-02-16T04:54:00.000000Z",
           "inner": [
             {
@@ -4809,7 +4772,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.844254",
+                "2026-11-23 09:46:49.063998",
                 1
               ]
             },
@@ -4842,7 +4805,7 @@
           "line": 134,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.844254Z",
+          "expected": "2026-11-23T09:46:49.063998Z",
           "value": "2015-02-16T04:54:00.000000Z",
           "inner": [
             {
@@ -4855,9 +4818,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected"
@@ -4876,9 +4837,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 136,
@@ -4893,9 +4852,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4913,7 +4870,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "2005-03-30T05:30:00.000000Z",
-          "value": "2026-12-02T17:05:15.713095Z",
+          "value": "2026-12-23T09:46:48.702175Z",
           "inner": [
             {
               "kind": "refute",
@@ -4952,7 +4909,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.712274",
+                "2026-11-23 09:46:48.701248",
                 1
               ]
             },
@@ -4971,8 +4928,8 @@
               "sql": "UPDATE \"tasks\" SET \"starting\" = ?, \"ending\" = ? WHERE \"tasks\".\"id\" = ?",
               "name": "Task Update",
               "binds": [
-                "2026-12-02 17:05:15.713095",
-                "2026-12-02 17:05:15.713095",
+                "2026-12-23 09:46:48.702175",
+                "2026-12-23 09:46:48.702175",
                 1
               ]
             },
@@ -4992,7 +4949,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "2005-03-30T07:30:00.000000Z",
-          "value": "2026-12-02T17:05:15.713095Z",
+          "value": "2026-12-23T09:46:48.702175Z",
           "inner": [
             {
               "kind": "refute",
@@ -5004,9 +4961,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -5016,8 +4971,8 @@
           "line": 147,
           "occurrence": 0,
           "kind": "assert_in_delta",
-          "expected": "2026-12-02T17:05:15.713789Z",
-          "value": "2026-12-02T17:05:15.713095Z",
+          "expected": "2026-12-23T09:46:48.702724Z",
+          "value": "2026-12-23T09:46:48.702175Z",
           "inner": [
             {
               "kind": "assert",
@@ -5025,9 +4980,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -5038,8 +4991,8 @@
           "line": 148,
           "occurrence": 0,
           "kind": "assert_in_delta",
-          "expected": "2026-12-02T17:05:15.713840Z",
-          "value": "2026-12-02T17:05:15.713095Z",
+          "expected": "2026-12-23T09:46:48.702754Z",
+          "value": "2026-12-23T09:46:48.702175Z",
           "inner": [
             {
               "kind": "assert",
@@ -5047,9 +5000,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -5071,8 +5022,8 @@
           "line": 175,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T17:05:15.560807Z",
-          "value": "2026-12-02T17:05:15.560807Z",
+          "expected": "2026-12-23T09:46:48.366467Z",
+          "value": "2026-12-23T09:46:48.366467Z",
           "inner": [
             {
               "kind": "assert",
@@ -5107,7 +5058,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.617944",
+                "2026-11-23 09:46:48.534464",
                 1
               ]
             },
@@ -5134,7 +5085,7 @@
               "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
               "name": "Pet Update",
               "binds": [
-                "2026-12-02 17:05:15.621829",
+                "2026-12-23 09:46:48.541163",
                 1
               ]
             },
@@ -5208,7 +5159,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.797265",
+                "2026-11-23 09:46:48.885472",
                 1
               ]
             },
@@ -5220,8 +5171,8 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-12-02 17:05:16",
-                "2026-12-02 17:05:16",
+                "2026-12-23 09:46:49",
+                "2026-12-23 09:46:49",
                 1
               ]
             },
@@ -5244,16 +5195,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 116,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.797265Z",
-          "value": "2026-12-02T17:05:16.000000Z",
+          "expected": "2026-11-23T09:46:48.885472Z",
+          "value": "2026-12-23T09:46:49.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -5265,9 +5214,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -5289,7 +5236,7 @@
           "line": 93,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-11-02T17:05:15.743283Z",
+          "expected": "2026-11-23T09:46:48.758482Z",
           "value": "2015-02-16T00:00:00.000000Z",
           "inner": [
             {
@@ -5329,7 +5276,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-11-02 17:05:15.743283",
+                "2026-11-23 09:46:48.758482",
                 1
               ]
             },
@@ -5370,9 +5317,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5433,9 +5378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,

@@ -15,8 +15,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 79,
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -57,7 +57,7 @@
               "name": "Invoice Create",
               "binds": [
                 1,
-                "2026-12-02 17:05:18.473632"
+                "2026-12-23 09:46:56.920294"
               ]
             },
             {
@@ -72,7 +72,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 17:05:18.474736",
+                "2026-12-23 09:46:56.923325",
                 1
               ]
             },
@@ -88,7 +88,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-11-07 17:05:18.470266",
+                "2026-11-28 09:46:56.904366",
                 1
               ]
             },
@@ -128,8 +128,8 @@
           "line": 84,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859216,
+          "value": 1798019216,
           "inner": [
             {
               "kind": "refute",
@@ -146,7 +146,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 17:05:18.475968",
+                "2026-12-23 09:46:56.948265",
                 1
               ]
             },
@@ -178,9 +178,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -216,7 +214,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 17:05:18.465004"
+                "2026-12-23 09:46:56.899365"
               ]
             },
             {
@@ -280,7 +278,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"nodes\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"trees\";\nINSERT INTO \"nodes\" (\"id\", \"tree_id\", \"parent_id\", \"name\", \"updated_at\") VALUES (1, 1, NULL, 'Grand Parent', '2026-12-02 17:05:18.409801'), (2, 1, 1, 'Parent A', '2026-12-02 17:05:18.409801'), (3, 1, 1, 'Parent B', '2026-12-02 17:05:18.409801'), (4, 1, 2, 'Child one', '2026-12-02 17:05:18.409801'), (5, 1, 2, 'Child two', '2026-12-02 17:05:18.409801');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:18.412239', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:18.412239', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (2, 'chew', 2, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770');\nINSERT INTO \"trees\" (\"id\", \"name\", \"updated_at\") VALUES (1, 'The Root', '2026-12-02 17:05:18.413226')",
+              "sql": "DELETE FROM \"nodes\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"trees\";\nINSERT INTO \"nodes\" (\"id\", \"tree_id\", \"parent_id\", \"name\", \"updated_at\") VALUES (1, 1, NULL, 'Grand Parent', '2026-12-23 09:46:56.582884'), (2, 1, 1, 'Parent A', '2026-12-23 09:46:56.582884'), (3, 1, 1, 'Parent B', '2026-12-23 09:46:56.582884'), (4, 1, 2, 'Child one', '2026-12-23 09:46:56.582884'), (5, 1, 2, 'Child two', '2026-12-23 09:46:56.582884');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:46:56.590078', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:46:56.590078', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:46:56.591815', '2026-12-23 09:46:56.591815'), (2, 'chew', 2, NULL, '2026-12-23 09:46:56.591815', '2026-12-23 09:46:56.591815'), (3, 'mochi', 2, NULL, '2026-12-23 09:46:56.591815', '2026-12-23 09:46:56.591815'), (4, 'bulbul', 1, NULL, '2026-12-23 09:46:56.591815', '2026-12-23 09:46:56.591815');\nINSERT INTO \"trees\" (\"id\", \"name\", \"updated_at\") VALUES (1, 'The Root', '2026-12-23 09:46:56.605452')",
               "name": "Fixtures Load"
             },
             {
@@ -312,7 +310,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 17:05:18.432223"
+                "2026-12-23 09:46:56.734133"
               ]
             },
             {
@@ -389,9 +387,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -408,8 +404,8 @@
           "line": 37,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -435,9 +431,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:05:18.448051",
-                "2026-11-07 17:05:18.435242",
-                "2026-11-07 17:05:18.435242"
+                "2026-12-23 09:46:56.828881",
+                "2026-11-28 09:46:56.750764",
+                "2026-11-28 09:46:56.750764"
               ]
             },
             {
@@ -467,8 +463,8 @@
           "line": 43,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859217,
+          "value": 1795859217,
           "inner": [
             {
               "kind": "assert",
@@ -494,9 +490,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:05:18.534318",
-                "2026-11-07 17:05:18.533925",
-                "2026-11-07 17:05:18.533925"
+                "2026-12-23 09:46:57.055032",
+                "2026-11-28 09:46:57.054508",
+                "2026-11-28 09:46:57.054508"
               ]
             },
             {
@@ -515,8 +511,8 @@
           "line": 44,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859217,
+          "value": 1795859217,
           "inner": [
             {
               "kind": "assert",
@@ -524,9 +520,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -538,8 +532,8 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "at": 46,
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859217,
+          "value": 1798019217,
           "inner": [
             {
               "kind": "refute",
@@ -551,9 +545,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -565,8 +557,8 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "at": 46,
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859217,
+          "value": 1798019217,
           "inner": [
             {
               "kind": "refute",
@@ -578,9 +570,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -592,8 +582,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 46,
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859217,
+          "value": 1795859217,
           "inner": [
             {
               "kind": "assert",
@@ -626,8 +616,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 46,
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859217,
+          "value": 1795859217,
           "inner": [
             {
               "kind": "assert",
@@ -655,8 +645,8 @@
           "line": 54,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859217,
+          "value": 1798019217,
           "inner": [
             {
               "kind": "refute",
@@ -673,8 +663,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:05:18.537060",
-                "2026-12-02 17:05:18.537060",
+                "2026-12-23 09:46:57.056027",
+                "2026-12-23 09:46:57.056027",
                 1
               ]
             },
@@ -702,8 +692,8 @@
           "line": 55,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859217,
+          "value": 1798019217,
           "inner": [
             {
               "kind": "refute",
@@ -746,8 +736,8 @@
           "line": 61,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -773,9 +763,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:05:18.467173",
-                "2026-11-07 17:05:18.466853",
-                "2026-11-07 17:05:18.466853"
+                "2026-12-23 09:46:56.901568",
+                "2026-11-28 09:46:56.900506",
+                "2026-11-28 09:46:56.900506"
               ]
             },
             {
@@ -794,8 +784,8 @@
           "line": 62,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -803,9 +793,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -817,8 +805,8 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "at": 64,
-          "expected": "2026-11-07T17:05:18.466853Z",
-          "value": "2026-12-02T17:05:18.468086Z",
+          "expected": "2026-11-28T09:46:56.900506Z",
+          "value": "2026-12-23T09:46:56.902494Z",
           "inner": [
             {
               "kind": "refute",
@@ -839,8 +827,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:05:18.468086",
-                "2026-12-02 17:05:18.468086",
+                "2026-12-23 09:46:56.902494",
+                "2026-12-23 09:46:56.902494",
                 1
               ]
             },
@@ -865,8 +853,8 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "at": 64,
-          "expected": "2026-11-07T17:05:18.466853Z",
-          "value": "2026-12-02T17:05:18.468086Z",
+          "expected": "2026-11-28T09:46:56.900506Z",
+          "value": "2026-12-23T09:46:56.902494Z",
           "inner": [
             {
               "kind": "refute",
@@ -909,8 +897,8 @@
           "line": 90,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-07T17:05:18.000000Z",
-          "value": "2026-11-07T17:05:18.000000Z",
+          "expected": "2026-11-28T09:46:56.000000Z",
+          "value": "2026-11-28T09:46:56.000000Z",
           "inner": [
             {
               "kind": "assert",
@@ -936,9 +924,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:05:18.477841",
-                "2026-11-07 17:05:18",
-                "2026-11-07 17:05:18"
+                "2026-12-23 09:46:56.964581",
+                "2026-11-28 09:46:56",
+                "2026-11-28 09:46:56"
               ]
             },
             {
@@ -957,8 +945,8 @@
           "line": 91,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-11-07T17:05:18.000000Z",
-          "value": "2026-11-07T17:05:18.000000Z",
+          "expected": "2026-11-28T09:46:56.000000Z",
+          "value": "2026-11-28T09:46:56.000000Z",
           "inner": [
             {
               "kind": "assert",
@@ -966,9 +954,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -980,8 +966,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 93,
-          "expected": 1796058318,
-          "value": 1796058318,
+          "expected": 1797846416,
+          "value": 1797846416,
           "inner": [
             {
               "kind": "assert",
@@ -998,8 +984,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-11-30 17:05:18.484210",
-                "2026-11-30 17:05:18.484210",
+                "2026-12-21 09:46:56.974213",
+                "2026-12-21 09:46:56.974213",
                 1
               ]
             },
@@ -1024,8 +1010,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 93,
-          "expected": 1796058318,
-          "value": 1796058318,
+          "expected": 1797846416,
+          "value": 1797846416,
           "inner": [
             {
               "kind": "assert",
@@ -1064,8 +1050,8 @@
           "line": 120,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:23.000000Z",
-          "value": "2026-12-02T17:05:18.409801Z",
+          "expected": "2026-12-23T09:47:02.000000Z",
+          "value": "2026-12-23T09:46:56.582884Z",
           "inner": [
             {
               "kind": "refute",
@@ -1128,7 +1114,7 @@
               "binds": [
                 1,
                 4,
-                "2026-12-02 17:05:23"
+                "2026-12-23 09:47:02"
               ]
             },
             {
@@ -1175,7 +1161,7 @@
               "sql": "UPDATE \"trees\" SET \"updated_at\" = ? WHERE \"trees\".\"id\" = ?",
               "name": "Tree Update",
               "binds": [
-                "2026-12-02 17:05:23",
+                "2026-12-23 09:47:02",
                 1
               ]
             },
@@ -1183,7 +1169,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 17:05:23",
+                "2026-12-23 09:47:02",
                 4
               ]
             },
@@ -1191,7 +1177,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 17:05:23",
+                "2026-12-23 09:47:02",
                 2
               ]
             },
@@ -1199,7 +1185,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 17:05:23",
+                "2026-12-23 09:47:02",
                 1
               ]
             },
@@ -1227,8 +1213,8 @@
           "line": 121,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:23.000000Z",
-          "value": "2026-12-02T17:05:18.409801Z",
+          "expected": "2026-12-23T09:47:02.000000Z",
+          "value": "2026-12-23T09:46:56.582884Z",
           "inner": [
             {
               "kind": "refute",
@@ -1260,8 +1246,8 @@
           "line": 122,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:23.000000Z",
-          "value": "2026-12-02T17:05:18.409801Z",
+          "expected": "2026-12-23T09:47:02.000000Z",
+          "value": "2026-12-23T09:46:56.582884Z",
           "inner": [
             {
               "kind": "refute",
@@ -1293,8 +1279,8 @@
           "line": 123,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T17:05:23.000000Z",
-          "value": "2026-12-02T17:05:18.413226Z",
+          "expected": "2026-12-23T09:47:02.000000Z",
+          "value": "2026-12-23T09:46:56.605452Z",
           "inner": [
             {
               "kind": "refute",
@@ -1337,8 +1323,8 @@
           "line": 157,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -1371,7 +1357,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-11-07 17:05:18.449783",
+                "2026-11-28 09:46:56.841436",
                 1
               ]
             },
@@ -1399,8 +1385,8 @@
           "line": 161,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": 1794071118,
-          "value": 1796231118,
+          "expected": 1795859216,
+          "value": 1798019216,
           "inner": [
             {
               "kind": "refute",
@@ -1430,7 +1416,7 @@
               "name": "Pet Update",
               "binds": [
                 "Alfred",
-                "2026-12-02 17:05:18.459968",
+                "2026-12-23 09:46:56.880792",
                 1
               ]
             },
@@ -1446,7 +1432,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:18.462699",
+                "2026-12-23 09:46:56.897040",
                 1
               ]
             },
@@ -1485,8 +1471,8 @@
           "line": 136,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -1519,7 +1505,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-11-07 17:05:18.486189",
+                "2026-11-28 09:46:56.988129",
                 1
               ]
             },
@@ -1547,8 +1533,8 @@
           "line": 142,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1794071118,
-          "value": 1794071118,
+          "expected": 1795859216,
+          "value": 1795859216,
           "inner": [
             {
               "kind": "assert",
@@ -1574,7 +1560,7 @@
               "name": "Pet Update",
               "binds": [
                 "Alfred",
-                "2026-12-02 17:05:18.488856",
+                "2026-12-23 09:46:56.992782",
                 1
               ]
             },

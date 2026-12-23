@@ -97,3 +97,44 @@ async fn numbers() -> Result<()> {
     raw::execute("DROP TABLE bpn_numbers").run().on(&db).await?;
     Ok(())
 }
+
+/// Rails' `column.limit`: the byte width of an integer, 24 for `real`, the length of a string or bit string; an array and a
+/// domain have the limit of their element and base type.
+#[tokio::test]
+async fn column_limits() -> Result<()> {
+    let Ok(url) = crate::common::pg_url() else {
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    for sql in [
+        "DROP TABLE IF EXISTS bpn_limits",
+        "DROP DOMAIN IF EXISTS bpn_small",
+        "CREATE DOMAIN bpn_small AS smallint",
+        "CREATE TABLE bpn_limits (big bigint, whole integer, small smallint, single real, double double precision, \
+         name varchar(40), body text, flags bit(3), many bit varying(5), wholes integer[], domain bpn_small)",
+    ] {
+        raw::execute(sql).run().on(&db).await?;
+    }
+    let limits: Vec<_> = (db.schema().columns("bpn_limits").await?)
+        .into_iter()
+        .map(|c| c.limit)
+        .collect();
+    let wanted = [
+        Some(8),
+        Some(4),
+        Some(2),
+        Some(24),
+        None,
+        Some(40),
+        None,
+        Some(3),
+        Some(5),
+        Some(4),
+        Some(2),
+    ];
+    assert_eq!(limits, wanted);
+    for sql in ["DROP TABLE bpn_limits", "DROP DOMAIN bpn_small"] {
+        raw::execute(sql).run().on(&db).await?;
+    }
+    Ok(())
+}

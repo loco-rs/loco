@@ -290,9 +290,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.136249",
-                "2026-12-02 17:05:07.136249",
-                "2026-12-02"
+                "2026-12-23 09:46:31.239633",
+                "2026-12-23 09:46:31.239633",
+                "2026-12-23"
               ]
             },
             {
@@ -324,9 +324,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:05:07.138394",
-                "2026-12-02 17:05:07.138394",
-                "2026-12-02"
+                "2026-12-23 09:46:31.250077",
+                "2026-12-23 09:46:31.250077",
+                "2026-12-23"
               ]
             },
             {
@@ -349,9 +349,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -368,12 +366,8 @@
           "line": 122,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -424,12 +418,8 @@
           "line": 135,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -437,9 +427,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -483,9 +471,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.151484",
-                "2026-12-02 17:05:07.151484",
-                "2026-12-02"
+                "2026-12-23 09:46:31.350470",
+                "2026-12-23 09:46:31.350470",
+                "2026-12-23"
               ]
             },
             {
@@ -501,9 +489,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:05:07.152244",
-                "2026-12-02 17:05:07.152244",
-                "2026-12-02"
+                "2026-12-23 09:46:31.364242",
+                "2026-12-23 09:46:31.364242",
+                "2026-12-23"
               ]
             },
             {
@@ -585,9 +573,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.171977",
-                "2026-12-02 17:05:07.171977",
-                "2026-12-02"
+                "2026-12-23 09:46:31.435483",
+                "2026-12-23 09:46:31.435483",
+                "2026-12-23"
               ]
             },
             {
@@ -603,9 +591,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:05:07.172746",
-                "2026-12-02 17:05:07.172746",
-                "2026-12-02"
+                "2026-12-23 09:46:31.436234",
+                "2026-12-23 09:46:31.436234",
+                "2026-12-23"
               ]
             },
             {
@@ -687,9 +675,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.193799Z",
-                "updated_at": "2026-12-02T17:05:07.193799Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.485684Z",
+                "updated_at": "2026-12-23T09:46:31.485684Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -718,9 +706,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.194544Z",
-                "updated_at": "2026-12-02T17:05:07.194544Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.486279Z",
+                "updated_at": "2026-12-23T09:46:31.486279Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -749,9 +737,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.195187Z",
-                "updated_at": "2026-12-02T17:05:07.195187Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.486775Z",
+                "updated_at": "2026-12-23T09:46:31.486775Z",
+                "updated_on": "2026-12-23"
               }
             }
           ],
@@ -782,9 +770,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.193799Z",
-                "updated_at": "2026-12-02T17:05:07.193799Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.485684Z",
+                "updated_at": "2026-12-23T09:46:31.485684Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -813,9 +801,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.194544Z",
-                "updated_at": "2026-12-02T17:05:07.194544Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.486279Z",
+                "updated_at": "2026-12-23T09:46:31.486279Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -844,9 +832,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.195187Z",
-                "updated_at": "2026-12-02T17:05:07.195187Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.486775Z",
+                "updated_at": "2026-12-23T09:46:31.486775Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -875,9 +863,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.196019Z",
-                "updated_at": "2026-12-02T17:05:07.196019Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.492410Z",
+                "updated_at": "2026-12-23T09:46:31.492410Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -906,9 +894,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.196601Z",
-                "updated_at": "2026-12-02T17:05:07.196601Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.493075Z",
+                "updated_at": "2026-12-23T09:46:31.493075Z",
+                "updated_on": "2026-12-23"
               }
             },
             {
@@ -937,9 +925,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:05:07.197413Z",
-                "updated_at": "2026-12-02T17:05:07.197413Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-23T09:46:31.493542Z",
+                "updated_at": "2026-12-23T09:46:31.493542Z",
+                "updated_on": "2026-12-23"
               }
             }
           ],
@@ -972,9 +960,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.193799",
-                "2026-12-02 17:05:07.193799",
-                "2026-12-02"
+                "2026-12-23 09:46:31.485684",
+                "2026-12-23 09:46:31.485684",
+                "2026-12-23"
               ]
             },
             {
@@ -990,9 +978,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.194544",
-                "2026-12-02 17:05:07.194544",
-                "2026-12-02"
+                "2026-12-23 09:46:31.486279",
+                "2026-12-23 09:46:31.486279",
+                "2026-12-23"
               ]
             },
             {
@@ -1008,9 +996,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.195187",
-                "2026-12-02 17:05:07.195187",
-                "2026-12-02"
+                "2026-12-23 09:46:31.486775",
+                "2026-12-23 09:46:31.486775",
+                "2026-12-23"
               ]
             },
             {
@@ -1033,9 +1021,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.196019",
-                "2026-12-02 17:05:07.196019",
-                "2026-12-02"
+                "2026-12-23 09:46:31.492410",
+                "2026-12-23 09:46:31.492410",
+                "2026-12-23"
               ]
             },
             {
@@ -1051,9 +1039,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.196601",
-                "2026-12-02 17:05:07.196601",
-                "2026-12-02"
+                "2026-12-23 09:46:31.493075",
+                "2026-12-23 09:46:31.493075",
+                "2026-12-23"
               ]
             },
             {
@@ -1069,9 +1057,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.197413",
-                "2026-12-02 17:05:07.197413",
-                "2026-12-02"
+                "2026-12-23 09:46:31.493542",
+                "2026-12-23 09:46:31.493542",
+                "2026-12-23"
               ]
             },
             {
@@ -1090,22 +1078,31 @@
           "volatile_paths": [
             "expected[0].attributes.created_at",
             "expected[0].attributes.updated_at",
+            "expected[0].attributes.updated_on",
             "expected[1].attributes.created_at",
             "expected[1].attributes.updated_at",
+            "expected[1].attributes.updated_on",
             "expected[2].attributes.created_at",
             "expected[2].attributes.updated_at",
+            "expected[2].attributes.updated_on",
             "value[0].attributes.created_at",
             "value[0].attributes.updated_at",
+            "value[0].attributes.updated_on",
             "value[1].attributes.created_at",
             "value[1].attributes.updated_at",
+            "value[1].attributes.updated_on",
             "value[2].attributes.created_at",
             "value[2].attributes.updated_at",
+            "value[2].attributes.updated_on",
             "value[3].attributes.created_at",
             "value[3].attributes.updated_at",
+            "value[3].attributes.updated_on",
             "value[4].attributes.created_at",
             "value[4].attributes.updated_at",
+            "value[4].attributes.updated_on",
             "value[5].attributes.created_at",
-            "value[5].attributes.updated_at"
+            "value[5].attributes.updated_at",
+            "value[5].attributes.updated_on"
           ],
           "statements_volatile": true
         }
@@ -1242,9 +1239,9 @@
               "binds": [
                 4,
                 "my book",
-                "2026-12-02 17:05:07.140722",
-                "2026-12-02 17:05:07.140722",
-                "2026-12-02"
+                "2026-12-23 09:46:31.254928",
+                "2026-12-23 09:46:31.254928",
+                "2026-12-23"
               ]
             },
             {
@@ -1398,9 +1395,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T17:05:07.174599Z",
-              "updated_at": "2026-12-02T17:05:07.174599Z",
-              "updated_on": "2026-12-02"
+              "created_at": "2026-12-23T09:46:31.441293Z",
+              "updated_at": "2026-12-23T09:46:31.441293Z",
+              "updated_on": "2026-12-23"
             }
           },
           "value": {
@@ -1429,9 +1426,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T17:05:07.175363Z",
-              "updated_at": "2026-12-02T17:05:07.175363Z",
-              "updated_on": "2026-12-02"
+              "created_at": "2026-12-23T09:46:31.441952Z",
+              "updated_at": "2026-12-23T09:46:31.441952Z",
+              "updated_on": "2026-12-23"
             }
           },
           "inner": [
@@ -1463,9 +1460,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:05:07.174599",
-                "2026-12-02 17:05:07.174599",
-                "2026-12-02"
+                "2026-12-23 09:46:31.441293",
+                "2026-12-23 09:46:31.441293",
+                "2026-12-23"
               ]
             },
             {
@@ -1481,9 +1478,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:05:07.175363",
-                "2026-12-02 17:05:07.175363",
-                "2026-12-02"
+                "2026-12-23 09:46:31.441952",
+                "2026-12-23 09:46:31.441952",
+                "2026-12-23"
               ]
             },
             {
@@ -1507,8 +1504,10 @@
           "volatile_paths": [
             "expected.attributes.created_at",
             "expected.attributes.updated_at",
+            "expected.attributes.updated_on",
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ],
           "statements_volatile": true
         }

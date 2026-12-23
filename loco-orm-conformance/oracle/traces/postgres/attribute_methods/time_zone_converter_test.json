@@ -15,10 +15,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+            "__object": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
+            "ivars": {
+              "@delegate_dc_obj": {
+                "__type": "ActiveRecord::Type::DateTime"
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+            "__object": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
+            "ivars": {
+              "@delegate_dc_obj": {
+                "__type": "ActiveRecord::Type::DateTime"
+              }
+            }
           },
           "inner": [
             {
@@ -27,7 +37,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -44,7 +53,12 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+            "__object": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
+            "ivars": {
+              "@delegate_dc_obj": {
+                "__type": "ActiveRecord::Type::DateTime"
+              }
+            }
           },
           "value": "foo",
           "inner": [
@@ -58,10 +72,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -110,11 +121,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"bonus_time\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
-              "name": "#<Class:0x00007f5cd4884f68> Create",
+              "name": "#<Class:0x00007fa0b0873400> Create",
               "binds": [
                 "23:00:00",
-                "2026-12-08 04:38:39.091715",
-                "2026-12-08 04:38:39.091715"
+                "2026-12-23 10:03:30.467508",
+                "2026-12-23 10:03:30.467508"
               ]
             },
             {
@@ -180,9 +191,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 32,
@@ -197,9 +206,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 33,
@@ -214,9 +221,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 34,
@@ -231,9 +236,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 38,
@@ -248,9 +251,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 39,
@@ -265,9 +266,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 40,
@@ -282,9 +281,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

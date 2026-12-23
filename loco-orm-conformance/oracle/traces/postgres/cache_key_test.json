@@ -14,8 +14,8 @@
           "line": 32,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "active_record/cache_key_test/cache_mes/1-20261208043825667157",
-          "value": "active_record/cache_key_test/cache_mes/1-20261208043825667157",
+          "expected": "active_record/cache_key_test/cache_mes/1-20261223100204177703",
+          "value": "active_record/cache_key_test/cache_mes/1-20261223100204177703",
           "inner": [
             {
               "kind": "assert",
@@ -48,8 +48,8 @@
               "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
               "binds": [
-                "2026-12-08 04:38:25.667157",
-                "2026-12-08 04:38:25.667157"
+                "2026-12-23 10:02:04.177703",
+                "2026-12-23 10:02:04.177703"
               ]
             },
             {
@@ -121,8 +121,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:25.239992",
-                "2026-12-08 04:38:25.239992"
+                "2026-12-23 10:02:03.987169",
+                "2026-12-23 10:02:03.987169"
               ]
             },
             {
@@ -147,8 +147,8 @@
           "line": 47,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "active_record/cache_key_test/cache_me_with_versions/1-20261208043824437560",
-          "value": "active_record/cache_key_test/cache_me_with_versions/1-20261208043824437560",
+          "expected": "active_record/cache_key_test/cache_me_with_versions/1-20261223100203361791",
+          "value": "active_record/cache_key_test/cache_me_with_versions/1-20261223100203361791",
           "inner": [
             {
               "kind": "assert",
@@ -181,8 +181,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:24.437560",
-                "2026-12-08 04:38:24.437560"
+                "2026-12-23 10:02:03.361791",
+                "2026-12-23 10:02:03.361791"
               ]
             },
             {
@@ -201,8 +201,8 @@
           "line": 50,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "active_record/cache_key_test/cache_mes/1-20261208043824444150",
-          "value": "active_record/cache_key_test/cache_mes/1-20261208043824444150",
+          "expected": "active_record/cache_key_test/cache_mes/1-20261223100203365647",
+          "value": "active_record/cache_key_test/cache_mes/1-20261223100203365647",
           "inner": [
             {
               "kind": "assert",
@@ -219,8 +219,8 @@
               "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
               "binds": [
-                "2026-12-08 04:38:24.444150",
-                "2026-12-08 04:38:24.444150"
+                "2026-12-23 10:02:03.365647",
+                "2026-12-23 10:02:03.365647"
               ]
             },
             {
@@ -284,8 +284,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:24.660996",
-                "2026-12-08 04:38:24.660996"
+                "2026-12-23 10:02:03.462915",
+                "2026-12-23 10:02:03.462915"
               ]
             },
             {
@@ -306,9 +306,7 @@
       "line": 86,
       "outcome": "skip",
       "message": "Mysql2, Trilogy, and PostgreSQL don't return a string value for updated_at",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -357,8 +355,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:26.598849",
-                "2026-12-08 04:38:26.598849"
+                "2026-12-23 10:02:04.886172",
+                "2026-12-23 10:02:04.886172"
               ]
             },
             {
@@ -425,8 +423,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:25.427925",
-                "2026-12-08 04:38:25.427925"
+                "2026-12-23 10:02:04.083938",
+                "2026-12-23 10:02:04.083938"
               ]
             },
             {
@@ -493,8 +491,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:25.895720",
-                "2026-12-08 04:38:25.895720"
+                "2026-12-23 10:02:04.331014",
+                "2026-12-23 10:02:04.331014"
               ]
             },
             {
@@ -523,9 +521,7 @@
       "line": 65,
       "outcome": "skip",
       "message": "Mysql2, Trilogy, and PostgreSQL don't return a string value for updated_at",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -578,8 +574,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:26.271186",
-                "2026-12-08 04:38:26.271186"
+                "2026-12-23 10:02:04.703252",
+                "2026-12-23 10:02:04.703252"
               ]
             },
             {
@@ -619,8 +615,8 @@
               "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
               "binds": [
-                "2026-12-08 04:38:26.273001",
-                "2026-12-08 04:38:26.273001"
+                "2026-12-23 10:02:04.704674",
+                "2026-12-23 10:02:04.704674"
               ]
             },
             {
@@ -641,9 +637,7 @@
       "line": 53,
       "outcome": "skip",
       "message": "Mysql2, Trilogy, and PostgreSQL don't return a string value for updated_at",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -713,8 +707,8 @@
               "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
               "binds": [
-                "2026-12-08 04:38:26.101718",
-                "2026-12-08 04:38:26.101718"
+                "2026-12-23 10:02:04.529305",
+                "2026-12-23 10:02:04.529305"
               ]
             },
             {

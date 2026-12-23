@@ -106,8 +106,14 @@ async fn result__test_column_types_handles_nil_types_in_the_column_types_array()
         values(),
         vec![Some(CastType::Integer), None],
     );
-    check("L159", &result.column_type("col1").is_some());
-    check("L160", &result.column_type("col2").is_some());
+    // `assert_not_nil`: the type object itself.
+    let recorded = |name: &str| {
+        result
+            .column_type(name)
+            .map(|t| serde_json::json!({ "__type": t.ser()["__class"] }))
+    };
+    check("L159", &recorded("col1"));
+    check("L160", &recorded("col2"));
     let identity = result
         .column_type("col2")
         .unwrap_or_else(|| panic!("col2 has a type"));

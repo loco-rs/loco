@@ -89,9 +89,7 @@
           "gps_location": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

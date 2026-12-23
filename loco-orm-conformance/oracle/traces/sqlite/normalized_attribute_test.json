@@ -221,7 +221,7 @@
             },
             {
               "sql": "INSERT INTO \"aircraft\" (\"name\") VALUES (?) RETURNING \"id\", \"manufactured_at\"",
-              "name": "#<Class:0x00007ffa2c3610e0> Create",
+              "name": "#<Class:0x00007fd6e9ee9f68> Create",
               "binds": [
                 "1"
               ]
@@ -246,9 +246,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -263,9 +261,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 77,
@@ -280,9 +276,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 79,
@@ -297,9 +291,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

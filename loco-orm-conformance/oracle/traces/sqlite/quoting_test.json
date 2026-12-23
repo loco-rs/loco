@@ -55,9 +55,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -115,9 +113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -167,9 +163,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 173,
@@ -184,9 +178,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -230,9 +222,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -405,9 +395,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -606,9 +594,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -658,9 +644,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 50,
@@ -675,9 +659,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 51,
@@ -692,9 +674,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -860,8 +840,8 @@
           "line": 56,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-08",
-          "value": "2026-12-08",
+          "expected": "2026-12-23",
+          "value": "2026-12-23",
           "inner": [
             {
               "kind": "assert",
@@ -878,6 +858,11 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
@@ -896,8 +881,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 131,
-          "expected": "2026-12-08 04:38:01",
-          "value": "2026-12-08 04:38:01",
+          "expected": "2026-12-23 09:48:32",
+          "value": "2026-12-23 09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -937,8 +922,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 122,
-          "expected": "2026-12-08 04:38:01",
-          "value": "2026-12-08 04:38:01",
+          "expected": "2026-12-23 09:48:32",
+          "value": "2026-12-23 09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -1085,8 +1070,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 85,
-          "expected": "04:38:01",
-          "value": "04:38:01",
+          "expected": "09:48:32",
+          "value": "09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -1126,8 +1111,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 74,
-          "expected": "04:38:01",
-          "value": "04:38:01",
+          "expected": "09:48:32",
+          "value": "09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -1167,8 +1152,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 67,
-          "expected": "2026-12-08 04:38:01",
-          "value": "2026-12-08 04:38:01",
+          "expected": "2026-12-23 09:48:32",
+          "value": "2026-12-23 09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -1208,8 +1193,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 60,
-          "expected": "2026-12-08 04:38:01",
-          "value": "2026-12-08 04:38:01",
+          "expected": "2026-12-23 09:48:32",
+          "value": "2026-12-23 09:48:32",
           "inner": [
             {
               "kind": "assert",
@@ -1318,8 +1303,8 @@
           "line": 221,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-08",
-          "value": "2026-12-08",
+          "expected": "2026-12-23",
+          "value": "2026-12-23",
           "inner": [
             {
               "kind": "assert",
@@ -1336,6 +1321,11 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
@@ -1464,9 +1454,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1518,8 +1506,8 @@
           "line": 231,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-08 04:38:01.541365",
-          "value": "2026-12-08 04:38:01.541365",
+          "expected": "2026-12-23 09:48:32.813750",
+          "value": "2026-12-23 09:48:32.813750",
           "inner": [
             {
               "kind": "assert",

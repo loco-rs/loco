@@ -64,7 +64,7 @@
               "sql": "INSERT INTO \"accounts\" (\"updated_at\") VALUES (?) RETURNING \"id\"",
               "name": "SignedIdTest::GetSignedIDInCallback Create",
               "binds": [
-                "2026-12-02 17:05:06.251015"
+                "2026-12-23 09:46:25.923779"
               ]
             },
             {
@@ -190,7 +190,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"companies\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"toys\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 17:05:06.085576'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 17:05:06.085576'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 17:05:06.085576'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 17:05:06.085576'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 17:05:06.085576'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 17:05:06.085576');\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807');\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317'), (2, 'Doll', 2, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317'), (3, 'Bulbuli', 4, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317')",
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"companies\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"toys\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-23 09:46:25.667676'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-23 09:46:25.667676'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-23 09:46:25.667676'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-23 09:46:25.667676'), (5, 6, NULL, 55, 'active', NULL, '2026-12-23 09:46:25.667676'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-23 09:46:25.667676');\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:46:25.674736', '2026-12-23 09:46:25.674736'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:46:25.674736', '2026-12-23 09:46:25.674736'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:46:25.674736', '2026-12-23 09:46:25.674736'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:46:25.674736', '2026-12-23 09:46:25.674736');\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-23 09:46:25.675410', '2026-12-23 09:46:25.675410'), (2, 'Doll', 2, NULL, '2026-12-23 09:46:25.675410', '2026-12-23 09:46:25.675410'), (3, 'Bulbuli', 4, NULL, '2026-12-23 09:46:25.675410', '2026-12-23 09:46:25.675410')",
               "name": "Fixtures Load"
             },
             {
@@ -445,9 +445,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -655,7 +653,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -667,7 +665,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -855,7 +853,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -867,7 +865,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -967,8 +965,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "value": {
@@ -978,8 +976,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "inner": [
@@ -1139,9 +1137,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1167,7 +1163,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -1179,7 +1175,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -1366,7 +1362,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -1378,7 +1374,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -1488,8 +1484,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "value": {
@@ -1499,8 +1495,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "inner": [
@@ -1580,8 +1576,8 @@
               "name": "Bone",
               "pet_id": 1,
               "integer": null,
-              "created_at": "2026-12-02T17:05:06.089317Z",
-              "updated_at": "2026-12-02T17:05:06.089317Z"
+              "created_at": "2026-12-23T09:46:25.675410Z",
+              "updated_at": "2026-12-23T09:46:25.675410Z"
             }
           },
           "value": {
@@ -1591,8 +1587,8 @@
               "name": "Bone",
               "pet_id": 1,
               "integer": null,
-              "created_at": "2026-12-02T17:05:06.089317Z",
-              "updated_at": "2026-12-02T17:05:06.089317Z"
+              "created_at": "2026-12-23T09:46:25.675410Z",
+              "updated_at": "2026-12-23T09:46:25.675410Z"
             }
           },
           "inner": [
@@ -1673,7 +1669,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -1685,7 +1681,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -1764,7 +1760,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -1776,7 +1772,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -1918,9 +1914,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1944,8 +1938,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "value": {
@@ -1955,8 +1949,8 @@
               "shop_id": 37647470,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T17:05:06.088807Z",
-              "updated_at": "2026-12-02T17:05:06.088807Z"
+              "created_at": "2026-12-23T09:46:25.674736Z",
+              "updated_at": "2026-12-23T09:46:25.674736Z"
             }
           },
           "inner": [
@@ -2036,8 +2030,8 @@
               "name": "Bone",
               "pet_id": 1,
               "integer": null,
-              "created_at": "2026-12-02T17:05:06.089317Z",
-              "updated_at": "2026-12-02T17:05:06.089317Z"
+              "created_at": "2026-12-23T09:46:25.675410Z",
+              "updated_at": "2026-12-23T09:46:25.675410Z"
             }
           },
           "value": {
@@ -2047,8 +2041,8 @@
               "name": "Bone",
               "pet_id": 1,
               "integer": null,
-              "created_at": "2026-12-02T17:05:06.089317Z",
-              "updated_at": "2026-12-02T17:05:06.089317Z"
+              "created_at": "2026-12-23T09:46:25.675410Z",
+              "updated_at": "2026-12-23T09:46:25.675410Z"
             }
           },
           "inner": [
@@ -2129,7 +2123,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -2141,7 +2135,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -2220,7 +2214,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -2232,7 +2226,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -2311,7 +2305,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -2323,7 +2317,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -2692,7 +2686,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "passed": true,
@@ -2753,9 +2747,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 276,
@@ -2770,7 +2762,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "passed": true,
@@ -2795,9 +2787,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2815,9 +2805,7 @@
           "occurrence": 0,
           "kind": "assert_raises",
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "match": {
               "__regexp": "to use signed IDs",
               "options": 0
@@ -2960,9 +2948,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 227,
@@ -2986,9 +2972,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 228,
@@ -3008,9 +2992,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3097,7 +3079,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "value": {
@@ -3109,7 +3091,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T17:05:06.085576Z"
+              "updated_at": "2026-12-23T09:46:25.667676Z"
             }
           },
           "inner": [
@@ -3318,9 +3300,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

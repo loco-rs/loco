@@ -87,10 +87,54 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "TuningPeg",
+                "attributes": {
+                  "id": 2,
+                  "guitar_id": 1,
+                  "pitch": null
+                }
+              },
+              "@attribute": {
+                "__sym": "pitch"
+              },
+              "@raw_type": {
+                "__sym": "not_a_number"
+              },
+              "@type": {
+                "__sym": "not_a_number"
+              },
+              "@options": {
+                ":value": null
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "TuningPeg",
+                "attributes": {
+                  "id": 2,
+                  "guitar_id": 1,
+                  "pitch": null
+                }
+              },
+              "@attribute": {
+                "__sym": "pitch"
+              },
+              "@raw_type": {
+                "__sym": "not_a_number"
+              },
+              "@type": {
+                "__sym": "not_a_number"
+              },
+              "@options": {
+                ":value": null
+              }
+            }
           },
           "inner": [
             {
@@ -99,10 +143,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 19,
@@ -121,9 +162,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 20,
@@ -142,9 +181,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 21,
@@ -159,9 +196,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 22,
@@ -188,9 +223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -235,7 +268,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f78b3913a38> Create"
+              "name": "#<Class:0x00007fbc6dd27630> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -247,7 +280,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f78b391add8> Create",
+              "name": "#<Class:0x00007fbc6dd2b190> Create",
               "binds": [
                 1,
                 1.0
@@ -263,7 +296,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f78b391add8> Create",
+              "name": "#<Class:0x00007fbc6dd2b190> Create",
               "binds": [
                 1,
                 2.0
@@ -297,10 +330,54 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "TuningPeg",
+                "attributes": {
+                  "id": 2,
+                  "guitar_id": 1,
+                  "pitch": null
+                }
+              },
+              "@attribute": {
+                "__sym": "pitch"
+              },
+              "@raw_type": {
+                "__sym": "not_a_number"
+              },
+              "@type": {
+                "__sym": "not_a_number"
+              },
+              "@options": {
+                ":value": null
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "TuningPeg",
+                "attributes": {
+                  "id": 2,
+                  "guitar_id": 1,
+                  "pitch": null
+                }
+              },
+              "@attribute": {
+                "__sym": "pitch"
+              },
+              "@raw_type": {
+                "__sym": "not_a_number"
+              },
+              "@type": {
+                "__sym": "not_a_number"
+              },
+              "@options": {
+                ":value": null
+              }
+            }
           },
           "inner": [
             {
@@ -309,10 +386,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 53,
@@ -331,9 +405,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 54,
@@ -352,9 +424,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 55,
@@ -369,9 +439,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 56,
@@ -398,9 +466,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -445,7 +511,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f78b31cf010> Create"
+              "name": "#<Class:0x00007fbc6d8d1ae0> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -471,9 +537,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 73,
@@ -492,9 +556,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -509,9 +571,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 75,
@@ -538,9 +598,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -586,10 +644,56 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "Pet",
+                "attributes": {
+                  "pet_id": null,
+                  "name": null,
+                  "owner_id": null,
+                  "integer": null,
+                  "created_at": null,
+                  "updated_at": null
+                }
+              },
+              "@attribute": {
+                "__sym": "name"
+              },
+              "@raw_type": {
+                "__sym": "blank"
+              },
+              "@type": {
+                "__sym": "blank"
+              },
+              "@options": {}
+            }
           },
           "value": {
-            "__opaque": "ActiveModel::Error"
+            "__object": "ActiveModel::Error",
+            "ivars": {
+              "@base": {
+                "__record": "Pet",
+                "attributes": {
+                  "pet_id": null,
+                  "name": null,
+                  "owner_id": null,
+                  "integer": null,
+                  "created_at": null,
+                  "updated_at": null
+                }
+              },
+              "@attribute": {
+                "__sym": "name"
+              },
+              "@raw_type": {
+                "__sym": "blank"
+              },
+              "@type": {
+                "__sym": "blank"
+              },
+              "@options": {}
+            }
           },
           "inner": [
             {
@@ -598,10 +702,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 108,
@@ -620,9 +721,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 109,
@@ -641,9 +740,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 110,
@@ -658,9 +755,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 111,
@@ -693,9 +788,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

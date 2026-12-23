@@ -5,6 +5,7 @@
 # Usage: ruby bin/stats.rb   (prints a Markdown table)
 
 require "json"
+Encoding.default_external = Encoding::UTF_8
 
 HERE = File.expand_path("..", __dir__)
 areas = File.readlines(File.join(HERE, "inscope.tsv"), chomp: true).to_h { |l| l.split("\t").reverse }

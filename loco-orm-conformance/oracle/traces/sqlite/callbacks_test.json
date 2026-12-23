@@ -56,9 +56,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -117,9 +115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -172,9 +168,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 388,
@@ -189,9 +183,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 389,
@@ -206,9 +198,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 390,
@@ -223,9 +213,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -291,9 +279,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 434,
@@ -308,10 +294,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_created_on": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_on": "2026-12-02T17:02:53.567346Z"
+              "legacy_created_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_created_on": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_on": "2026-12-23T09:41:27.026888Z"
             }
           },
           "value": {
@@ -323,10 +309,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_created_on": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_on": "2026-12-02T17:02:53.567346Z"
+              "legacy_created_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_created_on": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_on": "2026-12-23T09:41:27.026888Z"
             }
           },
           "inner": [
@@ -336,9 +322,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.legacy_created_at",
@@ -364,10 +348,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_created_on": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_on": "2026-12-02T17:02:53.567346Z"
+              "legacy_created_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_created_on": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_on": "2026-12-23T09:41:27.026888Z"
             }
           },
           "inner": [
@@ -444,9 +428,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 441,
@@ -460,9 +442,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -521,9 +501,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -584,9 +562,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 406,
@@ -610,9 +586,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 407,
@@ -627,10 +601,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_created_on": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_on": "2026-12-02T17:02:53.567346Z"
+              "legacy_created_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_created_on": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_on": "2026-12-23T09:41:27.026888Z"
             }
           },
           "value": {
@@ -642,10 +616,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_at": "2026-12-02T17:02:53.567346Z",
-              "legacy_created_on": "2026-12-02T17:02:53.567346Z",
-              "legacy_updated_on": "2026-12-02T17:02:53.567346Z"
+              "legacy_created_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_at": "2026-12-23T09:41:27.026888Z",
+              "legacy_created_on": "2026-12-23T09:41:27.026888Z",
+              "legacy_updated_on": "2026-12-23T09:41:27.026888Z"
             }
           },
           "inner": [
@@ -655,9 +629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.legacy_created_at",
@@ -714,9 +686,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 413,
@@ -740,9 +710,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 417,
@@ -784,9 +752,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 388,
@@ -801,9 +767,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 389,
@@ -818,9 +782,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 390,
@@ -835,9 +797,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -898,9 +858,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 388,
@@ -915,9 +873,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 389,
@@ -932,9 +888,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 390,
@@ -949,9 +903,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2873,9 +2825,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 473,
@@ -3239,7 +3189,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:53.567346', '2026-12-02 17:02:53.567346')",
+              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:41:27.026888', '2026-12-23 09:41:27.026888')",
               "name": "Fixtures Load"
             },
             {

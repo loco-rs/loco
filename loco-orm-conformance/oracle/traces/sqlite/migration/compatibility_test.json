@@ -81,9 +81,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 398,
@@ -104,9 +102,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -263,9 +259,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -414,9 +408,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -517,9 +509,7 @@
           "occurrence": 0,
           "kind": "assert_difference",
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "TestModel.count": 1
           },
           "value": null,
@@ -645,9 +635,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -832,9 +820,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 418,
@@ -855,9 +841,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1010,7 +994,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"testings\" ADD \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.449841'",
+              "sql": "ALTER TABLE \"testings\" ADD \"published_at\" datetime DEFAULT '2026-12-23 09:42:39.739071'",
               "name": null
             },
             {
@@ -1062,7 +1046,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"testings\" ADD \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.572660'",
+              "sql": "ALTER TABLE \"testings\" ADD \"published_at\" datetime DEFAULT '2026-12-23 09:42:40.065280'",
               "name": null
             },
             {
@@ -1120,9 +1104,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 564,
@@ -1149,9 +1131,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -1169,9 +1149,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -1224,7 +1202,7 @@
           },
           "value": {
             "__exception": "StandardError",
-            "message": "Directly inheriting from ActiveRecord::Migration is not supported. Please specify the Active Record release the migration was written for:\n\n  class #<Class:0x00007f0ca925e740>::LegacyMigration < ActiveRecord::Migration[8.1]"
+            "message": "Directly inheriting from ActiveRecord::Migration is not supported. Please specify the Active Record release the migration was written for:\n\n  class #<Class:0x00007fbc2cf92500>::LegacyMigration < ActiveRecord::Migration[8.1]"
           },
           "inner": [
             {
@@ -1251,7 +1229,7 @@
           "expected": {
             "__regexp": "LegacyMigration < ActiveRecord::Migration\\[\\d\\.\\d\\]"
           },
-          "value": "Directly inheriting from ActiveRecord::Migration is not supported. Please specify the Active Record release the migration was written for:\n\n  class #<Class:0x00007f0ca925e740>::LegacyMigration < ActiveRecord::Migration[8.1]",
+          "value": "Directly inheriting from ActiveRecord::Migration is not supported. Please specify the Active Record release the migration was written for:\n\n  class #<Class:0x00007fbc2cf92500>::LegacyMigration < ActiveRecord::Migration[8.1]",
           "inner": [
             {
               "kind": "assert",
@@ -1263,9 +1241,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -1419,9 +1395,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1492,9 +1466,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -1842,9 +1814,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2126,9 +2096,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 439,
@@ -2149,9 +2117,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2220,9 +2186,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 543,
@@ -2230,9 +2194,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 5,
@@ -2300,7 +2262,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar(5), \"bar\" varchar(100), \"created_at\" datetime DEFAULT '2026-12-02 17:03:35.465486' NOT NULL, \"updated_at\" datetime DEFAULT '2026-12-02 17:03:35.465486' NOT NULL)",
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar(5), \"bar\" varchar(100), \"created_at\" datetime DEFAULT '2026-12-23 09:42:39.792091' NOT NULL, \"updated_at\" datetime DEFAULT '2026-12-23 09:42:39.792091' NOT NULL)",
               "name": null
             },
             {
@@ -2336,9 +2298,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2406,7 +2366,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar(5), \"bar\" varchar(100), \"created_at\" datetime DEFAULT '2026-12-02 17:03:35.454357' NOT NULL, \"updated_at\" datetime DEFAULT '2026-12-02 17:03:35.454357' NOT NULL)",
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar(5), \"bar\" varchar(100), \"created_at\" datetime DEFAULT '2026-12-23 09:42:39.749168' NOT NULL, \"updated_at\" datetime DEFAULT '2026-12-23 09:42:39.749168' NOT NULL)",
               "name": null
             },
             {
@@ -2442,9 +2402,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2503,9 +2461,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -2608,9 +2564,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2713,9 +2667,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2774,9 +2726,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -2835,9 +2785,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -3040,7 +2988,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.118544')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:39.181393')",
               "name": null
             },
             {
@@ -3493,7 +3441,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.178818')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:39.257755')",
               "name": null
             },
             {
@@ -3982,7 +3930,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:34.882825')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:38.442584')",
               "name": null
             },
             {
@@ -4304,7 +4252,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:34.763451' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:42:38.078241' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -4424,7 +4372,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:34.777420' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:42:38.092301' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -4480,7 +4428,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:34.779476')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:38.115000')",
               "name": null
             },
             {
@@ -4544,7 +4492,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:34.755319' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:42:38.061863' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -4604,7 +4552,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:34.707527' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:42:37.970002' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -4979,7 +4927,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.678512')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:40.164307')",
               "name": null
             },
             {
@@ -5468,7 +5416,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-02 17:03:35.727921')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime DEFAULT '2026-12-23 09:42:40.219701')",
               "name": null
             },
             {
@@ -5957,7 +5905,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime(6) DEFAULT '2026-12-02 17:03:35.013212')",
+              "sql": "CREATE TABLE \"more_testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"published_at\" datetime(6) DEFAULT '2026-12-23 09:42:38.819157')",
               "name": null
             },
             {
@@ -6322,9 +6270,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -6391,9 +6337,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -6461,9 +6405,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -6542,9 +6484,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -6623,9 +6563,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -6692,9 +6630,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -6761,9 +6697,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -6842,9 +6776,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -6923,9 +6855,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -6992,9 +6922,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7061,9 +6989,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7142,9 +7068,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -7223,9 +7147,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -7292,9 +7214,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7361,9 +7281,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7395,7 +7313,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:03:34.796014' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:42:38.150870' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -7447,9 +7365,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -7528,9 +7444,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -7597,9 +7511,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7666,9 +7578,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -7747,9 +7657,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -7857,9 +7765,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -7883,9 +7789,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -7900,9 +7804,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 16,
@@ -7993,9 +7895,7 @@
       "line": 1186,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 1,
       "schema_queries": 0
     },
@@ -8055,9 +7955,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8119,9 +8017,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8229,9 +8125,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -8255,9 +8149,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -8272,9 +8164,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 16,
@@ -8326,9 +8216,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -8352,9 +8240,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -8369,9 +8255,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8423,9 +8307,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -8449,9 +8331,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -8466,9 +8346,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1174,
@@ -8491,9 +8369,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1177,
@@ -8594,9 +8470,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8704,9 +8578,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -8730,9 +8602,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -8747,9 +8617,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 16,
@@ -8840,9 +8708,7 @@
       "line": 1186,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 1,
       "schema_queries": 0
     },
@@ -8902,9 +8768,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8966,9 +8830,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9076,9 +8938,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -9102,9 +8962,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -9119,9 +8977,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 16,
@@ -9173,9 +9029,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -9199,9 +9053,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -9216,9 +9068,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -9274,9 +9124,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1326,
@@ -9300,9 +9148,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1327,
@@ -9317,9 +9163,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1174,
@@ -9342,9 +9186,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1177,
@@ -9445,9 +9287,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

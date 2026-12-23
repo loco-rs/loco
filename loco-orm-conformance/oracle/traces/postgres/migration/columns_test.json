@@ -52,9 +52,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -97,8 +95,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"girlfriend\") VALUES ($1, $2, $3) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:35.803382",
-                "2026-12-02 17:08:35.803382",
+                "2026-12-23 09:50:47.920035",
+                "2026-12-23 09:50:47.920035",
                 "bobette"
               ]
             },
@@ -192,9 +190,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -212,10 +208,25 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+            "parts": {
+              "name": "age",
+              "sql_type": "integer",
+              "type": "integer",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": 4,
+              "precision": null,
+              "scale": null,
+              "serial": null,
+              "identity": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "CREATE UNLOGGED TABLE \"test_models\" (\"id\" bigserial primary key, \"created_at\" timestamp(6), \"updated_at\" timestamp(6))",
@@ -255,26 +266,52 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+            "parts": {
+              "name": "age",
+              "sql_type": "character varying",
+              "type": "string",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "serial": null,
+              "identity": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 197,
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+            "parts": {
+              "name": "approved",
+              "sql_type": "boolean",
+              "type": "boolean",
+              "null": true,
+              "default": "true",
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "serial": null,
+              "identity": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 205,
@@ -300,13 +337,26 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+            "parts": {
+              "name": "approved",
+              "sql_type": "boolean",
+              "type": "boolean",
+              "null": true,
+              "default": "false",
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "serial": null,
+              "identity": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -358,9 +408,7 @@
       "line": 300,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 2,
       "schema_queries": 1
     },
@@ -371,9 +419,7 @@
       "line": 314,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 2,
       "schema_queries": 1
     },
@@ -522,9 +568,7 @@
       "line": 349,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 2,
       "schema_queries": 1
     },
@@ -548,7 +592,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::NotNullViolation",
-            "message": "PG::NotNullViolation: ERROR:  null value in column \"first_name\" of relation \"test_models\" violates not-null constraint\nDETAIL:  Failing row contains (1, 2026-12-02 17:08:35.883053, 2026-12-02 17:08:35.883053, null).\n"
+            "message": "PG::NotNullViolation: ERROR:  null value in column \"first_name\" of relation \"test_models\" violates not-null constraint\nDETAIL:  Failing row contains (1, 2026-12-23 09:50:48.998289, 2026-12-23 09:50:48.998289, null).\n"
           },
           "inner": [
             {
@@ -578,8 +622,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:35.883053",
-                "2026-12-02 17:08:35.883053"
+                "2026-12-23 09:50:48.998289",
+                "2026-12-23 09:50:48.998289"
               ]
             },
             {
@@ -609,9 +653,7 @@
           "occurrence": 0,
           "kind": "assert_difference",
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "TestModel.count": 1
           },
           "value": null,
@@ -655,8 +697,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:35.979066",
-                "2026-12-02 17:08:35.979066"
+                "2026-12-23 09:50:49.688920",
+                "2026-12-23 09:50:49.688920"
               ]
             },
             {
@@ -727,9 +769,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -870,9 +910,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1134,9 +1172,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1359,12 +1395,8 @@
           "line": 151,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -1447,9 +1479,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1557,8 +1587,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\") VALUES ($1, $2, $3) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:35.526532",
-                "2026-12-02 17:08:35.526532",
+                "2026-12-23 09:50:43.035760",
+                "2026-12-23 09:50:43.035760",
                 "foo"
               ]
             },
@@ -1746,9 +1776,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1809,8 +1837,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\") VALUES ($1, $2, $3) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:35.719446",
-                "2026-12-02 17:08:35.719446",
+                "2026-12-23 09:50:45.927936",
+                "2026-12-23 09:50:45.927936",
                 "foo"
               ]
             },

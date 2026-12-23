@@ -1527,7 +1527,7 @@
             {
               "kind": "refute_nil",
               "value": {
-                "__opaque": "ActiveModel::Type::String"
+                "__type": "ActiveModel::Type::String"
               }
             },
             {
@@ -1566,7 +1566,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

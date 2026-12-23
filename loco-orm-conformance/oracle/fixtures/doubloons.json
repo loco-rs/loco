@@ -35,9 +35,7 @@
           "weight": 2
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

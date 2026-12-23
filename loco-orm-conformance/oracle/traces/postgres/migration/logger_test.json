@@ -15,19 +15,29 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
-              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+              "__struct": "ActiveRecord::Migration::LoggerTest::Migration",
+              "members": {
+                "name": "a",
+                "version": 1
+              }
             },
             {
-              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+              "__struct": "ActiveRecord::Migration::LoggerTest::Migration",
+              "members": {
+                "name": "b",
+                "version": 2
+              }
             },
             {
-              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+              "__struct": "ActiveRecord::Migration::LoggerTest::Migration",
+              "members": {
+                "name": "c",
+                "version": 3
+              }
             }
           ],
           "inner": [
@@ -37,7 +47,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
@@ -59,7 +68,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:08:57.786815' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 10:22:32.415357' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {

@@ -69,9 +69,7 @@
           "tag_id": 903601338
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

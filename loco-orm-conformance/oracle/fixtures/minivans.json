@@ -8,9 +8,7 @@
   "tables": [
     {
       "table": "minivans",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "minivan_id",
@@ -41,9 +39,7 @@
           "color": "blue"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

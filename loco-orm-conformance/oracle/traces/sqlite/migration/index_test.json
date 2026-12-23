@@ -157,9 +157,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 94,
@@ -173,9 +171,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 4,
@@ -230,13 +226,9 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -276,9 +268,7 @@
           },
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -324,13 +314,9 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -354,9 +340,7 @@
           },
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -369,9 +353,7 @@
       "line": 294,
       "outcome": "skip",
       "message": "current adapter doesn't support include indexes",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -382,9 +364,7 @@
       "line": 314,
       "outcome": "skip",
       "message": "current adapter doesn't support include indexes",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -395,9 +375,7 @@
       "line": 304,
       "outcome": "skip",
       "message": "current adapter doesn't support include indexes",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -408,9 +386,7 @@
       "line": 331,
       "outcome": "skip",
       "message": "current adapter doesn't support nulls not distinct",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -421,9 +397,7 @@
       "line": 324,
       "outcome": "skip",
       "message": "current adapter doesn't support nulls not distinct",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 6,
       "schema_queries": 0
     },
@@ -563,9 +537,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -645,9 +617,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 195,
@@ -655,9 +625,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 196,
@@ -671,9 +639,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -809,9 +775,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 216,
@@ -825,9 +789,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -890,9 +852,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -902,9 +862,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -947,9 +905,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -959,9 +915,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 158,
@@ -969,9 +923,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 159,
@@ -985,9 +937,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1102,9 +1052,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 227,
@@ -1232,9 +1180,7 @@
           },
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1306,9 +1252,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1381,9 +1325,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 72,
@@ -1394,9 +1336,7 @@
           },
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1457,9 +1397,7 @@
           },
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,

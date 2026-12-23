@@ -55,9 +55,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -115,9 +113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 45,
@@ -141,8 +137,8 @@
               "sql": "INSERT INTO \"foos\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DateTimePrecisionTest::Foo Create",
               "binds": [
-                "2026-12-08 04:37:04",
-                "2026-12-08 04:37:04.123456"
+                "2026-12-23 09:49:22",
+                "2026-12-23 09:49:22.123456"
               ]
             },
             {
@@ -173,9 +169,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -272,9 +266,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 105,
@@ -289,9 +281,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 106,
@@ -306,9 +296,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 107,
@@ -323,9 +311,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 108,
@@ -340,9 +326,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -442,9 +426,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 124,
@@ -460,9 +442,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 125,
@@ -478,9 +458,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 126,
@@ -496,9 +474,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 127,
@@ -514,9 +490,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -614,9 +588,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 64,
@@ -640,8 +612,8 @@
               "sql": "INSERT INTO \"foos\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DateTimePrecisionTest::Foo Create",
               "binds": [
-                "2026-12-08 04:37:04",
-                "2026-12-08 04:37:04"
+                "2026-12-23 09:49:22",
+                "2026-12-23 09:49:22"
               ]
             },
             {
@@ -672,9 +644,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -722,9 +692,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -790,9 +758,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -858,9 +824,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -910,9 +874,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,

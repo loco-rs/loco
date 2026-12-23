@@ -389,7 +389,7 @@
             },
             {
               "sql": "INSERT INTO \"bytea_data_type\" (\"serialized\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3ea8d86240> Create",
+              "name": "#<Class:0x00007fa79d5dec50> Create",
               "binds": [
                 {
                   ":value": "hello world",
@@ -474,10 +474,25 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column",
+            "parts": {
+              "name": "payload",
+              "sql_type": "bytea",
+              "type": "binary",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "serial": null,
+              "identity": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",

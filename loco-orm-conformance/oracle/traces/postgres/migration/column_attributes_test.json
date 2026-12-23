@@ -82,9 +82,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -419,9 +417,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -453,8 +449,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"wealth\") VALUES ($1, $2, $3) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-05 15:55:54.072387",
-                "2026-12-05 15:55:54.072387",
+                "2026-12-23 09:50:26.970408",
+                "2026-12-23 09:50:26.970408",
                 "12345678901234567890.0123456789"
               ]
             },
@@ -489,9 +485,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -570,16 +564,16 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\", \"last_name\", \"bio\", \"age\", \"height\", \"wealth\", \"birthday\", \"favorite_day\", \"moment_of_truth\", \"male\") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-05 15:55:52.715592",
-                "2026-12-05 15:55:52.715592",
+                "2026-12-23 09:50:26.014444",
+                "2026-12-23 09:50:26.014444",
                 "bob",
                 "bobsen",
                 "I was born ....",
                 18,
                 1.78,
                 "12345678901234567890.0123456789",
-                "2008-12-05 15:55:52.702857",
-                "2026-11-25",
+                "2008-12-23 09:50:25.995470",
+                "2026-12-13",
                 "1782-10-10 21:40:18",
                 true
               ]
@@ -611,9 +605,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 151,
@@ -628,9 +620,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 152,
@@ -645,9 +635,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 157,
@@ -666,9 +654,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 159,
@@ -683,9 +669,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 161,
@@ -704,9 +688,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 162,
@@ -725,9 +707,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 163,
@@ -746,9 +726,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
@@ -767,9 +745,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 165,
@@ -788,9 +764,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 166,
@@ -809,9 +783,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 167,
@@ -830,9 +802,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 168,
@@ -851,9 +821,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -917,9 +885,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 176,
@@ -943,9 +909,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,

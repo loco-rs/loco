@@ -4454,7 +4454,7 @@
               "binds": [
                 "Stern",
                 2,
-                "2026-12-02 17:05:10.249935"
+                "2026-12-23 09:46:32.997858"
               ]
             },
             {
@@ -4494,7 +4494,7 @@
                 "id": 1,
                 "name": "Stern",
                 "ship_id": 2,
-                "updated_at": "2026-12-02T17:05:10.249935Z"
+                "updated_at": "2026-12-23T09:46:32.997858Z"
               }
             }
           ],
@@ -4873,7 +4873,7 @@
             "__record": "AuditLog",
             "attributes": {
               "id": null,
-              "message": "#<Proc:0x00007f375ac40200 /home/user/loco/loco-orm-conformance/oracle/vendor/bundle/ruby/3.3.0/gems/minitest-6.0.6/lib/minitest/assertions.rb:608>",
+              "message": "#<Proc:0x00007fdc7f249e70 /oracle/vendor/bundle/ruby/3.3.0/gems/minitest-6.0.6/lib/minitest/assertions.rb:608>",
               "developer_id": 1,
               "unvalidated_developer_id": null
             }
@@ -5097,7 +5097,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"developers_projects\";\nDELETE FROM \"projects\";\nDELETE FROM \"ships\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:05:10.126315', '2026-12-02 17:05:10.126315');\nINSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\", \"joined_on\", \"access_level\") VALUES (1, 2, '2004-10-10', '1'), (1, 1, '2004-10-10', '1'), (2, 1, NULL, '1'), (11, 1, NULL, '1');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"ships\" (\"id\", \"name\", \"pirate_id\", \"developer_id\", \"update_only_pirate_id\", \"treasures_count\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (751016583, 'Black Pearl', 959118195, NULL, NULL, '0', NULL, NULL, NULL, NULL), (2, 'Interceptor', NULL, NULL, NULL, '0', NULL, NULL, NULL, NULL)",
+              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"developers_projects\";\nDELETE FROM \"projects\";\nDELETE FROM \"ships\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:46:32.756047', '2026-12-23 09:46:32.756047');\nINSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\", \"joined_on\", \"access_level\") VALUES (1, 2, '2004-10-10', '1'), (1, 1, '2004-10-10', '1'), (2, 1, NULL, '1'), (11, 1, NULL, '1');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"ships\" (\"id\", \"name\", \"pirate_id\", \"developer_id\", \"update_only_pirate_id\", \"treasures_count\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (751016583, 'Black Pearl', 959118195, NULL, NULL, '0', NULL, NULL, NULL, NULL), (2, 'Interceptor', NULL, NULL, NULL, '0', NULL, NULL, NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -5179,7 +5179,7 @@
           "kind": "assert_match",
           "at": 696,
           "expected": "`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded.",
-          "value": "D, [2026-12-02T17:05:10.165317 #18561] DEBUG -- : \u001b[31m`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded.\u001b[0m\nD, [2026-12-02T17:05:10.167877 #18561] DEBUG -- :   \u001b[1m\u001b[36mAuditLog Load (0.2ms)\u001b[0m  \u001b[1m\u001b[34mSELECT \"audit_logs\".* FROM \"audit_logs\" WHERE \"audit_logs\".\"developer_id\" = ?\u001b[0m  [[\"developer_id\", 1]]\n",
+          "value": "D, [2026-12-23T09:46:32.797456 #15386] DEBUG -- : \u001b[31m`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded.\u001b[0m\nD, [2026-12-23T09:46:32.799205 #15386] DEBUG -- :   \u001b[1m\u001b[36mAuditLog Load (0.1ms)\u001b[0m  \u001b[1m\u001b[34mSELECT \"audit_logs\".* FROM \"audit_logs\" WHERE \"audit_logs\".\"developer_id\" = ?\u001b[0m  [[\"developer_id\", 1]]\n",
           "inner": [
             {
               "kind": "assert",
@@ -5271,8 +5271,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Arrr!",
-                "2026-12-02 17:05:10.357199",
-                "2026-12-02 17:05:10.357199"
+                "2026-12-23 09:46:33.041098",
+                "2026-12-23 09:46:33.041098"
               ]
             },
             {
@@ -5311,7 +5311,7 @@
           "kind": "assert_match",
           "at": 739,
           "expected": "`Treasure` is marked for strict_loading. The polymorphic association named `:looter` cannot be lazily loaded.",
-          "value": "D, [2026-12-02T17:05:10.360976 #18561] DEBUG -- : \u001b[31m`Treasure` is marked for strict_loading. The polymorphic association named `:looter` cannot be lazily loaded.\u001b[0m\nD, [2026-12-02T17:05:10.362272 #18561] DEBUG -- :   \u001b[1m\u001b[36mPirate Load (0.2ms)\u001b[0m  \u001b[1m\u001b[34mSELECT \"pirates\".* FROM \"pirates\" WHERE \"pirates\".\"id\" = ? LIMIT ?\u001b[0m  [[\"id\", 1], [\"LIMIT\", 1]]\n",
+          "value": "D, [2026-12-23T09:46:33.043448 #15386] DEBUG -- : \u001b[31m`Treasure` is marked for strict_loading. The polymorphic association named `:looter` cannot be lazily loaded.\u001b[0m\nD, [2026-12-23T09:46:33.044098 #15386] DEBUG -- :   \u001b[1m\u001b[36mPirate Load (0.1ms)\u001b[0m  \u001b[1m\u001b[34mSELECT \"pirates\".* FROM \"pirates\" WHERE \"pirates\".\"id\" = ? LIMIT ?\u001b[0m  [[\"id\", 1], [\"LIMIT\", 1]]\n",
           "inner": [
             {
               "kind": "assert",
@@ -5384,8 +5384,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Arrr!",
-                "2026-12-02 17:05:10.190439",
-                "2026-12-02 17:05:10.190439"
+                "2026-12-23 09:46:32.875966",
+                "2026-12-23 09:46:32.875966"
               ]
             },
             {
@@ -6070,10 +6070,10 @@
               "binds": [
                 "Joe",
                 1,
-                "2026-12-02 17:05:10.482059",
-                "2026-12-02 17:05:10.482059",
-                "2026-12-02 17:05:10.482059",
-                "2026-12-02 17:05:10.482059"
+                "2026-12-23 09:46:33.087167",
+                "2026-12-23 09:46:33.087167",
+                "2026-12-23 09:46:33.087167",
+                "2026-12-23 09:46:33.087167"
               ]
             },
             {
@@ -6090,8 +6090,8 @@
               "binds": [
                 12,
                 1,
-                "2026-12-02 17:05:10.486201",
-                "2026-12-02 17:05:10.486201"
+                "2026-12-23 09:46:33.088535",
+                "2026-12-23 09:46:33.088535"
               ]
             },
             {

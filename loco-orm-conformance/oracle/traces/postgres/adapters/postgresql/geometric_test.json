@@ -1081,10 +1081,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1,
+              "y": 2
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1.0,
+              "y": 2.0
+            }
           },
           "inner": [
             {
@@ -1093,7 +1101,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -1126,24 +1133,48 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 1,
+                "y": 2
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 2,
+                "y": 3
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 3,
+                "y": 4
+              }
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 1,
+                "y": 2
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 2,
+                "y": 3
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 3,
+                "y": 4
+              }
             }
           ],
           "inner": [
@@ -1153,7 +1184,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -1175,24 +1205,48 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 1,
+                "y": 2
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 2,
+                "y": 3
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 3,
+                "y": 4
+              }
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 1.0,
+                "y": 2.0
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 2.0,
+                "y": 3.0
+              }
             },
             {
-              "__opaque": "ActiveRecord::Point"
+              "__struct": "ActiveRecord::Point",
+              "members": {
+                "x": 3.0,
+                "y": 4.0
+              }
             }
           ],
           "inner": [
@@ -1202,7 +1256,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -1349,10 +1402,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 12.2,
+              "y": 13.3
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 12.2,
+              "y": 13.3
+            }
           },
           "inner": [
             {
@@ -1361,7 +1422,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -1382,10 +1442,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 12.2,
+              "y": 13.3
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 12.2,
+              "y": 13.3
+            }
           },
           "inner": [
             {
@@ -1394,7 +1462,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -1402,10 +1469,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 14.4,
+              "y": 15.5
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 14.4,
+              "y": 15.5
+            }
           },
           "inner": [
             {
@@ -1414,7 +1489,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -1422,10 +1496,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 14.4,
+              "y": 15.5
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 14.4,
+              "y": 15.5
+            }
           },
           "inner": [
             {
@@ -1434,7 +1516,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -1491,10 +1572,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1,
+              "y": 2
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1.0,
+              "y": 2.0
+            }
           },
           "inner": [
             {
@@ -1503,7 +1592,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -1524,10 +1612,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 3,
+              "y": 4
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 3.0,
+              "y": 4.0
+            }
           },
           "inner": [
             {
@@ -1536,7 +1632,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -1935,10 +2030,18 @@
               "id": 1,
               "x": null,
               "y": {
-                "__opaque": "ActiveRecord::Point"
+                "__struct": "ActiveRecord::Point",
+                "members": {
+                  "x": 12.2,
+                  "y": 13.3
+                }
               },
               "z": {
-                "__opaque": "ActiveRecord::Point"
+                "__struct": "ActiveRecord::Point",
+                "members": {
+                  "x": 14.4,
+                  "y": 15.5
+                }
               },
               "array_of_points": null,
               "legacy_x": [
@@ -1956,7 +2059,6 @@
             }
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -2128,10 +2230,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 10.0,
+              "y": 25.0
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 10.0,
+              "y": 25.0
+            }
           },
           "inner": [
             {
@@ -2140,7 +2250,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -2234,10 +2343,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 10,
+              "y": 25.2
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 10.0,
+              "y": 25.2
+            }
           },
           "inner": [
             {
@@ -2246,7 +2363,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -2293,13 +2409,25 @@
             "attributes": {
               "id": 1,
               "x": {
-                "__opaque": "ActiveRecord::Point"
+                "__struct": "ActiveRecord::Point",
+                "members": {
+                  "x": 1.1,
+                  "y": 2.2
+                }
               },
               "y": {
-                "__opaque": "ActiveRecord::Point"
+                "__struct": "ActiveRecord::Point",
+                "members": {
+                  "x": 12.2,
+                  "y": 13.3
+                }
               },
               "z": {
-                "__opaque": "ActiveRecord::Point"
+                "__struct": "ActiveRecord::Point",
+                "members": {
+                  "x": 14.4,
+                  "y": 15.5
+                }
               },
               "array_of_points": null,
               "legacy_x": null,
@@ -2314,7 +2442,6 @@
             }
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -2347,10 +2474,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1.1,
+              "y": 2.2
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1.1,
+              "y": 2.2
+            }
           },
           "inner": [
             {
@@ -2359,7 +2494,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -2485,10 +2619,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1,
+              "y": 2
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Point"
+            "__struct": "ActiveRecord::Point",
+            "members": {
+              "x": 1.0,
+              "y": 2.0
+            }
           },
           "inner": [
             {
@@ -2497,7 +2639,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",

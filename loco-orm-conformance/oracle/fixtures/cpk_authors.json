@@ -34,9 +34,7 @@
           "name": "Bob"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -51,7 +51,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.317570', '2026-12-02 17:04:14.317570'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.317570', '2026-12-02 17:04:14.317570'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.317570', '2026-12-02 17:04:14.317570'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.317570', '2026-12-02 17:04:14.317570')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.679540', '2026-12-23 09:44:02.679540'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.679540', '2026-12-23 09:44:02.679540'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.679540', '2026-12-23 09:44:02.679540'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.679540', '2026-12-23 09:44:02.679540')",
               "name": "Fixtures Load"
             },
             {
@@ -164,7 +164,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.297380', '2026-12-02 17:04:14.297380'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.297380', '2026-12-02 17:04:14.297380'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.297380', '2026-12-02 17:04:14.297380'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.297380', '2026-12-02 17:04:14.297380')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.639806', '2026-12-23 09:44:02.639806'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.639806', '2026-12-23 09:44:02.639806'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.639806', '2026-12-23 09:44:02.639806'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.639806', '2026-12-23 09:44:02.639806')",
               "name": "Fixtures Load"
             },
             {
@@ -219,9 +219,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -275,7 +273,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.272108', '2026-12-02 17:04:14.272108'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.272108', '2026-12-02 17:04:14.272108'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.272108', '2026-12-02 17:04:14.272108'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.272108', '2026-12-02 17:04:14.272108')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.559251', '2026-12-23 09:44:02.559251'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.559251', '2026-12-23 09:44:02.559251'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.559251', '2026-12-23 09:44:02.559251'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.559251', '2026-12-23 09:44:02.559251')",
               "name": "Fixtures Load"
             },
             {
@@ -373,7 +371,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.281699', '2026-12-02 17:04:14.281699'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.281699', '2026-12-02 17:04:14.281699'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.281699', '2026-12-02 17:04:14.281699'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.281699', '2026-12-02 17:04:14.281699')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.589800', '2026-12-23 09:44:02.589800'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.589800', '2026-12-23 09:44:02.589800'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.589800', '2026-12-23 09:44:02.589800'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.589800', '2026-12-23 09:44:02.589800')",
               "name": "Fixtures Load"
             },
             {
@@ -467,7 +465,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.286025', '2026-12-02 17:04:14.286025'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.286025', '2026-12-02 17:04:14.286025'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.286025', '2026-12-02 17:04:14.286025'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.286025', '2026-12-02 17:04:14.286025')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.603857', '2026-12-23 09:44:02.603857'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.603857', '2026-12-23 09:44:02.603857'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.603857', '2026-12-23 09:44:02.603857'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.603857', '2026-12-23 09:44:02.603857')",
               "name": "Fixtures Load"
             },
             {
@@ -561,7 +559,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.366288', '2026-12-02 17:04:14.366288'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.366288', '2026-12-02 17:04:14.366288'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.366288', '2026-12-02 17:04:14.366288'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.366288', '2026-12-02 17:04:14.366288')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.781394', '2026-12-23 09:44:02.781394'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.781394', '2026-12-23 09:44:02.781394'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.781394', '2026-12-23 09:44:02.781394'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.781394', '2026-12-23 09:44:02.781394')",
               "name": "Fixtures Load"
             },
             {
@@ -655,7 +653,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.302147', '2026-12-02 17:04:14.302147'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.302147', '2026-12-02 17:04:14.302147'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.302147', '2026-12-02 17:04:14.302147'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.302147', '2026-12-02 17:04:14.302147')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.664444', '2026-12-23 09:44:02.664444'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.664444', '2026-12-23 09:44:02.664444'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.664444', '2026-12-23 09:44:02.664444'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.664444', '2026-12-23 09:44:02.664444')",
               "name": "Fixtures Load"
             },
             {
@@ -749,7 +747,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.324063', '2026-12-02 17:04:14.324063'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.324063', '2026-12-02 17:04:14.324063'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.324063', '2026-12-02 17:04:14.324063'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.324063', '2026-12-02 17:04:14.324063')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.687237', '2026-12-23 09:44:02.687237'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.687237', '2026-12-23 09:44:02.687237'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.687237', '2026-12-23 09:44:02.687237'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.687237', '2026-12-23 09:44:02.687237')",
               "name": "Fixtures Load"
             },
             {
@@ -868,7 +866,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.354338', '2026-12-02 17:04:14.354338'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.354338', '2026-12-02 17:04:14.354338'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.354338', '2026-12-02 17:04:14.354338'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.354338', '2026-12-02 17:04:14.354338')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.748168', '2026-12-23 09:44:02.748168'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.748168', '2026-12-23 09:44:02.748168'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.748168', '2026-12-23 09:44:02.748168'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.748168', '2026-12-23 09:44:02.748168')",
               "name": "Fixtures Load"
             },
             {
@@ -959,9 +957,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 469,
@@ -1003,9 +999,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1063,7 +1057,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.348135', '2026-12-02 17:04:14.348135'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.348135', '2026-12-02 17:04:14.348135'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.348135', '2026-12-02 17:04:14.348135'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.348135', '2026-12-02 17:04:14.348135')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.734552', '2026-12-23 09:44:02.734552'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.734552', '2026-12-23 09:44:02.734552'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.734552', '2026-12-23 09:44:02.734552'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.734552', '2026-12-23 09:44:02.734552')",
               "name": "Fixtures Load"
             },
             {
@@ -1133,9 +1127,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 452,
@@ -1156,9 +1148,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1212,7 +1202,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.290186', '2026-12-02 17:04:14.290186'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.290186', '2026-12-02 17:04:14.290186'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.290186', '2026-12-02 17:04:14.290186'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.290186', '2026-12-02 17:04:14.290186')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.625741', '2026-12-23 09:44:02.625741'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.625741', '2026-12-23 09:44:02.625741'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.625741', '2026-12-23 09:44:02.625741'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.625741', '2026-12-23 09:44:02.625741')",
               "name": "Fixtures Load"
             },
             {
@@ -1273,9 +1263,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1327,7 +1315,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.360066', '2026-12-02 17:04:14.360066'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.360066', '2026-12-02 17:04:14.360066'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.360066', '2026-12-02 17:04:14.360066'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.360066', '2026-12-02 17:04:14.360066')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.761349', '2026-12-23 09:44:02.761349'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.761349', '2026-12-23 09:44:02.761349'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.761349', '2026-12-23 09:44:02.761349'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.761349', '2026-12-23 09:44:02.761349')",
               "name": "Fixtures Load"
             },
             {
@@ -1390,9 +1378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 508,
@@ -1415,9 +1401,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 509,
@@ -1440,9 +1424,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 510,
@@ -1465,9 +1447,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 511,
@@ -1490,9 +1470,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1539,7 +1517,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:04:14.340392', '2026-12-02 17:04:14.340392'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:04:14.340392', '2026-12-02 17:04:14.340392'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:04:14.340392', '2026-12-02 17:04:14.340392'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:04:14.340392', '2026-12-02 17:04:14.340392')",
+              "sql": "DELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:44:02.708112', '2026-12-23 09:44:02.708112'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:44:02.708112', '2026-12-23 09:44:02.708112'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:44:02.708112', '2026-12-23 09:44:02.708112'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:44:02.708112', '2026-12-23 09:44:02.708112')",
               "name": "Fixtures Load"
             },
             {
@@ -1607,9 +1585,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1666,9 +1642,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 353,
@@ -1687,9 +1661,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 354,
@@ -1704,9 +1676,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -1791,9 +1761,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 3,
@@ -2022,9 +1990,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -2147,9 +2113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -2282,7 +2246,7 @@
             },
             {
               "sql": "INSERT INTO \"dashboards\" DEFAULT VALUES",
-              "name": "#<Class:0x00007f614d1912d8> Create"
+              "name": "#<Class:0x00007fd0547db730> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -2294,7 +2258,7 @@
             },
             {
               "sql": "INSERT INTO \"dashboards\" DEFAULT VALUES",
-              "name": "#<Class:0x00007f614d1912d8> Create"
+              "name": "#<Class:0x00007fd0547db730> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -2411,9 +2375,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2463,9 +2425,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2483,9 +2443,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": 1,
           "inner": [
@@ -2588,9 +2546,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -2650,9 +2606,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "MixedCaseMonkey",
@@ -2774,7 +2728,7 @@
           "expected": {
             "__regexp": "<NonPrimaryKey id: 100"
           },
-          "value": "#<NonPrimaryKey id: 100, created_at: \"2026-12-02 17:04:14.264028000 +0000\">",
+          "value": "#<NonPrimaryKey id: 100, created_at: \"2026-12-23 09:44:02.544384000 +0000\">",
           "inner": [
             {
               "kind": "assert",
@@ -2804,7 +2758,7 @@
               "name": "NonPrimaryKey Create",
               "binds": [
                 100,
-                "2026-12-02 17:04:14.264028"
+                "2026-12-23 09:44:02.544384"
               ]
             },
             {
@@ -2882,9 +2836,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 77,
@@ -2899,9 +2851,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2919,9 +2869,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "MixedCaseMonkey",
@@ -2988,9 +2936,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -3022,7 +2968,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"mixed_case_monkeys\";\nDELETE FROM \"movies\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"topics\";\nINSERT INTO \"mixed_case_monkeys\" (\"monkeyID\", \"fleaCount\") VALUES (1, 42), (2, 43);\nINSERT INTO \"movies\" (\"movieid\", \"name\") VALUES (1, 'Terminator'), (2, 'Gladiator');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:04:14.159611', '2026-12-02 17:04:14.159611'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:04:14.159611', '2026-12-02 17:04:14.159611'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:04:14.159611', '2026-12-02 17:04:14.159611'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:04:14.159611', '2026-12-02 17:04:14.159611'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:04:14.159611', '2026-12-02 17:04:14.159611')",
+              "sql": "DELETE FROM \"mixed_case_monkeys\";\nDELETE FROM \"movies\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"topics\";\nINSERT INTO \"mixed_case_monkeys\" (\"monkeyID\", \"fleaCount\") VALUES (1, 42), (2, 43);\nINSERT INTO \"movies\" (\"movieid\", \"name\") VALUES (1, 'Terminator'), (2, 'Gladiator');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:44:02.263579', '2026-12-23 09:44:02.263579'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:44:02.263579', '2026-12-23 09:44:02.263579'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:44:02.263579', '2026-12-23 09:44:02.263579'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:44:02.263579', '2026-12-23 09:44:02.263579'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:44:02.263579', '2026-12-23 09:44:02.263579')",
               "name": "Fixtures Load"
             },
             {
@@ -3151,9 +3097,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 101,
@@ -3179,9 +3123,9 @@
               "binds": [
                 "New Topic",
                 "test@test.com",
-                "2026-12-02 17:04:14.259823",
-                "2026-12-02 17:04:14.259787",
-                "2026-12-02 17:04:14.259787"
+                "2026-12-23 09:44:02.541037",
+                "2026-12-23 09:44:02.541000",
+                "2026-12-23 09:44:02.541000"
               ]
             },
             {
@@ -3247,9 +3191,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 176,
@@ -3264,9 +3206,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3470,9 +3410,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 278,
@@ -3495,9 +3433,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3547,9 +3483,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3600,9 +3534,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3645,9 +3577,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3755,9 +3685,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3855,9 +3783,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 148,
@@ -3975,9 +3901,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4317,9 +4241,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": 1,
           "inner": [

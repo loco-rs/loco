@@ -38,11 +38,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f55deaea2a0> Create",
+              "name": "#<Class:0x00007f7be7745968> Create",
               "binds": [
                 "abc123",
-                "2026-12-02 17:05:04.190553",
-                "2026-12-02 17:05:04.190553"
+                "2026-12-23 09:46:21.133986",
+                "2026-12-23 09:46:21.133986"
               ]
             },
             {
@@ -139,11 +139,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f55de937278> Create",
+              "name": "#<Class:0x00007f7be70ed3e0> Create",
               "binds": [
                 "    ",
-                "2026-12-02 17:05:04.184368",
-                "2026-12-02 17:05:04.184368"
+                "2026-12-23 09:46:21.116572",
+                "2026-12-23 09:46:21.116572"
               ]
             },
             {
@@ -217,9 +217,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": null,
@@ -249,11 +247,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f55de2a7bd8> Create",
+              "name": "#<Class:0x00007f7be77c6e00> Create",
               "binds": [
-                "8ps43UfMPkhMssyAs815xhdY",
-                "2026-12-02 17:05:04.167042",
-                "2026-12-02 17:05:04.167042"
+                "ujeTXofDDgvFqmYJ5j7L9ZPZ",
+                "2026-12-23 09:46:21.090447",
+                "2026-12-23 09:46:21.090447"
               ]
             },
             {
@@ -285,8 +283,8 @@
           "line": 69,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "nRq2yZzfvGm13W1yfWrmEFtR",
-          "value": "SeWF1YEcAYm6uNJ1FUTjeMVn",
+          "expected": "uCRHdaMHyvafDdwNZAnMrJDv",
+          "value": "dJrGa5BwHeszNfXRd4XrGpkt",
           "inner": [
             {
               "kind": "refute",
@@ -315,10 +313,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "SeWF1YEcAYm6uNJ1FUTjeMVn",
-                "8XGRuFVyYvjHT1iJSawzeQskT48axwdPJajK",
-                "2026-12-02 17:05:04.195878",
-                "2026-12-02 17:05:04.195878"
+                "dJrGa5BwHeszNfXRd4XrGpkt",
+                "tJaZHuy45RWFXNnBnCTi38MBHD7Nj8EEhK68",
+                "2026-12-23 09:46:21.142509",
+                "2026-12-23 09:46:21.142509"
               ]
             },
             {
@@ -333,8 +331,8 @@
               "sql": "UPDATE \"users\" SET \"token\" = ?, \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
               "name": "User Update",
               "binds": [
-                "nRq2yZzfvGm13W1yfWrmEFtR",
-                "2026-12-02 17:05:04.196897",
+                "uCRHdaMHyvafDdwNZAnMrJDv",
+                "2026-12-23 09:46:21.143297",
                 1
               ]
             },
@@ -350,8 +348,8 @@
               "sql": "UPDATE \"users\" SET \"auth_token\" = ?, \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
               "name": "User Update",
               "binds": [
-                "W3CGJqoKLpcnoiHKjitJTWTqewGzXC7F2B7L",
-                "2026-12-02 17:05:04.197926",
+                "S7UBNgTyHpWYdNUCLQHqdv5zU3csJzB2ch8b",
+                "2026-12-23 09:46:21.144011",
                 1
               ]
             },
@@ -371,8 +369,8 @@
           "line": 70,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "W3CGJqoKLpcnoiHKjitJTWTqewGzXC7F2B7L",
-          "value": "8XGRuFVyYvjHT1iJSawzeQskT48axwdPJajK",
+          "expected": "S7UBNgTyHpWYdNUCLQHqdv5zU3csJzB2ch8b",
+          "value": "tJaZHuy45RWFXNnBnCTi38MBHD7Nj8EEhK68",
           "inner": [
             {
               "kind": "refute",
@@ -384,9 +382,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -406,9 +402,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 73,
@@ -423,9 +417,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -442,8 +434,8 @@
           "line": 117,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "xRFDQAx5qnoze2dx8EJECNCX_modified",
-          "value": "xRFDQAx5qnoze2dx8EJECNCX_modified",
+          "expected": "Fh5vGyrZVwFYp6g4Zi1P1NFW_modified",
+          "value": "Fh5vGyrZVwFYp6g4Zi1P1NFW_modified",
           "inner": [
             {
               "kind": "assert",
@@ -592,9 +584,9 @@
               "name": "User Create",
               "binds": [
                 "custom-secure-token",
-                "vLYrTzP913bTVsnYqkqYYU4CaLxNfapbCbCT",
-                "2026-12-02 17:05:04.180903",
-                "2026-12-02 17:05:04.180903"
+                "KW8Bhvwv37soDkLYd9b5mG5SNDEi7t3v1aGB",
+                "2026-12-23 09:46:21.105735",
+                "2026-12-23 09:46:21.105735"
               ]
             },
             {
@@ -619,7 +611,7 @@
           "line": 13,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "SuPRPjVv7BXACCnS5icqZFh4",
+          "value": "x1gvmEMjgApk5MBiWbnp9ug5",
           "inner": [
             {
               "kind": "refute",
@@ -648,10 +640,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "SuPRPjVv7BXACCnS5icqZFh4",
-                "VkEH8GnL6eBzHcGuChTEnftxm5RcNGtW8RLV",
-                "2026-12-02 17:05:04.162015",
-                "2026-12-02 17:05:04.162015"
+                "x1gvmEMjgApk5MBiWbnp9ug5",
+                "UxHnHu4Yu9DqnB5x1V9pu5zrcmHQx4RpVvZX",
+                "2026-12-23 09:46:21.086700",
+                "2026-12-23 09:46:21.086700"
               ]
             },
             {
@@ -669,7 +661,7 @@
           "line": 14,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "VkEH8GnL6eBzHcGuChTEnftxm5RcNGtW8RLV",
+          "value": "UxHnHu4Yu9DqnB5x1V9pu5zrcmHQx4RpVvZX",
           "inner": [
             {
               "kind": "refute",
@@ -681,9 +673,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -702,9 +692,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 16,
@@ -719,9 +707,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

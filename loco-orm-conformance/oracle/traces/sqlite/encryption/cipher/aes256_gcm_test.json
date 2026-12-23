@@ -17,7 +17,25 @@
           "at": 12,
           "expected": "Some clear text",
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "bDMPRgTj6PlgjlGtIqsl"
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "QZ9EhK9qO3lmuUca"
+                    },
+                    ":at": {
+                      "__binary": "tEtDsFhHsrMqtwbIkDAEww=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -30,7 +48,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -40,6 +57,12 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@payload.__binary",
+            "value.ivars.@headers.ivars.@data.:iv.__binary",
+            "value.ivars.@headers.ivars.@data.:at.__binary"
           ]
         },
         {
@@ -76,7 +99,25 @@
           "at": 26,
           "expected": "Some clear text",
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": {
+                "__binary": "KacUjf2o2SRny+EhAqt9"
+              },
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "EGNeK9eHx3jt9DPh"
+                    },
+                    ":at": {
+                      "__binary": "jKruQIZtiSTZRy5il9JZEw=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -89,7 +130,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -99,6 +139,12 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@payload.__binary",
+            "value.ivars.@headers.ivars.@data.:iv.__binary",
+            "value.ivars.@headers.ivars.@data.:at.__binary"
           ]
         },
         {
@@ -122,10 +168,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__binary": "0kfxw0ScZa34"
+            "__binary": "5weBqVJyc4Bx"
           },
           "value": {
-            "__binary": "0kfxw0ScZa34"
+            "__binary": "5weBqVJyc4Bx"
           },
           "inner": [
             {
@@ -146,10 +192,10 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__binary": "0kfxw0ScZa34"
+            "__binary": "5weBqVJyc4Bx"
           },
           "value": {
-            "__binary": "31YJmFKg5Rqh6uQ6OaNU"
+            "__binary": "vCrsvmw7kBfkG/Uem6oV"
           },
           "inner": [
             {
@@ -226,10 +272,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__binary": "Rs1dhmlLu/fGbr7o"
+            "__binary": "y1413EW7PIQ5Ub2v"
           },
           "value": {
-            "__binary": "Rs1dhmlLu/fGbr7o"
+            "__binary": "y1413EW7PIQ5Ub2v"
           },
           "inner": [
             {
@@ -259,10 +305,10 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__binary": "Rs1dhmlLu/fGbr7o"
+            "__binary": "y1413EW7PIQ5Ub2v"
           },
           "value": {
-            "__binary": "0rHsWU7pioqIEVNE"
+            "__binary": "RQz2/KxdOmrnEXG+"
           },
           "inner": [
             {
@@ -298,10 +344,10 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__binary": "JKRmDswW7kUK"
+            "__binary": "U1r+GNtByYgM"
           },
           "value": {
-            "__binary": "Xv7E9uPP4zwb"
+            "__binary": "P/s9pc4t9Tlc"
           },
           "inner": [
             {
@@ -348,7 +394,23 @@
           "at": 16,
           "expected": "",
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": "",
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":iv": {
+                      "__binary": "2+bUQJqK0tqBopkD"
+                    },
+                    ":at": {
+                      "__binary": "+EiiWKr9d7oPmfs9f7XwVg=="
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -361,7 +423,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -371,6 +432,11 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@headers.ivars.@data.:iv.__binary",
+            "value.ivars.@headers.ivars.@data.:at.__binary"
           ]
         },
         {

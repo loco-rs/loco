@@ -71,7 +71,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "Other title",
-          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "value": "{\"p\":\"Gb9ivxU8kf/KDb0=\",\"h\":{\"iv\":\"QVr8OzfDd9NMdGwi\",\"at\":\"trl6ESGaIk/Rb0FGzhnEyA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -92,7 +92,7 @@
               "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?",
               "name": "EncryptedPost Update",
               "binds": [
-                "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+                "{\"p\":\"Gb9ivxU8kf/KDb0=\",\"h\":{\"iv\":\"QVr8OzfDd9NMdGwi\",\"at\":\"trl6ESGaIk/Rb0FGzhnEyA==\"}}",
                 1
               ]
             },
@@ -121,7 +121,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "Other title",
-          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "value": "{\"p\":\"Gb9ivxU8kf/KDb0=\",\"h\":{\"iv\":\"QVr8OzfDd9NMdGwi\",\"at\":\"trl6ESGaIk/Rb0FGzhnEyA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -174,7 +174,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "Other title",
-          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "value": "{\"p\":\"Gb9ivxU8kf/KDb0=\",\"h\":{\"iv\":\"QVr8OzfDd9NMdGwi\",\"at\":\"trl6ESGaIk/Rb0FGzhnEyA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -207,7 +207,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "Other title",
-          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "value": "{\"p\":\"Gb9ivxU8kf/KDb0=\",\"h\":{\"iv\":\"QVr8OzfDd9NMdGwi\",\"at\":\"trl6ESGaIk/Rb0FGzhnEyA==\"}}",
           "inner": [
             {
               "kind": "refute",

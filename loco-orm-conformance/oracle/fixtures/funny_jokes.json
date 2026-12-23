@@ -34,9 +34,7 @@
           "name": "The \\n Aristocrats\nAte the candy\n"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -281,9 +281,7 @@
           "type": "NestedSetWithStringScope"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

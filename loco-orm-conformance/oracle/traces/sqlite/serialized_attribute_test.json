@@ -86,11 +86,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae03e9240> Create",
+              "name": "#<Class:0x00007f51eb81ef68> Create",
               "binds": [
-                "cEZuVW85RWE5ai96d1dPTG9WdTYyQXJRSHAvblRFdHhJUG84YTZFcmxwND0tLXFabzRDVWZ0YUlJL3p4bFFyZFR2Ync9PQ==--6fd03c2ed7546836fc20aa68096eaf154fd81560",
-                "2026-12-08 04:37:16.890135",
-                "2026-12-08 04:37:16.890135"
+                "Y1BaaFovK01uSmdnaENIcjM4dGExaE9EU1JEQk1vYlJTaHRnNzdyYlVMZz0tLUphV3RxOU91ZWlXNk9GaWNDTHAxWHc9PQ==--409d531db5598ac6a1dbf626f20a16647a6c35ab",
+                "2026-12-23 09:49:49.855346",
+                "2026-12-23 09:49:49.855346"
               ]
             },
             {
@@ -143,11 +143,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0412780> Create",
+              "name": "#<Class:0x00007f51f0347e40> Create",
               "binds": [
-                "RUM4SnFyQ0psYmF4cDMzR0xLc3JnaGFFN3lHVjg4dkR0TnJoaXRZWDl5UT0tLW5CZmlpSVdnSVE4L0dNeGYvZzVQWlE9PQ==--4c66fdb640d984489583d35eea5727872ce533c3",
-                "2026-12-08 04:37:16.635142",
-                "2026-12-08 04:37:16.635142"
+                "eEFMdy84Q3J4M1JZek9jVm16VlhLQkxLVy9DZ3RWRFFrSjJrRGxRYjZvVT0tLW1yM2ZJL1RwWjVCdkdYUDBuTXgybXc9PQ==--8fd0b4ce60b6de3e2a5a2e228b556c626659d105",
+                "2026-12-23 09:49:49.303385",
+                "2026-12-23 09:49:49.303385"
               ]
             },
             {
@@ -210,8 +210,8 @@
                 {
                   "__binary": "LS0tCi0gRsOpZQo="
                 },
-                "2026-12-08 04:37:16.638045",
-                "2026-12-08 04:37:16.638045"
+                "2026-12-23 09:49:49.310481",
+                "2026-12-23 09:49:49.310481"
               ]
             },
             {
@@ -250,9 +250,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -307,8 +305,8 @@
                 {
                   "__binary": "LS0tCi0gRsOpZQo="
                 },
-                "2026-12-08 04:37:16.790656",
-                "2026-12-08 04:37:16.790656"
+                "2026-12-23 09:49:49.671398",
+                "2026-12-23 09:49:49.671398"
               ]
             },
             {
@@ -494,8 +492,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}",
-                "2026-12-08 04:37:16.868435",
-                "2026-12-08 04:37:16.868435"
+                "2026-12-23 09:49:49.835111",
+                "2026-12-23 09:49:49.835111"
               ]
             },
             {
@@ -528,10 +526,8 @@
           "line": 155,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -597,10 +593,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0072080> Create",
+              "name": "#<Class:0x00007f51f0fbe610> Create",
               "binds": [
-                "2026-12-08 04:37:16.912411",
-                "2026-12-08 04:37:16.912411"
+                "2026-12-23 09:49:49.955749",
+                "2026-12-23 09:49:49.955749"
               ]
             },
             {
@@ -625,10 +621,8 @@
           "line": 397,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -654,8 +648,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nthings: stuff\n",
-                "2026-12-08 04:37:16.807429",
-                "2026-12-08 04:37:16.807429"
+                "2026-12-23 09:49:49.744784",
+                "2026-12-23 09:49:49.744784"
               ]
             },
             {
@@ -671,7 +665,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 null,
-                "2026-12-08 04:37:16.808451",
+                "2026-12-23 09:49:49.750800",
                 6
               ]
             },
@@ -716,12 +710,9 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
-                "binary_content": [
-
-                ],
+                "binary_content": [],
                 "approved": true,
                 "replies_count": 0,
                 "unique_replies_count": 0,
@@ -729,8 +720,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.900325Z",
-                "updated_at": "2026-12-08T04:37:16.901722Z"
+                "created_at": "2026-12-23T09:49:49.903772Z",
+                "updated_at": "2026-12-23T09:49:49.920068Z"
               }
             }
           ],
@@ -747,12 +738,9 @@
                   "written_on": null,
                   "bonus_time": null,
                   "last_read": null,
-                  "content": {
-                  },
+                  "content": {},
                   "important": null,
-                  "binary_content": [
-
-                  ],
+                  "binary_content": [],
                   "approved": true,
                   "replies_count": 0,
                   "unique_replies_count": 0,
@@ -760,8 +748,8 @@
                   "parent_title": null,
                   "type": null,
                   "group": null,
-                  "created_at": "2026-12-08T04:37:16.900325Z",
-                  "updated_at": "2026-12-08T04:37:16.901722Z"
+                  "created_at": "2026-12-23T09:49:49.903772Z",
+                  "updated_at": "2026-12-23T09:49:49.920068Z"
                 }
               }
             ]
@@ -791,8 +779,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\n:foo: bar\n",
-                "2026-12-08 04:37:16.900325",
-                "2026-12-08 04:37:16.900325"
+                "2026-12-23 09:49:49.903772",
+                "2026-12-23 09:49:49.903772"
               ]
             },
             {
@@ -808,7 +796,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 null,
-                "2026-12-08 04:37:16.901722",
+                "2026-12-23 09:49:49.920068",
                 6
               ]
             },
@@ -907,8 +895,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.723964",
-                "2026-12-08 04:37:16.723964"
+                "2026-12-23 09:49:49.578685",
+                "2026-12-23 09:49:49.578685"
               ]
             },
             {
@@ -972,8 +960,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.799794",
-                "2026-12-08 04:37:16.799794"
+                "2026-12-23 09:49:49.701560",
+                "2026-12-23 09:49:49.701560"
               ]
             },
             {
@@ -1052,12 +1040,8 @@
           "line": 340,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -1080,12 +1064,8 @@
           "line": 341,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -1093,9 +1073,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1133,8 +1111,8 @@
               "binds": [
                 "David",
                 1,
-                "2026-12-08 04:37:16.728080",
-                "2026-12-08 04:37:16.728080",
+                "2026-12-23 09:49:49.587083",
+                "2026-12-23 09:49:49.587083",
                 0
               ]
             },
@@ -1223,8 +1201,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-09 02:22:37.356201",
-                "2026-12-09 02:22:37.356201"
+                "2026-12-23 09:49:49.785586",
+                "2026-12-23 09:49:49.785586"
               ]
             },
             {
@@ -1292,9 +1270,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -1369,8 +1345,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "my value",
-                "2026-12-08 04:37:16.831634",
-                "2026-12-08 04:37:16.831634"
+                "2026-12-23 09:49:49.792096",
+                "2026-12-23 09:49:49.792096"
               ]
             },
             {
@@ -1402,9 +1378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1455,8 +1429,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-09 02:22:37.237492",
-                "2026-12-09 02:22:37.237492"
+                "2026-12-23 09:49:49.492880",
+                "2026-12-23 09:49:49.492880"
               ]
             },
             {
@@ -1574,8 +1548,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.786555Z",
-                "updated_at": "2026-12-08T04:37:16.786555Z"
+                "created_at": "2026-12-23T09:49:49.647430Z",
+                "updated_at": "2026-12-23T09:49:49.647430Z"
               }
             }
           ],
@@ -1602,8 +1576,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.786555Z",
-                "updated_at": "2026-12-08T04:37:16.786555Z"
+                "created_at": "2026-12-23T09:49:49.647430Z",
+                "updated_at": "2026-12-23T09:49:49.647430Z"
               }
             }
           ],
@@ -1629,11 +1603,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0dcc6e0> Create",
+              "name": "#<Class:0x00007f51f0059a80> Create",
               "binds": [
                 "---\n:foo: 1\n",
-                "2026-12-08 04:37:16.786555",
-                "2026-12-08 04:37:16.786555"
+                "2026-12-23 09:49:49.647430",
+                "2026-12-23 09:49:49.647430"
               ]
             },
             {
@@ -1706,8 +1680,8 @@
               "binds": [
                 "---\nimportant1: value1\nimportant2: value2\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.777349",
-                "2026-12-08 04:37:16.777349"
+                "2026-12-23 09:49:49.626222",
+                "2026-12-23 09:49:49.626222"
               ]
             },
             {
@@ -1767,9 +1741,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1820,8 +1792,8 @@
               "binds": [
                 "---\ncontent1: value1\ncontent2: value2\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.834824",
-                "2026-12-08 04:37:16.834824"
+                "2026-12-23 09:49:49.806685",
+                "2026-12-23 09:49:49.806685"
               ]
             },
             {
@@ -1878,10 +1850,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "SerializedAttributeTest::MyObject"
+            "__struct": "SerializedAttributeTest::MyObject",
+            "members": {
+              "attribute1": "value1",
+              "attribute2": "value2"
+            }
           },
           "value": {
-            "__opaque": "SerializedAttributeTest::MyObject"
+            "__struct": "SerializedAttributeTest::MyObject",
+            "members": {
+              "attribute1": "value1",
+              "attribute2": "value2"
+            }
           },
           "inner": [
             {
@@ -1890,7 +1870,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -1906,11 +1885,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0928670> Create",
+              "name": "#<Class:0x00007f51f10cdd58> Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-08 04:37:16.715232",
-                "2026-12-08 04:37:16.715232"
+                "2026-12-23 09:49:49.558812",
+                "2026-12-23 09:49:49.558812"
               ]
             },
             {
@@ -1925,10 +1904,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "SerializedAttributeTest::MyObject"
+            "__struct": "SerializedAttributeTest::MyObject",
+            "members": {
+              "attribute1": "value1",
+              "attribute2": "value2"
+            }
           },
           "value": {
-            "__opaque": "SerializedAttributeTest::MyObject"
+            "__struct": "SerializedAttributeTest::MyObject",
+            "members": {
+              "attribute1": "value1",
+              "attribute2": "value2"
+            }
           },
           "inner": [
             {
@@ -1937,7 +1924,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
@@ -2067,8 +2053,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: blue\n",
-                "2026-12-08 04:37:16.644738",
-                "2026-12-08 04:37:16.644738"
+                "2026-12-23 09:49:49.330516",
+                "2026-12-23 09:49:49.330516"
               ]
             },
             {
@@ -2194,10 +2180,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae085b738> Create",
+              "name": "#<Class:0x00007f51f031b048> Create",
               "binds": [
-                "2026-12-08 04:37:16.657368",
-                "2026-12-08 04:37:16.657368"
+                "2026-12-23 09:49:49.350672",
+                "2026-12-23 09:49:49.350672"
               ]
             },
             {
@@ -2210,10 +2196,10 @@
             },
             {
               "sql": "UPDATE \"topics\" SET \"group\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
-              "name": "#<Class:0x00007f7ae085b738> Update",
+              "name": "#<Class:0x00007f51f031b048> Update",
               "binds": [
                 "1",
-                "2026-12-08 04:37:16.658166",
+                "2026-12-23 09:49:49.351475",
                 6
               ]
             },
@@ -2331,8 +2317,8 @@
               "binds": [
                 "---\n:foo: :bar\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.675021",
-                "2026-12-08 04:37:16.675021"
+                "2026-12-23 09:49:49.403728",
+                "2026-12-23 09:49:49.403728"
               ]
             },
             {
@@ -2385,8 +2371,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- false\n",
-                "2026-12-08 04:37:16.796004",
-                "2026-12-08 04:37:16.796004"
+                "2026-12-23 09:49:49.680547",
+                "2026-12-23 09:49:49.680547"
               ]
             },
             {
@@ -2455,8 +2441,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- true\n",
-                "2026-12-08 04:37:16.819015",
-                "2026-12-08 04:37:16.819015"
+                "2026-12-23 09:49:49.776671",
+                "2026-12-23 09:49:49.776671"
               ]
             },
             {
@@ -2537,8 +2523,8 @@
               "binds": [
                 "--- !ruby/class 'Symbol'\n",
                 "SerializedAttributeTest::ClassifiedTopic",
-                "2026-12-08 04:37:16.619798",
-                "2026-12-08 04:37:16.619798"
+                "2026-12-23 09:49:49.264648",
+                "2026-12-23 09:49:49.264648"
               ]
             },
             {
@@ -2669,8 +2655,8 @@
               "binds": [
                 "--- !ruby/class 'Symbol'\n",
                 "SerializedAttributeTest::ClassifiedTopic",
-                "2026-12-08 04:37:16.689038",
-                "2026-12-08 04:37:16.689038"
+                "2026-12-23 09:49:49.517830",
+                "2026-12-23 09:49:49.517830"
               ]
             },
             {
@@ -2710,9 +2696,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2756,8 +2740,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- first\n",
-                "2026-12-08 04:37:16.925335",
-                "2026-12-08 04:37:16.925335"
+                "2026-12-23 09:49:50.002432",
+                "2026-12-23 09:49:50.002432"
               ]
             },
             {
@@ -2790,7 +2774,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 "--- second\n",
-                "2026-12-08 04:37:16.926476",
+                "2026-12-23 09:49:50.007323",
                 6
               ]
             },
@@ -2867,8 +2851,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- first\n",
-                "2026-12-08 04:37:16.628922",
-                "2026-12-08 04:37:16.628922"
+                "2026-12-23 09:49:49.294019",
+                "2026-12-23 09:49:49.294019"
               ]
             },
             {
@@ -2990,9 +2974,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 274,
@@ -3010,8 +2992,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nbeer: MadridRb\n",
-                "2026-12-08 04:37:16.680213",
-                "2026-12-08 04:37:16.680213"
+                "2026-12-23 09:49:49.431388",
+                "2026-12-23 09:49:49.431388"
               ]
             },
             {
@@ -3062,9 +3044,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3120,8 +3100,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}",
-                "2026-12-08 04:37:16.624072",
-                "2026-12-08 04:37:16.624072"
+                "2026-12-23 09:49:49.283582",
+                "2026-12-23 09:49:49.283582"
               ]
             },
             {
@@ -3152,9 +3132,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 128,
@@ -3169,9 +3147,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3249,8 +3225,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- 'Yes'\n",
-                "2026-12-08 04:37:16.702313",
-                "2026-12-08 04:37:16.702313"
+                "2026-12-23 09:49:49.536233",
+                "2026-12-23 09:49:49.536233"
               ]
             },
             {
@@ -3310,8 +3286,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- 2008-01-01 01:00:00.000000000 +00:00\n",
-                "2026-12-08 04:37:16.921898",
-                "2026-12-08 04:37:16.921898"
+                "2026-12-23 09:49:49.986724",
+                "2026-12-23 09:49:49.986724"
               ]
             },
             {
@@ -3364,8 +3340,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- !ruby/struct:SerializedAttributeTest::MyObject\nattribute1: value1\nattribute2: value2\n",
-                "2026-12-08 04:37:16.814212",
-                "2026-12-08 04:37:16.814212"
+                "2026-12-23 09:49:49.767056",
+                "2026-12-23 09:49:49.767056"
               ]
             },
             {
@@ -3459,8 +3435,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\n:zomg: true\n",
-                "2026-12-08 04:37:16.734466",
-                "2026-12-08 04:37:16.734466"
+                "2026-12-23 09:49:49.595378",
+                "2026-12-23 09:49:49.595378"
               ]
             },
             {
@@ -3491,9 +3467,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3521,12 +3495,9 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
-                "binary_content": [
-
-                ],
+                "binary_content": [],
                 "approved": true,
                 "replies_count": 0,
                 "unique_replies_count": 0,
@@ -3534,8 +3505,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.649417Z",
-                "updated_at": "2026-12-08T04:37:16.649417Z"
+                "created_at": "2026-12-23T09:49:49.332594Z",
+                "updated_at": "2026-12-23T09:49:49.332594Z"
               }
             },
             {
@@ -3548,12 +3519,9 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
-                "binary_content": [
-
-                ],
+                "binary_content": [],
                 "approved": true,
                 "replies_count": 0,
                 "unique_replies_count": 0,
@@ -3561,8 +3529,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.650327Z",
-                "updated_at": "2026-12-08T04:37:16.650327Z"
+                "created_at": "2026-12-23T09:49:49.337696Z",
+                "updated_at": "2026-12-23T09:49:49.337696Z"
               }
             }
           ],
@@ -3577,12 +3545,9 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
-                "binary_content": [
-
-                ],
+                "binary_content": [],
                 "approved": true,
                 "replies_count": 0,
                 "unique_replies_count": 0,
@@ -3590,8 +3555,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.649417Z",
-                "updated_at": "2026-12-08T04:37:16.649417Z"
+                "created_at": "2026-12-23T09:49:49.332594Z",
+                "updated_at": "2026-12-23T09:49:49.332594Z"
               }
             },
             {
@@ -3604,12 +3569,9 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
-                "binary_content": [
-
-                ],
+                "binary_content": [],
                 "approved": true,
                 "replies_count": 0,
                 "unique_replies_count": 0,
@@ -3617,8 +3579,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.650327Z",
-                "updated_at": "2026-12-08T04:37:16.650327Z"
+                "created_at": "2026-12-23T09:49:49.337696Z",
+                "updated_at": "2026-12-23T09:49:49.337696Z"
               }
             }
           ],
@@ -3646,8 +3608,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.649417",
-                "2026-12-08 04:37:16.649417"
+                "2026-12-23 09:49:49.332594",
+                "2026-12-23 09:49:49.332594"
               ]
             },
             {
@@ -3662,8 +3624,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.650327",
-                "2026-12-08 04:37:16.650327"
+                "2026-12-23 09:49:49.337696",
+                "2026-12-23 09:49:49.337696"
               ]
             },
             {
@@ -3719,9 +3681,7 @@
                 }
               ],
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -3729,8 +3689,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.881743Z",
-              "updated_at": "2026-12-08T04:37:16.881743Z"
+              "created_at": "2026-12-23T09:49:49.844123Z",
+              "updated_at": "2026-12-23T09:49:49.844123Z"
             }
           },
           "value": {
@@ -3749,9 +3709,7 @@
                 }
               ],
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -3759,8 +3717,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.881743Z",
-              "updated_at": "2026-12-08T04:37:16.881743Z"
+              "created_at": "2026-12-23T09:49:49.844123Z",
+              "updated_at": "2026-12-23T09:49:49.844123Z"
             }
           },
           "inner": [
@@ -3788,8 +3746,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\n- color: green\n",
-                "2026-12-08 04:37:16.881743",
-                "2026-12-08 04:37:16.881743"
+                "2026-12-23 09:49:49.844123",
+                "2026-12-23 09:49:49.844123"
               ]
             },
             {
@@ -3843,9 +3801,7 @@
                 "color": "green"
               },
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -3853,8 +3809,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.641522Z",
-              "updated_at": "2026-12-08T04:37:16.641522Z"
+              "created_at": "2026-12-23T09:49:49.327559Z",
+              "updated_at": "2026-12-23T09:49:49.327559Z"
             }
           },
           "value": {
@@ -3871,9 +3827,7 @@
                 "color": "green"
               },
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -3881,8 +3835,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.641522Z",
-              "updated_at": "2026-12-08T04:37:16.641522Z"
+              "created_at": "2026-12-23T09:49:49.327559Z",
+              "updated_at": "2026-12-23T09:49:49.327559Z"
             }
           },
           "inner": [
@@ -3910,8 +3864,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: green\n",
-                "2026-12-08 04:37:16.641522",
-                "2026-12-08 04:37:16.641522"
+                "2026-12-23 09:49:49.327559",
+                "2026-12-23 09:49:49.327559"
               ]
             },
             {
@@ -3965,9 +3919,7 @@
                 "color": "green"
               },
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -3975,8 +3927,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.706525Z",
-              "updated_at": "2026-12-08T04:37:16.706525Z"
+              "created_at": "2026-12-23T09:49:49.542855Z",
+              "updated_at": "2026-12-23T09:49:49.542855Z"
             }
           },
           "value": {
@@ -3993,9 +3945,7 @@
                 "color": "green"
               },
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -4003,8 +3953,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.706525Z",
-              "updated_at": "2026-12-08T04:37:16.706525Z"
+              "created_at": "2026-12-23T09:49:49.542855Z",
+              "updated_at": "2026-12-23T09:49:49.542855Z"
             }
           },
           "inner": [
@@ -4032,8 +3982,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: green\n",
-                "2026-12-08 04:37:16.706525",
-                "2026-12-08 04:37:16.706525"
+                "2026-12-23 09:49:49.542855",
+                "2026-12-23 09:49:49.542855"
               ]
             },
             {
@@ -4109,8 +4059,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\na: 1\nb: 2\n",
-                "2026-12-08 04:37:16.578239",
-                "2026-12-08 04:37:16.578239"
+                "2026-12-23 09:49:49.194837",
+                "2026-12-23 09:49:49.194837"
               ]
             },
             {
@@ -4141,9 +4091,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 740,
@@ -4162,9 +4110,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4216,8 +4162,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\na: 1\nb: 2\n",
-                "2026-12-08 04:37:16.572834",
-                "2026-12-08 04:37:16.572834"
+                "2026-12-23 09:49:49.186779",
+                "2026-12-23 09:49:49.186779"
               ]
             },
             {
@@ -4244,9 +4190,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4335,11 +4279,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae032a2a0> Create",
+              "name": "#<Class:0x00007f51f0010dd0> Create",
               "binds": [
-                "WkFMWWxzRGtkUi9EVjZ4N3Z4Wk1nNXNrVHJta28xblNvWENUd0hZUHRhRT0tLWxvSk9KMzhIZjVKdUxvS3YvZStxOEE9PQ==--e8e16e7861b00d9e281ae43d0532a583c14169d1",
-                "2026-12-08 04:37:16.378392",
-                "2026-12-08 04:37:16.378392"
+                "N0NmN3cxampDNm5saGFJS1dpME82RXo0UUs2QXNxWVVnSnRtL1FoYUFzUT0tLVMxaGJKTkVUeGdpQTBNQnJNUVh6S0E9PQ==--92075870c6eeb6b9082f007f5b1dfb1a1923d4a9",
+                "2026-12-23 09:49:48.809852",
+                "2026-12-23 09:49:48.809852"
               ]
             },
             {
@@ -4392,11 +4336,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae08d4ed0> Create",
+              "name": "#<Class:0x00007f51f037dea0> Create",
               "binds": [
-                "ck9BTTR4cW44K3M2OWQ0TUI0ajNhMHkzbk1VOWwrTDVqYUYrTTE5TG5YWT0tLTZMTFlrUGRsUmpReVJoREJZRTVxbkE9PQ==--d1187909cada0ba4c07508cea2ac5861013fb945",
-                "2026-12-08 04:37:16.517394",
-                "2026-12-08 04:37:16.517394"
+                "SHArN210K1AzVWlrNTFvZmtCL0tKYThDMFIxb2JjcWNobjBEOGdwKzJGOD0tLUlYSGd3WUYvS2tCdXRzYUo2Y08vbXc9PQ==--f99c1c565df2e90cb296e0f35cfd282cdae8e177",
+                "2026-12-23 09:49:49.067894",
+                "2026-12-23 09:49:49.067894"
               ]
             },
             {
@@ -4459,8 +4403,8 @@
                 {
                   "__binary": "LS0tCi0gRsOpZQo="
                 },
-                "2026-12-08 04:37:16.585978",
-                "2026-12-08 04:37:16.585978"
+                "2026-12-23 09:49:49.205830",
+                "2026-12-23 09:49:49.205830"
               ]
             },
             {
@@ -4499,9 +4443,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4556,8 +4498,8 @@
                 {
                   "__binary": "LS0tCi0gRsOpZQo="
                 },
-                "2026-12-08 04:37:16.562158",
-                "2026-12-08 04:37:16.562158"
+                "2026-12-23 09:49:49.172793",
+                "2026-12-23 09:49:49.172793"
               ]
             },
             {
@@ -4743,8 +4685,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}",
-                "2026-12-08 04:37:16.598066",
-                "2026-12-08 04:37:16.598066"
+                "2026-12-23 09:49:49.224374",
+                "2026-12-23 09:49:49.224374"
               ]
             },
             {
@@ -4777,10 +4719,8 @@
           "line": 155,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -4846,10 +4786,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0859438> Create",
+              "name": "#<Class:0x00007f51f034ee20> Create",
               "binds": [
-                "2026-12-08 04:37:16.595279",
-                "2026-12-08 04:37:16.595279"
+                "2026-12-23 09:49:49.222062",
+                "2026-12-23 09:49:49.222062"
               ]
             },
             {
@@ -4874,10 +4814,8 @@
           "line": 397,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -4903,8 +4841,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nthings: stuff\n",
-                "2026-12-08 04:37:16.603491",
-                "2026-12-08 04:37:16.603491"
+                "2026-12-23 09:49:49.240491",
+                "2026-12-23 09:49:49.240491"
               ]
             },
             {
@@ -4920,7 +4858,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 null,
-                "2026-12-08 04:37:16.604577",
+                "2026-12-23 09:49:49.246305",
                 6
               ]
             },
@@ -4965,8 +4903,7 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
                 "binary_content": null,
                 "approved": true,
@@ -4976,8 +4913,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.463907Z",
-                "updated_at": "2026-12-08T04:37:16.465416Z"
+                "created_at": "2026-12-23T09:49:48.957942Z",
+                "updated_at": "2026-12-23T09:49:48.958928Z"
               }
             }
           ],
@@ -4994,8 +4931,7 @@
                   "written_on": null,
                   "bonus_time": null,
                   "last_read": null,
-                  "content": {
-                  },
+                  "content": {},
                   "important": null,
                   "binary_content": null,
                   "approved": true,
@@ -5005,8 +4941,8 @@
                   "parent_title": null,
                   "type": null,
                   "group": null,
-                  "created_at": "2026-12-08T04:37:16.463907Z",
-                  "updated_at": "2026-12-08T04:37:16.465416Z"
+                  "created_at": "2026-12-23T09:49:48.957942Z",
+                  "updated_at": "2026-12-23T09:49:48.958928Z"
                 }
               }
             ]
@@ -5036,8 +4972,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nfoo: bar\n",
-                "2026-12-08 04:37:16.463907",
-                "2026-12-08 04:37:16.463907"
+                "2026-12-23 09:49:48.957942",
+                "2026-12-23 09:49:48.957942"
               ]
             },
             {
@@ -5053,7 +4989,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 null,
-                "2026-12-08 04:37:16.465416",
+                "2026-12-23 09:49:48.958928",
                 6
               ]
             },
@@ -5152,8 +5088,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.581151",
-                "2026-12-08 04:37:16.581151"
+                "2026-12-23 09:49:49.203556",
+                "2026-12-23 09:49:49.203556"
               ]
             },
             {
@@ -5217,8 +5153,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.575709",
-                "2026-12-08 04:37:16.575709"
+                "2026-12-23 09:49:49.192938",
+                "2026-12-23 09:49:49.192938"
               ]
             },
             {
@@ -5297,12 +5233,8 @@
           "line": 340,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -5325,12 +5257,8 @@
           "line": 341,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -5338,9 +5266,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5378,8 +5304,8 @@
               "binds": [
                 "David",
                 1,
-                "2026-12-08 04:37:16.363071",
-                "2026-12-08 04:37:16.363071",
+                "2026-12-23 09:49:48.786024",
+                "2026-12-23 09:49:48.786024",
                 0
               ]
             },
@@ -5465,8 +5391,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nsomevalue: thevalue\n",
-                "2026-12-08 04:37:16.548547",
-                "2026-12-08 04:37:16.548547"
+                "2026-12-23 09:49:49.143916",
+                "2026-12-23 09:49:49.143916"
               ]
             },
             {
@@ -5534,9 +5460,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -5611,8 +5535,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "my value",
-                "2026-12-08 04:37:16.468440",
-                "2026-12-08 04:37:16.468440"
+                "2026-12-23 09:49:48.962574",
+                "2026-12-23 09:49:48.962574"
               ]
             },
             {
@@ -5644,9 +5568,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5690,8 +5612,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- value1\n",
-                "2026-12-08 04:37:16.510344",
-                "2026-12-08 04:37:16.510344"
+                "2026-12-23 09:49:49.054719",
+                "2026-12-23 09:49:49.054719"
               ]
             },
             {
@@ -5802,8 +5724,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.558071Z",
-                "updated_at": "2026-12-08T04:37:16.558071Z"
+                "created_at": "2026-12-23T09:49:49.164749Z",
+                "updated_at": "2026-12-23T09:49:49.164749Z"
               }
             }
           ],
@@ -5830,8 +5752,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.558071Z",
-                "updated_at": "2026-12-08T04:37:16.558071Z"
+                "created_at": "2026-12-23T09:49:49.164749Z",
+                "updated_at": "2026-12-23T09:49:49.164749Z"
               }
             }
           ],
@@ -5857,11 +5779,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae0ef3988> Create",
+              "name": "#<Class:0x00007f51f10cc778> Create",
               "binds": [
                 "---\n:foo: 1\n",
-                "2026-12-08 04:37:16.558071",
-                "2026-12-08 04:37:16.558071"
+                "2026-12-23 09:49:49.164749",
+                "2026-12-23 09:49:49.164749"
               ]
             },
             {
@@ -5934,8 +5856,8 @@
               "binds": [
                 "---\nimportant1: value1\nimportant2: value2\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.459420",
-                "2026-12-08 04:37:16.459420"
+                "2026-12-23 09:49:48.950243",
+                "2026-12-23 09:49:48.950243"
               ]
             },
             {
@@ -5995,9 +5917,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6048,8 +5968,8 @@
               "binds": [
                 "---\ncontent1: value1\ncontent2: value2\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.474959",
-                "2026-12-08 04:37:16.474959"
+                "2026-12-23 09:49:48.974415",
+                "2026-12-23 09:49:48.974415"
               ]
             },
             {
@@ -6133,11 +6053,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae03e80c0> Create",
+              "name": "#<Class:0x00007f51f0239760> Create",
               "binds": [
                 "---\nsomevalue: thevalue\n",
-                "2026-12-08 04:37:16.535740",
-                "2026-12-08 04:37:16.535740"
+                "2026-12-23 09:49:49.112549",
+                "2026-12-23 09:49:49.112549"
               ]
             },
             {
@@ -6330,8 +6250,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: blue\n",
-                "2026-12-08 04:37:16.323031",
-                "2026-12-08 04:37:16.323031"
+                "2026-12-23 09:49:48.674107",
+                "2026-12-23 09:49:48.674107"
               ]
             },
             {
@@ -6457,10 +6377,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7ae03ca700> Create",
+              "name": "#<Class:0x00007f51f00d3538> Create",
               "binds": [
-                "2026-12-08 04:37:16.490283",
-                "2026-12-08 04:37:16.490283"
+                "2026-12-23 09:49:48.998075",
+                "2026-12-23 09:49:48.998075"
               ]
             },
             {
@@ -6473,10 +6393,10 @@
             },
             {
               "sql": "UPDATE \"topics\" SET \"group\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
-              "name": "#<Class:0x00007f7ae03ca700> Update",
+              "name": "#<Class:0x00007f51f00d3538> Update",
               "binds": [
                 "1",
-                "2026-12-08 04:37:16.491339",
+                "2026-12-23 09:49:48.998898",
                 6
               ]
             },
@@ -6586,8 +6506,8 @@
               "binds": [
                 "---\nfoo: bar\n",
                 "SerializedAttributeTest::ImportantTopic",
-                "2026-12-08 04:37:16.335059",
-                "2026-12-08 04:37:16.335059"
+                "2026-12-23 09:49:48.707394",
+                "2026-12-23 09:49:48.707394"
               ]
             },
             {
@@ -6640,8 +6560,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- false\n",
-                "2026-12-08 04:37:16.442434",
-                "2026-12-08 04:37:16.442434"
+                "2026-12-23 09:49:48.919334",
+                "2026-12-23 09:49:48.919334"
               ]
             },
             {
@@ -6710,8 +6630,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- true\n",
-                "2026-12-08 04:37:16.519849",
-                "2026-12-08 04:37:16.519849"
+                "2026-12-23 09:49:49.078775",
+                "2026-12-23 09:49:49.078775"
               ]
             },
             {
@@ -6792,8 +6712,8 @@
               "binds": [
                 "--- !ruby/class 'Symbol'\n",
                 "SerializedAttributeTest::ClassifiedTopic",
-                "2026-12-08 04:37:16.610306",
-                "2026-12-08 04:37:16.610306"
+                "2026-12-23 09:49:49.253756",
+                "2026-12-23 09:49:49.253756"
               ]
             },
             {
@@ -6925,8 +6845,8 @@
               "binds": [
                 "--- !ruby/class 'Symbol'\n",
                 "SerializedAttributeTest::ClassifiedTopic",
-                "2026-12-08 04:37:16.417230",
-                "2026-12-08 04:37:16.417230"
+                "2026-12-23 09:49:48.874300",
+                "2026-12-23 09:49:48.874300"
               ]
             },
             {
@@ -6966,9 +6886,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7012,8 +6930,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- first\n",
-                "2026-12-08 04:37:16.338873",
-                "2026-12-08 04:37:16.338873"
+                "2026-12-23 09:49:48.720748",
+                "2026-12-23 09:49:48.720748"
               ]
             },
             {
@@ -7046,7 +6964,7 @@
               "name": "SerializedAttributeTest::Topic Update",
               "binds": [
                 "--- second\n",
-                "2026-12-08 04:37:16.340508",
+                "2026-12-23 09:49:48.733574",
                 6
               ]
             },
@@ -7123,8 +7041,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- first\n",
-                "2026-12-08 04:37:16.438573",
-                "2026-12-08 04:37:16.438573"
+                "2026-12-23 09:49:48.913027",
+                "2026-12-23 09:49:48.913027"
               ]
             },
             {
@@ -7246,9 +7164,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 274,
@@ -7266,8 +7182,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nbeer: MadridRb\n",
-                "2026-12-08 04:37:16.421927",
-                "2026-12-08 04:37:16.421927"
+                "2026-12-23 09:49:48.886080",
+                "2026-12-23 09:49:48.886080"
               ]
             },
             {
@@ -7318,9 +7234,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7376,8 +7290,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}",
-                "2026-12-08 04:37:16.435169",
-                "2026-12-08 04:37:16.435169"
+                "2026-12-23 09:49:48.903082",
+                "2026-12-23 09:49:48.903082"
               ]
             },
             {
@@ -7408,9 +7322,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 128,
@@ -7425,9 +7337,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7505,8 +7415,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "--- 'Yes'\n",
-                "2026-12-08 04:37:16.471852",
-                "2026-12-08 04:37:16.471852"
+                "2026-12-23 09:49:48.970528",
+                "2026-12-23 09:49:48.970528"
               ]
             },
             {
@@ -7535,9 +7445,7 @@
       "line": 708,
       "outcome": "skip",
       "message": "Time is a DisallowedClass in Psych safe_load().",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 4,
       "schema_queries": 0
     },
@@ -7572,8 +7480,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nsomevalue: thevalue\n",
-                "2026-12-08 04:37:16.326521",
-                "2026-12-08 04:37:16.326521"
+                "2026-12-23 09:49:48.694126",
+                "2026-12-23 09:49:48.694126"
               ]
             },
             {
@@ -7650,9 +7558,9 @@
               "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "--- 2026-12-08 04:37:16.538359842 +00:00\n",
-                "2026-12-08 04:37:16.538907",
-                "2026-12-08 04:37:16.538907"
+                "--- 2026-12-23 09:49:49.122558163 +00:00\n",
+                "2026-12-23 09:49:49.123104",
+                "2026-12-23 09:49:49.123104"
               ]
             },
             {
@@ -7713,8 +7621,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\nzomg: true\n",
-                "2026-12-08 04:37:16.480913",
-                "2026-12-08 04:37:16.480913"
+                "2026-12-23 09:49:48.986225",
+                "2026-12-23 09:49:48.986225"
               ]
             },
             {
@@ -7745,9 +7653,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7775,8 +7681,7 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
                 "binary_content": null,
                 "approved": true,
@@ -7786,8 +7691,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.399809Z",
-                "updated_at": "2026-12-08T04:37:16.399809Z"
+                "created_at": "2026-12-23T09:49:48.845016Z",
+                "updated_at": "2026-12-23T09:49:48.845016Z"
               }
             },
             {
@@ -7800,8 +7705,7 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
                 "binary_content": null,
                 "approved": true,
@@ -7811,8 +7715,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.400936Z",
-                "updated_at": "2026-12-08T04:37:16.400936Z"
+                "created_at": "2026-12-23T09:49:48.845906Z",
+                "updated_at": "2026-12-23T09:49:48.845906Z"
               }
             }
           ],
@@ -7827,8 +7731,7 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
                 "binary_content": null,
                 "approved": true,
@@ -7838,8 +7741,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.399809Z",
-                "updated_at": "2026-12-08T04:37:16.399809Z"
+                "created_at": "2026-12-23T09:49:48.845016Z",
+                "updated_at": "2026-12-23T09:49:48.845016Z"
               }
             },
             {
@@ -7852,8 +7755,7 @@
                 "written_on": null,
                 "bonus_time": null,
                 "last_read": null,
-                "content": {
-                },
+                "content": {},
                 "important": null,
                 "binary_content": null,
                 "approved": true,
@@ -7863,8 +7765,8 @@
                 "parent_title": null,
                 "type": null,
                 "group": null,
-                "created_at": "2026-12-08T04:37:16.400936Z",
-                "updated_at": "2026-12-08T04:37:16.400936Z"
+                "created_at": "2026-12-23T09:49:48.845906Z",
+                "updated_at": "2026-12-23T09:49:48.845906Z"
               }
             }
           ],
@@ -7892,8 +7794,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.399809",
-                "2026-12-08 04:37:16.399809"
+                "2026-12-23 09:49:48.845016",
+                "2026-12-23 09:49:48.845016"
               ]
             },
             {
@@ -7908,8 +7810,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
-                "2026-12-08 04:37:16.400936",
-                "2026-12-08 04:37:16.400936"
+                "2026-12-23 09:49:48.845906",
+                "2026-12-23 09:49:48.845906"
               ]
             },
             {
@@ -7965,9 +7867,7 @@
                 }
               ],
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -7975,8 +7875,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.569530Z",
-              "updated_at": "2026-12-08T04:37:16.569530Z"
+              "created_at": "2026-12-23T09:49:49.179267Z",
+              "updated_at": "2026-12-23T09:49:49.179267Z"
             }
           },
           "value": {
@@ -7995,9 +7895,7 @@
                 }
               ],
               "important": null,
-              "binary_content": [
-
-              ],
+              "binary_content": [],
               "approved": true,
               "replies_count": 0,
               "unique_replies_count": 0,
@@ -8005,8 +7903,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.569530Z",
-              "updated_at": "2026-12-08T04:37:16.569530Z"
+              "created_at": "2026-12-23T09:49:49.179267Z",
+              "updated_at": "2026-12-23T09:49:49.179267Z"
             }
           },
           "inner": [
@@ -8034,8 +7932,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\n- color: green\n",
-                "2026-12-08 04:37:16.569530",
-                "2026-12-08 04:37:16.569530"
+                "2026-12-23 09:49:49.179267",
+                "2026-12-23 09:49:49.179267"
               ]
             },
             {
@@ -8097,8 +7995,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.305681Z",
-              "updated_at": "2026-12-08T04:37:16.305681Z"
+              "created_at": "2026-12-23T09:49:48.623341Z",
+              "updated_at": "2026-12-23T09:49:48.623341Z"
             }
           },
           "value": {
@@ -8123,8 +8021,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.305681Z",
-              "updated_at": "2026-12-08T04:37:16.305681Z"
+              "created_at": "2026-12-23T09:49:48.623341Z",
+              "updated_at": "2026-12-23T09:49:48.623341Z"
             }
           },
           "inner": [
@@ -8152,8 +8050,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: green\n",
-                "2026-12-08 04:37:16.305681",
-                "2026-12-08 04:37:16.305681"
+                "2026-12-23 09:49:48.623341",
+                "2026-12-23 09:49:48.623341"
               ]
             },
             {
@@ -8215,8 +8113,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.541104Z",
-              "updated_at": "2026-12-08T04:37:16.541104Z"
+              "created_at": "2026-12-23T09:49:49.133524Z",
+              "updated_at": "2026-12-23T09:49:49.133524Z"
             }
           },
           "value": {
@@ -8241,8 +8139,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:37:16.541104Z",
-              "updated_at": "2026-12-08T04:37:16.541104Z"
+              "created_at": "2026-12-23T09:49:49.133524Z",
+              "updated_at": "2026-12-23T09:49:49.133524Z"
             }
           },
           "inner": [
@@ -8270,8 +8168,8 @@
               "name": "SerializedAttributeTest::Topic Create",
               "binds": [
                 "---\ncolor: green\n",
-                "2026-12-08 04:37:16.541104",
-                "2026-12-08 04:37:16.541104"
+                "2026-12-23 09:49:49.133524",
+                "2026-12-23 09:49:49.133524"
               ]
             },
             {

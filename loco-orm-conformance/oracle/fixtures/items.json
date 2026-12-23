@@ -29,9 +29,7 @@
           "name": "Godfather"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

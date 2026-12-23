@@ -16,7 +16,12 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgKWRRS3FPYNyv3emLobRIPRZcgqhGzxXbgaaxxumJxcOiMJB6TgE9ONrbkC/PQl/fiwGB+DsCPNVMs+TlgHBFbelv4CygqNmHCL+cIX0jpyCNnCKTivxTNSNZmy9nS41XR/v/126el7//cKao7gcZOazfSzEV94Gt89Xv0QGDvHAoWiD1QBpdsQMFr8UxtnKk4m63t2O1QBhdMQQd/ajM0cmtUs0n3xPT6Hj8tQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -29,7 +34,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -40,7 +44,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', '2026-12-10 19:49:26.103569', '2026-12-10 19:49:26.103569')",
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', '2026-12-23 10:07:46.005493', '2026-12-23 10:07:46.005493')",
               "name": "Fixtures Load"
             },
             {
@@ -77,18 +81,22 @@
               "binds": [
                 {
                   ":value": {
-                    "__binary": "zICCoXDEgNFFPOIpePhGt4BKVGTpj8XX0wz/WObxi9Q6mhEGpLl7U43/4IXMxHmgJ/XB1WlyL18RI310VS1/uMEfdLy/OIZ0zoNvtJUlugjInBGVg6/ED6bd8xoOD047MOq94FnvfDpKHDD05zJBLwZtM+gFKCNl6qP4XIVsFK9BWgm9enIZoWiD1QBpdsQMvvwQ5Hvm9Od9iUeV1QBhdMQQGtr+fueu2oJzSnWjeaLhptQAZapBU0NJSS04QklU"
+                    "__binary": "zICCoXDEgKWRRS3FPYNyv3emLobRIPRZcgqhGzxXbgaaxxumJxcOiMJB6TgE9ONrbkC/PQl/fiwGB+DsCPNVMs+TlgHBFbelv4CygqNmHCL+cIX0jpyCNnCKTivxTNSNZmy9nS41XR/v/126el7//cKao7gcZOazfSzEV94Gt89Xv0QGDvHAoWiD1QBpdsQMFr8UxtnKk4m63t2O1QBhdMQQd/ajM0cmtUs0n3xPT6Hj8tQAZapBU0NJSS04QklU"
                   },
                   ":format": 1
                 },
-                "2026-12-10 19:49:26.265847",
-                "2026-12-10 19:49:26.265847"
+                "2026-12-23 10:07:46.194012",
+                "2026-12-23 10:07:46.194012"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -98,7 +106,12 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgKWRRS3FPYNyv3emLobRIPRZcgqhGzxXbgaaxxumJxcOiMJB6TgE9ONrbkC/PQl/fiwGB+DsCPNVMs+TlgHBFbelv4CygqNmHCL+cIX0jpyCNnCKTivxTNSNZmy9nS41XR/v/126el7//cKao7gcZOazfSzEV94Gt89Xv0QGDvHAoWiD1QBpdsQMFr8UxtnKk4m63t2O1QBhdMQQd/ajM0cmtUs0n3xPT6Hj8tQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -111,8 +124,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 22,
@@ -149,7 +165,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
-          "value": "\\xcc8082a170c480d1453ce22978f846b7804a5464e98fc5d7d30cff58e6f18bd43a9a1106a4b97b538dffe085ccc479a027f5c1d569722f5f11237d74552d7fb8c11f74bcbf388674ce836fb49525ba08c89c119583afc40fa6ddf31a0e0f4e3b30eabde059ef7c3a4a1c30f4e732412f066d33e805282365eaa3f85c856c14af415a09bd7a7219a16883d5006976c40cbefc10e47be6f4e77d894795d5006174c4101adafe7ee7aeda82734a75a379a2e1a6d40065aa41534349492d38424954",
+          "value": "\\xcc8082a170c480a591452dc53d8372bf77a62e86d120f459720aa11b3c576e069ac71ba627170e88c241e93804f4e36b6e40bf3d097f7e2c0607e0ec08f35532cf939601c115b7a5bf80b282a3661c22fe7085f48e9c8236708a4e2bf14cd48d666cbd9d2e355d1fefff5dba7a5efffdc29aa3b81c64e6b37d2cc457de06b7cf57bf44060ef1c0a16883d5006976c40c16bf14c6d9ca9389badedd8ed5006174c41077f6a3334726b54b349f7c4f4fa1e3f2d40065aa41534349492d38424954",
           "inner": [
             {
               "kind": "refute",
@@ -181,7 +197,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
-          "value": "\\xcc8082a170c480d1453ce22978f846b7804a5464e98fc5d7d30cff58e6f18bd43a9a1106a4b97b538dffe085ccc479a027f5c1d569722f5f11237d74552d7fb8c11f74bcbf388674ce836fb49525ba08c89c119583afc40fa6ddf31a0e0f4e3b30eabde059ef7c3a4a1c30f4e732412f066d33e805282365eaa3f85c856c14af415a09bd7a7219a16883d5006976c40cbefc10e47be6f4e77d894795d5006174c4101adafe7ee7aeda82734a75a379a2e1a6d40065aa41534349492d38424954",
+          "value": "\\xcc8082a170c480a591452dc53d8372bf77a62e86d120f459720aa11b3c576e069ac71ba627170e88c241e93804f4e36b6e40bf3d097f7e2c0607e0ec08f35532cf939601c115b7a5bf80b282a3661c22fe7085f48e9c8236708a4e2bf14cd48d666cbd9d2e355d1fefff5dba7a5efffdc29aa3b81c64e6b37d2cc457de06b7cf57bf44060ef1c0a16883d5006976c40c16bf14c6d9ca9389badedd8ed5006174c41077f6a3334726b54b349f7c4f4fa1e3f2d40065aa41534349492d38424954",
           "inner": [
             {
               "kind": "refute",
@@ -237,7 +253,12 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgLeK5BCK2JkvUIOBCu8wLnujIJ/2BKE9JhY4CY1cefVPHCXkMcpH7RoqiCny4FnAQRbAn46SLXJfiqC/1YhQh3/Kyy/DYVmQW5SFvJTi25WX0CRaVBtubPCx+XbFKlyVZ7tKTxo3FK6z05s9tRz/34egL0z/nEKLtNvyHVed7/V5oWiD1QBpdsQM3p28P4xVe75BcKEy1QBhdMQQKIATg001gkpNHAOnvMP27NQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -250,7 +271,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -262,18 +282,22 @@
               "binds": [
                 {
                   ":value": {
-                    "__binary": "zICCoXDEgEyiAtBq1x+6Prg9KElP/zNLBezVuivQ1O9LRlndvjmbOskPlOfPApkO7nfMZ8xblvNlXKE68bv2ad/9sE6aR7DzONl+74H3cYJuwiU80M4UNB0eHuFyMVD/K/6LAaO44A1JIBgtHZNsn4lsuhADwJP9oFjqoIIiKMQ1skiXevOLoWiD1QBpdsQMG5aXQ0pjL4FF+kKD1QBhdMQQ/98gCCZpqs1aCVQQCInXrtQAZapBU0NJSS04QklU"
+                    "__binary": "zICCoXDEgLeK5BCK2JkvUIOBCu8wLnujIJ/2BKE9JhY4CY1cefVPHCXkMcpH7RoqiCny4FnAQRbAn46SLXJfiqC/1YhQh3/Kyy/DYVmQW5SFvJTi25WX0CRaVBtubPCx+XbFKlyVZ7tKTxo3FK6z05s9tRz/34egL0z/nEKLtNvyHVed7/V5oWiD1QBpdsQM3p28P4xVe75BcKEy1QBhdMQQKIATg001gkpNHAOnvMP27NQAZapBU0NJSS04QklU"
                   },
                   ":format": 1
                 },
-                "2026-12-10 19:49:26.274826",
-                "2026-12-10 19:49:26.274826"
+                "2026-12-23 10:07:46.206026",
+                "2026-12-23 10:07:46.206026"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -285,7 +309,12 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgLeK5BCK2JkvUIOBCu8wLnujIJ/2BKE9JhY4CY1cefVPHCXkMcpH7RoqiCny4FnAQRbAn46SLXJfiqC/1YhQh3/Kyy/DYVmQW5SFvJTi25WX0CRaVBtubPCx+XbFKlyVZ7tKTxo3FK6z05s9tRz/34egL0z/nEKLtNvyHVed7/V5oWiD1QBpdsQM3p28P4xVe75BcKEy1QBhdMQQKIATg001gkpNHAOnvMP27NQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -298,8 +327,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 23,
@@ -346,7 +378,7 @@
           "expected": {
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
-          "value": "\\xcc8082a170c4804ca202d06ad71fba3eb83d28494fff334b05ecd5ba2bd0d4ef4b4659ddbe399b3ac90f94e7cf02990eee77cc67cc5b96f3655ca13af1bbf669dffdb04e9a47b0f338d97eef81f771826ec2253cd0ce14341d1e1ee1723150ff2bfe8b01a3b8e00d4920182d1d936c9f896cba1003c093fda058eaa0822228c435b248977af38ba16883d5006976c40c1b9697434a632f8145fa4283d5006174c410ffdf20082669aacd5a0954100889d7aed40065aa41534349492d38424954",
+          "value": "\\xcc8082a170c480b78ae4108ad8992f5083810aef302e7ba3209ff604a13d261638098d5c79f54f1c25e431ca47ed1a2a8829f2e059c04116c09f8e922d725f8aa0bfd58850877fcacb2fc36159905b9485bc94e2db9597d0245a541b6e6cf0b1f976c52a5c9567bb4a4f1a3714aeb3d39b3db51cffdf87a02f4cff9c428bb4dbf21d579deff579a16883d5006976c40cde9dbc3f8c557bbe4170a132d5006174c410288013834d35824a4d1c03a7bcc3f6ecd40065aa41534349492d38424954",
           "inner": [
             {
               "kind": "refute",
@@ -380,7 +412,7 @@
           "expected": {
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
-          "value": "\\xcc8082a170c4804ca202d06ad71fba3eb83d28494fff334b05ecd5ba2bd0d4ef4b4659ddbe399b3ac90f94e7cf02990eee77cc67cc5b96f3655ca13af1bbf669dffdb04e9a47b0f338d97eef81f771826ec2253cd0ce14341d1e1ee1723150ff2bfe8b01a3b8e00d4920182d1d936c9f896cba1003c093fda058eaa0822228c435b248977af38ba16883d5006976c40c1b9697434a632f8145fa4283d5006174c410ffdf20082669aacd5a0954100889d7aed40065aa41534349492d38424954",
+          "value": "\\xcc8082a170c480b78ae4108ad8992f5083810aef302e7ba3209ff604a13d261638098d5c79f54f1c25e431ca47ed1a2a8829f2e059c04116c09f8e922d725f8aa0bfd58850877fcacb2fc36159905b9485bc94e2db9597d0245a541b6e6cf0b1f976c52a5c9567bb4a4f1a3714aeb3d39b3db51cffdf87a02f4cff9c428bb4dbf21d579deff579a16883d5006976c40cde9dbc3f8c557bbe4170a132d5006174c410288013834d35824a4d1c03a7bcc3f6ecd40065aa41534349492d38424954",
           "inner": [
             {
               "kind": "refute",
@@ -455,7 +487,12 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDFAQvb4JjOnt1hCoZR+92Uk3QcXUj6IqQePEnWS4RPbejLYvNXgP1Jpvg77Rami3Au7DW37JISmNgXhbggMjykRBFPCgP1uMY8qOlvzPb7svHinFIEnRHIKhhkuALLIsDdbx9R7uHrqwgFFdSuB80r30tfiVV++t1jfAnZ/zOyaH2Cd8z+UqFeMIeDDmOk07XdBbXAT7vGTISY5JkeFhGk1FCpvaE2zyWKYwoFWD6lfPsUhAF7MV+OhG657/HqtmZvBi4rhS33ez/x8GgrN0eo2UW3ygp/2xKil1A820+pUsqV7H2a062gPUIbv0affEtSK5xXMywxCUZdWJvWZ4z2Nz1bUfm7LDdGRkWrdtahaITVAGl2xAwXBL1Bfjm210gGBafVAGF0xBCOFnQnNPCsTztbHX+I9CbH1ABlqkFTQ0lJLThCSVTUAGPD"
+              }
+            }
           },
           "inner": [
             {
@@ -468,7 +505,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -488,18 +524,22 @@
               "binds": [
                 {
                   ":value": {
-                    "__binary": "zICCoXDFAQvd04qiqCzyHLWA3dtL9k+8/4PTRdg+qrRbV6LR57hHnEcttbViWzHCSAeYPUZMWYzZ0/K6JDUBIR7vIYRxwhEdMht8Az6B/6dB9+C9xkgdx6nRcQHu78xm4gTw6Poo9u2Q7QjQV9aqIe1Ivl4XhAju2+iY9N2ivhxAoyBDLaI50fC9AXzYa4nU1h8ssHk+v1jm9kcNdj4U/hLUPNH+rjzGgmTTeBVOkjnhdfdkCYTKqlMtVOgs9MUiLzXuUeXMThu5RIqSVVmPnwjb2A1DucrMzqs3P7P7mMsi/HEmfGmolcWB0lbvL5zom353YrTho8HPfttuxBkjVCSqnHZhquwkc2n32n2EjswYdXWhaITVAGl2xAzi8nr2NOl83p9L9cLVAGF0xBABMwBrw+dFZp3pnGIrOSMN1ABlqkFTQ0lJLThCSVTUAGPD"
+                    "__binary": "zICCoXDFAQvb4JjOnt1hCoZR+92Uk3QcXUj6IqQePEnWS4RPbejLYvNXgP1Jpvg77Rami3Au7DW37JISmNgXhbggMjykRBFPCgP1uMY8qOlvzPb7svHinFIEnRHIKhhkuALLIsDdbx9R7uHrqwgFFdSuB80r30tfiVV++t1jfAnZ/zOyaH2Cd8z+UqFeMIeDDmOk07XdBbXAT7vGTISY5JkeFhGk1FCpvaE2zyWKYwoFWD6lfPsUhAF7MV+OhG657/HqtmZvBi4rhS33ez/x8GgrN0eo2UW3ygp/2xKil1A820+pUsqV7H2a062gPUIbv0affEtSK5xXMywxCUZdWJvWZ4z2Nz1bUfm7LDdGRkWrdtahaITVAGl2xAwXBL1Bfjm210gGBafVAGF0xBCOFnQnNPCsTztbHX+I9CbH1ABlqkFTQ0lJLThCSVTUAGPD"
                   },
                   ":format": 1
                 },
-                "2026-12-10 19:49:26.365843",
-                "2026-12-10 19:49:26.365843"
+                "2026-12-23 10:07:46.345864",
+                "2026-12-23 10:07:46.345864"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -511,7 +551,12 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDFAQvb4JjOnt1hCoZR+92Uk3QcXUj6IqQePEnWS4RPbejLYvNXgP1Jpvg77Rami3Au7DW37JISmNgXhbggMjykRBFPCgP1uMY8qOlvzPb7svHinFIEnRHIKhhkuALLIsDdbx9R7uHrqwgFFdSuB80r30tfiVV++t1jfAnZ/zOyaH2Cd8z+UqFeMIeDDmOk07XdBbXAT7vGTISY5JkeFhGk1FCpvaE2zyWKYwoFWD6lfPsUhAF7MV+OhG657/HqtmZvBi4rhS33ez/x8GgrN0eo2UW3ygp/2xKil1A820+pUsqV7H2a062gPUIbv0affEtSK5xXMywxCUZdWJvWZ4z2Nz1bUfm7LDdGRkWrdtahaITVAGl2xAwXBL1Bfjm210gGBafVAGF0xBCOFnQnNPCsTztbHX+I9CbH1ABlqkFTQ0lJLThCSVTUAGPD"
+              }
+            }
           },
           "inner": [
             {
@@ -524,8 +569,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 14,
@@ -572,7 +620,7 @@
           "expected": {
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
-          "value": "\\xcc8082a170c5010bddd38aa2a82cf21cb580dddb4bf64fbcff83d345d83eaab45b57a2d1e7b8479c472db5b5625b31c24807983d464c598cd9d3f2ba243501211eef218471c2111d321b7c033e81ffa741f7e0bdc6481dc7a9d17101eeefcc66e204f0e8fa28f6ed90ed08d057d6aa21ed48be5e178408eedbe898f4dda2be1c40a320432da239d1f0bd017cd86b89d4d61f2cb0793ebf58e6f6470d763e14fe12d43cd1feae3cc68264d378154e9239e175f7640984caaa532d54e82cf4c5222f35ee51e5cc4e1bb9448a9255598f9f08dbd80d43b9caccceab373fb3fb98cb22fc71267c69a895c581d256ef2f9ce89b7e7762b4e1a3c1cf7edb6ec419235424aa9c7661aaec247369f7da7d848ecc187575a16884d5006976c40ce2f27af634e97cde9f4bf5c2d5006174c4100133006bc3e745669de99c622b39230dd40065aa41534349492d38424954d40063c3",
+          "value": "\\xcc8082a170c5010bdbe098ce9edd610a8651fbdd9493741c5d48fa22a41e3c49d64b844f6de8cb62f35780fd49a6f83bed16a68b702eec35b7ec921298d81785b820323ca444114f0a03f5b8c63ca8e96fccf6fbb2f1e29c52049d11c82a1864b802cb22c0dd6f1f51eee1ebab080515d4ae07cd2bdf4b5f89557efadd637c09d9ff33b2687d8277ccfe52a15e3087830e63a4d3b5dd05b5c04fbbc64c8498e4991e1611a4d450a9bda136cf258a630a05583ea57cfb1484017b315f8e846eb9eff1eab6666f062e2b852df77b3ff1f0682b3747a8d945b7ca0a7fdb12a297503cdb4fa952ca95ec7d9ad3ada03d421bbf469f7c4b522b9c57332c3109465d589bd6678cf6373d5b51f9bb2c37464645ab76d6a16884d5006976c40c1704bd417e39b6d7480605a7d5006174c4108e16742734f0ac4f3b5b1d7f88f426c7d40065aa41534349492d38424954d40063c3",
           "inner": [
             {
               "kind": "refute",
@@ -606,7 +654,7 @@
           "expected": {
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
-          "value": "\\xcc8082a170c5010bddd38aa2a82cf21cb580dddb4bf64fbcff83d345d83eaab45b57a2d1e7b8479c472db5b5625b31c24807983d464c598cd9d3f2ba243501211eef218471c2111d321b7c033e81ffa741f7e0bdc6481dc7a9d17101eeefcc66e204f0e8fa28f6ed90ed08d057d6aa21ed48be5e178408eedbe898f4dda2be1c40a320432da239d1f0bd017cd86b89d4d61f2cb0793ebf58e6f6470d763e14fe12d43cd1feae3cc68264d378154e9239e175f7640984caaa532d54e82cf4c5222f35ee51e5cc4e1bb9448a9255598f9f08dbd80d43b9caccceab373fb3fb98cb22fc71267c69a895c581d256ef2f9ce89b7e7762b4e1a3c1cf7edb6ec419235424aa9c7661aaec247369f7da7d848ecc187575a16884d5006976c40ce2f27af634e97cde9f4bf5c2d5006174c4100133006bc3e745669de99c622b39230dd40065aa41534349492d38424954d40063c3",
+          "value": "\\xcc8082a170c5010bdbe098ce9edd610a8651fbdd9493741c5d48fa22a41e3c49d64b844f6de8cb62f35780fd49a6f83bed16a68b702eec35b7ec921298d81785b820323ca444114f0a03f5b8c63ca8e96fccf6fbb2f1e29c52049d11c82a1864b802cb22c0dd6f1f51eee1ebab080515d4ae07cd2bdf4b5f89557efadd637c09d9ff33b2687d8277ccfe52a15e3087830e63a4d3b5dd05b5c04fbbc64c8498e4991e1611a4d450a9bda136cf258a630a05583ea57cfb1484017b315f8e846eb9eff1eab6666f062e2b852df77b3ff1f0682b3747a8d945b7ca0a7fdb12a297503cdb4fa952ca95ec7d9ad3ada03d421bbf469f7c4b522b9c57332c3109465d589bd6678cf6373d5b51f9bb2c37464645ab76d6a16884d5006976c40c1704bd417e39b6d7480605a7d5006174c4108e16742734f0ac4f3b5b1d7f88f426c7d40065aa41534349492d38424954d40063c3",
           "inner": [
             {
               "kind": "refute",

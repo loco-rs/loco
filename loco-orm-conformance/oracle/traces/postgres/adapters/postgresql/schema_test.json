@@ -2979,7 +2979,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:38.635391"
+                "2026-12-23 10:11:54.237782"
               ]
             },
             {
@@ -3078,7 +3078,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:38.639804"
+                "2026-12-23 10:11:54.249193"
               ]
             },
             {
@@ -3177,7 +3177,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:38.651464"
+                "2026-12-23 10:11:54.265033"
               ]
             },
             {
@@ -3276,7 +3276,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:38.657663"
+                "2026-12-23 10:11:54.274722"
               ]
             },
             {
@@ -7471,10 +7471,26 @@
           "kind": "assert_equal",
           "at": 494,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "test_schema",
+              "@identifier": "table_with_pk_id_seq",
+              "@parts": [
+                "test_schema",
+                "table_with_pk_id_seq"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "test_schema",
+              "@identifier": "table_with_pk_id_seq",
+              "@parts": [
+                "test_schema",
+                "table_with_pk_id_seq"
+              ]
+            }
           },
           "inner": [
             {
@@ -7483,7 +7499,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -7508,10 +7523,26 @@
           "kind": "assert_equal",
           "at": 494,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "test_schema",
+              "@identifier": "unmatched_primary_key_default_value_seq",
+              "@parts": [
+                "test_schema",
+                "unmatched_primary_key_default_value_seq"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "test_schema",
+              "@identifier": "unmatched_primary_key_default_value_seq",
+              "@parts": [
+                "test_schema",
+                "unmatched_primary_key_default_value_seq"
+              ]
+            }
           },
           "inner": [
             {
@@ -7520,7 +7551,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -7635,7 +7665,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:36.112631"
+                "2026-12-23 10:11:49.547445"
               ]
             },
             {
@@ -7762,7 +7792,7 @@
                 1,
                 "thing inside test_schema",
                 "thing1@localhost",
-                "2026-12-10 20:48:37.778705"
+                "2026-12-23 10:11:52.892610"
               ]
             },
             {
@@ -7788,7 +7818,7 @@
                 1,
                 "thing inside test_schema",
                 "thing1@localhost",
-                "2026-12-10 20:48:37.788011"
+                "2026-12-23 10:11:52.902635"
               ]
             },
             {
@@ -10226,7 +10256,7 @@
                 1,
                 "thing1",
                 "thing1@localhost",
-                "2026-12-10 20:48:37.157750"
+                "2026-12-23 10:11:51.536620"
               ]
             },
             {
@@ -10918,7 +10948,7 @@
             },
             {
               "sql": "INSERT INTO \"my.schema\".\"articles\" (\"title\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f35fa9588f0> Create",
+              "name": "#<Class:0x00007f33a1d4a6f8> Create",
               "binds": [
                 "zOMG, welcome to my blorgh!"
               ]
