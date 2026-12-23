@@ -108,9 +108,9 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(async |book| {
+        .each_record(|book| {
             walked.push(book);
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await?;
@@ -263,9 +263,9 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     let mut slices: Vec<Vec<Book>> = Vec::new();
     Book::query()
         .batch_size(2)
-        .find_in_batches(async |rows| {
+        .find_in_batches(|rows| {
             slices.push(rows);
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await?;
@@ -281,9 +281,9 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         Book::query()
             .limit(limit)
             .batch_size(size)
-            .find_in_batches(async |rows| {
+            .find_in_batches(|rows| {
                 slices.push(rows);
-                Ok(())
+                async { Ok(()) }
             })
             .on(db)
             .await?;
@@ -295,9 +295,9 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(async |b| {
+        .each_record(|b| {
             each.push((b.author_id, b.id));
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await?;

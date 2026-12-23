@@ -2,6 +2,7 @@
 //! where and from, grouped counts over several columns, having, pluck / pick / ids, batches (order,
 //! cursor, start / finish) and the shape of explain.
 
+use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -262,9 +263,9 @@ async fn q12(db: &Db) -> Value {
     let mut ids = Vec::new();
     Employee::query()
         .batch_size(5)
-        .find_each(async |e: Employee| {
+        .find_each(|e: Employee| {
             ids.push(e.id.into_inner());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -272,9 +273,9 @@ async fn q12(db: &Db) -> Value {
     let mut batches = Vec::new();
     Employee::query()
         .batch_size(5)
-        .find_in_batches(async |b: Vec<Employee>| {
+        .find_in_batches(|b: Vec<Employee>| {
             batches.push(b);
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -284,38 +285,40 @@ async fn q12(db: &Db) -> Value {
 
 /// Q13 descending batches.
 async fn q13(db: &Db) -> Value {
-    let mut batches: Vec<Vec<Employee>> = Vec::new();
+    let batches = RefCell::new(Vec::<Vec<Employee>>::new());
     Employee::query()
         .batch_size(5)
         .in_batches()
         .load(true)
         .order(BatchOrder::Desc)
         .each(async |b| {
-            batches.push(b.all().await?);
+            let rows = b.all().await?;
+            batches.borrow_mut().push(rows);
             Ok(())
         })
         .on(db)
         .await
         .unwrap();
-    json!(batch_ids(batches).await)
+    json!(batch_ids(batches.into_inner()).await)
 }
 
 /// Q14 a custom cursor.
 async fn q14(db: &Db) -> Value {
-    let mut batches: Vec<Vec<Employee>> = Vec::new();
+    let batches = RefCell::new(Vec::<Vec<Employee>>::new());
     Employee::query()
         .batch_size(5)
         .in_batches()
         .cursor((Employee::dept_id, Employee::id))
         .load(true)
         .each(async |b| {
-            batches.push(b.all().await?);
+            let rows = b.all().await?;
+            batches.borrow_mut().push(rows);
             Ok(())
         })
         .on(db)
         .await
         .unwrap();
-    json!(batch_ids(batches).await)
+    json!(batch_ids(batches.into_inner()).await)
 }
 
 /// Q15 start, finish and a descending order.
@@ -327,9 +330,9 @@ async fn q15(db: &Db) -> Value {
         .start(eid(3))
         .finish(eid(9))
         .order(BatchOrder::Desc)
-        .each_record(async |e: Employee| {
+        .each_record(|e: Employee| {
             ids.push(e.id.into_inner());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -339,20 +342,20 @@ async fn q15(db: &Db) -> Value {
 
 /// Q16 in_batches over a filtered relation.
 async fn q16(db: &Db) -> Value {
-    let mut out: Vec<Vec<i64>> = Vec::new();
+    let out = RefCell::new(Vec::<Vec<i64>>::new());
     Employee::filter(Employee::active.eq(true))
         .batch_size(4)
         .in_batches()
         .each(async |b| {
             let mut ids = nums(b.relation().ids().await?);
             ids.sort_unstable();
-            out.push(ids);
+            out.borrow_mut().push(ids);
             Ok(())
         })
         .on(db)
         .await
         .unwrap();
-    json!(out)
+    json!(out.into_inner())
 }
 
 /// Q17 the shape of explain.

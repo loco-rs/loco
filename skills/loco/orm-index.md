@@ -1641,6 +1641,7 @@ since they restate the trait's own API.
 
 ### `Cached<Db>`
 
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a transaction (a savepoint inside one) that reads through this cache: `Ok` keeps its…
 - `fn` **truncate**`(self: &Self, table: impl Trait) -> Result<()>` — [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared
 - `fn` **truncate_tables**`(self: &Self, tables: &[impl Trait]) -> Result<()>` — [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared
 
@@ -1661,6 +1662,14 @@ since they restate the trait's own API.
 - `fn` **uncached**`(self: &Self, f: F) -> T` — Run `f` with caching off: its reads go to the database and are not remembered
 - `fn` **uncached_clean**`(self: &Self, f: F) -> T` — `uncached` whose writes leave the cache alone (Rails' `uncached(dirties: false)`): for a write the…
 - `fn` **with_capacity**`(inner: &E, capacity: usize) -> Self` — A fresh cache that keeps at most `capacity` statements, dropping the least recently used one beyond…
+
+### `Cached<Savepoint>`
+
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a transaction (a savepoint inside one) that reads through this cache: `Ok` keeps its…
+
+### `Cached<Transaction>`
+
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a transaction (a savepoint inside one) that reads through this cache: `Ok` keeps its…
 
 ### `CallbackPhase`
 
@@ -4805,6 +4814,7 @@ since they restate the trait's own API.
 - **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
 - **extending**`(self: Self) -> Self`
+- **find_each**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
 - **find_in_batches**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
 - **find_or_create_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **first_in_order**`(self: Self, order: O) -> Run<impl Trait, AnyExec>`

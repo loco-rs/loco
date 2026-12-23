@@ -87,7 +87,13 @@ impl sealed::Sealed for Current {}
 macro_rules! dyn_exec {
     (for [$($ty:ty),*]; $methods:tt) => {
         dyn_exec!(@trait $methods);
-        $(impl Executor for $ty { dyn_exec!(@forward $methods); })*
+        $(impl Executor for $ty {
+            type __At<'y> = Self;
+            fn __at(&self) -> crate::exec::By<'_, Self> {
+                crate::exec::By::Ref(self)
+            }
+            dyn_exec!(@forward $methods);
+        })*
     };
     (@trait {$($kind:ident $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty;)*}) => {
         /// [`Executor`] made object-safe: what a [`Run::on`] scope holds.

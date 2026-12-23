@@ -133,6 +133,10 @@ macro_rules! guard {
         impl<E: Executor> sealed::Sealed for $name<'_, E> {}
 
         impl<E: Executor> Executor for $name<'_, E> {
+            type __At<'y> = Self;
+            fn __at(&self) -> By<'_, Self> {
+                By::Ref(self)
+            }
             forward_core!();
             fn __share(&self) -> crate::exec::erased::Slotted {
                 crate::exec::erased::Slotted::of($name {
@@ -213,6 +217,10 @@ impl<'a, E: Executor> AsyncLoad<'a, E> {
 impl<E: Executor> sealed::Sealed for AsyncLoad<'_, E> {}
 
 impl<E: Executor> Executor for AsyncLoad<'_, E> {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(AsyncLoad {
             inner: self.inner.shared(),
@@ -252,6 +260,10 @@ impl<'a, E: Executor> AsPrimary<'a, E> {
 impl<E: Executor> sealed::Sealed for AsPrimary<'_, E> {}
 
 impl<E: Executor> Executor for AsPrimary<'_, E> {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(AsPrimary {
             inner: self.inner.shared(),
@@ -352,6 +364,10 @@ impl<'a, E: Executor> PreventWrites<'a, E> {
 impl<E: Executor> sealed::Sealed for PreventWrites<'_, E> {}
 
 impl<E: Executor> Executor for PreventWrites<'_, E> {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(PreventWrites {
             inner: self.inner.shared(),

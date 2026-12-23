@@ -817,16 +817,8 @@ impl Routed {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
             super::scoped(&guard, f(&guard)).await
         };
-        match outcome {
-            Ok(value) => {
-                tx.finish().await?;
-                Ok(value)
-            }
-            Err(error) => {
-                tx.rollback().await.ok();
-                Err(error)
-            }
-        }
+        self.db.end_block(tx, outcome.is_ok(), false).await?;
+        outcome
     }
 }
 
@@ -1060,6 +1052,10 @@ impl<C: SelectorContext> Resolver<C> {
 
 impl sealed::Sealed for Routed {}
 impl Executor for Routed {
+    type __At<'y> = Self;
+    fn __at(&self) -> crate::exec::By<'_, Self::__At<'static>> {
+        crate::exec::By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(self.clone())
     }

@@ -97,9 +97,9 @@ async fn batches__test_find_each_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_each(async |_| {
+        .find_each(|_| {
             seen += 1;
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -116,9 +116,9 @@ async fn batches__test_find_each_should_honor_limit_if_no_block_is_passed() {
     let mut rows = Vec::new();
     Post::query()
         .limit(limit)
-        .find_each(async |post| {
+        .find_each(|post| {
             rows.push(post);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -234,11 +234,11 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
         .in_batches()
         .load(true)
         .start(start)
-        .each(async |batch| {
+        .each(|batch| {
             for row in batch.rows().unwrap_or_default() {
                 nicks.push(row.nick.clone());
             }
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -270,9 +270,9 @@ async fn batches__test_find_in_batches_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_in_batches(async |batch| {
+        .find_in_batches(|batch| {
             seen += batch.len() as u64;
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -289,9 +289,9 @@ async fn batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed(
     let mut batches: Vec<Vec<Post>> = Vec::new();
     Post::query()
         .limit(limit)
-        .find_in_batches(async |batch| {
+        .find_in_batches(|batch| {
             batches.push(batch);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -380,7 +380,7 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
         .await
         .unwrap();
     let start = by_nick[1].nick.clone();
-    let mut nicks: Vec<String> = Vec::new();
+    let nicks = std::cell::RefCell::new(Vec::<String>::new());
     Subscriber::query()
         .batch_size(1)
         .in_batches()
@@ -393,13 +393,13 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
                 .all()
                 .on(&tx)
                 .await?;
-            nicks.extend(rows.into_iter().map(|r| r.nick));
+            nicks.borrow_mut().extend(rows.into_iter().map(|r| r.nick));
             Ok(())
         })
         .on(&tx)
         .await
         .unwrap();
-    check("L772", &nicks);
+    check("L772", &nicks.into_inner());
 }
 
 #[tokio::test]
@@ -438,9 +438,9 @@ async fn limited_total(
     }
     let mut seen = 0_u64;
     batches
-        .each(async |batch| {
+        .each(|batch| {
             seen += batch.len();
-            Ok(())
+            async { Ok(()) }
         })
         .on(tx)
         .await
@@ -531,9 +531,9 @@ async fn batches__test_find_each_iterates_over_composite_primary_key() {
     let mut seen: Vec<CkOrder> = Vec::new();
     CkOrder::query()
         .batch_size(1)
-        .find_each(async |order| {
+        .find_each(|order| {
             seen.push(order);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -578,9 +578,9 @@ async fn batches__test_find_in_batches_should_ignore_the_order_default_scope() {
     // ignores the order of the relation, default scope included).
     let mut posts: Vec<EgDefaultPost> = Vec::new();
     EgDefaultPost::query()
-        .find_in_batches(async |batch| {
+        .find_in_batches(|batch| {
             posts.extend(batch);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -597,9 +597,9 @@ async fn batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it
     let tx = cx.tx().await;
     let mut posts: Vec<SpecialPostWithDefaultScope> = Vec::new();
     SpecialPostWithDefaultScope::query()
-        .find_in_batches(async |batch| {
+        .find_in_batches(|batch| {
             posts.extend(batch);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await

@@ -2972,9 +2972,9 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     let mut seen = Vec::new();
     let batches = St::query()
         .batch_size(128)
-        .find_in_batches(async |b: Vec<St>| {
+        .find_in_batches(|b: Vec<St>| {
             seen.extend(b.into_iter().map(|r| r.id));
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await?;

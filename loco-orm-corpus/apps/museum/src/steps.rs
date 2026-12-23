@@ -251,9 +251,9 @@ async fn m06(db: &Db) -> Value {
     let mut sizes: Vec<usize> = vec![];
     let batches = Artwork::query()
         .batch_size(3)
-        .find_in_batches(async |rows: Vec<Artwork>| {
+        .find_in_batches(|rows: Vec<Artwork>| {
             sizes.push(rows.len());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -262,10 +262,10 @@ async fn m06(db: &Db) -> Value {
     let mut total = 0i64;
     Artwork::filter(Artwork::on_view())
         .batch_size(2)
-        .find_each(async |a: Artwork| {
+        .find_each(|a: Artwork| {
             seen.push(a.id.into_inner());
             total += a.value as i64;
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await

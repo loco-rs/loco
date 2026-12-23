@@ -192,8 +192,12 @@ Customer::query()
 
 `find_each` and `find_in_batches` walk the table by primary key, one statement of `size`
 rows at a time (Rails' methods of the same names). Between batches the connection is free,
-so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
-by row, for exports that must not hold rows in memory:
+so the block can write. They answer how many batches ran.
+
+The block may read the variables around it. To change one, do it before the future:
+`|customer| { emails.push(customer.email); async { Ok(()) } }`.
+
+`stream(db)` is the other tool: one statement, read row by row, for exports that must not hold rows in memory:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

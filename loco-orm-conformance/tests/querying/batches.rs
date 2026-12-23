@@ -6,6 +6,7 @@ use loco_orm_conformance::ar::assoc::l1::{
 use loco_orm_conformance::ar::assoc::q2::Comment;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::prelude::*;
+use std::cell::RefCell;
 
 /// `fixtures :posts, :subscribers, :developers, :cpk_orders` (`batches_test.rb:10`); the
 /// composite-key orders are not modelled.
@@ -599,23 +600,23 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
         Dialect::Sqlite => vec![Id::<Post>::new(1), Id::new(3)],
         _ => vec![Id::<Post>::new(1), Id::new(2)],
     };
-    let mut found: Vec<Option<Id<Post>>> = Vec::new();
+    let found = RefCell::new(Vec::<Option<Id<Post>>>::new());
     // Only a single clause on id (not `id IN (..) AND id = ?`, but only `id = ?`).
     let (_, sql) = Box::pin(capture(async {
         Post::filter(Post::id.in_list(all_ids.clone()))
             .batch_size(1)
             .in_batches()
             .each(async |b| {
-                found.push(
-                    b.relation()
-                        .limit(1)
-                        .select(Post::id)
-                        .all()
-                        .on(&tx)
-                        .await?
-                        .into_iter()
-                        .next(),
-                );
+                let first = b
+                    .relation()
+                    .limit(1)
+                    .select(Post::id)
+                    .all()
+                    .on(&tx)
+                    .await?
+                    .into_iter()
+                    .next();
+                found.borrow_mut().push(first);
                 Ok(())
             })
             .on(&tx)
@@ -628,7 +629,7 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
             s.contains(&format!("WHERE {POST_ID} = ? LIMIT"))
         }),
     );
-    let mut ids: Vec<_> = found.into_iter().flatten().collect();
+    let mut ids: Vec<_> = found.into_inner().into_iter().flatten().collect();
     ids.sort();
     check("L691", &ids);
 }
@@ -762,24 +763,25 @@ async fn batches__test_in_batches_relations_with_condition_should_not_overlap_wi
         .on(&tx)
         .await
         .unwrap();
-    let mut seen: Vec<Id<Post>> = Vec::new();
+    let seen = RefCell::new(Vec::<Id<Post>>::new());
     Post::query()
         .batch_size(2)
         .in_batches()
         .each(async |b| {
-            seen.extend(
-                b.relation()
-                    .filter(Post::author_id.eq(author))
-                    .select(Post::id)
-                    .all()
-                    .on(&tx)
-                    .await?,
-            );
+            let ids = b
+                .relation()
+                .filter(Post::author_id.eq(author))
+                .select(Post::id)
+                .all()
+                .on(&tx)
+                .await?;
+            seen.borrow_mut().extend(ids);
             Ok(())
         })
         .on(&tx)
         .await
         .unwrap();
+    let mut seen = seen.into_inner();
     seen.sort();
     let mut expected = by_author;
     expected.sort();
@@ -992,12 +994,12 @@ async fn batches__test_in_batches_relations_should_not_overlap_with_each_other()
         .batch_size(2)
         .in_batches()
         .load(true)
-        .each(async |b| {
+        .each(|b| {
             for post in b.rows().unwrap_or_default() {
                 check("L801", &seen.contains(post));
                 seen.push(post.clone());
             }
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await
@@ -1136,16 +1138,18 @@ async fn batches__test_in_batches_should_not_ignore_default_scope_without_order_
     use loco_orm_conformance::ar::assoc::l1::SpecialPostWithDefaultScope as Special;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut seen: Vec<Id<Special>> = Vec::new();
+    let seen = RefCell::new(Vec::<Id<Special>>::new());
     Special::query()
         .in_batches()
         .each(async |batch| {
-            seen.extend(batch.relation().select(Special::id).all().on(&tx).await?);
+            let ids = batch.relation().select(Special::id).all().on(&tx).await?;
+            seen.borrow_mut().extend(ids);
             Ok(())
         })
         .on(&tx)
         .await
         .unwrap();
+    let mut seen = seen.into_inner();
     seen.sort();
     check("L760", &seen);
 }
@@ -1160,9 +1164,9 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
         .batch_size(1)
         .in_batches()
         .order(BatchOrder::Desc)
-        .each_record(async |post| {
+        .each_record(|post| {
             posts.push(post);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await

@@ -339,9 +339,9 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
         .batch_size(1)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(async |book| {
+        .each_record(|book| {
             seen.push(book);
-            Ok(())
+            async { Ok(()) }
         })
         .on(&tx)
         .await

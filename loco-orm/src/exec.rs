@@ -847,6 +847,13 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// This executor in a form a statement's scope holds for its whole run ([`Run::on`]).
     #[doc(hidden)]
     fn __share(&self) -> erased::Slotted;
+    /// This executor's type for any lifetime, when it is a handle on a transaction: what a
+    /// block over it names, so that the block's future is `Send`.
+    #[doc(hidden)]
+    type __At<'y>: Executor;
+    /// This executor as an [`__At`](Self::__At).
+    #[doc(hidden)]
+    fn __at(&self) -> By<'_, Self::__At<'static>>;
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
@@ -1019,10 +1026,10 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
     where
         Self: Sized,
-        F: AsyncFnOnce(&Cached<'_, Self>) -> T,
+        F: AsyncFnOnce(&Cached<'_, Self::__At<'_>>) -> T,
     {
         async move {
-            let cache = Cached::new(self);
+            let cache = Cached::over(self.__at());
             let out = scoped(&cache, f(&cache)).await;
             cache.clear();
             out
@@ -1601,12 +1608,12 @@ impl Current {
     ///
     /// # Errors
     /// As [`Current::transaction`]; inside a transaction, as [`Transaction::transaction_with`],
-    /// outside one as [`Db::transaction_with`] (whose `retry` runs `f` again, hence `AsyncFn`).
+    /// outside one as [`Db::transaction_with`] (whose `retry` runs `f` again, hence `Clone`).
     // Whether the future is `Send` is the caller's block's to say.
     #[allow(clippy::future_not_send)]
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
     where
-        F: AsyncFn(&Self) -> Result<T, Er>,
+        F: AsyncFnOnce(&Self) -> Result<T, Er> + Clone,
         Er: From<Error> + AsDbError,
     {
         let prevent = self.__preventing_writes();
@@ -1614,14 +1621,14 @@ impl Current {
             let view = at.view();
             return view
                 .transaction_with(options, async |sp| {
-                    enter(&Transaction::of_savepoint(sp), prevent, &f).await
+                    enter(&Transaction::of_savepoint(sp), prevent, f).await
                 })
                 .await;
         }
         let Some(db) = self.pool_behind() else {
             return Err(no_pool().into());
         };
-        db.transaction_with(options, async |tx| enter(tx, prevent, &f).await)
+        db.transaction_with(options, async |tx| enter(tx, prevent, f).await)
             .await
     }
 }
@@ -2999,13 +3006,16 @@ impl Db {
     /// End a transaction block: commit (or roll back after `set_rollback_only`) when it
     /// succeeded, roll back when it failed. A rollback's own error is dropped: the block's
     /// error is the one reported. Not generic, and boxed: every block shares one copy.
-    fn end_block<'a>(
+    ///
+    /// What the block queued (`after_commit`, `after_rollback`) runs with this database in
+    /// scope, as the block did, when the scope around the block is on another or there is none.
+    pub(crate) fn end_block<'a>(
         &'a self,
         tx: Transaction<'a>,
         ok: bool,
         clear_expired: bool,
     ) -> BoxFuture<'a> {
-        Box::pin(async move {
+        let end = async move {
             if ok {
                 return tx.finish().await;
             }
@@ -3015,7 +3025,12 @@ impl Db {
                 self.clear_statement_cache().await;
             }
             Ok(())
-        })
+        };
+        if Current::db().is_some_and(|around| around.same_pool(self)) {
+            Box::pin(end)
+        } else {
+            Box::pin(self.scope(end))
+        }
     }
 
     /// [`Db::transaction`] with options (SPEC §7.3).
@@ -3053,7 +3068,7 @@ impl Db {
     #[allow(clippy::future_not_send)]
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
     where
-        F: AsyncFn(&Transaction<'_>) -> Result<T, Er>,
+        F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er> + Clone,
         Er: From<Error> + AsDbError,
     {
         if let Some(open) = self.open_block_here() {
@@ -3064,7 +3079,8 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
+                let block = f.clone();
+                let out = Box::pin(enter_scope(Some(tx.shared()), block(&tx))).await;
                 self.end_block(tx, out.is_ok(), false).await?;
                 out
             }
@@ -3341,6 +3357,10 @@ impl Db {
 
 impl sealed::Sealed for Db {}
 impl Executor for Db {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> erased::Slotted {
         // `.on(&db)` inside a transaction block open on the same database joins that block.
         erased::Slotted(self.open_block_here().unwrap_or_else(|| self.slot()))
@@ -3552,6 +3572,10 @@ pub struct Replica {
 
 impl sealed::Sealed for Replica {}
 impl Executor for Replica {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> erased::Slotted {
         erased::Slotted::of(self.clone())
     }
@@ -3638,6 +3662,10 @@ impl RoleDb {
 
 impl sealed::Sealed for RoleDb {}
 impl Executor for RoleDb {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> erased::Slotted {
         erased::Slotted::of(self.clone())
     }
@@ -3670,7 +3698,8 @@ impl Executor for RoleDb {
 
 /// The executor a wrapper (a cache, a guard) wraps: borrowed, or held by the copy of the
 /// wrapper a [`Run::on`] scope keeps.
-pub(crate) enum By<'a, E> {
+#[doc(hidden)]
+pub enum By<'a, E> {
     Ref(&'a E),
     Own(Arc<E>),
 }
@@ -4047,14 +4076,14 @@ impl Connection {
     ///
     /// # Errors
     /// What the block returns, or `ConnectionLost`.
-    pub async fn transaction<T, F>(&self, mut f: F) -> Result<T>
+    pub async fn transaction<T, F>(&self, f: F) -> Result<T>
     where
-        F: AsyncFnMut(&Self) -> Result<T>,
+        F: AsyncFnOnce(&Self) -> Result<T> + Clone,
     {
         let mut retried = false;
         loop {
             self.begin_transaction();
-            let out = f(self).await;
+            let out = f.clone()(self).await;
             match out {
                 Err(Error::ConnectionLost { .. }) => {
                     let dirty = lock(&self.tx).dirty;
@@ -4237,6 +4266,10 @@ impl Connection {
 
 impl sealed::Sealed for Connection {}
 impl Executor for Connection {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> erased::Slotted {
         erased::Slotted::of(Self(Arc::clone(&self.0)))
     }
@@ -5549,11 +5582,7 @@ impl TxRef<'_> {
     /// The block this is, as a [`Transaction`] view: its callbacks, rollback flag and depth.
     pub(crate) fn view(&self) -> Transaction<'static> {
         match self {
-            Self::Tx(t) => Transaction {
-                core: Arc::clone(&t.core),
-                _db: PhantomData,
-                block: t.block.clone(),
-            },
+            Self::Tx(t) => t.view(),
             Self::Savepoint(s) => Transaction::of_savepoint(s),
         }
     }
@@ -5608,6 +5637,10 @@ macro_rules! core_executor {
 }
 
 impl Executor for Transaction<'_> {
+    type __At<'y> = Transaction<'y>;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Own(Arc::new(self.view()))
+    }
     fn __share(&self) -> erased::Slotted {
         erased::Slotted(self.shared())
     }
@@ -5656,6 +5689,17 @@ pub struct Savepoint<'a> {
     joinable: bool,
     /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
     rollback_only: Arc<AtomicBool>,
+}
+
+impl Transaction<'_> {
+    /// This transaction for a scope: the same block, which the view does not end.
+    fn view(&self) -> Transaction<'static> {
+        Transaction {
+            core: Arc::clone(&self.core),
+            _db: PhantomData,
+            block: self.block.clone(),
+        }
+    }
 }
 
 impl Savepoint<'_> {
@@ -5928,6 +5972,10 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    type __At<'y> = Savepoint<'y>;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Own(Arc::new(self.view()))
+    }
     fn __share(&self) -> erased::Slotted {
         erased::Slotted::of(self.view())
     }
