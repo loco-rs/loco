@@ -3773,6 +3773,9 @@ Saved changes and inherited callbacks (guide §537): `Chain::after_create_change
 - a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (guide §565).
 - `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (guide §570).
+- `strict = MyError` (Rails `strict: MyError`) fails a write with `Error::StrictCustom { error, errors }`, label `strict_custom`; `record.validate()?` is Rails `validate!` (guide §570).
+- `Validator::presence`, `absence`, `length` and `validates_each` run a built-in rule inside a `validate = f` function (guide §121).
+- `numericality` and `comparison` read the value of an `Attr<T>` column.
 
 - `ErrorKind::Encoding` (Rails `Errors::Encoding`: invalid JSON / base64 in `MessageSerializer#load`, turned into Decryption by the encryptor).
 

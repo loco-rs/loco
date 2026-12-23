@@ -537,6 +537,10 @@ it to a context.
 # Ok(()) }
 ```
 
+Inside `f` the record also runs built-in rules, as Rails' `validates_presence_of` and `validates_length_of` do on an instance:
+`v.presence(Booking::ends)`, `v.absence(..)`, `v.length(Booking::name, 2..=40)` (any range: `10..` is a minimum), and
+`v.validates_each(Booking::name, &validator)` for an `EachValidator`.
+
 `record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset does too since
 Rails validates the whole record on every save). `errors.associated(Owner::items, results)` files one `is invalid` under the
 relation when any of the associated records' own `validate()` / `valid()` failed (Rails
@@ -744,7 +748,8 @@ skips a `None`; without it a NULL is `not_a_number`.
   a float counts 15 significant digits, as in Rails.
 - **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
   `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
-- **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`.
+- **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`. An `Attr<T>` column is
+  checked when `T::Value` implements it, and `comparison` takes `Attr(..)` bounds when `T::Value` is `PartialOrd` and `Display`.
 
 `comparison(..)` (Rails `validates_comparison_of`) takes the same six bounds for any ordered column: numbers, texts, dates and
 times (a date is its midnight in UTC beside a time), or a type of your own with `PartialOrd`. `validate::Comparable<B>` lets
@@ -991,6 +996,10 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
 - `strict`: a rule of the field that fails is not collected but raised: a write answers `Error::StrictValidation { message, errors }` (label
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
+  `record.validate()?` in a function that answers `loco_orm::Result` is Rails' `validate!`: it gives the same error a write gives.
+- `strict = MyError` (Rails `strict: MyError`) raises an error of your own: `MyError` is a function, or a tuple struct, of the full message
+  whose result is a `std::error::Error`. The write answers `Error::StrictCustom { error, errors }` (label `strict_custom`), and
+  `error.downcast_ref::<MyError>()` is yours.
 
 **Without `allow_nil` a rule sees NULL as Rails sees `nil`.** `length` fails for `is` and `minimum` (`minimum = 0` too) and passes for `maximum`
 alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` and `comparison` report `blank`, `numericality` reports `not_a_number`. A
@@ -1032,7 +1041,7 @@ match Member::new().create().on(&db).await { Err(Error::StrictValidation { messa
 # }
 ```
 
-Not mirrored: Rails' `strict: ArgumentError` (any exception class) is one error type here; Rails runs a model's validators in the order of the
+Not mirrored: Rails runs a model's validators in the order of the
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
 `loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
 (`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.

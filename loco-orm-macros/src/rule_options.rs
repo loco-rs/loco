@@ -5,6 +5,14 @@
 use crate::{context_variants, quote, Error, Expr, Ident, Meta, Punctuated, Result, Spanned};
 use crate::{ToTokens, Token, Tokens};
 
+/// `strict = false`, `strict`, or `strict = MyError`.
+#[derive(Clone)]
+enum Strict {
+    Off,
+    On,
+    As(Box<Expr>),
+}
+
 /// The options shared by all rules (Rails' `_validates_default_keys`). `None` means not given.
 #[derive(Clone, Default)]
 pub struct Shared {
@@ -16,7 +24,8 @@ pub struct Shared {
     unless: Option<Tokens>,
     pub(crate) allow_nil: Option<bool>,
     pub(crate) allow_blank: Option<bool>,
-    strict: Option<bool>,
+    /// `strict`, or `strict = MyError`: the expression that makes the error.
+    strict: Option<Strict>,
 }
 
 /// `name` or `name = true` / `name = false`.
@@ -58,7 +67,12 @@ impl Shared {
         match (name.as_str(), meta) {
             ("allow_nil", _) => self.allow_nil = Some(flag(meta)?),
             ("allow_blank", _) => self.allow_blank = Some(flag(meta)?),
-            ("strict", _) => self.strict = Some(flag(meta)?),
+            ("strict", Meta::NameValue(pair)) if !matches!(pair.value, Expr::Lit(_)) => {
+                self.strict = Some(Strict::As(Box::new(pair.value.clone())));
+            }
+            ("strict", _) => {
+                self.strict = Some(if flag(meta)? { Strict::On } else { Strict::Off });
+            }
             ("on", Meta::NameValue(pair)) => self
                 .on
                 .get_or_insert_default()
@@ -113,7 +127,7 @@ impl Shared {
             unless: own.unless.or_else(|| self.unless.clone()),
             allow_nil: own.allow_nil.or(self.allow_nil),
             allow_blank: own.allow_blank.or(self.allow_blank),
-            strict: own.strict.or(self.strict),
+            strict: own.strict.or_else(|| self.strict.clone()),
         };
         let meta = if rest.is_empty() {
             Meta::Path(list.path.clone())
@@ -130,13 +144,20 @@ impl Shared {
     /// `stmt` under these options: skipped for a NULL or blank value they allow or when a condition
     /// says so, and raising when `strict`.
     pub(crate) fn wrap(&self, p: &Tokens, stmt: Tokens) -> Tokens {
-        let stmt = if self.strict == Some(true) {
+        let raise = match &self.strict {
+            Some(Strict::On) => Some(quote!(::core::option::Option::None)),
+            Some(Strict::As(raise)) => Some(quote! {
+                ::core::option::Option::Some(|__m| ::std::sync::Arc::new((#raise)(__m)))
+            }),
+            Some(Strict::Off) | None => None,
+        };
+        let stmt = if let Some(raise) = raise {
             quote! {
                 {
                     let __strict_from = __e.len();
                     #stmt
                     if __e.len() > __strict_from {
-                        __e.mark_strict(__strict_from);
+                        __e.mark_strict(__strict_from, #raise);
                     }
                 }
             }

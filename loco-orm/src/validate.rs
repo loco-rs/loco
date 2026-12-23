@@ -924,6 +924,70 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
         validator.run(self);
     }
 
+    /// Rails' `validates_presence_of :column` on the record: `blank` when the column is NULL or blank.
+    pub fn presence<C: crate::model::Column<Model = M>>(&self, column: C)
+    where
+        C::Type: Blank,
+    {
+        if !self.draft.__unknown(column)
+            && let Some(kind) = presence(self.get(column).as_ref())
+        {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Rails' `validates_absence_of :column` on the record.
+    pub fn absence<C: crate::model::Column<Model = M>>(&self, column: C)
+    where
+        C::Type: Blank,
+    {
+        if let Some(kind) = absence(self.get(column).as_ref()) {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Rails' `validates_length_of :column, in: range` on the record: `record.length(Post::title, 2..=40)`,
+    /// `10..` for a minimum alone, `..=80` for a maximum. NULL has no length, so it breaks a minimum.
+    pub fn length<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        range: impl std::ops::RangeBounds<usize>,
+    ) where
+        C::Type: Measure,
+    {
+        use std::ops::Bound;
+        if self.draft.__unknown(column) {
+            return;
+        }
+        let bounds = LengthBounds {
+            is: None,
+            minimum: match range.start_bound() {
+                Bound::Included(n) => Some(*n),
+                Bound::Excluded(n) => Some(n.saturating_add(1)),
+                Bound::Unbounded => None,
+            },
+            maximum: match range.end_bound() {
+                Bound::Included(n) => Some(*n),
+                Bound::Excluded(n) => Some(n.saturating_sub(1)),
+                Bound::Unbounded => None,
+            },
+            null_fits_maximum: true,
+        };
+        for kind in length(self.get(column).as_ref(), bounds) {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Run a validator of one attribute on a column (Rails' `validates_each`), as `#[validate(with = v)]`
+    /// does on its field.
+    pub fn validates_each<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        validator: &impl EachValidator<M, C::Type>,
+    ) {
+        validator.validate_each(self, C::NAME, self.get(column).as_ref());
+    }
+
     /// `errors.add(:base, "message")`: not about one column.
     pub fn base(&self, message: impl Into<String>) {
         self.errors.borrow_mut().add_base("base", message);

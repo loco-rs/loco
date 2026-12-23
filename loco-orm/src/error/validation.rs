@@ -4,12 +4,15 @@ use std::fmt;
 
 use super::{humanize, interpolate, ErrorKey, ErrorKind, Messages};
 
+/// Makes the error a `strict = MyError` rule raises, of the full message.
+pub(super) type StrictError = fn(String) -> std::sync::Arc<dyn std::error::Error + Send + Sync>;
+
 /// What few entries carry, by index. Boxed in [`ValidationErrors`] so an error set without any
 /// stays one pointer wide: `Error` carries a `ValidationErrors` inline.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(super) struct Marks {
     /// The entries a `strict` rule filed: Rails raises `StrictValidationFailed` on the first.
-    strict: Vec<usize>,
+    strict: Vec<(usize, Option<StrictError>)>,
     /// The key a message catalogue is asked for instead of the entry's kind (Rails
     /// `message: :custom_error`).
     keys: Vec<(usize, &'static str)>,
@@ -51,8 +54,8 @@ impl ValidationErrors {
 
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
-    pub fn mark_strict(&mut self, from: usize) {
-        let entries = from..self.errors.len();
+    pub fn mark_strict(&mut self, from: usize, raise: Option<StrictError>) {
+        let entries = (from..self.errors.len()).map(|at| (at, raise));
         self.marks
             .get_or_insert_with(Box::default)
             .strict
@@ -113,8 +116,13 @@ impl ValidationErrors {
     /// [`Error::StrictValidation`](crate::Error::StrictValidation).
     #[must_use]
     pub fn strict_failure(&self) -> Option<String> {
-        let at = *self.marks.as_deref()?.strict.iter().min()?;
-        self.full_messages().into_iter().nth(at)
+        self.first_strict().map(|(message, _)| message)
+    }
+
+    fn first_strict(&self) -> Option<(String, Option<StrictError>)> {
+        let strict = &self.marks.as_deref()?.strict;
+        let (at, raise) = *strict.iter().min_by_key(|(at, _)| *at)?;
+        Some((self.full_messages().into_iter().nth(at)?, raise))
     }
 
     /// Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
@@ -209,7 +217,9 @@ impl ValidationErrors {
             .collect();
         if let Some(marks) = &mut self.marks {
             let to = |at: usize| map.get(at).copied().flatten();
-            marks.strict = marks.strict.iter().filter_map(|at| to(*at)).collect();
+            marks
+                .strict
+                .retain_mut(|(at, _)| to(*at).map(|n| *at = n).is_some());
             marks
                 .keys
                 .retain_mut(|(at, _)| to(*at).map(|n| *at = n).is_some());
@@ -575,5 +585,23 @@ impl fmt::Display for ValidationErrors {
             write!(f, "{field} {message}")?;
         }
         Ok(())
+    }
+}
+
+/// What Rails' `validate!` raises: `record.validate()?` in a function that answers this crate's
+/// `Result`. A `strict` failure is its own error, as in a write.
+impl From<ValidationErrors> for super::Error {
+    fn from(errors: ValidationErrors) -> Self {
+        match errors.first_strict() {
+            None => Self::Validation(errors),
+            Some((message, None)) => Self::StrictValidation {
+                message,
+                errors: Box::new(errors),
+            },
+            Some((message, Some(raise))) => Self::StrictCustom {
+                error: raise(message),
+                errors: Box::new(errors),
+            },
+        }
     }
 }

@@ -821,13 +821,8 @@ fn protected_encryption_rule<M: Model>(
 fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
         Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
     } else {
-        Err(Error::Validation(errors))
+        Err(errors.into())
     }
 }
 
@@ -835,7 +830,9 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
 fn rule_errors(checked: Result<()>) -> Result<(), crate::error::ValidationErrors> {
     match checked {
         Err(Error::Validation(errors)) => Err(errors),
-        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
+        Err(Error::StrictValidation { errors, .. } | Error::StrictCustom { errors, .. }) => {
+            Err(*errors)
+        }
         _ => Ok(()),
     }
 }
@@ -3111,7 +3108,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .in_full(),
         ) {
             Err(Error::Validation(errors)) => Err(errors),
-            Err(Error::StrictValidation { errors, .. }) => Err(*errors),
+            Err(Error::StrictValidation { errors, .. } | Error::StrictCustom { errors, .. }) => {
+                Err(*errors)
+            }
             _ => Ok(()),
         }
     }
