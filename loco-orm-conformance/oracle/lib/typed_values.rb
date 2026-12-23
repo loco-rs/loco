@@ -29,7 +29,7 @@ module Oracle
       [/aggregations_test.*redefinition_reflections_should_differ/, 183] =>
         ->(a, _r, _p) { { "value" => a[1].class_name.to_s, "expected" => a[0].class_name.to_s } },
       [/deprecation_test.*::Warn(Backtrace|)Mode/, 38] =>
-        ->(a, _r, _p) { { "value" => norm_log(a[1]).lines.first.to_s.chomp[0, WARN.size], "expected" => WARN } },
+        ->(a, _r, _p) { { "value" => norm_log(a[1]).lines.first.to_s.chomp[0, WARN.size], "expected" => WARN, "inner" => :norm_match } },
       [/deprecation_test.*::WarnBacktraceMode/, 152] =>
         ->(a, _r, _p) { { "value" => norm_log(a[0]).lines.grep(/^\t/).first.to_s.sub(/:in\b.*/m, ":in"), "expected" => "\tdeprecation_test.rb:<line>:in", "inner" => :norm_log } },
       [/bind_parameter_test.*test_binds_are_logged/, 145] =>
@@ -50,7 +50,8 @@ module Oracle
         ->(a, _r, _p) { { "value" => bases(a[1]), "expected" => bases(a[0]) } },
       [/(change_schema_test|migration_test).*(if_exists_nothing_raised|drop_index_by_name|drop_index_from_table_named_values|create_table_with_if_not_exists_true|create_table_with_indexes_and_if_not_exists_true)/, :nothing] =>
         ->(_a, _r, _p) { { "value" => true } },
-      [/primary_keys_test.*test_customized_primary_key_auto_assigns_on_save/, 108] =>
+      # A PostgreSQL sequence keeps counting over rolled back tests, so the key depends on the test order.
+      [/primary_keys_test.*test_customized_primary_key_auto_assigns_on_save/, :sequence_key] =>
         ->(a, _r, _p) { { "value" => a[0] == a[1], "expected" => true } }
     }.freeze
 
@@ -64,6 +65,7 @@ module Oracle
       when :len then rec["kind"] == "assert_equal"
       when :fields then rec["kind"] == "assert_equal" && [47, 50, 62, 65, 325].include?(rec["line"])
       when :base then rec["kind"] == "assert_equal" && [1659, 1703, 1763].include?(rec["line"])
+      when :sequence_key then rec["line"] == 108 && ActiveRecord::Base.connection_db_config.adapter == "postgresql"
       when :nothing then rec["kind"] == "assert_nothing_raised" && ActiveRecord::Base.connection_db_config.adapter == "postgresql"
       else true
       end
@@ -82,6 +84,8 @@ module Oracle
       rec["value"] = Oracle.quiet_ser(out["value"]) if out.key?("value")
       rec["expected"] = Oracle.quiet_ser(out["expected"]) if out.key?("expected")
       inner.each { |i| i["value"] = norm_log(i["value"]) if i["value"].is_a?(String) } if out["inner"] == :norm_log
+      # The position of a match in a log line moves with the number of digits of the process id.
+      inner.each { |i| i["value"] = true if i["value"].is_a?(Integer) } if out["inner"] == :norm_match
       rec["typed"] = true
     end
   end

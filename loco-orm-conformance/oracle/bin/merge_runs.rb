@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Stability pass (PLAN §5.1): every file is recorded twice. This merges run A
+# Stability pass (PLAN §5.1): every file is recorded twice, the second time with
+# another seed and under another date and time (bin/clock.sh). This merges run A
 # and run B into one trace: run A's values are kept, and any recorded item
 # (Arel compile or AR assertion) whose value differs between the runs gets
 # "volatile": true. A test whose outcome differs gets "flaky": true; a test
@@ -13,8 +14,23 @@ require "json"
 a_path, b_path, out_path = ARGV
 abort "usage: merge_runs.rb A B OUT" unless out_path
 
-a = JSON.parse(File.read(a_path))
-b = File.exist?(b_path) ? JSON.parse(File.read(b_path)) : { "tests" => [] }
+# Directories of the recording machine are written as fixed names, so a trace
+# does not depend on where it was recorded. The work directory comes first: it
+# is normally inside the oracle's own.
+PLACES = {
+  ENV["ORACLE_WORKDIR"] => "/work",
+  ENV["ORACLE_AR_ROOT"]&.delete_suffix("/activerecord") => "/rails",
+  File.expand_path("..", __dir__) => "/oracle"
+}.reject { |dir, _| dir.to_s.empty? }.freeze
+
+def read_run(path)
+  text = File.read(path, encoding: "UTF-8")
+  PLACES.each { |dir, name| text = text.gsub(dir, name) }
+  JSON.parse(text)
+end
+
+a = read_run(a_path)
+b = File.exist?(b_path) ? read_run(b_path) : { "tests" => [] }
 b_tests = b["tests"].to_h { |t| [t["id"], t] }
 
 # The part of an item that must be equal across runs.
@@ -23,9 +39,9 @@ def comparable(item)
 end
 
 # JSON paths (as "value.attributes.updated_at") where two values differ, so a
-# consumer can still check the stable parts of a volatile value.
+# consumer can still check the stable parts of a volatile value. Every path is
+# listed: a consumer compares whatever is not.
 def diff_paths(x, y, path = "", out = [])
-  return out if out.size >= 20
   if x.is_a?(Hash) && y.is_a?(Hash) && x.keys.sort == y.keys.sort
     x.each_key { |k| diff_paths(x[k], y[k], path.empty? ? k.to_s : "#{path}.#{k}", out) }
   elsif x.is_a?(Array) && y.is_a?(Array) && x.size == y.size

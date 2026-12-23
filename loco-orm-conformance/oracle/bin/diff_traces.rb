@@ -1,0 +1,138 @@
+# frozen_string_literal: true
+
+# Compares fresh recordings with the committed traces and sorts every difference into a class.
+#
+#   ruby bin/diff_traces.rb [--list] [--strict] OLD NEW [REL ...]
+#
+# OLD and NEW are trace roots (`traces/`), REL limits the comparison to `sqlite/enum_test.json` and so on.
+#
+# Classes:
+#   volatile  the item is marked volatile where it differs (clock, random ids, order-dependent ids)
+#   marks     the recorded values agree, only the volatile marks differ
+#   detail    the same object, recorded with more (`__opaque` became `__struct`, `__object`, ...)
+#   answer    anything else: Rails gave another answer, or the test ran otherwise
+#
+# --list prints each `detail` and `answer` difference. --strict takes only the marks of OLD: a value that differs
+# where the committed trace has no mark is an answer. That is what the rotating check uses (check_sample.sh), and
+# with it the exit status is 1 when there is any `detail` or `answer` difference.
+require "json"
+Encoding.default_external = Encoding::UTF_8
+
+module TraceDiff
+  MARKS = %w[volatile volatile_paths statements_volatile].freeze
+  TAGS = %w[__opaque __struct __object __type __node __column __where_clause __pairs].freeze
+  module_function
+
+  # [path, old, new] wherever two values differ.
+  def diff(x, y, path = "", out = [])
+    if x.is_a?(Hash) && y.is_a?(Hash) && x.keys.sort == y.keys.sort
+      x.each_key { |k| diff(x[k], y[k], path.empty? ? k.to_s : "#{path}.#{k}", out) }
+    elsif x.is_a?(Array) && y.is_a?(Array) && x.size == y.size
+      x.each_index { |i| diff(x[i], y[i], "#{path}[#{i}]", out) }
+    elsif x != y
+      out << [path, x, y]
+    end
+    out
+  end
+
+  def covered?(path, marks)
+    marks.any? { |m| path == m || path.start_with?("#{m}.", "#{m}[") || m.start_with?("#{path}.", "#{path}[") }
+  end
+
+  def item_marks(item)
+    return [] unless item
+    paths = item["volatile_paths"] || []
+    # An item that only one pass recorded has no paths: the whole of it is volatile.
+    paths = %w[value expected inner dialects own passed] if item["volatile"] && paths.empty?
+    paths
+  end
+
+  def detail?(old, new)
+    old.is_a?(Hash) && old.key?("__opaque") && !(new.is_a?(Hash) && new.key?("__opaque"))
+  end
+
+  def compare_item(old, new, strict)
+    out = []
+    marks = item_marks(old) | (strict ? [] : item_marks(new))
+    st_volatile = old["statements_volatile"] || (!strict && new["statements_volatile"])
+    a = old.except("statements", "opaque", *MARKS)
+    b = new.except("statements", "opaque", *MARKS)
+    (a.keys | b.keys).each do |k|
+      diff(a[k], b[k], k).each do |path, x, y|
+        # Two objects the old recorder could not tell apart had no `equal`; it comes with their detail.
+        more = detail?(x, y) || (k == "equal" && old["opaque"] && !old.key?("equal"))
+        out << [covered?(path, marks) ? :volatile : (more ? :detail : :answer), path, x, y]
+      end
+    end
+    if old["statements"] != new["statements"]
+      diff(old["statements"], new["statements"], "statements").each { |p, x, y| out << [st_volatile ? :volatile : :answer, p, x, y] }
+    end
+    out << [:marks, "", nil, nil] if out.empty? && MARKS.any? { |m| old[m] != new[m] }
+    out
+  end
+
+  # Yields [class, test id, item key, path, old, new].
+  def compare(old, new, strict)
+    out = []
+    a = old["tests"].to_h { |t| [t["id"], t] }
+    b = new["tests"].to_h { |t| [t["id"], t] }
+    (a.keys | b.keys).each do |id|
+      x, y = a[id], b[id]
+      next out << [:answer, id, "test", "present", !x.nil?, !y.nil?] unless x && y
+      loose = x["flaky"] || x["unstable"] || (!strict && (y["flaky"] || y["unstable"]))
+      %w[line outcome message trailing_statements schema_queries flaky unstable].each do |k|
+        next if x[k] == y[k]
+        out << [loose ? :volatile : :answer, id, "test", k, x[k], y[k]]
+      end
+      (x.keys | y.keys).select { |k| x[k].is_a?(Array) || y[k].is_a?(Array) }.each do |field|
+        key = ->(i) { [i["line"], i["at"], i["occurrence"], i["kind"], i["node"]].join("/") }
+        if field == "subjects"
+          diff(x[field], y[field], field).each { |p, v, w| out << [:answer, id, field, p, v, w] }
+          next
+        end
+        i, j = [x, y].map { |t| n = Hash.new(0); (t[field] || []).to_h { |it| k = key.(it); ["#{k}##{n[k] += 1}", it] } }
+        (i.keys | j.keys).each do |k|
+          if i[k] && j[k]
+            compare_item(i[k], j[k], strict).each { |c| out << [c[0], id, "#{field} L#{k}", *c[1..]] }
+          else
+            vol = loose || i[k]&.fetch("volatile", nil) || (!strict && j[k]&.fetch("volatile", nil))
+            out << [vol ? :volatile : :answer, id, "#{field} L#{k}", "present", !i[k].nil?, !j[k].nil?]
+          end
+        end
+      end
+    end
+    out
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  list = ARGV.delete("--list")
+  strict = ARGV.delete("--strict")
+  old_root, new_root, *rels = ARGV
+  abort "usage: diff_traces.rb [--list] [--strict] OLD NEW [REL ...]" unless new_root
+  if rels.empty?
+    rels = [old_root, new_root].flat_map { |r| Dir.chdir(r) { Dir["{arel,sqlite,postgres,sqlite-rev}/**/*.json"] } }.uniq.sort
+  end
+  totals = Hash.new(0)
+  files = Hash.new(0)
+  rels.each do |rel|
+    o, n = File.join(old_root, rel), File.join(new_root, rel)
+    unless File.exist?(o) && File.exist?(n)
+      puts "#{rel}: only in #{File.exist?(o) ? "OLD" : "NEW"}"
+      files["missing"] += 1
+      next
+    end
+    found = TraceDiff.compare(JSON.parse(File.read(o)), JSON.parse(File.read(n)), strict)
+    classes = found.map(&:first).tally
+    classes.each { |k, v| totals[k] += v; files[k] += 1 }
+    files[:changed] += 1 unless File.binread(o) == File.binread(n)
+    next unless list
+    found.each do |c, id, item, path, x, y|
+      next unless %i[detail answer].include?(c)
+      puts "#{c}\t#{rel}\t#{id.split("::", 2).last}\t#{item}\t#{path}\t#{x.to_json[0, 160]}\t#{y.to_json[0, 160]}"
+    end
+  end
+  puts "differences: #{totals.map { |k, v| "#{k} #{v}" }.join(", ")}#{"none" if totals.empty?}"
+  puts "files: #{rels.size} compared, #{files.map { |k, v| "#{k} #{v}" }.join(", ")}"
+  exit 1 if strict && (totals[:detail] + totals[:answer] + files["missing"]).positive?
+end

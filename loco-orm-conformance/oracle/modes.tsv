@@ -1,0 +1,18 @@
+# How record_file.sh records the tests that a plain recording of their file gets wrong or cannot see.
+# adapter<TAB>file<TAB>mode<TAB>test name pattern
+#   in_process  tests that Rails runs in a forked process run in the recorder's own (ORACLE_NO_ISOLATION)
+#   carry       the fork is kept and hands its recording back (ORACLE_ISOLATION_CARRY)
+#   isolated    the tests are recorded alone, on a fresh database
+#   reversed    the tests are also recorded with `PRAGMA reverse_unordered_selects = ON`, into traces/sqlite-rev
+#   pg18        the tests are recorded on the PostgreSQL 18 server of ORM_PG18_URL
+sqlite3	test/cases/connection_adapters/registration_test.rb	in_process	/./
+sqlite3	test/cases/reload_models_test.rb	carry	/./
+postgresql	test/cases/connection_adapters/registration_test.rb	in_process	/./
+postgresql	test/cases/reload_models_test.rb	carry	/./
+postgresql	test/cases/adapter_test.rb	isolated	/test_exec_query_queries_return_an_activerecord_result_with_affected_rows/
+postgresql	test/cases/adapters/postgresql/postgresql_adapter_test.rb	isolated	/test_exec_insert_.*returning_disabled/
+postgresql	test/cases/adapters/postgresql/postgresql_adapter_test.rb	isolated	/test_pk_and_sequence_for_with_collision_pg_class_oid/
+postgresql	test/cases/adapters/postgresql/optimizer_hints_test.rb	pg18	/./
+postgresql	test/cases/adapters/postgresql/virtual_column_test.rb	pg18	/^(test_change_table_as_stored_false|test_change_table_without_stored_option)$/
+sqlite3	test/cases/strict_loading_test.rb	reversed	/^test_does_not_raise_on_eager_loading_a_(habtm_relation_if_strict_loading_by_default|strict_loading_habtm_relation)$/
+sqlite3	test/cases/relations_test.rb	reversed	/_in_#inspect|^test_typecasting_where_with_array$|^test_finding_with_subquery(_with_binds)?$/
