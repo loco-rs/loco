@@ -1,7 +1,7 @@
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::categories::Category;
+use crate::models::category::Category;
 
 #[derive(Debug, Deserialize, Serialize, Validate)]
 pub struct PostParams {

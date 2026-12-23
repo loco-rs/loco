@@ -1,6 +1,6 @@
 use loco_rs::prelude::*;
 
-use super::{comments::Comment, tags::Tag, user::User};
+use super::{comment::Comment, tag::Tag, user::User};
 use crate::controllers::posts::{CreatePost, PostParams};
 
 #[model(crate = loco_rs::orm, timestamps)]

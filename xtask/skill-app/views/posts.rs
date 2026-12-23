@@ -1,14 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct PostResponse {
+pub struct PostView {
     pub id: i64,
     pub title: String,
 }
 
-impl From<&Post> for PostResponse {
+impl From<&Post> for PostView {
     fn from(post: &Post) -> Self {
         Self {
             id: post.id.into_inner(),

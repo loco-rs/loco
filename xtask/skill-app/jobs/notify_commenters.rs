@@ -1,6 +1,6 @@
 use loco_rs::prelude::*;
 
-use crate::models::{posts::Post, user::User};
+use crate::models::{post::Post, user::User};
 
 pub struct NotifyCommentersJob;
 

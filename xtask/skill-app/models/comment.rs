@@ -1,6 +1,6 @@
 use loco_rs::prelude::*;
 
-use super::posts::Post;
+use super::post::Post;
 
 #[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
