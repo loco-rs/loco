@@ -3,6 +3,10 @@
 //!
 //! Every file of the group is declared here already.
 #![allow(
+    clippy::redundant_closure,
+    reason = "a Ruby lambda is ported as a closure, a method name as a function"
+)]
+#![allow(
     clippy::items_after_statements,
     clippy::similar_names,
     clippy::too_many_lines,
