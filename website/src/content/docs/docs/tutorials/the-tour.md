@@ -41,7 +41,7 @@ $ cargo loco db migrate
 Open the comments migration and you'll see the relation as a plain data description, not hand-rolled SQL:
 
 ```rust
-// src/migrations/mYYYYMMDD_HHMMSS_comments.rs
+// src/migrations/mYYYYMMDD_HHMMSS_create_comments.rs
 use loco_rs::orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -77,7 +77,7 @@ pub struct Comment {
 `posts` already has a full CRUD controller from its scaffold. `comments` only has a model so far — `scaffold` generates model *and* controller together, while `model` only builds the data layer. Reach for `controller` when you already have a model and just need a thin API on top:
 
 ```sh
-$ cargo loco generate controller comments
+$ cargo loco generate controller comments --no-auth
 ```
 
 With no action names given, this stubs a single `index` action returning an empty body — it has no idea about your model's columns. Replace `src/controllers/comments.rs` entirely with a small, purpose-built API: comments can only be **added** through a shallow route, and **listed** through a nested route under their post — never fetched singly, updated, or deleted:
@@ -142,15 +142,18 @@ pub async fn comments_for_post(Record(post): Record<Post>) -> Result<Response> {
 }
 ```
 
-Then draw both routes in `src/routes.rs`, next to the `resources!` line the scaffold wrote:
+Then draw the routes in `src/routes.rs`. Replace the two `allow_unauthenticated` blocks the generators wrote for `posts` and `comments` with one:
 
 ```rust
 pub fn draw(routes: &mut RouteSet) {
-    routes.namespace("api", |api| {
-        api.resources(resources!(controllers::posts, except: [new, edit]));
+    routes.allow_unauthenticated(|routes| {
+        routes.namespace("api", |api| {
+            api.resources(resources!(controllers::posts, except: [new, edit]));
+            api.post("/comments", controllers::comments::create);
+            api.get("/posts/{id}/comments", controllers::posts::comments_for_post);
+        });
     });
-    routes.post("/api/comments", controllers::comments::create);
-    routes.get("/api/posts/{id}/comments", controllers::posts::comments_for_post);
+    routes.layer(RequireAuthentication);
     // ... the auth routes
 }
 ```

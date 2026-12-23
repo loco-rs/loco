@@ -285,7 +285,7 @@ async fn register(
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
     let user = User::register(&params.email, &params.password).await?;
-    AccountMailer::welcome(&user).deliver_later(&ctx).await?;
+    AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
     OnboardingJob::perform_later(&ctx, &user).await?;
     let user = user.set_onboarding_started().await?;
     format::json(UserView::new(&user))
