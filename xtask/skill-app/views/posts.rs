@@ -8,8 +8,9 @@ pub struct PostView {
     pub title: String,
 }
 
-impl From<&Post> for PostView {
-    fn from(post: &Post) -> Self {
+impl PostView {
+    #[must_use]
+    pub fn new(post: &Post) -> Self {
         Self {
             id: post.id.into_inner(),
             title: post.title.clone(),

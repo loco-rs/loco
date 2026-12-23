@@ -189,7 +189,7 @@ impl Pricing {
 }
 {{snippet}}
 === recipes/endpoint.md: flash_errors(&errors)?.flash_input
-use crate::{controllers::posts::PostParams, models::post::Post};
+use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
 {{snippet}}
 === recipes/endpoint.md: inertia.render
 use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
@@ -207,6 +207,12 @@ Ok(())
 === recipes/endpoint.md: .order(Post::id.desc())
 use crate::{models::post::Post, views::posts::PostView};
 {{snippet}}
+=== recipes/endpoint.md: spawn_blocking(move || expensive
+fn expensive(input: &str) -> usize { input.len() }
+async fn body(input: String) -> Result<Response> {
+{{snippet}}
+format::json(hash)
+}
 === recipes/endpoint.md: format::redirect(&link.url)
 use crate::models::link::Link;
 impl Link {
@@ -270,7 +276,7 @@ async fn body(ctx: AppContext, params: CreatePost, id: i64) -> Result<()> {
 Ok(())
 }
 === recipes/endpoint.md: invalid.flash(session)?
-use crate::{controllers::posts::PostParams, models::post::Post};
+use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
 {{snippet}}
 === recipes/mailer.md: AccountMailer::welcome(&ctx
 use crate::{mailers::account::AccountMailer, models::user::User};
@@ -290,6 +296,20 @@ impl SomeLayer {
     fn new() -> axum::Extension<()> { axum::Extension(()) }
 }
 {{snippet}}
+=== recipes/middleware.md: Tenant::layer()
+use loco_rs::controller::middleware::MiddlewareStack;
+struct Tenant;
+impl Tenant {
+    fn layer() -> Self { Self }
+}
+impl loco_rs::controller::middleware::MiddlewareLayer for Tenant {
+    fn name(&self) -> &'static str { "tenant" }
+    fn config(&self) -> serde_json::Result<serde_json::Value> { Ok(serde_json::Value::Null) }
+    fn apply(&self, app: axum::Router<AppContext>) -> Result<axum::Router<AppContext>> { Ok(app) }
+}
+{{hooks}}
+{{snippet}}
+}
 === recipes/middleware.md: trait MiddlewareLayer
 use loco_rs::app::AppContext;
 {{snippet}}

@@ -115,7 +115,7 @@ problem. Without it you are guessing. The usual underlying causes:
   ```
 
   Do **not** derive `Serialize` on the model: every column would go on the wire.
-  Write a struct in `src/views/`, and send `format::json(PostView::from(post))`.
+  Write a struct in `src/views/`, and send `format::json(PostView::new(&post))`.
 - a parameter type that is not an extractor at all
 
 ## 4. "`AppContext: FromRef<()>` is not satisfied" / state type mismatch

@@ -7,8 +7,9 @@ pub struct UserView {
     pub email: String,
 }
 
-impl From<&User> for UserView {
-    fn from(user: &User) -> Self {
+impl UserView {
+    #[must_use]
+    pub fn new(user: &User) -> Self {
         Self {
             email: user.email.clone(),
         }
