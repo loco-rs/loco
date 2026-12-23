@@ -685,6 +685,10 @@ impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
 }
 
 #[derive(Clone)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one per graph; a box would cost an allocation"
+)]
 enum Root<M: Keyed + Writable> {
     New(Vec<(&'static str, Bind)>),
     Existing(Changes<M, OneRow>),

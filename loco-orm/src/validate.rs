@@ -634,8 +634,8 @@ impl<T: PartialEq, const N: usize> Members<Vec<T>> for [T; N] {
         value.iter().all(|v| self.contains(v))
     }
 }
-impl<T: PartialEq> Members<Vec<T>> for Vec<T> {
-    fn has(&self, value: &Vec<T>) -> bool {
+impl<T: PartialEq> Members<Self> for Vec<T> {
+    fn has(&self, value: &Self) -> bool {
         value.iter().all(|v| self.contains(v))
     }
 }

@@ -977,6 +977,7 @@ impl When {
         except: 0,
     };
 
+    #[allow(clippy::needless_pass_by_value, reason = "the callers own the list")]
     fn on(contexts: impl ValidationContexts) -> Self {
         Self {
             on: Some(contexts.masks()),
@@ -984,6 +985,7 @@ impl When {
         }
     }
 
+    #[allow(clippy::needless_pass_by_value, reason = "the callers own the list")]
     fn except_on(contexts: impl ValidationContexts) -> Self {
         Self {
             on: None,

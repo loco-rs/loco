@@ -41,7 +41,7 @@ numbers! {
     Decimal: i16, i32, i64, f32, f64;
 }
 /// A date is its first moment, in UTC (Ruby's `Date` and `DateTime`).
-fn midnight(date: NaiveDate) -> NaiveDateTime {
+const fn midnight(date: NaiveDate) -> NaiveDateTime {
     date.and_time(chrono::NaiveTime::MIN)
 }
 impl Comparable<NaiveDate> for NaiveDateTime {

@@ -307,6 +307,7 @@ impl std::fmt::Display for NumberRange {
 /// The options of a `numericality(..)` rule, resolved.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct NumberRules<'a> {
     pub only_integer: bool,
     pub only_numeric: bool,

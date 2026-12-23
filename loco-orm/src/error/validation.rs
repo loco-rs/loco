@@ -316,6 +316,10 @@ impl ValidationErrors {
         self.errors.push((key.to_string(), kind, text));
         self.mark_last_explicit();
         // The attribute may read otherwise in a message catalog.
+        #[allow(
+            clippy::literal_string_with_formatting_args,
+            reason = "Rails' placeholder"
+        )]
         if message.contains("%{attribute}") {
             let at = self.errors.len() - 1;
             self.extras_mut().templates.push((at, message.to_owned()));

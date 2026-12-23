@@ -68,6 +68,7 @@ impl Jobs {
         let id = state.next;
         state.next += 1;
         state.jobs.insert(id, (name, started));
+        drop(state);
         Unfinished { jobs: self, id }
     }
 
