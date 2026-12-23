@@ -629,6 +629,13 @@ pub enum Error {
         /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
         errors: Box<ValidationErrors>,
     },
+    /// A rule declared `strict = MyError` failed (Rails `strict: MyError`).
+    StrictCustom {
+        /// What `MyError` made of the full message: `error.downcast_ref::<MyError>()`.
+        error: std::sync::Arc<dyn std::error::Error + Send + Sync>,
+        /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
+        errors: Box<ValidationErrors>,
+    },
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
         /// The model whose row was being read.
@@ -1000,7 +1007,9 @@ impl Error {
     pub const fn validation(&self) -> Option<&ValidationErrors> {
         match self {
             Self::Validation(errors) => Some(errors),
-            Self::StrictValidation { errors, .. } => Some(errors),
+            Self::StrictValidation { errors, .. } | Self::StrictCustom { errors, .. } => {
+                Some(errors)
+            }
             _ => None,
         }
     }
@@ -1059,6 +1068,7 @@ impl Error {
             | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
+            Self::StrictCustom { .. } => "strict_custom",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
             Self::ForeignKeyViolation(_) => "foreign_key_violation",
@@ -1205,6 +1215,7 @@ impl fmt::Display for Error {
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::StrictValidation { message, .. } => f.write_str(message),
+            Self::StrictCustom { error, .. } => error.fmt(f),
             Self::Decode {
                 model,
                 column,

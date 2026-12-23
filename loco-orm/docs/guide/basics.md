@@ -1746,7 +1746,7 @@ pub struct Signup {
 
 Rails' `strict: true` is `strict` beside the rules or in one rule's list: the write answers
 `Error::StrictValidation` with the full message of the first strict failure, not
-`Error::Validation`.
+`Error::Validation`. `strict = MyError` answers `Error::StrictCustom` holding your error.
 
 ### 18.6 Custom validations
 

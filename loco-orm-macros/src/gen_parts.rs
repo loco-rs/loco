@@ -187,8 +187,10 @@ impl Generator<'_> {
             // Model-level validators: after the field rules, in the order written.
             for check in &self.validators {
                 let with = &check.with;
+                // Not of the expression's span: written inside a macro, that one does not see it.
+                let seen = quote!(&__v);
                 let call_validator = quote_spanned! { with.span() =>
-                    #p::ModelValidator::<Self>::validate(&#with, &__v);
+                    #p::ModelValidator::<Self>::validate(&#with, #seen);
                 };
                 let mut gates = Vec::new();
                 if !check.contexts.is_empty() {
