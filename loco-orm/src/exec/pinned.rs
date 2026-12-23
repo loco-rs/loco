@@ -7,8 +7,9 @@ use std::marker::PhantomData;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use super::statement_guard::{Protection, StatementGuard};
 use super::{instrument, DynExec, Transaction, TransactionOutcome, TransactionState};
-use super::{Db, Savepoint};
+use super::{Db, DbInner, Dialect, PoolConfig, Savepoint, TxFaults, TxOptions};
 use crate::driver;
 use crate::error::{Error, Result};
 
@@ -38,7 +39,10 @@ impl Pin {
         {
             return Ok(false);
         }
-        let tx = std::mem::replace(&mut *core.tx.lock().await, driver::Tx::Gone);
+        let mut tx = std::mem::replace(&mut *core.tx.lock().await, driver::Tx::Gone);
+        if let Some(guard) = core.guard.get() {
+            guard.lift(&mut tx).await?;
+        }
         if tx.is_pending() {
             tx.rollback().await?;
         } else {
@@ -84,12 +88,157 @@ impl Db {
         if self.live_pin().is_some() {
             return Ok(self.clone());
         }
+        self.pinned_with(&TxOptions::new(), None).await
+    }
+
+    /// [`Db::pinned`] for a session that must not change the database: a console or a
+    /// one-off expression.
+    ///
+    /// Under [`Protection::ReadOnly`] the database refuses the writes. The handle gets a pool
+    /// of its own whose SQLite connections are opened read-only and whose PostgreSQL sessions
+    /// default to read-only transactions, and the pinned transaction is `READ ONLY`. An
+    /// in-memory SQLite database has no other connection to open, so its own is made
+    /// `query_only` until [`Db::unpin`].
+    ///
+    /// Under both protections a statement runs only when its kind is known: reads, and in a
+    /// sandbox also changes to rows, tables, indexes, views, types and sequences. One statement
+    /// is sent at a time. Transaction control, `SET`, `PRAGMA` with a value, `DO`, `CALL`,
+    /// `COPY`, `ATTACH` and all the rest is [`Error::Refused`], and so is a call to a function
+    /// that is volatile (PostgreSQL) or not deterministic (SQLite) and not known to be
+    /// harmless. After each statement the transaction is checked; once it is no longer the one
+    /// that was opened, everything is refused ([`Db::protection_lost`]).
+    ///
+    /// Not covered: what a function, operator, view, cast or trigger defined in the database does
+    /// when it is declared stable or immutable, or is not called by name. A role with few rights
+    /// is the only guard against those.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when this handle is already pinned; else fails if no connection
+    /// can be opened or the transaction does not start.
+    pub async fn pinned_protected(&self, protection: Protection) -> Result<Self> {
+        if self.is_pinned() {
+            return Err(Error::Configuration(
+                "pinned_protected: the database is already pinned".to_string(),
+            ));
+        }
+        let in_memory =
+            self.inner.dialect == Dialect::Sqlite && driver::is_in_memory(&self.inner.config.url);
+        let options = TxOptions::new();
+        if protection == Protection::Sandbox || in_memory {
+            return self
+                .pinned_with(&options, Some((protection, in_memory)))
+                .await;
+        }
+        let options = if self.inner.dialect == Dialect::Sqlite {
+            // `BEGIN IMMEDIATE` asks for the write lock.
+            options.deferred()
+        } else {
+            options.read_only()
+        };
+        self.read_only_copy()
+            .await?
+            .pinned_with(&options, Some((protection, false)))
+            .await
+    }
+
+    /// The statements refused since the last call, each with its reason, whether the refusal
+    /// came from the guard or from the database. Empty for a handle that is not protected.
+    #[must_use]
+    pub fn take_refusals(&self) -> Vec<String> {
+        self.guard()
+            .map(StatementGuard::take_refusals)
+            .unwrap_or_default()
+    }
+
+    /// Why nothing more runs on this protected handle: its transaction ended or changed.
+    #[must_use]
+    pub fn protection_lost(&self) -> Option<String> {
+        self.guard().and_then(StatementGuard::broken)
+    }
+
+    /// What protects this handle; `None` unless it came from [`Db::pinned_protected`].
+    #[must_use]
+    pub fn protection(&self) -> Option<Protection> {
+        self.guard().map(StatementGuard::protection)
+    }
+
+    fn guard(&self) -> Option<&StatementGuard> {
+        self.pin.as_deref().and_then(|pin| pin.tx.core.guard.get())
+    }
+
+    /// A handle on the same database whose own pool cannot write.
+    async fn read_only_copy(&self) -> Result<Self> {
+        let from = &*self.inner;
+        let mut config = PoolConfig {
+            read_only: true,
+            lazy: true,
+            min_connections: 0,
+            journal_mode: None,
+            ..from.config.clone()
+        };
+        // These write the file.
+        config.pragmas.retain(|(name, _)| {
+            !["journal_mode", "auto_vacuum", "page_size", "encoding"]
+                .iter()
+                .any(|writes| name.eq_ignore_ascii_case(writes))
+        });
+        if from.dialect == Dialect::Postgres {
+            config
+                .session_variables
+                .push(("default_transaction_read_only".to_owned(), "on".to_owned()));
+        }
+        let pool = driver::Pool::connect(&config).await?;
+        Ok(Self {
+            pin: None,
+            scoped: None,
+            inner: Arc::new(DbInner {
+                tx_faults: TxFaults::default(),
+                pool,
+                replica: None,
+                async_destroyer: from.async_destroyer.clone(),
+                clock: from.clock.clone(),
+                dialect: from.dialect,
+                hooks: from.hooks.clone(),
+                concurrent: false,
+                shared_cache: from.shared_cache,
+                read_uncommitted: from.read_uncommitted,
+                min_connections: 0,
+                waiting: std::sync::atomic::AtomicUsize::new(0),
+                eager_transactions: std::sync::atomic::AtomicBool::new(false),
+                advisory_locks: from.advisory_locks,
+                foreign_keys: from.foreign_keys,
+                schema_cache_path: from.schema_cache_path.clone(),
+                schema_cache_lazy: from.schema_cache_lazy,
+                schema_cache_loaded: std::sync::atomic::AtomicBool::new(false),
+                session_variables: config.session_variables.clone(),
+                query_cache: from.query_cache,
+                config,
+            }),
+            ..self.clone()
+        })
+    }
+
+    async fn pinned_with(
+        &self,
+        options: &TxOptions,
+        protection: Option<(Protection, bool)>,
+    ) -> Result<Self> {
         let base = Self {
             pin: None,
             scoped: None,
             ..self.clone()
         };
-        let begun = base.begin().await?;
+        let begun = base.begin_planned(options, false).await?;
+        if let Some((protection, in_memory)) = protection {
+            let guard = StatementGuard::install(
+                &mut *begun.core.tx.lock().await,
+                self.inner.dialect,
+                protection,
+                in_memory,
+            )
+            .await?;
+            let _ = begun.core.guard.set(guard);
+        }
         begun.__fixture();
         let tx = Transaction::<'static> {
             core: Arc::clone(&begun.core),

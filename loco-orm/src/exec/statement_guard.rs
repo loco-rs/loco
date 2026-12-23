@@ -1,0 +1,1015 @@
+//! What a protected pinned transaction accepts.
+//!
+//! The database is what keeps a [`Protection::ReadOnly`] transaction from writing: its SQLite
+//! connection is opened read-only, its PostgreSQL transaction is `READ ONLY` and has run a query,
+//! after which the server refuses to change that. The guard covers what the database would still
+//! do inside such a transaction: end it, change the session, or call a function whose effect a
+//! rollback does not undo. It reads every statement with a tokenizer and lets through the kinds it
+//! knows; anything else is refused. After each statement it asks the database whether the
+//! transaction is still the one it opened, and refuses all further work when it is not.
+
+use std::collections::{BTreeSet, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex as StdMutex;
+
+use super::{lock, plain, Dialect};
+use crate::ast::Statement;
+use crate::driver;
+use crate::error::{Error, Result};
+use crate::types::{Bind, Element};
+
+/// What a protected pinned database may do; see [`Db::pinned_protected`](super::Db::pinned_protected).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protection {
+    /// The database refuses every write.
+    ReadOnly,
+    /// Rows and tables can be changed; the transaction is rolled back at the end.
+    Sandbox,
+}
+
+/// Statements that only read.
+const READS: [&str; 5] = ["select", "with", "values", "table", "show"];
+
+/// Statements a sandbox also takes: a rollback undoes them.
+const SANDBOX_WRITES: [&str; 6] = ["insert", "update", "delete", "merge", "replace", "truncate"];
+
+/// `CREATE`, `ALTER` and `DROP` of these objects. Functions, triggers and rules are left out: they
+/// would run code the guard has not seen.
+const SANDBOX_OBJECTS: [&str; 5] = ["table", "index", "view", "type", "sequence"];
+
+/// Words between `CREATE` and the object.
+const OBJECT_MODIFIERS: [&str; 7] = [
+    "or",
+    "replace",
+    "temp",
+    "temporary",
+    "unlogged",
+    "unique",
+    "materialized",
+];
+
+/// Statements that steer the transaction or the session; only the wording of the refusal uses this.
+const CONTROL: [&str; 12] = [
+    "begin",
+    "start",
+    "commit",
+    "end",
+    "rollback",
+    "abort",
+    "savepoint",
+    "release",
+    "set",
+    "reset",
+    "prepare",
+    "discard",
+];
+
+/// The options of `EXPLAIN (..)`.
+const EXPLAIN_OPTIONS: [&str; 11] = [
+    "analyze",
+    "verbose",
+    "costs",
+    "settings",
+    "generic_plan",
+    "buffers",
+    "serialize",
+    "wal",
+    "timing",
+    "summary",
+    "memory",
+];
+
+/// SQLite pragmas that read, whatever their argument.
+const PRAGMA_READS: [&str; 10] = [
+    "table_info",
+    "table_xinfo",
+    "table_list",
+    "index_list",
+    "index_info",
+    "index_xinfo",
+    "foreign_key_list",
+    "foreign_key_check",
+    "integrity_check",
+    "quick_check",
+];
+
+/// SQLite pragmas that read when they are given no value.
+const PRAGMA_READS_BARE: [&str; 20] = [
+    "application_id",
+    "auto_vacuum",
+    "busy_timeout",
+    "cache_size",
+    "collation_list",
+    "compile_options",
+    "data_version",
+    "database_list",
+    "encoding",
+    "foreign_keys",
+    "freelist_count",
+    "function_list",
+    "journal_mode",
+    "module_list",
+    "page_count",
+    "page_size",
+    "pragma_list",
+    "query_only",
+    "schema_version",
+    "user_version",
+];
+
+/// Volatile functions of PostgreSQL's own catalog that change nothing.
+const PG_HARMLESS: [&str; 37] = [
+    "array_sample",
+    "array_shuffle",
+    "bernoulli",
+    "clock_timestamp",
+    "current_query",
+    "currval",
+    "gen_random_uuid",
+    "lastval",
+    "pg_blocking_pids",
+    "pg_current_wal_flush_lsn",
+    "pg_current_wal_insert_lsn",
+    "pg_current_wal_lsn",
+    "pg_database_size",
+    "pg_index_column_has_property",
+    "pg_indexes_size",
+    "pg_is_in_recovery",
+    "pg_is_wal_replay_paused",
+    "pg_last_wal_receive_lsn",
+    "pg_last_wal_replay_lsn",
+    "pg_last_xact_replay_timestamp",
+    "pg_lock_status",
+    "pg_partition_ancestors",
+    "pg_partition_tree",
+    "pg_relation_size",
+    "pg_safe_snapshot_blocking_pids",
+    "pg_sequence_last_value",
+    "pg_table_size",
+    "pg_tablespace_size",
+    "pg_total_relation_size",
+    "random",
+    "random_normal",
+    "system",
+    "timeofday",
+    "txid_status",
+    "uuid_generate_v4",
+    "uuidv4",
+    "uuidv7",
+];
+
+/// Functions of PostgreSQL's own extensions that are declared stable and run the SQL text they are
+/// given.
+const PG_RUNS_SQL: [&str; 7] = [
+    "connectby",
+    "crosstab",
+    "crosstab2",
+    "crosstab3",
+    "crosstab4",
+    "crosstab_hash",
+    "xpath_table",
+];
+
+/// SQLite functions not marked deterministic that change nothing.
+const SQLITE_HARMLESS: [&str; 51] = [
+    "avg",
+    "bm25",
+    "changes",
+    "count",
+    "cume_dist",
+    "current_date",
+    "current_time",
+    "current_timestamp",
+    "date",
+    "datetime",
+    "dense_rank",
+    "first_value",
+    "fts5_get_locale",
+    "fts5_insttoken",
+    "fts5_locale",
+    "group_concat",
+    "highlight",
+    "julianday",
+    "lag",
+    "last_insert_rowid",
+    "last_value",
+    "lead",
+    "match",
+    "matchinfo",
+    "max",
+    "min",
+    "nth_value",
+    "ntile",
+    "offsets",
+    "percent_rank",
+    "random",
+    "randomblob",
+    "rank",
+    "row_number",
+    "rtreecheck",
+    "rtreedepth",
+    "rtreenode",
+    "snippet",
+    "sqlite_compileoption_get",
+    "sqlite_compileoption_used",
+    "sqlite_offset",
+    "sqlite_source_id",
+    "sqlite_version",
+    "strftime",
+    "string_agg",
+    "sum",
+    "time",
+    "timediff",
+    "total",
+    "total_changes",
+    "unixepoch",
+];
+
+/// Counts a name's uses that must be refused: a volatile function outside `pg_catalog`, or one in
+/// it that is not known to be harmless. The C libraries of `pgcrypto` and `uuid-ossp` only compute,
+/// so their functions do not count; a function from a library is a superuser's to declare.
+const PG_FUNCTIONS: &str = "SELECT p.proname::pg_catalog.text, \
+    pg_catalog.bool_or(f.volatile)::pg_catalog.text, \
+    pg_catalog.bool_or(f.volatile AND n.nspname <> 'pg_catalog')::pg_catalog.text, \
+    pg_catalog.bool_or(f.volatile AND p.pronargs >= 1 AND \
+    p.pronargs - p.pronargdefaults <= 1 AND t.typtype IN ('c', 'd', 'p'))::pg_catalog.text \
+    FROM pg_catalog.pg_proc p \
+    CROSS JOIN LATERAL (SELECT p.provolatile = 'v' AND NOT (p.prolang = 13 AND \
+    coalesce(p.probin IN ('$libdir/pgcrypto', '$libdir/uuid-ossp'), false)) AS volatile) f \
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace \
+    LEFT JOIN pg_catalog.pg_type t ON t.oid = p.proargtypes[0] \
+    WHERE p.proname::pg_catalog.text = ANY ($1) GROUP BY p.proname";
+
+/// The state of the pinned transaction: whose it is, when it began, and whether it can write.
+const PG_STATE: &str = "SELECT pg_catalog.concat_ws(' ', pg_catalog.pg_backend_pid(), \
+    pg_catalog.transaction_timestamp(), \
+    pg_catalog.current_setting('transaction_read_only')), \
+    pg_catalog.current_setting('standard_conforming_strings')";
+
+/// One token of a statement. White space and comments are dropped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Token {
+    /// A name or keyword, folded as the database folds it.
+    Word {
+        name: String,
+        quoted: bool,
+    },
+    /// A string literal and, for SQLite, where one can name a function, its text.
+    Text(String),
+    Number,
+    /// A placeholder.
+    Param,
+    Symbol(char),
+}
+
+/// Reads one statement the way the database's own lexer does. What the two could read differently
+/// is an error, not a guess.
+struct Lexer<'a> {
+    sql: &'a str,
+    at: usize,
+    dialect: Dialect,
+    /// PostgreSQL's `standard_conforming_strings`: a backslash in `'..'` is a plain character.
+    plain_strings: bool,
+}
+
+const fn starts_name(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_' || !c.is_ascii()
+}
+
+const fn in_name(c: char) -> bool {
+    starts_name(c) || c.is_ascii_digit() || c == '$'
+}
+
+impl Lexer<'_> {
+    fn rest(&self) -> &str {
+        &self.sql[self.at..]
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.rest().chars().next()
+    }
+
+    fn peek_second(&self) -> Option<char> {
+        self.rest().chars().nth(1)
+    }
+
+    fn take_while(&mut self, keep: impl Fn(char) -> bool) -> String {
+        let taken: String = self.rest().chars().take_while(|c| keep(*c)).collect();
+        self.at += taken.len();
+        taken
+    }
+
+    fn block_comment(&mut self) -> std::result::Result<(), String> {
+        let nested = self.dialect == Dialect::Postgres;
+        let mut depth = 0_usize;
+        loop {
+            if self.rest().starts_with("/*") && (depth == 0 || nested) {
+                depth += 1;
+                self.at += 2;
+            } else if self.rest().starts_with("*/") {
+                depth -= 1;
+                self.at += 2;
+                if depth == 0 {
+                    return Ok(());
+                }
+            } else {
+                let Some(c) = self.peek() else {
+                    return Err("a comment is not closed".into());
+                };
+                self.at += c.len_utf8();
+            }
+        }
+    }
+
+    /// The text up to the closing `quote`; a doubled one stands for itself.
+    fn quoted(&mut self, quote: char, escapes: bool) -> std::result::Result<String, String> {
+        self.at += 1;
+        let mut text = String::new();
+        loop {
+            let Some(c) = self.peek() else {
+                return Err("a quote is not closed".into());
+            };
+            self.at += c.len_utf8();
+            if c == quote {
+                if self.peek() != Some(quote) {
+                    return Ok(text);
+                }
+                self.at += 1;
+            } else if c == '\\' && escapes {
+                let Some(next) = self.peek() else {
+                    return Err("a quote is not closed".into());
+                };
+                self.at += next.len_utf8();
+            }
+            text.push(c);
+        }
+    }
+
+    fn string(&mut self) -> std::result::Result<Token, String> {
+        let text = self.quoted('\'', false)?;
+        if self.dialect == Dialect::Postgres && !self.plain_strings && text.contains('\\') {
+            return Err(
+                "a backslash in a string is ambiguous while standard_conforming_strings is off"
+                    .into(),
+            );
+        }
+        Ok(Token::Text(text))
+    }
+
+    fn dollar_quoted(&mut self) -> std::result::Result<Option<Token>, String> {
+        let rest = self.rest();
+        let tag: String = rest[1..]
+            .chars()
+            .take_while(|c| in_name(*c) && *c != '$')
+            .collect();
+        if !rest[1 + tag.len()..].starts_with('$')
+            || tag.chars().next().is_some_and(|c| c.is_ascii_digit())
+        {
+            return Ok(None);
+        }
+        let mark = format!("${tag}$");
+        let Some(end) = rest[mark.len()..].find(&mark) else {
+            return Err("a dollar quote is not closed".into());
+        };
+        self.at += mark.len() * 2 + end;
+        Ok(Some(Token::Text(String::new())))
+    }
+
+    fn number(&mut self) -> std::result::Result<Token, String> {
+        let rest = self.rest();
+        let radix = rest.starts_with('0') && rest[1..].starts_with(['x', 'X', 'o', 'O', 'b', 'B']);
+        if radix {
+            self.at += 2;
+            self.take_while(|c| c.is_ascii_hexdigit() || c == '_');
+        } else {
+            let digits = |c: char| c.is_ascii_digit() || c == '_';
+            self.take_while(digits);
+            if self.peek() == Some('.') {
+                self.at += 1;
+                self.take_while(digits);
+            }
+            let exponent = self.rest().strip_prefix(['e', 'E']).is_some_and(|r| {
+                r.strip_prefix(['+', '-'])
+                    .unwrap_or(r)
+                    .starts_with(|c: char| c.is_ascii_digit())
+            });
+            if exponent {
+                self.at += 2;
+                self.take_while(digits);
+            }
+        }
+        if self.peek().is_some_and(in_name) {
+            return Err("a number runs into a name; put a space between them".into());
+        }
+        Ok(Token::Number)
+    }
+
+    fn word(&mut self) -> std::result::Result<Token, String> {
+        let raw = self.take_while(in_name);
+        let name = raw.to_ascii_lowercase();
+        if self.dialect == Dialect::Postgres {
+            if self.peek() == Some('\'') && name == "e" {
+                let text = self.quoted('\'', true)?;
+                // The next literal could continue this one, backslashes and all.
+                let end = self.at;
+                if self.next()?.is_some_and(|t| matches!(t, Token::Text(_))) {
+                    return Err("write a string with escapes as one literal".into());
+                }
+                self.at = end;
+                return Ok(Token::Text(text));
+            }
+            if name == "u" && self.rest().starts_with('&') {
+                if self.rest().starts_with("&\"") {
+                    return Err("write the name without Unicode escapes".into());
+                }
+                if self.rest().starts_with("&'") {
+                    self.at += 1;
+                    return self.string();
+                }
+            }
+        }
+        Ok(Token::Word {
+            name,
+            quoted: false,
+        })
+    }
+
+    fn name(&mut self, close: char) -> std::result::Result<Token, String> {
+        let name = if close == ']' {
+            let Some(end) = self.rest().find(']') else {
+                return Err("a quote is not closed".into());
+            };
+            let name = self.rest()[1..end].to_owned();
+            self.at += end + 1;
+            name
+        } else {
+            self.quoted(close, false)?
+        };
+        Ok(Token::Word {
+            name: if self.dialect == Dialect::Sqlite {
+                name.to_ascii_lowercase()
+            } else {
+                name
+            },
+            quoted: true,
+        })
+    }
+
+    fn next(&mut self) -> std::result::Result<Option<Token>, String> {
+        let sqlite = self.dialect == Dialect::Sqlite;
+        loop {
+            let Some(c) = self.peek() else {
+                return Ok(None);
+            };
+            if matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c') {
+                self.at += 1;
+                continue;
+            }
+            if self.rest().starts_with("--") {
+                // PostgreSQL also ends the comment at a carriage return, SQLite does not.
+                let end = self.rest().find(['\n', '\r']);
+                if sqlite && end.is_some_and(|end| self.rest()[end..].starts_with('\r')) {
+                    let line = self.rest().split('\n').next().unwrap_or_default();
+                    if !line.trim_end_matches('\r').contains('\r') {
+                        self.at += line.len();
+                        continue;
+                    }
+                    return Err("a comment holds a carriage return".into());
+                }
+                self.at = end.map_or(self.sql.len(), |end| self.at + end);
+                continue;
+            }
+            if self.rest().starts_with("/*") {
+                self.block_comment()?;
+                continue;
+            }
+            if c.is_control() || c == '\u{feff}' {
+                return Err(format!("the character U+{:04X} is not allowed", c as u32));
+            }
+            let second = self.peek_second();
+            let token = match c {
+                '\'' => self.string()?,
+                '"' => self.name('"')?,
+                '`' if sqlite => self.name('`')?,
+                '[' if sqlite => self.name(']')?,
+                '0'..='9' => self.number()?,
+                '.' if second.is_some_and(|c| c.is_ascii_digit()) => self.number()?,
+                '$' if !sqlite => {
+                    if let Some(token) = self.dollar_quoted()? {
+                        token
+                    } else {
+                        self.at += 1;
+                        if self.take_while(|c| c.is_ascii_digit()).is_empty()
+                            || self.peek().is_some_and(in_name)
+                        {
+                            return Err("a stray `$`".into());
+                        }
+                        Token::Param
+                    }
+                }
+                '?' | '$' | ':' | '@' | '#' if sqlite => {
+                    self.at += 1;
+                    self.take_while(|c| in_name(c) || c == ':');
+                    if self.peek() == Some('(') {
+                        return Err("a placeholder cannot take an argument".into());
+                    }
+                    Token::Param
+                }
+                c if starts_name(c) => self.word()?,
+                c => {
+                    self.at += c.len_utf8();
+                    Token::Symbol(c)
+                }
+            };
+            return Ok(Some(token));
+        }
+    }
+}
+
+/// The tokens of `sql`, which must be one statement; a `;` may end it.
+fn tokens(
+    sql: &str,
+    dialect: Dialect,
+    plain_strings: bool,
+) -> std::result::Result<Vec<Token>, String> {
+    if sql.contains('\0') {
+        return Err("the character U+0000 is not allowed".into());
+    }
+    let mut lexer = Lexer {
+        sql,
+        at: 0,
+        dialect,
+        plain_strings,
+    };
+    let mut tokens = Vec::new();
+    let mut ended = false;
+    while let Some(token) = lexer.next()? {
+        if token == Token::Symbol(';') {
+            ended = true;
+        } else if ended {
+            return Err("send one statement at a time".into());
+        } else {
+            tokens.push(token);
+        }
+    }
+    Ok(tokens)
+}
+
+fn keyword(tokens: &[Token], at: usize) -> Option<&str> {
+    match tokens.get(at) {
+        Some(Token::Word {
+            name,
+            quoted: false,
+        }) => Some(name),
+        _ => None,
+    }
+}
+
+fn symbol(tokens: &[Token], at: usize, c: char) -> bool {
+    tokens.get(at) == Some(&Token::Symbol(c))
+}
+
+fn pragma_reads(name: &str, bare: bool) -> bool {
+    PRAGMA_READS.contains(&name) || (bare && PRAGMA_READS_BARE.contains(&name))
+}
+
+/// Whether the kind of statement `tokens` starts with is one the protection knows.
+fn check_kind(
+    tokens: &[Token],
+    dialect: Dialect,
+    protection: Protection,
+) -> std::result::Result<(), String> {
+    let mut at = 0;
+    while symbol(tokens, at, '(') {
+        at += 1;
+    }
+    let Some(word) = keyword(tokens, at) else {
+        return Err("this is not a statement it knows".into());
+    };
+    if READS.contains(&word) {
+        return Ok(());
+    }
+    if at == 0 {
+        match (word, dialect) {
+            ("explain", _) => return check_explained(tokens, dialect, protection),
+            ("pragma", Dialect::Sqlite) => {
+                let name_at = if symbol(tokens, 2, '.') { 3 } else { 1 };
+                let reads = matches!(
+                    tokens.get(name_at),
+                    Some(Token::Word { name, .. })
+                        if pragma_reads(name, tokens.len() == name_at + 1)
+                );
+                return if reads {
+                    Ok(())
+                } else {
+                    Err("the session's settings cannot be changed from SQL".into())
+                };
+            }
+            _ => {}
+        }
+        if protection == Protection::Sandbox {
+            if SANDBOX_WRITES.contains(&word) {
+                return Ok(());
+            }
+            if matches!(word, "create" | "alter" | "drop") {
+                let object = (1..tokens.len())
+                    .map(|at| keyword(tokens, at).unwrap_or_default())
+                    .find(|word| !OBJECT_MODIFIERS.contains(word))
+                    .unwrap_or_default();
+                if SANDBOX_OBJECTS.contains(&object) {
+                    return Ok(());
+                }
+                return Err(format!(
+                    "a sandbox does not take `{} {}`",
+                    word.to_uppercase(),
+                    object.to_uppercase()
+                ));
+            }
+        }
+    }
+    let shown = word.to_uppercase();
+    Err(if CONTROL.contains(&word) {
+        format!(
+            "the session is one transaction; it cannot be ended or changed from SQL (`{shown}`)"
+        )
+    } else if protection == Protection::Sandbox {
+        format!("a sandbox does not take `{shown}`")
+    } else {
+        format!("the session is read-only and `{shown}` is not a read")
+    })
+}
+
+/// `EXPLAIN` runs or plans another statement, which must pass on its own.
+fn check_explained(
+    tokens: &[Token],
+    dialect: Dialect,
+    protection: Protection,
+) -> std::result::Result<(), String> {
+    let mut at = 1;
+    if dialect == Dialect::Sqlite {
+        if keyword(tokens, 1) == Some("query") && keyword(tokens, 2) == Some("plan") {
+            at = 3;
+        }
+    } else if symbol(tokens, 1, '(')
+        && keyword(tokens, 2).is_some_and(|w| w == "format" || EXPLAIN_OPTIONS.contains(&w))
+    {
+        at = tokens
+            .iter()
+            .position(|t| *t == Token::Symbol(')'))
+            .map_or(tokens.len(), |close| close + 1);
+    } else {
+        while matches!(keyword(tokens, at), Some("analyze" | "verbose")) {
+            at += 1;
+        }
+    }
+    let explained = &tokens[at..];
+    // PostgreSQL runs `EXPLAIN ANALYZE SELECT .. INTO` in a read-only transaction too.
+    if protection == Protection::ReadOnly
+        && (0..explained.len()).any(|at| keyword(explained, at) == Some("into"))
+    {
+        return Err("the session is read-only and `INTO` writes".into());
+    }
+    if keyword(explained, 0) == Some("explain") {
+        return Err("`EXPLAIN` explains one statement".into());
+    }
+    check_kind(explained, dialect, protection)
+}
+
+/// The names a statement may call: every one before a `(`, and on PostgreSQL every one after a
+/// `.`, since `row.f` calls `f(row)`.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Names {
+    called: BTreeSet<String>,
+    dotted: BTreeSet<String>,
+}
+
+fn names(tokens: &[Token], dialect: Dialect) -> std::result::Result<Names, String> {
+    let mut found = Names::default();
+    for (at, token) in tokens.iter().enumerate() {
+        let called = symbol(tokens, at + 1, '(');
+        let name = match (token, dialect) {
+            (Token::Word { name, .. }, Dialect::Postgres) => {
+                // An identifier is cut to 63 bytes, on a character boundary.
+                let mut end = name.len().min(63);
+                while !name.is_char_boundary(end) {
+                    end -= 1;
+                }
+                name[..end].to_owned()
+            }
+            (Token::Word { name, .. }, _) => name.clone(),
+            (Token::Text(name), Dialect::Sqlite) => name.to_ascii_lowercase(),
+            _ => continue,
+        };
+        if dialect == Dialect::Sqlite {
+            let bare = !called || symbol(tokens, at + 2, ')');
+            let table = matches!(token, Token::Word { .. }) || called;
+            if table
+                && let Some(pragma) = name.strip_prefix("pragma_")
+                && !pragma_reads(pragma, bare)
+            {
+                return Err(format!("`{name}` is not known to only read"));
+            }
+        }
+        if called {
+            found.called.insert(name);
+        } else if dialect == Dialect::Postgres && at > 0 && symbol(tokens, at - 1, '.') {
+            found.dotted.insert(name);
+        }
+    }
+    // `CREATE TABLE .. AS EXECUTE` runs a statement prepared earlier on the connection.
+    let runs_prepared = (1..tokens.len())
+        .any(|at| keyword(tokens, at) == Some("execute") && keyword(tokens, at - 1) == Some("as"));
+    if runs_prepared {
+        return Err("a prepared statement cannot be run".into());
+    }
+    Ok(found)
+}
+
+/// The guard of one pinned transaction.
+pub struct StatementGuard {
+    protection: Protection,
+    dialect: Dialect,
+    /// The connection of an in-memory SQLite database, which has no other one to open read-only: it
+    /// is held by `PRAGMA query_only`, which [`StatementGuard::lift`] takes back.
+    query_only: bool,
+    plain_strings: bool,
+    /// [`PG_STATE`] when the transaction began.
+    state: String,
+    /// A statement went out and the transaction has not been looked at since.
+    unverified: AtomicBool,
+    /// SQLite functions that may have effects, read when the transaction began.
+    effectful: HashSet<String>,
+    /// Names already found harmless on PostgreSQL.
+    known: StdMutex<HashSet<String>>,
+    refusals: StdMutex<Vec<String>>,
+    broken: StdMutex<Option<String>>,
+}
+
+impl StatementGuard {
+    pub(super) const fn protection(&self) -> Protection {
+        self.protection
+    }
+
+    /// Protects the transaction just begun on `tx`.
+    pub(super) async fn install(
+        tx: &mut driver::Tx,
+        dialect: Dialect,
+        protection: Protection,
+        in_memory: bool,
+    ) -> Result<Self> {
+        let query_only = protection == Protection::ReadOnly && in_memory;
+        let mut plain_strings = true;
+        let mut state = String::new();
+        let mut effectful = HashSet::new();
+        if dialect == Dialect::Postgres {
+            if protection == Protection::Sandbox {
+                // Undone by the rollback. Were the transaction ever committed instead, the
+                // statements after it would find the session read-only.
+                tx.execute(plain("SET default_transaction_read_only = on".to_owned()))
+                    .await?;
+            }
+            // Running a query also settles the transaction's mode: PostgreSQL takes no
+            // `SET TRANSACTION READ WRITE` after one.
+            (state, plain_strings) = pg_state(tx).await?;
+            if protection == Protection::ReadOnly && !state.ends_with(" on") {
+                return Err(Error::Refused(
+                    "the database did not open a read-only transaction".into(),
+                ));
+            }
+        } else {
+            // name, builtin, type, enc, narg, flags; 2048 is SQLITE_DETERMINISTIC.
+            for row in tx.fetch(plain("PRAGMA function_list".to_owned())).await? {
+                let name = row.get_string(0)?.unwrap_or_default().to_ascii_lowercase();
+                if row.get_i64(5)?.unwrap_or_default() & 2048 == 0
+                    && !SQLITE_HARMLESS.contains(&name.as_str())
+                {
+                    effectful.insert(name);
+                }
+            }
+            if query_only {
+                tx.execute(plain("PRAGMA query_only = 1".to_owned()))
+                    .await?;
+            }
+        }
+        Ok(Self {
+            protection,
+            dialect,
+            query_only,
+            plain_strings,
+            state,
+            unverified: AtomicBool::new(false),
+            effectful,
+            known: StdMutex::new(HashSet::new()),
+            refusals: StdMutex::new(Vec::new()),
+            broken: StdMutex::new(None),
+        })
+    }
+
+    /// Hands an in-memory SQLite connection back able to write.
+    pub(super) async fn lift(&self, tx: &mut driver::Tx) -> Result<()> {
+        if self.query_only {
+            tx.execute(plain("PRAGMA query_only = 0".to_owned()))
+                .await?;
+        }
+        Ok(())
+    }
+
+    fn refuse(&self, reason: impl Into<String>) -> Error {
+        let reason = reason.into();
+        lock(&self.refusals).push(reason.clone());
+        Error::Refused(reason)
+    }
+
+    pub(super) fn take_refusals(&self) -> Vec<String> {
+        std::mem::take(&mut *lock(&self.refusals))
+    }
+
+    pub(super) fn broken(&self) -> Option<String> {
+        lock(&self.broken).clone()
+    }
+
+    /// Whether `statement` may be sent.
+    pub(super) async fn before(&self, tx: &mut driver::Tx, statement: &Statement) -> Result<()> {
+        if self.unverified.load(Ordering::Acquire) {
+            self.verify(tx).await?;
+        }
+        if let Some(reason) = self.broken() {
+            return Err(self.refuse(reason));
+        }
+        let sql = statement.sql.as_str();
+        let names = tokens(sql, self.dialect, self.plain_strings)
+            .and_then(|tokens| {
+                check_kind(&tokens, self.dialect, self.protection)?;
+                names(&tokens, self.dialect)
+            })
+            .map_err(|reason| self.refuse(reason))?;
+        self.check_functions(tx, names).await?;
+        self.unverified.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    /// Looks at the transaction once `result` is back.
+    pub(super) async fn after<T>(&self, tx: &mut driver::Tx, result: Result<T>) -> Result<T> {
+        if let Err(error) = &result
+            && refused_by_database(error)
+        {
+            lock(&self.refusals).push(error.to_string());
+        }
+        match (self.verify(tx).await, result) {
+            (Err(broken), Ok(_)) => Err(broken),
+            (_, result) => result,
+        }
+    }
+
+    async fn verify(&self, tx: &mut driver::Tx) -> Result<()> {
+        if self.broken().is_some() {
+            return Ok(());
+        }
+        let problem = match self.dialect {
+            Dialect::Postgres => match pg_state(tx).await {
+                Ok((state, _)) if state == self.state => None,
+                // A failed statement leaves the transaction open until its rollback.
+                Err(Error::TransactionAborted) => None,
+                Ok(_) => Some("the session's transaction has ended or changed".to_owned()),
+                Err(error) => Some(format!("the session's transaction is lost: {error}")),
+            },
+            _ => self.sqlite_problem(tx).await,
+        };
+        self.unverified.store(false, Ordering::Release);
+        let Some(problem) = problem else {
+            return Ok(());
+        };
+        let problem = format!("{problem}; nothing more is run");
+        *lock(&self.broken) = Some(problem.clone());
+        Err(self.refuse(problem))
+    }
+
+    async fn sqlite_problem(&self, tx: &mut driver::Tx) -> Option<String> {
+        // SQLite has no transaction inside a transaction: this fails while ours is open.
+        match tx.execute(plain("BEGIN".to_owned())).await {
+            Ok(_) => {
+                let _ = tx.execute(plain("ROLLBACK".to_owned())).await;
+                return Some("the session's transaction has ended".to_owned());
+            }
+            Err(error) if error.to_string().contains("within a transaction") => {}
+            Err(error) => return Some(format!("the session's transaction is lost: {error}")),
+        }
+        if !self.query_only {
+            return None;
+        }
+        let rows = tx.fetch(plain("PRAGMA query_only".to_owned())).await;
+        match rows
+            .as_deref()
+            .map(|rows| rows.first().map(|r| r.get_i64(0)))
+        {
+            Ok(Some(Ok(Some(1)))) => None,
+            _ => Some("the session is no longer read-only".to_owned()),
+        }
+    }
+
+    async fn check_functions(&self, tx: &mut driver::Tx, names: Names) -> Result<()> {
+        if self.dialect == Dialect::Sqlite {
+            return match names.called.iter().find(|n| self.effectful.contains(*n)) {
+                Some(name) => Err(self.refuse(effects(name))),
+                None => Ok(()),
+            };
+        }
+        // A column can share its name with a function, so what is known of `f(..)` and of `x.f`
+        // is kept apart.
+        let key = |name: &String, dotted: bool| format!("{}{name}", if dotted { "." } else { "" });
+        let (called, dotted): (Vec<String>, Vec<String>) = {
+            let known = lock(&self.known);
+            let new = |names: BTreeSet<String>, dotted: bool| {
+                names
+                    .into_iter()
+                    .filter(|name| !known.contains(&key(name, dotted)))
+                    .collect()
+            };
+            (new(names.called, false), new(names.dotted, true))
+        };
+        if called.is_empty() && dotted.is_empty() {
+            return Ok(());
+        }
+        self.check_pg_functions(tx, &called, &dotted).await?;
+        let called = called.iter().map(|name| key(name, false));
+        let dotted = dotted.iter().map(|name| key(name, true));
+        lock(&self.known).extend(called.chain(dotted));
+        Ok(())
+    }
+
+    async fn check_pg_functions(
+        &self,
+        tx: &mut driver::Tx,
+        called: &[String],
+        dotted: &[String],
+    ) -> Result<()> {
+        let mut asked = plain(PG_FUNCTIONS.to_owned());
+        asked.binds = vec![Bind::Array(
+            Element::Text,
+            called
+                .iter()
+                .chain(dotted)
+                .map(|name| Bind::Text(name.clone()))
+                .collect(),
+        )];
+        let mut found = HashSet::new();
+        for row in tx.fetch(asked).await? {
+            let name = row.get_string(0)?.unwrap_or_default();
+            // A NULL is a function with no volatile overload of that shape.
+            let is = |at: usize| row.get_string(at).map(|v| v.as_deref() == Some("true"));
+            let (volatile, foreign, on_row) = (is(1)?, is(2)?, is(3)?);
+            let harmless = !volatile || (!foreign && PG_HARMLESS.contains(&name.as_str()));
+            if (called.contains(&name) && !harmless)
+                || (dotted.contains(&name) && on_row && !harmless)
+            {
+                return Err(self.refuse(effects(&name)));
+            }
+            found.insert(name);
+        }
+        for name in called {
+            if PG_RUNS_SQL.contains(&name.as_str()) && found.contains(name) {
+                return Err(self.refuse(effects(name)));
+            }
+            // The server may fold or convert such a name in ways not repeated here.
+            if !name.is_ascii() && !found.contains(name) {
+                return Err(self.refuse(format!("the function `{name}` is not known")));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn effects(name: &str) -> String {
+    format!(
+        "`{name}` is a function that may have effects a rollback does not undo, so neither a \
+         read-only nor a sandbox session calls it"
+    )
+}
+
+/// A write the database itself turned down.
+fn refused_by_database(error: &Error) -> bool {
+    match error {
+        Error::ReadOnly { .. } => true,
+        // SQLITE_READONLY and its extended codes.
+        Error::Database(e) => {
+            e.dialect == Dialect::Sqlite
+                && e.code
+                    .as_deref()
+                    .and_then(|code| code.parse::<i32>().ok())
+                    .is_some_and(|code| code & 0xff == 8)
+        }
+        _ => false,
+    }
+}
+
+/// [`PG_STATE`]: the transaction's identity and mode, and whether strings are standard.
+async fn pg_state(tx: &mut driver::Tx) -> Result<(String, bool)> {
+    let rows = tx.fetch(plain(PG_STATE.to_owned())).await?;
+    let row = rows
+        .first()
+        .ok_or_else(|| Error::Refused("the database did not answer".into()))?;
+    Ok((
+        row.get_string(0)?.unwrap_or_default(),
+        row.get_string(1)?.as_deref() == Some("on"),
+    ))
+}

@@ -26,6 +26,7 @@ mod skills;
 mod tree;
 mod write_gate;
 
+use write_gate::Effect;
 pub use write_gate::{require_write, Audit};
 
 #[cfg(all(feature = "console", loco_db))]
@@ -819,64 +820,106 @@ impl From<DbCommands> for RunDbCommand {
 }
 
 impl Commands {
-    /// The name of the command when it writes to the app's data.
-    fn write_name(&self) -> Option<String> {
-        let name = match self {
+    /// What the command does. No arm stands for "any other command", so a new
+    /// one does not compile until it is listed here.
+    #[allow(clippy::match_same_arms)]
+    fn effect(&self) -> Effect {
+        let changes = |name: &str| Effect::Changes(name.to_string());
+        match self {
+            Self::Logs { .. }
+            | Self::Routes { .. }
+            | Self::Middleware { .. }
+            | Self::Doctor { .. }
+            | Self::Version {}
+            | Self::Help { .. }
+            | Self::Describe {} => Effect::Reads,
+            Self::Config { command } => match command {
+                ConfigCommands::Show => Effect::Reads,
+            },
+            Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
+            Self::Scheduler { list: true, .. } => Effect::Reads,
+            Self::Scheduler { .. } => Effect::RunsApp,
+            Self::Task { name: None, .. } => Effect::Reads,
             Self::Task {
                 name: Some(name), ..
-            } => return Some(format!("task {name}")),
-            // Read-only unless `--write` is given.
+            } => Effect::Changes(format!("task {name}")),
+            Self::Skills { check: true } => Effect::Reads,
+            Self::Skills { check: false } => Effect::WritesFiles,
+            #[cfg(debug_assertions)]
+            Self::App {
+                command: app_update::AppCommands::Update { .. },
+            } => Effect::WritesFiles,
+            #[cfg(debug_assertions)]
+            Self::Generate { .. } => Effect::WritesFiles,
+            Self::Credentials { command } => match command {
+                CredentialsCommands::Edit { .. } => changes("credentials edit"),
+                CredentialsCommands::Show => Effect::Reads,
+            },
+            // Read-only, or rolled back, unless `--write` is given.
             #[cfg(all(feature = "console", loco_db))]
-            Self::Console { write: true, .. } => "console",
+            Self::Console { write: true, .. } => changes("console"),
             #[cfg(all(feature = "console", loco_db))]
-            Self::Eval { write: true, .. } => "eval",
+            Self::Eval { write: true, .. } => changes("eval"),
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
             // Runs any code against the app.
             #[cfg(all(feature = "console", loco_db))]
-            Self::Runner { .. } => "runner",
+            Self::Runner { .. } => changes("runner"),
             #[cfg(loco_db)]
             Self::Db { command, .. } => match command {
-                DbCommands::Create => "db create",
-                DbCommands::Prepare => "db prepare",
-                DbCommands::Drop => "db drop",
-                DbCommands::Migrate => "db migrate",
-                DbCommands::Rollback { .. } => "db rollback",
-                DbCommands::Redo { .. } => "db redo",
-                DbCommands::Reset => "db reset",
-                DbCommands::Truncate => "db truncate",
-                // `--dump` writes files, not the database.
-                DbCommands::Seed { dump: false, .. } => "db seed",
-                DbCommands::Schema {
-                    command: Some(SchemaCommands::Load),
-                } => "db schema load",
-                DbCommands::Fixtures { .. } => "db fixtures load",
+                DbCommands::Create => changes("db create"),
+                DbCommands::Prepare => changes("db prepare"),
+                DbCommands::Drop => changes("db drop"),
+                DbCommands::Migrate => changes("db migrate"),
+                DbCommands::Rollback { .. } => changes("db rollback"),
+                DbCommands::Redo { .. } => changes("db redo"),
+                DbCommands::Reset => changes("db reset"),
+                DbCommands::Truncate => changes("db truncate"),
+                DbCommands::Seed {
+                    reset: false,
+                    dump: true,
+                    ..
+                } => Effect::WritesFiles,
+                DbCommands::Seed { .. } => changes("db seed"),
+                DbCommands::Status => Effect::Reads,
+                DbCommands::Schema { command } => match command {
+                    None | Some(SchemaCommands::Dump) => Effect::WritesFiles,
+                    Some(SchemaCommands::Load) => changes("db schema load"),
+                },
+                DbCommands::Fixtures {
+                    command: FixturesCommands::Load { .. },
+                } => changes("db fixtures load"),
                 DbCommands::Migrations {
-                    command: MigrationsCommands::Import { dry_run: false },
-                } => "db migrations import",
-                // A schema dump writes a file too.
-                DbCommands::Seed { .. }
-                | DbCommands::Status
-                | DbCommands::Schema { .. }
-                | DbCommands::Migrations { .. } => return None,
+                    command: MigrationsCommands::Import { dry_run },
+                } => {
+                    if *dry_run {
+                        Effect::Reads
+                    } else {
+                        changes("db migrations import")
+                    }
+                }
             },
             Self::Jobs { command } => match command {
-                JobsCommands::Cancel { .. } => "jobs cancel",
-                JobsCommands::Tidy {} => "jobs tidy",
-                JobsCommands::Purge { .. } => "jobs purge",
-                JobsCommands::Import { .. } => "jobs import",
-                JobsCommands::Retry { .. } => "jobs retry",
-                JobsCommands::Requeue { .. } => "jobs requeue",
-                JobsCommands::Dump { .. }
-                | JobsCommands::List { .. }
-                | JobsCommands::Show { .. } => return None,
+                JobsCommands::List { .. } | JobsCommands::Show { .. } => Effect::Reads,
+                JobsCommands::Dump { .. } => Effect::WritesFiles,
+                JobsCommands::Cancel { .. } => changes("jobs cancel"),
+                JobsCommands::Tidy {} => changes("jobs tidy"),
+                JobsCommands::Purge { .. } => changes("jobs purge"),
+                JobsCommands::Import { .. } => changes("jobs import"),
+                JobsCommands::Retry { .. } => changes("jobs retry"),
+                JobsCommands::Requeue { .. } => changes("jobs requeue"),
             },
-            _ => return None,
-        };
-        Some(name.to_string())
+        }
     }
 }
 
-/// Stop a production write that lacks `--write`, before anything connects.
-fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliError> {
+/// Stop a production write that lacks `--write` or an actor, before anything
+/// else happens. `typed` is what followed the program's name.
+fn gate(
+    cli: &mut Cli,
+    environment: &Environment,
+    typed: Vec<String>,
+) -> Result<Option<Audit>, CliError> {
     let mut write = cli.write;
     // A task's or a script's arguments are passed through, so `--write` after
     // its name arrives among them.
@@ -901,9 +944,34 @@ fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliEr
     ) {
         write = true;
     }
-    cli.command
-        .write_name()
-        .map_or(Ok(None), |name| require_write(&name, write, environment))
+    match cli.command.effect() {
+        Effect::Changes(name) => write_gate::check(
+            &name,
+            typed,
+            write,
+            environment,
+            crate::env_vars::var(crate::env_vars::ACTOR),
+        ),
+        Effect::Reads | Effect::WritesFiles | Effect::RunsApp => Ok(None),
+    }
+}
+
+/// The words after the program's name.
+fn typed() -> Vec<String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Record an allowed production write, with the code it runs, once the config
+/// says which parameters to filter. Nothing of the command has run yet.
+fn record(audit: Option<&Audit>, config: &Config, code: Option<&str>) -> Result<(), CliError> {
+    let Some(audit) = audit else { return Ok(()) };
+    logger::filter::install(config.logger.filter_parameters.as_deref());
+    audit.record(code)?;
+    audit.announce();
+    Ok(())
 }
 
 /// `cargo loco logs`, which reads a file and needs no app.
@@ -1252,12 +1320,17 @@ async fn before_boot<H: Hooks>(
     command: &Commands,
     environment: &Environment,
     output: &OutputArgs,
+    audit: Option<&Audit>,
 ) -> Result<Option<Reply>, CliError> {
     match command {
         #[cfg(debug_assertions)]
         Commands::App { command } => Ok(Some(app_update::run(command, *output)?)),
         Commands::Credentials { command } => Ok(Some(match command {
             CredentialsCommands::Edit { from_file } => {
+                if let Some(audit) = audit {
+                    audit.record(None)?;
+                    audit.announce();
+                }
                 credentials::edit(environment, from_file.as_deref(), output.yes)?
             }
             CredentialsCommands::Show => credentials::show(environment)?,
@@ -1310,7 +1383,7 @@ async fn database_before_boot<H: Hooks>(
         // maintenance database.
         DbCommands::Create => {
             logger::init::<H>(&config.logger)?;
-            audit.into_iter().for_each(Audit::record);
+            audit.into_iter().for_each(Audit::log);
             db::create(&config.database.uri).await?;
             Ok(Some(Reply {
                 json: serde_json::json!({ "created": true }),
@@ -1320,7 +1393,7 @@ async fn database_before_boot<H: Hooks>(
         // `db drop` never connects to the database it drops.
         DbCommands::Drop => {
             logger::init::<H>(&config.logger)?;
-            audit.into_iter().for_each(Audit::record);
+            audit.into_iter().for_each(Audit::log);
             let dropped = db::drop(&config.database.uri, environment).await?;
             Ok(Some(Reply {
                 json: serde_json::json!({ "dropped": true }),
@@ -1370,6 +1443,38 @@ fn exit_despite_stopped_jobs() {
             std::thread::sleep(std::time::Duration::from_secs(1));
             std::process::exit(0);
         });
+    }
+}
+
+/// The code `eval` and `runner` are about to run, for the audit record.
+#[cfg(all(loco_db, feature = "console"))]
+fn code_to_run(command: &Commands) -> Result<Option<String>, CliError> {
+    Ok(match command {
+        Commands::Eval { expression, .. } => Some(expression.clone()),
+        Commands::Runner { source, .. } => Some(crate::console::runner_source(source)?),
+        _ => None,
+    })
+}
+
+#[cfg(all(loco_db, not(feature = "console")))]
+#[allow(clippy::unnecessary_wraps)]
+const fn code_to_run(_command: &Commands) -> Result<Option<String>, CliError> {
+    Ok(None)
+}
+
+/// What `command` may change through the console's models and SQL.
+#[cfg(all(loco_db, feature = "console"))]
+fn console_mode(command: &Commands, environment: &Environment) -> crate::console::Mode {
+    match command {
+        Commands::Console {
+            sandbox,
+            read_only,
+            write,
+        } => crate::console::console_mode(environment, *sandbox, *read_only, *write),
+        Commands::Eval { write, .. } => {
+            crate::console::console_mode(environment, false, !write, *write)
+        }
+        _ => crate::console::Mode::ReadWrite,
     }
 }
 
@@ -1427,12 +1532,16 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     show_logs(&cli.command, &environment, cli.output);
 
-    if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
+    let audit = gate(&mut cli, &environment, typed())?;
+    if let Some(reply) =
+        before_boot::<H>(&cli.command, &environment, &cli.output, audit.as_ref()).await?
+    {
         return Ok(reply);
     }
 
     let config = H::load_config(&environment).await?;
-    let audit = gate(&mut cli, &environment)?;
+    let code = code_to_run(&cli.command)?;
+    record(audit.as_ref(), &config, code.as_deref())?;
 
     if let Some(reply) =
         database_before_boot::<H>(&cli.command, &environment, &config, audit.as_ref()).await?
@@ -1443,28 +1552,25 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     // `runner` compiles a program that boots the app itself.
     #[cfg(feature = "console")]
     if let Commands::Runner { source, args } = &cli.command {
-        audit.iter().for_each(Audit::record);
-        exit(crate::console::runner::<H>(&environment, source, args)?);
+        let code = code.unwrap_or_default();
+        exit(crate::console::runner::<H>(
+            &environment,
+            source,
+            &code,
+            args,
+        )?);
     }
 
     // A sandboxed or read-only console is one transaction from the start, so
     // what the app builds at boot is inside it too.
     #[cfg(feature = "console")]
-    let console_mode = match &cli.command {
-        Commands::Console {
-            sandbox,
-            read_only,
-            write,
-        } => crate::console::console_mode(&environment, *sandbox, *read_only, *write),
-        Commands::Eval { write, .. } => {
-            crate::console::console_mode(&environment, false, !write, *write)
-        }
-        _ => crate::console::Mode::ReadWrite,
-    };
+    let console_mode = console_mode(&cli.command, &environment);
     #[cfg(feature = "console")]
-    let pinned = console_mode != crate::console::Mode::ReadWrite;
+    let pinned = console_mode
+        .protection()
+        .map_or(boot::Pinned::No, boot::Pinned::Protected);
     #[cfg(not(feature = "console"))]
-    let pinned = false;
+    let pinned = boot::Pinned::No;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = Box::pin(boot::create_context_on::<H>(&environment, config, pinned))
         .await
@@ -1473,7 +1579,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     #[cfg(feature = "console")]
     let format = cli.output.format();
     init_command_logger::<H>(&cli, &app_context)?;
-    audit.iter().for_each(Audit::record);
+    audit.iter().for_each(Audit::log);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -1511,7 +1617,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         }
         #[cfg(feature = "console")]
         Commands::Console { .. } => {
-            crate::console::console::<H>(app_context, console_mode).await?;
+            crate::console::console::<H>(app_context, console_mode, audit).await?;
             Ok(Reply::silent())
         }
         #[cfg(feature = "console")]
@@ -1800,12 +1906,15 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     show_logs(&cli.command, &environment, cli.output);
 
-    if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
+    let audit = gate(&mut cli, &environment, typed())?;
+    if let Some(reply) =
+        before_boot::<H>(&cli.command, &environment, &cli.output, audit.as_ref()).await?
+    {
         return Ok(reply);
     }
 
     let config = H::load_config(&environment).await?;
-    let audit = gate(&mut cli, &environment)?;
+    record(audit.as_ref(), &config, None)?;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = create_context::<H>(&environment, config)
         .await
@@ -1817,7 +1926,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     if !quiet && (cli.output.json || !H::init_logger(&app_context)?) {
         logger::init_for_command::<H>(&app_context, matches!(cli.command, Commands::Start { .. }))?;
     }
-    audit.iter().for_each(Audit::record);
+    audit.iter().for_each(Audit::log);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -2412,7 +2521,7 @@ mod tests {
     #[case::runner(&["loco", "runner", "script.rs"], true)]
     fn console_writes_need_the_flag(#[case] args: &[&str], #[case] writes: bool) {
         let cli = Cli::try_parse_from(args).expect("parses");
-        assert_eq!(cli.command.write_name().is_some(), writes);
+        assert_eq!(matches!(cli.command.effect(), Effect::Changes(_)), writes);
     }
 
     #[cfg(loco_db)]
@@ -2430,7 +2539,7 @@ mod tests {
     fn database_writes_need_the_flag(#[case] command: &str, #[case] writes: bool) {
         let args = ["loco", "db"].into_iter().chain(command.split(' '));
         let cli = Cli::try_parse_from(args).expect("parses");
-        assert_eq!(cli.command.write_name().is_some(), writes);
+        assert_eq!(matches!(cli.command.effect(), Effect::Changes(_)), writes);
     }
 
     #[cfg(loco_db)]
@@ -2608,6 +2717,120 @@ mod tests {
             });
             assert!(used, "spec `{}` matches no command", spec.path);
         }
+    }
+
+    /// What every command does, from a sample of how it is typed. A new
+    /// command fails here until it is listed: `writes` for one that changes
+    /// data, the queue or credentials, which production asks `--write` for.
+    #[cfg(all(loco_db, feature = "console", debug_assertions))]
+    #[test]
+    fn every_command_says_what_it_changes() {
+        let samples = "
+            reads   version
+            reads   help
+            reads   routes
+            reads   middleware
+            reads   doctor
+            reads   describe
+            reads   logs
+            reads   config show
+            reads   credentials show
+            writes  credentials edit
+            app     start
+            app     watch
+            app     scheduler
+            reads   scheduler --list
+            reads   task
+            writes  task prune
+            files   skills
+            reads   skills --check
+            files   app update
+            files   generate *
+            reads   console
+            reads   console --sandbox
+            reads   console --read-only
+            writes  console --write
+            reads   eval 1
+            writes  eval 1 --write
+            writes  runner script.rs
+            reads   db status
+            writes  db create
+            writes  db prepare
+            writes  db drop
+            writes  db migrate
+            writes  db rollback
+            writes  db redo
+            writes  db reset
+            writes  db truncate
+            writes  db seed
+            writes  db seed --reset
+            files   db seed --dump
+            writes  db seed --dump --reset
+            files   db schema
+            files   db schema dump
+            writes  db schema load
+            writes  db fixtures load
+            writes  db migrations import
+            reads   db migrations import --dry-run
+            reads   jobs list
+            reads   jobs show 1
+            files   jobs dump
+            writes  jobs cancel --name a
+            writes  jobs tidy
+            writes  jobs purge
+            writes  jobs purge --dump out
+            writes  jobs import --file a.yaml
+            writes  jobs retry --id 1
+            writes  jobs requeue
+        ";
+        let samples: Vec<(&str, &str)> = samples
+            .lines()
+            .filter_map(|line| line.trim().split_once(' '))
+            .map(|(effect, command)| (effect, command.trim()))
+            .collect();
+        for leaf in cli_leaves() {
+            assert!(
+                samples.iter().any(|(_, command)| {
+                    command.strip_suffix('*').map_or_else(
+                        || *command == leaf || command.starts_with(&format!("{leaf} ")),
+                        |family| leaf.starts_with(family),
+                    )
+                }),
+                "add `cargo loco {leaf}` here with what it does"
+            );
+        }
+        for (expected, command) in samples {
+            let command = command.replace('*', "task a");
+            let args = ["loco"].into_iter().chain(command.split(' '));
+            let cli = Cli::try_parse_from(args).unwrap_or_else(|e| panic!("{command}: {e}"));
+            let effect = match cli.command.effect() {
+                Effect::Reads => "reads",
+                Effect::WritesFiles => "files",
+                Effect::RunsApp => "app",
+                Effect::Changes(name) => {
+                    assert!(command.starts_with(&name), "{command}: {name}");
+                    "writes"
+                }
+            };
+            assert_eq!(effect, expected, "{command}");
+        }
+    }
+
+    #[test]
+    fn a_task_takes_write_after_its_name() {
+        let parse =
+            || Cli::try_parse_from(["loco", "task", "prune", "a:b", "--write"]).expect("parses");
+        let typed = || vec!["task".to_string(), "prune".to_string()];
+        let mut cli = parse();
+        let error = gate(&mut cli, &Environment::Production, typed());
+        // Nothing names the actor here, so the flag was seen and that is next.
+        if crate::env_vars::var(crate::env_vars::ACTOR).is_none() {
+            assert_eq!(error.unwrap_err().code, "actor_required");
+        }
+        let Commands::Task { params, .. } = cli.command else {
+            panic!("a task");
+        };
+        assert_eq!(params, ["a:b"]);
     }
 
     /// `--json` and `--yes` work on every command, and `--environment` is

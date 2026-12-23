@@ -118,17 +118,48 @@ It applies to the whole process. For one model use `#[model(strict_loading_by_de
 
 ## 8. Run a write command in production
 
-In production, a command that writes needs `--write`: `db` commands that change the database, `jobs` commands that change the queue, `task <name>`, `runner`, and `console` or `eval` when they are to write. Without it the command exits with status 3 and changes nothing. With it, an audit line goes to stderr and the log, naming `LOCO_ACTOR`:
+In production, a command that changes something needs two things: the `--write` flag, and `LOCO_ACTOR`, which says who runs it.
 
 ```sh
 LOCO_ACTOR=ada cargo loco db migrate --write --environment production
 ```
 
-```text
-audit: actor=ada command="db migrate" environment=production
+Without either one the command exits with status 3 and changes nothing. Only the environment called `production` asks for them.
+
+| Command | In production |
+|---|---|
+| `db create`, `prepare`, `drop`, `migrate`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import` | needs `--write` |
+| `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
+| `credentials edit`, `task <name>`, `runner` | needs `--write` |
+| `console`, `eval` | read-only without `--write` |
+| `generate`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes files into the folder you are in |
+| `start`, `scheduler`, `watch` | runs: it starts the app itself |
+| everything else | runs: it changes nothing |
+
+The rule for the commands that write files: they change your source code or save a copy of data, and leave the running app's database, queue and credentials as they are. `db seed --dump --reset` empties the database, so it needs `--write`.
+
+### The audit file
+
+Before such a command runs, it adds a line to `log/audit.jsonl` in the app's folder:
+
+```json
+{"time":"2026-12-23T10:15:00.123Z","actor":"ada","environment":"production","command":"db migrate --write"}
 ```
 
-The generated `bin/docker-entrypoint` already passes `--write` to `db prepare`. If your app was generated before this, add it.
+For `eval` and `runner` the line also has the code that is about to run, as `code`. `console --write` adds a line for everything you type, before it runs. A short form goes to stderr and the app's log.
+
+- If the line cannot be written, the command exits with status 3 and does not run. Make `log/` writable, or name another file in `LOCO_AUDIT_LOG`. It has to be a regular file.
+- The file is separate from the database, so it is still there after `db drop`. In a container, mount a volume on `log/`: otherwise the file goes away with the container.
+- Values of [filtered parameters](/docs/how-to/configure-logging) are left out when their name is next to them, as in `password:x`, `--password x`, `password = 'x'` or `password.eq("x")`. A value without its name, as in `INSERT INTO users VALUES ('x')`, is recorded as it is.
+- Whoever can run the command can also edit the file. Send it to another machine if you need a record that they cannot change.
+
+The generated `bin/docker-entrypoint` already passes `--write` and an actor to `db prepare`. If your app was generated before this, add them.
+
+### What writes to production without the flag
+
+- **`cargo loco start` applies pending migrations** when `database.auto_migrate` is `true`, which is what the generated `config/production.yaml` says unless you set `DB_AUTO_MIGRATE`. Set it to `false` to migrate only with `db migrate --write`.
+- **The scheduler runs its tasks with `--write`.** Adding a task to the schedule is the permission. Its lines in the audit file have the actor `scheduler`, unless you set `LOCO_ACTOR` for the scheduler. A scheduled task is not run if its line cannot be written.
+- A command that connects to SQLite creates an empty database file if there is none.
 
 ## Reference
 

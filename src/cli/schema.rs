@@ -280,7 +280,7 @@ pub fn document(root: &Command, version: &str) -> Value {
             "0": "ok",
             "1": "error: the command ran and failed",
             "2": "usage: unknown command, flag or argument",
-            "3": "needs confirmation: it would prompt; see non_interactive",
+            "3": "needs confirmation: it would prompt (see non_interactive), or it would write without --write",
             "4": "not found: the named task, generator, record or file does not exist",
         },
         "error": error_schema(),

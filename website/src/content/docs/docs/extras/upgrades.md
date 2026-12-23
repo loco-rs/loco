@@ -1064,7 +1064,19 @@ The starters are part of `loco new`, which writes 2.0 apps.
 
 ## Production writes need `--write`
 
-In production, `cargo loco db` commands that change the database, `jobs` commands that change the queue, and `task <name>` now exit with status 3 unless given `--write`. Add it to deploy scripts, cron entries and CI, including `bin/docker-entrypoint` (`db prepare --write`). See [See what a request did](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
+In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>` and `runner`. Change your deploy scripts, cron entries and CI:
+
+- Add `--write`, including in `bin/docker-entrypoint` (`db prepare --write`).
+- Set `LOCO_ACTOR` to the name of whoever or whatever runs the command. Without it the command exits with status 3 too. The scheduler and the generated entrypoint set their own.
+- Let the command write `log/audit.jsonl`, or name another file in `LOCO_AUDIT_LOG`: a command that cannot be recorded does not run. This includes tasks the scheduler runs. In a `Dockerfile` whose app does not run as root, create the folder:
+
+```dockerfile
+RUN mkdir -p storage log && chown app:app storage log
+```
+
+Mount a volume on `log/` if the file is to outlive the container. See [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
+
+`console` and `eval` without `--write` now also refuse requests other than `GET`, `HEAD` and `OPTIONS`, and SQL functions that act outside the transaction. See [Use the console](/docs/how-to/use-the-console#what-a-read-only-session-does).
 
 `cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference. `--pretend` only reports.
 

@@ -13,7 +13,12 @@ use super::{
     reload::Binary,
     session::{Mode, Prepared, Session},
 };
-use crate::{app::Hooks, environment::Environment, Error, Result};
+use crate::{
+    app::Hooks,
+    cli::{output::CliError, Audit},
+    environment::Environment,
+    Error, Result,
+};
 
 /// Where the lines typed so far are kept, in the app's folder.
 const HISTORY: &str = "tmp/console_history";
@@ -30,9 +35,14 @@ reload()                     rebuild the app and start again, keeping the histor
 exit                         leave";
 
 /// Runs the prompt until `exit` or end of input.
-pub(super) fn run<H: Hooks>(prepared: Prepared, binary: Option<&Binary>) -> Result<()> {
-    let prompt = prompt(prepared.environment(), prepared.mode());
-    println!("{}", banner(prepared.environment(), prepared.mode()));
+pub(super) fn run<H: Hooks>(
+    prepared: Prepared,
+    binary: Option<&Binary>,
+    audit: Option<&Audit>,
+) -> std::result::Result<(), CliError> {
+    let mode = prepared.mode();
+    let prompt = prompt(prepared.environment(), mode);
+    println!("{}", banner(prepared.environment(), mode));
     let mut input = Input::open()?;
     let mut session = prepared.session::<H>();
     let end = read_lines(
@@ -40,11 +50,19 @@ pub(super) fn run<H: Hooks>(prepared: Prepared, binary: Option<&Binary>) -> Resu
         &mut input,
         &prompt,
         binary,
+        &mut |line| audit.map_or(Ok(()), |audit| audit.record(Some(line))),
         &mut std::io::stdout(),
     );
+    let refused = session.refused();
     session.close();
     match (end?, binary) {
-        (End::Restart, Some(binary)) => Err(binary.restart()),
+        (End::Restart, Some(binary)) => Err(binary.restart().into()),
+        (End::NotRecorded(refusal), _) => Err(refusal),
+        (End::ProtectionLost(why), _) => Err(super::protection_lost(&why)),
+        _ if refused => Err(super::refused(
+            "the session refused a write; see above".to_string(),
+            mode,
+        )),
         _ => Ok(()),
     }
 }
@@ -72,7 +90,7 @@ fn banner(environment: &Environment, mode: Mode) -> String {
         ),
         Mode::ReadOnly => (
             " read-only",
-            "\nThe database refuses writes; start with --write to allow them",
+            "\nThe session refuses writes; start with --write to allow them",
         ),
     };
     format!(
@@ -82,20 +100,25 @@ fn banner(environment: &Environment, mode: Mode) -> String {
 }
 
 /// How the prompt ended.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(super) enum End {
     Exit,
     /// The app was rebuilt: start the new binary.
     Restart,
+    /// The database stopped protecting the session.
+    ProtectionLost(String),
+    /// A line that writes to production could not be recorded; it did not run.
+    NotRecorded(CliError),
 }
 
-/// Reads and evaluates until the end. Errors of a line are printed, not
-/// returned.
+/// Reads and evaluates until the end, `record`ing each line first. Errors of a
+/// line are printed, not returned.
 pub(super) fn read_lines(
     session: &mut Session,
     input: &mut Input,
     prompt: &str,
     binary: Option<&Binary>,
+    record: &mut dyn FnMut(&str) -> std::result::Result<(), CliError>,
     out: &mut impl Write,
 ) -> Result<End> {
     while let Some(source) = read_source(session, input, prompt)? {
@@ -114,11 +137,20 @@ pub(super) fn read_lines(
         } else {
             &source
         };
+        if let Err(refusal) = record(source) {
+            return Ok(End::NotRecorded(refusal));
+        }
         let done = session.eval(source, |engine, value| {
             Ok((!value.is_unit()).then_some(inspect(engine, value)?))
         });
         for sent in &done.sql {
             writeln!(out, "  {}", sent.line.dimmed())?;
+        }
+        // An error already says what was refused.
+        if done.value.is_ok() {
+            for refusal in &done.refusals {
+                writeln!(out, "{}", format!("refused: {refusal}").red())?;
+            }
         }
         match done.value {
             Ok(Some(shown)) => writeln!(out, "=> {shown}")?,
@@ -130,6 +162,9 @@ pub(super) fn read_lines(
                     writeln!(out, "hint: {hint}")?;
                 }
             }
+        }
+        if let Some(why) = session.protection_lost() {
+            return Ok(End::ProtectionLost(why));
         }
         if session.take_reload() {
             match binary.map(Binary::rebuild) {

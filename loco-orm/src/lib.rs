@@ -186,6 +186,7 @@ pub use encryption::{
 #[cfg(feature = "encryption")]
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
+pub use exec::Protection;
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
     Cached, CallbackPhase, Clock, ConnectOptions, Connection, Current, Db, DefaultTimezone,

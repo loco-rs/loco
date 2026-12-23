@@ -16,6 +16,7 @@ use loco_orm::console::{
 };
 use tower::ServiceExt;
 
+use super::contain::Refusals;
 use crate::{
     app::{AppContext, Hooks},
     boot::{run_app, StartMode},
@@ -33,10 +34,12 @@ pub(super) struct App {
     /// Built by the first request: it runs `before_run` and the initializers.
     router: Rc<RefCell<Option<Router>>>,
     cookies: Rc<RefCell<BTreeMap<String, String>>>,
+    /// Set in a session that sends no request which may change something.
+    refusals: Option<Refusals>,
 }
 
 impl App {
-    pub(super) fn new<H: Hooks>(ctx: AppContext) -> Self {
+    pub(super) fn new<H: Hooks>(ctx: AppContext, refusals: Option<Refusals>) -> Self {
         Self {
             build: Rc::new(move || {
                 let boot = console::wait(run_app::<H>(&StartMode::ServerOnly, ctx.clone()))?;
@@ -45,6 +48,7 @@ impl App {
             }),
             router: Rc::default(),
             cookies: Rc::default(),
+            refusals,
         }
     }
 
@@ -64,6 +68,17 @@ impl App {
         body: &Dynamic,
         headers: &Map,
     ) -> ScriptResult<Response> {
+        // The handler of any other method is expected to change something, and
+        // not only in the database.
+        if let Some(refusals) = &self.refusals
+            && !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS)
+        {
+            return Ok(Response {
+                status: 403,
+                headers: Rc::default(),
+                body: refusals.refuse(&format!("{method} {path}")).into(),
+            });
+        }
         let mut request = Request::builder().method(method).uri(path);
         if !headers.contains_key("host") {
             request = request.header(header::HOST, "localhost");

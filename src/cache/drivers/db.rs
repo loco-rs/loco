@@ -157,7 +157,10 @@ impl Database {
     /// still be rolled back with it, so the next call checks again (an
     /// idempotent statement) rather than trust a table that may be gone.
     async fn ensure_table(&self) -> CacheResult<()> {
-        if self.ready.load(Ordering::Acquire) {
+        // A read-only console reads the table that is there; it makes none.
+        if self.ready.load(Ordering::Acquire)
+            || self.db.protection() == Some(loco_orm::Protection::ReadOnly)
+        {
             return Ok(());
         }
         let blob = if self.is_postgres() { "BYTEA" } else { "BLOB" };

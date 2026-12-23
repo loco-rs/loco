@@ -791,18 +791,18 @@ since they restate the trait's own API.
 - `fn` **from**`(pool: Pool<RedisConnectionManager>) -> Box<dyn CacheDriver>` — Constructs a new [`Redis`] instance from a given connection pool
 ## `cli`
 
-- `struct` **Audit** — A production write that was allowed; [`Audit::record`] writes its line to
+- `struct` **Audit** — A production write that was allowed. It must be recorded before it runs
 - `enum` **DeploymentKind**
 - `struct` **Reply**` { json: Value, text: String }` — What a command reports on success: the JSON fields printed under
 - `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
 - `fn` **main**`() -> Result<()>` — # Main CLI Function
 - `fn` **playground**`() -> Result<AppContext>` — run playgroup code
-- `fn` **require_write**`(command: &str, write: bool, environment: &Environment) -> Result<Option<Audit>, CliError>` — Allow `command`, which writes: outside production always, in production only
+- `fn` **require_write**`(command: &str, write: bool, environment: &Environment) -> Result<Option<Audit>, CliError>` — Allow `command`, which changes something
 
 ### `Audit`
 
-- `fn` **record**`(self: &Self)` — Write the audit line through the logger
+- `fn` **record**`(self: &Self, code: Option<&str>) -> Result<(), CliError>` — Append the command to the audit file, with the `code` it is about to
 
 ### `DeploymentKind`
 
@@ -847,7 +847,7 @@ since they restate the trait's own API.
 ### `ExitCode`
 
 - `variant` **Error** — 1: the command ran and failed
-- `variant` **NeedsConfirmation** — 3: the command would prompt, but cannot; rerun with `--yes`
+- `variant` **NeedsConfirmation** — 3: the command would prompt, but cannot; rerun with `--yes`. Also a
 - `variant` **NotFound** — 4: what the command names does not exist
 - `variant` **Ok** — 0: success
 - `variant` **Usage** — 2: bad usage

@@ -389,16 +389,16 @@ impl<H: Hooks> BootTest<H> {
         #[cfg(loco_db)]
         let db = test_database::<H>(&mut config, self.isolated, &self.fixtures).await?;
         #[cfg(not(loco_db))]
-        let db = Database {
-            pinned: false,
-            fresh: true,
+        let db = Database { fresh: true };
+        #[cfg(loco_db)]
+        let pinned = if db.pinned {
+            boot::Pinned::Yes
+        } else {
+            boot::Pinned::No
         };
-        let mut ctx = Box::pin(boot::create_context_on::<H>(
-            &environment,
-            config,
-            db.pinned,
-        ))
-        .await?;
+        #[cfg(not(loco_db))]
+        let pinned = boot::Pinned::No;
+        let mut ctx = Box::pin(boot::create_context_on::<H>(&environment, config, pinned)).await?;
         if db.fresh {
             Box::pin(converge::<H>(&ctx)).await?;
             #[cfg(loco_db)]
@@ -454,6 +454,7 @@ struct Database {
     #[cfg(loco_db)]
     made: Option<TestDb>,
     /// Run in a transaction that is never committed.
+    #[cfg(loco_db)]
     pinned: bool,
     /// Empty: the app's migrations still have to run on it.
     fresh: bool,

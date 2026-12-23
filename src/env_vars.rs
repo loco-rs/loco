@@ -38,8 +38,11 @@ pub const SCHEDULER_CONFIG: &str = "SCHEDULER_CONFIG";
 pub const LOCO_DATA_FOLDER_ENV: &str = "LOCO_DATA";
 /// Set to `1` in the real environment to read `.env*` files in production.
 pub const LOCO_DOTENV: &str = "LOCO_DOTENV";
-/// Who runs a production write command, for its audit line.
+/// Who runs a production write command, for its audit record.
 pub const ACTOR: &str = "LOCO_ACTOR";
+#[cfg(feature = "cli")]
+/// The audit file, instead of `log/audit.jsonl`.
+pub const AUDIT_LOG: &str = "LOCO_AUDIT_LOG";
 
 /// The environment in which `.env*` files are skipped by default.
 const PRODUCTION: &str = "production";

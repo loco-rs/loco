@@ -84,7 +84,7 @@ Beyond the function itself, a working deploy involves:
 ### Notes & limits
 
 - **HTTP only.** Background workers and the scheduler aren't started in the Lambda entrypoint — they don't fit Lambda's request/response model. Run those on an always-on target (ECS/EC2), or drive them from SQS/EventBridge.
-- **Keep migrations out of the request path.** Run `cargo loco db migrate --write` from CI or a one-off task (in production, a command that writes [needs `--write`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)), and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
+- **Keep migrations out of the request path.** Run `LOCO_ACTOR=ci cargo loco db migrate --write` from CI or a one-off task (in production, a command that writes [needs `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)), and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
 - **Cold starts.** Rust starts fast, but Loco boots the whole app (including DB connect) per cold start; VPC attachment adds ENI setup latency. Provisioned concurrency smooths this if needed.
 - **Prefer zero code changes?** You can instead containerize your normal binary with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) on top of the generated `Dockerfile` — no `lambda.rs` needed, and the whole app dir (config, assets) ships in the image.
 
@@ -102,6 +102,8 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `JWT_SECRET` | Signing and verifying tokens | yes, with auth |
 | `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth |
 | `LOCO_MASTER_KEY` | Opens the encrypted credentials; keys `#[encrypts]` columns | only if the app has either |
+| `LOCO_ACTOR` | Who runs a command with `--write` | for those commands |
+| `LOCO_AUDIT_LOG` | The [audit file](/docs/how-to/see-what-a-request-did#the-audit-file), instead of `log/audit.jsonl` | no |
 | `HOST` | The public URL that links in outgoing mail point to, and the host requests are accepted for | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |

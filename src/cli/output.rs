@@ -24,7 +24,7 @@ use serde::Serialize;
 /// | 0 | success |
 /// | 1 | the command ran and failed |
 /// | 2 | bad usage: unknown command, flag or argument |
-/// | 3 | needs confirmation: rerun with `--yes` |
+/// | 3 | needs confirmation: rerun with `--yes`, or with `--write` for a write that was refused |
 /// | 4 | not found: the named task, generator, record or file does not exist |
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -35,7 +35,8 @@ pub enum ExitCode {
     Error,
     /// 2: bad usage.
     Usage,
-    /// 3: the command would prompt, but cannot; rerun with `--yes`.
+    /// 3: the command would prompt, but cannot; rerun with `--yes`. Also a
+    /// refused write to production, or one of a read-only `eval` or `console`.
     NeedsConfirmation,
     /// 4: what the command names does not exist.
     NotFound,

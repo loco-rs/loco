@@ -13,10 +13,13 @@ use loco_orm::{
         rhai::{Dynamic, Engine, Map, ParseErrorType, Scope, AST},
         ConsoleRuntime, ScriptResult,
     },
-    raw, Db, Dialect,
+    raw, Protection,
 };
 
-use super::http;
+use super::{
+    contain::{contain, Refusals},
+    http,
+};
 use crate::{
     app::{AppContext, Hooks},
     environment::Environment,
@@ -32,6 +35,29 @@ pub enum Mode {
     Sandbox,
     /// One read-only transaction: the database refuses writes.
     ReadOnly,
+}
+
+impl Mode {
+    /// How the database is protected; `None` when it is not.
+    pub(crate) const fn protection(self) -> Option<Protection> {
+        match self {
+            Self::ReadWrite => None,
+            Self::Sandbox => Some(Protection::Sandbox),
+            Self::ReadOnly => Some(Protection::ReadOnly),
+        }
+    }
+
+    /// Why this mode keeps the app's code from everything but reads. A sandbox
+    /// outside production undoes only the database, as it always did.
+    fn contained(self, environment: &Environment) -> Option<&'static str> {
+        match self {
+            Self::ReadOnly => Some("the session is read-only"),
+            Self::Sandbox if *environment == Environment::Production => {
+                Some("a production sandbox is read-only outside the database")
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The savepoint each line runs in when the session is one transaction, so a
@@ -53,6 +79,8 @@ pub(super) struct Done<T> {
     pub value: ScriptResult<T>,
     pub sql: Vec<Sent>,
     pub elapsed: Duration,
+    /// Everything refused on the way, also when the script went on after it.
+    pub refusals: Vec<String>,
 }
 
 /// A context with its database in the session's mode, ready to move to the
@@ -62,16 +90,17 @@ pub(super) struct Prepared {
     mode: Mode,
     sql: SqlLog,
     handle: tokio::runtime::Handle,
+    contained: Option<Refusals>,
 }
 
 impl Prepared {
-    /// Pins the database for `mode`. Must run on the app's runtime.
+    /// Pins the database for `mode`, unless boot did, and takes the writes out
+    /// of the rest of `ctx`. Must run on the app's runtime.
     pub(super) async fn new(mut ctx: AppContext, mode: Mode) -> Result<Self> {
-        if mode != Mode::ReadWrite {
-            ctx.db = ctx.db.pinned().await?;
-        }
-        if mode == Mode::ReadOnly {
-            set_read_only(&ctx.db, true).await?;
+        if let Some(protection) = mode.protection()
+            && ctx.db.protection() != Some(protection)
+        {
+            ctx.db = ctx.db.pinned_protected(protection).await?;
         }
         let sql = SqlLog::default();
         let sink = Arc::clone(&sql);
@@ -88,10 +117,15 @@ impl Prepared {
                     line,
                 });
         });
+        let contained = mode.contained(&ctx.environment).map(Refusals::new);
+        if let Some(refusals) = &contained {
+            ctx = contain(ctx, refusals);
+        }
         Ok(Self {
             ctx,
             mode,
             sql,
+            contained,
             handle: tokio::runtime::Handle::current(),
         })
     }
@@ -108,8 +142,7 @@ impl Prepared {
     pub(super) fn session<H: Hooks>(self) -> Session {
         let runtime = ConsoleRuntime::new(self.handle, self.ctx.db.clone());
         let mut engine = console::engine();
-        let protected = self.mode != Mode::ReadWrite;
-        engine.register_fn("sql", move |text: &str| run_sql(text, protected));
+        engine.register_fn("sql", run_sql);
         crate::describe::models::<H>().register_on(&mut engine);
         http::register(&mut engine);
 
@@ -118,7 +151,7 @@ impl Prepared {
         engine.register_fn("reload", move || asked.set(true));
 
         let mut scope = Scope::new();
-        scope.push_constant("app", http::App::new::<H>(self.ctx));
+        scope.push_constant("app", http::App::new::<H>(self.ctx, self.contained.clone()));
         Session {
             runtime,
             engine,
@@ -127,21 +160,11 @@ impl Prepared {
             mode: self.mode,
             sql: self.sql,
             reload,
+            contained: self.contained,
+            refused: false,
+            lost: None,
         }
     }
-}
-
-/// Makes the pinned transaction refuse writes in the database itself, so raw
-/// SQL and the handlers `app.get(..)` runs are covered too.
-async fn set_read_only(db: &Db, on: bool) -> loco_orm::Result<()> {
-    let sql = match (db.dialect(), on) {
-        (Dialect::Sqlite, true) => "PRAGMA query_only = 1",
-        (Dialect::Sqlite, false) => "PRAGMA query_only = 0",
-        (_, true) => "SET TRANSACTION READ ONLY",
-        // Ends with the transaction.
-        (_, false) => return Ok(()),
-    };
-    raw::execute(sql).run().on(db).await.map(|_| ())
 }
 
 /// Whether `message` is the database refusing a write in a read-only session.
@@ -153,12 +176,7 @@ pub(super) fn is_write_refusal(message: &str) -> bool {
 }
 
 /// `sql("..")`: the rows of a read as maps, the count of a write.
-fn run_sql(text: &str, protected: bool) -> ScriptResult<Dynamic> {
-    if protected && ends_transaction(text) {
-        return Err(console::error(
-            "the session is one transaction; it cannot be ended or changed from SQL",
-        ));
-    }
+fn run_sql(text: &str) -> ScriptResult<Dynamic> {
     if !loco_orm::is_read_statement(text) {
         let count = console::wait(raw::execute(text).run())?;
         return Ok(i64::try_from(count).unwrap_or(i64::MAX).into());
@@ -187,47 +205,6 @@ fn cell(value: &raw::Cast) -> Dynamic {
     }
 }
 
-/// Whether any statement of `text` controls the transaction or its mode. A
-/// `;` inside a string only makes this stricter.
-fn ends_transaction(text: &str) -> bool {
-    const CONTROL: [&str; 12] = [
-        "begin",
-        "start",
-        "commit",
-        "end",
-        "rollback",
-        "abort",
-        "savepoint",
-        "release",
-        "set",
-        "reset",
-        "pragma",
-        "prepare",
-    ];
-    text.split(';').any(|statement| {
-        let word: String = strip_comments(statement)
-            .chars()
-            .take_while(char::is_ascii_alphabetic)
-            .collect();
-        CONTROL.iter().any(|c| word.eq_ignore_ascii_case(c))
-    })
-}
-
-/// `sql` without the white space and comments it starts with.
-fn strip_comments(mut sql: &str) -> &str {
-    loop {
-        sql = sql.trim_start();
-        let rest = if let Some(rest) = sql.strip_prefix("--") {
-            rest.split_once('\n').map(|(_, rest)| rest)
-        } else if let Some(rest) = sql.strip_prefix("/*") {
-            rest.split_once("*/").map(|(_, rest)| rest)
-        } else {
-            return sql;
-        };
-        sql = rest.unwrap_or_default();
-    }
-}
-
 /// The engine with its variables, on the console's thread.
 pub(super) struct Session {
     runtime: ConsoleRuntime,
@@ -238,6 +215,10 @@ pub(super) struct Session {
     mode: Mode,
     sql: SqlLog,
     reload: Rc<Cell<bool>>,
+    contained: Option<Refusals>,
+    refused: bool,
+    /// Why the savepoint of a line failed: the transaction around it is gone.
+    lost: Option<String>,
 }
 
 impl Session {
@@ -252,11 +233,37 @@ impl Session {
         let started = Instant::now();
         let runtime = self.runtime.clone();
         let value = runtime.enter(|| self.eval_line(source, show));
+        let elapsed = started.elapsed();
+        let mut refusals = self.runtime.db().take_refusals();
+        if let Some(contained) = &self.contained {
+            refusals.extend(contained.take());
+        }
+        self.refused |= !refusals.is_empty();
         Done {
             value,
-            elapsed: started.elapsed(),
+            elapsed,
             sql: self.take_sql(),
+            refusals,
         }
+    }
+
+    /// Whether anything was refused since the session began.
+    pub(super) const fn refused(&self) -> bool {
+        self.refused
+    }
+
+    /// Why the database no longer protects the session. Nothing more may run.
+    pub(super) fn protection_lost(&self) -> Option<String> {
+        self.runtime
+            .db()
+            .protection_lost()
+            .or_else(|| self.lost.clone())
+    }
+
+    /// Notes that a line's savepoint failed, which only happens with its
+    /// transaction.
+    fn lose(&mut self, error: &loco_orm::Error) {
+        self.lost = Some(format!("the session's transaction is lost: {error}"));
     }
 
     fn eval_line<T>(
@@ -275,6 +282,7 @@ impl Session {
             Some(
                 runtime
                     .block_on(runtime.db().savepoint(LINE_SAVEPOINT))
+                    .inspect_err(|e| self.lose(e))
                     .map_err(console::error)?,
             )
         };
@@ -292,9 +300,13 @@ impl Session {
             if value.is_err() || self.mode == Mode::ReadOnly {
                 runtime
                     .block_on(line.rollback_to())
+                    .inspect_err(|e| self.lose(e))
                     .map_err(console::error)?;
             }
-            runtime.block_on(line.release()).map_err(console::error)?;
+            runtime
+                .block_on(line.release())
+                .inspect_err(|e| self.lose(e))
+                .map_err(console::error)?;
         }
         value
     }
@@ -340,12 +352,7 @@ impl Session {
             return;
         }
         let db = self.runtime.db();
-        let ended = self.runtime.block_on(async {
-            if self.mode == Mode::ReadOnly {
-                set_read_only(db, false).await?;
-            }
-            db.unpin().await
-        });
+        let ended = self.runtime.block_on(db.unpin());
         // The transaction ends with the connection either way.
         if let Err(e) = ended {
             tracing::debug!(err = %e, "the console's transaction did not roll back cleanly");
@@ -356,23 +363,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn transaction_control_is_found_in_any_statement() {
-        for sql in [
-            "COMMIT",
-            " commit;",
-            "SELECT 1; ROLLBACK",
-            "/* x */ END",
-            "-- x\nSET TRANSACTION READ WRITE",
-            "PRAGMA query_only = 0",
-        ] {
-            assert!(ends_transaction(sql), "{sql}");
-        }
-        for sql in ["SELECT 1", "UPDATE posts SET title = 'x'", "", "settle"] {
-            assert!(!ends_transaction(sql), "{sql}");
-        }
-    }
 
     #[test]
     fn write_refusals_of_both_databases_are_recognised() {

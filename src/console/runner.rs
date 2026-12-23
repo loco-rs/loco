@@ -38,14 +38,14 @@ pub async fn run_script<H: Hooks>(
     ctx.db_scope(|| script(&ctx, &args)).await
 }
 
-/// Compiles and runs `source`: a file, `-` for standard input, or Rust code.
+/// Compiles and runs `code`, which [`runner_source`] read from `source`.
 /// Returns the program's exit status.
 pub fn runner<H: Hooks>(
     environment: &Environment,
     source: &str,
+    code: &str,
     args: &[String],
 ) -> std::result::Result<i32, CliError> {
-    let code = read_source(source)?;
     let failed = |e: Error| CliError::new("runner_failed", e.to_string());
 
     let binary = Binary::current()
@@ -57,7 +57,7 @@ pub fn runner<H: Hooks>(
         );
     }
     let example =
-        Example::write(source, &program(&code, type_name::<H>())).map_err(|e| failed(e.into()))?;
+        Example::write(source, &program(code, type_name::<H>())).map_err(|e| failed(e.into()))?;
     let built = binary.build_example(&example.name).map_err(failed);
     drop(example);
 
@@ -70,7 +70,8 @@ pub fn runner<H: Hooks>(
     Ok(status.code().unwrap_or(1))
 }
 
-fn read_source(source: &str) -> std::result::Result<String, CliError> {
+/// The code in `source`: a file, `-` for standard input, or the code itself.
+pub fn runner_source(source: &str) -> std::result::Result<String, CliError> {
     let unreadable =
         |e: std::io::Error| CliError::new("unreadable_file", format!("cannot read {source}: {e}"));
     if source == "-" {
@@ -174,8 +175,11 @@ mod tests {
 
     #[test]
     fn a_missing_file_is_not_taken_for_code() {
-        let e = read_source("scripts/nope.rs").unwrap_err();
+        let e = runner_source("scripts/nope.rs").unwrap_err();
         assert_eq!(e.code, "file_not_found");
-        assert_eq!(read_source("println!(\"hi\")").unwrap(), "println!(\"hi\")");
+        assert_eq!(
+            runner_source("println!(\"hi\")").unwrap(),
+            "println!(\"hi\")"
+        );
     }
 }
