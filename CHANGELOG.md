@@ -143,9 +143,19 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Scaffolded 404 bodies are now the framework's `{error, description}`.
 - A `.env` file in the app directory now affects config rendering outside production (the real environment still wins). Scaffolded React forms need the starter's updated `frontend/src/api/client.ts` (`ApiClientError.errors`) in existing SPA apps.
 - `Error::ConnectionNotEstablished` tells you why PostgreSQL could not be reached, with host, port and database. `PoolTimeout` or `ConnectionLost` came before. `Error::NoDatabase` has a new field, `server`, and `TimeoutSource` a new variant, `DatabaseLocked`.
+- A request can ask for at most 100 rows per page (`server.max_page_size`); a larger `page_size` is lowered to that. Use `PaginationUpTo<1000>` where an endpoint may return more.
+- On `SIGTERM`, requests and running jobs have `shutdown_timeout` (25 seconds) to finish. What is cut off is logged, and unfinished jobs go back to the queue. `queue.process.shutdown_timeout_seconds` is gone.
+- `server.timeouts` closes slow connections: 30 seconds for the headers and between parts of the body, 60 for writing, 65 when idle.
+- `app::serve_router` takes the `AppContext`, and the queues' `create_provider` take the shutdown timeout. HTTP/2 without TLS is behind the new `http2` feature, off by default.
+- `CookieOptions::from_config` also takes the environment. Cookies are `Secure` in production unless the config turns it off.
+- `redirect` percent-encodes characters that are not ASCII.
+- The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
 
 ### Added
 
+- `#[has_secure_password(algorithm = argon2id)]`; bcrypt stays the default.
+- `Session::purge_older_than(days)` in the generated `Session` model.
+- `server.max_connections`, off by default, and in development a warning when a request blocks a server thread for more than 250 ms.
 - Encryption key rotation: `active_record_encryption.primary_key` takes a list; the last key encrypts and every key decrypts. See the how-to "Rotate encryption keys".
 - `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
 - `queue.process` settings for worker heartbeats and recovery, `Transaction::scope`, `Savepoint::scope`, `Db::on_callback_error`, `Db::finish_callbacks` and `Db::pinned_protected`.
