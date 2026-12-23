@@ -14,7 +14,7 @@
 pub use self::errors::Error;
 /// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
 /// `#[http(status = 409, code = "...")]` attributes.
-pub use loco_macros::HttpError;
+pub use loco_macros::{FilteredDebug, HttpError};
 
 mod banner;
 pub mod bgworker;

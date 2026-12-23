@@ -894,6 +894,26 @@ pub struct Plain;
 /// Witness: an `Option` of the column's type.
 #[doc(hidden)]
 pub struct Optional;
+/// Witness: a reference to an `Option` of the column's type.
+#[doc(hidden)]
+pub struct OptionalRef;
+
+/// What `Some(..)` may hold for a column of type `T`. Each column names one such type
+/// (`Column::Given`), so that a bare `None` still has a type.
+#[doc(hidden)]
+pub trait Given<T: SqlType> {
+    #[doc(hidden)]
+    fn given_bind(self) -> Bind;
+}
+impl<T: SqlType> Given<T> for T {
+    fn given_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+fn option_bind<C: Column>(value: Option<C::Given>) -> Bind {
+    value.map_or(Bind::Null(<C::Type as SqlType>::LOGICAL), Given::given_bind)
+}
 
 impl<C: Column, V: Value<C, C::Type>> Assign<C, Plain> for V {
     fn assign_bind(self) -> Bind {
@@ -901,12 +921,17 @@ impl<C: Column, V: Value<C, C::Type>> Assign<C, Plain> for V {
     }
 }
 
-impl<C: Column> Assign<C, Optional> for Option<C::Type> {
+impl<C: Column> Assign<C, Optional> for Option<C::Given> {
     fn assign_bind(self) -> Bind {
-        match self {
-            Some(value) => value.to_bind(),
-            None => Bind::Null(<C::Type as SqlType>::LOGICAL),
-        }
+        option_bind::<C>(self)
+    }
+}
+
+/// The value of another record: `.set(Account::phone, &other.phone)`.
+impl<C: Column> Assign<C, OptionalRef> for &Option<C::Type> {
+    fn assign_bind(self) -> Bind {
+        self.as_ref()
+            .map_or(Bind::Null(<C::Type as SqlType>::LOGICAL), SqlType::to_bind)
     }
 }
 
@@ -927,13 +952,17 @@ impl<C: Column, V: Operand<C, C::Type>> AssignExpr<C, Plain> for V {
     }
 }
 
-impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
+impl<C: Column> AssignExpr<C, Optional> for Option<C::Given> {
     type Out = C::Model;
     fn assign_node(self) -> Node {
-        Node::Bind(match self {
-            Some(value) => value.to_bind(),
-            None => Bind::Null(<C::Type as SqlType>::LOGICAL),
-        })
+        Node::Bind(option_bind::<C>(self))
+    }
+}
+
+impl<C: Column> AssignExpr<C, OptionalRef> for &Option<C::Type> {
+    type Out = C::Model;
+    fn assign_node(self) -> Node {
+        Node::Bind(Assign::<C, OptionalRef>::assign_bind(self))
     }
 }
 

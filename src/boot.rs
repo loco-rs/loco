@@ -564,6 +564,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Also for an app that sets up its own logger: request records, SQL binds
     // and error reports are filtered with the same list.
     crate::logger::filter::install(config.logger.filter_parameters.as_deref());
+    #[cfg(loco_db)]
+    crate::logger::filter::add_encrypted_columns::<H>();
+    crate::instrumentation::scrub::filter_panics();
     let errors = crate::error_reporter::ErrorReporter::new(config.errors.sinks.clone());
     #[cfg(loco_db)]
     crate::instrumentation::sql::install(&db, &config, environment);
@@ -639,6 +642,9 @@ pub async fn create_app<H: Hooks>(
         .db_scope(|| {
             Box::pin(async {
                 db::converge::<H>(&app_context, &app_context.config.database).await?;
+                crate::describe::models::<H>()
+                    .report_wrong_keys(&app_context.db)
+                    .await;
                 cache::converge(&app_context).await
             })
         })

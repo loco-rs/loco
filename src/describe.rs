@@ -27,6 +27,19 @@ pub struct Models {
     entries: Vec<ModelInfo>,
     #[cfg(all(feature = "console", loco_db))]
     console: Vec<fn(&mut loco_orm::console::rhai::Engine)>,
+    #[cfg(loco_db)]
+    key_checks: Vec<KeyCheck>,
+}
+
+/// Finds the encrypted columns of one model that hold a value the configured
+/// keys do not decrypt.
+#[cfg(loco_db)]
+struct KeyCheck {
+    table: &'static str,
+    run: for<'a> fn(
+        &'a loco_orm::Db,
+    )
+        -> futures_util::future::BoxFuture<'a, loco_orm::Result<Vec<&'static str>>>,
 }
 
 impl Models {
@@ -63,8 +76,42 @@ impl Models {
             .any(|m| m.name == M::NAME && m.table == M::TABLE);
         if new {
             self.entries.push(ModelInfo::of::<M>());
+            if M::COLUMNS.iter().any(|column| column.encryption.is_some()) {
+                self.key_checks.push(KeyCheck {
+                    table: M::TABLE,
+                    run: |db| Box::pin(loco_orm::encryption::undecryptable_columns::<M, _>(db)),
+                });
+            }
         }
         new
+    }
+
+    /// Logs an error for every encrypted column that holds a value the
+    /// configured keys do not decrypt. A read of such a value fails, but a
+    /// lookup by it only finds nothing, which looks like a missing record.
+    #[cfg(loco_db)]
+    pub(crate) async fn report_wrong_keys(&self, db: &loco_orm::Db) {
+        for check in &self.key_checks {
+            match (check.run)(db).await {
+                Ok(columns) => {
+                    for column in columns {
+                        tracing::error!(
+                            table = check.table,
+                            column,
+                            "an encrypted column holds values that the configured encryption \
+                             keys do not decrypt: reading them fails, and a lookup by them finds \
+                             no rows. Was a key under `active_record_encryption` changed?"
+                        );
+                    }
+                }
+                // Its table may be in another database, or not created yet.
+                Err(err) => tracing::debug!(
+                    table = check.table,
+                    error = %err,
+                    "the encryption keys were not checked"
+                ),
+            }
+        }
     }
 
     /// The registered models, in registration order.

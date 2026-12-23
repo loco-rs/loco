@@ -455,7 +455,7 @@ where
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql, None))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
@@ -488,6 +488,7 @@ pub(super) async fn stream_into<'c, X>(
             Err(e) => Err(super::attach(
                 super::translate_for(e, Dialect::Sqlite, read),
                 &sql,
+                None,
             )),
         };
         let failed = item.is_err();
@@ -510,7 +511,7 @@ where
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql, None))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -523,7 +524,7 @@ where
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql))?;
+        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql, None))?;
     Ok(done.rows_affected())
 }
 

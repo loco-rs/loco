@@ -12,7 +12,9 @@ use tower_http::catch_panic::CatchPanicLayer;
 use crate::{
     app::AppContext,
     controller::{middleware::MiddlewareLayer, IntoResponse},
-    errors, Result,
+    errors,
+    instrumentation::scrub,
+    Result,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -27,10 +29,8 @@ pub struct CatchPanic {
 /// and returning an internal server error response.
 #[allow(clippy::needless_pass_by_value)]
 fn handle_panic(err: Box<dyn std::any::Any + Send + 'static>) -> axum::response::Response {
-    let err = err.downcast_ref::<String>().map_or_else(
-        || err.downcast_ref::<&str>().map_or("no error details", |s| s),
-        |s| s.as_str(),
-    );
+    let err =
+        scrub::panic_message(&*err).map_or_else(|| "no error details".to_string(), scrub::text);
 
     tracing::error!(err.msg = err, "server_panic");
 

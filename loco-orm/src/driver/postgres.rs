@@ -128,9 +128,9 @@ pub(super) async fn connect(
 }
 
 /// A text parameter the server types from context (parameter type OID 0).
-struct Untyped(String);
+struct Untyped<'a>(&'a str);
 
-impl sqlx::Type<sqlx::Postgres> for Untyped {
+impl sqlx::Type<sqlx::Postgres> for Untyped<'_> {
     fn type_info() -> sqlx::postgres::PgTypeInfo {
         sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
     }
@@ -139,20 +139,25 @@ impl sqlx::Type<sqlx::Postgres> for Untyped {
     }
 }
 
-impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped<'_> {
     fn encode_by_ref(
         &self,
         buf: &mut sqlx::postgres::PgArgumentBuffer,
     ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0, buf)
     }
 }
 
 type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
+fn prepare(statement: &Statement) -> Result<Query> {
+    encode(statement)
+        .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-fn prepare(statement: Statement) -> Result<Query> {
+fn encode(statement: &Statement) -> Result<Query> {
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
     // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
@@ -179,7 +184,7 @@ fn prepare(statement: Statement) -> Result<Query> {
         statement.binds.iter().map(size).sum(),
     );
     let mut query: Query = sqlx::query_with(sqlx::AssertSqlSafe(sql), args).persistent(cached);
-    for bind in statement.binds {
+    for bind in &statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
                 LogicalType::Bool => query.bind(None::<bool>),
@@ -223,8 +228,8 @@ fn prepare(statement: Statement) -> Result<Query> {
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
             Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
-            Bind::Text(v) => query.bind(v),
-            Bind::Bytes(v) => query.bind(v),
+            Bind::Text(v) => query.bind(v.as_str()),
+            Bind::Bytes(v) => query.bind(v.as_slice()),
             Bind::Timestamp(v) => query.bind(v),
             Bind::NaiveDateTime(v) => query.bind(v),
             Bind::Date(v) => query.bind(v),
@@ -245,7 +250,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
                     ($variant:ident, $t:ty) => {{
-                        let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
+                        let mut out: Vec<Option<&$t>> = Vec::with_capacity(items.len());
                         for item in items {
                             match item {
                                 Bind::$variant(v) => out.push(Some(v)),
@@ -279,7 +284,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     }
                 }
             }
-            Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
             Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
             Bind::Row(_) => {
                 return Err(Error::Configuration(
@@ -302,12 +307,16 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
+    let query = prepare(&statement)?;
+    let binds = statement.binds;
     let rows = super::warnings::watch(warnings, &sql, async {
-        query
-            .fetch_all(executor)
-            .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+        query.fetch_all(executor).await.map_err(|e| {
+            super::attach(
+                super::translate_for(e, Dialect::Postgres, read),
+                &sql,
+                Some(&binds),
+            )
+        })
     })
     .await?;
     if let Some(first) = rows.first() {
@@ -429,7 +438,10 @@ async fn copy_or_run_inner(
     statement: Statement,
     cfg: &super::PgOpts,
 ) -> Result<u64> {
-    let fail = |e| translate(e, Dialect::Postgres);
+    let fail = |e| {
+        let error = translate(e, Dialect::Postgres);
+        super::bind_names::hide_values(error, &statement.sql, &statement.binds)
+    };
     let cached = cfg.types.get(&plan.table);
     let types: std::sync::Arc<Vec<(String, String)>> = if let Some(types) = cached {
         types
@@ -463,7 +475,7 @@ async fn copy_or_run_inner(
         }
         return sent.map_err(fail);
     }
-    let done = prepare(statement)?
+    let done = prepare(&statement)?
         .execute(&mut *conn)
         .await
         .map_err(fail)?;
@@ -483,13 +495,14 @@ pub(super) async fn stream_into<'c, X>(
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = match prepare(statement) {
+    let query = match prepare(&statement) {
         Ok(query) => query,
         Err(error) => {
             out.send(Err(error)).await.ok();
             return;
         }
     };
+    let binds = statement.binds;
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
     let result = super::warnings::watch(warnings, &sql, async {
@@ -500,6 +513,7 @@ pub(super) async fn stream_into<'c, X>(
                 Err(e) => Err(super::attach(
                     super::translate_for(e, Dialect::Postgres, read),
                     &sql,
+                    Some(&binds),
                 )),
             };
             let failed = item.is_err();
@@ -529,12 +543,16 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
+    let query = prepare(&statement)?;
+    let binds = statement.binds;
     let row = super::warnings::watch(warnings, &sql, async {
-        query
-            .fetch_optional(executor)
-            .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+        query.fetch_optional(executor).await.map_err(|e| {
+            super::attach(
+                super::translate_for(e, Dialect::Postgres, read),
+                &sql,
+                Some(&binds),
+            )
+        })
     })
     .await?;
     Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
@@ -556,17 +574,18 @@ where
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
                 .execute(executor)
                 .await
-                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
         })
         .await?;
         return Ok(done.rows_affected());
     }
-    let query = prepare(statement)?;
+    let query = prepare(&statement)?;
+    let binds = statement.binds;
     let done = super::warnings::watch(warnings, &sql, async {
         query
             .execute(executor)
             .await
-            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&binds)))
     })
     .await?;
     Ok(done.rows_affected())

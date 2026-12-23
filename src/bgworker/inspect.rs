@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use super::{Job, JobData, JobStatus};
+use crate::instrumentation::{filter, scrub};
 
 /// A queued job with its arguments and the last failure, if any.
 #[derive(Debug, Clone, Serialize)]
@@ -14,7 +15,8 @@ pub struct JobView {
     pub name: String,
     pub queue: String,
     pub status: JobStatus,
-    /// The arguments the job was enqueued with.
+    /// The arguments the job was enqueued with; those named in
+    /// `logger.filter_parameters` show as `[FILTERED]`, at any depth.
     pub args: JobData,
     /// How many runs have failed.
     pub attempts: u32,
@@ -30,14 +32,18 @@ pub struct JobView {
 
 impl From<&Job> for JobView {
     fn from(job: &Job) -> Self {
+        let args = job.args();
+        // Failures stored before the filter knew a name are filtered here.
+        let clean = |text: &str| scrub::text_about(text, &args);
+        let last_error = job.last_error().map(clean);
         Self {
             id: job.id.clone(),
             name: job.name.clone(),
             queue: job.queue_name().to_string(),
             status: job.status.clone(),
-            args: job.args(),
+            args: filter::filtered(args),
             attempts: job.attempts,
-            last_error: job.last_error().map(str::to_string),
+            last_error,
             backtrace: job.backtrace.clone(),
             priority: job.priority,
             tags: job.tags.clone().unwrap_or_default(),

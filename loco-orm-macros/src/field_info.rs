@@ -217,6 +217,8 @@ pub struct FieldInfo {
     pub(crate) ident: Ident,
     /// The type without `Option`.
     pub(crate) ty: Type,
+    /// Marked `#[encrypts]`: the field was declared as text, which is what sets the column.
+    pub(crate) encrypts: bool,
     pub(crate) nullable: bool,
     pub(crate) column: String,
     pub(crate) key: bool,
@@ -320,6 +322,16 @@ pub struct Rule {
 }
 
 impl FieldInfo {
+    /// What `Some(..)` holds when the column is set.
+    pub(crate) fn given(&self) -> Tokens {
+        let ty = &self.ty;
+        if self.encrypts {
+            quote!(::std::string::String)
+        } else {
+            quote!(#ty)
+        }
+    }
+
     pub(crate) const fn required(&self) -> bool {
         !self.nullable
             && !self.generated

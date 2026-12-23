@@ -2424,6 +2424,10 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Model: Model;
     /// The Rust type of a non-null value.
     type Type: SqlType;
+    /// What `Some(..)` holds when a nullable column is set: the clear text of an `#[encrypts]`
+    /// column, `Type` for every other.
+    #[doc(hidden)]
+    type Given: crate::expr::Given<Self::Type>;
     /// Whether the column accepts NULL.
     type Null: crate::types::Nullability;
     /// The name diagnostics print for the column.

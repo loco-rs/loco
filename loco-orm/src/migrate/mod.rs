@@ -266,6 +266,7 @@ impl Entry {
 pub struct Migrations {
     entries: Vec<Entry>,
     names: TableNames,
+    encrypted: &'static [&'static str],
 }
 
 impl Migrations {
@@ -331,7 +332,24 @@ impl Migrations {
                 .cloned()
                 .collect(),
             names: self.names.clone(),
+            encrypted: self.encrypted,
         }
+    }
+
+    /// `migrations!` passes the names of the application's encrypted columns, read from its
+    /// source: the list every application gives the framework at boot, before any model is used.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __encrypted_columns(mut self, names: &'static [&'static str]) -> Self {
+        self.encrypted = names;
+        self
+    }
+
+    /// The names [`__encrypted_columns`](Self::__encrypted_columns) was given.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __encrypted(&self) -> &'static [&'static str] {
+        self.encrypted
     }
 
     /// `(version, name)` of every migration, in version order.

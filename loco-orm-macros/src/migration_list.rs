@@ -83,13 +83,18 @@ pub fn expand(input: Tokens) -> Result<Tokens> {
         return Err(errors);
     }
     let mods = idents.iter();
+    let encrypted = crate::encrypted_columns::of_application();
+    let encrypted = (!encrypted.is_empty()).then(|| {
+        let names = encrypted.iter();
+        quote!(.__encrypted_columns(&[#(#names),*]))
+    });
     Ok(quote! {
         #( pub mod #mods; )*
 
         /// Every migration of this directory, for `Migrator::new`.
         #[must_use]
         pub fn all() -> #krate::migrate::Migrations {
-            #krate::migrate::Migrations::new() #( #adds )*
+            #krate::migrate::Migrations::new() #( #adds )* #encrypted
         }
     })
 }

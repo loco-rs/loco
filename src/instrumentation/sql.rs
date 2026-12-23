@@ -102,7 +102,9 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
             let _ = write!(source, "{}:{}", at.file(), at.line());
             source
         }),
-        error: event.error().map(ToString::to_string),
+        error: event
+            .error()
+            .map(|error| super::scrub::text(&error.to_string())),
     };
     if collecting {
         add_sql(entry);
@@ -113,8 +115,11 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
 
 /// The bound values as Rails prints them, with secrets masked: filtered
 /// columns, binds whose column the SQL does not name (it may be any of them),
-/// and everything in Loco's session tables.
+/// everything in Loco's session tables, and the value of a filtered param or
+/// job argument whatever it is compared with.
 fn binds(event: &StatementEvent<'_>) -> String {
     let private = event.sql().contains("loco_session") || event.sql().contains("loco_remember");
-    event.loggable_binds_hiding(|column| private || column.is_none_or(filter::is_filtered))
+    let binds =
+        event.loggable_binds_hiding(|column| private || column.is_none_or(filter::is_filtered));
+    super::scrub::values(binds)
 }

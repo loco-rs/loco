@@ -46,7 +46,8 @@ use crate::{
     app::AppContext,
     bgworker::{performing, Queue},
     config::WorkerMode,
-    instrumentation, Error, Result,
+    instrumentation::{self, scrub},
+    Error, Result,
 };
 
 /// The queue a job goes to when [`Job::queue`] names none.
@@ -515,8 +516,9 @@ impl<J: Job> ConfiguredJob<J> {
             }
             WorkerMode::ForegroundBlocking => {
                 instrumentation::job_enqueued(described);
+                let arguments = arguments_of(&data);
                 let run = || performing(J::job_name(), "inline", run_queued::<J>(ctx, data));
-                ctx.db_scope_if_unscoped(run).await?;
+                scrub::with_arguments(&arguments, ctx.db_scope_if_unscoped(run)).await?;
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
@@ -527,15 +529,24 @@ impl<J: Job> ConfiguredJob<J> {
                     {
                         tokio::time::sleep(wait).await;
                     }
+                    let arguments = arguments_of(&data);
                     let run = || performing(J::job_name(), "async", run_queued::<J>(&ctx, data));
-                    if let Err(err) = ctx.db_scope_if_unscoped(run).await {
-                        tracing::error!(job = J::job_name(), error = %err, "job failed");
-                    }
+                    scrub::with_arguments(&arguments, async {
+                        if let Err(err) = ctx.db_scope_if_unscoped(run).await {
+                            let error = scrub::text(&err.to_string());
+                            tracing::error!(job = J::job_name(), error, "job failed");
+                        }
+                    })
+                    .await;
                 });
             }
         }
         Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
     }
+}
+
+fn arguments_of(data: &Value) -> Value {
+    envelope_arguments(data).unwrap_or(data).clone()
 }
 
 fn provider(ctx: &AppContext) -> Result<&Queue> {

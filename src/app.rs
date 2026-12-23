@@ -833,7 +833,8 @@ pub trait Hooks: Send + 'static {
 
     /// Lists the app's models (`models.register::<Post>()`): what `cargo loco
     /// console` and `cargo loco eval` can name, and what `cargo loco describe`
-    /// prints. Defaults to none.
+    /// prints. At boot, the app also checks that the keys decrypt the
+    /// `#[encrypts]` columns of these models. Defaults to none.
     fn models(_models: &mut crate::describe::Models) {}
 
     /// Changes the order of the middleware and adds the app's own layers, by

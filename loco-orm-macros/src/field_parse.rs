@@ -738,6 +738,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     Ok(FieldInfo {
         ident,
         ty,
+        encrypts: false,
         nullable,
         column,
         key: key_attr || name == "id",

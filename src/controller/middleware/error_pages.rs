@@ -266,8 +266,8 @@ fn render_page(view: &TeraView, res: Response) -> Response {
             // usual cause is a `path(to=...)` for a handler that is not
             // routed, or a template that `extends` one needing more context.
             tracing::warn!(
-                error.msg = %err,
-                error.details = ?err,
+                error.msg = crate::instrumentation::scrub::text(&err.to_string()),
+                error.details = crate::instrumentation::scrub::text(&format!("{err:?}")),
                 template = %template,
                 "error page failed to render (check its `path(...)` calls); answering with JSON"
             );
