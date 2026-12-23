@@ -27,3 +27,4 @@ mod scratch;
 
 mod enc_rows_queries;
 mod grp_m2_q5;
+mod sql_text;

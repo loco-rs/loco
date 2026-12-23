@@ -8,8 +8,6 @@
 
 use std::fmt::Write as _;
 
-use super::dialect::Sqlite;
-use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
     FkAction, ForeignKeyDef, IndexDef, Precision, TableDef, UniqueDef,
@@ -18,27 +16,21 @@ use crate::error::{Dialect, Error, Result};
 use crate::pg_value::PgKind;
 use crate::types::{quoted_date, quoted_time, Bind};
 
+use super::quote;
+pub use super::quote::{ident as quote, table as quote_table};
+use super::quote::{ident_list as quote_list, text as text_literal};
+
 const MAX_NAME: usize = 63;
 
 pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
-/// A quoted identifier (`SinkExt::ident`).
-pub fn quote(ident: &str) -> String {
-    let mut out = SqlBuf::<Sqlite>::default();
-    out.ident(ident);
-    out.as_sql().to_owned()
-}
-
 /// `CREATE DATABASE "name" <options>` as Rails' PostgreSQL `create_database` writes it: each
 /// option is ` KEY = value`, identifiers double-quoted and strings single-quoted.
 pub fn create_database(name: &str, options: &crate::ast::ddl::CreateDatabase) -> String {
-    fn text(value: &str) -> String {
-        format!("'{}'", value.replace('\'', "''"))
-    }
     let mut sql = format!("CREATE DATABASE {}", quote(name));
-    let _ = write!(sql, " ENCODING = {}", text(&options.encoding));
+    let _ = write!(sql, " ENCODING = {}", text_literal(&options.encoding));
     if let Some(owner) = &options.owner {
         let _ = write!(sql, " OWNER = {}", quote(owner));
     }
@@ -46,16 +38,16 @@ pub fn create_database(name: &str, options: &crate::ast::ddl::CreateDatabase) ->
         let _ = write!(sql, " TEMPLATE = {}", quote(template));
     }
     if let Some(provider) = options.locale_provider {
-        let _ = write!(sql, " LOCALE_PROVIDER = {}", text(provider.sql()));
+        let _ = write!(sql, " LOCALE_PROVIDER = {}", text_literal(provider.sql()));
     }
     if let Some(locale) = &options.locale {
-        let _ = write!(sql, " LOCALE = {}", text(locale));
+        let _ = write!(sql, " LOCALE = {}", text_literal(locale));
     }
     if let Some(collation) = &options.collation {
-        let _ = write!(sql, " LC_COLLATE = {}", text(collation));
+        let _ = write!(sql, " LC_COLLATE = {}", text_literal(collation));
     }
     if let Some(ctype) = &options.ctype {
-        let _ = write!(sql, " LC_CTYPE = {}", text(ctype));
+        let _ = write!(sql, " LC_CTYPE = {}", text_literal(ctype));
     }
     if let Some(tablespace) = &options.tablespace {
         let _ = write!(sql, " TABLESPACE = {}", quote(tablespace));
@@ -130,34 +122,6 @@ fn split_quoted_parts(name: &str) -> Vec<String> {
         }
     }
     parts
-}
-
-/// A table name, quoted per part: `schema.t` is `"schema"."t"`; parts already quoted are kept
-/// as one part (`schema."t.u"` is `"schema"."t.u"`, `"a.b"` is `"a.b"`); see
-/// [`split_table_name`].
-pub fn quote_table(name: &str) -> String {
-    let mut out = SqlBuf::<Sqlite>::default();
-    match split_table_name(name) {
-        (Some(schema), table) => {
-            out.ident(&schema);
-            out.push_char('.');
-            out.ident(&table);
-        }
-        (None, table) => out.ident(&table),
-    }
-    out.as_sql().to_owned()
-}
-
-fn quote_list(idents: &[String]) -> String {
-    idents
-        .iter()
-        .map(|i| quote(i))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn text_literal(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
 }
 
 /// An identifier no longer than 63 bytes: a longer one keeps its first 54 bytes and
@@ -692,17 +656,14 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
             fk_core(fk, &quote_table(&fk.ref_table))
         ));
     }
-    let table = fk
-        .ref_table
-        .split_once('.')
-        .map_or(fk.ref_table.as_str(), |(_, table)| table);
+    let (_, table) = split_table_name(&fk.ref_table);
     // Rails' sqlite3 adapter names an inline foreign key too and breaks it over lines:
     // `CONSTRAINT "fk_rails_.."\nFOREIGN KEY ("c")\n  REFERENCES "t" ("id")\n ON DELETE CASCADE`.
     let mut sql = format!(
         "CONSTRAINT {}\nFOREIGN KEY ({})\n  REFERENCES {} ({})\n ",
         quote(&fk.name),
         quote_list(&fk.columns),
-        quote(table),
+        quote(&table),
         quote_list(&fk.ref_columns)
     );
     let mut actions = Vec::new();
@@ -743,7 +704,7 @@ fn create_table(
     for check in &def.checks {
         // Rails' sqlite3 adapter writes the name as given: `CONSTRAINT age_ok CHECK (age >= 0)`.
         let name = if dialect == Dialect::Sqlite {
-            check.name.clone()
+            quote::sqlite_constraint(&check.name)
         } else {
             quote(&check.name)
         };
@@ -897,6 +858,21 @@ fn index_column_text(index: &IndexDef, c: &String, dialect: Dialect) -> String {
 
 fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
+    // These words go into the statement unquoted.
+    if let Some(method) = &index.using {
+        quote::check_word("index method", method)?;
+    }
+    for (_, class) in &index.opclass {
+        quote::check_opclass(class)?;
+    }
+    for order in index
+        .order_text
+        .iter()
+        .map(|(_, o)| o)
+        .chain(&index.order_all)
+    {
+        quote::check_sort_order(order)?;
+    }
     let mut sql = String::from("CREATE ");
     if index.unique {
         sql.push_str("UNIQUE ");
@@ -908,12 +884,21 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
     if if_not_exists {
         sql.push_str("IF NOT EXISTS ");
     }
-    let _ = write!(
-        sql,
-        "{} ON {}",
-        quote(&index.name),
-        quote_table(&index.table)
-    );
+    match split_table_name(&index.table) {
+        // SQLite takes the schema on the index, and the table is looked up in it.
+        (Some(schema), table) if !pg => {
+            let (schema, name) = (quote(&schema), quote(&index.name));
+            let _ = write!(sql, "{schema}.{name} ON {}", quote(&table));
+        }
+        _ => {
+            let _ = write!(
+                sql,
+                "{} ON {}",
+                quote(&index.name),
+                quote_table(&index.table)
+            );
+        }
+    }
     if let (Some(method), true) = (&index.using, pg) {
         let _ = write!(sql, " USING {method}");
     }
@@ -954,14 +939,14 @@ fn index_ref(table: &str, name: &str) -> String {
     // Rails' PostgreSQL `remove_index`: a `schema.` prefix on the name counts only when it is the
     // table's schema (or the table has none); a generated name such as
     // `index_m2_schema.values_on_value` keeps its dot and takes the table's schema.
-    let table_schema = table.split_once('.').map(|(schema, _)| schema);
-    if let Some((schema, bare)) = name.split_once('.')
-        && table_schema.is_none_or(|t| t == schema)
+    let (table_schema, _) = split_table_name(table);
+    if let (Some(schema), bare) = split_table_name(name)
+        && table_schema.as_ref().is_none_or(|t| *t == schema)
     {
-        return format!("{}.{}", quote(schema), quote(bare));
+        return format!("{}.{}", quote(&schema), quote(&bare));
     }
-    match table.split_once('.') {
-        Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
+    match table_schema {
+        Some(schema) => format!("{}.{}", quote(&schema), quote(name)),
         None => quote(name),
     }
 }
@@ -1091,20 +1076,21 @@ fn add_unique(u: &UniqueDef) -> String {
     )
 }
 
-fn add_exclusion(e: &ExclusionDef) -> String {
+fn add_exclusion(e: &ExclusionDef) -> Result<String> {
     let mut sql = format!(
         "ALTER TABLE {} ADD CONSTRAINT {} EXCLUDE",
         quote_table(&e.table),
         quote(&e.name)
     );
     if let Some(using) = &e.using {
+        quote::check_word("exclusion constraint method", using)?;
         let _ = write!(sql, " USING {using}");
     }
     let _ = write!(sql, " ({})", e.expression);
     if let Some(predicate) = &e.where_ {
         let _ = write!(sql, " WHERE ({predicate})");
     }
-    sql + deferral_sql(e.deferrable)
+    Ok(sql + deferral_sql(e.deferrable))
 }
 
 fn drop_constraint(table: &str, name: &str) -> String {
@@ -1143,7 +1129,6 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
         Some(schema) => format!("{}.{}", quote(schema), quote(name)),
         None => quote(name),
     };
-    let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
     // PostgreSQL cuts identifiers at 63 bytes: a long table name makes `<to>_pkey`
     // the table's own name, which cannot be taken twice, so that rename is skipped.
     let new_pkey = format!("{to}_pkey");
@@ -1163,8 +1148,8 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
             quote(&new_pkey)
         ));
     }
-    out.push(format!(
-            "DO $$ DECLARE r record; BEGIN \
+    let body = format!(
+            " DECLARE r record; BEGIN \
              FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d \
              JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
              JOIN pg_namespace n ON n.oid = s.relnamespace \
@@ -1173,12 +1158,13 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
              AND s.relname = {from_l} || '_' || a.attname || '_seq' \
              AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_cut_l} LOOP \
              EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, {to_l} || '_' || r.col || '_seq'); \
-             END LOOP; END $$",
-            to_q = lit(&in_schema(to)),
-            from_l = lit(from),
-            to_l = lit(to),
-            to_cut_l = lit(&to[..to_cut]),
-        ));
+             END LOOP; END ",
+            to_q = text_literal(&in_schema(to)),
+            from_l = text_literal(from),
+            to_l = text_literal(to),
+            to_cut_l = text_literal(&to[..to_cut]),
+        );
+    out.push(format!("DO {}", quote::dollar_block(&body)));
     out
 }
 
@@ -1499,7 +1485,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::AddExclusion(e) => {
             pg_only("exclusion constraints", dialect)?;
-            vec![add_exclusion(e)]
+            vec![add_exclusion(e)?]
         }
         DdlOp::RemoveExclusion(e) => {
             pg_only("exclusion constraints", dialect)?;
@@ -1526,12 +1512,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             // Rails' `create_enum` creates the type only when it is not there (a guarded `DO` block).
             let (schema, bare) = split_table_name(name);
             let schema = schema.map_or_else(|| "current_schema()".to_owned(), |s| text_literal(&s));
-            vec![format!(
-                "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = {}\n        AND n.nspname = {schema}\n    ) THEN\n        CREATE TYPE {} AS ENUM ({});\n    END IF;\nEND\n$$;",
+            let body = format!(
+                "\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = {}\n        AND n.nspname = {schema}\n    ) THEN\n        CREATE TYPE {} AS ENUM ({});\n    END IF;\nEND\n",
                 text_literal(&bare),
                 quote_table(name),
                 list.join(", ")
-            )]
+            );
+            vec![format!("DO {};", quote::dollar_block(&body))]
         }
         DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
             "DROP TYPE {}{}",
@@ -1546,7 +1533,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
-            quote(to.rsplit_once('.').map_or(to.as_str(), |(_, t)| t))
+            quote(&split_table_name(to).1)
         )],
         DdlOp::RenameEnumValue { name, from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME VALUE {} TO {}",
@@ -1628,6 +1615,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 type_sql(subtype, Precision::Default, dialect)?
             )];
             if let Some(f) = subtype_diff {
+                quote::check_name_path("subtype_diff", f)?;
                 opts.push(format!("subtype_diff = {f}"));
             }
             if let Some(c) = collation {

@@ -362,7 +362,7 @@ impl QueryLogs {
             })
             .collect();
         let content = pairs.join(",");
-        (!content.is_empty()).then(|| format!("/*{}*/", escape_comment(&content)))
+        (!content.is_empty()).then(|| crate::render::quote::block_comment(&content))
     }
 }
 

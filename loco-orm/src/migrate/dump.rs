@@ -19,7 +19,7 @@ use super::reflect::{
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
-use crate::render::ddl::{quote, quote_table};
+use crate::render::quote::{ident, table as quote_table};
 use crate::render::reflect::{statement, Reflect};
 
 /// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
@@ -498,7 +498,10 @@ impl Db {
         if versions.is_empty() {
             return Ok(String::new());
         }
-        let values: Vec<String> = versions.iter().map(|v| format!("('{v}')")).collect();
+        let values: Vec<String> = versions
+            .iter()
+            .map(|v| format!("({})", crate::render::quote::text(v)))
+            .collect();
         Ok(format!(
             "INSERT INTO \"schema_migrations\" (version) VALUES\n{};",
             values.join(",\n")
@@ -961,7 +964,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         (DumpType::Varchar(_) | DumpType::Char(_) | DumpType::Text, Some(body)) => {
             DumpDefault::Literal(rust_str(&body))
         }
-        (_, Some(body)) => DumpDefault::Sql(format!("'{}'", body.replace('\'', "''"))),
+        (_, Some(body)) => DumpDefault::Sql(crate::render::quote::text(&body)),
         (_, None) => DumpDefault::Sql(text.to_owned()),
     }
 }
@@ -2232,7 +2235,7 @@ impl SchemaDump {
         let sqlite = self.sqlite.get(&table.name).unwrap_or(&own);
         if !sqlite.verbatim.is_empty() {
             if self.force_cascade {
-                let drop = format!("DROP TABLE IF EXISTS {}", quote(&table.name));
+                let drop = format!("DROP TABLE IF EXISTS {}", ident(&table.name));
                 let _ = writeln!(out, "    s.execute({});", rust_str(&drop));
             }
             for sql in &sqlite.verbatim {
@@ -2459,7 +2462,7 @@ fn render_after_table(
     }
     for column in columns.iter().filter(|c| text.added_later(c)) {
         if let DumpType::Other(ty) = &column.ty {
-            let mut sql = format!("ALTER TABLE {name} ADD COLUMN {} {ty}", quote(&column.name));
+            let mut sql = format!("ALTER TABLE {name} ADD COLUMN {} {ty}", ident(&column.name));
             if !column.null {
                 sql.push_str(" NOT NULL");
             }
@@ -2470,16 +2473,15 @@ fn render_after_table(
         }
     }
     for u in &table.uniques {
-        let cols: Vec<String> = u.columns.iter().map(|c| quote(c)).collect();
         let sql = format!(
             "ALTER TABLE {name} ADD CONSTRAINT {} UNIQUE{} ({}){}",
-            quote(&u.name),
+            ident(&u.name),
             if u.nulls_not_distinct {
                 " NULLS NOT DISTINCT"
             } else {
                 ""
             },
-            cols.join(", "),
+            crate::render::quote::ident_list(&u.columns),
             deferral(u.deferrable, u.initially_deferred)
         );
         let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
@@ -2487,7 +2489,7 @@ fn render_after_table(
     for e in &table.exclusions {
         let mut sql = format!(
             "ALTER TABLE {name} ADD CONSTRAINT {} EXCLUDE USING {} ({})",
-            quote(&e.name),
+            ident(&e.name),
             e.using,
             e.expression
         );

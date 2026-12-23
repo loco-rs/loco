@@ -25,6 +25,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, Reflect};
 use crate::model::{ColumnInfo, Keyed};
+use crate::render::quote::{ident, ident_list};
 use crate::types::{Bind, Id, LogicalType, Timestamp};
 
 /// Every fixture file of a folder; see the [module docs](self).
@@ -106,7 +107,7 @@ impl FixtureFolder {
         let order = parents_first(&self.tables, &schema);
         disable_referential_integrity(db).await?;
         for set in order.iter().rev() {
-            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+            db.__execute(plain(&format!("DELETE FROM {}", ident(&set.table))))
                 .await?;
         }
         let mut written = 0;
@@ -253,11 +254,7 @@ fn insert(
             });
         }
     }
-    let cols = names
-        .iter()
-        .map(|n| format!("\"{n}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let cols = ident_list(&names);
     let marks = (1..=binds.len())
         .map(|n| match dialect {
             Dialect::Postgres => format!("${n}"),
@@ -266,9 +263,12 @@ fn insert(
         .collect::<Vec<_>>()
         .join(", ");
     let sql = if names.is_empty() {
-        format!("INSERT INTO \"{}\" DEFAULT VALUES", set.table)
+        format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table))
     } else {
-        format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", set.table)
+        format!(
+            "INSERT INTO {} ({cols}) VALUES ({marks})",
+            ident(&set.table)
+        )
     };
     Ok(Statement::new(sql, binds))
 }
@@ -332,13 +332,7 @@ async fn reset_sequence<E: Primary>(db: &E, table: &str, columns: &[DbColumn]) -
     if !matches!(key.ty, DbColumnType::Integer | DbColumnType::BigInt) {
         return Ok(());
     }
-    let column = &key.name;
-    let sql = format!(
-        "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
-         (SELECT COALESCE(MAX(\"{column}\"), 1) FROM \"{table}\"), \
-         (SELECT COUNT(*) > 0 FROM \"{table}\")) \
-         WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
-    );
+    let sql = super::reset_sequence_sql(table, &key.name);
     db.__execute(Statement::new(sql, Vec::new())).await?;
     Ok(())
 }

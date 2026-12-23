@@ -289,15 +289,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.sent();
-        let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
+        let table = crate::render::quote::ident(M::TABLE);
+        let star = format!("{table}.{}", crate::render::quote::ident("\u{0}"));
         if !M::ENUMERATE_COLUMNS
             && !M::IGNORED_COLUMNS
             && ast.columns == super::model_columns::<M>()
         {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
-        Ok(crate::render::select_inline(&ast, dialect)?
-            .replace(&star, &format!("\"{}\".*", M::TABLE)))
+        Ok(crate::render::select_inline(&ast, dialect)?.replace(&star, &format!("{table}.*")))
     }
 
     /// Renders the statement and reports `(bytes of SQL, binds)`; the bench counts the

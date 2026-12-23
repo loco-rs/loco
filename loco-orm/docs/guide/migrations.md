@@ -251,7 +251,8 @@ default.
 `t.index(columns)` and `t.unique(columns)` (or `s.add_index(table, columns)`) return
 an `IndexBuilder`: `.unique()`, `.name(..)`, `.where_("deleted_at IS NULL")` for a
 partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("gin")`
-and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `columns` is anything that implements `Columns`: one
+and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `.using` takes a method name; the condition and the expression
+are raw SQL, the index name is quoted. `columns` is anything that implements `Columns`: one
 name, an array, a slice or a vector of names.
 
 `.desc(column)` sorts that column descending (Rails `order: { column: :desc }`), on

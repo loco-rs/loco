@@ -114,11 +114,10 @@ impl SessionValue {
 
     /// The right-hand side of `SET name TO ..`; `None` for a no-op.
     fn into_rhs(self) -> Option<String> {
-        let quoted = |t: &str| format!("'{}'", t.replace('\'', "''"));
         match self {
             Self::On => Some("'on'".to_owned()),
             Self::Off => Some("'off'".to_owned()),
-            Self::Text(t) => Some(quoted(&t)),
+            Self::Text(t) => Some(crate::render::quote::text(&t)),
             Self::Default => Some("DEFAULT".to_owned()),
             Self::Unset => None,
         }
@@ -1989,7 +1988,7 @@ impl CreateOptions {
     /// quoted as SQL literals, in Rails' order.
     #[must_use]
     pub fn render(&self) -> String {
-        let lit = |v: &str| format!("'{}'", v.replace('\'', "''"));
+        use crate::render::quote::text as lit;
         let custom_locale = self.collation.is_some()
             || self.ctype.is_some()
             || self.locale.is_some()
@@ -2090,7 +2089,7 @@ impl Db {
 
     /// `rails db:create`: `true` when created, `false` when it already existed.
     /// PostgreSQL connects to the server's `postgres` database and runs
-    /// `CREATE DATABASE .. WITH <options>` (`options` defaults to `ENCODING='UTF8'`);
+    /// `CREATE DATABASE .. WITH <options>` (`options` is raw SQL, written as given; it defaults to `ENCODING='UTF8'`);
     /// SQLite creates the file and ignores `options` (an in-memory URL has nothing to
     /// create and answers `true`).
     ///

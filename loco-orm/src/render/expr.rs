@@ -8,6 +8,7 @@
 //! (compound, `WITH` and lock included).
 
 use super::dialect::SqlDialect;
+use super::quote::text as sql_literal;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
@@ -586,7 +587,7 @@ fn inline_literal(node: &Node) -> Option<String> {
         Node::Bind(Bind::I16(n)) => Some(n.to_string()),
         Node::Bind(Bind::I32(n)) => Some(n.to_string()),
         Node::Bind(Bind::I64(n)) => Some(n.to_string()),
-        Node::Bind(Bind::Text(t)) => Some(format!("'{}'", t.replace('\'', "''"))),
+        Node::Bind(Bind::Text(t)) => Some(sql_literal(t)),
         _ => None,
     }
 }
@@ -1524,11 +1525,6 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
     }
 }
 
-/// A SQL string literal.
-fn sql_literal(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
-}
-
 /// `json_extract` behind a `json_type` guard.
 fn json_at_sqlite<D: SqlDialect, S: Sink>(
     kind: Func,
@@ -1670,7 +1666,7 @@ fn ts_set_weight<D: SqlDialect, S: Sink>(weight: char, args: &[Node], out: &mut 
     let vector = args.first().ok_or_else(missing_argument)?;
     out.push("setweight(");
     expr::<D, S>(vector, out)?;
-    out.push(&format!(", '{weight}')"));
+    out.push(&format!(", {})", sql_literal(&weight.to_string())));
     Ok(())
 }
 

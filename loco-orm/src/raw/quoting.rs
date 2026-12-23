@@ -8,14 +8,14 @@ use crate::types::Bind;
 /// `quote_string`: the text with `'` doubled (no surrounding quotes).
 #[must_use]
 pub fn quote_string(text: &str) -> String {
-    text.replace('\'', "''")
+    crate::render::quote::escaped(text)
 }
 
 /// `quote_string` of Rails' abstract `Quoting` (the one an adapter without its own override inherits): the backslash is
 /// doubled first, then `'`. Neither dialect of this crate writes strings so; it is the abstract surface.
 #[must_use]
 pub fn abstract_quote_string(text: &str) -> String {
-    text.replace('\\', "\\\\").replace('\'', "''")
+    crate::render::quote::escaped(&text.replace('\\', "\\\\"))
 }
 
 /// `quote` of a text value on the abstract `Quoting`: the string quoted with [`abstract_quote_string`].

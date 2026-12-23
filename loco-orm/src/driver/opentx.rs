@@ -33,10 +33,11 @@ macro_rules! open_tx {
                     ended: false,
                     deadline,
                 };
-                if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                    .execute(&mut *tx)
-                    .await
-                {
+                let sent = match super::statement_text(sql) {
+                    Ok(sql) => sqlx::raw_sql(sql).execute(&mut *tx).await,
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = sent {
                     tx.ended = true;
                     return Err(e);
                 }
@@ -64,10 +65,11 @@ macro_rules! open_tx {
                     return Ok(());
                 };
                 let commit = sql.starts_with("COMMIT");
-                if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                    .execute(&mut **conn)
-                    .await
-                {
+                let sent = match super::statement_text(sql) {
+                    Ok(sql) => sqlx::raw_sql(sql).execute(&mut **conn).await,
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = sent {
                     // Rails: a `COMMIT` that raises is followed by `rollback_db_transaction`
                     // (SQLite keeps the transaction open after a deferred-constraint failure; the
                     // server answers "no transaction" where it has already ended it).

@@ -90,6 +90,21 @@ pub type PgPool = slots::SlotPool<sqlx::PgConnection>;
 #[cfg(feature = "postgres")]
 pub type PgLease = slots::Lease<sqlx::PgConnection>;
 
+/// The one way a statement text built at run time goes to sqlx. A NUL character is refused here:
+/// `sqlite3_prepare_v3` stops at it and reports success with no statement and nothing consumed,
+/// and sqlx then asks for the rest of the text for ever; PostgreSQL's protocol ends the text
+/// there and sqlx reports a lost connection.
+fn statement_text<T: AsRef<str>>(
+    sql: T,
+) -> std::result::Result<sqlx::AssertSqlSafe<T>, sqlx::Error> {
+    if sql.as_ref().as_bytes().contains(&0) {
+        return Err(sqlx::Error::Protocol(
+            "the statement text contains a NUL character".to_owned(),
+        ));
+    }
+    Ok(sqlx::AssertSqlSafe(sql))
+}
+
 /// `slots::SlotConn` for a sqlx connection: `execute`, `ping` and `close` are the same on every
 /// backend but the dialect errors are translated for; `extra` adds a backend's own methods.
 macro_rules! slot_conn {
@@ -98,7 +113,8 @@ macro_rules! slot_conn {
             fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
                 let sql = sql.to_owned();
                 Box::pin(async move {
-                    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                    let sql = statement_text(sql).map_err(|e| translate(e, $dialect))?;
+                    sqlx::raw_sql(sql)
                         .execute(&mut *self)
                         .await
                         .map(|_| ())
@@ -1343,6 +1359,11 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         }),
         (Dialect::Postgres, Some("22003")) => Some(Error::ValueOutOfRange {
             column: None,
+            message: message.clone(),
+        }),
+        // A NUL in a text value (`character_not_in_repertoire`) or in a JSON string
+        // (`untranslatable_character`): the only text Rust holds that PostgreSQL does not.
+        (Dialect::Postgres, Some("22021" | "22P05")) => Some(Error::InvalidText {
             message: message.clone(),
         }),
         // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773) are

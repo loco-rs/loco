@@ -396,7 +396,8 @@ fn prepare(mut statement: Statement) -> Result<Query> {
         None => statement.sql.shared(),
     };
     let cached = super::keeps_prepared(&text, !statement.binds.is_empty());
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text)).persistent(cached);
+    let text = super::statement_text(text).map_err(|e| translate(e, Dialect::Sqlite))?;
+    let mut query: Query = sqlx::query(text).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(_) => query.bind(None::<i64>),

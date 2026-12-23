@@ -949,7 +949,7 @@ impl DatabaseTasks {
         if names.is_empty() {
             return Ok(names);
         }
-        let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
+        let quote = |n: &String| crate::render::quote::ident(n);
         let run = |sql: String| crate::ast::Statement {
             skip_cache: true,
             ..crate::ast::Statement::new(sql, vec![])
@@ -1258,7 +1258,7 @@ impl DatabaseTasks {
         let admin =
             Db::connect_with(crate::exec::ConnectOptions::new(admin_url).max_connections(1))
                 .await?;
-        let quoted = format!("\"{}\"", name.replace('"', "\"\""));
+        let quoted = crate::render::quote::ident(&name);
         let sql = if create {
             format!("CREATE DATABASE {quoted}")
         } else {

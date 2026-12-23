@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
+use crate::error::{Error, Result};
 use crate::types::Value;
 
 use super::StatementEvent;
@@ -197,7 +198,9 @@ impl ExplainOptions {
         Self::default()
     }
 
-    /// Any option word, as Rails takes a string (`"VERBOSE"`, `"FORMAT JSON"`, `"ANALYZE"`).
+    /// Any option of PostgreSQL's `EXPLAIN`, as Rails takes a string (`"VERBOSE"`, `"FORMAT JSON"`,
+    /// `"ANALYZE"`, `"COSTS OFF"`). Upper and lower case are the same. A word that is not an option of
+    /// `EXPLAIN` is an [`Error::Configuration`] when the statement is explained.
     #[must_use]
     pub fn word(mut self, word: impl AsRef<str>) -> Self {
         self.0.push(word.as_ref().to_uppercase());
@@ -270,12 +273,45 @@ impl ExplainOptions {
     }
 
     /// What is sent to the database in front of the statement.
-    pub(crate) fn prefix(&self, dialect: super::Dialect) -> String {
-        match dialect {
-            super::Dialect::Sqlite => "EXPLAIN QUERY PLAN ".to_owned(),
-            _ if self.0.is_empty() => "EXPLAIN ".to_owned(),
-            _ => format!("EXPLAIN ({}) ", self.0.join(", ")),
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] on PostgreSQL for a word that is not an `EXPLAIN` option.
+    pub(crate) fn prefix(&self, dialect: super::Dialect) -> Result<String> {
+        if dialect == super::Dialect::Sqlite {
+            return Ok("EXPLAIN QUERY PLAN ".to_owned());
         }
+        if let Some(word) = self.0.iter().find(|word| !is_explain_option(word)) {
+            return Err(Error::Configuration(format!(
+                "`{word}` is not an option of EXPLAIN"
+            )));
+        }
+        Ok(if self.0.is_empty() {
+            "EXPLAIN ".to_owned()
+        } else {
+            format!("EXPLAIN ({}) ", self.0.join(", "))
+        })
+    }
+}
+
+/// Whether `word` (upper case) is an option of PostgreSQL's `EXPLAIN`, with a value it takes.
+/// The server still refuses one that its version does not have.
+fn is_explain_option(word: &str) -> bool {
+    let mut parts = word.split_ascii_whitespace();
+    let (name, value) = (parts.next(), parts.next());
+    if parts.next().is_some() {
+        return false;
+    }
+    match name {
+        Some(
+            "ANALYZE" | "VERBOSE" | "COSTS" | "SETTINGS" | "GENERIC_PLAN" | "BUFFERS" | "WAL"
+            | "TIMING" | "SUMMARY" | "MEMORY",
+        ) => matches!(
+            value,
+            None | Some("TRUE" | "FALSE" | "ON" | "OFF" | "1" | "0")
+        ),
+        Some("SERIALIZE") => matches!(value, None | Some("NONE" | "TEXT" | "BINARY")),
+        Some("FORMAT") => matches!(value, Some("TEXT" | "XML" | "JSON" | "YAML")),
+        _ => false,
     }
 }
 

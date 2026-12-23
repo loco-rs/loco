@@ -589,8 +589,8 @@ let titles: Page<String> = page.map(|book| book.title);
 ```
 
 Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from a
-browser expects): `paginate` never answers an error for the numbers it is given. The
-fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
+browser expects), and a page past the end, however large its number, is empty: `paginate`
+never answers an error for the numbers it is given. The fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
 Keyset pagination seeks past the last row of the previous page instead of counting
 rows to skip, so it is stable under concurrent inserts and as fast at page 4000 as at

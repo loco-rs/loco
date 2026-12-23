@@ -651,6 +651,12 @@ pub enum Error {
         /// The database's own message (`value too long for type character varying(5)`).
         message: String,
     },
+    /// A text value holds a character the database cannot store (PostgreSQL refuses a NUL in a
+    /// text or JSON value; `SQLite` stores it).
+    InvalidText {
+        /// The database's own message (`invalid byte sequence for encoding "UTF8": 0x00`).
+        message: String,
+    },
     /// The database chose this statement as a deadlock victim.
     Deadlock,
     /// Serializable or repeatable-read conflict.
@@ -1050,6 +1056,7 @@ impl Error {
             Self::ExclusionViolation(_) => "exclusion_violation",
             Self::ValueOutOfRange { .. } => "value_out_of_range",
             Self::ValueTooLong { .. } => "value_too_long",
+            Self::InvalidText { .. } => "invalid_text",
             Self::Deadlock => "deadlock",
             Self::SerializationFailure => "serialization_failure",
             Self::LockTimeout => "lock_timeout",
@@ -1201,6 +1208,7 @@ impl fmt::Display for Error {
             Self::ExclusionViolation(v) => write!(f, "exclusion violation: {}", v.message),
             Self::ValueOutOfRange { message, .. } => write!(f, "value out of range: {message}"),
             Self::ValueTooLong { message, .. } => write!(f, "value too long: {message}"),
+            Self::InvalidText { message } => write!(f, "invalid text: {message}"),
             Self::Deadlock => f.write_str("deadlock detected"),
             Self::SerializationFailure => f.write_str("serialization failure"),
             Self::LockTimeout => f.write_str("lock timeout"),

@@ -89,6 +89,11 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan> 
         return None;
     }
     let columns = &target[open + 2..target.len() - 1];
+    // A name with ` (` or `,` in it was cut in two: leave that statement an `INSERT`.
+    let whole = |name: &str| name.matches('"').count().is_multiple_of(2);
+    if !whole(&target[..open]) || !columns.split(',').all(whole) {
+        return None;
+    }
     let width = columns.split(',').count();
     if width == 0 || binds.is_empty() || !binds.len().is_multiple_of(width) {
         return None;
