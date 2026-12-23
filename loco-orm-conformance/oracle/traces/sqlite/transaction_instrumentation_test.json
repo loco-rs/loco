@@ -45,7 +45,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.776954', '2026-12-02 17:05:21.776954'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.776954', '2026-12-02 17:05:21.776954'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.776954', '2026-12-02 17:05:21.776954'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.776954', '2026-12-02 17:05:21.776954'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.776954', '2026-12-02 17:05:21.776954')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.532135', '2026-12-23 09:47:03.532135'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.532135', '2026-12-23 09:47:03.532135'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.532135', '2026-12-23 09:47:03.532135'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.532135', '2026-12-23 09:47:03.532135'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.532135', '2026-12-23 09:47:03.532135')",
               "name": "Fixtures Load"
             },
             {
@@ -116,7 +116,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.441858', '2026-12-09 02:22:43.441858'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-09 02:22:43.441858', '2026-12-09 02:22:43.441858'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.441858', '2026-12-09 02:22:43.441858'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-09 02:22:43.441858', '2026-12-09 02:22:43.441858'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.441858', '2026-12-09 02:22:43.441858')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.494722', '2026-12-23 09:47:03.494722'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.494722', '2026-12-23 09:47:03.494722'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.494722', '2026-12-23 09:47:03.494722'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.494722', '2026-12-23 09:47:03.494722'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.494722', '2026-12-23 09:47:03.494722')",
               "name": "Fixtures Load"
             },
             {
@@ -166,7 +166,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-09 02:22:43.444512",
+                "2026-12-23 09:47:03.501721",
                 1
               ]
             }
@@ -193,7 +193,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-09 02:22:43.445174",
+                "2026-12-23 09:47:03.502251",
                 1
               ]
             }
@@ -241,7 +241,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.425995', '2026-12-09 02:22:43.425995'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-09 02:22:43.425995', '2026-12-09 02:22:43.425995'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.425995', '2026-12-09 02:22:43.425995'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-09 02:22:43.425995', '2026-12-09 02:22:43.425995'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-09 02:22:43.425995', '2026-12-09 02:22:43.425995')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.455437', '2026-12-23 09:47:03.455437'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.455437', '2026-12-23 09:47:03.455437'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.455437', '2026-12-23 09:47:03.455437'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.455437', '2026-12-23 09:47:03.455437'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.455437', '2026-12-23 09:47:03.455437')",
               "name": "Fixtures Load"
             },
             {
@@ -291,7 +291,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-09 02:22:43.429099",
+                "2026-12-23 09:47:03.460367",
                 1
               ]
             }
@@ -333,7 +333,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-09 02:22:43.429979",
+                "2026-12-23 09:47:03.466577",
                 1
               ]
             }
@@ -356,9 +356,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 17,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -392,7 +390,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.699460', '2026-12-02 17:05:21.699460'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.699460', '2026-12-02 17:05:21.699460'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.699460', '2026-12-02 17:05:21.699460'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.699460', '2026-12-02 17:05:21.699460'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.699460', '2026-12-02 17:05:21.699460')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.326504', '2026-12-23 09:47:03.326504'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.326504', '2026-12-23 09:47:03.326504'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.326504', '2026-12-23 09:47:03.326504'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.326504', '2026-12-23 09:47:03.326504'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.326504', '2026-12-23 09:47:03.326504')",
               "name": "Fixtures Load"
             },
             {
@@ -463,7 +461,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:05:21.704696",
+                "2026-12-23 09:47:03.342691",
                 1
               ]
             }
@@ -516,7 +514,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.750215', '2026-12-02 17:05:21.750215'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.750215', '2026-12-02 17:05:21.750215'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.750215', '2026-12-02 17:05:21.750215'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.750215', '2026-12-02 17:05:21.750215'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.750215', '2026-12-02 17:05:21.750215')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.414676', '2026-12-23 09:47:03.414676'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.414676', '2026-12-23 09:47:03.414676'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.414676', '2026-12-23 09:47:03.414676'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.414676', '2026-12-23 09:47:03.414676'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.414676', '2026-12-23 09:47:03.414676')",
               "name": "Fixtures Load"
             },
             {
@@ -537,10 +535,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7fe98c6e08> Create",
+              "name": "#<Class:0x00007f586985eda0> Create",
               "binds": [
-                "2026-12-02 17:05:21.755172",
-                "2026-12-02 17:05:21.755172"
+                "2026-12-23 09:47:03.447860",
+                "2026-12-23 09:47:03.447860"
               ]
             },
             {
@@ -556,9 +554,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 336,
@@ -566,9 +562,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -616,7 +610,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.805342', '2026-12-02 17:05:21.805342'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.805342', '2026-12-02 17:05:21.805342'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.805342', '2026-12-02 17:05:21.805342'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.805342', '2026-12-02 17:05:21.805342'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.805342', '2026-12-02 17:05:21.805342')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.757788', '2026-12-23 09:47:03.757788'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.757788', '2026-12-23 09:47:03.757788'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.757788', '2026-12-23 09:47:03.757788'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.757788', '2026-12-23 09:47:03.757788'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.757788', '2026-12-23 09:47:03.757788')",
               "name": "Fixtures Load"
             },
             {
@@ -637,10 +631,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f7fe98c3028> Create",
+              "name": "#<Class:0x00007f586911c8a8> Create",
               "binds": [
-                "2026-12-02 17:05:21.809477",
-                "2026-12-02 17:05:21.809477"
+                "2026-12-23 09:47:03.782823",
+                "2026-12-23 09:47:03.782823"
               ]
             },
             {
@@ -656,9 +650,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 364,
@@ -666,9 +658,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -694,7 +684,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007f7fea456188>"
+            "message": "#<Class:0x00007f5869148f20>"
           },
           "inner": [
             {
@@ -725,7 +715,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.760442', '2026-12-02 17:05:21.760442'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.760442', '2026-12-02 17:05:21.760442'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.760442', '2026-12-02 17:05:21.760442'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.760442', '2026-12-02 17:05:21.760442'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.760442', '2026-12-02 17:05:21.760442')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.468263', '2026-12-23 09:47:03.468263'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.468263', '2026-12-23 09:47:03.468263'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.468263', '2026-12-23 09:47:03.468263'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.468263', '2026-12-23 09:47:03.468263'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.468263', '2026-12-23 09:47:03.468263')",
               "name": "Fixtures Load"
             },
             {
@@ -757,7 +747,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.762418",
+                "2026-12-23 09:47:03.475754",
                 5
               ]
             },
@@ -815,7 +805,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.763967', '2026-12-02 17:05:21.763967'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.763967', '2026-12-02 17:05:21.763967'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.763967', '2026-12-02 17:05:21.763967'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.763967', '2026-12-02 17:05:21.763967'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.763967', '2026-12-02 17:05:21.763967')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.481953', '2026-12-23 09:47:03.481953'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.481953', '2026-12-23 09:47:03.481953'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.481953', '2026-12-23 09:47:03.481953'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.481953', '2026-12-23 09:47:03.481953'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.481953', '2026-12-23 09:47:03.481953')",
               "name": "Fixtures Load"
             },
             {
@@ -847,7 +837,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.769906",
+                "2026-12-23 09:47:03.487574",
                 5
               ]
             },
@@ -877,9 +867,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 75,
@@ -899,9 +887,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 84,
@@ -909,9 +895,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -937,7 +921,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007f7fea8da830>"
+            "message": "#<Class:0x00007f5869a7a968>"
           },
           "inner": [
             {
@@ -968,7 +952,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.791135', '2026-12-02 17:05:21.791135'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.791135', '2026-12-02 17:05:21.791135'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.791135', '2026-12-02 17:05:21.791135'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.791135', '2026-12-02 17:05:21.791135'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.791135', '2026-12-02 17:05:21.791135')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.632964', '2026-12-23 09:47:03.632964'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.632964', '2026-12-23 09:47:03.632964'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.632964', '2026-12-23 09:47:03.632964'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.632964', '2026-12-23 09:47:03.632964'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.632964', '2026-12-23 09:47:03.632964')",
               "name": "Fixtures Load"
             },
             {
@@ -1000,7 +984,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.795467",
+                "2026-12-23 09:47:03.666115",
                 5
               ]
             },
@@ -1021,9 +1005,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1049,7 +1031,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007f7fea2ad5c0>"
+            "message": "#<Class:0x00007f58697537a8>"
           },
           "inner": [
             {
@@ -1090,7 +1072,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.785071', '2026-12-02 17:05:21.785071'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.785071', '2026-12-02 17:05:21.785071'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.785071', '2026-12-02 17:05:21.785071'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.785071', '2026-12-02 17:05:21.785071'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.785071', '2026-12-02 17:05:21.785071')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.586660', '2026-12-23 09:47:03.586660'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.586660', '2026-12-23 09:47:03.586660'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.586660', '2026-12-23 09:47:03.586660'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.586660', '2026-12-23 09:47:03.586660'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.586660', '2026-12-23 09:47:03.586660')",
               "name": "Fixtures Load"
             },
             {
@@ -1122,7 +1104,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.787194",
+                "2026-12-23 09:47:03.609984",
                 5
               ]
             }
@@ -1139,9 +1121,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1167,7 +1147,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007f7fe9895b50>"
+            "message": "#<Class:0x00007f5869821680>"
           },
           "inner": [
             {
@@ -1198,7 +1178,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.689207', '2026-12-02 17:05:21.689207'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.689207', '2026-12-02 17:05:21.689207'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.689207', '2026-12-02 17:05:21.689207'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.689207', '2026-12-02 17:05:21.689207'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.689207', '2026-12-02 17:05:21.689207')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.299002', '2026-12-23 09:47:03.299002'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.299002', '2026-12-23 09:47:03.299002'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.299002', '2026-12-23 09:47:03.299002'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.299002', '2026-12-23 09:47:03.299002'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.299002', '2026-12-23 09:47:03.299002')",
               "name": "Fixtures Load"
             },
             {
@@ -1232,9 +1212,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1279,7 +1257,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.802059', '2026-12-02 17:05:21.802059'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.802059', '2026-12-02 17:05:21.802059'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.802059', '2026-12-02 17:05:21.802059'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.802059', '2026-12-02 17:05:21.802059'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.802059', '2026-12-02 17:05:21.802059')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.710494', '2026-12-23 09:47:03.710494'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.710494', '2026-12-23 09:47:03.710494'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.710494', '2026-12-23 09:47:03.710494'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.710494', '2026-12-23 09:47:03.710494'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.710494', '2026-12-23 09:47:03.710494')",
               "name": "Fixtures Load"
             },
             {
@@ -1311,7 +1289,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.803976",
+                "2026-12-23 09:47:03.719259",
                 5
               ]
             },
@@ -1341,9 +1319,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 98,
@@ -1363,9 +1339,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 108,
@@ -1373,9 +1347,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1422,7 +1394,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.800222', '2026-12-02 17:05:21.800222'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.800222', '2026-12-02 17:05:21.800222'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.800222', '2026-12-02 17:05:21.800222'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.800222', '2026-12-02 17:05:21.800222'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.800222', '2026-12-02 17:05:21.800222')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.675052', '2026-12-23 09:47:03.675052'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.675052', '2026-12-23 09:47:03.675052'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.675052', '2026-12-23 09:47:03.675052'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.675052', '2026-12-23 09:47:03.675052'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.675052', '2026-12-23 09:47:03.675052')",
               "name": "Fixtures Load"
             },
             {
@@ -1485,7 +1457,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.775008', '2026-12-02 17:05:21.775008'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.775008', '2026-12-02 17:05:21.775008'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.775008', '2026-12-02 17:05:21.775008'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.775008', '2026-12-02 17:05:21.775008'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.775008', '2026-12-02 17:05:21.775008')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.503657', '2026-12-23 09:47:03.503657'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.503657', '2026-12-23 09:47:03.503657'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.503657', '2026-12-23 09:47:03.503657'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.503657', '2026-12-23 09:47:03.503657'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.503657', '2026-12-23 09:47:03.503657')",
               "name": "Fixtures Load"
             },
             {
@@ -1549,7 +1521,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.731741', '2026-12-02 17:05:21.731741'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.731741', '2026-12-02 17:05:21.731741'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.731741', '2026-12-02 17:05:21.731741'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.731741', '2026-12-02 17:05:21.731741'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.731741', '2026-12-02 17:05:21.731741')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.390534', '2026-12-23 09:47:03.390534'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.390534', '2026-12-23 09:47:03.390534'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.390534', '2026-12-23 09:47:03.390534'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.390534', '2026-12-23 09:47:03.390534'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.390534', '2026-12-23 09:47:03.390534')",
               "name": "Fixtures Load"
             },
             {
@@ -1581,7 +1553,7 @@
               "name": "Topic Update",
               "binds": [
                 "Sinatra",
-                "2026-12-02 17:05:21.742344",
+                "2026-12-23 09:47:03.398096",
                 5
               ]
             },
@@ -1609,9 +1581,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1659,7 +1629,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.666874', '2026-12-02 17:05:21.666874'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.666874', '2026-12-02 17:05:21.666874'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.666874', '2026-12-02 17:05:21.666874'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.666874', '2026-12-02 17:05:21.666874'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.666874', '2026-12-02 17:05:21.666874')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.242059', '2026-12-23 09:47:03.242059'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.242059', '2026-12-23 09:47:03.242059'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.242059', '2026-12-23 09:47:03.242059'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.242059', '2026-12-23 09:47:03.242059'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.242059', '2026-12-23 09:47:03.242059')",
               "name": "Fixtures Load"
             },
             {
@@ -1691,7 +1661,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.686944",
+                "2026-12-23 09:47:03.296468",
                 5
               ]
             },
@@ -1748,7 +1718,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.746704', '2026-12-02 17:05:21.746704'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.746704', '2026-12-02 17:05:21.746704'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.746704', '2026-12-02 17:05:21.746704'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.746704', '2026-12-02 17:05:21.746704'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.746704', '2026-12-02 17:05:21.746704')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.402328', '2026-12-23 09:47:03.402328'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.402328', '2026-12-23 09:47:03.402328'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.402328', '2026-12-23 09:47:03.402328'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.402328', '2026-12-23 09:47:03.402328'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.402328', '2026-12-23 09:47:03.402328')",
               "name": "Fixtures Load"
             },
             {
@@ -1780,7 +1750,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.748514",
+                "2026-12-23 09:47:03.411361",
                 5
               ]
             },
@@ -1816,9 +1786,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 181,
@@ -1837,9 +1805,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -1887,7 +1853,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.712940', '2026-12-02 17:05:21.712940'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.712940', '2026-12-02 17:05:21.712940'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.712940', '2026-12-02 17:05:21.712940'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.712940', '2026-12-02 17:05:21.712940'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.712940', '2026-12-02 17:05:21.712940')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.375098', '2026-12-23 09:47:03.375098'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.375098', '2026-12-23 09:47:03.375098'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.375098', '2026-12-23 09:47:03.375098'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.375098', '2026-12-23 09:47:03.375098'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.375098', '2026-12-23 09:47:03.375098')",
               "name": "Fixtures Load"
             },
             {
@@ -1919,7 +1885,7 @@
               "name": "Topic Update",
               "binds": [
                 "Sinatry",
-                "2026-12-02 17:05:21.720147",
+                "2026-12-23 09:47:03.382294",
                 5
               ]
             },
@@ -1932,7 +1898,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.724780",
+                "2026-12-23 09:47:03.382936",
                 5
               ]
             },
@@ -1968,9 +1934,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 245,
@@ -1989,9 +1953,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 246,
@@ -2010,9 +1972,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -2060,7 +2020,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.706325', '2026-12-02 17:05:21.706325'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.706325', '2026-12-02 17:05:21.706325'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.706325', '2026-12-02 17:05:21.706325'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.706325', '2026-12-02 17:05:21.706325'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.706325', '2026-12-02 17:05:21.706325')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.344244', '2026-12-23 09:47:03.344244'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.344244', '2026-12-23 09:47:03.344244'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.344244', '2026-12-23 09:47:03.344244'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.344244', '2026-12-23 09:47:03.344244'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.344244', '2026-12-23 09:47:03.344244')",
               "name": "Fixtures Load"
             },
             {
@@ -2092,7 +2052,7 @@
               "name": "Topic Update",
               "binds": [
                 "Sinatra",
-                "2026-12-02 17:05:21.708276",
+                "2026-12-23 09:47:03.373364",
                 5
               ]
             },
@@ -2120,9 +2080,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -2170,7 +2128,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.781235', '2026-12-02 17:05:21.781235'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.781235', '2026-12-02 17:05:21.781235'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.781235', '2026-12-02 17:05:21.781235'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.781235', '2026-12-02 17:05:21.781235'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.781235', '2026-12-02 17:05:21.781235')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.559554', '2026-12-23 09:47:03.559554'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.559554', '2026-12-23 09:47:03.559554'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.559554', '2026-12-23 09:47:03.559554'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.559554', '2026-12-23 09:47:03.559554'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.559554', '2026-12-23 09:47:03.559554')",
               "name": "Fixtures Load"
             },
             {
@@ -2202,7 +2160,7 @@
               "name": "Topic Update",
               "binds": [
                 "Sinatra",
-                "2026-12-02 17:05:21.783136",
+                "2026-12-23 09:47:03.569751",
                 5
               ]
             },
@@ -2215,7 +2173,7 @@
               "name": "Topic Update",
               "binds": [
                 "Ruby on Rails",
-                "2026-12-02 17:05:21.783726",
+                "2026-12-23 09:47:03.577774",
                 5
               ]
             },
@@ -2248,9 +2206,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 135,
@@ -2269,9 +2225,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 137,
@@ -2291,9 +2245,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 138,
@@ -2312,9 +2264,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -2362,7 +2312,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.779369', '2026-12-02 17:05:21.779369'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:21.779369', '2026-12-02 17:05:21.779369'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.779369', '2026-12-02 17:05:21.779369'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:21.779369', '2026-12-02 17:05:21.779369'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:21.779369', '2026-12-02 17:05:21.779369')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.553843', '2026-12-23 09:47:03.553843'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:47:03.553843', '2026-12-23 09:47:03.553843'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.553843', '2026-12-23 09:47:03.553843'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:47:03.553843', '2026-12-23 09:47:03.553843'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:47:03.553843', '2026-12-23 09:47:03.553843')",
               "name": "Fixtures Load"
             },
             {

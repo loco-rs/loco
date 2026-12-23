@@ -193,6 +193,12 @@ fn test_combination(
         .run_test()
         .expect("run test after create new project");
 
+    // The skill files that describe the app are templates here and written from
+    // the compiled app by `cargo loco skills`: both have to say the same.
+    tester
+        .run_skills_check()
+        .expect("the shipped skill files describe the new project");
+
     // Compiling is not the same as running. Boot the app and make it answer.
     //
     // Clientside apps are excluded: their spa middleware is `must_exist`
@@ -595,6 +601,13 @@ impl Tester {
         // .stderr_null()
         .dir(&self.dir)
         .run()
+    }
+
+    fn run_skills_check(&self) -> Result<Output, std::io::Error> {
+        cmd!("cargo", "loco", "skills", "--check")
+            .full_env(&self.env_map)
+            .dir(&self.dir)
+            .run()
     }
 
     fn run_test(&self) -> Result<Output, std::io::Error> {

@@ -121,9 +121,7 @@
           "kind": "assert_no_queries",
           "at": 46,
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "include_schema": true
           },
           "value": null,
@@ -167,9 +165,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

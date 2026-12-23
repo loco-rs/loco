@@ -261,8 +261,7 @@
               {
                 "__sym": "type"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -280,8 +279,7 @@
               {
                 "__sym": "type"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -1410,9 +1408,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1738,8 +1734,7 @@
               {
                 "__sym": "system_settings"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -1751,8 +1746,7 @@
               {
                 "__sym": "system_settings"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -2092,9 +2086,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3040,8 +3032,7 @@
               {
                 "__sym": "type"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -3059,8 +3050,7 @@
               {
                 "__sym": "type"
               },
-              {
-              }
+              {}
             ],
             null
           ],
@@ -3360,9 +3350,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 509,
@@ -3386,9 +3374,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3833,9 +3819,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5591,9 +5575,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

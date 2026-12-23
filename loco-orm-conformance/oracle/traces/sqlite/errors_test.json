@@ -15,9 +15,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": [
             {
@@ -294,12 +292,6 @@
               "__class": "ActiveRecord::AssociationNotFoundError"
             },
             {
-              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationAlreadyStartedError"
-            },
-            {
-              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationNotStartedError"
-            },
-            {
               "__class": "ActiveRecord::FixtureClassNotFound"
             },
             {
@@ -307,6 +299,12 @@
             },
             {
               "__class": "ActiveRecord::RecordInvalid"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationAlreadyStartedError"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationNotStartedError"
             }
           ],
           "inner": [
@@ -351,7 +349,78 @@
             "value[16].__class",
             "value[17].__class",
             "value[18].__class",
-            "value[19].__class"
+            "value[19].__class",
+            "value[20].__class",
+            "value[21].__class",
+            "value[22].__class",
+            "value[23].__class",
+            "value[24].__class",
+            "value[25].__class",
+            "value[26].__class",
+            "value[27].__class",
+            "value[28].__class",
+            "value[29].__class",
+            "value[30].__class",
+            "value[31].__class",
+            "value[32].__class",
+            "value[33].__class",
+            "value[34].__class",
+            "value[35].__class",
+            "value[36].__class",
+            "value[37].__class",
+            "value[38].__class",
+            "value[39].__class",
+            "value[40].__class",
+            "value[41].__class",
+            "value[42].__class",
+            "value[43].__class",
+            "value[44].__class",
+            "value[45].__class",
+            "value[46].__class",
+            "value[47].__class",
+            "value[48].__class",
+            "value[49].__class",
+            "value[50].__class",
+            "value[51].__class",
+            "value[52].__class",
+            "value[53].__class",
+            "value[54].__class",
+            "value[55].__class",
+            "value[56].__class",
+            "value[57].__class",
+            "value[58].__class",
+            "value[59].__class",
+            "value[60].__class",
+            "value[61].__class",
+            "value[62].__class",
+            "value[63].__class",
+            "value[64].__class",
+            "value[65].__class",
+            "value[66].__class",
+            "value[67].__class",
+            "value[68].__class",
+            "value[69].__class",
+            "value[70].__class",
+            "value[71].__class",
+            "value[72].__class",
+            "value[73].__class",
+            "value[74].__class",
+            "value[75].__class",
+            "value[76].__class",
+            "value[77].__class",
+            "value[78].__class",
+            "value[79].__class",
+            "value[80].__class",
+            "value[81].__class",
+            "value[82].__class",
+            "value[83].__class",
+            "value[84].__class",
+            "value[85].__class",
+            "value[86].__class",
+            "value[87].__class",
+            "value[88].__class",
+            "value[89].__class",
+            "value[90].__class"
           ]
         }
       ],

@@ -36,6 +36,12 @@ enum Commands {
         #[arg(long, action = SetTrue)]
         check: bool,
     },
+    /// Compile an import of every type, trait, function, macro, constant and
+    /// variant the committed indexes list. See `xtask::agent_skill::imports`.
+    AgentSkillImports,
+    /// Compile every Rust snippet of the skill in a new app. See
+    /// `xtask::agent_skill::snippets`.
+    AgentSkillSnippets,
     /// Measure whether an agent writes idiomatic Loco. See `xtask::eval`.
     Eval {
         /// List the task corpus and exit.
@@ -104,6 +110,14 @@ fn main() -> eyre::Result<()> {
         Commands::AgentSkill { check } => {
             xtask::agent_skill::run(&project_dir, check)?;
             xtask::CmdExit::ok_with_message("agent-skill ok")
+        }
+        Commands::AgentSkillImports => {
+            xtask::agent_skill::imports::check(&project_dir)?;
+            xtask::CmdExit::ok_with_message("every indexed path can be imported")
+        }
+        Commands::AgentSkillSnippets => {
+            xtask::agent_skill::snippets::check(&project_dir)?;
+            xtask::CmdExit::ok_with_message("every snippet compiles in a new app")
         }
         Commands::Eval {
             list,

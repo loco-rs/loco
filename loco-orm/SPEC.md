@@ -200,7 +200,7 @@ A role is claimed by one field; two claimants are a compile error. A managed
 | `Timestamp` | timestamp (UTC, microseconds) | `timestamp(6) with time zone` | `datetime` as `YYYY-MM-DD HH:MM:SS.ffffff` text |
 | `NaiveDateTime` | wall-clock datetime, no zone | `timestamp(6)` | text, same format |
 | `Uuid` | uuid | `uuid` | `char(36)` text, lowercase hyphenated |
-| `Json<T>` | json | `jsonb` | `json` (TEXT) |
+| `Json<T>` | json | `json`, or `jsonb` for `t.jsonb` | `json` (TEXT) |
 | `Id<M, K = i64>` | typed key or foreign key | type of `K` | type of `K` |
 | `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type (`#[db_enum(int)]`: `integer`, binds `i32`) | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
 | `Vec<T>` (`T`: `bool`, `i16`, `i32`, `i64`, `f64`, `String`, `Uuid`) | array of non-null elements | `boolean[]`, `smallint[]`, `integer[]`, `bigint[]`, `double precision[]`, `text[]`, `uuid[]` | `Unsupported` at `check_schema`, at render of any statement binding one, and at decode |
@@ -2543,6 +2543,7 @@ pub enum Error {
     ExclusionViolation(Violation),
     ValueOutOfRange { column: Option<String>, message: String },
     ValueTooLong { column: Option<String>, message: String },
+    InvalidText { message: String },
     // -- concurrency and time
     Deadlock,
     SerializationFailure,
@@ -2592,6 +2593,7 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `StrictLoading { model, association }` | — | — (raised client-side, label `strict_loading`, before any statement) | no |
 | `ValueOutOfRange` | 22003, 22008 | 275 on a `loco_range_*` constraint; client check | no |
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
+| `InvalidText` | 22021, 22P05 (a NUL in a text or JSON value) | — (stored) | no |
 | `Deadlock` | 40P01 | — | yes |
 | `SerializationFailure` | 40001 | — | yes |
 | `LockTimeout` | 55P03 | 6 (LOCKED), 262, 518 | yes |
@@ -3047,7 +3049,7 @@ tables, since the `CHECK` lists the values. The range (`loco_range_*`) and lengt
 
 ### 10.9 The schema dump
 
-`Db::dump_schema(&DumpOptions) -> SchemaDump { dialect, extensions, enums: Vec<DbEnum>, tables: Vec<DbTable> }`
+`Db::dump_schema(&DumpOptions) -> SchemaDump { dialect, extensions, enums: Vec<DbEnum>, tables: Vec<DbTable>, views, objects: Vec<DumpObject>, not_dumped: Vec<String>, versions, .. }`
 reads the live database back through `db.schema().all_tables()` (the one catalog reader, §10.7):
 the dump's tables are the `DbTable`s `db.schema().table(name)` returns. Tables in name
 order, each with its columns in table order, its indexes, checks, unique and exclusion
@@ -3059,7 +3061,30 @@ text on both dialects for the same schema. `Db::dump_schema_versions()` is the
 in `render/reflect.rs`, one statement per kind that takes an optional table filter as its first bind. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
 `table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
-unique and exclusion constraints are. `structure.sql` is not produced.
+unique and exclusion constraints are.
+
+**Order.** Tables and views are written so that each comes after what the catalog says it needs
+(`pg_depend`; the names in the text on SQLite), by name where nothing decides.
+
+**Objects with no DSL word** (`objects`) are written as `s.execute(..)` with the database's own
+SQL: PostgreSQL sequences, functions, procedures, triggers, composite types, domains and range
+types; SQLite triggers. What cannot be written is named in `not_dumped`, never left out in silence:
+objects of another PostgreSQL schema, aggregates, base types, operators, casts, collations, foreign
+tables and the like, and that a table is `UNLOGGED`. What an extension owns comes with the extension. `structure.sql`
+is a separate task (`structure::dump`), for a schema that needs such objects.
+
+**`DumpOptions::crate_path(path)`** sets the path the file imports the DSL from (`loco_orm` by
+default, `loco_rs::orm` from the CLI). **`DumpOptions::versions()`** adds `s.versions([..])`, the
+migrations recorded in the database.
+
+**Loading.** `Migrator::load_schema(schema)` drops everything, runs `schema` and records the
+versions it names; a migration it does not name stays pending. A schema with no `s.versions`
+records every migration. `Migrator::prepare(schema, own_tables)` never drops: on an empty
+database it loads the schema and runs the migrations the schema does not hold; on a database with
+recorded migrations it runs the pending ones; tables with no recorded migration are
+`Error::UnrecordedDatabase`, and a schema with no `s.versions` is `Error::Configuration`, both
+before any change. A recorded migration the code does not have is reported as
+`Event::MigrationUnknown { version, name }` by `up` and `prepare`, which go on.
 
 Round trip (guide §310): the dump of a table holding every column type, loaded into an empty database, dumps to the same text on SQLite and PostgreSQL (`tests/rf_reflect_roundtrip.rs`); `xml`, `tsvector`, `oid`, `citext` dump as typed columns.
 

@@ -249,6 +249,24 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     assert_eq!(mine().for_share().all().on(ex).await?.len(), 4);
     assert_eq!(mine().lock().skip_locked().all().on(ex).await?.len(), 4);
     assert_eq!(mine().lock().nowait().all().on(ex).await?.len(), 4);
+    // one row, and only one, from raw SQL
+    let (one,) = raw::query::<(i64,)>("SELECT 1").sole().on(ex).await?;
+    assert_eq!(one, 1);
+    assert!(matches!(
+        raw::query::<(i64,)>("SELECT 1 UNION ALL SELECT 2")
+            .sole()
+            .on(ex)
+            .await,
+        Err(loco_orm::Error::MultipleRows { .. })
+    ));
+    assert!(matches!(
+        raw::query::<(i64,)>("SELECT 1 WHERE 1 = 0")
+            .sole()
+            .on(ex)
+            .await,
+        Err(loco_orm::Error::NotFound { .. })
+    ));
+
     // conn.raw_query, conn.raw_execute
     let (one,) = raw::query::<(i64,)>("SELECT 1")
         .first()

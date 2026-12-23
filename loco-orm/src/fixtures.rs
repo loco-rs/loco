@@ -62,6 +62,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
+use crate::render::quote::{ident, ident_list, text};
 use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
 
 /// Encrypts one fixture value into the bind the column stores.
@@ -124,14 +125,31 @@ pub fn all_table_names(
     Ok(names)
 }
 
+/// Moves the sequence behind `column` past the largest id of `table` (Rails' `reset_pk_sequence!`).
+fn reset_sequence_sql(table: &str, column: &str) -> String {
+    let sequence = format!(
+        "pg_get_serial_sequence({}, {})",
+        text(&ident(table)),
+        text(column)
+    );
+    let (table, column) = (ident(table), ident(column));
+    format!(
+        "SELECT setval({sequence}, \
+         (SELECT COALESCE(MAX({column}), 1) FROM {table}), \
+         (SELECT COUNT(*) > 0 FROM {table})) \
+         WHERE {sequence} IS NOT NULL"
+    )
+}
+
 /// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
 async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<String>> {
     let sql = match db.dialect() {
         Dialect::Postgres => format!(
             "SELECT column_name::text FROM information_schema.columns \
-             WHERE table_schema = current_schema() AND table_name = '{table}'"
+             WHERE table_schema = current_schema() AND table_name = {}",
+            text(table)
         ),
-        _ => format!("SELECT name FROM pragma_table_info('{table}')"),
+        _ => format!("SELECT name FROM pragma_table_info({})", text(table)),
     };
     let mut found = Vec::new();
     for row in &db.__fetch(plain(&sql)).await? {
@@ -1100,14 +1118,11 @@ impl Fixtures {
             if !matches!(key.logical, LogicalType::BigInt | LogicalType::Integer) {
                 continue;
             }
-            let (table, column) = (set.table, key.name);
-            let sql = format!(
-                "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
-                 (SELECT COALESCE(MAX(\"{column}\"), 1) FROM \"{table}\"), \
-                 (SELECT COUNT(*) > 0 FROM \"{table}\")) \
-                 WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
-            );
-            db.__execute(Statement::new(sql, Vec::new())).await?;
+            db.__execute(Statement::new(
+                reset_sequence_sql(set.table, key.name),
+                Vec::new(),
+            ))
+            .await?;
         }
         Ok(())
     }
@@ -1125,15 +1140,15 @@ impl Fixtures {
             }
         }
         for set in self.joins.iter().rev() {
-            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+            db.__execute(plain(&format!("DELETE FROM {}", ident(set.table))))
                 .await?;
         }
         for join in joins {
-            db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
+            db.__execute(plain(&format!("DELETE FROM {}", ident(join))))
                 .await?;
         }
         for set in self.tables.iter().rev() {
-            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+            db.__execute(plain(&format!("DELETE FROM {}", ident(set.table))))
                 .await?;
         }
         restore_referential_integrity(db).await?;
@@ -1804,11 +1819,7 @@ impl JoinSet {
                 binds.push(Bind::Timestamp(now));
             }
         }
-        let cols = names
-            .iter()
-            .map(|n| format!("\"{n}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let cols = ident_list(&names);
         let marks = (1..=binds.len())
             .map(|n| match dialect {
                 Dialect::Postgres => format!("${n}"),
@@ -1816,7 +1827,10 @@ impl JoinSet {
             })
             .collect::<Vec<_>>()
             .join(", ");
-        let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
+        let sql = format!(
+            "INSERT INTO {} ({cols}) VALUES ({marks})",
+            ident(self.table)
+        );
         Ok(Statement::new(sql, binds))
     }
 }
@@ -2115,13 +2129,13 @@ impl TableSet {
                 let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
                 let mut names = String::new();
                 for (column, _) in owner {
-                    let _ = write!(names, "\"{column}\", ");
+                    let _ = write!(names, "{}, ", ident(column));
                 }
-                let _ = write!(names, "\"{target}\"");
+                let _ = write!(names, "{}", ident(target));
                 let mut binds = owner_binds.clone();
                 binds.push(Bind::I64(identify(&label)));
                 for column in extra {
-                    let _ = write!(names, ", \"{column}\"");
+                    let _ = write!(names, ", {}", ident(column));
                     binds.push(Bind::Timestamp(now));
                 }
                 let marks = (1..=binds.len())
@@ -2131,7 +2145,7 @@ impl TableSet {
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
+                let sql = format!("INSERT INTO {} ({names}) VALUES ({marks})", ident(join));
                 out.push(Statement::new(sql, binds));
             }
         }
@@ -2332,6 +2346,7 @@ impl TableSet {
 /// `AUTOINCREMENT` / a sequence). Inside one load with referential integrity off: delete every row
 /// of `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
 /// fill the same columns. A list or map value is written as its YAML (Rails' `with_yaml_fallback`).
+/// Table and column names are quoted, each as one name.
 ///
 /// # Errors
 /// A database error, or [`Error::Configuration`] for a value that cannot be written.
@@ -2360,7 +2375,7 @@ pub async fn insert_fixtures_set<E: Primary>(
     }
     disable_referential_integrity(db).await?;
     for table in tables_to_delete {
-        db.__execute(plain(&format!("DELETE FROM \"{table}\"")))
+        db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
             .await?;
     }
     for statement in group_inserts(inserts, Chunking::default(), db.dialect()) {
@@ -2442,16 +2457,11 @@ const fn bind_size(bind: &Bind) -> usize {
 
 fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
     let first = &rows[0];
-    let mut sql = format!("INSERT INTO \"{}\" (", first.table);
-    sql.push_str(
-        &first
-            .names
-            .iter()
-            .map(|n| format!("\"{n}\""))
-            .collect::<Vec<_>>()
-            .join(", "),
+    let mut sql = format!(
+        "INSERT INTO {} ({}) VALUES ",
+        ident(&first.table),
+        ident_list(&first.names)
     );
-    sql.push_str(") VALUES ");
     let mut binds = Vec::with_capacity(first.names.len() * rows.len());
     for (r, row) in rows.iter().enumerate() {
         if r > 0 {

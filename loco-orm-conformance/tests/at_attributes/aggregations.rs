@@ -28,6 +28,11 @@ fn close_to(a: &Address, b: &Address) -> bool {
     a.city == b.city && a.country == b.country
 }
 
+/// A `GpsLocation` as recorded: its class and what its `==` compares.
+fn gps_value(g: &GpsLocation) -> serde_json::Value {
+    serde_json::json!({ "__object": "GpsLocation", "ivars": { "@gps_location": g.gps_location } })
+}
+
 /// `GpsLocation#latitude` / `#longitude`: the two halves of `"35.5x-105.9"`.
 fn latitude(g: &GpsLocation) -> String {
     g.gps_location
@@ -204,7 +209,7 @@ async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
         .expect("update_all");
     let david = david.reload().on(&tx).await.expect("reload");
     check("L58", &david.gps_location);
-    check("L60", &GpsLocation::compose(&david));
+    check("L60", &GpsLocation::compose(&david).map(|g| gps_value(&g)));
 }
 
 #[tokio::test]
@@ -485,7 +490,8 @@ async fn aggregations__test_nil_assignment_results_in_nil() {
     let change = customer(&tx, DAVID).await.change().compose(&GpsLocation {
         gps_location: "39x111".to_owned(),
     });
-    check("L110", &change.composed::<GpsLocation>().is_some());
+    let assigned = change.composed::<GpsLocation>();
+    check("L110", &assigned.as_ref().map(gps_value));
     let change = change.compose_none::<GpsLocation>();
     check("L112", &change.composed::<GpsLocation>());
 }

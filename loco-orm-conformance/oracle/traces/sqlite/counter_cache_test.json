@@ -48,9 +48,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:03:00.130345",
-                "2026-12-02 17:03:00.130292",
-                "2026-12-02 17:03:00.130292",
+                "2026-12-23 09:41:40.482065",
+                "2026-12-23 09:41:40.482005",
+                "2026-12-23 09:41:40.482005",
                 0
               ]
             },
@@ -98,9 +98,7 @@
           "occurrence": 0,
           "kind": "assert_no_queries",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -260,9 +258,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -313,9 +309,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:02:59.909144",
-                "2026-12-02 17:02:59.909049",
-                "2026-12-02 17:02:59.909049",
+                "2026-12-23 09:41:40.130143",
+                "2026-12-23 09:41:40.130036",
+                "2026-12-23 09:41:40.130036",
                 0
               ]
             },
@@ -432,9 +428,9 @@
               "name": "Car Create",
               "binds": [
                 0,
-                "2026-12-02 17:02:59.959102",
-                "2026-12-02 17:02:59.959047",
-                "2026-12-02 17:02:59.959047",
+                "2026-12-23 09:41:40.191545",
+                "2026-12-23 09:41:40.191496",
+                "2026-12-23 09:41:40.191496",
                 0
               ]
             },
@@ -769,12 +765,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 467,
-          "value": "2026-12-02T16:58:00.120140Z",
+          "value": "2026-12-23T09:36:40.448084Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.120484Z"
+            "2026-12-23T09:41:40.448443Z"
           ],
           "inner": [
             {
@@ -808,8 +804,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.120140",
-                "2026-12-02 16:58:00.120140",
+                "2026-12-23 09:36:40.448084",
+                "2026-12-23 09:36:40.448084",
                 1
               ]
             },
@@ -818,8 +814,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.120484",
-                "2026-12-02 17:03:00.120484",
+                "2026-12-23 09:41:40.448443",
+                "2026-12-23 09:41:40.448443",
                 1
               ]
             },
@@ -844,12 +840,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 467,
-          "value": "2026-12-02T16:58:00.120140Z",
+          "value": "2026-12-23T09:36:40.448084Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.120484Z"
+            "2026-12-23T09:41:40.448443Z"
           ],
           "inner": [
             {
@@ -894,12 +890,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 430,
-          "value": "2026-12-02T16:58:00.147719Z",
+          "value": "2026-12-23T09:36:40.507685Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.148118Z"
+            "2026-12-23T09:41:40.508025Z"
           ],
           "inner": [
             {
@@ -933,8 +929,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.147719",
-                "2026-12-02 16:58:00.147719",
+                "2026-12-23 09:36:40.507685",
+                "2026-12-23 09:36:40.507685",
                 1
               ]
             },
@@ -943,8 +939,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.148118",
-                "2026-12-02 17:03:00.148118",
+                "2026-12-23 09:41:40.508025",
+                "2026-12-23 09:41:40.508025",
                 1
               ]
             },
@@ -969,12 +965,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 430,
-          "value": "2026-12-02T16:58:00.147719Z",
+          "value": "2026-12-23T09:36:40.507685Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.148118Z"
+            "2026-12-23T09:41:40.508025Z"
           ],
           "inner": [
             {
@@ -1019,12 +1015,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 393,
-          "value": "2026-12-02T16:58:00.145902Z",
+          "value": "2026-12-23T09:36:40.505925Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.146241Z"
+            "2026-12-23T09:41:40.506217Z"
           ],
           "inner": [
             {
@@ -1058,7 +1054,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.145902",
+                "2026-12-23 09:36:40.505925",
                 1
               ]
             },
@@ -1067,7 +1063,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.146241",
+                "2026-12-23 09:41:40.506217",
                 1
               ]
             },
@@ -1136,9 +1132,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:02:59.985913",
-                "2026-12-02 17:02:59.985875",
-                "2026-12-02 17:02:59.985875",
+                "2026-12-23 09:41:40.235025",
+                "2026-12-23 09:41:40.234971",
+                "2026-12-23 09:41:40.234971",
                 0
               ]
             },
@@ -1156,7 +1152,7 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:02:59.987158",
+                "2026-12-23 09:41:40.236395",
                 3
               ]
             },
@@ -1181,7 +1177,7 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:02:59.988458",
+                "2026-12-23 09:41:40.238285",
                 3
               ]
             },
@@ -1720,12 +1716,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 461,
-          "value": "2026-12-02T16:58:00.135092Z",
+          "value": "2026-12-23T09:36:40.499398Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.135789Z"
+            "2026-12-23T09:41:40.499839Z"
           ],
           "inner": [
             {
@@ -1759,8 +1755,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.135092",
-                "2026-12-02 16:58:00.135092",
+                "2026-12-23 09:36:40.499398",
+                "2026-12-23 09:36:40.499398",
                 1
               ]
             },
@@ -1769,8 +1765,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.135789",
-                "2026-12-02 17:03:00.135789",
+                "2026-12-23 09:41:40.499839",
+                "2026-12-23 09:41:40.499839",
                 1
               ]
             },
@@ -1795,12 +1791,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 461,
-          "value": "2026-12-02T16:58:00.135092Z",
+          "value": "2026-12-23T09:36:40.499398Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.135789Z"
+            "2026-12-23T09:41:40.499839Z"
           ],
           "inner": [
             {
@@ -1845,12 +1841,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 424,
-          "value": "2026-12-02T16:58:00.125815Z",
+          "value": "2026-12-23T09:36:40.462035Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.126205Z"
+            "2026-12-23T09:41:40.463886Z"
           ],
           "inner": [
             {
@@ -1884,8 +1880,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.125815",
-                "2026-12-02 16:58:00.125815",
+                "2026-12-23 09:36:40.462035",
+                "2026-12-23 09:36:40.462035",
                 1
               ]
             },
@@ -1894,8 +1890,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.126205",
-                "2026-12-02 17:03:00.126205",
+                "2026-12-23 09:41:40.463886",
+                "2026-12-23 09:41:40.463886",
                 1
               ]
             },
@@ -1920,12 +1916,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 424,
-          "value": "2026-12-02T16:58:00.125815Z",
+          "value": "2026-12-23T09:36:40.462035Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.126205Z"
+            "2026-12-23T09:41:40.463886Z"
           ],
           "inner": [
             {
@@ -1970,12 +1966,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 387,
-          "value": "2026-12-02T16:58:00.053173Z",
+          "value": "2026-12-23T09:36:40.338649Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.053591Z"
+            "2026-12-23T09:41:40.339076Z"
           ],
           "inner": [
             {
@@ -2009,7 +2005,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.053173",
+                "2026-12-23 09:36:40.338649",
                 1
               ]
             },
@@ -2018,7 +2014,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.053591",
+                "2026-12-23 09:41:40.339076",
                 1
               ]
             },
@@ -2394,7 +2390,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.113336",
+                "2026-12-23 09:41:40.436769",
                 1
               ]
             }
@@ -2512,9 +2508,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -2572,9 +2566,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -2668,10 +2660,10 @@
               "binds": [
                 "Special",
                 "test@test.com",
-                "2026-12-02 17:03:00.070705",
+                "2026-12-23 09:41:40.362279",
                 "SpecialTopic",
-                "2026-12-02 17:03:00.070615",
-                "2026-12-02 17:03:00.070615"
+                "2026-12-23 09:41:40.362206",
+                "2026-12-23 09:41:40.362206"
               ]
             },
             {
@@ -3382,10 +3374,10 @@
               "binds": [
                 "Special",
                 "test@test.com",
-                "2026-12-02 17:03:00.081422",
+                "2026-12-23 09:41:40.379061",
                 "SpecialTopic",
-                "2026-12-02 17:03:00.081406",
-                "2026-12-02 17:03:00.081406"
+                "2026-12-23 09:41:40.379040",
+                "2026-12-23 09:41:40.379040"
               ]
             },
             {
@@ -3665,12 +3657,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 448,
-          "value": "2026-12-02T16:58:00.050244Z",
+          "value": "2026-12-23T09:36:40.328693Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.051246Z"
+            "2026-12-23T09:41:40.332220Z"
           ],
           "inner": [
             {
@@ -3704,8 +3696,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.050244",
-                "2026-12-02 16:58:00.050244",
+                "2026-12-23 09:36:40.328693",
+                "2026-12-23 09:36:40.328693",
                 1
               ]
             },
@@ -3726,8 +3718,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.051246",
-                "2026-12-02 17:03:00.051246",
+                "2026-12-23 09:41:40.332220",
+                "2026-12-23 09:41:40.332220",
                 1
               ]
             },
@@ -3752,12 +3744,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 448,
-          "value": "2026-12-02T16:58:00.050244Z",
+          "value": "2026-12-23T09:36:40.328693Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.051246Z"
+            "2026-12-23T09:41:40.332220Z"
           ],
           "inner": [
             {
@@ -3802,12 +3794,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 411,
-          "value": "2026-12-02T16:58:00.063345Z",
+          "value": "2026-12-23T09:36:40.343940Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.064545Z"
+            "2026-12-23T09:41:40.345459Z"
           ],
           "inner": [
             {
@@ -3841,8 +3833,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.063345",
-                "2026-12-02 16:58:00.063345",
+                "2026-12-23 09:36:40.343940",
+                "2026-12-23 09:36:40.343940",
                 1
               ]
             },
@@ -3863,8 +3855,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.064545",
-                "2026-12-02 17:03:00.064545",
+                "2026-12-23 09:41:40.345459",
+                "2026-12-23 09:41:40.345459",
                 1
               ]
             },
@@ -3889,12 +3881,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 411,
-          "value": "2026-12-02T16:58:00.063345Z",
+          "value": "2026-12-23T09:36:40.343940Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.064545Z"
+            "2026-12-23T09:41:40.345459Z"
           ],
           "inner": [
             {
@@ -3939,12 +3931,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 374,
-          "value": "2026-12-02T16:57:59.937242Z",
+          "value": "2026-12-23T09:36:40.156653Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.938454Z"
+            "2026-12-23T09:41:40.158277Z"
           ],
           "inner": [
             {
@@ -3978,7 +3970,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.937242",
+                "2026-12-23 09:36:40.156653",
                 1
               ]
             },
@@ -3999,7 +3991,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:02:59.938454",
+                "2026-12-23 09:41:40.158277",
                 1
               ]
             },
@@ -4173,12 +4165,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 454,
-          "value": "2026-12-02T16:57:59.962352Z",
+          "value": "2026-12-23T09:36:40.195893Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.964148Z"
+            "2026-12-23T09:41:40.199125Z"
           ],
           "inner": [
             {
@@ -4212,8 +4204,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.962352",
-                "2026-12-02 16:57:59.962352",
+                "2026-12-23 09:36:40.195893",
+                "2026-12-23 09:36:40.195893",
                 1
               ]
             },
@@ -4253,8 +4245,8 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:02:59.964148",
-                "2026-12-02 17:02:59.964148",
+                "2026-12-23 09:41:40.199125",
+                "2026-12-23 09:41:40.199125",
                 1
               ]
             },
@@ -4279,12 +4271,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 454,
-          "value": "2026-12-02T16:57:59.962352Z",
+          "value": "2026-12-23T09:36:40.195893Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.964148Z"
+            "2026-12-23T09:41:40.199125Z"
           ],
           "inner": [
             {
@@ -4329,12 +4321,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 417,
-          "value": "2026-12-02T16:58:00.154089Z",
+          "value": "2026-12-23T09:36:40.522313Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.155976Z"
+            "2026-12-23T09:41:40.526824Z"
           ],
           "inner": [
             {
@@ -4368,8 +4360,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.154089",
-                "2026-12-02 16:58:00.154089",
+                "2026-12-23 09:36:40.522313",
+                "2026-12-23 09:36:40.522313",
                 1
               ]
             },
@@ -4409,8 +4401,8 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:03:00.155976",
-                "2026-12-02 17:03:00.155976",
+                "2026-12-23 09:41:40.526824",
+                "2026-12-23 09:41:40.526824",
                 1
               ]
             },
@@ -4435,12 +4427,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 417,
-          "value": "2026-12-02T16:58:00.154089Z",
+          "value": "2026-12-23T09:36:40.522313Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.155976Z"
+            "2026-12-23T09:41:40.526824Z"
           ],
           "inner": [
             {
@@ -4485,12 +4477,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 380,
-          "value": "2026-12-02T16:57:59.939898Z",
+          "value": "2026-12-23T09:36:40.160777Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.940380Z"
+            "2026-12-23T09:41:40.161293Z"
           ],
           "inner": [
             {
@@ -4524,7 +4516,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.939898",
+                "2026-12-23 09:36:40.160777",
                 1
               ]
             },
@@ -4564,7 +4556,7 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:02:59.940380",
+                "2026-12-23 09:41:40.161293",
                 1
               ]
             },
@@ -4771,9 +4763,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -4891,9 +4881,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5137,9 +5125,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 222,
@@ -5195,8 +5181,8 @@
           "line": 339,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T16:58:00.030163Z",
-          "value": "2026-12-02T16:58:00.030163Z",
+          "expected": "2026-12-23T09:36:40.294462Z",
+          "value": "2026-12-23T09:36:40.294462Z",
           "inner": [
             {
               "kind": "assert",
@@ -5225,7 +5211,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.030163",
+                "2026-12-23 09:36:40.294462",
                 1
               ]
             },
@@ -5260,8 +5246,8 @@
           "line": 348,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T16:57:59.929085Z",
-          "value": "2026-12-02T16:57:59.929085Z",
+          "expected": "2026-12-23T09:36:40.147259Z",
+          "value": "2026-12-23T09:36:40.147259Z",
           "inner": [
             {
               "kind": "assert",
@@ -5290,7 +5276,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.929085",
+                "2026-12-23 09:36:40.147259",
                 1
               ]
             },
@@ -5299,7 +5285,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:02:59.929588",
+                "2026-12-23 09:41:40.147675",
                 1
               ]
             }
@@ -5414,7 +5400,7 @@
               "name": "Aircraft Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.020493",
+                "2026-12-23 09:41:40.273723",
                 1
               ]
             },
@@ -5493,7 +5479,7 @@
               "name": "Aircraft Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.023133",
+                "2026-12-23 09:41:40.276666",
                 1
               ]
             },
@@ -5582,7 +5568,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"dog_lovers\";\nDELETE FROM \"dogs\";\nDELETE FROM \"friendships\";\nDELETE FROM \"people\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"subscriptions\";\nDELETE FROM \"topics\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 17:02:59.853987', '2026-12-02 17:02:59.853987', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:59.853987', '2026-12-02 17:02:59.853987', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:59.853987', '2026-12-02 17:02:59.853987', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:59.853987', '2026-12-02 17:02:59.853987', '2026-12-02');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:59.856848', '2026-12-02 17:02:59.856848'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:59.856848', '2026-12-02 17:02:59.856848');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:02:59.860234', '2026-12-02 17:02:59.860234'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:02:59.860234', '2026-12-02 17:02:59.860234'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:02:59.860234', '2026-12-02 17:02:59.860234'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:02:59.860234', '2026-12-02 17:02:59.860234');\nINSERT INTO \"dog_lovers\" (\"id\", \"trained_dogs_count\", \"bred_dogs_count\", \"dogs_count\") VALUES (1, 1, 0, '0'), (2, '0', '0', 1);\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"breeder_id\", \"dog_lover_id\", \"alias\") VALUES (1, 1, NULL, 2, NULL);\nINSERT INTO \"friendships\" (\"id\", \"friend_id\", \"follower_id\") VALUES (1, 1, 2);\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:59.862560', '2026-12-02 17:02:59.862560'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:59.862560', '2026-12-02 17:02:59.862560'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:02:59.862560', '2026-12-02 17:02:59.862560');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"subscriptions\" (\"id\", \"subscriber_id\", \"book_id\") VALUES (1, 'webster132', 1), (2, 'webster132', 2), (3, 'alterself', 1);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:59.864980', '2026-12-02 17:02:59.864980'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:02:59.864980', '2026-12-02 17:02:59.864980'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:59.864980', '2026-12-02 17:02:59.864980'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:02:59.864980', '2026-12-02 17:02:59.864980'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:59.864980', '2026-12-02 17:02:59.864980')",
+              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"dog_lovers\";\nDELETE FROM \"dogs\";\nDELETE FROM \"friendships\";\nDELETE FROM \"people\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"subscriptions\";\nDELETE FROM \"topics\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-23 09:41:40.028048', '2026-12-23 09:41:40.028048', '2026-12-23'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:41:40.028048', '2026-12-23 09:41:40.028048', '2026-12-23'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:41:40.028048', '2026-12-23 09:41:40.028048', '2026-12-23'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-23 09:41:40.028048', '2026-12-23 09:41:40.028048', '2026-12-23');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:41:40.037781', '2026-12-23 09:41:40.037781'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-23 09:41:40.037781', '2026-12-23 09:41:40.037781');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-23 09:41:40.061309', '2026-12-23 09:41:40.061309'), (115020421, 594381122, 'paid', '0', '2026-12-23 09:41:40.061309', '2026-12-23 09:41:40.061309'), (962980236, 481490118, 'cancelled', '0', '2026-12-23 09:41:40.061309', '2026-12-23 09:41:40.061309'), (75294940, 37647470, 'paid', 1, '2026-12-23 09:41:40.061309', '2026-12-23 09:41:40.061309');\nINSERT INTO \"dog_lovers\" (\"id\", \"trained_dogs_count\", \"bred_dogs_count\", \"dogs_count\") VALUES (1, 1, 0, '0'), (2, '0', '0', 1);\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"breeder_id\", \"dog_lover_id\", \"alias\") VALUES (1, 1, NULL, 2, NULL);\nINSERT INTO \"friendships\" (\"id\", \"friend_id\", \"follower_id\") VALUES (1, 1, 2);\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:41:40.065622', '2026-12-23 09:41:40.065622'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:41:40.065622', '2026-12-23 09:41:40.065622'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:41:40.065622', '2026-12-23 09:41:40.065622');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', NULL, '0', '0'), ('webster132', 'David Heinemeier Hansson', NULL, '0', '0'), ('swistak', 'Marcin Raczkowski', NULL, '0', '0');\nINSERT INTO \"subscriptions\" (\"id\", \"subscriber_id\", \"book_id\") VALUES (1, 'webster132', 1), (2, 'webster132', 2), (3, 'alterself', 1);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:41:40.070736', '2026-12-23 09:41:40.070736'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:41:40.070736', '2026-12-23 09:41:40.070736'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:41:40.070736', '2026-12-23 09:41:40.070736'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:41:40.070736', '2026-12-23 09:41:40.070736'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:41:40.070736', '2026-12-23 09:41:40.070736')",
               "name": "Fixtures Load"
             },
             {
@@ -5769,7 +5755,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.046246",
+                "2026-12-23 09:36:40.322861",
                 1
               ]
             },
@@ -5799,7 +5785,7 @@
               "name": "Topic Update All",
               "binds": [
                 2,
-                "2026-12-02 17:03:00.047534",
+                "2026-12-23 09:41:40.324706",
                 1,
                 2
               ]
@@ -5833,12 +5819,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 360,
-          "value": "2026-12-02T16:58:00.046246Z",
+          "value": "2026-12-23T09:36:40.322861Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.047534Z"
+            "2026-12-23T09:41:40.324706Z"
           ],
           "inner": [
             {
@@ -5883,12 +5869,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 436,
-          "value": "2026-12-02T16:57:59.992127Z",
+          "value": "2026-12-23T09:36:40.243048Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.992488Z"
+            "2026-12-23T09:41:40.243434Z"
           ],
           "inner": [
             {
@@ -5922,8 +5908,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.992127",
-                "2026-12-02 16:57:59.992127",
+                "2026-12-23 09:36:40.243048",
+                "2026-12-23 09:36:40.243048",
                 1
               ]
             },
@@ -5932,8 +5918,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:02:59.992488",
-                "2026-12-02 17:02:59.992488",
+                "2026-12-23 09:41:40.243434",
+                "2026-12-23 09:41:40.243434",
                 1
               ]
             },
@@ -5958,12 +5944,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 436,
-          "value": "2026-12-02T16:57:59.992127Z",
+          "value": "2026-12-23T09:36:40.243048Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.992488Z"
+            "2026-12-23T09:41:40.243434Z"
           ],
           "inner": [
             {
@@ -6008,12 +5994,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 399,
-          "value": "2026-12-02T16:57:59.952262Z",
+          "value": "2026-12-23T09:36:40.184210Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.952667Z"
+            "2026-12-23T09:41:40.184515Z"
           ],
           "inner": [
             {
@@ -6047,8 +6033,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.952262",
-                "2026-12-02 16:57:59.952262",
+                "2026-12-23 09:36:40.184210",
+                "2026-12-23 09:36:40.184210",
                 1
               ]
             },
@@ -6057,8 +6043,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:02:59.952667",
-                "2026-12-02 17:02:59.952667",
+                "2026-12-23 09:41:40.184515",
+                "2026-12-23 09:41:40.184515",
                 1
               ]
             },
@@ -6083,12 +6069,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 399,
-          "value": "2026-12-02T16:57:59.952262Z",
+          "value": "2026-12-23T09:36:40.184210Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.952667Z"
+            "2026-12-23T09:41:40.184515Z"
           ],
           "inner": [
             {
@@ -6133,12 +6119,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 352,
-          "value": "2026-12-02T16:58:00.090333Z",
+          "value": "2026-12-23T09:36:40.391934Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.090713Z"
+            "2026-12-23T09:41:40.392357Z"
           ],
           "inner": [
             {
@@ -6172,7 +6158,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.090333",
+                "2026-12-23 09:36:40.391934",
                 1
               ]
             },
@@ -6181,7 +6167,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:03:00.090713",
+                "2026-12-23 09:41:40.392357",
                 1
               ]
             },
@@ -6325,12 +6311,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 442,
-          "value": "2026-12-02T16:57:59.998895Z",
+          "value": "2026-12-23T09:36:40.250956Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.999319Z"
+            "2026-12-23T09:41:40.251342Z"
           ],
           "inner": [
             {
@@ -6364,8 +6350,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:57:59.998895",
-                "2026-12-02 16:57:59.998895",
+                "2026-12-23 09:36:40.250956",
+                "2026-12-23 09:36:40.250956",
                 1
               ]
             },
@@ -6375,8 +6361,8 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:02:59.999319",
-                "2026-12-02 17:02:59.999319",
+                "2026-12-23 09:41:40.251342",
+                "2026-12-23 09:41:40.251342",
                 1
               ]
             },
@@ -6401,12 +6387,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 442,
-          "value": "2026-12-02T16:57:59.998895Z",
+          "value": "2026-12-23T09:36:40.250956Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:02:59.999319Z"
+            "2026-12-23T09:41:40.251342Z"
           ],
           "inner": [
             {
@@ -6451,12 +6437,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 405,
-          "value": "2026-12-02T16:58:00.122480Z",
+          "value": "2026-12-23T09:36:40.450432Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.123025Z"
+            "2026-12-23T09:41:40.450844Z"
           ],
           "inner": [
             {
@@ -6490,8 +6476,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"written_on\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.122480",
-                "2026-12-02 16:58:00.122480",
+                "2026-12-23 09:36:40.450432",
+                "2026-12-23 09:36:40.450432",
                 1
               ]
             },
@@ -6501,8 +6487,8 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:03:00.123025",
-                "2026-12-02 17:03:00.123025",
+                "2026-12-23 09:41:40.450844",
+                "2026-12-23 09:41:40.450844",
                 1
               ]
             },
@@ -6527,12 +6513,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 405,
-          "value": "2026-12-02T16:58:00.122480Z",
+          "value": "2026-12-23T09:36:40.450432Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.123025Z"
+            "2026-12-23T09:41:40.450844Z"
           ],
           "inner": [
             {
@@ -6577,12 +6563,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 368,
-          "value": "2026-12-02T16:58:00.032008Z",
+          "value": "2026-12-23T09:36:40.300679Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:00.032462Z"
+            "2026-12-23T09:41:40.301347Z"
           ],
           "inner": [
             {
@@ -6616,7 +6602,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 16:58:00.032008",
+                "2026-12-23 09:36:40.300679",
                 1
               ]
             },
@@ -6626,7 +6612,7 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:03:00.032462",
+                "2026-12-23 09:41:40.301347",
                 1
               ]
             },

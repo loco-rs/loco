@@ -80,9 +80,7 @@
           "description": "Cool green pants"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -1,4 +1,4 @@
-//! Queries (SPEC §4): `Query<M, S, L>` returns `M` rows, may mention the tables in
+//! Queries: `Query<M, S, L>` returns `M` rows, may mention the tables in
 //! scope `S`, and loads the relations `L`.
 
 mod alias;
@@ -350,7 +350,7 @@ async fn explain_ast<E: Executor>(
         binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
     }
     let sql = statement.sql.to_string();
-    let prefix = options.prefix(db.dialect());
+    let prefix = options.prefix(db.dialect())?;
     // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
     // explains each: the SELECT goes out first, then the EXPLAIN.
     db.__fetch(crate::ast::Statement {
@@ -800,7 +800,10 @@ unscope_tuple!(A, B);
 unscope_tuple!(A, B, C);
 unscope_tuple!(A, B, C, D);
 
-/// One page of rows (SPEC §4.7).
+/// The largest `LIMIT` and `OFFSET` either database takes: no result has a row past it.
+const MAX_ROW_NUMBER: u64 = i64::MAX as u64;
+
+/// One page of rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page<T> {
     /// The rows of this page.
@@ -985,13 +988,13 @@ impl<M: Model, S, L> Query<M, S, L> {
 }
 
 impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
-    /// Read soft-deleted rows too: the query without `deleted_at IS NULL` (§6.7).
+    /// Read soft-deleted rows too: the query without `deleted_at IS NULL`.
     #[must_use]
     pub fn with_deleted(self) -> Self {
         self.lifted()
     }
 
-    /// Read only the soft-deleted rows: `deleted_at IS NOT NULL` (§6.7).
+    /// Read only the soft-deleted rows: `deleted_at IS NOT NULL`.
     #[must_use]
     pub fn only_deleted(mut self) -> Self {
         let column = M::SOFT_DELETE.unwrap_or("deleted_at");
@@ -1004,7 +1007,7 @@ impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
 
 #[loco_orm_macros::terminals]
 impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
-    /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all` would do for
+    /// Really delete the matching rows: `DELETE … WHERE`, whatever `delete_all` would do for
     /// a soft-delete model. Rows already soft-deleted stay unless the query says `with_deleted()`.
     pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
     where
@@ -1264,7 +1267,9 @@ impl<M: Model, S, L> Query<M, S, L> {
                     crate::render::sanitize_fragment(text, binds, dialect)
                 }
                 Node::Column { table, column } => Ok(format!(
-                    "\"{table}\".\"{column}\"{}",
+                    "{}.{}{}",
+                    crate::render::quote::ident(table),
+                    crate::render::quote::ident(column),
                     if term.desc { " DESC" } else { "" }
                 )),
                 _ => Err(Error::Unsupported {
@@ -1735,7 +1740,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Load the number of rows a `has_many` relation reaches from each row, next to the rows: one
     /// extra statement whatever the number of rows, and the result type gains the accessor
-    /// `<relation>_count() -> i64` (SPEC §5.3). A row with no related row counts `0`. The count
+    /// `<relation>_count() -> i64`. A row with no related row counts `0`. The count
     /// follows the relation's own links and scope, so `through`, scoped and composite-key
     /// relations count what `related` would read.
     ///
@@ -1971,8 +1976,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `GROUP BY` one expression or a tuple of expressions.
-    // TODO(spec §4.6): the type does not yet check that every selected plain column
-    // is grouped; the database reports it.
+    // The type does not check that every selected plain column is grouped: the database
+    // reports it.
     pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
@@ -2340,7 +2345,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (grouped by key, in the query's order: an order on a joined column needs `includes`).
     ///
     /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
-    /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order` on the relation
+    /// soft-delete term in the join's `ON`; a `filter` or `order` on the relation
     /// is not a join and is an error here (use `includes`).
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn eager_load<E, I>(mut self, spec: E) -> Query<M, E::Inner, E::Out>
@@ -2466,7 +2471,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.limit.is_some_and(|limit| limit <= index) {
             return Ok(None);
         }
-        self.ast.offset = Some(self.ast.offset.unwrap_or(0) + index);
+        self.ast.offset = Some(self.ast.offset.unwrap_or(0).saturating_add(index));
         self.ast.limit = Some(1);
         Ok(self.__in_all(db).await?.into_iter().next())
     }
@@ -2619,7 +2624,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// One page of rows and the total (two statements). Pages start at 1: page 0 is
-    /// page 1 and a page size of 0 is 1 (kaminari), never an error.
+    /// page 1 and a page size of 0 is 1 (kaminari), never an error. A page past the last one, however
+    /// large its number, has no rows and still reports the total.
     pub async fn paginate<E: Executor>(
         mut self,
         page: u64,
@@ -2630,7 +2636,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let page = page.max(1);
-        let page_size = page_size.max(1);
+        let page_size = page_size.clamp(1, MAX_ROW_NUMBER);
+        let first_row = (page - 1).saturating_mul(page_size);
         // The page owns limit and offset; the total is of the query without them.
         let mut whole = self.ast.clone();
         whole.limit = None;
@@ -2638,8 +2645,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
         default_order::<M>(&mut self.ast);
         self.ast.limit = Some(page_size);
-        self.ast.offset = Some((page - 1).saturating_mul(page_size));
-        let items = self.__in_all(db).await?;
+        self.ast.offset = Some(first_row);
+        let items = if first_row > MAX_ROW_NUMBER {
+            Vec::new()
+        } else {
+            self.__in_all(db).await?
+        };
         Ok(Page {
             items,
             page,
@@ -3548,7 +3559,7 @@ pub fn __projection_read<S, I, X: Projection<S, I>>(
 /// Something that can be selected: an expression or a tuple of expressions. The
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
-// TODO(spec §4.6): whole records inside a projection (`(Post, User)`).
+// A whole record cannot be part of a projection: `(Post, User)` does not implement this.
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
@@ -3645,7 +3656,7 @@ impl<S> Projection<S, ()> for () {
 
 /// `projection_tuple!` for every arity up to the list's length: each step implements the whole
 /// list and recurses on its tail, so the impls are for 1, 2, .. n entries (the names only label
-/// generic parameters). Up to 16 (SPEC §4.6).
+/// generic parameters). Up to 16.
 macro_rules! projection_tuples {
     () => {};
     (($p:ident, $i:ident) $(, ($ps:ident, $is:ident))*) => {
@@ -3715,7 +3726,7 @@ impl<S, M: Writable, K> Grouped<S, M, K> {
 
 #[loco_orm_macros::terminals]
 impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
-    /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
+    /// Really delete every row of every group that survives `HAVING`: the grouped
     /// `delete_all` as a `DELETE`, for a soft-delete model.
     pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
     where
@@ -4804,7 +4815,7 @@ impl crate::exec::Db {
     /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
     /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
     /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
-    /// is the write lock the transaction already holds (SPEC §4).
+    /// is the write lock the transaction already holds.
     pub async fn with_lock<M, F, T, Er>(
         &self,
         record: &M,
@@ -4940,7 +4951,7 @@ async fn explain_in<E: crate::exec::Executor>(
                 value.clone(),
             ));
         }
-        let prefix = options.prefix(dialect);
+        let prefix = options.prefix(dialect)?;
         let rows = db
             .__fetch(crate::ast::Statement {
                 skip_cache: true,

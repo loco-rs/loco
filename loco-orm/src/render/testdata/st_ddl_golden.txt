@@ -489,13 +489,13 @@ rename_index full [lite] DROP INDEX "old" ; CREATE UNIQUE INDEX "ix_a" ON "posts
 rename_index full [pg] ALTER INDEX "old" RENAME TO "ix_a"
 rename_index_to full [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
 rename_index_to full [pg] ALTER INDEX "old" RENAME TO "new"
-add_index expression [lite] CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
+add_index expression [lite] CREATE INDEX "s"."ix_a" ON "posts" (lower(a))
 add_index expression [pg] CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
 remove_index expression [lite] DROP INDEX "s"."ix_a"
 remove_index expression [pg] DROP INDEX "s"."ix_a"
-create_index if_not_exists expression [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" (lower(a))
+create_index if_not_exists expression [lite] CREATE INDEX IF NOT EXISTS "s"."ix_a" ON "posts" (lower(a))
 create_index if_not_exists expression [pg] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" (lower(a))
-rename_index expression [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
+rename_index expression [lite] DROP INDEX "old" ; CREATE INDEX "s"."ix_a" ON "posts" (lower(a))
 rename_index expression [pg] ALTER INDEX "s"."old" RENAME TO "ix_a"
 rename_index_to expression [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
 rename_index_to expression [pg] ALTER INDEX "s"."old" RENAME TO "new"
@@ -529,13 +529,13 @@ rename_index blank_comment [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "pos
 rename_index blank_comment [pg] ALTER INDEX "old" RENAME TO "ix_a"
 rename_index_to blank_comment [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
 rename_index_to blank_comment [pg] ALTER INDEX "old" RENAME TO "new"
-add_index concurrently_schema [lite] CREATE INDEX "ix_a" ON "s"."posts" ("a", "b")
+add_index concurrently_schema [lite] CREATE INDEX "s"."ix_a" ON "posts" ("a", "b")
 add_index concurrently_schema [pg] CREATE INDEX CONCURRENTLY "ix_a" ON "s"."posts" ("a", "b")
 remove_index concurrently_schema [lite] DROP INDEX "s"."ix_a"
 remove_index concurrently_schema [pg] DROP INDEX CONCURRENTLY "s"."ix_a"
-create_index if_not_exists concurrently_schema [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" ("a", "b")
+create_index if_not_exists concurrently_schema [lite] CREATE INDEX IF NOT EXISTS "s"."ix_a" ON "posts" ("a", "b")
 create_index if_not_exists concurrently_schema [pg] CREATE INDEX CONCURRENTLY IF NOT EXISTS "ix_a" ON "s"."posts" ("a", "b")
-rename_index concurrently_schema [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "s"."posts" ("a", "b")
+rename_index concurrently_schema [lite] DROP INDEX "old" ; CREATE INDEX "s"."ix_a" ON "posts" ("a", "b")
 rename_index concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "ix_a"
 rename_index_to concurrently_schema [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
 rename_index_to concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "new"

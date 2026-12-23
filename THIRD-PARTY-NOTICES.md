@@ -20,6 +20,18 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-orm/src/`, `loco-orm-macros/src/` | parts ported from Active Record, Arel and Active Support | `loco-orm`, `loco-orm-macros` |
 | `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-rs` |
 | `src/controller/views/helpers/tests.rs` | test cases of those helpers | no |
+| `src/instrumentation/record.rs` | wording of the request log lines of `format: rails` | `loco-rs` |
+| `src/logger/filter.rs` | the default list of filtered parameters | `loco-rs` |
+| `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-rs` |
+| `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-rs` |
+| `loco-gen/src/templates/authentication/` | wording and structure of the authentication generator | `loco-gen` |
+| `loco-gen/tests/templates/snapshots/*@authentication.snap` | output of those templates | no |
+| `loco-new/base_template/frontend/src/auth/` | wording of the sign-in and password reset pages | `loco` |
+| `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
+| `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
+
+An app that `loco new` or `cargo loco generate authentication` writes with this
+text in it has the notice in `licenses/ruby-on-rails.txt`.
 
 Rails is under the MIT licence:
 
@@ -97,3 +109,10 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Caveat
+
+`website/public/fonts/caveat-latin.woff2` is the Latin subset of the Caveat font,
+copyright 2014 The Caveat Project Authors
+(<https://github.com/googlefonts/caveat>), under the SIL Open Font License 1.1:
+`website/public/fonts/caveat-OFL.txt`. Only the website uses it.

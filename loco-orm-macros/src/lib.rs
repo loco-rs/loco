@@ -1,6 +1,6 @@
 //! Procedural macros for loco-orm. Applications use them through `loco_orm::prelude`.
 //!
-//! `#[model]` generates everything listed in SPEC §2.5 for one struct; `#[db_enum]`
+//! `#[model]` generates the columns, queries, changesets and relations of one struct; `#[db_enum]`
 //! maps a unit enum to a text column.
 
 // Token generators are long by nature.
@@ -391,8 +391,7 @@ fn is_numeric(ty: &Type) -> bool {
     )
 }
 
-/// Names a field may not have because a model verb or a generated item uses them
-/// (SPEC §2.6).
+/// Names a field may not have because a model verb or a generated item uses them.
 const RESERVED: &[&str] = &[
     "new",
     "query",

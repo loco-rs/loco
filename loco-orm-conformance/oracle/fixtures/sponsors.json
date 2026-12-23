@@ -80,9 +80,7 @@
           "sponsor_id": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

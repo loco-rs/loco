@@ -55,9 +55,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -115,9 +113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 45,
@@ -141,8 +137,8 @@
               "sql": "INSERT INTO \"foos\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "DateTimePrecisionTest::Foo Create",
               "binds": [
-                "2026-12-08 04:39:01",
-                "2026-12-08 04:39:01.123456"
+                "2026-12-23 10:03:50",
+                "2026-12-23 10:03:50.123456"
               ]
             },
             {
@@ -173,9 +169,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -257,9 +251,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -356,9 +348,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 105,
@@ -373,9 +363,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 106,
@@ -390,9 +378,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 107,
@@ -407,9 +393,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 108,
@@ -424,9 +408,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -526,9 +508,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 145,
@@ -544,9 +524,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 146,
@@ -562,9 +540,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 147,
@@ -580,9 +556,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 148,
@@ -598,9 +572,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -700,9 +672,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 124,
@@ -718,9 +688,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 125,
@@ -736,9 +704,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 126,
@@ -754,9 +720,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 127,
@@ -772,9 +736,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -874,9 +836,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 166,
@@ -892,9 +852,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 167,
@@ -910,9 +868,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 168,
@@ -928,9 +884,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 169,
@@ -946,9 +900,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1046,9 +998,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 64,
@@ -1072,8 +1022,8 @@
               "sql": "INSERT INTO \"foos\" (\"created_at\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "DateTimePrecisionTest::Foo Create",
               "binds": [
-                "2026-12-08 04:39:02",
-                "2026-12-08 04:39:02"
+                "2026-12-23 10:03:50",
+                "2026-12-23 10:03:50"
               ]
             },
             {
@@ -1104,9 +1054,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1154,9 +1102,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1238,9 +1184,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1322,9 +1266,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1374,9 +1316,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1661,6 +1601,11 @@
               "sql": "CREATE UNLOGGED TABLE \"foos\" (\"id\" bigserial primary key, \"happened_at\" timestamptz(6))",
               "name": null
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],

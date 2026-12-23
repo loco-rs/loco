@@ -575,11 +575,19 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
-        Ok(db) => db.ping().await.map_err(crate::Error::from),
+        Ok(db) => match db.ping().await {
+            Ok(()) => crate::db::unconverted_values(&db).await,
+            Err(err) => Err(err.into()),
+        },
         Err(err) => Err(err),
     };
     match outcome {
-        Ok(()) => Check {
+        Ok(Some(old_values)) => Check {
+            status: CheckStatus::NotOk,
+            message: "DB values: written by Loco 1.x".to_string(),
+            description: Some(old_values),
+        },
+        Ok(None) => Check {
             status: CheckStatus::Ok,
             message: db_connection_success.to_string(),
             description: None,

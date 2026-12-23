@@ -584,6 +584,34 @@ fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
         .map(|t| t["outcome"].as_str().unwrap_or("pass").to_owned())
 }
 
+/// The test on `line` that another test defines and runs (`Class.new(TestCase) { def test_x .. }.new(:test_x).run`):
+/// the running test's trace with only the inner test's assertions.
+fn nested_test(tests: &[Value], line: u64) -> Option<Value> {
+    tests.iter().find_map(|outer| {
+        let inner = outer["nested"]
+            .as_array()?
+            .iter()
+            .find(|n| n["line"].as_u64() == Some(line))?;
+        let at = |key: &str| {
+            inner[key]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0)
+        };
+        let mut trace = outer.clone();
+        trace["name"] = inner["name"].clone();
+        trace["line"] = json!(line);
+        trace["assertions"] = outer["assertions"]
+            .as_array()?
+            .iter()
+            .skip(at("first"))
+            .take(at("count"))
+            .cloned()
+            .collect();
+        Some(trace)
+    })
+}
+
 fn write_report(line: &Value) {
     if let Ok(path) = std::env::var("ORACLE_REPORT")
         && !path.is_empty()
@@ -625,11 +653,13 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
         .collect();
     let trace = match at_line.as_slice() {
         [one] => (*one).clone(),
-        [] => panic!(
-            "oracle: no trace test on line {} of {} for `{id}`",
-            row.line,
-            file.display()
-        ),
+        [] => nested_test(tests, row.line).unwrap_or_else(|| {
+            panic!(
+                "oracle: no trace test on line {} of {} for `{id}`",
+                row.line,
+                file.display()
+            )
+        }),
         many => {
             let named: Vec<&&Value> = many
                 .iter()
@@ -907,23 +937,6 @@ fn expected_of(a: &Value) -> Expected {
     };
     let mut v = v;
     if a["volatile"] == Value::Bool(true) {
-        // The date next to a volatile timestamp is read before any timestamp is masked: the recorder names the same cell under
-        // `expected[..]` and `value[..]`, and the first pass would otherwise hide the day the second one compares with.
-        for p in a["volatile_paths"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-        {
-            let rest = p.strip_prefix(root).or_else(|| {
-                (root == "value")
-                    .then(|| p.strip_prefix("expected"))
-                    .flatten()
-            });
-            if let Some(rest) = rest {
-                mask_date_sibling(&mut v, rest);
-            }
-        }
         for p in a["volatile_paths"]
             .as_array()
             .into_iter()
@@ -934,121 +947,11 @@ fn expected_of(a: &Value) -> Expected {
                 return Expected::Skip(format!("volatile ({p})"));
             }
             if let Some(rest) = p.strip_prefix(root) {
-                mask_date_sibling(&mut v, rest);
                 mask(&mut v, rest);
-                mask_later_rows(&mut v, rest);
-            } else if root == "value" {
-                mask_timestamps_like_expected(&mut v, p);
             }
         }
     }
     Expected::Value(v)
-}
-
-/// The recorder flags the volatile timestamps of a relation's first few rows
-/// (`.records[0].attributes.legacy_created_at` .. `[4]`), or of an array of records
-/// (`[0].attributes.legacy_created_at` .. `[4]`); the same timestamp attribute of the later rows
-/// is just as volatile (D246). Deliberately narrow, as `mask_timestamps_like_expected`: only
-/// `.records[n].attributes.<attr>` or `[n].attributes.<attr>` with `attr` a timestamp column
-/// (`*_at`, `*_on`), and only the cells that hold a string.
-fn mask_later_rows(v: &mut Value, path: &str) {
-    let (rest, relation) = match path.strip_prefix(".records[") {
-        Some(rest) => (rest, true),
-        None => match path.strip_prefix('[') {
-            Some(rest) => (rest, false),
-            None => return,
-        },
-    };
-    let Some((_, after)) = rest.split_once("].attributes.") else {
-        return;
-    };
-    if after.is_empty()
-        || after.contains(['.', '['])
-        || !(after.ends_with("_at") || after.ends_with("_on"))
-    {
-        return;
-    }
-    let rows = if relation {
-        v.get_mut("records")
-    } else {
-        Some(v)
-    };
-    let Some(rows) = rows.and_then(Value::as_array_mut) else {
-        return;
-    };
-    for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
-            && cell.is_string()
-        {
-            *cell = json!({ "__masked": true });
-        }
-    }
-}
-
-/// A passing `assert_equal` holds the same data on both sides, but the recorder flags the
-/// volatile attributes of the *first* argument only, and only its first few rows
-/// (`expected[0].attributes.legacy_created_at`). When the value is a relation (rows under
-/// `records`) or an array of the same rows, the same timestamp attribute of every row is
-/// volatile. Deliberately narrow (D193): only `expected[n].attributes.<attr>` where `attr` is a
-/// timestamp column (`*_at`, `*_on`), and only on rows whose value holds a non-null string there.
-/// A whole row, a whole value, a bare `expected`, ids and foreign keys are never masked here.
-fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
-    let Some(rest) = path.strip_prefix("expected[") else {
-        return;
-    };
-    let Some((_, after)) = rest.split_once("].attributes.") else {
-        return;
-    };
-    if after.is_empty()
-        || after.contains(['.', '['])
-        || !(after.ends_with("_at") || after.ends_with("_on"))
-    {
-        return;
-    }
-    let rows = if v.get("__relation").is_some() {
-        &mut v["records"]
-    } else {
-        v
-    };
-    let Some(rows) = rows.as_array_mut() else {
-        return;
-    };
-    for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
-            && cell.is_string()
-        {
-            *cell = json!({ "__masked": true });
-        }
-    }
-}
-
-/// A date column (`updated_on`) that sits beside a volatile timestamp (`updated_at`) in the same
-/// row and holds that timestamp's day is the recording day, not a fixed value: the shared
-/// fixtures hold their own date. Narrow: only `<name>_on` next to a volatile `<name>_at`, only
-/// when it equals the day of the recorded `<name>_at`.
-// D320
-fn mask_date_sibling(v: &mut Value, path: &str) {
-    let Some((head, at)) = path.rsplit_once('.') else {
-        return;
-    };
-    let Some(name) = at.strip_suffix("_at") else {
-        return;
-    };
-    let ptr = head.replace(['.', '['], "/").replace(']', "");
-    let Some(row) = v.pointer_mut(&ptr).and_then(Value::as_object_mut) else {
-        return;
-    };
-    let day = row
-        .get(at)
-        .and_then(Value::as_str)
-        .and_then(|t| t.get(..10))
-        .map(str::to_owned);
-    let on = format!("{name}_on");
-    if let (Some(day), Some(cell)) = (day, row.get_mut(&on))
-        && cell.as_str() == Some(day.as_str())
-    {
-        *cell = json!({ "__masked": true });
-    }
 }
 
 /// Replace the part of `v` at the recorder's path (`[0].attributes.updated_at`)
@@ -2832,48 +2735,6 @@ fn mode(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn expected_timestamps_mask_every_row_of_a_relation_value() {
-        let row =
-            |id: i64, t: &str| json!({"__record": "D", "attributes": {"id": id, "created_at": t}});
-        let mut v = json!({"__relation": "D", "records": [row(1, "a"), row(2, "b"), row(3, "c")]});
-        mask_timestamps_like_expected(&mut v, "expected[0].attributes.created_at");
-        for i in 0..3 {
-            assert_eq!(
-                v["records"][i]["attributes"]["created_at"],
-                json!({"__masked": true})
-            );
-        }
-        // A stable value on row 3 stays compared, and `id` is never masked.
-        assert_eq!(v["records"][2]["attributes"]["id"], json!(3));
-    }
-
-    #[test]
-    fn expected_ids_whole_rows_and_bare_expected_are_not_masked() {
-        let orig = json!([{"attributes": {"id": 1, "created_at": "a", "token": "x"}}]);
-        for p in [
-            "expected[0].attributes.id",
-            "expected[0].attributes.token",
-            "expected[0]",
-            "expected",
-            "expected.attributes.created_at",
-            "expected[0].attributes.created_at.x",
-        ] {
-            let mut v = orig.clone();
-            mask_timestamps_like_expected(&mut v, p);
-            assert_eq!(v, orig, "{p}");
-        }
-    }
-
-    #[test]
-    fn expected_timestamps_skip_null_cells() {
-        let mut v =
-            json!([{"attributes": {"deleted_at": null}}, {"attributes": {"deleted_at": "t"}}]);
-        mask_timestamps_like_expected(&mut v, "expected[0].attributes.deleted_at");
-        assert_eq!(v[0]["attributes"]["deleted_at"], json!(null));
-        assert_eq!(v[1]["attributes"]["deleted_at"], json!({"__masked": true}));
-    }
-
     use super::*;
 
     #[test]

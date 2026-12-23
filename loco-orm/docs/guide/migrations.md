@@ -1,6 +1,6 @@
 # Loco ORM migrations
 
-Maps to the Rails guide *Active Record Migrations*. Contract: `../../SPEC.md` §10.
+Maps to the Rails guide *Active Record Migrations*.
 Conventions as in `basics.md`: lines starting with `#` are hidden when rendered, and
 every Rust block is compiled except the one marked as not compiled, with its reason.
 
@@ -39,7 +39,7 @@ migration is a frozen record of a past schema and must keep compiling after the
 model has moved on.
 
 Only PostgreSQL and SQLite are supported. Where SQLite cannot alter a table in
-place, the runner rebuilds it (§8.3).
+place, the runner rebuilds it ([section 8.3](#83-sqlite-table-rebuilds)).
 
 ## 2. Generating migration files
 
@@ -82,7 +82,7 @@ assert!(!all.is_empty());
 ### 2.1 Passing modifiers
 
 Every column method returns a `ColumnBuilder`; modifiers chain on it:
-`t.string("title").limit(200).unique()`. See §3.5.
+`t.string("title").limit(200).unique()`. See [section 3.5](#35-column-modifiers).
 
 ## 3. Writing a migration
 
@@ -106,7 +106,8 @@ name and return a `ColumnBuilder`:
 | `timestamp` | `timestamp(6) with time zone` | `datetime(6)` |
 | `datetime` (no time zone) | `timestamp(6)` | `datetime(6)` |
 | `uuid` | `uuid` | `char(36)` |
-| `json` | `jsonb` | `json` |
+| `json` | `json` | `json` |
+| `jsonb` | `jsonb` | `json` |
 | `enum_text(name, values)` | `varchar` + `CHECK (… IN …)` | same |
 | `enum_int(name, values)` | `smallint` + `CHECK` | same |
 | `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |
@@ -161,7 +162,7 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 `m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`),
 `m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
 `s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
-operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. §3.4 has
+operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. [section 3.4](#34-creating-a-join-table) has
 an example of both.
 
 ```rust
@@ -197,7 +198,7 @@ table, and reverted it creates it again from the same arguments.
 Rails' `table_name:` and `column_options:` are methods on `s.join_table(a, b)`,
 which ends in `.create(..)` or `.drop(..)`. `.columns(|c| ..)` runs on both key
 columns: `c.null()`, `c.default(..)`, or a key type such as `c.uuid()`. With
-the timestamps and polymorphic reference of §3.3:
+the timestamps and polymorphic reference of [section 3.3](#33-associations-and-references):
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -222,7 +223,7 @@ impl Change for GuideJoinTables {
 ```
 
 Each of the four calls is recorded as one operation (`create_join_table`,
-`create_join_table`, `add_timestamps`, `add_morph`; §4.4), so the migration rolls
+`create_join_table`, `add_timestamps`, `add_morph`; [section 4.4](#44-inspecting-recorded-operations)), so the migration rolls
 back without a `down`. A join table with a model of its own (`through`,
 `associations.md`) is an ordinary `create_table` with two `references` and a
 `primary_key`.
@@ -233,7 +234,7 @@ On a `ColumnBuilder`: `null`, `default(value)`, `default_sql("now()")`, `limit(n
 `precision(n)`, `unique`, `index`, `primary_key`, `collation(Collation::NoCase)` (also
 `Collation::Binary` and `Collation::Named(..)`), `check("price >= 0")`, `comment(..)`
 (PostgreSQL) and `generated("price * quantity")` for a stored generated column. The
-type methods of §3.1 also exist on the builder for `add_column` and
+type methods of [section 3.1](#31-creating-a-table) also exist on the builder for `add_column` and
 `change_column`: `s.add_column("books", "pages", |c| { c.integer().default(0); })`.
 
 `precision(n)` is the number of fractional-second digits of a `timestamp`,
@@ -250,14 +251,15 @@ default.
 `t.index(columns)` and `t.unique(columns)` (or `s.add_index(table, columns)`) return
 an `IndexBuilder`: `.unique()`, `.name(..)`, `.where_("deleted_at IS NULL")` for a
 partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("gin")`
-and `.concurrently()` (§6.3). `columns` is anything that implements `Columns`: one
+and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `.using` takes a method name; the condition and the expression
+are raw SQL, the index name is quoted. `columns` is anything that implements `Columns`: one
 name, an array, a slice or a vector of names.
 
 `.desc(column)` sorts that column descending (Rails `order: { column: :desc }`), on
 both databases; the other columns stay ascending. `.length(column, n)` is Rails'
 `length: { column: n }` prefix length. Rails uses it on MySQL only and ignores it on
 PostgreSQL and SQLite, and Loco does the same: the length is recorded (`Schema::recorded`,
-§4.4) but not part of the SQL. Naming a column that is not in the index is a
+[section 4.4](#44-inspecting-recorded-operations)) but not part of the SQL. Naming a column that is not in the index is a
 configuration error.
 
 ```rust
@@ -339,7 +341,7 @@ s.change_table("books", |t| {
 `t.remove_foreign_key(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
-with so the inverse can put them back) and the three column changes of §3.8:
+with so the inverse can put them back) and the three column changes of [section 3.8](#38-changing-columns):
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
 `.backfill(value)`). Rails refuses `if_exists` / `if_not_exists` inside a `change_table` block
@@ -373,7 +375,7 @@ s.change_table("books", |t| {
 ```
 
 Using `change`, `change_default` or `change_null` in `create_table` is a configuration
-error. On SQLite the three go through the table rebuild of §8.3. Outside a block:
+error. On SQLite the three go through the table rebuild of [section 8.3](#83-sqlite-table-rebuilds). Outside a block:
 `s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
 takes the column's definition so it can be put back), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
@@ -520,7 +522,7 @@ only (left out on SQLite, which has none; give SQLite a plain `create_view` in a
 `db.refresh_materialized_view::<Model>(false).await?` is `REFRESH MATERIALIZED VIEW` (`true`
 adds `CONCURRENTLY`, which needs a unique index) and is `Error::Unsupported` on SQLite. As in
 Rails, `db.schema().views()` and `view_exists` count a materialized view as a view, and the
-schema dump writes every view after the tables (`s.create_view(..)`, `s.create_materialized_view(..)`)
+schema dump writes every view after what it reads (`s.create_view(..)`, `s.create_materialized_view(..)`)
 as `SchemaDump::views`; the stored query is the database's own text of it (PostgreSQL rewrites it).
 
 ### 3.10 Execute SQL
@@ -528,6 +530,12 @@ as `SchemaDump::views`; the stored query is the database's own text of it (Postg
 `s.execute(sql)` runs any statement and cannot be reverted;
 `s.execute_with_down(up_sql, down_sql)` can. `s.on(Dialect::Postgres, |s| …)`
 records operations for one dialect only.
+
+What such a statement creates is in the schema dump too: sequences, functions, triggers,
+composite types, domains and range types have no word in the DSL, so the dump writes the
+database's own SQL for them as `s.execute(..)`. What it cannot write (a base type, an
+aggregate, an object in another PostgreSQL schema) is in `SchemaDump::not_dumped`, and
+`cargo loco db schema` prints each by name.
 
 ## 4. Reversing
 
@@ -695,7 +703,7 @@ match Migrator::new(db, all).check_pending().await {
 ### 5.1 Status and version control
 
 `status()` returns a `Status` per version: `version`, `name`, `applied_at` and a
-`MigrationState` (`use loco_orm::migrate::{Migrator, MigrationState, Migrations};`, or `loco_orm::migrate::prelude::*`): `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
+`MigrationState` (`use loco_orm::migrate::{Migrator, MigrationState, Migrations};`, or `loco_orm::migrate::prelude::*`): `Pending`, `Applied`, `Dirty` ([section 6.2](#62-non-transactional-migrations)) or `Missing` (applied in the database
 but no longer in the code). `Status` prints as one `db:migrate:status` line and
 `status_table()` is the whole table, header first:
 
@@ -711,7 +719,7 @@ but no longer in the code). `Status` prints as one `db:migrate:status` line and
 on the next `up`.
 
 `current_version()` is Rails' `current_version`: the highest version applied, or
-`None` before the first migration. A `Dirty` version (§6.2) does not count; a
+`None` before the first migration. A `Dirty` version ([section 6.2](#62-non-transactional-migrations)) does not count; a
 `Missing` one does, because it is applied. A version is an `i64`
 (`20260101120000`).
 
@@ -784,7 +792,7 @@ async fn main() -> Result<()> {
     assert_eq!(migrator.down_to(0).await?.len(), 1);        // back to the empty schema
     assert_eq!(migrator.reset().await?.len(), 2);           // drop everything, then up()
 
-    // Hand-fix a version, then record it (§6.2).
+    // Hand-fix a version, then record it (section 6.2).
     migrator.repair(20240102, Mark::Applied).await?;
     Ok(())
 }
@@ -1086,7 +1094,8 @@ with no length.
 
 `t.temporary()` makes `CREATE TEMPORARY TABLE`; `t.unlogged()` makes `CREATE UNLOGGED TABLE` on
 PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create_table` unlogged, and
-`create_unlogged_tables()` reads it back.
+`create_unlogged_tables()` reads it back. A schema dump leaves `UNLOGGED` out, as Rails does, and names
+the table in `SchemaDump::not_dumped`.
 
 ```rust
 # use loco_orm::migrate::{

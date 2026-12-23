@@ -79,7 +79,8 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 | `timestamp` | `timestamp(6) with time zone` | `datetime(6)` |
 | `datetime` (no time zone) | `timestamp(6)` | `datetime(6)` |
 | `uuid` | `uuid` | `char(36)` |
-| `json` | `jsonb` | `json` |
+| `json` | `json` | `json` |
+| `jsonb` | `jsonb` | `json` |
 | `enum_text(name, values)` | `varchar` + `CHECK (… IN …)` | same |
 | `enum_int(name, values)` | `smallint` + `CHECK` | same |
 | `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |

@@ -1,5 +1,5 @@
 //! What the migrations have built so far, replayed from their recorded operations.
-//! SQLite needs it to rebuild a table (§10.6): the new table is the old definition
+//! SQLite needs it to rebuild a table: the new table is the old definition
 //! with the change applied, and the old definition is only known from the migrations.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -779,7 +779,7 @@ impl Catalog {
     }
 
     /// The operation as the dialect runs it, recorded into the catalog. On SQLite an
-    /// operation `ALTER TABLE` cannot do becomes a table rebuild (§10.6); `long_names` leaves the table names out of the length check
+    /// operation `ALTER TABLE` cannot do becomes a table rebuild; `long_names` leaves the table names out of the length check
     /// (`Migration[7.0]` and older).
     pub fn resolve_names(
         &mut self,

@@ -3105,3 +3105,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3842 | Owner (19 Dec) | verify.sh writes the checked commit to `$D/HEAD` | [D3842](decisions/D3842.md) |
 | D3843 | Owner (19 Dec) | mutants.sh default `MUTANTS_TESTS` adds suite_k | [D3843](decisions/D3843.md) |
 | D3844 | Coordinator (22 Dec) | banned.sh exempts the `thread_local!` in `src/exec/erased.rs` (call site, set and restored around each poll) and `src/console.rs` (runtime of the script's own thread); layers.py ranks `console` 6 | [D3844](decisions/D3844.md) |
+| D3845 | Coordinator (23 Dec) | every in-scope Rails file recorded again on both databases, the second pass 565 days ahead, so values that depend on the date are marked and dates a test names stay compared; 17 files hold another answer, all from how the old recording was made (missing database link, machine paths, worker database names, id sequences not rewound, nested tests) | [D3845](decisions/D3845.md) |

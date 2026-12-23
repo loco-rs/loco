@@ -7,7 +7,7 @@ error[E0277]: `E` cannot run this write
    |                                                             required by a bound introduced by this call
    |
    = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
-   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy
    = note: required for `E` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
   --> src/exec/erased.rs
@@ -28,7 +28,7 @@ error[E0277]: `E` cannot run this write
    |                                                             required by a bound introduced by this call
    |
    = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
-   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy
    = note: required for `E` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
   --> src/exec/erased.rs

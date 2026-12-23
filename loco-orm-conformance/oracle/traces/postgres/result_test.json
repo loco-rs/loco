@@ -215,7 +215,7 @@
           "occurrence": 0,
           "kind": "refute_nil",
           "value": {
-            "__opaque": "ActiveModel::Type::Integer"
+            "__type": "ActiveModel::Type::Integer"
           },
           "inner": [
             {
@@ -228,7 +228,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -245,7 +244,7 @@
           "occurrence": 0,
           "kind": "refute_nil",
           "value": {
-            "__opaque": "ActiveModel::Type::Value"
+            "__type": "ActiveModel::Type::Value"
           },
           "inner": [
             {
@@ -258,10 +257,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 162,
@@ -280,18 +276,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 164,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": "test value",
           "inner": [
@@ -301,9 +293,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -320,10 +310,8 @@
           "line": 137,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -361,9 +349,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 139,
@@ -404,9 +390,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 140,
@@ -427,9 +411,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 141,
@@ -444,18 +426,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 146,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -463,9 +441,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 147,
@@ -486,9 +462,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 148,
@@ -529,9 +503,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 149,
@@ -552,9 +524,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 150,
@@ -569,9 +539,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -622,9 +590,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 129,
@@ -640,9 +606,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 128,
@@ -658,9 +622,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 129,
@@ -676,9 +638,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 128,
@@ -694,9 +654,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 129,
@@ -712,9 +670,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -778,9 +734,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 68,
@@ -802,9 +756,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -901,9 +853,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -925,9 +875,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 75,
@@ -947,9 +895,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -971,9 +917,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 75,
@@ -993,9 +937,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1061,9 +1003,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 38,
@@ -1096,9 +1036,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 42,
@@ -1139,9 +1077,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1183,9 +1119,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1251,9 +1185,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 55,
@@ -1286,9 +1218,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 59,
@@ -1329,9 +1259,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -158,14 +158,16 @@ pub fn draw(routes: &mut RouteSet) {
 
 ## Writing your own
 
-Implement `MiddlewareLayer`:
+Implement `loco_rs::controller::middleware::MiddlewareLayer`:
 
 ```rust
+use axum::Router;
+
 pub trait MiddlewareLayer {
     fn name(&self) -> &'static str;
     fn is_enabled(&self) -> bool { true }
     fn config(&self) -> serde_json::Result<serde_json::Value>;
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>>;
+    fn apply(&self, app: Router<AppContext>) -> Result<Router<AppContext>>;
 }
 ```
 

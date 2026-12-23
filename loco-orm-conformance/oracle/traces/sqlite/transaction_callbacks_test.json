@@ -50,8 +50,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingTrue Create",
               "binds": [
-                "2026-12-02 17:05:20.048000",
-                "2026-12-02 17:05:20.048000"
+                "2026-12-23 09:46:59.929215",
+                "2026-12-23 09:46:59.929215"
               ]
             },
             {
@@ -92,9 +92,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 711,
@@ -125,7 +123,7 @@
               "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingTrue Update",
               "binds": [
                 0,
-                "2026-12-02 17:05:20.049236",
+                "2026-12-23 09:46:59.935585",
                 13
               ]
             },
@@ -235,8 +233,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingFalse Create",
               "binds": [
-                "2026-12-02 17:05:20.057875",
-                "2026-12-02 17:05:20.057875"
+                "2026-12-23 09:46:59.943138",
+                "2026-12-23 09:46:59.943138"
               ]
             },
             {
@@ -277,9 +275,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 734,
@@ -310,7 +306,7 @@
               "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingFalse Update",
               "binds": [
                 0,
-                "2026-12-02 17:05:20.059596",
+                "2026-12-23 09:46:59.944151",
                 14
               ]
             },
@@ -416,8 +412,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbacksOnActionAndConditionTest::TopicWithCallbacksOnActionAndCondition Create",
               "binds": [
-                "2026-12-02 17:05:19.766362",
-                "2026-12-02 17:05:19.766362"
+                "2026-12-23 09:46:59.112592",
+                "2026-12-23 09:46:59.112592"
               ]
             },
             {
@@ -454,20 +450,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 895,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -536,8 +526,8 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
               "binds": [
                 "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
-                "2026-12-02 17:05:20.039822",
-                "2026-12-02 17:05:20.039822"
+                "2026-12-23 09:46:59.904196",
+                "2026-12-23 09:46:59.904196"
               ]
             },
             {
@@ -562,7 +552,7 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Update",
               "binds": [
                 "Test Author",
-                "2026-12-02 17:05:20.040825",
+                "2026-12-23 09:46:59.913495",
                 11
               ]
             },
@@ -571,7 +561,7 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Update",
               "binds": [
                 "Test Author Clone",
-                "2026-12-02 17:05:20.041394",
+                "2026-12-23 09:46:59.915031",
                 11
               ]
             },
@@ -617,9 +607,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 836,
@@ -640,9 +628,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 837,
@@ -663,9 +649,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 839,
@@ -688,9 +672,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -707,12 +689,8 @@
           "line": 855,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -730,8 +708,8 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Create",
               "binds": [
                 "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate",
-                "2026-12-02 17:05:20.035223",
-                "2026-12-02 17:05:20.035223"
+                "2026-12-23 09:46:59.884444",
+                "2026-12-23 09:46:59.884444"
               ]
             },
             {
@@ -763,7 +741,7 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Update",
               "binds": [
                 "Test Author",
-                "2026-12-02 17:05:20.037344",
+                "2026-12-23 09:46:59.889075",
                 9
               ]
             },
@@ -816,8 +794,8 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
               "binds": [
                 "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
-                "2026-12-02 17:05:20.028800",
-                "2026-12-02 17:05:20.028800"
+                "2026-12-23 09:46:59.868271",
+                "2026-12-23 09:46:59.868271"
               ]
             },
             {
@@ -900,8 +878,8 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
               "binds": [
                 "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
-                "2026-12-02 17:05:20.042861",
-                "2026-12-02 17:05:20.042861"
+                "2026-12-23 09:46:59.916333",
+                "2026-12-23 09:46:59.916333"
               ]
             },
             {
@@ -992,8 +970,8 @@
               "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
               "binds": [
                 "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
-                "2026-12-02 17:05:20.038354",
-                "2026-12-02 17:05:20.038354"
+                "2026-12-23 09:46:59.902907",
+                "2026-12-23 09:46:59.902907"
               ]
             },
             {
@@ -1065,8 +1043,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
               "binds": [
-                "2026-12-02 17:05:19.782537",
-                "2026-12-02 17:05:19.782537"
+                "2026-12-23 09:46:59.172626",
+                "2026-12-23 09:46:59.172626"
               ]
             },
             {
@@ -1103,9 +1081,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 626,
@@ -1206,8 +1182,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
               "binds": [
-                "2026-12-02 17:05:19.788088",
-                "2026-12-02 17:05:19.788088"
+                "2026-12-23 09:46:59.239848",
+                "2026-12-23 09:46:59.239848"
               ]
             },
             {
@@ -1250,8 +1226,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
               "binds": [
-                "2026-12-02 17:05:19.784979",
-                "2026-12-02 17:05:19.784979"
+                "2026-12-23 09:46:59.211937",
+                "2026-12-23 09:46:59.211937"
               ]
             },
             {
@@ -1259,7 +1235,7 @@
               "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Update",
               "binds": [
                 "before commit title",
-                "2026-12-02 17:05:19.785747",
+                "2026-12-23 09:46:59.212718",
                 3
               ]
             },
@@ -1342,8 +1318,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "A",
-                "2026-12-02 17:05:19.856097",
-                "2026-12-02 17:05:19.856097"
+                "2026-12-23 09:46:59.280332",
+                "2026-12-23 09:46:59.280332"
               ]
             },
             {
@@ -1359,7 +1335,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "B",
-                "2026-12-02 17:05:19.857621",
+                "2026-12-23 09:46:59.281448",
                 5
               ]
             },
@@ -1417,8 +1393,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "A",
-                "2026-12-02 17:05:19.847167",
-                "2026-12-02 17:05:19.847167"
+                "2026-12-23 09:46:59.272026",
+                "2026-12-23 09:46:59.272026"
               ]
             },
             {
@@ -1434,7 +1410,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "B",
-                "2026-12-02 17:05:19.848743",
+                "2026-12-23 09:46:59.272954",
                 5
               ]
             },
@@ -1492,8 +1468,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.833739",
-                "2026-12-02 17:05:19.833739"
+                "2026-12-23 09:46:59.263073",
+                "2026-12-23 09:46:59.263073"
               ]
             },
             {
@@ -1517,7 +1493,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.843489",
+                "2026-12-23 09:46:59.263955",
                 5
               ]
             },
@@ -1590,8 +1566,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.863610",
-                "2026-12-02 17:05:19.863610"
+                "2026-12-23 09:46:59.289675",
+                "2026-12-23 09:46:59.289675"
               ]
             },
             {
@@ -1622,7 +1598,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.865718",
+                "2026-12-23 09:46:59.290741",
                 5
               ]
             },
@@ -1680,8 +1656,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.859643",
-                "2026-12-02 17:05:19.859643"
+                "2026-12-23 09:46:59.282939",
+                "2026-12-23 09:46:59.282939"
               ]
             },
             {
@@ -1712,7 +1688,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.861922",
+                "2026-12-23 09:46:59.283991",
                 5
               ]
             },
@@ -1770,8 +1746,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.867602",
-                "2026-12-02 17:05:19.867602"
+                "2026-12-23 09:46:59.291671",
+                "2026-12-23 09:46:59.291671"
               ]
             },
             {
@@ -1795,7 +1771,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.869333",
+                "2026-12-23 09:46:59.292506",
                 5
               ]
             },
@@ -1812,7 +1788,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "three",
-                "2026-12-02 17:05:19.870616",
+                "2026-12-23 09:46:59.299210",
                 5
               ]
             },
@@ -1870,8 +1846,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.851092",
-                "2026-12-02 17:05:19.851092"
+                "2026-12-23 09:46:59.278130",
+                "2026-12-23 09:46:59.278130"
               ]
             },
             {
@@ -1895,7 +1871,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.852846",
+                "2026-12-23 09:46:59.278984",
                 5
               ]
             },
@@ -1968,8 +1944,8 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
               "binds": [
                 "one",
-                "2026-12-02 17:05:19.805210",
-                "2026-12-02 17:05:19.805210"
+                "2026-12-23 09:46:59.248311",
+                "2026-12-23 09:46:59.248311"
               ]
             },
             {
@@ -1993,7 +1969,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "two",
-                "2026-12-02 17:05:19.819931",
+                "2026-12-23 09:46:59.261158",
                 5
               ]
             },
@@ -2010,7 +1986,7 @@
               "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
               "binds": [
                 "three",
-                "2026-12-02 17:05:19.823702",
+                "2026-12-23 09:46:59.261881",
                 5
               ]
             },
@@ -2036,9 +2012,7 @@
           "line": 1071,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -2060,10 +2034,10 @@
               "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
+                "2026-12-23",
                 "SetCallbackTest::TopicWithCallbacksOnUpdate",
-                "2026-12-02 17:05:19.883794",
-                "2026-12-02 17:05:19.883794"
+                "2026-12-23 09:46:59.326309",
+                "2026-12-23 09:46:59.326309"
               ]
             },
             {
@@ -2110,7 +2084,7 @@
               "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
               "binds": [
                 "Updated topic 1",
-                "2026-12-02 17:05:19.884976",
+                "2026-12-23 09:46:59.327336",
                 5
               ]
             },
@@ -2164,7 +2138,7 @@
               "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
               "binds": [
                 "Updated topic 2",
-                "2026-12-02 17:05:19.885848",
+                "2026-12-23 09:46:59.328045",
                 5
               ]
             },
@@ -2230,10 +2204,10 @@
               "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
+                "2026-12-23",
                 "SetCallbackTest::TopicWithCallbacksOnUpdate",
-                "2026-12-02 17:05:19.886743",
-                "2026-12-02 17:05:19.886743"
+                "2026-12-23 09:46:59.328662",
+                "2026-12-23 09:46:59.328662"
               ]
             },
             {
@@ -2249,7 +2223,7 @@
               "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
               "binds": [
                 "Updated topic 3",
-                "2026-12-02 17:05:19.887532",
+                "2026-12-23 09:46:59.341323",
                 6
               ]
             },
@@ -2322,8 +2296,8 @@
               "name": "TransactionAfterCommitCallbacksWithOptimisticLockingTest::PersonWithCallbacks Create",
               "binds": [
                 "first name",
-                "2026-12-02 17:05:19.895393",
-                "2026-12-02 17:05:19.895393",
+                "2026-12-23 09:46:59.370713",
+                "2026-12-23 09:46:59.370713",
                 0
               ]
             },
@@ -2340,7 +2314,7 @@
               "name": "TransactionAfterCommitCallbacksWithOptimisticLockingTest::PersonWithCallbacks Update",
               "binds": [
                 "another name",
-                "2026-12-02 17:05:19.896386",
+                "2026-12-23 09:46:59.377556",
                 1,
                 1,
                 0
@@ -2419,7 +2393,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:19.997782', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:19.997782', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (2, 'chew', 2, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919')",
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:46:59.775992', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:46:59.775992', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:46:59.776075', '2026-12-23 09:46:59.776075'), (2, 'chew', 2, NULL, '2026-12-23 09:46:59.776075', '2026-12-23 09:46:59.776075'), (3, 'mochi', 2, NULL, '2026-12-23 09:46:59.776075', '2026-12-23 09:46:59.776075'), (4, 'bulbul', 1, NULL, '2026-12-23 09:46:59.776075', '2026-12-23 09:46:59.776075');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.776115', '2026-12-23 09:46:59.776115'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:46:59.776115', '2026-12-23 09:46:59.776115'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.776115', '2026-12-23 09:46:59.776115'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:46:59.776115', '2026-12-23 09:46:59.776115'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.776115', '2026-12-23 09:46:59.776115')",
               "name": "Fixtures Load"
             },
             {
@@ -2448,11 +2422,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3392571f58> Create",
+              "name": "#<Class:0x00007ff727471910> Create",
               "binds": [
                 "foo",
-                "2026-12-02 17:05:20.004143",
-                "2026-12-02 17:05:20.004143"
+                "2026-12-23 09:46:59.792226",
+                "2026-12-23 09:46:59.792226"
               ]
             },
             {
@@ -2478,9 +2452,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -2591,8 +2563,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.964843",
-                "2026-12-02 17:05:19.964843"
+                "2026-12-23 09:46:59.655035",
+                "2026-12-23 09:46:59.655035"
               ]
             }
           ],
@@ -2624,8 +2596,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.965419",
-                "2026-12-02 17:05:19.965419"
+                "2026-12-23 09:46:59.655582",
+                "2026-12-23 09:46:59.655582"
               ]
             }
           ],
@@ -2678,9 +2650,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value"
@@ -2710,8 +2680,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-02T17:05:19.964843Z",
-              "updated_at": "2026-12-02T17:05:19.964843Z"
+              "created_at": "2026-12-23T09:46:59.655035Z",
+              "updated_at": "2026-12-23T09:46:59.655035Z"
             }
           },
           "passed": true,
@@ -2807,9 +2777,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 466,
@@ -2830,9 +2798,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2849,12 +2815,8 @@
           "line": 486,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -2887,8 +2849,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.961007",
-                "2026-12-02 17:05:19.961007"
+                "2026-12-23 09:46:59.620135",
+                "2026-12-23 09:46:59.620135"
               ]
             },
             {
@@ -2903,8 +2865,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.962205",
-                "2026-12-02 17:05:19.962205"
+                "2026-12-23 09:46:59.640761",
+                "2026-12-23 09:46:59.640761"
               ]
             },
             {
@@ -2919,8 +2881,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.962874",
-                "2026-12-02 17:05:19.962874"
+                "2026-12-23 09:46:59.647820",
+                "2026-12-23 09:46:59.647820"
               ]
             },
             {
@@ -2945,9 +2907,7 @@
           "line": 554,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3002,7 +2962,7 @@
           },
           "value": {
             "__exception": null,
-            "message": "#<Class:0x00007f33924f3e00>"
+            "message": "#<Class:0x00007ff728330d20>"
           },
           "inner": [
             {
@@ -3087,8 +3047,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.985201",
-                "2026-12-02 17:05:19.985201"
+                "2026-12-23 09:46:59.730960",
+                "2026-12-23 09:46:59.730960"
               ]
             }
           ],
@@ -3120,8 +3080,8 @@
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
-                "2026-12-02 17:05:19.985906",
-                "2026-12-02 17:05:19.985906"
+                "2026-12-23 09:46:59.734108",
+                "2026-12-23 09:46:59.734108"
               ]
             }
           ],
@@ -3162,9 +3122,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3240,9 +3198,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 460,
@@ -3263,9 +3219,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3492,9 +3446,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3511,9 +3463,7 @@
           "line": 164,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3558,7 +3508,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.983141",
+                "2026-12-23 09:46:59.719678",
                 1
               ]
             },
@@ -3591,9 +3541,7 @@
           "line": 154,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3670,7 +3618,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:20.008540', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:20.008540', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (2, 'chew', 2, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818')",
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:46:59.812107', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:46:59.812107', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:46:59.812193', '2026-12-23 09:46:59.812193'), (2, 'chew', 2, NULL, '2026-12-23 09:46:59.812193', '2026-12-23 09:46:59.812193'), (3, 'mochi', 2, NULL, '2026-12-23 09:46:59.812193', '2026-12-23 09:46:59.812193'), (4, 'bulbul', 1, NULL, '2026-12-23 09:46:59.812193', '2026-12-23 09:46:59.812193');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.812231', '2026-12-23 09:46:59.812231'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:46:59.812231', '2026-12-23 09:46:59.812231'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.812231', '2026-12-23 09:46:59.812231'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:46:59.812231', '2026-12-23 09:46:59.812231'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.812231', '2026-12-23 09:46:59.812231')",
               "name": "Fixtures Load"
             },
             {
@@ -3708,12 +3656,8 @@
           "line": 144,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3721,9 +3665,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3771,12 +3713,8 @@
           "line": 130,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3784,9 +3722,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3803,12 +3739,8 @@
           "line": 212,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3893,9 +3825,9 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
-                "2026-12-02 17:05:19.979957",
-                "2026-12-02 17:05:19.979957"
+                "2026-12-23",
+                "2026-12-23 09:46:59.707354",
+                "2026-12-23 09:46:59.707354"
               ]
             },
             {
@@ -3920,12 +3852,8 @@
           "line": 204,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3959,9 +3887,9 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
-                "2026-12-02 17:05:19.922027",
-                "2026-12-02 17:05:19.922027"
+                "2026-12-23",
+                "2026-12-23 09:46:59.427032",
+                "2026-12-23 09:46:59.427032"
               ]
             },
             {
@@ -4029,8 +3957,8 @@
               "name": "TransactionCallbacksTest::ReplyWithCallbacks Create",
               "binds": [
                 "foo",
-                "2026-12-02 17:05:19.977231",
-                "2026-12-02 17:05:19.977231"
+                "2026-12-23 09:46:59.687062",
+                "2026-12-23 09:46:59.687062"
               ]
             },
             {
@@ -4046,7 +3974,7 @@
               "name": "TransactionCallbacksTest::ReplyWithCallbacks Update",
               "binds": [
                 "bar",
-                "2026-12-02 17:05:19.978215",
+                "2026-12-23 09:46:59.687841",
                 7
               ]
             },
@@ -4122,7 +4050,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.935396",
+                "2026-12-23 09:46:59.471865",
                 1
               ]
             },
@@ -4198,9 +4126,9 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
-                "2026-12-02 17:05:19.972840",
-                "2026-12-02 17:05:19.972840"
+                "2026-12-23",
+                "2026-12-23 09:46:59.672016",
+                "2026-12-23 09:46:59.672016"
               ]
             },
             {
@@ -4247,7 +4175,7 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
                 "Another topic",
-                "2026-12-02 17:05:19.973625",
+                "2026-12-23 09:46:59.672705",
                 7
               ]
             },
@@ -4273,9 +4201,7 @@
           "line": 243,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -4311,9 +4237,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 245,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -4334,7 +4258,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.937413",
+                "2026-12-23 09:46:59.478106",
                 1
               ]
             }
@@ -4477,7 +4401,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.955105",
+                "2026-12-23 09:46:59.617179",
                 1
               ]
             },
@@ -4546,9 +4470,9 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
-                "2026-12-02 17:05:19.941182",
-                "2026-12-02 17:05:19.941182"
+                "2026-12-23",
+                "2026-12-23 09:46:59.490190",
+                "2026-12-23 09:46:59.490190"
               ]
             },
             {
@@ -4623,7 +4547,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.943433",
+                "2026-12-23 09:46:59.542882",
                 1
               ]
             },
@@ -4705,9 +4629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 351,
@@ -4722,9 +4644,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 352,
@@ -4739,9 +4659,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4799,9 +4717,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4857,7 +4773,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:19.899639', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:19.899639', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (2, 'chew', 2, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048')",
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-23 09:46:59.380589', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-23 09:46:59.380589', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-23 09:46:59.381349', '2026-12-23 09:46:59.381349'), (2, 'chew', 2, NULL, '2026-12-23 09:46:59.381349', '2026-12-23 09:46:59.381349'), (3, 'mochi', 2, NULL, '2026-12-23 09:46:59.381349', '2026-12-23 09:46:59.381349'), (4, 'bulbul', 1, NULL, '2026-12-23 09:46:59.381349', '2026-12-23 09:46:59.381349');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.382251', '2026-12-23 09:46:59.382251'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:46:59.382251', '2026-12-23 09:46:59.382251'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.382251', '2026-12-23 09:46:59.382251'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:46:59.382251', '2026-12-23 09:46:59.382251'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:46:59.382251', '2026-12-23 09:46:59.382251')",
               "name": "Fixtures Load"
             },
             {
@@ -4948,7 +4864,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
               "binds": [
-                "2026-12-02 17:05:19.975154",
+                "2026-12-23 09:46:59.685499",
                 1
               ]
             },
@@ -5023,9 +4939,9 @@
               "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
               "binds": [
                 "New topic",
-                "2026-12-02",
-                "2026-12-02 17:05:19.971030",
-                "2026-12-02 17:05:19.971030"
+                "2026-12-23",
+                "2026-12-23 09:46:59.670466",
+                "2026-12-23 09:46:59.670466"
               ]
             },
             {
@@ -5093,7 +5009,7 @@
               "name": "Pet Update",
               "binds": [
                 "Fluffy the Third",
-                "2026-12-02 17:05:19.951495",
+                "2026-12-23 09:46:59.599779",
                 1
               ]
             },
@@ -5101,7 +5017,7 @@
               "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
               "name": "Owner Update",
               "binds": [
-                "2026-12-02 17:05:19.952255",
+                "2026-12-23 09:46:59.604112",
                 1
               ]
             },
@@ -5167,18 +5083,18 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3392e8e118> Create",
+              "name": "#<Class:0x00007ff7274312c0> Create",
               "binds": [
-                "2026-12-02 17:05:19.916147",
-                "2026-12-02 17:05:19.916147"
+                "2026-12-23 09:46:59.400537",
+                "2026-12-23 09:46:59.400537"
               ]
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3392e8e118> Create",
+              "name": "#<Class:0x00007ff7274312c0> Create",
               "binds": [
-                "2026-12-02 17:05:19.917101",
-                "2026-12-02 17:05:19.917101"
+                "2026-12-23 09:46:59.412205",
+                "2026-12-23 09:46:59.412205"
               ]
             },
             {
@@ -5209,9 +5125,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5268,18 +5182,18 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3392534ba8> Create",
+              "name": "#<Class:0x00007ff72743d840> Create",
               "binds": [
-                "2026-12-02 17:05:19.991737",
-                "2026-12-02 17:05:19.991737"
+                "2026-12-23 09:46:59.748045",
+                "2026-12-23 09:46:59.748045"
               ]
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f3392534ba8> Create",
+              "name": "#<Class:0x00007ff72743d840> Create",
               "binds": [
-                "2026-12-02 17:05:19.992544",
-                "2026-12-02 17:05:19.992544"
+                "2026-12-23 09:46:59.748716",
+                "2026-12-23 09:46:59.748716"
               ]
             },
             {
@@ -5310,9 +5224,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

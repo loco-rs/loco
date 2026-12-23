@@ -1,4 +1,4 @@
-//! The one error type (SPEC §8).
+//! The one error type.
 
 use std::fmt;
 
@@ -86,8 +86,7 @@ pub struct DatabaseError {
 /// `Column` is one; nothing else is.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a column constant",
-    note = "pass a typed column such as `Article::title`, not a string",
-    note = "guide: basics §18 (validations, section by section)"
+    note = "pass a typed column such as `Article::title`, not a string"
 )]
 #[doc(hidden)]
 pub trait ErrorKey {
@@ -526,7 +525,7 @@ pub enum Error {
         /// The column the select did not name.
         column: &'static str,
     },
-    /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
+    /// A deprecated association was used while the mode is `Raise`.
     DeprecatedAssociation(AssociationUse),
     /// `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary
     /// key (Rails `ActiveRecord::IrreversibleOrderError`).
@@ -649,6 +648,12 @@ pub enum Error {
         /// The column the value was written to; `None` when the database does not name it.
         column: Option<String>,
         /// The database's own message (`value too long for type character varying(5)`).
+        message: String,
+    },
+    /// A text value holds a character the database cannot store (PostgreSQL refuses a NUL in a
+    /// text or JSON value; `SQLite` stores it).
+    InvalidText {
+        /// The database's own message (`invalid byte sequence for encoding "UTF8": 0x00`).
         message: String,
     },
     /// The database chose this statement as a deadlock victim.
@@ -871,6 +876,13 @@ pub enum Error {
         /// How many migrations `seaql_migrations` lists.
         count: usize,
     },
+    /// The database has tables but `schema_migrations` records no migration, so
+    /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
+    /// Nothing was changed.
+    UnrecordedDatabase {
+        /// The tables and views found.
+        tables: Vec<String>,
+    },
     /// `seaql_migrations` names migrations that are not in the code, so
     /// [`Migrator::import`](crate::migrate::Migrator::import) changed nothing.
     UnmatchedMigrations {
@@ -1043,6 +1055,7 @@ impl Error {
             Self::ExclusionViolation(_) => "exclusion_violation",
             Self::ValueOutOfRange { .. } => "value_out_of_range",
             Self::ValueTooLong { .. } => "value_too_long",
+            Self::InvalidText { .. } => "invalid_text",
             Self::Deadlock => "deadlock",
             Self::SerializationFailure => "serialization_failure",
             Self::LockTimeout => "lock_timeout",
@@ -1088,6 +1101,7 @@ impl Error {
             Self::InvalidMigrationTimestamp { .. } => "invalid_migration_timestamp",
             Self::PendingMigrations { .. } => "pending_migrations",
             Self::UnimportedMigrations { .. } => "unimported_migrations",
+            Self::UnrecordedDatabase { .. } => "unrecorded_database",
             Self::UnmatchedMigrations { .. } => "unmatched_migrations",
             Self::Database(_) => "database",
         }
@@ -1193,6 +1207,7 @@ impl fmt::Display for Error {
             Self::ExclusionViolation(v) => write!(f, "exclusion violation: {}", v.message),
             Self::ValueOutOfRange { message, .. } => write!(f, "value out of range: {message}"),
             Self::ValueTooLong { message, .. } => write!(f, "value too long: {message}"),
+            Self::InvalidText { message } => write!(f, "invalid text: {message}"),
             Self::Deadlock => f.write_str("deadlock detected"),
             Self::SerializationFailure => f.write_str("serialization failure"),
             Self::LockTimeout => f.write_str("lock timeout"),
@@ -1334,6 +1349,23 @@ impl fmt::Display for Error {
                  Run `cargo loco db migrations import` to carry the records over",
                 if *count == 1 { "" } else { "s" }
             ),
+            Self::UnrecordedDatabase { tables } => {
+                let shown = tables.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+                let more = match tables.len().saturating_sub(5) {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                };
+                write!(
+                    f,
+                    "the database has tables ({shown}{more}) but `schema_migrations` records no \
+                     migration, so there is no telling which ones ran on it. Nothing was changed. \
+                     If this is the wrong database, correct the connection URL. If migrations \
+                     built these tables, restore the rows of `schema_migrations` (one per \
+                     migration that ran). If they did not, run `cargo loco db migrate` to apply \
+                     every migration beside them, or `cargo loco db reset` to drop everything \
+                     and start again"
+                )
+            }
             Self::UnmatchedMigrations { names } => write!(
                 f,
                 "`seaql_migrations` lists migrations that are not in the app: {}. Nothing was \

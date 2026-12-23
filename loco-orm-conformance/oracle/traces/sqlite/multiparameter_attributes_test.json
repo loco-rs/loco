@@ -47,9 +47,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 330,
@@ -64,9 +62,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 331,
@@ -81,9 +77,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 332,
@@ -98,9 +92,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -150,9 +142,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 304,
@@ -167,9 +157,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -225,7 +213,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:11.414380', '2026-12-08 04:37:11.414380')",
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:39.944757', '2026-12-23 09:49:39.944757'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:49:39.944757', '2026-12-23 09:49:39.944757'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:39.944757', '2026-12-23 09:49:39.944757'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:49:39.944757', '2026-12-23 09:49:39.944757'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:39.944757', '2026-12-23 09:49:39.944757')",
               "name": "Fixtures Load"
             },
             {
@@ -267,10 +255,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": "The Street",
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "value": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": "The Street",
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "inner": [
             {
@@ -279,7 +277,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -307,10 +304,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": "The Street",
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "value": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": "The Street",
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "inner": [
             {
@@ -319,7 +326,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -347,10 +353,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": null,
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "value": {
-            "__opaque": "Address"
+            "__object": "Address",
+            "ivars": {
+              "@street": null,
+              "@city": "The City",
+              "@country": "The Country"
+            }
           },
           "inner": [
             {
@@ -359,7 +375,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -428,9 +443,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -489,9 +502,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -941,9 +952,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 269,
@@ -958,9 +967,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1155,9 +1162,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1268,9 +1273,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1337,9 +1340,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1449,9 +1450,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1557,9 +1556,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1619,9 +1616,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 201,
@@ -1629,10 +1624,34 @@
           "kind": "assert_equal",
           "at": 191,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -1642,9 +1661,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1751,9 +1768,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1847,9 +1862,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 316,
@@ -1864,9 +1877,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 317,
@@ -1881,9 +1892,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 318,
@@ -1898,9 +1907,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1950,9 +1957,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 297,
@@ -1967,9 +1972,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2019,9 +2022,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

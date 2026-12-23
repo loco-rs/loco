@@ -40,9 +40,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:03:23.808379",
-                "2026-12-02 17:03:23.808326",
-                "2026-12-02 17:03:23.808326",
+                "2026-12-23 09:42:17.633029",
+                "2026-12-23 09:42:17.632986",
+                "2026-12-23 09:42:17.632986",
                 0
               ]
             },
@@ -66,9 +66,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 525,
@@ -102,8 +100,8 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:03:24",
-                "2026-12-02 17:03:24",
+                "2026-12-23 09:42:18",
+                "2026-12-23 09:42:18",
                 1
               ]
             },
@@ -135,20 +133,18 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 527,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:23.808326Z",
+          "value": "2026-12-23T09:42:17.632986Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:24.000000Z"
+            "2026-12-23T09:42:18.000000Z"
           ],
           "inner": [
             {
@@ -161,9 +157,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -174,12 +168,12 @@
           "line": 528,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:23.808379Z",
+          "value": "2026-12-23T09:42:17.633029Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:24.000000Z"
+            "2026-12-23T09:42:18.000000Z"
           ],
           "inner": [
             {
@@ -192,9 +186,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -240,8 +232,8 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"wheels_owned_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
               "name": "Car Update",
               "binds": [
-                "2026-12-02 17:03:25",
-                "2026-12-02 17:03:25",
+                "2026-12-23 09:42:19",
+                "2026-12-23 09:42:19",
                 2,
                 1,
                 1
@@ -275,20 +267,18 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 538,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:24.000000Z",
+          "value": "2026-12-23T09:42:18.000000Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:25.000000Z"
+            "2026-12-23T09:42:19.000000Z"
           ],
           "inner": [
             {
@@ -301,9 +291,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -314,12 +302,12 @@
           "line": 539,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:24.000000Z",
+          "value": "2026-12-23T09:42:18.000000Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:25.000000Z"
+            "2026-12-23T09:42:19.000000Z"
           ],
           "inner": [
             {
@@ -332,9 +320,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -381,8 +367,8 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:03:26",
-                "2026-12-02 17:03:26",
+                "2026-12-23 09:42:20",
+                "2026-12-23 09:42:20",
                 1
               ]
             },
@@ -414,20 +400,18 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 549,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:25.000000Z",
+          "value": "2026-12-23T09:42:19.000000Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:26.000000Z"
+            "2026-12-23T09:42:20.000000Z"
           ],
           "inner": [
             {
@@ -440,9 +424,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -453,12 +435,12 @@
           "line": 550,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T17:03:25.000000Z",
+          "value": "2026-12-23T09:42:19.000000Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:03:26.000000Z"
+            "2026-12-23T09:42:20.000000Z"
           ],
           "inner": [
             {
@@ -471,9 +453,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -525,8 +505,8 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:03:23.822174",
-                "2026-12-02 17:03:23.822174",
+                "2026-12-23 09:42:17.648308",
+                "2026-12-23 09:42:17.648308",
                 1
               ]
             },
@@ -550,9 +530,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 555,
@@ -566,18 +544,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 556,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -597,7 +571,7 @@
               "name": "Car Update",
               "binds": [
                 "herbie",
-                "2026-12-02 17:03:23.823369",
+                "2026-12-23 09:42:17.650112",
                 5,
                 1,
                 4
@@ -642,8 +616,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.580048Z",
-              "updated_at": "2026-12-02T17:03:23.580048Z"
+              "created_at": "2026-12-23T09:42:17.260514Z",
+              "updated_at": "2026-12-23T09:42:17.260514Z"
             }
           },
           "passed": true,
@@ -752,8 +726,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.580048Z",
-              "updated_at": "2026-12-02T17:03:23.580048Z"
+              "created_at": "2026-12-23T09:42:17.260514Z",
+              "updated_at": "2026-12-23T09:42:17.260514Z"
             }
           },
           "passed": true,
@@ -779,7 +753,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"peoples_treasures\";\nDELETE FROM \"references\";\nDELETE FROM \"string_key_objects\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.580048', '2026-12-02 17:03:23.580048'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.580048', '2026-12-02 17:03:23.580048'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.580048', '2026-12-02 17:03:23.580048');\nINSERT INTO \"peoples_treasures\" (\"rich_person_id\", \"treasure_id\") VALUES (762146111, 307951437);\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0');\nINSERT INTO \"string_key_objects\" (\"id\", \"name\", \"lock_version\") VALUES ('record1', 'first record', '0'), ('record2', 'second record', '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"peoples_treasures\";\nDELETE FROM \"references\";\nDELETE FROM \"string_key_objects\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.260514', '2026-12-23 09:42:17.260514'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.260514', '2026-12-23 09:42:17.260514'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.260514', '2026-12-23 09:42:17.260514');\nINSERT INTO \"peoples_treasures\" (\"rich_person_id\", \"treasure_id\") VALUES (762146111, 307951437);\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0');\nINSERT INTO \"string_key_objects\" (\"id\", \"name\", \"lock_version\") VALUES ('record1', 'first record', '0'), ('record2', 'second record', '0')",
               "name": "Fixtures Load"
             },
             {
@@ -977,9 +951,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 396,
@@ -994,9 +966,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 397,
@@ -1011,18 +981,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 399,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "LockWithoutDefault",
@@ -1076,9 +1042,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1148,7 +1112,7 @@
               "binds": [
                 "Douglas Adams",
                 43,
-                "2026-12-02 17:03:23.727558",
+                "2026-12-23 09:42:17.511433",
                 1,
                 42
               ]
@@ -1202,8 +1166,8 @@
               "name": "Person Create",
               "binds": [
                 "bianca",
-                "2026-12-02 17:03:23.828023",
-                "2026-12-02 17:03:23.828023",
+                "2026-12-23 09:42:17.654238",
+                "2026-12-23 09:42:17.654238",
                 0
               ]
             },
@@ -1227,9 +1191,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 276,
@@ -1254,7 +1216,7 @@
               "name": "Person Update",
               "binds": [
                 "bianca2",
-                "2026-12-02 17:03:23.829706",
+                "2026-12-23 09:42:17.655781",
                 1,
                 4,
                 0
@@ -1280,9 +1242,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1348,9 +1308,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 262,
@@ -1399,9 +1357,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 266,
@@ -1510,9 +1466,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 101,
@@ -1537,7 +1491,7 @@
               "name": "Person Update",
               "binds": [
                 "stu",
-                "2026-12-02 17:03:23.785302",
+                "2026-12-23 09:42:17.603336",
                 1,
                 1,
                 0
@@ -1563,9 +1517,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 104,
@@ -1673,8 +1625,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.580048Z",
-              "updated_at": "2026-12-02T17:03:23.785302Z"
+              "created_at": "2026-12-23T09:42:17.260514Z",
+              "updated_at": "2026-12-23T09:42:17.603336Z"
             }
           },
           "passed": true,
@@ -1763,9 +1715,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 108,
@@ -1784,9 +1734,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 109,
@@ -1879,8 +1827,8 @@
               "name": "Person Create",
               "binds": [
                 "mira2",
-                "2026-12-02 17:03:23.846475",
-                "2026-12-02 17:03:23.846475",
+                "2026-12-23 09:42:17.663969",
+                "2026-12-23 09:42:17.663969",
                 0
               ]
             },
@@ -1912,9 +1860,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 162,
@@ -1948,7 +1894,7 @@
               "name": "Person Update",
               "binds": [
                 "mira3",
-                "2026-12-02 17:03:23.848265",
+                "2026-12-23 09:42:17.667015",
                 1,
                 4,
                 0
@@ -1967,7 +1913,7 @@
               "name": "Person Update",
               "binds": [
                 "sue",
-                "2026-12-02 17:03:23.849491",
+                "2026-12-23 09:42:17.668239",
                 1,
                 4,
                 0
@@ -2001,8 +1947,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 0,
-              "created_at": "2026-12-02T17:03:23.846475Z",
-              "updated_at": "2026-12-02T17:03:23.849491Z"
+              "created_at": "2026-12-23T09:42:17.663969Z",
+              "updated_at": "2026-12-23T09:42:17.668239Z"
             }
           },
           "value": {
@@ -2022,8 +1968,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 0,
-              "created_at": "2026-12-02T17:03:23.846475Z",
-              "updated_at": "2026-12-02T17:03:23.849491Z"
+              "created_at": "2026-12-23T09:42:17.663969Z",
+              "updated_at": "2026-12-23T09:42:17.668239Z"
             }
           },
           "inner": [
@@ -2033,9 +1979,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected.attributes.created_at",
@@ -2108,9 +2052,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
@@ -2135,7 +2077,7 @@
               "name": "Person Update",
               "binds": [
                 "stu",
-                "2026-12-02 17:03:23.834847",
+                "2026-12-23 09:42:17.660983",
                 1,
                 1,
                 0
@@ -2161,9 +2103,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 89,
@@ -2197,7 +2137,7 @@
               "name": "Person Update",
               "binds": [
                 "sue",
-                "2026-12-02 17:03:23.836136",
+                "2026-12-23 09:42:17.662159",
                 1,
                 1,
                 0
@@ -2268,8 +2208,8 @@
               "name": "Person Create",
               "binds": [
                 "anika2",
-                "2026-12-02 17:03:23.738445",
-                "2026-12-02 17:03:23.738445",
+                "2026-12-23 09:42:17.542544",
+                "2026-12-23 09:42:17.542544",
                 0
               ]
             },
@@ -2301,9 +2241,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 141,
@@ -2328,7 +2266,7 @@
               "name": "Person Update",
               "binds": [
                 "anika3",
-                "2026-12-02 17:03:23.740227",
+                "2026-12-23 09:42:17.544146",
                 1,
                 4,
                 0
@@ -2354,9 +2292,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 145,
@@ -2390,7 +2326,7 @@
               "name": "Person Update",
               "binds": [
                 "sue",
-                "2026-12-02 17:03:23.741579",
+                "2026-12-23 09:42:17.546494",
                 1,
                 4,
                 0
@@ -2446,8 +2382,8 @@
               "binds": [
                 "anika",
                 0,
-                "2026-12-02 17:03:23.832117",
-                "2026-12-02 17:03:23.832117"
+                "2026-12-23 09:42:17.658414",
+                "2026-12-23 09:42:17.658414"
               ]
             },
             {
@@ -2500,8 +2436,8 @@
               "binds": [
                 "Douglas Adams",
                 42,
-                "2026-12-02 17:03:23.851763",
-                "2026-12-02 17:03:23.851763"
+                "2026-12-23 09:42:17.670203",
+                "2026-12-23 09:42:17.670203"
               ]
             },
             {
@@ -2575,9 +2511,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 120,
@@ -2602,7 +2536,7 @@
               "name": "Person Update",
               "binds": [
                 "stu",
-                "2026-12-02 17:03:23.779436",
+                "2026-12-23 09:42:17.595373",
                 1,
                 1,
                 0
@@ -2628,9 +2562,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 124,
@@ -2664,7 +2596,7 @@
               "name": "Person Update",
               "binds": [
                 "sue",
-                "2026-12-02 17:03:23.780928",
+                "2026-12-23 09:42:17.596699",
                 1,
                 1,
                 0
@@ -2709,7 +2641,7 @@
               "name": "Person Update",
               "binds": [
                 "sue2",
-                "2026-12-02 17:03:23.780928",
+                "2026-12-23 09:42:17.596699",
                 1,
                 1,
                 0
@@ -2764,8 +2696,8 @@
               "name": "LockWithCustomColumnWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.732267",
-                "2026-12-02 17:03:23.732267",
+                "2026-12-23 09:42:17.515559",
+                "2026-12-23 09:42:17.515559",
                 0
               ]
             },
@@ -2789,9 +2721,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 466,
@@ -2828,7 +2758,7 @@
               "name": "LockWithCustomColumnWithoutDefault Update",
               "binds": [
                 "title2",
-                "2026-12-02 17:03:23.733567",
+                "2026-12-23 09:42:17.516788",
                 1,
                 1,
                 0
@@ -2878,9 +2808,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 474,
@@ -2917,8 +2845,8 @@
               "name": "LockWithCustomColumnWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.735560",
-                "2026-12-02 17:03:23.735560",
+                "2026-12-23 09:42:17.525950",
+                "2026-12-23 09:42:17.525950",
                 0
               ]
             },
@@ -2966,9 +2894,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3017,9 +2943,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 433,
@@ -3043,8 +2967,8 @@
               "sql": "INSERT INTO \"lock_without_defaults_cust\" (\"created_at\", \"updated_at\", \"custom_lock_version\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "LockWithCustomColumnWithoutDefault Create",
               "binds": [
-                "2026-12-02 17:03:23.825396",
-                "2026-12-02 17:03:23.825396",
+                "2026-12-23 09:42:17.652105",
+                "2026-12-23 09:42:17.652105",
                 0
               ]
             },
@@ -3076,9 +3000,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3146,9 +3068,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 445,
@@ -3163,9 +3083,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 446,
@@ -3179,18 +3097,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 451,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -3210,7 +3124,7 @@
               "name": "LockWithCustomColumnWithoutDefault Update",
               "binds": [
                 "new title1",
-                "2026-12-02 17:03:23.805006",
+                "2026-12-23 09:42:17.623060",
                 1,
                 1
               ]
@@ -3235,9 +3149,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 453,
@@ -3252,9 +3164,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 455,
@@ -3288,7 +3198,7 @@
               "name": "LockWithCustomColumnWithoutDefault Update",
               "binds": [
                 "new title2",
-                "2026-12-02 17:03:23.806279",
+                "2026-12-23 09:42:17.623944",
                 1,
                 1
               ]
@@ -3313,9 +3223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 457,
@@ -3330,9 +3238,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3376,8 +3282,8 @@
               "name": "LockWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.703770",
-                "2026-12-02 17:03:23.703770",
+                "2026-12-23 09:42:17.478644",
+                "2026-12-23 09:42:17.478644",
                 0
               ]
             },
@@ -3401,9 +3307,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 409,
@@ -3440,7 +3344,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "title2",
-                "2026-12-02 17:03:23.705220",
+                "2026-12-23 09:42:17.480002",
                 1,
                 3,
                 0
@@ -3490,9 +3394,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 417,
@@ -3529,8 +3431,8 @@
               "name": "LockWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.707685",
-                "2026-12-02 17:03:23.707685",
+                "2026-12-23 09:42:17.481844",
+                "2026-12-23 09:42:17.481844",
                 0
               ]
             },
@@ -3578,9 +3480,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3629,9 +3529,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 289,
@@ -3655,8 +3553,8 @@
               "sql": "INSERT INTO \"lock_without_defaults\" (\"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "LockWithoutDefault Create",
               "binds": [
-                "2026-12-02 17:03:23.769274",
-                "2026-12-02 17:03:23.769274",
+                "2026-12-23 09:42:17.586648",
+                "2026-12-23 09:42:17.586648",
                 0
               ]
             },
@@ -3688,9 +3586,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3759,9 +3655,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 355,
@@ -3776,9 +3670,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 356,
@@ -3792,18 +3684,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 361,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -3823,7 +3711,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "new title1",
-                "2026-12-02 17:03:23.667983",
+                "2026-12-23 09:42:17.412236",
                 1,
                 3
               ]
@@ -3848,9 +3736,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 363,
@@ -3865,9 +3751,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 365,
@@ -3901,7 +3785,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "new title2",
-                "2026-12-02 17:03:23.669090",
+                "2026-12-23 09:42:17.420173",
                 1,
                 3
               ]
@@ -3926,9 +3810,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 367,
@@ -3943,9 +3825,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4011,9 +3891,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 67,
@@ -4062,9 +3940,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 69,
@@ -4156,9 +4032,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 73,
@@ -4177,9 +4051,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 74,
@@ -4278,9 +4150,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 52,
@@ -4329,9 +4199,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 56,
@@ -4429,9 +4297,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:03:23.642126",
-                "2026-12-02 17:03:23.642015",
-                "2026-12-02 17:03:23.642015",
+                "2026-12-23 09:42:17.371049",
+                "2026-12-23 09:42:17.370948",
+                "2026-12-23 09:42:17.370948",
                 0
               ]
             },
@@ -4465,8 +4333,8 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:03:23.650758",
-                "2026-12-02 17:03:23.650758",
+                "2026-12-23 09:42:17.387572",
+                "2026-12-23 09:42:17.387572",
                 1
               ]
             },
@@ -4609,9 +4477,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4733,7 +4599,7 @@
               "name": "Person Update",
               "binds": [
                 "anika2",
-                "2026-12-02 17:03:23.751840",
+                "2026-12-23 09:42:17.566186",
                 1,
                 1,
                 0
@@ -4846,9 +4712,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 492,
@@ -4926,8 +4790,8 @@
               "name": "RichPerson Create",
               "binds": [
                 "Jonrun_before_createrun_before_validation",
-                "2026-12-02 17:03:23.611052",
-                "2026-12-02 17:03:23.611052",
+                "2026-12-23 09:42:17.325787",
+                "2026-12-23 09:42:17.325787",
                 0
               ]
             },
@@ -5021,9 +4885,7 @@
                 "rich_person_id",
                 "treasure_id"
               ],
-              "rows": [
-
-              ]
+              "rows": []
             }
           },
           "inner": [
@@ -5109,7 +4971,7 @@
               "sql": "UPDATE \"people\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
               "name": "Person Update",
               "binds": [
-                "2026-12-02 17:03:23.724736",
+                "2026-12-23 09:42:17.504697",
                 1,
                 1,
                 0
@@ -5143,9 +5005,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 186,
@@ -5164,9 +5024,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 187,
@@ -5187,9 +5045,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5249,9 +5105,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 302,
@@ -5275,7 +5129,7 @@
               "sql": "UPDATE \"lock_without_defaults\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"lock_without_defaults\".\"id\" = ? AND \"lock_without_defaults\".\"lock_version\" IS NULL",
               "name": "LockWithoutDefault Update",
               "binds": [
-                "2026-12-02 17:03:23.633838",
+                "2026-12-23 09:42:17.358685",
                 1,
                 3
               ]
@@ -5308,9 +5162,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 304,
@@ -5329,9 +5181,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 305,
@@ -5352,9 +5202,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5407,8 +5255,8 @@
               "name": "Person Create",
               "binds": [
                 "Mehmet Emin",
-                "2026-12-02 17:03:23.711185",
-                "2026-12-02 17:03:23.711185",
+                "2026-12-23 09:42:17.485890",
+                "2026-12-23 09:42:17.485890",
                 0
               ]
             },
@@ -5433,7 +5281,7 @@
               "name": "Person Update",
               "binds": [
                 "M",
-                "2026-12-02 17:03:23.712982",
+                "2026-12-23 09:42:17.487245",
                 1,
                 4,
                 0
@@ -5451,7 +5299,7 @@
               "sql": "UPDATE \"people\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
               "name": "Person Update",
               "binds": [
-                "2026-12-02 17:03:23.714517",
+                "2026-12-23 09:42:17.488242",
                 1,
                 4,
                 0
@@ -5485,9 +5333,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5540,8 +5386,8 @@
               "name": "LockWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.595326",
-                "2026-12-02 17:03:23.595326",
+                "2026-12-23 09:42:17.283844",
+                "2026-12-23 09:42:17.283844",
                 0
               ]
             },
@@ -5566,7 +5412,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "title2",
-                "2026-12-02 17:03:23.596332",
+                "2026-12-23 09:42:17.290413",
                 1,
                 3,
                 0
@@ -5584,7 +5430,7 @@
               "sql": "UPDATE \"lock_without_defaults\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"lock_without_defaults\".\"id\" = ? AND \"lock_without_defaults\".\"lock_version\" = ?",
               "name": "LockWithoutDefault Update",
               "binds": [
-                "2026-12-02 17:03:23.597388",
+                "2026-12-23 09:42:17.291730",
                 1,
                 3,
                 0
@@ -5618,9 +5464,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5691,9 +5535,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5711,9 +5553,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": false,
           "inner": [
@@ -5759,9 +5599,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5823,8 +5661,8 @@
               "name": "LockWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.754111",
-                "2026-12-02 17:03:23.754111",
+                "2026-12-23 09:42:17.567996",
+                "2026-12-23 09:42:17.567996",
                 0
               ]
             },
@@ -5866,9 +5704,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5962,9 +5798,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6025,7 +5859,7 @@
               "name": "Person Update",
               "binds": [
                 2,
-                "2026-12-02 17:03:23.717394",
+                "2026-12-23 09:42:17.494732",
                 1,
                 1,
                 0
@@ -6059,8 +5893,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.580048Z",
-              "updated_at": "2026-12-02T17:03:23.719423Z"
+              "created_at": "2026-12-23T09:42:17.260514Z",
+              "updated_at": "2026-12-23T09:42:17.496253Z"
             }
           },
           "passed": true,
@@ -6082,7 +5916,7 @@
               "name": "Person Update",
               "binds": [
                 42,
-                "2026-12-02 17:03:23.719423",
+                "2026-12-23 09:42:17.496253",
                 1,
                 1,
                 0
@@ -6199,9 +6033,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 379,
@@ -6216,9 +6048,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 380,
@@ -6233,18 +6063,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 382,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -6264,7 +6090,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "new title1",
-                "2026-12-02 17:03:23.664689",
+                "2026-12-23 09:42:17.407745",
                 1,
                 3
               ]
@@ -6289,9 +6115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 384,
@@ -6306,9 +6130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6326,9 +6148,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -6364,8 +6184,8 @@
               "name": "Person Create",
               "binds": [
                 "anika",
-                "2026-12-02 17:03:23.854415",
-                "2026-12-02 17:03:23.854415",
+                "2026-12-23 09:42:17.672150",
+                "2026-12-23 09:42:17.672150",
                 0
               ]
             },
@@ -6478,7 +6298,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.525156', '2026-12-02 17:03:23.525156'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.525156', '2026-12-02 17:03:23.525156'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.525156', '2026-12-02 17:03:23.525156');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.170870', '2026-12-23 09:42:17.170870'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.170870', '2026-12-23 09:42:17.170870'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.170870', '2026-12-23 09:42:17.170870');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -6521,9 +6341,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -6573,9 +6391,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 14,
@@ -6624,7 +6440,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.483754', '2026-12-02 17:03:23.483754'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.483754', '2026-12-02 17:03:23.483754'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.483754', '2026-12-02 17:03:23.483754');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.120563', '2026-12-23 09:42:17.120563'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.120563', '2026-12-23 09:42:17.120563'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.120563', '2026-12-23 09:42:17.120563');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -6667,9 +6483,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -6719,9 +6533,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 22,
@@ -6769,7 +6581,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.340464', '2026-12-02 17:03:23.340464'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.340464', '2026-12-02 17:03:23.340464'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.340464', '2026-12-02 17:03:23.340464');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.934993', '2026-12-23 09:42:16.934993'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.934993', '2026-12-23 09:42:16.934993'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.934993', '2026-12-23 09:42:16.934993');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -6797,8 +6609,8 @@
               "name": "Person Create",
               "binds": [
                 "fjord",
-                "2026-12-02 17:03:23.363295",
-                "2026-12-02 17:03:23.363295",
+                "2026-12-23 09:42:16.954149",
+                "2026-12-23 09:42:16.954149",
                 0
               ]
             },
@@ -6863,8 +6675,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 0,
-              "created_at": "2026-12-02T17:03:23.363295Z",
-              "updated_at": "2026-12-02T17:03:23.363295Z",
+              "created_at": "2026-12-23T09:42:16.954149Z",
+              "updated_at": "2026-12-23T09:42:16.954149Z",
               "personal_legacy_things_count": 1
             }
           },
@@ -6958,9 +6770,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 640,
@@ -7074,7 +6884,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.557436', '2026-12-02 17:03:23.557436'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.557436', '2026-12-02 17:03:23.557436'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.557436', '2026-12-02 17:03:23.557436');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.228355', '2026-12-23 09:42:17.228355'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.228355', '2026-12-23 09:42:17.228355'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.228355', '2026-12-23 09:42:17.228355');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7115,9 +6925,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 656,
@@ -7209,7 +7017,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.541891', '2026-12-02 17:03:23.541891'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.541891', '2026-12-02 17:03:23.541891'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.541891', '2026-12-02 17:03:23.541891');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.207205', '2026-12-23 09:42:17.207205'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.207205', '2026-12-23 09:42:17.207205'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.207205', '2026-12-23 09:42:17.207205');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7233,8 +7041,8 @@
               "name": "LockWithoutDefault Create",
               "binds": [
                 "title1",
-                "2026-12-02 17:03:23.551181",
-                "2026-12-02 17:03:23.551181",
+                "2026-12-23 09:42:17.216459",
+                "2026-12-23 09:42:17.216459",
                 0
               ]
             },
@@ -7259,7 +7067,7 @@
               "name": "LockWithoutDefault Update",
               "binds": [
                 "title2",
-                "2026-12-02 17:03:23.553306",
+                "2026-12-23 09:42:17.225452",
                 1,
                 1,
                 0
@@ -7309,9 +7117,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -7360,7 +7166,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.562231', '2026-12-02 17:03:23.562231'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.562231', '2026-12-02 17:03:23.562231'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.562231', '2026-12-02 17:03:23.562231');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.232981', '2026-12-23 09:42:17.232981'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.232981', '2026-12-23 09:42:17.232981'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.232981', '2026-12-23 09:42:17.232981');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7403,9 +7209,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -7455,9 +7259,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 14,
@@ -7506,7 +7308,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.415171', '2026-12-02 17:03:23.415171'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.415171', '2026-12-02 17:03:23.415171'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.415171', '2026-12-02 17:03:23.415171');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.030910', '2026-12-23 09:42:17.030910'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.030910', '2026-12-23 09:42:17.030910'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.030910', '2026-12-23 09:42:17.030910');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7549,9 +7351,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -7601,9 +7401,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 22,
@@ -7652,7 +7450,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.464712', '2026-12-02 17:03:23.464712'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.464712', '2026-12-02 17:03:23.464712'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.464712', '2026-12-02 17:03:23.464712');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.085758', '2026-12-23 09:42:17.085758'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:17.085758', '2026-12-23 09:42:17.085758'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:17.085758', '2026-12-23 09:42:17.085758');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7695,9 +7493,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -7747,9 +7543,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 14,
@@ -7798,7 +7592,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.299429', '2026-12-02 17:03:23.299429'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.299429', '2026-12-02 17:03:23.299429'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.299429', '2026-12-02 17:03:23.299429');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
+              "sql": "DELETE FROM \"legacy_things\";\nDELETE FROM \"people\";\nDELETE FROM \"references\";\nINSERT INTO \"legacy_things\" (\"id\", \"tps_report_number\", \"version\") VALUES (1, 500, '0');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.867826', '2026-12-23 09:42:16.867826'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.867826', '2026-12-23 09:42:16.867826'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.867826', '2026-12-23 09:42:16.867826');\nINSERT INTO \"references\" (\"id\", \"person_id\", \"job_id\", \"favorite\", \"lock_version\") VALUES (1, 1, 3, FALSE, '0'), (2, 1, 1, TRUE, '0'), (3, 2, 1, FALSE, '0')",
               "name": "Fixtures Load"
             },
             {
@@ -7841,9 +7635,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 690,
@@ -7893,9 +7685,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 22,
@@ -7913,9 +7703,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -7934,8 +7722,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.188235Z",
-              "updated_at": "2026-12-02T17:03:23.188235Z"
+              "created_at": "2026-12-23T09:42:16.728954Z",
+              "updated_at": "2026-12-23T09:42:16.728954Z"
             }
           },
           "inner": [
@@ -7967,7 +7755,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.188235', '2026-12-02 17:03:23.188235'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.188235', '2026-12-02 17:03:23.188235'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.188235', '2026-12-02 17:03:23.188235');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.728954', '2026-12-23 09:42:16.728954'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.728954', '2026-12-23 09:42:16.728954'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.728954', '2026-12-23 09:42:16.728954');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8029,9 +7817,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -8050,8 +7836,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.179115Z",
-              "updated_at": "2026-12-02T17:03:23.179115Z"
+              "created_at": "2026-12-23T09:42:16.714220Z",
+              "updated_at": "2026-12-23T09:42:16.714220Z"
             }
           },
           "inner": [
@@ -8083,7 +7869,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.179115', '2026-12-02 17:03:23.179115'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.179115', '2026-12-02 17:03:23.179115'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.179115', '2026-12-02 17:03:23.179115');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.714220', '2026-12-23 09:42:16.714220'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.714220', '2026-12-23 09:42:16.714220'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.714220', '2026-12-23 09:42:16.714220');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8177,7 +7963,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.149673', '2026-12-02 17:03:23.149673'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.149673', '2026-12-02 17:03:23.149673'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.149673', '2026-12-02 17:03:23.149673');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.672681', '2026-12-23 09:42:16.672681'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.672681', '2026-12-23 09:42:16.672681'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.672681', '2026-12-23 09:42:16.672681');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8222,9 +8008,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -8242,9 +8026,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -8280,7 +8062,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.229207', '2026-12-02 17:03:23.229207'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.229207', '2026-12-02 17:03:23.229207'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.229207', '2026-12-02 17:03:23.229207');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.777433', '2026-12-23 09:42:16.777433'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.777433', '2026-12-23 09:42:16.777433'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.777433', '2026-12-23 09:42:16.777433');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8385,7 +8167,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.214677', '2026-12-02 17:03:23.214677'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.214677', '2026-12-02 17:03:23.214677'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.214677', '2026-12-02 17:03:23.214677');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.759953', '2026-12-23 09:42:16.759953'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.759953', '2026-12-23 09:42:16.759953'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.759953', '2026-12-23 09:42:16.759953');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8442,9 +8224,7 @@
           "at": 820,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 854,
@@ -8453,9 +8233,7 @@
           "at": 820,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 821,
@@ -8463,9 +8241,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -8483,9 +8259,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -8504,8 +8278,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.246688Z",
-              "updated_at": "2026-12-02T17:03:23.246688Z"
+              "created_at": "2026-12-23T09:42:16.803157Z",
+              "updated_at": "2026-12-23T09:42:16.803157Z"
             }
           },
           "inner": [
@@ -8537,7 +8311,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.246688', '2026-12-02 17:03:23.246688'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.246688', '2026-12-02 17:03:23.246688'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.246688', '2026-12-02 17:03:23.246688');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.803157', '2026-12-23 09:42:16.803157'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.803157', '2026-12-23 09:42:16.803157'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.803157', '2026-12-23 09:42:16.803157');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8622,7 +8396,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.159128', '2026-12-02 17:03:23.159128'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.159128', '2026-12-02 17:03:23.159128'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.159128', '2026-12-02 17:03:23.159128');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.684782', '2026-12-23 09:42:16.684782'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.684782', '2026-12-23 09:42:16.684782'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.684782', '2026-12-23 09:42:16.684782');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8662,7 +8436,7 @@
               "name": "Person Update",
               "binds": [
                 "fooman",
-                "2026-12-02 17:03:23.166383",
+                "2026-12-23 09:42:16.696878",
                 1,
                 1,
                 0
@@ -8730,7 +8504,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.170306', '2026-12-02 17:03:23.170306'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.170306', '2026-12-02 17:03:23.170306'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.170306', '2026-12-02 17:03:23.170306');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.702174', '2026-12-23 09:42:16.702174'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.702174', '2026-12-23 09:42:16.702174'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.702174', '2026-12-23 09:42:16.702174');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8808,9 +8582,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -8858,7 +8630,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.065450', '2026-12-02 17:03:23.065450'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.065450', '2026-12-02 17:03:23.065450'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.065450', '2026-12-02 17:03:23.065450');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
+              "sql": "DELETE FROM \"people\";\nDELETE FROM \"readers\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.622136', '2026-12-23 09:42:16.622136'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.622136', '2026-12-23 09:42:16.622136'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.622136', '2026-12-23 09:42:16.622136');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10)",
               "name": "Fixtures Load"
             },
             {
@@ -8898,7 +8670,7 @@
               "name": "Person Update",
               "binds": [
                 "fooman",
-                "2026-12-02 17:03:23.145227",
+                "2026-12-23 09:42:16.669502",
                 1,
                 1,
                 0
@@ -9072,7 +8844,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.255918', '2026-12-02 17:03:23.255918'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:03:23.255918', '2026-12-02 17:03:23.255918'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:03:23.255918', '2026-12-02 17:03:23.255918')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.834495', '2026-12-23 09:42:16.834495'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:42:16.834495', '2026-12-23 09:42:16.834495'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:42:16.834495', '2026-12-23 09:42:16.834495')",
               "name": "Fixtures Load"
             },
             {
@@ -9121,9 +8893,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -9142,8 +8912,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 0,
-              "created_at": "2026-12-02T17:03:23.255918Z",
-              "updated_at": "2026-12-02T17:03:23.255918Z"
+              "created_at": "2026-12-23T09:42:16.834495Z",
+              "updated_at": "2026-12-23T09:42:16.834495Z"
             }
           },
           "inner": [
@@ -9201,9 +8971,7 @@
           "kind": "assert_nothing_raised",
           "at": 887,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -9222,8 +8990,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 0,
-              "created_at": "2026-12-02T17:03:23.255918Z",
-              "updated_at": "2026-12-02T17:03:23.255918Z"
+              "created_at": "2026-12-23T09:42:16.834495Z",
+              "updated_at": "2026-12-23T09:42:16.834495Z"
             }
           },
           "inner": [
@@ -9332,9 +9100,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -9353,8 +9119,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.255918Z",
-              "updated_at": "2026-12-02T17:03:23.255918Z"
+              "created_at": "2026-12-23T09:42:16.834495Z",
+              "updated_at": "2026-12-23T09:42:16.834495Z"
             }
           },
           "inner": [
@@ -9405,9 +9171,7 @@
           "kind": "assert_nothing_raised",
           "at": 960,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__record": "Person",
@@ -9426,8 +9190,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T17:03:23.255918Z",
-              "updated_at": "2026-12-02T17:03:23.255918Z"
+              "created_at": "2026-12-23T09:42:16.834495Z",
+              "updated_at": "2026-12-23T09:42:16.834495Z"
             }
           },
           "inner": [
@@ -9522,9 +9286,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -9586,9 +9348,7 @@
           "kind": "assert_nothing_raised",
           "at": 925,
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [

@@ -284,4 +284,30 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
     }
+
+    /// The skill shows how to run `loco new`: every such line has to parse.
+    #[test]
+    fn the_skill_names_a_command_line_that_exists() {
+        use clap::Parser;
+
+        let page = include_str!("../../base_template/.claude/skills/loco/starter-app.md");
+        let lines: Vec<_> = page
+            .lines()
+            .filter(|line| line.starts_with("loco new "))
+            .collect();
+        assert!(!lines.is_empty(), "no `loco new` line in starter-app.md");
+        for line in lines {
+            if let Err(error) = Cli::try_parse_from(line.split_whitespace()) {
+                panic!("{line}: {error}");
+            }
+        }
+        for flag in ["db", "bg", "assets", "embedded-assets", "name"] {
+            assert!(
+                Cli::command()
+                    .find_subcommand("new")
+                    .is_some_and(|new| new.get_arguments().any(|arg| arg.get_long() == Some(flag))),
+                "`loco new` has no --{flag}"
+            );
+        }
+    }
 }

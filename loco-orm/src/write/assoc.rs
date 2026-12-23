@@ -1,4 +1,4 @@
-//! Association writers (SPEC §5.2): `post.assoc(Post::comments).create(new).on(&db)`.
+//! Association writers: `post.assoc(Post::comments).create(new).on(&db)`.
 //!
 //! `record.assoc(Relation)` answers a proxy chosen by the relation's kind, so a method that
 //! does not exist for the kind (`set` on a `has_many`) does not compile. Every method takes
@@ -43,7 +43,7 @@ pub trait PartialRow<M: Model>: Sized {
     /// The rows a relation reaches from this shape's values, before any save (Rails reads an
     /// unsaved record's association by the key it was given: `Cpk::Book.new(id: [1, 10]).chapters`).
     /// The columns the relation's first link reads must be set; one that is not reaches nothing.
-    /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
+    /// Reads, never writes: the shape is not a stored row, so the rows are those the
     /// database holds for the values.
     fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where

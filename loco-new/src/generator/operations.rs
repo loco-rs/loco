@@ -96,6 +96,10 @@ impl Executer for Handle {
         self.push(&["template", &text(path)]);
         Ok(())
     }
+    fn copy_template_to(&self, from: &Path, to: &Path, _: &Settings) -> executer::Result<()> {
+        self.push(&["template_to", &text(from), &text(to)]);
+        Ok(())
+    }
     fn copy_template_dir(&self, path: &Path, _: &Settings) -> executer::Result<()> {
         self.push(&["template_dir", &text(path)]);
         Ok(())

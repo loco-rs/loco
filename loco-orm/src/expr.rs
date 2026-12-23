@@ -1,4 +1,4 @@
-//! Expressions, comparisons, conditions and orderings (SPEC §3, §4.3).
+//! Expressions, comparisons, conditions and orderings.
 
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
@@ -1006,8 +1006,7 @@ impl<S, K> Clone for Sort<S, K> {
 /// tuple of those.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot order a `{S}` query",
-    note = "`order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
-    note = "guide: querying §4 (ordering)"
+    note = "`order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those"
 )]
 #[doc(hidden)]
 pub trait IntoOrder<S, I> {
@@ -1073,7 +1072,7 @@ impl<S> IntoOrder<S, ()> for () {
 }
 
 /// `order_tuple!` for the arities 2 to the list's length (a single term is `Sort` or a bare
-/// expression): each step implements the whole list and recurses on its tail. Up to 8 (SPEC §4.3).
+/// expression): each step implements the whole list and recurses on its tail. Up to 8.
 macro_rules! order_tuples {
     (($o:ident, $i:ident)) => {};
     (($o:ident, $i:ident) $(, ($os:ident, $is:ident))+) => {
@@ -2266,10 +2265,11 @@ pub fn raw_expr<T: SqlType>(text: &str) -> Expr<(), T, Nullable> {
 /// A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)`
 /// when `status` is a column of a joined table): written as the name alone, so the database resolves it. A read
 /// that carries it stays retryable, as Rails' `Arel.sql(quoted_name, retryable: true)`.
+/// The name is quoted when it has to be: `Title`, `order`, `first name`. Raw SQL is [`raw_expr`].
 #[must_use]
 pub fn unqualified_column<T: SqlType>(name: &str) -> Expr<(), T, Nullable> {
     Expr::from_node(Node::Fragment {
-        text: name.to_owned(),
+        text: crate::render::quote::bare_column(name),
         binds: Vec::new(),
         retryable: true,
     })

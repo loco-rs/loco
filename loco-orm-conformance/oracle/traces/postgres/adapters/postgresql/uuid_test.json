@@ -14,7 +14,7 @@
           "line": 266,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "f65c1fc9-5c43-49ac-a996-f8d82dfc48ec",
+          "value": "58c194a0-9e87-46dc-b143-6b90bb8b06ab",
           "inner": [
             {
               "kind": "refute",
@@ -67,7 +67,7 @@
               "sql": "SELECT \"pg_uuids\".* FROM \"pg_uuids\" WHERE \"pg_uuids\".\"id\" = $1 LIMIT $2",
               "name": "PostgresqlUUIDGenerationTest::UUID Load",
               "binds": [
-                "04955b82-f4d2-11f1-ac2d-02fc00000001",
+                "6ca07ea6-feb8-11f1-af54-02fc00000001",
                 1
               ]
             }
@@ -93,7 +93,7 @@
           "line": 260,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "0470f210-f4d2-11f1-ac2d-02fc00000001",
+          "value": "6c7c8622-feb8-11f1-af54-02fc00000001",
           "inner": [
             {
               "kind": "refute",
@@ -499,7 +499,7 @@
               "name": null
             },
             {
-              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
               "name": null
             },
             {
@@ -530,7 +530,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
               "name": null
             },
             {
@@ -669,18 +669,18 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
-            "11cd4366-9dda-43eb-9420-d7829be54f27",
-            "137a6c56-68fe-4097-8fbe-7628504806b2",
-            "619b637f-8259-4015-b3da-c33f741e6544",
-            "8d80d206-e82c-4d2c-abe1-dfcfab5d0405",
-            "fd82e28a-e198-4231-a60a-13e1f04e95b1"
+            "1b489e66-4ac6-4af8-8228-aa78b227d0c1",
+            "1eaf197b-4e99-4969-987f-ee18ebbd6c43",
+            "985fac51-344b-4de9-8e22-e85bb75d562b",
+            "a59a17b2-ee20-4b01-8c17-f3ca59f2f3f6",
+            "c7476c14-e975-4118-a320-abf041246ab5"
           ],
           "value": [
-            "11cd4366-9dda-43eb-9420-d7829be54f27",
-            "137a6c56-68fe-4097-8fbe-7628504806b2",
-            "619b637f-8259-4015-b3da-c33f741e6544",
-            "8d80d206-e82c-4d2c-abe1-dfcfab5d0405",
-            "fd82e28a-e198-4231-a60a-13e1f04e95b1"
+            "1b489e66-4ac6-4af8-8228-aa78b227d0c1",
+            "1eaf197b-4e99-4969-987f-ee18ebbd6c43",
+            "985fac51-344b-4de9-8e22-e85bb75d562b",
+            "a59a17b2-ee20-4b01-8c17-f3ca59f2f3f6",
+            "c7476c14-e975-4118-a320-abf041246ab5"
           ],
           "inner": [
             {
@@ -746,7 +746,7 @@
               "sql": "INSERT INTO \"pg_uuid_posts\" (\"uuid_forum_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Create",
               "binds": [
-                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+                "6b94d689-f151-42bb-84cc-ffd05d605237"
               ]
             },
             {
@@ -761,7 +761,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
               "binds": [
-                "381afc20-a86c-44bc-a644-8d1b04be369c"
+                "9e62a41e-9c67-4630-bb59-4e227d37ce57"
               ]
             },
             {
@@ -776,7 +776,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
               "binds": [
-                "381afc20-a86c-44bc-a644-8d1b04be369c"
+                "9e62a41e-9c67-4630-bb59-4e227d37ce57"
               ]
             },
             {
@@ -791,7 +791,7 @@
               "sql": "INSERT INTO \"pg_uuid_posts\" (\"uuid_forum_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Create",
               "binds": [
-                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+                "6b94d689-f151-42bb-84cc-ffd05d605237"
               ]
             },
             {
@@ -806,7 +806,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
               "binds": [
-                "56399148-1988-41a5-b396-37edda84cd7e"
+                "75408525-edb2-41ea-82a3-5fba7470d5ec"
               ]
             },
             {
@@ -821,7 +821,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
               "binds": [
-                "56399148-1988-41a5-b396-37edda84cd7e"
+                "75408525-edb2-41ea-82a3-5fba7470d5ec"
               ]
             },
             {
@@ -836,7 +836,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
               "binds": [
-                "56399148-1988-41a5-b396-37edda84cd7e"
+                "75408525-edb2-41ea-82a3-5fba7470d5ec"
               ]
             },
             {
@@ -847,15 +847,15 @@
               "sql": "SELECT \"pg_uuid_posts\".\"id\" FROM \"pg_uuid_posts\" WHERE \"pg_uuid_posts\".\"uuid_forum_id\" = $1 ORDER BY title DESC",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Pluck",
               "binds": [
-                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+                "6b94d689-f151-42bb-84cc-ffd05d605237"
               ]
             },
             {
               "sql": "SELECT \"pg_uuid_comments\".* FROM \"pg_uuid_comments\" WHERE \"pg_uuid_comments\".\"uuid_post_id\" IN ($1, $2) ORDER BY \"pg_uuid_comments\".\"id\" ASC",
               "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Load",
               "binds": [
-                "381afc20-a86c-44bc-a644-8d1b04be369c",
-                "56399148-1988-41a5-b396-37edda84cd7e"
+                "9e62a41e-9c67-4630-bb59-4e227d37ce57",
+                "75408525-edb2-41ea-82a3-5fba7470d5ec"
               ]
             }
           ],
@@ -1885,7 +1885,7 @@
             },
             {
               "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007fda7f5d42e0> Create",
+              "name": "#<Class:0x00007f5f66b63178> Create",
               "binds": [
                 "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
               ]
@@ -2293,8 +2293,8 @@
           "value": {
             "__record": "PostgresqlUUIDTestInverseOf::UuidComment",
             "attributes": {
-              "id": "c7550e76-a5cb-4383-b0e8-c126f6a0abdc",
-              "uuid_post_id": "c9ab63a2-297f-4760-b2c1-81c4954b50dd",
+              "id": "7d639095-72f3-4525-92d4-66c6cd74c554",
+              "uuid_post_id": "59c184aa-6571-4f2e-ab7f-464bf539e968",
               "content": null
             }
           },
@@ -2348,7 +2348,7 @@
               "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
               "name": "PostgresqlUUIDTestInverseOf::UuidComment Create",
               "binds": [
-                "c9ab63a2-297f-4760-b2c1-81c4954b50dd"
+                "59c184aa-6571-4f2e-ab7f-464bf539e968"
               ]
             },
             {
@@ -2359,8 +2359,8 @@
               "sql": "SELECT \"pg_uuid_comments\".* FROM \"pg_uuid_comments\" WHERE \"pg_uuid_comments\".\"uuid_post_id\" = $1 AND \"pg_uuid_comments\".\"id\" = $2 LIMIT $3",
               "name": "PostgresqlUUIDTestInverseOf::UuidComment Load",
               "binds": [
-                "c9ab63a2-297f-4760-b2c1-81c4954b50dd",
-                "c7550e76-a5cb-4383-b0e8-c126f6a0abdc",
+                "59c184aa-6571-4f2e-ab7f-464bf539e968",
+                "7d639095-72f3-4525-92d4-66c6cd74c554",
                 1
               ]
             }
@@ -2608,7 +2608,7 @@
               "name": null
             },
             {
-              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
               "name": null
             },
             {
@@ -2623,7 +2623,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-10 19:43:47.700590' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 10:05:46.789079' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
@@ -2643,7 +2643,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
               "name": null
             },
             {

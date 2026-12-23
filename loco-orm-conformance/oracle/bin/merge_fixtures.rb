@@ -8,11 +8,20 @@ require "json"
 require "fileutils"
 a_dir, b_dir, out_dir = ARGV
 FileUtils.mkdir_p(out_dir)
+# An error message names the Rails checkout: it is written as /rails, as in the traces (merge_runs.rb).
+RAILS = ENV["ORACLE_AR_ROOT"].to_s.delete_suffix("/activerecord")
+
+def read_dump(path)
+  text = File.read(path, encoding: "UTF-8")
+  text = text.gsub(RAILS, "/rails") unless RAILS.empty?
+  JSON.parse(text)
+end
+
 Dir[File.join(a_dir, "*.json")].sort.each do |pa|
   base = File.basename(pa)
-  a = JSON.parse(File.read(pa))
+  a = read_dump(pa)
   pb = File.join(b_dir, base)
-  b = File.exist?(pb) ? JSON.parse(File.read(pb)) : {}
+  b = File.exist?(pb) ? read_dump(pb) : {}
   if a["tables"]
     bt = (b["tables"] || []).to_h { |t| [t["table"], t] }
     a["tables"].each do |t|

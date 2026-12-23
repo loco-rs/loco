@@ -34,7 +34,7 @@ middleware: both are built in.
 
 A server error reports itself. For one you rescue:
 
-```rust,ignore
+```rust
 if let Err(err) = charge(&post).await {
     ctx.errors.report(&err, loco_rs::context!(post_id = post.id));
 }

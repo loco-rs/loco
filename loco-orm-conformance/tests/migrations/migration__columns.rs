@@ -5,8 +5,9 @@
 //! `connection.columns` / `indexes` are raw catalog reads (`catalog.rs`).
 use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::raw;
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::catalog::{Catalog, Column};
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{rails_column, Mig};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -68,6 +69,14 @@ async fn migration__columns__test_remove_column_with_index() {
 /// `connection.columns(table).find { |c| c.name == name }`.
 async fn col(m: &mut Mig, table: &str, name: &str) -> Option<Column> {
     m.catalog().column(table, name).await
+}
+
+/// The whole column the block found, as recorded.
+async fn recorded(m: &Mig, found: Option<Column>) -> Option<serde_json::Value> {
+    let found = found?;
+    let all = m.db().schema().columns("test_models").await.unwrap();
+    let c = all.iter().find(|c| c.name == found.name)?;
+    Some(rails_column(m.dialect(), c))
 }
 
 /// Apply one step, failing the test when the migration itself fails.
@@ -308,7 +317,7 @@ async fn migration__columns__test_change_column() {
     let age = col(&mut m, "test_models", "age").await;
     // `assert old_columns.find { |c| c.name == "age" && c.type == :integer }`
     let found = age.filter(|c| c.sql_type.eq_ignore_ascii_case("integer"));
-    check("L187", &found.is_some());
+    check("L187", &recorded(&m, found).await);
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "age", |c| {
@@ -323,11 +332,11 @@ async fn migration__columns__test_change_column() {
         .filter(|c| c.sql_type.eq_ignore_ascii_case("integer"));
     check("L193", &integer.map(|c| c.name));
     let string = age.filter(|c| is_string(&c.sql_type));
-    check("L194", &string.is_some());
+    check("L194", &recorded(&m, string).await);
 
     let approved = col(&mut m, "test_models", "approved").await;
     let true_boolean = approved.filter(|c| c.default_bool() == Some(true));
-    check("L197", &true_boolean.is_some());
+    check("L197", &recorded(&m, true_boolean).await);
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "approved", |c| {
@@ -339,7 +348,7 @@ async fn migration__columns__test_change_column() {
     let still_true = approved.clone().filter(|c| c.default_bool() == Some(true));
     check("L205", &still_true.map(|c| c.name));
     let now_false = approved.filter(|c| c.default_bool() == Some(false));
-    check("L209", &now_false.is_some());
+    check("L209", &recorded(&m, now_false).await);
 }
 
 #[tokio::test]

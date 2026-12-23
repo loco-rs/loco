@@ -1694,7 +1694,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"projects\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:04:25.064904', '2026-12-02 17:04:25.064904');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
+              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"projects\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:44:42.744338', '2026-12-23 09:44:42.744338');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -1733,9 +1733,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 99,
@@ -1782,9 +1780,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5986,7 +5982,7 @@
           "occurrence": 0,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "find_each",
+          "expected": "find_in_batches",
           "value": true,
           "inner": [
             {
@@ -5995,15 +5991,61 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
           "occurrence": 0,
           "kind": "assert_respond_to",
           "at": 81,
+          "expected": "find_in_batches",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 1,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "in_batches",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 1,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "in_batches",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 2,
+          "kind": "assert_respond_to",
+          "at": 81,
           "expected": "find_each",
           "value": true,
           "inner": [
@@ -6013,70 +6055,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 1,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_in_batches",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 1,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_in_batches",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 2,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "in_batches",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
           "occurrence": 2,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "in_batches",
+          "expected": "find_each",
           "value": true,
           "inner": [
             {
@@ -6085,301 +6071,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 3,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_pick",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 3,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_pick",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 4,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_minimum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 4,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_minimum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 5,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "sum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 5,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "sum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 6,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "ids",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 6,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "ids",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 7,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "count",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 7,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "count",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 8,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "minimum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 8,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "minimum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 9,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "maximum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 9,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "maximum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 10,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "calculate",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 10,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "calculate",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 11,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "async_ids",
@@ -6391,13 +6087,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 11,
+          "occurrence": 3,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "async_ids",
@@ -6409,9 +6103,263 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 4,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_count",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 4,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_count",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 5,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_average",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 5,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_average",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 6,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_minimum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 6,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_minimum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 7,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_maximum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 7,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_maximum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 8,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_sum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 8,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_sum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 9,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "average",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 9,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "average",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 10,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "sum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 10,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "sum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 11,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_pick",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 11,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "async_pick",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
         },
         {
           "line": 82,
@@ -6427,9 +6375,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -6445,9 +6391,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -6463,9 +6407,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -6481,193 +6423,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 14,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_count",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 14,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_count",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 15,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "average",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 15,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "average",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 16,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_average",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 16,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_average",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 17,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_maximum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 17,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_maximum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 18,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_sum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 18,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "async_sum",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 19,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "async_pluck",
@@ -6679,13 +6439,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 19,
+          "occurrence": 14,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "async_pluck",
@@ -6697,733 +6455,171 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 15,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "count",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 15,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "count",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 16,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "ids",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 16,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "ids",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 17,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "minimum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 17,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "minimum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 18,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "calculate",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 18,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "calculate",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 19,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "maximum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 19,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "maximum",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 20,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "last",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 20,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "last",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 21,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_by",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 21,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_by",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 22,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "take!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 22,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "take!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 23,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_sole_by",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 23,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_sole_by",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 24,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "first!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 24,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "first!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 25,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 25,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 26,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 26,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 27,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 27,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 28,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fourth!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 28,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fourth!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 29,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 29,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 30,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fifth!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 30,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fifth!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 31,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third_to_last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 31,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third_to_last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 32,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second_to_last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 32,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "second_to_last!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 33,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "forty_two!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 33,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "forty_two!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 34,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_by!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 34,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find_by!",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 35,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "exists?",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 35,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "exists?",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 36,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 36,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "find",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 37,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 37,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "third",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 38,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fourth",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 38,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fourth",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 39,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fifth",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 39,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "fifth",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 40,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "forty_two",
@@ -7435,13 +6631,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 40,
+          "occurrence": 20,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "forty_two",
@@ -7453,49 +6647,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 41,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "first",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 41,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "first",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 42,
+          "occurrence": 21,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "third_to_last",
@@ -7507,13 +6663,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 42,
+          "occurrence": 21,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "third_to_last",
@@ -7525,16 +6679,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 43,
+          "occurrence": 22,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "second_to_last",
+          "expected": "last",
           "value": true,
           "inner": [
             {
@@ -7543,16 +6695,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 43,
+          "occurrence": 22,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "second_to_last",
+          "expected": "last",
           "value": true,
           "inner": [
             {
@@ -7561,49 +6711,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 44,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "sole",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 44,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "sole",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 45,
+          "occurrence": 23,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "take",
@@ -7615,13 +6727,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 45,
+          "occurrence": 23,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "take",
@@ -7633,9 +6743,711 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 24,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "sole",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 24,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "sole",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 25,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second_to_last",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 25,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second_to_last",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 26,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 26,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 27,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_by",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 27,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_by",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 28,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "take!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 28,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "take!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 29,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_sole_by",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 29,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_sole_by",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 30,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "first!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 30,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "first!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 31,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 31,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 32,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 32,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 33,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 33,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 34,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fourth!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 34,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fourth!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 35,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fifth!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 35,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fifth!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 36,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "forty_two!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 36,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "forty_two!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 37,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third_to_last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 37,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third_to_last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 38,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second_to_last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 38,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "second_to_last!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 39,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_by!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 39,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find_by!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 40,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 40,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 41,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 41,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "find",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 42,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "first",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 42,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "first",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 43,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 43,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "third",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 44,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fourth",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 44,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fourth",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 45,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fifth",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 45,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "fifth",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
         },
         {
           "line": 82,
@@ -7651,9 +7463,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -7669,9 +7479,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -7687,9 +7495,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -7705,9 +7511,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -7723,9 +7527,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -7741,157 +7543,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 49,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "where",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 49,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "where",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 50,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "reselect",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 50,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "reselect",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 51,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "regroup",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 51,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "regroup",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 52,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "reorder",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 52,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "reorder",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 53,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "references",
@@ -7903,13 +7559,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 53,
+          "occurrence": 49,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "references",
@@ -7921,373 +7575,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 54,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "left_outer_joins",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 54,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "left_outer_joins",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 55,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "rewhere",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 55,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "rewhere",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 56,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "left_joins",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 56,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "left_joins",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 57,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "preload",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 57,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "preload",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 58,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "extract_associated",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 58,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "extract_associated",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 59,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "eager_load",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 59,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "eager_load",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 60,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "includes",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 60,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "includes",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 61,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "readonly",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 61,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "readonly",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 62,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "invert_where",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 62,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "invert_where",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 63,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "extending",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 63,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "extending",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 64,
+          "occurrence": 50,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "limit",
@@ -8299,13 +7591,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 64,
+          "occurrence": 50,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "limit",
@@ -8317,16 +7607,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 65,
+          "occurrence": 51,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "unscope",
+          "expected": "where",
           "value": true,
           "inner": [
             {
@@ -8335,16 +7623,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 65,
+          "occurrence": 51,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "unscope",
+          "expected": "where",
           "value": true,
           "inner": [
             {
@@ -8353,16 +7639,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 66,
+          "occurrence": 52,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "joins",
+          "expected": "reselect",
           "value": true,
           "inner": [
             {
@@ -8371,16 +7655,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 66,
+          "occurrence": 52,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "joins",
+          "expected": "reselect",
           "value": true,
           "inner": [
             {
@@ -8389,16 +7671,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 67,
+          "occurrence": 53,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "with_recursive",
+          "expected": "regroup",
           "value": true,
           "inner": [
             {
@@ -8407,16 +7687,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 67,
+          "occurrence": 53,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "with_recursive",
+          "expected": "regroup",
           "value": true,
           "inner": [
             {
@@ -8425,16 +7703,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 68,
+          "occurrence": 54,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "strict_loading",
+          "expected": "reorder",
           "value": true,
           "inner": [
             {
@@ -8443,16 +7719,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 68,
+          "occurrence": 54,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "strict_loading",
+          "expected": "reorder",
           "value": true,
           "inner": [
             {
@@ -8461,13 +7735,299 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
-          "occurrence": 69,
+          "occurrence": 55,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "left_joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 55,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "left_joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 56,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "left_outer_joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 56,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "left_outer_joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 57,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "rewhere",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 57,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "rewhere",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 58,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "invert_where",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 58,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "invert_where",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 59,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "preload",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 59,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "preload",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 60,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "extract_associated",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 60,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "extract_associated",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 61,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "eager_load",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 61,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "eager_load",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 62,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "includes",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 62,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "includes",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 63,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "readonly",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 63,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "readonly",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 64,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "annotate",
@@ -8479,13 +8039,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 69,
+          "occurrence": 64,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "annotate",
@@ -8497,16 +8055,174 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 65,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "extending",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 65,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "extending",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 66,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "create_with",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 66,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "create_with",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 67,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "unscope",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 67,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "unscope",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 68,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 68,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "joins",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 69,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "with_recursive",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 69,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "with_recursive",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 70,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "create_with",
+          "expected": "strict_loading",
           "value": true,
           "inner": [
             {
@@ -8515,16 +8231,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
           "occurrence": 70,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "create_with",
+          "expected": "strict_loading",
           "value": true,
           "inner": [
             {
@@ -8533,9 +8247,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8551,9 +8263,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8569,9 +8279,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8587,9 +8295,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8605,9 +8311,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8623,9 +8327,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8641,9 +8343,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8659,9 +8359,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8677,49 +8375,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 75,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "optimizer_hints",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 83,
-          "occurrence": 75,
-          "kind": "assert_respond_to",
-          "at": 81,
-          "expected": "optimizer_hints",
-          "value": true,
-          "inner": [
-            {
-              "kind": "assert",
-              "value": true
-            }
-          ],
-          "passed": true,
-          "statements": [
-
-          ]
-        },
-        {
-          "line": 82,
-          "occurrence": 76,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "and",
@@ -8731,13 +8391,11 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
-          "occurrence": 76,
+          "occurrence": 75,
           "kind": "assert_respond_to",
           "at": 81,
           "expected": "and",
@@ -8749,16 +8407,46 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 76,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "or",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 76,
+          "kind": "assert_respond_to",
+          "at": 81,
+          "expected": "or",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
         },
         {
           "line": 82,
           "occurrence": 77,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "or",
+          "expected": "optimizer_hints",
           "value": true,
           "inner": [
             {
@@ -8767,16 +8455,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
           "occurrence": 77,
           "kind": "assert_respond_to",
           "at": 81,
-          "expected": "or",
+          "expected": "optimizer_hints",
           "value": true,
           "inner": [
             {
@@ -8785,9 +8471,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8803,9 +8487,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8821,9 +8503,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8839,9 +8519,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8857,9 +8535,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8875,9 +8551,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8893,9 +8567,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8911,9 +8583,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8929,9 +8599,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8947,9 +8615,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -8965,9 +8631,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -8983,9 +8647,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9001,9 +8663,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9019,9 +8679,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9037,9 +8695,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9055,9 +8711,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9073,9 +8727,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9091,9 +8743,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9109,9 +8759,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9127,9 +8775,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9145,9 +8791,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9163,9 +8807,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9181,9 +8823,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9199,9 +8839,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9217,9 +8855,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9235,9 +8871,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9253,9 +8887,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9271,9 +8903,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9289,9 +8919,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9307,9 +8935,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9325,9 +8951,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9343,9 +8967,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9361,9 +8983,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9379,9 +8999,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9397,9 +9015,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9415,9 +9031,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9433,9 +9047,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9451,9 +9063,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9469,9 +9079,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9487,9 +9095,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9505,9 +9111,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9523,9 +9127,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9541,9 +9143,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9559,9 +9159,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9577,9 +9175,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9595,9 +9191,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9613,9 +9207,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9631,9 +9223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9649,9 +9239,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9667,9 +9255,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9685,9 +9271,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9703,9 +9287,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9721,9 +9303,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9739,9 +9319,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9757,9 +9335,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9775,9 +9351,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9793,9 +9367,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9811,9 +9383,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9829,9 +9399,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9847,9 +9415,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9865,9 +9431,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9883,9 +9447,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9901,9 +9463,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9919,9 +9479,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9937,9 +9495,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9955,9 +9511,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -9973,9 +9527,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 82,
@@ -9991,9 +9543,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 83,
@@ -10009,9 +9559,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

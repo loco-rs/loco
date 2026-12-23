@@ -1,41 +1,62 @@
 #!/usr/bin/env bash
-# Records one activerecord test file twice (seeds 1 and 2, fresh databases each
-# time) and merges the runs into traces/<adapter>/<file>.json.
+# Records one activerecord test file twice (fresh databases each time, the second pass under another seed, date and
+# time) and merges the passes into traces/<adapter>/<file>.json, in the way modes.tsv says for that file.
 # Usage: bin/record_file.sh <sqlite3|postgresql|trilogy> <test/cases/...rb> [worker]
+#   ORACLE_TRACES=<dir>   write under <dir> instead of traces/
+#   ORM_PG18_URL=<url>    the PostgreSQL 18 server for the `pg18` rows of modes.tsv; without it those tests are
+#                         kept from the committed trace
 set -uo pipefail
-HERE="$(cd "$(dirname "$0")/.." && pwd)"
+. "$(dirname "$0")/passes.sh"
 ADAPTER="$1"; FILE="$2"; WORKER="${3:-0}"
-RAILS_DIR="${RAILS_DIR:?set RAILS_DIR to the rails v8.1.4.1 checkout}"
-AR="$RAILS_DIR/activerecord"
 case "$ADAPTER" in sqlite3) TDIR=sqlite;; postgresql) TDIR=postgres;; trilogy) TDIR=mysql;; *) echo "bad adapter"; exit 2;; esac
-[ "${ORACLE_REVERSE_UNORDERED:-}" = 1 ] && [ "$TDIR" = sqlite ] && TDIR=sqlite-rev
-REL="${FILE#test/cases/}"
-OUT="$HERE/traces/$TDIR/${REL%.rb}.json"
+# A file of another adapter defines no tests here: it has no trace.
+case "$ADAPTER:$FILE" in
+  *:test/cases/adapters/"$ADAPTER"/*) ;;
+  *:test/cases/adapters/*/*) echo "$FILE: not a file of $ADAPTER"; exit 0;;
+esac
+REL="${FILE#test/cases/}"; REL="${REL%.rb}.json"
+TRACES="${ORACLE_TRACES:-$HERE/traces}"
 WORK="${ORACLE_WORK:-$HERE/scratch}/ar-$TDIR-w$WORKER"
-mkdir -p "$WORK" "$(dirname "$OUT")"
-export LANG=C.UTF-8 LC_ALL=C.UTF-8 PGOPTIONS="-c client_min_messages=warning"
-export BUNDLE_GEMFILE="$HERE/Gemfile" ORACLE_AR_ROOT="$AR" ORACLE_FILE="$FILE" \
-  ORACLE_WORKDIR="$WORK" ORACLE_DB_PREFIX="orm_oracle_w$WORKER" ARCONN="$ADAPTER"
-export ARCONFIG="$WORK/arconfig.yml"
-erb "$HERE/config/arconfig.yml.erb" > "$ARCONFIG"
-cd "$WORK"
-# Rails' own sqlite3 test database is `test/fixtures/fixture_database.sqlite3` and a few tests name it by that relative
-# path (MultipleFixtureConnectionsTest): here the arunit database is `$WORK/ar1.sqlite3`, so the path is a link to it.
-mkdir -p "$WORK/test/fixtures"
-ln -sf "$WORK/ar1.sqlite3" "$WORK/test/fixtures/fixture_database.sqlite3"
-# `dbconsole_test` expands a relative database name against the working directory and expects it against the
-# activerecord directory (`Pathname(__dir__).join("../../../..")`): Rails runs its tests from there.
-case "$FILE" in */dbconsole_test.rb) cd "$AR";; esac
-TO="${ORACLE_TIMEOUT:-900}"
-for seed in 1 2; do
-  bundle exec ruby "$HERE/bin/fresh_db.rb" "$ADAPTER" || { echo "$FILE: fresh_db failed"; exit 1; }
-  ORACLE_OUT="$WORK/run$seed.json" timeout "$TO" bundle exec ruby -I"$AR/test" "$HERE/bin/run_ar.rb" "$seed" > "$WORK/run$seed.log" 2>&1
-  echo "$FILE seed=$seed exit=$? :: $(grep -E '^[0-9]+ runs' "$WORK/run$seed.log" | tail -1)"
-  [ "$seed" = 1 ] && sleep 2
-done
-if [ -f "$WORK/run1.json" ]; then
-  ruby "$HERE/bin/merge_runs.rb" "$WORK/run1.json" "$WORK/run2.json" "$OUT"
-  rm -f "$WORK/run1.json" "$WORK/run2.json"
-else
-  echo "$FILE: NO TRACE (see $WORK/run1.log)"; cp "$WORK/run1.log" "$WORK/failed-$(echo "$REL" | tr / _).log"
+mkdir -p "$WORK" "$TRACES"
+WORK="$(cd "$WORK" && pwd)"; TRACES="$(cd "$TRACES" && pwd)"
+# Put in place at the end, when every part is recorded.
+OUT="$WORK/trace.json"; REV="$WORK/trace-rev.json"
+# <mode>: the test pattern of each modes.tsv row of this file and adapter with that mode.
+modes() { awk -F'\t' -v a="$ADAPTER" -v f="$FILE" -v m="$1" '!/^#/ && $1 == a && $2 == f && $3 == m { print $4 }' "$HERE/modes.tsv"; }
+[ -n "$(modes in_process)" ] && export ORACLE_NO_ISOLATION=1
+[ -n "$(modes carry)" ] && export ORACLE_ISOLATION_CARRY=1
+
+oracle_setup "$ADAPTER" "$FILE" "$WORK" "$WORKER" || exit 1
+oracle_passes "$OUT" || exit 1
+
+while read -r pattern; do
+  [ -n "$pattern" ] || continue
+  # `isolated`: a test whose answer in the full file depends on what other tests left in the database.
+  ORACLE_ONLY="$pattern" oracle_passes "$WORK/part.json" && ruby "$HERE/bin/replace_tests.rb" "$OUT" "$WORK/part.json" || exit 1
+done < <(modes isolated)
+
+rev="$(modes reversed)"
+if [ -n "$rev" ]; then
+  # `reversed`: the same file under `PRAGMA reverse_unordered_selects`, of which only the named tests are kept.
+  cp "$OUT" "$REV"
+  ORACLE_REVERSE_UNORDERED=1 oracle_passes "$WORK/part.json" || exit 1
+  ruby "$HERE/bin/replace_tests.rb" "$REV" "$WORK/part.json" --only "$rev" || exit 1
 fi
+
+pg18="$(modes pg18)"
+if [ -n "$pg18" ]; then
+  # `pg18`: tests Rails defines only on PostgreSQL 18 (or with an extension installed there).
+  if [ -n "${ORM_PG18_URL:-}" ]; then
+    ( export ORM_PG_URL="$ORM_PG18_URL"
+      oracle_setup "$ADAPTER" "$FILE" "$WORK" "$WORKER" && oracle_passes "$WORK/part.json" ) || exit 1
+    ruby "$HERE/bin/replace_tests.rb" "$OUT" "$WORK/part.json" --add --only "$pg18" || exit 1
+  else
+    git -C "$HERE" show "HEAD:./traces/$TDIR/$REL" > "$WORK/part.json" || exit 1
+    ruby "$HERE/bin/replace_tests.rb" "$OUT" "$WORK/part.json" --add --only "$pg18" || exit 1
+    echo "$FILE: ORM_PG18_URL is not set, tests matching $pg18 kept as committed"
+  fi
+fi
+
+place() { mkdir -p "$(dirname "$2")" && cp "$1" "$2"; }
+place "$OUT" "$TRACES/$TDIR/$REL"
+if [ -n "$rev" ]; then place "$REV" "$TRACES/sqlite-rev/$REL"; fi

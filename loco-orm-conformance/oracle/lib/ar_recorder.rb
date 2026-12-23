@@ -71,14 +71,25 @@ module Oracle
 
     def on_test_start(_test)
       @assertions = []
+      @nested = []
       @statements = []
       @schema_queries = 0
       @occ = Hash.new(0)
       reset_object_labels
     end
 
+    # A test run by the test being recorded: which of the recorded assertions are its own.
+    def on_nested_test(test)
+      first = @assertions.size
+      result = yield
+      @nested << { "name" => test.name, "line" => Oracle.test_line(test), "first" => first,
+                   "count" => @assertions.size - first }
+      result
+    end
+
     def on_test_end(_test, entry)
       entry["assertions"] = @assertions || []
+      entry["nested"] = @nested unless @nested.empty?
       entry["trailing_statements"] = (@statements || []).size
       entry["schema_queries"] = @schema_queries || 0
       @assertions = nil
@@ -125,10 +136,14 @@ module Oracle
         "name" => v.name, "sql_type" => v.sql_type, "type" => v.type.to_s, "null" => v.null,
         "default" => ser(v.default), "default_function" => v.default_function,
         "comment" => v.comment, "collation" => v.collation, "limit" => v.limit,
-        "precision" => v.precision, "scale" => v.scale, "auto_increment" => v.auto_increment?
+        "precision" => v.precision, "scale" => v.scale
       }
+      # Each adapter's column has its own way to number rows (a PostgreSQL one has no `auto_increment?`).
+      parts["auto_increment"] = v.auto_increment? if v.respond_to?(:auto_increment?)
+      parts["serial"] = v.serial? if v.respond_to?(:serial?)
+      parts["identity"] = v.identity? if v.respond_to?(:identity?)
       parts["rowid"] = v.rowid if v.respond_to?(:rowid)
-      parts["generated_type"] = v.instance_variable_get(:@generated_type)&.to_s if v.is_a?(ActiveRecord::ConnectionAdapters::SQLite3::Column)
+      parts["generated_type"] = v.instance_variable_get(:@generated_type)&.to_s if v.instance_variable_defined?(:@generated_type)
       parts["virtual"] = v.virtual? if v.respond_to?(:virtual?)
       parts["hidden"] = v.hidden? if v.respond_to?(:hidden?)
       parts

@@ -161,9 +161,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -222,9 +220,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -283,9 +279,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -335,9 +329,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -387,9 +379,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -438,9 +428,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -489,9 +477,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -550,9 +536,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -595,9 +579,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -647,9 +629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1169,
@@ -664,9 +644,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1170,
@@ -681,9 +659,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -702,9 +678,7 @@
           "kind": "assert_no_queries",
           "at": 1174,
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "include_schema": true
           },
           "value": null,
@@ -902,9 +876,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -921,8 +893,7 @@
           "line": 116,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": {
-          },
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -1041,16 +1012,13 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 81,
           "occurrence": 0,
           "kind": "assert_empty",
-          "value": {
-          },
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -1062,9 +1030,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1109,8 +1075,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-08 04:36:53.632891",
-                "2026-12-08 04:36:53.632891"
+                "2026-12-23 09:49:10.028223",
+                "2026-12-23 09:49:10.028223"
               ]
             },
             {
@@ -1292,9 +1258,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1220,
@@ -1309,9 +1273,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1220,
@@ -1326,9 +1288,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1220,
@@ -1343,9 +1303,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1395,9 +1353,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1246,
@@ -1412,9 +1368,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1246,
@@ -1429,9 +1383,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1246,
@@ -1446,9 +1398,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1498,9 +1448,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1144,
@@ -1515,9 +1463,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1147,
@@ -1532,9 +1478,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1150,
@@ -1549,9 +1493,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1151,
@@ -1566,9 +1508,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1667,12 +1607,8 @@
           "line": 1371,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -1715,9 +1651,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1773,9 +1707,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1422,
@@ -1790,9 +1722,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1423,
@@ -1813,9 +1743,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1861,9 +1789,9 @@
                 123456,
                 "title",
                 "test@test.com",
-                "2026-12-08 04:36:53.076093",
-                "2026-12-08 04:36:53.076072",
-                "2026-12-08 04:36:53.076072"
+                "2026-12-23 09:49:08.707330",
+                "2026-12-23 09:49:08.707306",
+                "2026-12-23 09:49:08.707306"
               ]
             },
             {
@@ -1919,8 +1847,8 @@
               "binds": [
                 123456,
                 1,
-                "2026-12-08 04:36:53.605801",
-                "2026-12-08 04:36:53.605801"
+                "2026-12-23 09:49:09.962161",
+                "2026-12-23 09:49:09.962161"
               ]
             },
             {
@@ -1943,9 +1871,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2032,10 +1958,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:36:53.329457",
+                "2026-12-23 09:49:09.287321",
                 "---\n- one\n- two\n- three\n",
-                "2026-12-08 04:36:53.329421",
-                "2026-12-08 04:36:53.329421"
+                "2026-12-23 09:49:09.287265",
+                "2026-12-23 09:49:09.287265"
               ]
             },
             {
@@ -2238,9 +2164,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2347,9 +2271,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2385,9 +2307,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1332,
@@ -2401,9 +2321,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2681,9 +2599,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2735,7 +2651,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"book_identifiers\";\nDELETE FROM \"companies\";\nDELETE FROM \"computers\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"topics\";\nINSERT INTO \"book_identifiers\" (\"id\", \"book_id\", \"id_type\", \"id_value\") VALUES (1, 1, 'ISBN-13', '979-8888651346'), (2, 1, 'ASIN', 'B0DXPFFXD9');\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-08 04:36:52.557975', '2026-12-08 04:36:52.557975'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-08 04:36:52.557975', '2026-12-08 04:36:52.557975');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-08 04:36:52.558836', '2026-12-08 04:36:52.558836');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:36:52.560105', '2026-12-08 04:36:52.560105'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:36:52.560105', '2026-12-08 04:36:52.560105'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:36:52.560105', '2026-12-08 04:36:52.560105'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:36:52.560105', '2026-12-08 04:36:52.560105'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:36:52.560105', '2026-12-08 04:36:52.560105')",
+              "sql": "DELETE FROM \"book_identifiers\";\nDELETE FROM \"companies\";\nDELETE FROM \"computers\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"topics\";\nINSERT INTO \"book_identifiers\" (\"id\", \"book_id\", \"id_type\", \"id_value\") VALUES (1, 1, 'ISBN-13', '979-8888651346'), (2, 1, 'ASIN', 'B0DXPFFXD9');\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-23 09:49:07.936952', '2026-12-23 09:49:07.936952'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-23 09:49:07.936952', '2026-12-23 09:49:07.936952');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-23 09:49:07.942865', '2026-12-23 09:49:07.942865');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:07.948408', '2026-12-23 09:49:07.948408'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-23 09:49:07.948408', '2026-12-23 09:49:07.948408'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:07.948408', '2026-12-23 09:49:07.948408'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-23 09:49:07.948408', '2026-12-23 09:49:07.948408'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-23 09:49:07.948408', '2026-12-23 09:49:07.948408')",
               "name": "Fixtures Load"
             },
             {
@@ -2774,7 +2690,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "private method `title?' called for an instance of #<Class:0x00007f52690f5e70>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+            "message": "private method `title?' called for an instance of #<Class:0x00007fcf2b141688>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
           },
           "inner": [
             {
@@ -2783,9 +2699,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -2795,12 +2709,12 @@
           "line": 1059,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "private method `title?' called for an instance of #<Class:0x00007f52690f5e70>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
+          "value": "private method `title?' called for an instance of #<Class:0x00007fcf2b141688>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
           "expected": "private method",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "private method `title?' called for an instance of #<Class:0x00007f52690f5e70>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+              "value": "private method `title?' called for an instance of #<Class:0x00007fcf2b141688>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
             },
             {
               "kind": "assert",
@@ -2812,9 +2726,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -2827,9 +2739,7 @@
           "kind": "assert",
           "value": "I'm private",
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2865,9 +2775,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 166,
@@ -2875,9 +2783,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 167,
@@ -2891,9 +2797,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 168,
@@ -2907,9 +2811,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2945,9 +2847,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 181,
@@ -2961,9 +2861,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 186,
@@ -3049,7 +2947,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "private method `title' called for an instance of #<Class:0x00007f5268895f00>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+            "message": "private method `title' called for an instance of #<Class:0x00007fcf2afe79e0>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
           },
           "inner": [
             {
@@ -3058,9 +2956,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -3070,12 +2966,12 @@
           "line": 1039,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "private method `title' called for an instance of #<Class:0x00007f5268895f00>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
+          "value": "private method `title' called for an instance of #<Class:0x00007fcf2afe79e0>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
           "expected": "private method",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "private method `title' called for an instance of #<Class:0x00007f5268895f00>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+              "value": "private method `title' called for an instance of #<Class:0x00007fcf2afe79e0>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
             },
             {
               "kind": "assert",
@@ -3087,9 +2983,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -3109,9 +3003,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3165,7 +3057,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "private method `title=' called for an instance of #<Class:0x00007f526887d900>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+            "message": "private method `title=' called for an instance of #<Class:0x00007fcf2b137e58>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
           },
           "inner": [
             {
@@ -3174,9 +3066,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -3186,12 +3076,12 @@
           "line": 1049,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "private method `title=' called for an instance of #<Class:0x00007f526887d900>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
+          "value": "private method `title=' called for an instance of #<Class:0x00007fcf2b137e58>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
           "expected": "private method",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "private method `title=' called for an instance of #<Class:0x00007f526887d900>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+              "value": "private method `title=' called for an instance of #<Class:0x00007fcf2b137e58>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
             },
             {
               "kind": "assert",
@@ -3203,9 +3093,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value",
@@ -3350,9 +3238,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3404,9 +3290,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 584,
@@ -3422,9 +3306,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 584,
@@ -3440,9 +3322,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 584,
@@ -3458,9 +3338,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 584,
@@ -3476,9 +3354,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 588,
@@ -3494,9 +3370,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 588,
@@ -3512,9 +3386,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 588,
@@ -3530,9 +3402,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 588,
@@ -3548,9 +3418,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3677,9 +3545,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 506,
@@ -3698,9 +3564,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 509,
@@ -3719,9 +3583,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3784,9 +3646,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1075,
@@ -3801,9 +3661,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1076,
@@ -3822,9 +3680,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3850,7 +3706,7 @@
           },
           "value": {
             "__exception": "ActiveModel::UnknownAttributeError",
-            "message": "unknown attribute 'title' for #<Class:0x00007f5268ba8670>."
+            "message": "unknown attribute 'title' for #<Class:0x00007fcf2b044cf8>."
           },
           "inner": [
             {
@@ -3887,7 +3743,7 @@
           },
           "value": {
             "__exception": "ActiveModel::UnknownAttributeError",
-            "message": "unknown attribute 'title' for #<Class:0x00007f5268ba8670>."
+            "message": "unknown attribute 'title' for #<Class:0x00007fcf2b044cf8>."
           },
           "inner": [
             {
@@ -3896,9 +3752,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -3955,9 +3809,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 1318,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -3993,7 +3845,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "super: no superclass method `some_method_that_is_not_on_super' for an instance of #<Class:0x00007f52690a6730>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+            "message": "super: no superclass method `some_method_that_is_not_on_super' for an instance of #<Class:0x00007fcf2aeb4e38>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
           },
           "inner": [
             {
@@ -4002,9 +3854,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -4077,9 +3927,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4187,9 +4035,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 768,
@@ -4204,9 +4050,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 769,
@@ -4221,9 +4065,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 773,
@@ -4249,10 +4091,10 @@
               "binds": [
                 "1337",
                 50000,
-                "2026-12-08 04:36:52.875618",
-                "2026-12-08 04:36:52.875618",
-                "2026-12-08 04:36:52.875618",
-                "2026-12-08 04:36:52.875618"
+                "2026-12-23 09:49:08.424551",
+                "2026-12-23 09:49:08.424551",
+                "2026-12-23 09:49:08.424551",
+                "2026-12-23 09:49:08.424551"
               ]
             },
             {
@@ -4283,9 +4125,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4309,7 +4149,7 @@
               "title": "New Topic",
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:36:52.703436Z",
+              "written_on": "2026-12-23T09:49:08.102687Z",
               "bonus_time": null,
               "last_read": null,
               "content": null,
@@ -4322,8 +4162,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:36:52.703415Z",
-              "updated_at": "2026-12-08T04:36:52.703415Z"
+              "created_at": "2026-12-23T09:49:08.102666Z",
+              "updated_at": "2026-12-23T09:49:08.102666Z"
             }
           },
           "value": {
@@ -4333,7 +4173,7 @@
               "title": "New Topic",
               "author_name": null,
               "author_email_address": "test@test.com",
-              "written_on": "2026-12-08T04:36:52.703436Z",
+              "written_on": "2026-12-23T09:49:08.102687Z",
               "bonus_time": null,
               "last_read": null,
               "content": null,
@@ -4346,8 +4186,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-08T04:36:52.703415Z",
-              "updated_at": "2026-12-08T04:36:52.703415Z"
+              "created_at": "2026-12-23T09:49:08.102666Z",
+              "updated_at": "2026-12-23T09:49:08.102666Z"
             }
           },
           "inner": [
@@ -4376,9 +4216,9 @@
               "binds": [
                 "New Topic",
                 "test@test.com",
-                "2026-12-08 04:36:52.703436",
-                "2026-12-08 04:36:52.703415",
-                "2026-12-08 04:36:52.703415"
+                "2026-12-23 09:49:08.102687",
+                "2026-12-23 09:49:08.102666",
+                "2026-12-23 09:49:08.102666"
               ]
             },
             {
@@ -4461,9 +4301,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 667,
@@ -4486,9 +4324,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 669,
@@ -4503,9 +4339,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 670,
@@ -4524,9 +4358,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 673,
@@ -4549,9 +4381,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4607,9 +4437,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 728,
@@ -4631,9 +4459,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 729,
@@ -4659,9 +4485,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 726,
@@ -4677,9 +4501,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 727,
@@ -4699,9 +4521,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 728,
@@ -4723,9 +4543,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 729,
@@ -4751,9 +4569,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 726,
@@ -4769,9 +4585,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 727,
@@ -4791,9 +4605,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 728,
@@ -4815,9 +4627,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 729,
@@ -4843,9 +4653,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4901,9 +4709,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 700,
@@ -4925,9 +4731,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 701,
@@ -4953,9 +4757,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 698,
@@ -4971,9 +4773,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 699,
@@ -4993,9 +4793,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 700,
@@ -5017,9 +4815,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 701,
@@ -5045,9 +4841,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5103,9 +4897,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 714,
@@ -5127,9 +4919,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 715,
@@ -5155,9 +4945,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 712,
@@ -5173,9 +4961,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 713,
@@ -5195,9 +4981,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 714,
@@ -5219,9 +5003,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 715,
@@ -5247,9 +5029,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 712,
@@ -5265,9 +5045,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 713,
@@ -5287,9 +5065,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 714,
@@ -5311,9 +5087,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 715,
@@ -5339,9 +5113,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 712,
@@ -5357,9 +5129,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 713,
@@ -5379,9 +5149,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 714,
@@ -5403,9 +5171,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 715,
@@ -5431,9 +5197,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 712,
@@ -5449,9 +5213,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 713,
@@ -5471,9 +5233,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 714,
@@ -5495,9 +5255,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 715,
@@ -5523,9 +5281,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5543,9 +5299,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__opaque": "Concurrent::Map"
@@ -5574,9 +5328,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__opaque": "Concurrent::Map"
@@ -5589,9 +5341,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5674,9 +5424,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5724,9 +5472,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1114,
@@ -5740,9 +5486,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5786,10 +5530,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:36:53.574347",
+                "2026-12-23 09:49:09.882694",
                 "---\none: 1\ntwo: 2\n",
-                "2026-12-08 04:36:53.574318",
-                "2026-12-08 04:36:53.574318"
+                "2026-12-23 09:49:09.882669",
+                "2026-12-23 09:49:09.882669"
               ]
             },
             {
@@ -5830,7 +5574,7 @@
               "name": "Topic Update",
               "binds": [
                 "---\none: 1\ntwo: 2\nthree: 3\n",
-                "2026-12-08 04:36:53.576670",
+                "2026-12-23 09:49:09.892930",
                 6
               ]
             },
@@ -5901,9 +5645,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 402,
@@ -5918,9 +5660,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 403,
@@ -5939,9 +5679,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6002,9 +5740,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 265,
@@ -6019,9 +5755,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 266,
@@ -6036,9 +5770,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6056,9 +5788,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 1262,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -6118,9 +5848,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6178,9 +5906,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6223,9 +5949,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1129,
@@ -6240,9 +5964,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1130,
@@ -6250,9 +5972,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6347,13 +6067,13 @@
             },
             {
               "sql": "INSERT INTO \"developers\" (\"name\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f52688e2b20> Create",
+              "name": "#<Class:0x00007fcf2ae10f18> Create",
               "binds": [
                 "arthurnn",
-                "2026-12-08 04:36:53.043949",
-                "2026-12-08 04:36:53.043949",
-                "2026-12-08 04:36:53.043949",
-                "2026-12-08 04:36:53.043949"
+                "2026-12-23 09:49:08.611492",
+                "2026-12-23 09:49:08.611492",
+                "2026-12-23 09:49:08.611492",
+                "2026-12-23 09:49:08.611492"
               ]
             },
             {
@@ -6440,9 +6160,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 680,
@@ -6466,9 +6184,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6520,9 +6236,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 575,
@@ -6538,9 +6252,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 578,
@@ -6555,9 +6267,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 579,
@@ -6572,9 +6282,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6592,9 +6300,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 1307,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -6665,9 +6371,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 1296,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -6770,9 +6474,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 541,
@@ -6787,9 +6489,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 542,
@@ -6804,9 +6504,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6856,9 +6554,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 525,
@@ -6873,9 +6569,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 528,
@@ -6890,9 +6584,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -6962,9 +6654,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 756,
@@ -6989,9 +6679,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 756,
@@ -7016,9 +6704,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 756,
@@ -7043,9 +6729,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7095,9 +6779,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 458,
@@ -7112,9 +6794,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 459,
@@ -7129,9 +6809,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7216,9 +6894,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 468,
@@ -7233,9 +6909,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 469,
@@ -7250,9 +6924,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7393,9 +7065,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": 1,
           "inner": [
@@ -7405,18 +7075,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 478,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -7426,9 +7092,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7484,9 +7148,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7552,9 +7214,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7640,9 +7300,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 342,
@@ -7650,10 +7308,34 @@
           "kind": "assert_equal",
           "at": 333,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7663,9 +7345,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 347,
@@ -7688,11 +7368,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f52688e76c0> Create",
+              "name": "#<Class:0x00007fcf2ae40830> Create",
               "binds": [
                 "2011-03-24 07:00:00",
-                "2026-12-08 04:36:52.739488",
-                "2026-12-08 04:36:52.739488"
+                "2026-12-23 09:49:08.183711",
+                "2026-12-23 09:49:08.183711"
               ]
             },
             {
@@ -7804,9 +7484,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 306,
@@ -7822,9 +7500,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 307,
@@ -7840,9 +7516,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 308,
@@ -7850,10 +7524,34 @@
           "kind": "assert_equal",
           "at": 298,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -7863,9 +7561,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -7990,9 +7686,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8050,9 +7744,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 242,
@@ -8067,9 +7759,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 243,
@@ -8084,9 +7774,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 244,
@@ -8101,9 +7789,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 245,
@@ -8118,9 +7804,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 246,
@@ -8135,9 +7819,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 247,
@@ -8152,9 +7834,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 248,
@@ -8173,9 +7853,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 249,
@@ -8194,9 +7872,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8261,9 +7937,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 256,
@@ -8278,9 +7952,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 257,
@@ -8295,9 +7967,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8350,7 +8020,7 @@
               "binds": [
                 "Budget",
                 "Jason",
-                "2026-12-08 04:36:52.851901",
+                "2026-12-23 09:49:08.387737",
                 1
               ]
             },
@@ -8374,9 +8044,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 215,
@@ -8458,9 +8126,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -8548,10 +8214,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "American Samoa",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "American Samoa",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8561,9 +8251,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8579,9 +8267,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8597,9 +8283,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8607,10 +8291,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Hawaii",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Hawaii",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8620,9 +8328,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8638,9 +8344,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8656,9 +8360,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8666,10 +8368,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Alaska",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Alaska",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8679,9 +8405,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8697,9 +8421,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8715,9 +8437,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8725,10 +8445,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8738,9 +8482,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8756,9 +8498,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8774,9 +8514,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8784,10 +8522,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Arizona",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Arizona",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8797,9 +8559,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8815,9 +8575,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8833,9 +8591,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8843,10 +8599,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Central America",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Central America",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8856,9 +8636,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8874,9 +8652,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8892,9 +8668,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8902,10 +8676,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Bogota",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Bogota",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8915,9 +8713,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8933,9 +8729,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -8951,9 +8745,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -8961,10 +8753,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Atlantic Time (Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Atlantic Time (Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -8974,9 +8790,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -8992,9 +8806,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9010,9 +8822,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9020,10 +8830,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Asuncion",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Asuncion",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9033,9 +8867,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9051,9 +8883,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9069,9 +8899,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9079,10 +8907,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Greenland",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Greenland",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9092,9 +8944,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9110,9 +8960,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9128,9 +8976,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9138,10 +8984,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Azores",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Azores",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9151,9 +9021,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9169,9 +9037,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9187,9 +9053,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9197,10 +9061,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Casablanca",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Casablanca",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9210,9 +9098,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9228,9 +9114,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9246,9 +9130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9256,10 +9138,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Amsterdam",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Amsterdam",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9269,9 +9175,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9287,9 +9191,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9305,9 +9207,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9315,10 +9215,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Athens",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Athens",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9328,9 +9252,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9346,9 +9268,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9364,9 +9284,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9374,10 +9292,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Baghdad",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Baghdad",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9387,9 +9329,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9405,9 +9345,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9423,9 +9361,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9433,10 +9369,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Abu Dhabi",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Abu Dhabi",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9446,9 +9406,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9464,9 +9422,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9482,9 +9438,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9492,10 +9446,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Almaty",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Almaty",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9505,9 +9483,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9523,9 +9499,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9541,9 +9515,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9551,10 +9523,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Dhaka",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Dhaka",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9564,9 +9560,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9582,9 +9576,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9600,9 +9592,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9610,10 +9600,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Bangkok",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Bangkok",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9623,9 +9637,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9641,9 +9653,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9659,9 +9669,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9669,10 +9677,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Beijing",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Beijing",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9682,9 +9714,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9700,9 +9730,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9718,9 +9746,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9728,10 +9754,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Osaka",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Osaka",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9741,9 +9791,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9759,9 +9807,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9777,9 +9823,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9787,10 +9831,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Brisbane",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Brisbane",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9800,9 +9868,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9818,9 +9884,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9836,9 +9900,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9846,10 +9908,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Magadan",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Magadan",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9859,9 +9945,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9877,9 +9961,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9895,9 +9977,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9905,10 +9985,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Auckland",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Auckland",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9918,9 +10022,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9936,9 +10038,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 878,
@@ -9954,9 +10054,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 879,
@@ -9964,10 +10062,34 @@
           "kind": "assert_equal",
           "at": 874,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Nuku'alofa",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Nuku'alofa",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -9977,9 +10099,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 880,
@@ -9995,9 +10115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10041,10 +10159,34 @@
           "kind": "assert_equal",
           "at": 806,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10054,9 +10196,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 812,
@@ -10072,9 +10212,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10124,9 +10262,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10170,10 +10306,34 @@
           "kind": "assert_equal",
           "at": 887,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10183,9 +10343,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 892,
@@ -10201,9 +10359,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10247,10 +10403,34 @@
           "kind": "assert_equal",
           "at": 910,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10260,9 +10440,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 920,
@@ -10277,9 +10455,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10321,11 +10497,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"bonus_time\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f5268b615e0> Create",
+              "name": "#<Class:0x00007fcf2af9f000> Create",
               "binds": [
                 "2000-01-01 18:00:00",
-                "2026-12-08 04:36:52.652546",
-                "2026-12-08 04:36:52.652546"
+                "2026-12-23 09:49:08.038191",
+                "2026-12-23 09:49:08.038191"
               ]
             },
             {
@@ -10349,10 +10525,34 @@
           "kind": "assert_equal",
           "at": 925,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10362,9 +10562,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10430,9 +10628,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10511,10 +10707,34 @@
           "kind": "assert_equal",
           "at": 819,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10524,9 +10744,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 824,
@@ -10542,9 +10760,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -10588,10 +10804,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10601,9 +10841,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10619,9 +10857,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10637,9 +10873,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10647,10 +10881,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10660,9 +10918,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10678,9 +10934,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10696,9 +10950,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10706,10 +10958,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10719,9 +10995,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10737,9 +11011,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10755,9 +11027,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10765,10 +11035,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10778,9 +11072,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10796,9 +11088,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10814,9 +11104,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10824,10 +11112,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10837,9 +11149,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10855,9 +11165,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10873,9 +11181,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10883,10 +11189,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10896,9 +11226,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10914,9 +11242,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10932,9 +11258,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -10942,10 +11266,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -10955,9 +11303,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -10973,9 +11319,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -10991,9 +11335,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11001,10 +11343,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11014,9 +11380,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11032,9 +11396,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11050,9 +11412,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11060,10 +11420,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11073,9 +11457,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11091,9 +11473,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11109,9 +11489,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11119,10 +11497,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11132,9 +11534,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11150,9 +11550,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11168,9 +11566,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11178,10 +11574,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11191,9 +11611,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11209,9 +11627,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11227,9 +11643,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11237,10 +11651,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11250,9 +11688,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11268,9 +11704,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11286,9 +11720,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11296,10 +11728,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11309,9 +11765,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11327,9 +11781,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11345,9 +11797,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11355,10 +11805,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11368,9 +11842,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11386,9 +11858,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11404,9 +11874,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11414,10 +11882,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11427,9 +11919,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11445,9 +11935,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11463,9 +11951,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11473,10 +11959,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11486,9 +11996,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11504,9 +12012,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11522,9 +12028,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11532,10 +12036,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11545,9 +12073,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11563,9 +12089,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11581,9 +12105,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11591,10 +12113,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11604,9 +12150,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11622,9 +12166,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11640,9 +12182,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11650,10 +12190,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11663,9 +12227,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11681,9 +12243,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11699,9 +12259,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11709,10 +12267,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11722,9 +12304,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11740,9 +12320,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11758,9 +12336,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11768,10 +12344,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11781,9 +12381,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11799,9 +12397,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11817,9 +12413,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11827,10 +12421,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11840,9 +12458,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11858,9 +12474,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11876,9 +12490,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11886,10 +12498,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11899,9 +12535,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11917,9 +12551,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11935,9 +12567,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -11945,10 +12575,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -11958,9 +12612,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -11976,9 +12628,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 846,
@@ -11994,9 +12644,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 847,
@@ -12004,10 +12652,34 @@
           "kind": "assert_equal",
           "at": 841,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -12017,9 +12689,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 848,
@@ -12035,9 +12705,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12079,11 +12747,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f5268960700> Create",
+              "name": "#<Class:0x00007fcf2b06f840> Create",
               "binds": [
                 "2008-01-01 00:00:00",
-                "2026-12-08 04:36:53.554795",
-                "2026-12-08 04:36:53.554795"
+                "2026-12-23 09:49:09.837464",
+                "2026-12-23 09:49:09.837464"
               ]
             },
             {
@@ -12107,10 +12775,34 @@
           "kind": "assert_equal",
           "at": 831,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -12120,9 +12812,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 835,
@@ -12138,9 +12828,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12188,10 +12876,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:36:53.532701",
+                "2026-12-23 09:49:09.778974",
                 "---\nvalue1: value2\n",
-                "2026-12-08 04:36:53.532680",
-                "2026-12-08 04:36:53.532680"
+                "2026-12-23 09:49:09.778951",
+                "2026-12-23 09:49:09.778951"
               ]
             },
             {
@@ -12251,9 +12939,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 563,
@@ -12269,9 +12955,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 566,
@@ -12286,9 +12970,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12308,9 +12990,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12330,9 +13010,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12352,9 +13030,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12374,9 +13050,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12396,9 +13070,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12418,9 +13090,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12440,9 +13110,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12462,9 +13130,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12484,9 +13150,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12506,9 +13170,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12528,9 +13190,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12550,9 +13210,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12572,9 +13230,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12594,9 +13250,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12616,9 +13270,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 569,
@@ -12638,9 +13290,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12696,9 +13346,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 800,
@@ -12706,10 +13354,34 @@
           "kind": "assert_equal",
           "at": 794,
           "expected": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveSupport::TimeZone"
+            "__object": "ActiveSupport::TimeZone",
+            "ivars": {
+              "@name": "Pacific Time (US & Canada)",
+              "@utc_offset": null,
+              "@tzinfo": {
+                "__object": "TZInfo::DataTimezone",
+                "ivars": {
+                  "@info": {
+                    "__opaque": "TZInfo::DataSources::TransitionsDataTimezoneInfo"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -12719,9 +13391,7 @@
           ],
           "passed": true,
           "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 801,
@@ -12737,9 +13407,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -12781,11 +13449,11 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f52688aa658> Create",
+              "name": "#<Class:0x00007fcf2aea6d60> Create",
               "binds": [
                 "2012-02-20 09:00:00",
-                "2026-12-08 04:36:53.194503",
-                "2026-12-08 04:36:53.194503"
+                "2026-12-23 09:49:09.065035",
+                "2026-12-23 09:49:09.065035"
               ]
             },
             {
@@ -12798,10 +13466,10 @@
             },
             {
               "sql": "UPDATE \"topics\" SET \"written_on\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
-              "name": "#<Class:0x00007f52688aa658> Update",
+              "name": "#<Class:0x00007fcf2aea6d60> Update",
               "binds": [
                 "2012-02-20 08:00:00",
-                "2026-12-08 04:36:53.195885",
+                "2026-12-23 09:49:09.069518",
                 6
               ]
             },
@@ -12836,9 +13504,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 961,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -12878,20 +13544,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 968,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -12899,16 +13559,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 972,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -12916,9 +13574,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -12930,9 +13586,7 @@
           "occurrence": 1,
           "kind": "assert_empty",
           "at": 974,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -12944,9 +13598,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 978,
@@ -12966,21 +13618,15 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 982,
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 974,
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -12988,17 +13634,15 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 986,
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 974,
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -13006,9 +13650,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -13058,8 +13700,8 @@
           "line": 1002,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -13074,9 +13716,9 @@
             },
             {
               "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f52689e83f8> Create",
+              "name": "#<Class:0x00007fcf2aec2628> Create",
               "binds": [
-                1796704612
+                1798019348
               ]
             },
             {
@@ -13099,14 +13741,14 @@
             "__record": null,
             "attributes": {
               "id": 1,
-              "expires_at": "2026-12-08T04:36:52.000000Z"
+              "expires_at": "2026-12-23T09:49:08.000000Z"
             }
           },
           "value": {
             "__record": null,
             "attributes": {
               "id": 2,
-              "expires_at": "2026-12-08T04:36:52.000000Z"
+              "expires_at": "2026-12-23T09:49:08.000000Z"
             }
           },
           "inner": [
@@ -13122,7 +13764,7 @@
           "passed": true,
           "statements": [
             {
-              "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (1796704612) RETURNING \"id\"",
+              "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (1798019348) RETURNING \"id\"",
               "name": " Insert"
             },
             {
@@ -13144,8 +13786,8 @@
           "line": 1007,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -13153,9 +13795,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -13180,17 +13820,15 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1016,
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 1009,
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -13205,9 +13843,9 @@
             },
             {
               "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f52689e83f8> Create",
+              "name": "#<Class:0x00007fcf2aec2628> Create",
               "binds": [
-                1796704612
+                1798019348
               ]
             },
             {
@@ -13231,14 +13869,14 @@
             "__record": null,
             "attributes": {
               "id": 3,
-              "expires_at": "2026-12-08T04:36:52.000000Z"
+              "expires_at": "2026-12-23T09:49:08.000000Z"
             }
           },
           "value": {
             "__record": null,
             "attributes": {
               "id": 4,
-              "expires_at": "2026-12-08T04:36:52.000000Z"
+              "expires_at": "2026-12-23T09:49:08.000000Z"
             }
           },
           "inner": [
@@ -13254,7 +13892,7 @@
           "passed": true,
           "statements": [
             {
-              "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (1796704612) RETURNING \"id\"",
+              "sql": "INSERT INTO \"minimalistics\" (\"expires_at\") VALUES (1798019348) RETURNING \"id\"",
               "name": " Insert"
             },
             {
@@ -13277,8 +13915,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 1009,
-          "expected": 1796704612,
-          "value": 1796704612,
+          "expected": 1798019348,
+          "value": 1798019348,
           "inner": [
             {
               "kind": "assert",
@@ -13286,9 +13924,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "expected",
@@ -13346,9 +13982,9 @@
               "binds": [
                 "Budget",
                 "test@test.com",
-                "2026-12-08 04:36:52.679509",
-                "2026-12-08 04:36:52.679463",
-                "2026-12-08 04:36:52.679463"
+                "2026-12-23 09:49:08.067265",
+                "2026-12-23 09:49:08.067238",
+                "2026-12-23 09:49:08.067238"
               ]
             },
             {
@@ -13412,9 +14048,9 @@
               "binds": [
                 "Budget",
                 "test@test.com",
-                "2026-12-08 04:36:52.898411",
-                "2026-12-08 04:36:52.898384",
-                "2026-12-08 04:36:52.898384"
+                "2026-12-23 09:49:08.448354",
+                "2026-12-23 09:49:08.448330",
+                "2026-12-23 09:49:08.448330"
               ]
             },
             {
@@ -13479,9 +14115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 687,
@@ -13500,9 +14134,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 688,
@@ -13517,7 +14149,7 @@
           },
           "value": {
             "__exception": "NoMethodError",
-            "message": "undefined method `title_hello_world' for an instance of #<Class:0x00007f52688afa18>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
+            "message": "undefined method `title_hello_world' for an instance of #<Class:0x00007fcf2ae953d0>(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)"
           },
           "inner": [
             {
@@ -13526,9 +14158,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
+          "statements": [],
           "volatile": true,
           "volatile_paths": [
             "value.message"
@@ -13614,10 +14244,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:36:52.794767",
+                "2026-12-23 09:49:08.263164",
                 "---\n- one\n- two\n- three\n- four\n",
-                "2026-12-08 04:36:52.794744",
-                "2026-12-08 04:36:52.794744"
+                "2026-12-23 09:49:08.263144",
+                "2026-12-23 09:49:08.263144"
               ]
             },
             {
@@ -13695,9 +14325,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -13834,9 +14462,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13856,9 +14482,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13878,9 +14502,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13900,9 +14522,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13922,9 +14542,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13944,9 +14562,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13966,9 +14582,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -13988,9 +14602,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14010,9 +14622,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14032,9 +14642,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14054,9 +14662,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14076,9 +14682,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14098,9 +14702,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14120,9 +14722,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14142,9 +14742,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 604,
@@ -14164,9 +14762,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -14255,9 +14851,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 421,
@@ -14272,9 +14866,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 424,
@@ -14289,9 +14881,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -14309,9 +14899,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -14352,9 +14940,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": true,
           "inner": [
@@ -14364,9 +14950,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -14419,9 +15003,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": "Hello!",
           "inner": [
@@ -14522,9 +15104,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 438,
@@ -14548,9 +15128,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -49,8 +49,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"aZ2vrGM537pjcRt2n42z76y539TNhQ==\",\"h\":{\"iv\":\"MgE9bHtIb0JzUELO\",\"at\":\"ZIg9GB2YS56kECcabGxpQg==\"}}",
-                "{\"p\":\"uj2Jg691sy+BLP8=\",\"h\":{\"iv\":\"ZTz14EU8UcCekCus\",\"at\":\"/0OoDwSU+sQ2J92ZhmcLsA==\"}}",
+                "{\"p\":\"qRb+94Psb9ZyTIJu7nUnpwYFNIgw/w==\",\"h\":{\"iv\":\"BqAP3fA/RNFyZXmM\",\"at\":\"AWMaa428rAoelvVrA1WqQA==\"}}",
+                "{\"p\":\"3WRTKCfLMjI9Gds=\",\"h\":{\"iv\":\"Rz92mvkTNTsurtQN\",\"at\":\"1L7Vivi2eR8LNZ873/SbEQ==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -124,9 +124,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithBinary Create",
               "binds": [
-                "{\"p\":\"X8S3obTDWzqDMU+P/bqc5YZwmsIhBBizZcXHJkdIoWTMnEpFkakLsbtG+L1NxjDLWiZRGLm6UpEu2+SukEJ3xujZT3nj4KYUniTDosOwttn27eXdzGIXqm3H6iOz9TtHVk4WZSkB+viPcVRjkxSCZNJTpf0DXTWnshvDCJq87xtaqfYbOvsGB47gvrEE9gUtB5HuiyTG7YokLTuODbO9X0e9IjJ7hFlidnvJH5M07ry6BTLRFlRbugACUVG4yEyWHyZOR7JSvbxS5LT2rFEEm1r+VU5huErnfsrBh3ejASr1Vyq90a4a9FtGbH2YKmmX55bUaCBDlX4FxpRNVOyUzJyHUbLvxBf9aW3z\",\"h\":{\"iv\":\"XjvcmipOaRatvQcq\",\"at\":\"hdY0Ibu5CO5pTeR1UdhrDw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
-                "2026-12-10 19:48:05.512322",
-                "2026-12-10 19:48:05.512322"
+                "{\"p\":\"DcYRoUuuJmp3pW2Hd4CCIlzcG1z0zeRnGuSxubfTpG8B5wFLV/hUMiT2/MJVoQcJHeG/HzLXjxQPk1IjBUDkIcj7lilY+xeX9NvSTS2bEGClfdWN4+UqlitIGCOmNoNFgfewNjBMsnR0YaxxPgn4R1PoltyubC/tcemZL2DAL0CWNXBuz5l0TetqNvAaRBWzsvbTOrbIBYM1u2FIoWZaQobCGC4cbxH1Ti9S2gVsDs+6vehcUuKmmtc/75BA56qUIqdRk4YusXB4i5GZzrWdj+8DQCtW8lqeTRy/xivmc0RXYma5nf+7CLiypKNvT7Om1vC4ZoeVmOVZGlA/qYgfZGRvnkKCZeoLCxbR\",\"h\":{\"iv\":\"D+QEGp15Yi2OY7ze\",\"at\":\"FM1FV6CDzErOfmw7NHVfng==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+                "2026-12-23 09:51:26.930098",
+                "2026-12-23 09:51:26.930098"
               ]
             },
             {
@@ -157,8 +157,8 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"created_at\", \"updated_at\", \"logo\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithBinary Create",
               "binds": [
-                "2026-12-10 19:48:05.513228",
-                "2026-12-10 19:48:05.513228",
+                "2026-12-23 09:51:26.931816",
+                "2026-12-23 09:51:26.931816",
                 null
               ]
             },
@@ -191,9 +191,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithBinary Create",
               "binds": [
-                "{\"p\":\"\",\"h\":{\"iv\":\"GK/SefKgY4g2rBYn\",\"at\":\"+ZX7O7pcWGPsJzupEomegA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
-                "2026-12-10 19:48:05.513824",
-                "2026-12-10 19:48:05.513824"
+                "{\"p\":\"\",\"h\":{\"iv\":\"uFWwBOcwv2dUSKlW\",\"at\":\"ygMnGpXUfzENCNZvVUyHzA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+                "2026-12-23 09:51:26.932684",
+                "2026-12-23 09:51:26.932684"
               ]
             },
             {
@@ -220,7 +220,10 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"00bAmt4dfNpHjxCSX7XAIYJ9zULxVCXChdSH384Mx2Y4EZQduL4WjiEWT/rXWcgq++UkJxyzVdM+TujD0BX3KHy9JMAoC7a0fpGYLPCFkkkM/dJamPWoskQPGgfHdod+V5r6oNP4Dzki8x/PfQgpI+mYTnT5zLnUUVjBdUpicyg=\",\"h\":{\"iv\":\"1w/6cH5nMYGVxoMI\",\"at\":\"F5QAz+aoh4A+BlTB3asXKg==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -233,7 +236,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -251,15 +253,19 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithBinary Create",
               "binds": [
-                "{\"p\":\"x25giG9WKOjE18yoWesswWK7XVdHJVYTvOBDR2mSIw4B/Qdis74m0FhtsegP/1wbQSAqQgJMGn3GQpZf11b7y5XyJZP/lvpQNaPTzjk1Mhf/jXPKvf78sSGOusZ6HgATYHhPZRkXsdmyTV4IudzXDxxZ6nJbiKj1th1BKWkB+cY=\",\"h\":{\"iv\":\"jMtXEsDKbftGi/bQ\",\"at\":\"cFFePrXsi+eUsKL5T+Ps/Q==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
-                "2026-12-10 19:48:05.179055",
-                "2026-12-10 19:48:05.179055"
+                "{\"p\":\"00bAmt4dfNpHjxCSX7XAIYJ9zULxVCXChdSH384Mx2Y4EZQduL4WjiEWT/rXWcgq++UkJxyzVdM+TujD0BX3KHy9JMAoC7a0fpGYLPCFkkkM/dJamPWoskQPGgfHdod+V5r6oNP4Dzki8x/PfQgpI+mYTnT5zLnUUVjBdUpicyg=\",\"h\":{\"iv\":\"1w/6cH5nMYGVxoMI\",\"at\":\"F5QAz+aoh4A+BlTB3asXKg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+                "2026-12-23 09:51:25.880573",
+                "2026-12-23 09:51:25.880573"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -269,7 +275,10 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"00bAmt4dfNpHjxCSX7XAIYJ9zULxVCXChdSH384Mx2Y4EZQduL4WjiEWT/rXWcgq++UkJxyzVdM+TujD0BX3KHy9JMAoC7a0fpGYLPCFkkkM/dJamPWoskQPGgfHdod+V5r6oNP4Dzki8x/PfQgpI+mYTnT5zLnUUVjBdUpicyg=\",\"h\":{\"iv\":\"1w/6cH5nMYGVxoMI\",\"at\":\"F5QAz+aoh4A+BlTB3asXKg==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -282,8 +291,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 413,
@@ -320,7 +332,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
-          "value": "{\"p\":\"x25giG9WKOjE18yoWesswWK7XVdHJVYTvOBDR2mSIw4B/Qdis74m0FhtsegP/1wbQSAqQgJMGn3GQpZf11b7y5XyJZP/lvpQNaPTzjk1Mhf/jXPKvf78sSGOusZ6HgATYHhPZRkXsdmyTV4IudzXDxxZ6nJbiKj1th1BKWkB+cY=\",\"h\":{\"iv\":\"jMtXEsDKbftGi/bQ\",\"at\":\"cFFePrXsi+eUsKL5T+Ps/Q==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"00bAmt4dfNpHjxCSX7XAIYJ9zULxVCXChdSH384Mx2Y4EZQduL4WjiEWT/rXWcgq++UkJxyzVdM+TujD0BX3KHy9JMAoC7a0fpGYLPCFkkkM/dJamPWoskQPGgfHdod+V5r6oNP4Dzki8x/PfQgpI+mYTnT5zLnUUVjBdUpicyg=\",\"h\":{\"iv\":\"1w/6cH5nMYGVxoMI\",\"at\":\"F5QAz+aoh4A+BlTB3asXKg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -352,7 +364,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
-          "value": "{\"p\":\"x25giG9WKOjE18yoWesswWK7XVdHJVYTvOBDR2mSIw4B/Qdis74m0FhtsegP/1wbQSAqQgJMGn3GQpZf11b7y5XyJZP/lvpQNaPTzjk1Mhf/jXPKvf78sSGOusZ6HgATYHhPZRkXsdmyTV4IudzXDxxZ6nJbiKj1th1BKWkB+cY=\",\"h\":{\"iv\":\"jMtXEsDKbftGi/bQ\",\"at\":\"cFFePrXsi+eUsKL5T+Ps/Q==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"00bAmt4dfNpHjxCSX7XAIYJ9zULxVCXChdSH384Mx2Y4EZQduL4WjiEWT/rXWcgq++UkJxyzVdM+TujD0BX3KHy9JMAoC7a0fpGYLPCFkkkM/dJamPWoskQPGgfHdod+V5r6oNP4Dzki8x/PfQgpI+mYTnT5zLnUUVjBdUpicyg=\",\"h\":{\"iv\":\"1w/6cH5nMYGVxoMI\",\"at\":\"F5QAz+aoh4A+BlTB3asXKg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -408,7 +420,10 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"ItBv9OskNBeoW0RdRdQ9o+P91PtqCNxvBWEjv5WhXpv88q5F6q9wWtx70zn/C/q0AOCrkriS8KqzgQ1+RBUe3hy2OlRvODKNuYfGjJ/RkEXAWiV/8od/Fr8TxLtXJsfGu/PRyP31k486Xh8dCuNa0xIEuIAZas+MiPklwVXuQx0=\",\"h\":{\"iv\":\"uFcsPQ8I801UnL/8\",\"at\":\"oTdTZ940kVX8QkfeVUx1Hg==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -421,7 +436,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -431,15 +445,19 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithBinary Create",
               "binds": [
-                "{\"p\":\"jgncycs5iKLuaB25e5Hn9555y5q1GwPcoh4XDnw+DYSyKJI/w9H8sndJDo0sYwJGjs22YwyXn+8gCGCO9o7QX9ZJySkhgkZGDpL1ttsYqxGVWM8ziyPtdXMwQVDJWV65BsofLHQK8cjFsUhXabi5A1J5+YEHm6S1tGL0bvtj2d0=\",\"h\":{\"iv\":\"DWciJJey6atfzxgI\",\"at\":\"CJuSWWQOCsoX9Vflh5Kh7g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
-                "2026-12-10 19:48:05.180938",
-                "2026-12-10 19:48:05.180938"
+                "{\"p\":\"ItBv9OskNBeoW0RdRdQ9o+P91PtqCNxvBWEjv5WhXpv88q5F6q9wWtx70zn/C/q0AOCrkriS8KqzgQ1+RBUe3hy2OlRvODKNuYfGjJ/RkEXAWiV/8od/Fr8TxLtXJsfGu/PRyP31k486Xh8dCuNa0xIEuIAZas+MiPklwVXuQx0=\",\"h\":{\"iv\":\"uFcsPQ8I801UnL/8\",\"at\":\"oTdTZ940kVX8QkfeVUx1Hg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+                "2026-12-23 09:51:25.886379",
+                "2026-12-23 09:51:25.886379"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -451,7 +469,10 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"ItBv9OskNBeoW0RdRdQ9o+P91PtqCNxvBWEjv5WhXpv88q5F6q9wWtx70zn/C/q0AOCrkriS8KqzgQ1+RBUe3hy2OlRvODKNuYfGjJ/RkEXAWiV/8od/Fr8TxLtXJsfGu/PRyP31k486Xh8dCuNa0xIEuIAZas+MiPklwVXuQx0=\",\"h\":{\"iv\":\"uFcsPQ8I801UnL/8\",\"at\":\"oTdTZ940kVX8QkfeVUx1Hg==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -464,8 +485,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 414,
@@ -512,7 +536,7 @@
           "expected": {
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
-          "value": "{\"p\":\"jgncycs5iKLuaB25e5Hn9555y5q1GwPcoh4XDnw+DYSyKJI/w9H8sndJDo0sYwJGjs22YwyXn+8gCGCO9o7QX9ZJySkhgkZGDpL1ttsYqxGVWM8ziyPtdXMwQVDJWV65BsofLHQK8cjFsUhXabi5A1J5+YEHm6S1tGL0bvtj2d0=\",\"h\":{\"iv\":\"DWciJJey6atfzxgI\",\"at\":\"CJuSWWQOCsoX9Vflh5Kh7g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"ItBv9OskNBeoW0RdRdQ9o+P91PtqCNxvBWEjv5WhXpv88q5F6q9wWtx70zn/C/q0AOCrkriS8KqzgQ1+RBUe3hy2OlRvODKNuYfGjJ/RkEXAWiV/8od/Fr8TxLtXJsfGu/PRyP31k486Xh8dCuNa0xIEuIAZas+MiPklwVXuQx0=\",\"h\":{\"iv\":\"uFcsPQ8I801UnL/8\",\"at\":\"oTdTZ940kVX8QkfeVUx1Hg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -546,7 +570,7 @@
           "expected": {
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
-          "value": "{\"p\":\"jgncycs5iKLuaB25e5Hn9555y5q1GwPcoh4XDnw+DYSyKJI/w9H8sndJDo0sYwJGjs22YwyXn+8gCGCO9o7QX9ZJySkhgkZGDpL1ttsYqxGVWM8ziyPtdXMwQVDJWV65BsofLHQK8cjFsUhXabi5A1J5+YEHm6S1tGL0bvtj2d0=\",\"h\":{\"iv\":\"DWciJJey6atfzxgI\",\"at\":\"CJuSWWQOCsoX9Vflh5Kh7g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"ItBv9OskNBeoW0RdRdQ9o+P91PtqCNxvBWEjv5WhXpv88q5F6q9wWtx70zn/C/q0AOCrkriS8KqzgQ1+RBUe3hy2OlRvODKNuYfGjJ/RkEXAWiV/8od/Fr8TxLtXJsfGu/PRyP31k486Xh8dCuNa0xIEuIAZas+MiPklwVXuQx0=\",\"h\":{\"iv\":\"uFcsPQ8I801UnL/8\",\"at\":\"oTdTZ940kVX8QkfeVUx1Hg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -617,8 +641,8 @@
           "line": 140,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "{\"p\":\"vYFMnd6dwJEELdnkCFc=\",\"h\":{\"iv\":\"qycq23b2AkDP625A\",\"at\":\"u67QGOPuh1UuVcV6EXv2Mw==\"}}",
-          "value": "{\"p\":\"0ylS8LGZpqRVTVUKow0=\",\"h\":{\"iv\":\"yvpM8boxWgC5c26V\",\"at\":\"MmXORjp/nDmzG14JCEsxHw==\"}}",
+          "expected": "{\"p\":\"7NMkb69jjWq47aZdPx8=\",\"h\":{\"iv\":\"dKF2pFlMbUhYdbuA\",\"at\":\"1DGajXRWfkNc79hxKCSmHg==\"}}",
+          "value": "{\"p\":\"LsNJnjcqT0o9gjYK6Eo=\",\"h\":{\"iv\":\"r9/m8Yi2vpSHFIC5\",\"at\":\"HwjFpdfqf0CFnMqpfO1F6A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -647,8 +671,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"vYFMnd6dwJEELdnkCFc=\",\"h\":{\"iv\":\"qycq23b2AkDP625A\",\"at\":\"u67QGOPuh1UuVcV6EXv2Mw==\"}}",
-                "{\"p\":\"J8M4BX4X4A9R\",\"h\":{\"iv\":\"FOOe6ahkYGLJoH/n\",\"at\":\"wmX19YiQ4hz91G2RnKR0kw==\"}}",
+                "{\"p\":\"7NMkb69jjWq47aZdPx8=\",\"h\":{\"iv\":\"dKF2pFlMbUhYdbuA\",\"at\":\"1DGajXRWfkNc79hxKCSmHg==\"}}",
+                "{\"p\":\"m0+MG90nbGtT\",\"h\":{\"iv\":\"x3VHsYJHDXhUlQVy\",\"at\":\"zC4rWGAoSONZ7ybcm1SOdQ==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -664,8 +688,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"0ylS8LGZpqRVTVUKow0=\",\"h\":{\"iv\":\"yvpM8boxWgC5c26V\",\"at\":\"MmXORjp/nDmzG14JCEsxHw==\"}}",
-                "{\"p\":\"FxHual3d+gjb\",\"h\":{\"iv\":\"1wBebM2kz3pZwl9C\",\"at\":\"6k4Fd+iQeCVt4tg4EMx00g==\"}}",
+                "{\"p\":\"LsNJnjcqT0o9gjYK6Eo=\",\"h\":{\"iv\":\"r9/m8Yi2vpSHFIC5\",\"at\":\"HwjFpdfqf0CFnMqpfO1F6A==\"}}",
+                "{\"p\":\"SmoZJbQKWwxp\",\"h\":{\"iv\":\"aHGl1RjeLaunF3u+\",\"at\":\"NF7FkhbLT4a6zwcPuGorvQ==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -706,8 +730,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.405279Z",
-              "updated_at": "2026-12-10T19:48:05.405279Z"
+              "created_at": "2026-12-23T09:51:26.519502Z",
+              "updated_at": "2026-12-23T09:51:26.519502Z"
             }
           },
           "passed": true,
@@ -729,8 +753,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.405279",
-                "2026-12-10 19:48:05.405279"
+                "2026-12-23 09:51:26.519502",
+                "2026-12-23 09:51:26.519502"
               ]
             },
             {
@@ -872,9 +896,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithCustomCompressor Create",
               "binds": [
-                "{\"p\":\"kJZPIcYqZWEnjMDuWtEzrsOVAgUw2nQBglQpmB7sR17qTK5zCnfgUSGf71KLIrnSwJ388fwyc+Df1C3yzNumyLvsS2Go3wRO4yXMovMCDIZqNyN7DbvP0kbOYmzbiqp/RSXl/F0MBnc7ypYJ3tGej68ZCBXBHiZpWoug+KbbZMnmu2pzlZAwnmlQIxA6wBeBQRT0QxwAtM3zYA==\",\"h\":{\"iv\":\"ZXSEjiv1LEdfnx9O\",\"at\":\"q1q/jrDwWWfp3G3rQPlsmQ==\",\"c\":true}}",
-                "2026-12-10 19:48:05.441289",
-                "2026-12-10 19:48:05.441289"
+                "{\"p\":\"0NbAGtVYEB+9OLuF5cf2sy+AGGXkTD3k2v8IucvWqYhJk0XaTv/8d3epkOCrjzTz2CwyzUQpA3SY7ingXLzcraekHCJB4KnemhsWX/5gUDtezzK/hZWYynS66NcifTSAxfk/hOA0vBLMX1GGyoa9XHHIucxmQdmXJDUopcxfQTcKwLEoGn0eeR0jXZROX9HyNPyW5RhJsnhWxQ==\",\"h\":{\"iv\":\"uDYKwWjRG4YyejbN\",\"at\":\"qmBBHwpMsF3rjYadIyIAXg==\",\"c\":true}}",
+                "2026-12-23 09:51:26.629589",
+                "2026-12-23 09:51:26.629589"
               ]
             },
             {
@@ -900,7 +924,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "Stephen King",
-          "value": "{\"p\":\"6+TFLaMS1NHG5LGS\",\"h\":{\"iv\":\"g3Y1qWbvVIW3WW6c\",\"at\":\"w713SX4rKKbAVxOKXbouOw==\"}}",
+          "value": "{\"p\":\"lXhq5b/fhUoxXgpC\",\"h\":{\"iv\":\"J1zBXhG0exhjM0Xg\",\"at\":\"/kX+rolnZxsTQc0RehXiwA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -929,7 +953,7 @@
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
               "name": "EncryptedAuthorWithKey Create",
               "binds": [
-                "{\"p\":\"6+TFLaMS1NHG5LGS\",\"h\":{\"iv\":\"g3Y1qWbvVIW3WW6c\",\"at\":\"w713SX4rKKbAVxOKXbouOw==\"}}"
+                "{\"p\":\"lXhq5b/fhUoxXgpC\",\"h\":{\"iv\":\"J1zBXhG0exhjM0Xg\",\"at\":\"/kX+rolnZxsTQc0RehXiwA==\"}}"
               ]
             },
             {
@@ -948,7 +972,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "Stephen King",
-          "value": "{\"p\":\"6+TFLaMS1NHG5LGS\",\"h\":{\"iv\":\"g3Y1qWbvVIW3WW6c\",\"at\":\"w713SX4rKKbAVxOKXbouOw==\"}}",
+          "value": "{\"p\":\"lXhq5b/fhUoxXgpC\",\"h\":{\"iv\":\"J1zBXhG0exhjM0Xg\",\"at\":\"/kX+rolnZxsTQc0RehXiwA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1001,7 +1025,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "Stephen King",
-          "value": "{\"p\":\"6+TFLaMS1NHG5LGS\",\"h\":{\"iv\":\"g3Y1qWbvVIW3WW6c\",\"at\":\"w713SX4rKKbAVxOKXbouOw==\"}}",
+          "value": "{\"p\":\"lXhq5b/fhUoxXgpC\",\"h\":{\"iv\":\"J1zBXhG0exhjM0Xg\",\"at\":\"/kX+rolnZxsTQc0RehXiwA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1033,7 +1057,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "Stephen King",
-          "value": "{\"p\":\"6+TFLaMS1NHG5LGS\",\"h\":{\"iv\":\"g3Y1qWbvVIW3WW6c\",\"at\":\"w713SX4rKKbAVxOKXbouOw==\"}}",
+          "value": "{\"p\":\"lXhq5b/fhUoxXgpC\",\"h\":{\"iv\":\"J1zBXhG0exhjM0Xg\",\"at\":\"/kX+rolnZxsTQc0RehXiwA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1097,7 +1121,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "take cover!",
-          "value": "{\"p\":\"TJa/n6K226Fs1u4=\",\"h\":{\"iv\":\"KADG7tH8czZhlW/m\",\"at\":\"O/0Wmw8itc32vQTiUND5Gw==\"}}",
+          "value": "{\"p\":\"bFEc2hnzocBsflo=\",\"h\":{\"iv\":\"Q4Q4aFsJDWDai5k2\",\"at\":\"febDsZlF2QBsmiQnFP3ZJg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1126,8 +1150,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"CKEk96Pz+YxVXgdm9MZIQAFF+TBZ8g==\",\"h\":{\"iv\":\"LLgdmU+Cc4jcYc6s\",\"at\":\"uOWx1Cce8Z6lC/1FNWct+g==\"}}",
-                "{\"p\":\"TJa/n6K226Fs1u4=\",\"h\":{\"iv\":\"KADG7tH8czZhlW/m\",\"at\":\"O/0Wmw8itc32vQTiUND5Gw==\"}}",
+                "{\"p\":\"mwjkWjHnm3jgsnnj+4oxLzLv1baKcQ==\",\"h\":{\"iv\":\"dhy5pIdhjvONtJGW\",\"at\":\"RC/DBg5NtbY2REQIbN3fzw==\"}}",
+                "{\"p\":\"bFEc2hnzocBsflo=\",\"h\":{\"iv\":\"Q4Q4aFsJDWDai5k2\",\"at\":\"febDsZlF2QBsmiQnFP3ZJg==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -1147,7 +1171,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "take cover!",
-          "value": "{\"p\":\"TJa/n6K226Fs1u4=\",\"h\":{\"iv\":\"KADG7tH8czZhlW/m\",\"at\":\"O/0Wmw8itc32vQTiUND5Gw==\"}}",
+          "value": "{\"p\":\"bFEc2hnzocBsflo=\",\"h\":{\"iv\":\"Q4Q4aFsJDWDai5k2\",\"at\":\"febDsZlF2QBsmiQnFP3ZJg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1200,7 +1224,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "take cover!",
-          "value": "{\"p\":\"TJa/n6K226Fs1u4=\",\"h\":{\"iv\":\"KADG7tH8czZhlW/m\",\"at\":\"O/0Wmw8itc32vQTiUND5Gw==\"}}",
+          "value": "{\"p\":\"bFEc2hnzocBsflo=\",\"h\":{\"iv\":\"Q4Q4aFsJDWDai5k2\",\"at\":\"febDsZlF2QBsmiQnFP3ZJg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1233,7 +1257,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "take cover!",
-          "value": "{\"p\":\"TJa/n6K226Fs1u4=\",\"h\":{\"iv\":\"KADG7tH8czZhlW/m\",\"at\":\"O/0Wmw8itc32vQTiUND5Gw==\"}}",
+          "value": "{\"p\":\"bFEc2hnzocBsflo=\",\"h\":{\"iv\":\"Q4Q4aFsJDWDai5k2\",\"at\":\"febDsZlF2QBsmiQnFP3ZJg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -1306,8 +1330,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.549881Z",
-              "updated_at": "2026-12-10T19:48:05.549881Z"
+              "created_at": "2026-12-23T09:51:27.063714Z",
+              "updated_at": "2026-12-23T09:51:27.063714Z"
             }
           },
           "value": {
@@ -1320,8 +1344,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.549881Z",
-              "updated_at": "2026-12-10T19:48:05.549881Z"
+              "created_at": "2026-12-23T09:51:27.063714Z",
+              "updated_at": "2026-12-23T09:51:27.063714Z"
             }
           },
           "inner": [
@@ -1348,8 +1372,8 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"created_at\", \"updated_at\", \"name\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBook Create",
               "binds": [
-                "2026-12-10 19:48:05.549881",
-                "2026-12-10 19:48:05.549881",
+                "2026-12-23 09:51:27.063714",
+                "2026-12-23 09:51:27.063714",
                 "{\"p\":\"smbvj3cvsoYliQ==\",\"h\":{\"iv\":\"1OzCkrGnwHl7x9y8\",\"at\":\"3mx9YqtxTfGsEeVcaXP0JQ==\"}}"
               ]
             },
@@ -1426,7 +1450,7 @@
               "sql": "UPDATE \"encrypted_books\" SET \"updated_at\" = ? WHERE \"encrypted_books\".\"id\" = ?",
               "name": "EncryptedBook Update",
               "binds": [
-                "2026-12-10 19:48:05.412513",
+                "2026-12-23 09:51:26.543319",
                 217747229
               ]
             },
@@ -1479,8 +1503,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "",
-                "2026-12-10 19:48:05.548806",
-                "2026-12-10 19:48:05.548806"
+                "2026-12-23 09:51:27.061877",
+                "2026-12-23 09:51:27.061877"
               ]
             },
             {
@@ -1531,8 +1555,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 null,
-                "2026-12-10 19:48:05.554131",
-                "2026-12-10 19:48:05.554131"
+                "2026-12-23 09:51:27.089463",
+                "2026-12-23 09:51:27.089463"
               ]
             },
             {
@@ -1584,8 +1608,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.390259",
-                "2026-12-10 19:48:05.390259"
+                "2026-12-23 09:51:26.468403",
+                "2026-12-23 09:51:26.468403"
               ]
             },
             {
@@ -1601,8 +1625,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.390982",
-                "2026-12-10 19:48:05.390982"
+                "2026-12-23 09:51:26.481806",
+                "2026-12-23 09:51:26.481806"
               ]
             },
             {
@@ -1637,8 +1661,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.408699Z",
-              "updated_at": "2026-12-10T19:48:05.408699Z"
+              "created_at": "2026-12-23T09:51:26.529831Z",
+              "updated_at": "2026-12-23T09:51:26.529831Z"
             }
           },
           "passed": true,
@@ -1660,8 +1684,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.408699",
-                "2026-12-10 19:48:05.408699"
+                "2026-12-23 09:51:26.529831",
+                "2026-12-23 09:51:26.529831"
               ]
             },
             {
@@ -1772,8 +1796,8 @@
               "name": "UnencryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.545188",
-                "2026-12-10 19:48:05.545188"
+                "2026-12-23 09:51:27.043472",
+                "2026-12-23 09:51:27.043472"
               ]
             },
             {
@@ -2060,7 +2084,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "2024-01-01",
-          "value": "{\"p\":\"wLgyqPRHMvffGQ==\",\"h\":{\"iv\":\"xyIHzhUpPBiM1mow\",\"at\":\"HqUt2LviUKWkY1Ji9JB3hA==\",\"e\":\"VVMtQVNDSUk=\"}}",
+          "value": "{\"p\":\"sCbqZgqpsQjocA==\",\"h\":{\"iv\":\"f/y27HqYan7oaHJ7\",\"at\":\"jorawvDHXNf+U0W/zbHRlQ==\",\"e\":\"VVMtQVNDSUk=\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2089,9 +2113,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookAttribute Create",
               "binds": [
-                "{\"p\":\"wLgyqPRHMvffGQ==\",\"h\":{\"iv\":\"xyIHzhUpPBiM1mow\",\"at\":\"HqUt2LviUKWkY1Ji9JB3hA==\",\"e\":\"VVMtQVNDSUk=\"}}",
-                "2026-12-10 19:48:05.428269",
-                "2026-12-10 19:48:05.428269"
+                "{\"p\":\"sCbqZgqpsQjocA==\",\"h\":{\"iv\":\"f/y27HqYan7oaHJ7\",\"at\":\"jorawvDHXNf+U0W/zbHRlQ==\",\"e\":\"VVMtQVNDSUk=\"}}",
+                "2026-12-23 09:51:26.597969",
+                "2026-12-23 09:51:26.597969"
               ]
             },
             {
@@ -2110,7 +2134,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "2024-01-01",
-          "value": "{\"p\":\"wLgyqPRHMvffGQ==\",\"h\":{\"iv\":\"xyIHzhUpPBiM1mow\",\"at\":\"HqUt2LviUKWkY1Ji9JB3hA==\",\"e\":\"VVMtQVNDSUk=\"}}",
+          "value": "{\"p\":\"sCbqZgqpsQjocA==\",\"h\":{\"iv\":\"f/y27HqYan7oaHJ7\",\"at\":\"jorawvDHXNf+U0W/zbHRlQ==\",\"e\":\"VVMtQVNDSUk=\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2163,7 +2187,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "2024-01-01",
-          "value": "{\"p\":\"wLgyqPRHMvffGQ==\",\"h\":{\"iv\":\"xyIHzhUpPBiM1mow\",\"at\":\"HqUt2LviUKWkY1Ji9JB3hA==\",\"e\":\"VVMtQVNDSUk=\"}}",
+          "value": "{\"p\":\"sCbqZgqpsQjocA==\",\"h\":{\"iv\":\"f/y27HqYan7oaHJ7\",\"at\":\"jorawvDHXNf+U0W/zbHRlQ==\",\"e\":\"VVMtQVNDSUk=\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2195,7 +2219,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "2024-01-01",
-          "value": "{\"p\":\"wLgyqPRHMvffGQ==\",\"h\":{\"iv\":\"xyIHzhUpPBiM1mow\",\"at\":\"HqUt2LviUKWkY1Ji9JB3hA==\",\"e\":\"VVMtQVNDSUk=\"}}",
+          "value": "{\"p\":\"sCbqZgqpsQjocA==\",\"h\":{\"iv\":\"f/y27HqYan7oaHJ7\",\"at\":\"jorawvDHXNf+U0W/zbHRlQ==\",\"e\":\"VVMtQVNDSUk=\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2259,7 +2283,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"cWAvoQd5iuF56kRp0J1hfZt6lk3MLQ==\",\"h\":{\"iv\":\"AqXsMaMHMlGLmY6i\",\"at\":\"Ex+rGqaGrfBZY5MrGFryUg==\"}}",
+          "value": "{\"p\":\"YvwcxD1KZEYO6uoX8H3bc22AgplzXQ==\",\"h\":{\"iv\":\"3Vj7t/RUK9yAzhL+\",\"at\":\"q+lMAczoKdemQDt5gAxm0A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2288,8 +2312,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"cWAvoQd5iuF56kRp0J1hfZt6lk3MLQ==\",\"h\":{\"iv\":\"AqXsMaMHMlGLmY6i\",\"at\":\"Ex+rGqaGrfBZY5MrGFryUg==\"}}",
-                "{\"p\":\"t8oKitxCFd3elyUvEIICOWIehORJUmk7i3penydgJ82XlcTWX4sw7pjudqJdRA==\",\"h\":{\"iv\":\"WDip/yoTwVV/OlKj\",\"at\":\"X7l+bzEA522hu1b9Fs4uBw==\"}}",
+                "{\"p\":\"YvwcxD1KZEYO6uoX8H3bc22AgplzXQ==\",\"h\":{\"iv\":\"3Vj7t/RUK9yAzhL+\",\"at\":\"q+lMAczoKdemQDt5gAxm0A==\"}}",
+                "{\"p\":\"sihZkLbbKnOI9uVST76Xl9Q6ZlDtDKR4Vu7QlG26mLkRcREhEaFSJJ/wEo+YIg==\",\"h\":{\"iv\":\"enSnGawsDq0J40DM\",\"at\":\"mkb+dNPfWmJKV0rBmY8+Tg==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -2309,7 +2333,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"cWAvoQd5iuF56kRp0J1hfZt6lk3MLQ==\",\"h\":{\"iv\":\"AqXsMaMHMlGLmY6i\",\"at\":\"Ex+rGqaGrfBZY5MrGFryUg==\"}}",
+          "value": "{\"p\":\"YvwcxD1KZEYO6uoX8H3bc22AgplzXQ==\",\"h\":{\"iv\":\"3Vj7t/RUK9yAzhL+\",\"at\":\"q+lMAczoKdemQDt5gAxm0A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2362,7 +2386,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"cWAvoQd5iuF56kRp0J1hfZt6lk3MLQ==\",\"h\":{\"iv\":\"AqXsMaMHMlGLmY6i\",\"at\":\"Ex+rGqaGrfBZY5MrGFryUg==\"}}",
+          "value": "{\"p\":\"YvwcxD1KZEYO6uoX8H3bc22AgplzXQ==\",\"h\":{\"iv\":\"3Vj7t/RUK9yAzhL+\",\"at\":\"q+lMAczoKdemQDt5gAxm0A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2395,7 +2419,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"cWAvoQd5iuF56kRp0J1hfZt6lk3MLQ==\",\"h\":{\"iv\":\"AqXsMaMHMlGLmY6i\",\"at\":\"Ex+rGqaGrfBZY5MrGFryUg==\"}}",
+          "value": "{\"p\":\"YvwcxD1KZEYO6uoX8H3bc22AgplzXQ==\",\"h\":{\"iv\":\"3Vj7t/RUK9yAzhL+\",\"at\":\"q+lMAczoKdemQDt5gAxm0A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2448,7 +2472,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "<p>the Starfleet is here, we are safe now!</p>",
-          "value": "{\"p\":\"t8oKitxCFd3elyUvEIICOWIehORJUmk7i3penydgJ82XlcTWX4sw7pjudqJdRA==\",\"h\":{\"iv\":\"WDip/yoTwVV/OlKj\",\"at\":\"X7l+bzEA522hu1b9Fs4uBw==\"}}",
+          "value": "{\"p\":\"sihZkLbbKnOI9uVST76Xl9Q6ZlDtDKR4Vu7QlG26mLkRcREhEaFSJJ/wEo+YIg==\",\"h\":{\"iv\":\"enSnGawsDq0J40DM\",\"at\":\"mkb+dNPfWmJKV0rBmY8+Tg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2471,7 +2495,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "<p>the Starfleet is here, we are safe now!</p>",
-          "value": "{\"p\":\"t8oKitxCFd3elyUvEIICOWIehORJUmk7i3penydgJ82XlcTWX4sw7pjudqJdRA==\",\"h\":{\"iv\":\"WDip/yoTwVV/OlKj\",\"at\":\"X7l+bzEA522hu1b9Fs4uBw==\"}}",
+          "value": "{\"p\":\"sihZkLbbKnOI9uVST76Xl9Q6ZlDtDKR4Vu7QlG26mLkRcREhEaFSJJ/wEo+YIg==\",\"h\":{\"iv\":\"enSnGawsDq0J40DM\",\"at\":\"mkb+dNPfWmJKV0rBmY8+Tg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2524,7 +2548,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "<p>the Starfleet is here, we are safe now!</p>",
-          "value": "{\"p\":\"t8oKitxCFd3elyUvEIICOWIehORJUmk7i3penydgJ82XlcTWX4sw7pjudqJdRA==\",\"h\":{\"iv\":\"WDip/yoTwVV/OlKj\",\"at\":\"X7l+bzEA522hu1b9Fs4uBw==\"}}",
+          "value": "{\"p\":\"sihZkLbbKnOI9uVST76Xl9Q6ZlDtDKR4Vu7QlG26mLkRcREhEaFSJJ/wEo+YIg==\",\"h\":{\"iv\":\"enSnGawsDq0J40DM\",\"at\":\"mkb+dNPfWmJKV0rBmY8+Tg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2557,7 +2581,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "<p>the Starfleet is here, we are safe now!</p>",
-          "value": "{\"p\":\"t8oKitxCFd3elyUvEIICOWIehORJUmk7i3penydgJ82XlcTWX4sw7pjudqJdRA==\",\"h\":{\"iv\":\"WDip/yoTwVV/OlKj\",\"at\":\"X7l+bzEA522hu1b9Fs4uBw==\"}}",
+          "value": "{\"p\":\"sihZkLbbKnOI9uVST76Xl9Q6ZlDtDKR4Vu7QlG26mLkRcREhEaFSJJ/wEo+YIg==\",\"h\":{\"iv\":\"enSnGawsDq0J40DM\",\"at\":\"mkb+dNPfWmJKV0rBmY8+Tg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2621,7 +2645,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"ufZMtQ==\",\"h\":{\"iv\":\"yn2XXSFp/Qaam7JT\",\"at\":\"yPBux3PvBcUdnUycujWN8g==\"}}",
+          "value": "{\"p\":\"riEDAA==\",\"h\":{\"iv\":\"2i9LeAJ85CAfNMlo\",\"at\":\"t77DnboVckG8ZALcLo5FiQ==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2650,9 +2674,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\", \"logo\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookNormalizedFirst Create",
               "binds": [
-                "{\"p\":\"ufZMtQ==\",\"h\":{\"iv\":\"yn2XXSFp/Qaam7JT\",\"at\":\"yPBux3PvBcUdnUycujWN8g==\"}}",
-                "2026-12-10 19:48:05.375456",
-                "2026-12-10 19:48:05.375456",
+                "{\"p\":\"riEDAA==\",\"h\":{\"iv\":\"2i9LeAJ85CAfNMlo\",\"at\":\"t77DnboVckG8ZALcLo5FiQ==\"}}",
+                "2026-12-23 09:51:26.419646",
+                "2026-12-23 09:51:26.419646",
                 null
               ]
             },
@@ -2672,7 +2696,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"ufZMtQ==\",\"h\":{\"iv\":\"yn2XXSFp/Qaam7JT\",\"at\":\"yPBux3PvBcUdnUycujWN8g==\"}}",
+          "value": "{\"p\":\"riEDAA==\",\"h\":{\"iv\":\"2i9LeAJ85CAfNMlo\",\"at\":\"t77DnboVckG8ZALcLo5FiQ==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2725,7 +2749,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"ufZMtQ==\",\"h\":{\"iv\":\"yn2XXSFp/Qaam7JT\",\"at\":\"yPBux3PvBcUdnUycujWN8g==\"}}",
+          "value": "{\"p\":\"riEDAA==\",\"h\":{\"iv\":\"2i9LeAJ85CAfNMlo\",\"at\":\"t77DnboVckG8ZALcLo5FiQ==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2757,7 +2781,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"ufZMtQ==\",\"h\":{\"iv\":\"yn2XXSFp/Qaam7JT\",\"at\":\"yPBux3PvBcUdnUycujWN8g==\"}}",
+          "value": "{\"p\":\"riEDAA==\",\"h\":{\"iv\":\"2i9LeAJ85CAfNMlo\",\"at\":\"t77DnboVckG8ZALcLo5FiQ==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2810,7 +2834,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"JRwb6Q==\",\"h\":{\"iv\":\"4PK1gUeWi0Nlh5b8\",\"at\":\"I4a0Af0Le/lWteiRLaCXSg==\"}}",
+          "value": "{\"p\":\"abVwlA==\",\"h\":{\"iv\":\"Oe96s520TwADdQIW\",\"at\":\"c4S6LTT+iqJ8IVrchCqZjg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2831,9 +2855,9 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\", \"logo\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookNormalizedSecond Create",
               "binds": [
-                "{\"p\":\"JRwb6Q==\",\"h\":{\"iv\":\"4PK1gUeWi0Nlh5b8\",\"at\":\"I4a0Af0Le/lWteiRLaCXSg==\"}}",
-                "2026-12-10 19:48:05.378460",
-                "2026-12-10 19:48:05.378460",
+                "{\"p\":\"abVwlA==\",\"h\":{\"iv\":\"Oe96s520TwADdQIW\",\"at\":\"c4S6LTT+iqJ8IVrchCqZjg==\"}}",
+                "2026-12-23 09:51:26.442077",
+                "2026-12-23 09:51:26.442077",
                 null
               ]
             },
@@ -2853,7 +2877,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"JRwb6Q==\",\"h\":{\"iv\":\"4PK1gUeWi0Nlh5b8\",\"at\":\"I4a0Af0Le/lWteiRLaCXSg==\"}}",
+          "value": "{\"p\":\"abVwlA==\",\"h\":{\"iv\":\"Oe96s520TwADdQIW\",\"at\":\"c4S6LTT+iqJ8IVrchCqZjg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2906,7 +2930,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"JRwb6Q==\",\"h\":{\"iv\":\"4PK1gUeWi0Nlh5b8\",\"at\":\"I4a0Af0Le/lWteiRLaCXSg==\"}}",
+          "value": "{\"p\":\"abVwlA==\",\"h\":{\"iv\":\"Oe96s520TwADdQIW\",\"at\":\"c4S6LTT+iqJ8IVrchCqZjg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2938,7 +2962,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"JRwb6Q==\",\"h\":{\"iv\":\"4PK1gUeWi0Nlh5b8\",\"at\":\"I4a0Af0Le/lWteiRLaCXSg==\"}}",
+          "value": "{\"p\":\"abVwlA==\",\"h\":{\"iv\":\"Oe96s520TwADdQIW\",\"at\":\"c4S6LTT+iqJ8IVrchCqZjg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -2992,7 +3016,10 @@
           "kind": "refute_equal",
           "expected": "book",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"fQ3Pdw==\",\"h\":{\"iv\":\"wpOs388F0LAsohKF\",\"at\":\"yYoafziRjfjCq7b/UIvSeQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -3005,7 +3032,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -3015,16 +3041,20 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\", \"name\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookNormalizedFirst Create",
               "binds": [
-                "{\"p\":\"rwwpKw==\",\"h\":{\"iv\":\"3VPaLcdntGsYX8Z+\",\"at\":\"y4WyunQ+qP7TjssAI9EA3g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
-                "2026-12-10 19:48:05.380033",
-                "2026-12-10 19:48:05.380033",
-                "{\"p\":\"66VIXeDdWyHgxw==\",\"h\":{\"iv\":\"/VkdFTY7LMrQnRLQ\",\"at\":\"6Ahkktmk8zroaho325kRdQ==\"}}"
+                "{\"p\":\"fQ3Pdw==\",\"h\":{\"iv\":\"wpOs388F0LAsohKF\",\"at\":\"yYoafziRjfjCq7b/UIvSeQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+                "2026-12-23 09:51:26.444537",
+                "2026-12-23 09:51:26.444537",
+                "{\"p\":\"ww+21agPKnThiw==\",\"h\":{\"iv\":\"ThkNPliUv437IHIE\",\"at\":\"AMgznmlSDzC3bdtHhjYm4g==\"}}"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -3034,7 +3064,10 @@
           "kind": "refute_equal",
           "expected": "book",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"fQ3Pdw==\",\"h\":{\"iv\":\"wpOs388F0LAsohKF\",\"at\":\"yYoafziRjfjCq7b/UIvSeQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -3047,8 +3080,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 436,
@@ -3085,7 +3121,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"rwwpKw==\",\"h\":{\"iv\":\"3VPaLcdntGsYX8Z+\",\"at\":\"y4WyunQ+qP7TjssAI9EA3g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"fQ3Pdw==\",\"h\":{\"iv\":\"wpOs388F0LAsohKF\",\"at\":\"yYoafziRjfjCq7b/UIvSeQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3117,7 +3153,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"rwwpKw==\",\"h\":{\"iv\":\"3VPaLcdntGsYX8Z+\",\"at\":\"y4WyunQ+qP7TjssAI9EA3g==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"fQ3Pdw==\",\"h\":{\"iv\":\"wpOs388F0LAsohKF\",\"at\":\"yYoafziRjfjCq7b/UIvSeQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3171,7 +3207,10 @@
           "kind": "refute_equal",
           "expected": "book",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"d2bFOA==\",\"h\":{\"iv\":\"sR1CCgZbfsV8s9wc\",\"at\":\"imK21pTGwTlMIgg5iBw1cA==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -3184,7 +3223,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -3194,16 +3232,20 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\", \"name\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookNormalizedSecond Create",
               "binds": [
-                "{\"p\":\"4OwjsQ==\",\"h\":{\"iv\":\"jY+w7uEQSne34hpL\",\"at\":\"iBqpQ1XYxiwi6Y115svAvA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
-                "2026-12-10 19:48:05.381451",
-                "2026-12-10 19:48:05.381451",
-                "{\"p\":\"XWTLNQkxWhrmaQ==\",\"h\":{\"iv\":\"JA01zBEdf7KPV4TK\",\"at\":\"AxC6+b/8cRuVPCwy2X8Fmg==\"}}"
+                "{\"p\":\"d2bFOA==\",\"h\":{\"iv\":\"sR1CCgZbfsV8s9wc\",\"at\":\"imK21pTGwTlMIgg5iBw1cA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+                "2026-12-23 09:51:26.465189",
+                "2026-12-23 09:51:26.465189",
+                "{\"p\":\"Z/HfEU7/c+11Xw==\",\"h\":{\"iv\":\"OVmm3O93tmda88JP\",\"at\":\"yFk1PPZkEvj8LOBXTfKHKw==\"}}"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -3213,7 +3255,10 @@
           "kind": "refute_equal",
           "expected": "book",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"d2bFOA==\",\"h\":{\"iv\":\"sR1CCgZbfsV8s9wc\",\"at\":\"imK21pTGwTlMIgg5iBw1cA==\",\"e\":\"QVNDSUktOEJJVA==\"}}"
+            }
           },
           "inner": [
             {
@@ -3226,8 +3271,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 437,
@@ -3264,7 +3312,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"4OwjsQ==\",\"h\":{\"iv\":\"jY+w7uEQSne34hpL\",\"at\":\"iBqpQ1XYxiwi6Y115svAvA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"d2bFOA==\",\"h\":{\"iv\":\"sR1CCgZbfsV8s9wc\",\"at\":\"imK21pTGwTlMIgg5iBw1cA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3296,7 +3344,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "book",
-          "value": "{\"p\":\"4OwjsQ==\",\"h\":{\"iv\":\"jY+w7uEQSne34hpL\",\"at\":\"iBqpQ1XYxiwi6Y115svAvA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+          "value": "{\"p\":\"d2bFOA==\",\"h\":{\"iv\":\"sR1CCgZbfsV8s9wc\",\"at\":\"imK21pTGwTlMIgg5iBw1cA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3363,7 +3411,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"Gc6+eyH5VU4kIvcdHMSAXYro\",\"h\":{\"iv\":\"jhBFXVCXznIMsjeL\",\"at\":\"kgBCfN7+3sAaLwM+5iDGJA==\"}}",
+          "value": "{\"p\":\"uWnKpoW+7+SjD5XHD4jxSRrd\",\"h\":{\"iv\":\"dbBQdFOb5WJJis7Q\",\"at\":\"1ADQGt217gnDwfWYgDrDvw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3392,10 +3440,10 @@
               "sql": "INSERT INTO \"traffic_lights\" (\"state\", \"long_state\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedTrafficLight Create",
               "binds": [
-                "{\"p\":\"Gc6+eyH5VU4kIvcdHMSAXYro\",\"h\":{\"iv\":\"jhBFXVCXznIMsjeL\",\"at\":\"kgBCfN7+3sAaLwM+5iDGJA==\"}}",
+                "{\"p\":\"uWnKpoW+7+SjD5XHD4jxSRrd\",\"h\":{\"iv\":\"dbBQdFOb5WJJis7Q\",\"at\":\"1ADQGt217gnDwfWYgDrDvw==\"}}",
                 "---\n- green\n- red\n",
-                "2026-12-10 19:48:05.402672",
-                "2026-12-10 19:48:05.402672"
+                "2026-12-23 09:51:26.513420",
+                "2026-12-23 09:51:26.513420"
               ]
             },
             {
@@ -3417,7 +3465,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"Gc6+eyH5VU4kIvcdHMSAXYro\",\"h\":{\"iv\":\"jhBFXVCXznIMsjeL\",\"at\":\"kgBCfN7+3sAaLwM+5iDGJA==\"}}",
+          "value": "{\"p\":\"uWnKpoW+7+SjD5XHD4jxSRrd\",\"h\":{\"iv\":\"dbBQdFOb5WJJis7Q\",\"at\":\"1ADQGt217gnDwfWYgDrDvw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3485,7 +3533,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"Gc6+eyH5VU4kIvcdHMSAXYro\",\"h\":{\"iv\":\"jhBFXVCXznIMsjeL\",\"at\":\"kgBCfN7+3sAaLwM+5iDGJA==\"}}",
+          "value": "{\"p\":\"uWnKpoW+7+SjD5XHD4jxSRrd\",\"h\":{\"iv\":\"dbBQdFOb5WJJis7Q\",\"at\":\"1ADQGt217gnDwfWYgDrDvw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3520,7 +3568,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"Gc6+eyH5VU4kIvcdHMSAXYro\",\"h\":{\"iv\":\"jhBFXVCXznIMsjeL\",\"at\":\"kgBCfN7+3sAaLwM+5iDGJA==\"}}",
+          "value": "{\"p\":\"uWnKpoW+7+SjD5XHD4jxSRrd\",\"h\":{\"iv\":\"dbBQdFOb5WJJis7Q\",\"at\":\"1ADQGt217gnDwfWYgDrDvw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3599,7 +3647,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"lOTu67mbzwjq2qAhyZeWTLy3\",\"h\":{\"iv\":\"Tyv/xaK0SfHWAEAI\",\"at\":\"JhQkkBdZz4BiHFIaq1f3PQ==\"}}",
+          "value": "{\"p\":\"f61G3YlKvy93TIcXKw1x34ui\",\"h\":{\"iv\":\"Y78LftdbeDYwnRLG\",\"at\":\"0FckU9pyodTDh+ScFTqC0w==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3628,10 +3676,10 @@
               "sql": "INSERT INTO \"traffic_lights\" (\"state\", \"long_state\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedFirstTrafficLight Create",
               "binds": [
-                "{\"p\":\"lOTu67mbzwjq2qAhyZeWTLy3\",\"h\":{\"iv\":\"Tyv/xaK0SfHWAEAI\",\"at\":\"JhQkkBdZz4BiHFIaq1f3PQ==\"}}",
+                "{\"p\":\"f61G3YlKvy93TIcXKw1x34ui\",\"h\":{\"iv\":\"Y78LftdbeDYwnRLG\",\"at\":\"0FckU9pyodTDh+ScFTqC0w==\"}}",
                 "---\n- green\n- red\n",
-                "2026-12-10 19:48:05.397913",
-                "2026-12-10 19:48:05.397913"
+                "2026-12-23 09:51:26.491582",
+                "2026-12-23 09:51:26.491582"
               ]
             },
             {
@@ -3653,7 +3701,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"lOTu67mbzwjq2qAhyZeWTLy3\",\"h\":{\"iv\":\"Tyv/xaK0SfHWAEAI\",\"at\":\"JhQkkBdZz4BiHFIaq1f3PQ==\"}}",
+          "value": "{\"p\":\"f61G3YlKvy93TIcXKw1x34ui\",\"h\":{\"iv\":\"Y78LftdbeDYwnRLG\",\"at\":\"0FckU9pyodTDh+ScFTqC0w==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3721,7 +3769,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"lOTu67mbzwjq2qAhyZeWTLy3\",\"h\":{\"iv\":\"Tyv/xaK0SfHWAEAI\",\"at\":\"JhQkkBdZz4BiHFIaq1f3PQ==\"}}",
+          "value": "{\"p\":\"f61G3YlKvy93TIcXKw1x34ui\",\"h\":{\"iv\":\"Y78LftdbeDYwnRLG\",\"at\":\"0FckU9pyodTDh+ScFTqC0w==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3756,7 +3804,7 @@
             "green",
             "red"
           ],
-          "value": "{\"p\":\"lOTu67mbzwjq2qAhyZeWTLy3\",\"h\":{\"iv\":\"Tyv/xaK0SfHWAEAI\",\"at\":\"JhQkkBdZz4BiHFIaq1f3PQ==\"}}",
+          "value": "{\"p\":\"f61G3YlKvy93TIcXKw1x34ui\",\"h\":{\"iv\":\"Y78LftdbeDYwnRLG\",\"at\":\"0FckU9pyodTDh+ScFTqC0w==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3857,10 +3905,10 @@
               "sql": "INSERT INTO \"traffic_lights\" (\"state\", \"long_state\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedTrafficLightWithStoreState Create",
               "binds": [
-                "{\"p\":\"MUxwM5b9kDzgbVMwqemb\",\"h\":{\"iv\":\"4mhUEafPApuNsXo0\",\"at\":\"E9P6JxYEBxC2h/rOUz+n3A==\"}}",
+                "{\"p\":\"tHomiykaO5ofMyxZt8zP\",\"h\":{\"iv\":\"/Kh/rblLpAfeoGQD\",\"at\":\"eFn53kYq6VN9BBw5BSYnVg==\"}}",
                 "---\n- green\n- red\n",
-                "2026-12-10 19:48:05.437065",
-                "2026-12-10 19:48:05.437065"
+                "2026-12-23 09:51:26.611737",
+                "2026-12-23 09:51:26.611737"
               ]
             },
             {
@@ -3877,7 +3925,7 @@
           "expected": {
             "color": "red"
           },
-          "value": "{\"p\":\"MUxwM5b9kDzgbVMwqemb\",\"h\":{\"iv\":\"4mhUEafPApuNsXo0\",\"at\":\"E9P6JxYEBxC2h/rOUz+n3A==\"}}",
+          "value": "{\"p\":\"tHomiykaO5ofMyxZt8zP\",\"h\":{\"iv\":\"/Kh/rblLpAfeoGQD\",\"at\":\"eFn53kYq6VN9BBw5BSYnVg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3902,7 +3950,7 @@
           "expected": {
             "color": "red"
           },
-          "value": "{\"p\":\"MUxwM5b9kDzgbVMwqemb\",\"h\":{\"iv\":\"4mhUEafPApuNsXo0\",\"at\":\"E9P6JxYEBxC2h/rOUz+n3A==\"}}",
+          "value": "{\"p\":\"tHomiykaO5ofMyxZt8zP\",\"h\":{\"iv\":\"/Kh/rblLpAfeoGQD\",\"at\":\"eFn53kYq6VN9BBw5BSYnVg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3965,7 +4013,7 @@
           "expected": {
             "color": "red"
           },
-          "value": "{\"p\":\"MUxwM5b9kDzgbVMwqemb\",\"h\":{\"iv\":\"4mhUEafPApuNsXo0\",\"at\":\"E9P6JxYEBxC2h/rOUz+n3A==\"}}",
+          "value": "{\"p\":\"tHomiykaO5ofMyxZt8zP\",\"h\":{\"iv\":\"/Kh/rblLpAfeoGQD\",\"at\":\"eFn53kYq6VN9BBw5BSYnVg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -3999,7 +4047,7 @@
           "expected": {
             "color": "red"
           },
-          "value": "{\"p\":\"MUxwM5b9kDzgbVMwqemb\",\"h\":{\"iv\":\"4mhUEafPApuNsXo0\",\"at\":\"E9P6JxYEBxC2h/rOUz+n3A==\"}}",
+          "value": "{\"p\":\"tHomiykaO5ofMyxZt8zP\",\"h\":{\"iv\":\"/Kh/rblLpAfeoGQD\",\"at\":\"eFn53kYq6VN9BBw5BSYnVg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4071,7 +4119,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"nN/hNSE2DUIZbsTK0re53rLEszWz0Q==\",\"h\":{\"iv\":\"dAlnrd0EIld+JlJl\",\"at\":\"YAKVQSQ5/CoIOfqU7PcQbw==\"}}",
+          "value": "{\"p\":\"AuHmGvHLZk57NM3KlWBmir576iNf+Q==\",\"h\":{\"iv\":\"8VE4vG3yXUYzWWVq\",\"at\":\"ci6czF30gs1IPjhSz7ST7A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4100,8 +4148,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"nN/hNSE2DUIZbsTK0re53rLEszWz0Q==\",\"h\":{\"iv\":\"dAlnrd0EIld+JlJl\",\"at\":\"YAKVQSQ5/CoIOfqU7PcQbw==\"}}",
-                "{\"p\":\"bXPVNs+3NcCyeB4=\",\"h\":{\"iv\":\"lVLA2C7LyULv/YGa\",\"at\":\"AacYtkli3Bke5o3r9ypCSA==\"}}",
+                "{\"p\":\"AuHmGvHLZk57NM3KlWBmir576iNf+Q==\",\"h\":{\"iv\":\"8VE4vG3yXUYzWWVq\",\"at\":\"ci6czF30gs1IPjhSz7ST7A==\"}}",
+                "{\"p\":\"fVXDvwzd8llBZaY=\",\"h\":{\"iv\":\"khPKt8cHI415RA3z\",\"at\":\"cPQ1S8FH72nFBa7uor4LkA==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -4121,7 +4169,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"nN/hNSE2DUIZbsTK0re53rLEszWz0Q==\",\"h\":{\"iv\":\"dAlnrd0EIld+JlJl\",\"at\":\"YAKVQSQ5/CoIOfqU7PcQbw==\"}}",
+          "value": "{\"p\":\"AuHmGvHLZk57NM3KlWBmir576iNf+Q==\",\"h\":{\"iv\":\"8VE4vG3yXUYzWWVq\",\"at\":\"ci6czF30gs1IPjhSz7ST7A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4174,7 +4222,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"nN/hNSE2DUIZbsTK0re53rLEszWz0Q==\",\"h\":{\"iv\":\"dAlnrd0EIld+JlJl\",\"at\":\"YAKVQSQ5/CoIOfqU7PcQbw==\"}}",
+          "value": "{\"p\":\"AuHmGvHLZk57NM3KlWBmir576iNf+Q==\",\"h\":{\"iv\":\"8VE4vG3yXUYzWWVq\",\"at\":\"ci6czF30gs1IPjhSz7ST7A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4207,7 +4255,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "The Starfleet is here!",
-          "value": "{\"p\":\"nN/hNSE2DUIZbsTK0re53rLEszWz0Q==\",\"h\":{\"iv\":\"dAlnrd0EIld+JlJl\",\"at\":\"YAKVQSQ5/CoIOfqU7PcQbw==\"}}",
+          "value": "{\"p\":\"AuHmGvHLZk57NM3KlWBmir576iNf+Q==\",\"h\":{\"iv\":\"8VE4vG3yXUYzWWVq\",\"at\":\"ci6czF30gs1IPjhSz7ST7A==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4260,7 +4308,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "The Klingons are coming!",
-          "value": "{\"p\":\"Yho0KD97Ae/VyYcUyjg9nqvDDmdWGkef\",\"h\":{\"iv\":\"ebrwZfALrW7/R0yD\",\"at\":\"NNi52HcjInoQQG2cwqsmJQ==\"}}",
+          "value": "{\"p\":\"C/EFwr7nS1q1//rh+Lp1a8iEaZ9jU5wr\",\"h\":{\"iv\":\"3v6qbzqXvLHZ30LC\",\"at\":\"SUgEiUwDpujKltACIa216g==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4281,7 +4329,7 @@
               "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?",
               "name": "EncryptedPost Update",
               "binds": [
-                "{\"p\":\"Yho0KD97Ae/VyYcUyjg9nqvDDmdWGkef\",\"h\":{\"iv\":\"ebrwZfALrW7/R0yD\",\"at\":\"NNi52HcjInoQQG2cwqsmJQ==\"}}",
+                "{\"p\":\"C/EFwr7nS1q1//rh+Lp1a8iEaZ9jU5wr\",\"h\":{\"iv\":\"3v6qbzqXvLHZ30LC\",\"at\":\"SUgEiUwDpujKltACIa216g==\"}}",
                 12
               ]
             },
@@ -4301,7 +4349,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "The Klingons are coming!",
-          "value": "{\"p\":\"Yho0KD97Ae/VyYcUyjg9nqvDDmdWGkef\",\"h\":{\"iv\":\"ebrwZfALrW7/R0yD\",\"at\":\"NNi52HcjInoQQG2cwqsmJQ==\"}}",
+          "value": "{\"p\":\"C/EFwr7nS1q1//rh+Lp1a8iEaZ9jU5wr\",\"h\":{\"iv\":\"3v6qbzqXvLHZ30LC\",\"at\":\"SUgEiUwDpujKltACIa216g==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4354,7 +4402,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "The Klingons are coming!",
-          "value": "{\"p\":\"Yho0KD97Ae/VyYcUyjg9nqvDDmdWGkef\",\"h\":{\"iv\":\"ebrwZfALrW7/R0yD\",\"at\":\"NNi52HcjInoQQG2cwqsmJQ==\"}}",
+          "value": "{\"p\":\"C/EFwr7nS1q1//rh+Lp1a8iEaZ9jU5wr\",\"h\":{\"iv\":\"3v6qbzqXvLHZ30LC\",\"at\":\"SUgEiUwDpujKltACIa216g==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4387,7 +4435,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "The Klingons are coming!",
-          "value": "{\"p\":\"Yho0KD97Ae/VyYcUyjg9nqvDDmdWGkef\",\"h\":{\"iv\":\"ebrwZfALrW7/R0yD\",\"at\":\"NNi52HcjInoQQG2cwqsmJQ==\"}}",
+          "value": "{\"p\":\"C/EFwr7nS1q1//rh+Lp1a8iEaZ9jU5wr\",\"h\":{\"iv\":\"3v6qbzqXvLHZ30LC\",\"at\":\"SUgEiUwDpujKltACIa216g==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4440,7 +4488,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "You sure?",
-          "value": "{\"p\":\"SR8e0+juCFC5\",\"h\":{\"iv\":\"7i9DfcsguTyLghqY\",\"at\":\"3i6oU2VuFqFCBlD5RDpssA==\"}}",
+          "value": "{\"p\":\"MqKSH/EDT9In\",\"h\":{\"iv\":\"p+FlTVs+UO8RASP3\",\"at\":\"nygxg4N2fs8cUKKNZLQFMg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4461,7 +4509,7 @@
               "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?",
               "name": "EncryptedPost Update",
               "binds": [
-                "{\"p\":\"SR8e0+juCFC5\",\"h\":{\"iv\":\"7i9DfcsguTyLghqY\",\"at\":\"3i6oU2VuFqFCBlD5RDpssA==\"}}",
+                "{\"p\":\"MqKSH/EDT9In\",\"h\":{\"iv\":\"p+FlTVs+UO8RASP3\",\"at\":\"nygxg4N2fs8cUKKNZLQFMg==\"}}",
                 12
               ]
             },
@@ -4481,7 +4529,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "You sure?",
-          "value": "{\"p\":\"SR8e0+juCFC5\",\"h\":{\"iv\":\"7i9DfcsguTyLghqY\",\"at\":\"3i6oU2VuFqFCBlD5RDpssA==\"}}",
+          "value": "{\"p\":\"MqKSH/EDT9In\",\"h\":{\"iv\":\"p+FlTVs+UO8RASP3\",\"at\":\"nygxg4N2fs8cUKKNZLQFMg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4534,7 +4582,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "You sure?",
-          "value": "{\"p\":\"SR8e0+juCFC5\",\"h\":{\"iv\":\"7i9DfcsguTyLghqY\",\"at\":\"3i6oU2VuFqFCBlD5RDpssA==\"}}",
+          "value": "{\"p\":\"MqKSH/EDT9In\",\"h\":{\"iv\":\"p+FlTVs+UO8RASP3\",\"at\":\"nygxg4N2fs8cUKKNZLQFMg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4567,7 +4615,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "You sure?",
-          "value": "{\"p\":\"SR8e0+juCFC5\",\"h\":{\"iv\":\"7i9DfcsguTyLghqY\",\"at\":\"3i6oU2VuFqFCBlD5RDpssA==\"}}",
+          "value": "{\"p\":\"MqKSH/EDT9In\",\"h\":{\"iv\":\"p+FlTVs+UO8RASP3\",\"at\":\"nygxg4N2fs8cUKKNZLQFMg==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4620,7 +4668,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "The Klingons are leaving!",
-          "value": "{\"p\":\"il9CT/Fy5yBdH2O87YGogwObJgyyOOCvlA==\",\"h\":{\"iv\":\"vZF3HN2o1czdpZpc\",\"at\":\"qnLcLvyd0+whCzpTTBPhEA==\"}}",
+          "value": "{\"p\":\"vrHfy5U15kjtyxWMhUhg5Z+nOI5oLUVOOg==\",\"h\":{\"iv\":\"FQfpzwdQ+dWxV/Uo\",\"at\":\"6acyXUa5sUuDZ3ZHGUTwog==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4641,7 +4689,7 @@
               "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?",
               "name": "EncryptedPost Update",
               "binds": [
-                "{\"p\":\"il9CT/Fy5yBdH2O87YGogwObJgyyOOCvlA==\",\"h\":{\"iv\":\"vZF3HN2o1czdpZpc\",\"at\":\"qnLcLvyd0+whCzpTTBPhEA==\"}}",
+                "{\"p\":\"vrHfy5U15kjtyxWMhUhg5Z+nOI5oLUVOOg==\",\"h\":{\"iv\":\"FQfpzwdQ+dWxV/Uo\",\"at\":\"6acyXUa5sUuDZ3ZHGUTwog==\"}}",
                 12
               ]
             },
@@ -4661,7 +4709,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "The Klingons are leaving!",
-          "value": "{\"p\":\"il9CT/Fy5yBdH2O87YGogwObJgyyOOCvlA==\",\"h\":{\"iv\":\"vZF3HN2o1czdpZpc\",\"at\":\"qnLcLvyd0+whCzpTTBPhEA==\"}}",
+          "value": "{\"p\":\"vrHfy5U15kjtyxWMhUhg5Z+nOI5oLUVOOg==\",\"h\":{\"iv\":\"FQfpzwdQ+dWxV/Uo\",\"at\":\"6acyXUa5sUuDZ3ZHGUTwog==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4714,7 +4762,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "The Klingons are leaving!",
-          "value": "{\"p\":\"il9CT/Fy5yBdH2O87YGogwObJgyyOOCvlA==\",\"h\":{\"iv\":\"vZF3HN2o1czdpZpc\",\"at\":\"qnLcLvyd0+whCzpTTBPhEA==\"}}",
+          "value": "{\"p\":\"vrHfy5U15kjtyxWMhUhg5Z+nOI5oLUVOOg==\",\"h\":{\"iv\":\"FQfpzwdQ+dWxV/Uo\",\"at\":\"6acyXUa5sUuDZ3ZHGUTwog==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4747,7 +4795,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "The Klingons are leaving!",
-          "value": "{\"p\":\"il9CT/Fy5yBdH2O87YGogwObJgyyOOCvlA==\",\"h\":{\"iv\":\"vZF3HN2o1czdpZpc\",\"at\":\"qnLcLvyd0+whCzpTTBPhEA==\"}}",
+          "value": "{\"p\":\"vrHfy5U15kjtyxWMhUhg5Z+nOI5oLUVOOg==\",\"h\":{\"iv\":\"FQfpzwdQ+dWxV/Uo\",\"at\":\"6acyXUa5sUuDZ3ZHGUTwog==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -4846,7 +4894,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nDELETE FROM \"posts\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:48:05.011309', '2026-12-10 19:48:05.011309');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "sql": "DELETE FROM \"encrypted_books\";\nDELETE FROM \"posts\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:25.328367', '2026-12-23 09:51:25.328367');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -4878,8 +4926,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\",\"e\":\"VVMtQVNDSUk=\"}}",
-                "2026-12-10 19:48:05.045800",
-                "2026-12-10 19:48:05.045800"
+                "2026-12-23 09:51:25.456411",
+                "2026-12-23 09:51:25.456411"
               ]
             },
             {
@@ -4939,8 +4987,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"3RHh/5gs0e3LdTTi\",\"h\":{\"iv\":\"uJTzXnMrXL10ksSW\",\"at\":\"OvCS2nTfPiYaeExSETVrDQ==\"}}",
-                "2026-12-10 19:48:05.417722",
-                "2026-12-10 19:48:05.417722"
+                "2026-12-23 09:51:26.554283",
+                "2026-12-23 09:51:26.554283"
               ]
             },
             {
@@ -5005,8 +5053,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.227211",
-                "2026-12-10 19:48:05.227211"
+                "2026-12-23 09:51:26.007307",
+                "2026-12-23 09:51:26.007307"
               ]
             },
             {
@@ -5071,8 +5119,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\",\"e\":\"VVMtQVNDSUk=\"}}",
-                "2026-12-10 19:48:05.410692",
-                "2026-12-10 19:48:05.410692"
+                "2026-12-23 09:51:26.539164",
+                "2026-12-23 09:51:26.539164"
               ]
             },
             {
@@ -5132,8 +5180,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"\",\"h\":{\"iv\":\"8bSqpsl6oKkt6rLB\",\"at\":\"qjsRSU3oLRKBZl9il/fTUg==\"}}",
-                "2026-12-10 19:48:05.260043",
-                "2026-12-10 19:48:05.260043"
+                "2026-12-23 09:51:26.075675",
+                "2026-12-23 09:51:26.075675"
               ]
             },
             {
@@ -5184,8 +5232,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 null,
-                "2026-12-10 19:48:05.261489",
-                "2026-12-10 19:48:05.261489"
+                "2026-12-23 09:51:26.077683",
+                "2026-12-23 09:51:26.077683"
               ]
             },
             {
@@ -5293,8 +5341,8 @@
               "binds": [
                 "dune",
                 "dune",
-                "2026-12-10 19:48:05.422307",
-                "2026-12-10 19:48:05.422307"
+                "2026-12-23 09:51:26.584927",
+                "2026-12-23 09:51:26.584927"
               ]
             },
             {
@@ -5476,7 +5524,10 @@
             ""
           ],
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"udVIp6oK9uVRSZUCwPFV/rcFeSIqVJW1KBt6Asc5TZjBaANJrifBpk1dFTgSo7oV0SnWdYOsrJvky2VSbL+9qsRi6eUrw6/tjxg1Gyikw4+u5MyeBqGNb+Ko8Js8m18yZU4opps7EsbN0V4/IplgP/BJ3fLO3lxorZYuy1XMKevRjpsG34JXdHGz+RvHKbWw6DLUToZOwGIqVXRjsQLOJYG0GkGVrg==\",\"h\":{\"iv\":\"KHUguoOhAevXO0k9\",\"at\":\"Yl1vIjBWoWzUPVSjFUQoKw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}"
+            }
           },
           "inner": [
             {
@@ -5489,7 +5540,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -5507,15 +5557,19 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithSerializedFirstBinary Create",
               "binds": [
-                "{\"p\":\"3e7sLBGBBucw5KoskhouLNS6TWmKPqfichicdANLyYXdDqyxHMtUNwoX5fLF3tqBo9km1ewhYlAZ6zpnPc+gEK/igmHllNO+Mq1uLFJ6FPca1DgY+0PgJDQCr0gAoeQT/g1PD34OC5S48kDeJ5pmzFUJ8UXj2283FRq0pRNsrivIueUaRVn1iM/WAI3nkVP6NkI6W2wQmlUVk2Z8cyIJJTOfQXfndg==\",\"h\":{\"iv\":\"RYgRdEcbSPVosQpO\",\"at\":\"K8M94vMQmLtUkSZuePrh1A==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
-                "2026-12-10 19:48:05.326997",
-                "2026-12-10 19:48:05.326997"
+                "{\"p\":\"udVIp6oK9uVRSZUCwPFV/rcFeSIqVJW1KBt6Asc5TZjBaANJrifBpk1dFTgSo7oV0SnWdYOsrJvky2VSbL+9qsRi6eUrw6/tjxg1Gyikw4+u5MyeBqGNb+Ko8Js8m18yZU4opps7EsbN0V4/IplgP/BJ3fLO3lxorZYuy1XMKevRjpsG34JXdHGz+RvHKbWw6DLUToZOwGIqVXRjsQLOJYG0GkGVrg==\",\"h\":{\"iv\":\"KHUguoOhAevXO0k9\",\"at\":\"Yl1vIjBWoWzUPVSjFUQoKw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+                "2026-12-23 09:51:26.228518",
+                "2026-12-23 09:51:26.228518"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -5622,7 +5676,10 @@
             ""
           ],
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"udVIp6oK9uVRSZUCwPFV/rcFeSIqVJW1KBt6Asc5TZjBaANJrifBpk1dFTgSo7oV0SnWdYOsrJvky2VSbL+9qsRi6eUrw6/tjxg1Gyikw4+u5MyeBqGNb+Ko8Js8m18yZU4opps7EsbN0V4/IplgP/BJ3fLO3lxorZYuy1XMKevRjpsG34JXdHGz+RvHKbWw6DLUToZOwGIqVXRjsQLOJYG0GkGVrg==\",\"h\":{\"iv\":\"KHUguoOhAevXO0k9\",\"at\":\"Yl1vIjBWoWzUPVSjFUQoKw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}"
+            }
           },
           "inner": [
             {
@@ -5635,8 +5692,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 419,
@@ -6158,7 +6218,7 @@
             "~",
             ""
           ],
-          "value": "{\"p\":\"3e7sLBGBBucw5KoskhouLNS6TWmKPqfichicdANLyYXdDqyxHMtUNwoX5fLF3tqBo9km1ewhYlAZ6zpnPc+gEK/igmHllNO+Mq1uLFJ6FPca1DgY+0PgJDQCr0gAoeQT/g1PD34OC5S48kDeJ5pmzFUJ8UXj2283FRq0pRNsrivIueUaRVn1iM/WAI3nkVP6NkI6W2wQmlUVk2Z8cyIJJTOfQXfndg==\",\"h\":{\"iv\":\"RYgRdEcbSPVosQpO\",\"at\":\"K8M94vMQmLtUkSZuePrh1A==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+          "value": "{\"p\":\"udVIp6oK9uVRSZUCwPFV/rcFeSIqVJW1KBt6Asc5TZjBaANJrifBpk1dFTgSo7oV0SnWdYOsrJvky2VSbL+9qsRi6eUrw6/tjxg1Gyikw4+u5MyeBqGNb+Ko8Js8m18yZU4opps7EsbN0V4/IplgP/BJ3fLO3lxorZYuy1XMKevRjpsG34JXdHGz+RvHKbWw6DLUToZOwGIqVXRjsQLOJYG0GkGVrg==\",\"h\":{\"iv\":\"KHUguoOhAevXO0k9\",\"at\":\"Yl1vIjBWoWzUPVSjFUQoKw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
           "inner": [
             {
               "kind": "refute",
@@ -6287,7 +6347,7 @@
             "~",
             ""
           ],
-          "value": "{\"p\":\"3e7sLBGBBucw5KoskhouLNS6TWmKPqfichicdANLyYXdDqyxHMtUNwoX5fLF3tqBo9km1ewhYlAZ6zpnPc+gEK/igmHllNO+Mq1uLFJ6FPca1DgY+0PgJDQCr0gAoeQT/g1PD34OC5S48kDeJ5pmzFUJ8UXj2283FRq0pRNsrivIueUaRVn1iM/WAI3nkVP6NkI6W2wQmlUVk2Z8cyIJJTOfQXfndg==\",\"h\":{\"iv\":\"RYgRdEcbSPVosQpO\",\"at\":\"K8M94vMQmLtUkSZuePrh1A==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+          "value": "{\"p\":\"udVIp6oK9uVRSZUCwPFV/rcFeSIqVJW1KBt6Asc5TZjBaANJrifBpk1dFTgSo7oV0SnWdYOsrJvky2VSbL+9qsRi6eUrw6/tjxg1Gyikw4+u5MyeBqGNb+Ko8Js8m18yZU4opps7EsbN0V4/IplgP/BJ3fLO3lxorZYuy1XMKevRjpsG34JXdHGz+RvHKbWw6DLUToZOwGIqVXRjsQLOJYG0GkGVrg==\",\"h\":{\"iv\":\"KHUguoOhAevXO0k9\",\"at\":\"Yl1vIjBWoWzUPVSjFUQoKw==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
           "inner": [
             {
               "kind": "refute",
@@ -6826,7 +6886,10 @@
             ""
           ],
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"8LqeImpsWo4YMrNsSbcKOCIlq2TIy8Pzp/8zlE21G/Am5Xw9Edop79rJMXRDR3gfvt4ozPPsqjLsYBVqSYqjtxElwDbi9+lzuYdVlR7Ar79zBuzZ28nZP6Jtg18bDmaZ3eypmdIEAqnay1K7RNVnP7t3II6Bk8nGSEK9mYW7xltfAKVsJQ1rW04bJ+WPBQVu4KXj9r8aI9RtljwBsWHvs5VkY4fXdw==\",\"h\":{\"iv\":\"mHJd+IL/adcQeJLS\",\"at\":\"Sjh2P0l9hCcpplGobvr+RA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}"
+            }
           },
           "inner": [
             {
@@ -6839,7 +6902,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -6849,15 +6911,19 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBookWithSerializedSecondBinary Create",
               "binds": [
-                "{\"p\":\"tesI+u8tVF8GhKH/U9SyLgVLIqGZKOTVJbus2KgA4JZtDfy/DXczyDuI+D36THX1LoLNmvSzrZeuE5bUtmzGLPx3AAQ8iMJc6LNYIk0G0lcnYNHMrM6QSdWqJj1202XQRlSZY+BP38FmrK0nuvec4O512voLAvdFB5QsAzSujErOG3wXZH3ZhlzSKXAwKe/T+r3IXsZCtvfzAomJoekhS3mLHzdAsA==\",\"h\":{\"iv\":\"NnczWGZf+FrbvBrd\",\"at\":\"v6T/XRuXkOgSJf8Sj79YZA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
-                "2026-12-10 19:48:05.330522",
-                "2026-12-10 19:48:05.330522"
+                "{\"p\":\"8LqeImpsWo4YMrNsSbcKOCIlq2TIy8Pzp/8zlE21G/Am5Xw9Edop79rJMXRDR3gfvt4ozPPsqjLsYBVqSYqjtxElwDbi9+lzuYdVlR7Ar79zBuzZ28nZP6Jtg18bDmaZ3eypmdIEAqnay1K7RNVnP7t3II6Bk8nGSEK9mYW7xltfAKVsJQ1rW04bJ+WPBQVu4KXj9r8aI9RtljwBsWHvs5VkY4fXdw==\",\"h\":{\"iv\":\"mHJd+IL/adcQeJLS\",\"at\":\"Sjh2P0l9hCcpplGobvr+RA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+                "2026-12-23 09:51:26.234859",
+                "2026-12-23 09:51:26.234859"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
           ],
           "statements_volatile": true
         },
@@ -6964,7 +7030,10 @@
             ""
           ],
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": "{\"p\":\"8LqeImpsWo4YMrNsSbcKOCIlq2TIy8Pzp/8zlE21G/Am5Xw9Edop79rJMXRDR3gfvt4ozPPsqjLsYBVqSYqjtxElwDbi9+lzuYdVlR7Ar79zBuzZ28nZP6Jtg18bDmaZ3eypmdIEAqnay1K7RNVnP7t3II6Bk8nGSEK9mYW7xltfAKVsJQ1rW04bJ+WPBQVu4KXj9r8aI9RtljwBsWHvs5VkY4fXdw==\",\"h\":{\"iv\":\"mHJd+IL/adcQeJLS\",\"at\":\"Sjh2P0l9hCcpplGobvr+RA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}"
+            }
           },
           "inner": [
             {
@@ -6977,8 +7046,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value"
+          ]
         },
         {
           "line": 420,
@@ -7500,7 +7572,7 @@
             "~",
             ""
           ],
-          "value": "{\"p\":\"tesI+u8tVF8GhKH/U9SyLgVLIqGZKOTVJbus2KgA4JZtDfy/DXczyDuI+D36THX1LoLNmvSzrZeuE5bUtmzGLPx3AAQ8iMJc6LNYIk0G0lcnYNHMrM6QSdWqJj1202XQRlSZY+BP38FmrK0nuvec4O512voLAvdFB5QsAzSujErOG3wXZH3ZhlzSKXAwKe/T+r3IXsZCtvfzAomJoekhS3mLHzdAsA==\",\"h\":{\"iv\":\"NnczWGZf+FrbvBrd\",\"at\":\"v6T/XRuXkOgSJf8Sj79YZA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+          "value": "{\"p\":\"8LqeImpsWo4YMrNsSbcKOCIlq2TIy8Pzp/8zlE21G/Am5Xw9Edop79rJMXRDR3gfvt4ozPPsqjLsYBVqSYqjtxElwDbi9+lzuYdVlR7Ar79zBuzZ28nZP6Jtg18bDmaZ3eypmdIEAqnay1K7RNVnP7t3II6Bk8nGSEK9mYW7xltfAKVsJQ1rW04bJ+WPBQVu4KXj9r8aI9RtljwBsWHvs5VkY4fXdw==\",\"h\":{\"iv\":\"mHJd+IL/adcQeJLS\",\"at\":\"Sjh2P0l9hCcpplGobvr+RA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
           "inner": [
             {
               "kind": "refute",
@@ -7629,7 +7701,7 @@
             "~",
             ""
           ],
-          "value": "{\"p\":\"tesI+u8tVF8GhKH/U9SyLgVLIqGZKOTVJbus2KgA4JZtDfy/DXczyDuI+D36THX1LoLNmvSzrZeuE5bUtmzGLPx3AAQ8iMJc6LNYIk0G0lcnYNHMrM6QSdWqJj1202XQRlSZY+BP38FmrK0nuvec4O512voLAvdFB5QsAzSujErOG3wXZH3ZhlzSKXAwKe/T+r3IXsZCtvfzAomJoekhS3mLHzdAsA==\",\"h\":{\"iv\":\"NnczWGZf+FrbvBrd\",\"at\":\"v6T/XRuXkOgSJf8Sj79YZA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
+          "value": "{\"p\":\"8LqeImpsWo4YMrNsSbcKOCIlq2TIy8Pzp/8zlE21G/Am5Xw9Edop79rJMXRDR3gfvt4ozPPsqjLsYBVqSYqjtxElwDbi9+lzuYdVlR7Ar79zBuzZ28nZP6Jtg18bDmaZ3eypmdIEAqnay1K7RNVnP7t3II6Bk8nGSEK9mYW7xltfAKVsJQ1rW04bJ+WPBQVu4KXj9r8aI9RtljwBsWHvs5VkY4fXdw==\",\"h\":{\"iv\":\"mHJd+IL/adcQeJLS\",\"at\":\"Sjh2P0l9hCcpplGobvr+RA==\",\"e\":\"QVNDSUktOEJJVA==\",\"c\":true}}",
           "inner": [
             {
               "kind": "refute",
@@ -8110,8 +8182,8 @@
               "sql": "INSERT INTO \"encrypted_books\" (\"created_at\", \"updated_at\", \"name\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedBook Create",
               "binds": [
-                "2026-12-10 19:48:05.557419",
-                "2026-12-10 19:48:05.557419",
+                "2026-12-23 09:51:27.098259",
+                "2026-12-23 09:51:27.098259",
                 "{\"p\":\"smbvj3cvsoYliQ==\",\"h\":{\"iv\":\"1OzCkrGnwHl7x9y8\",\"at\":\"3mx9YqtxTfGsEeVcaXP0JQ==\"}}"
               ]
             },
@@ -8287,9 +8359,9 @@
             },
             {
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fa5247723a8> Create",
+              "name": "#<Class:0x00007f90662b6238> Create",
               "binds": [
-                "{\"p\":\"8lPR7IE0\",\"h\":{\"iv\":\"x5vYV64G0oYdKCyQ\",\"at\":\"llJPd69g4MD5fpLD66QtJg==\"}}",
+                "{\"p\":\"TOpWu9um\",\"h\":{\"iv\":\"5WwvdM2dEm5a9loC\",\"at\":\"VQIDOliIHIUGzIHE+pYu0Q==\"}}",
                 "The post body"
               ]
             },
@@ -8357,8 +8429,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"4a20vZGA\",\"h\":{\"iv\":\"A2173GAYz9Lp3mnG\",\"at\":\"WPLshEo+TeQ979KswvmhSA==\"}}",
-                "{\"p\":\"DdZLt2/2pjtQzdk=\",\"h\":{\"iv\":\"fUXBo2CGH15BfCuK\",\"at\":\"EdljotyVB+vyLX/mi+sBAg==\"}}",
+                "{\"p\":\"dvfqNuIr\",\"h\":{\"iv\":\"S9wH+rt5o5MzmOTO\",\"at\":\"p03P6wtDJ0lFbLAsXNg/PA==\"}}",
+                "{\"p\":\"v6bNH9G9J0sjzMU=\",\"h\":{\"iv\":\"kHTcXgBYsYUEHTkW\",\"at\":\"t385SSyUhXb9j1TkzVWPCw==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -8374,8 +8446,8 @@
               "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "EncryptedPost Create",
               "binds": [
-                "{\"p\":\"E0oEi4vi\",\"h\":{\"iv\":\"ooRbIB9QRl1JlHdB\",\"at\":\"q6QNVsX0s8JEA/ocmAxs7w==\"}}",
-                "{\"p\":\"Ax29DWhwX+IsLPv8\",\"h\":{\"iv\":\"wgEqVnnuNoaPrCc8\",\"at\":\"IluNGBZtCmVPyArR39gerg==\"}}",
+                "{\"p\":\"IPxgGoRl\",\"h\":{\"iv\":\"VY+H8Q1UiCjkKRoG\",\"at\":\"tVLLT8mXomx9dBj2YWvImg==\"}}",
+                "{\"p\":\"wPo0tahtm+kLwemV\",\"h\":{\"iv\":\"/iSO4kVBOLf91bMt\",\"at\":\"OvTFJAtkjdrCZDjw51DJmA==\"}}",
                 "EncryptedPost"
               ]
             },
@@ -8592,8 +8664,8 @@
               "name": "EncryptedBook Create",
               "binds": [
                 "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
-                "2026-12-10 19:48:05.095100",
-                "2026-12-10 19:48:05.095100"
+                "2026-12-23 09:51:25.681056",
+                "2026-12-23 09:51:25.681056"
               ]
             },
             {
@@ -8608,8 +8680,8 @@
               "sql": "UPDATE \"encrypted_books\" SET \"created_at\" = ?, \"updated_at\" = ? WHERE \"encrypted_books\".\"id\" = ?",
               "name": "EncryptedBook Update",
               "binds": [
-                "2026-12-10 18:48:05.096114",
-                "2026-12-10 19:48:05.096401",
+                "2026-12-23 08:51:25.683537",
+                "2026-12-23 09:51:25.684165",
                 217747230
               ]
             },
@@ -8647,7 +8719,7 @@
               "name": "EncryptedBook Update",
               "binds": [
                 "{\"p\":\"J87g1ebnYsLlmLoL\",\"h\":{\"iv\":\"d776zMo1DhqzVwig\",\"at\":\"9wIC8rnOHg35ZtvNlEEW4A==\"}}",
-                "2026-12-10 19:48:05.097236",
+                "2026-12-23 09:51:25.694486",
                 217747230
               ]
             },
@@ -8741,8 +8813,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.361708Z",
-              "updated_at": "2026-12-10T19:48:05.361708Z"
+              "created_at": "2026-12-23T09:51:26.325685Z",
+              "updated_at": "2026-12-23T09:51:26.325685Z"
             }
           },
           "passed": true,
@@ -8772,8 +8844,8 @@
               "name": "EncryptedBookWithDowncaseName Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "2026-12-10 19:48:05.361708",
-                "2026-12-10 19:48:05.361708"
+                "2026-12-23 09:51:26.325685",
+                "2026-12-23 09:51:26.325685"
               ]
             },
             {
@@ -8821,8 +8893,8 @@
               "original_name": "Dune",
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.555289Z",
-              "updated_at": "2026-12-10T19:48:05.555289Z"
+              "created_at": "2026-12-23T09:51:27.091079Z",
+              "updated_at": "2026-12-23T09:51:27.091079Z"
             }
           },
           "passed": true,
@@ -8844,9 +8916,9 @@
               "name": "EncryptedBookThatIgnoresCase Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "{\"p\":\"DrIwpA==\",\"h\":{\"iv\":\"NiW3DQt7S11kl8y7\",\"at\":\"IF3LN/LXoOdV5BSLPStvyw==\"}}",
-                "2026-12-10 19:48:05.555289",
-                "2026-12-10 19:48:05.555289"
+                "{\"p\":\"qD1eBQ==\",\"h\":{\"iv\":\"09qzwIjta7zkmQ6W\",\"at\":\"xNe+wWOyrpMP8AIs1kn1jw==\"}}",
+                "2026-12-23 09:51:27.091079",
+                "2026-12-23 09:51:27.091079"
               ]
             },
             {
@@ -8930,9 +9002,9 @@
               "name": "EncryptedBookThatIgnoresCase Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "{\"p\":\"Sr5y+A==\",\"h\":{\"iv\":\"x+Wr36l3AI+9Tzn4\",\"at\":\"rjnDt6exNh8dUEK80exnkw==\"}}",
-                "2026-12-10 19:48:05.419933",
-                "2026-12-10 19:48:05.419933"
+                "{\"p\":\"aYrYgA==\",\"h\":{\"iv\":\"yjAqc6tnnxidcj5k\",\"at\":\"zzTT5dji23ZnWv0OZiq8Rw==\"}}",
+                "2026-12-23 09:51:26.564916",
+                "2026-12-23 09:51:26.564916"
               ]
             },
             {
@@ -9073,7 +9145,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": "Dune",
-          "value": "{\"p\":\"Sr5y+A==\",\"h\":{\"iv\":\"x+Wr36l3AI+9Tzn4\",\"at\":\"rjnDt6exNh8dUEK80exnkw==\"}}",
+          "value": "{\"p\":\"aYrYgA==\",\"h\":{\"iv\":\"yjAqc6tnnxidcj5k\",\"at\":\"zzTT5dji23ZnWv0OZiq8Rw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -9096,7 +9168,7 @@
           "occurrence": 1,
           "kind": "refute_equal",
           "expected": "Dune",
-          "value": "{\"p\":\"Sr5y+A==\",\"h\":{\"iv\":\"x+Wr36l3AI+9Tzn4\",\"at\":\"rjnDt6exNh8dUEK80exnkw==\"}}",
+          "value": "{\"p\":\"aYrYgA==\",\"h\":{\"iv\":\"yjAqc6tnnxidcj5k\",\"at\":\"zzTT5dji23ZnWv0OZiq8Rw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -9149,7 +9221,7 @@
           "occurrence": 4,
           "kind": "refute_equal",
           "expected": "Dune",
-          "value": "{\"p\":\"Sr5y+A==\",\"h\":{\"iv\":\"x+Wr36l3AI+9Tzn4\",\"at\":\"rjnDt6exNh8dUEK80exnkw==\"}}",
+          "value": "{\"p\":\"aYrYgA==\",\"h\":{\"iv\":\"yjAqc6tnnxidcj5k\",\"at\":\"zzTT5dji23ZnWv0OZiq8Rw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -9181,7 +9253,7 @@
           "occurrence": 5,
           "kind": "refute_equal",
           "expected": "Dune",
-          "value": "{\"p\":\"Sr5y+A==\",\"h\":{\"iv\":\"x+Wr36l3AI+9Tzn4\",\"at\":\"rjnDt6exNh8dUEK80exnkw==\"}}",
+          "value": "{\"p\":\"aYrYgA==\",\"h\":{\"iv\":\"yjAqc6tnnxidcj5k\",\"at\":\"zzTT5dji23ZnWv0OZiq8Rw==\"}}",
           "inner": [
             {
               "kind": "refute",
@@ -9271,9 +9343,9 @@
               "name": "EncryptedBookThatIgnoresCase Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "{\"p\":\"NNpR7g==\",\"h\":{\"iv\":\"x4buLmHEDwYvRAOT\",\"at\":\"hd1ACEipTAoaYmyHIS+d6Q==\"}}",
-                "2026-12-10 19:48:05.392999",
-                "2026-12-10 19:48:05.392999"
+                "{\"p\":\"SlBb6A==\",\"h\":{\"iv\":\"ilO6/KwHLZgyqrhV\",\"at\":\"98HoQl6x8v3bATp7tqDbeg==\"}}",
+                "2026-12-23 09:51:26.485249",
+                "2026-12-23 09:51:26.485249"
               ]
             },
             {
@@ -9289,8 +9361,8 @@
               "name": "EncryptedBookThatIgnoresCase Update",
               "binds": [
                 "{\"p\":\"HHpusb8Rfw==\",\"h\":{\"iv\":\"vsoPnI3uFSKhdtxU\",\"at\":\"TeAK13ySz/WYwNxWsr2eeg==\"}}",
-                "{\"p\":\"hs+a9Mhz2A==\",\"h\":{\"iv\":\"/p4h5/d8htVgAOD/\",\"at\":\"v4pj2l5C9Ye9Em5Dj+ENAA==\"}}",
-                "2026-12-10 19:48:05.394397",
+                "{\"p\":\"ty1hYnb4vA==\",\"h\":{\"iv\":\"0NvAMl2RyghgvkbS\",\"at\":\"/YiVPs56asf1RBO2Aw4zLw==\"}}",
+                "2026-12-23 09:51:26.486337",
                 217747230
               ]
             },
@@ -9344,8 +9416,8 @@
               "binds": [
                 "dune",
                 "Dune",
-                "2026-12-10 19:48:05.230532",
-                "2026-12-10 19:48:05.230532"
+                "2026-12-23 09:51:26.014086",
+                "2026-12-23 09:51:26.014086"
               ]
             },
             {
@@ -9408,9 +9480,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-10T19:48:05.481413Z",
-              "updated_at": "2026-12-10T19:48:05.481413Z",
-              "updated_on": "2026-12-10"
+              "created_at": "2026-12-23T09:51:26.802453Z",
+              "updated_at": "2026-12-23T09:51:26.802453Z",
+              "updated_on": "2026-12-23"
             }
           },
           "passed": true,
@@ -9429,13 +9501,13 @@
             },
             {
               "sql": "INSERT INTO \"books\" (\"name\", \"original_name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fa52403f838> Create",
+              "name": "#<Class:0x00007f9066854ed8> Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "{\"p\":\"CZ/UrQ==\",\"h\":{\"iv\":\"1BAHU4ZbBYJY48VI\",\"at\":\"BNUieK7jCTt50WsliQqDnQ==\"}}",
-                "2026-12-10 19:48:05.481413",
-                "2026-12-10 19:48:05.481413",
-                "2026-12-10"
+                "{\"p\":\"1mLcIg==\",\"h\":{\"iv\":\"U+bGzpmcQo5iXJcq\",\"at\":\"EItx6tVgQDbWnQy5Wy7x2A==\"}}",
+                "2026-12-23 09:51:26.802453",
+                "2026-12-23 09:51:26.802453",
+                "2026-12-23"
               ]
             },
             {
@@ -9454,7 +9526,8 @@
           "volatile": true,
           "volatile_paths": [
             "value.attributes.created_at",
-            "value.attributes.updated_at"
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
           ],
           "statements_volatile": true
         },
@@ -9507,8 +9580,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.216529Z",
-              "updated_at": "2026-12-10T19:48:05.216529Z"
+              "created_at": "2026-12-23T09:51:25.995829Z",
+              "updated_at": "2026-12-23T09:51:25.995829Z"
             }
           },
           "passed": true,
@@ -9538,8 +9611,8 @@
               "name": "EncryptedBookWithDowncaseName Create",
               "binds": [
                 "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
-                "2026-12-10 19:48:05.216529",
-                "2026-12-10 19:48:05.216529"
+                "2026-12-23 09:51:25.995829",
+                "2026-12-23 09:51:25.995829"
               ]
             },
             {
@@ -9576,8 +9649,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.216529Z",
-              "updated_at": "2026-12-10T19:48:05.216529Z"
+              "created_at": "2026-12-23T09:51:25.995829Z",
+              "updated_at": "2026-12-23T09:51:25.995829Z"
             }
           },
           "passed": true,
@@ -9611,8 +9684,8 @@
               "original_name": null,
               "logo": null,
               "metadata": null,
-              "created_at": "2026-12-10T19:48:05.216529Z",
-              "updated_at": "2026-12-10T19:48:05.216529Z"
+              "created_at": "2026-12-23T09:51:25.995829Z",
+              "updated_at": "2026-12-23T09:51:25.995829Z"
             }
           },
           "passed": true,
@@ -9678,7 +9751,7 @@
               "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = ? LIMIT ?",
               "name": "EncryptedAuthor Exists?",
               "binds": [
-                "{\"p\":\"O/0SEhE=\",\"h\":{\"iv\":\"MIrKYkpS+B4/Rm5S\",\"at\":\"QoYLfkCUrvteKy7ew0+e8A==\"}}",
+                "{\"p\":\"FyvaIzA=\",\"h\":{\"iv\":\"qfkzcAtqeAGxl3MP\",\"at\":\"mgtAtBuan45dHTYyWZISWA==\"}}",
                 1
               ]
             },
@@ -9686,7 +9759,7 @@
               "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
               "name": "EncryptedAuthor Create",
               "binds": [
-                "{\"p\":\"3gthdjQ=\",\"h\":{\"iv\":\"zwRrd4LdlccJZf2S\",\"at\":\"6SMq6LAnmBv8AKqdyZXkJg==\"}}"
+                "{\"p\":\"2wlG8Kc=\",\"h\":{\"iv\":\"o63nWx7Nei72RUMO\",\"at\":\"BEr3fnpTKVGBvqW8wAbuGQ==\"}}"
               ]
             },
             {

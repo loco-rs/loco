@@ -17,7 +17,7 @@ pub struct ModelArgs {
     /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
     /// `delete` and `destroy` when that is not its key.
     pub(crate) constraints: Vec<Ident>,
-    /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
+    /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model`.
     pub(crate) callbacks: bool,
     /// `#[model(inspect)]`: the application provides `impl Inspect for Model`.
     pub(crate) inspect: bool,
@@ -618,7 +618,6 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
             ("schema", _) => {
-                // TODO(spec §2.2): schema.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),

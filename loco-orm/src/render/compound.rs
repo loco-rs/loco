@@ -8,7 +8,7 @@
 //! - `WITH [RECURSIVE] "n" [("c", ..)] AS (<query>) , "m" AS (..) SELECT ..`: sea-query ends
 //!   every CTE with `) `, so a following CTE is `) , "m"`;
 //! - a lock is `Unsupported` on a compound select on both dialects, and on a derived,
-//!   distinct or grouped select on PostgreSQL; SQLite renders it as nothing (SPEC §4.9).
+//!   distinct or grouped select on PostgreSQL; SQLite renders it as nothing.
 //!
 //! Error order follows sea-query, which built the body (columns .. `ORDER BY`), then the lock,
 //! then the `WITH` clause: the `WITH` text is written first, but its error is reported last.

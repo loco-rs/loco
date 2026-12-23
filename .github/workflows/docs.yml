@@ -68,6 +68,10 @@ jobs:
         env:
           LOCO_RUSTDOC_TOOLCHAIN: nightly-2026-12-13
         run: cargo run -p xtask -- agent-skill --check
+      - name: Check that every indexed path can be imported
+        run: cargo run -p xtask -- agent-skill-imports
+      - name: Check that every Rust snippet compiles in a generated app
+        run: cargo run -p xtask -- agent-skill-snippets
 
   # Builds the deployed site (Astro/Starlight in website/). The `check` job
   # above verifies the docs source (snipdoc, doc-example syntax); this job

@@ -1628,7 +1628,7 @@
           "line": 604,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0011991960000159452,
+          "value": 0.006203078999988065,
           "expected": [
             {
               "__sym": ">="
@@ -1656,7 +1656,7 @@
           "line": 605,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0012318799999775365,
+          "value": 0.006239603000040006,
           "expected": [
             {
               "__sym": "<"
@@ -1959,7 +1959,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ConnectionTimeoutError",
-            "message": "could not obtain a connection from the pool within 0.001 seconds (waited 0.001 seconds); all pooled connections were in use"
+            "message": "could not obtain a connection from the pool within 0.001 seconds (waited 0.002 seconds); all pooled connections were in use"
           },
           "inner": [
             {
@@ -1968,7 +1968,11 @@
             }
           ],
           "passed": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
         },
         {
           "line": 137,
@@ -2266,7 +2270,7 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 716,
-          "value": 0.39999999999997726,
+          "value": 0.40000000000009095,
           "expected": [
             {
               "__sym": ">"
@@ -2291,7 +2295,7 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 716,
-          "value": 0.6000000000000227,
+          "value": 0.6000000000001364,
           "expected": [
             {
               "__sym": ">"
@@ -2647,7 +2651,7 @@
           "line": 623,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000018880999959947076,
+          "value": 0.00001886599989120441,
           "expected": [
             {
               "__sym": "<"
@@ -2676,11 +2680,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.00000169499992,
+          "value": 50.0000017509999,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.00000169499992
+              "value": 50.0000017509999
             },
             {
               "kind": "assert",
@@ -2700,11 +2704,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.000042225000016,
+          "value": 50.00008180299983,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.000042225000016
+              "value": 50.00008180299983
             },
             {
               "kind": "assert",
@@ -2723,7 +2727,7 @@
           "line": 640,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.00000780799996391579,
+          "value": 0.0000066709999373415485,
           "expected": [
             {
               "__sym": "<"
@@ -2793,7 +2797,7 @@
           "line": 650,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000012216999948577723,
+          "value": 0.000031259000024874695,
           "expected": [
             {
               "__sym": "<"
@@ -2822,11 +2826,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.00000106499999,
+          "value": 50.00000279699998,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.00000106499999
+              "value": 50.00000279699998
             },
             {
               "kind": "assert",
@@ -2846,11 +2850,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.00004069700003,
+          "value": 50.00009388800004,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.00004069700003
+              "value": 50.00009388800004
             },
             {
               "kind": "assert",
@@ -2869,7 +2873,7 @@
           "line": 667,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000004373000024315843,
+          "value": 0.000010659000054147327,
           "expected": [
             {
               "__sym": "<"
@@ -2964,7 +2968,7 @@
           "line": 534,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.001108192000060626,
+          "value": 0.0016696770001090044,
           "expected": [
             {
               "__sym": ">="
@@ -2992,7 +2996,7 @@
           "line": 535,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0011402100000168502,
+          "value": 0.0017330000000583823,
           "expected": [
             {
               "__sym": "<"
@@ -3020,7 +3024,7 @@
           "line": 539,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 11.000001316999942,
+          "value": 11.000002127000016,
           "expected": [
             {
               "__sym": ">"
@@ -3138,7 +3142,7 @@
           "line": 559,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010128099999064943,
+          "value": 0.009596376999979839,
           "expected": [
             {
               "__sym": ">="
@@ -3166,7 +3170,7 @@
           "line": 560,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010364409999965574,
+          "value": 0.009819507999964117,
           "expected": [
             {
               "__sym": "<"
@@ -3194,7 +3198,7 @@
           "line": 564,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 11.000001077999968,
+          "value": 11.000002390999953,
           "expected": [
             {
               "__sym": ">"
@@ -3358,7 +3362,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ExclusiveConnectionTimeoutError",
-            "message": "could not obtain ownership of all database connections in 0.0019979549999789015 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007f9ec1017590> is owned by #<Fiber:0x00007f9ec129aec0 (suspended by resuming)>)"
+            "message": "could not obtain ownership of all database connections in 0.0019949559998622135 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007fc85fa01f48> is owned by #<Fiber:0x00007fc85fc8aeb8 (suspended by resuming)>)"
           },
           "inner": [
             {
@@ -3408,7 +3412,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ExclusiveConnectionTimeoutError",
-            "message": "could not obtain ownership of all database connections in 0.001996458000007806 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007f9ec1017590> is owned by #<Fiber:0x00007f9ec129aec0 (suspended by resuming)>)"
+            "message": "could not obtain ownership of all database connections in 0.001992986999994173 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007fc85fa01f48> is owned by #<Fiber:0x00007fc85fc8aeb8 (suspended by resuming)>)"
           },
           "inner": [
             {
@@ -4432,84 +4436,526 @@
           "at": 1164,
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": true,
+                "rowid": true,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "TEXT",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "datetime(6)",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": true,
+                "rowid": true,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "TEXT",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "datetime(6)",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             }
           ],
           "inner": [
@@ -4519,7 +4965,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -7480,7 +7925,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ConnectionTimeoutError",
-            "message": "could not obtain a connection from the pool within 0.200 seconds (waited 0.200 seconds); all pooled connections were in use"
+            "message": "could not obtain a connection from the pool within 0.200 seconds (waited 0.202 seconds); all pooled connections were in use"
           },
           "inner": [
             {
@@ -7489,7 +7934,11 @@
             }
           ],
           "passed": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
         },
         {
           "line": 1673,
@@ -7498,7 +7947,7 @@
           "expected": {
             "__regexp": "could not obtain a connection from the pool"
           },
-          "value": "could not obtain a connection from the pool within 0.200 seconds (waited 0.200 seconds); all pooled connections were in use",
+          "value": "could not obtain a connection from the pool within 0.200 seconds (waited 0.202 seconds); all pooled connections were in use",
           "inner": [
             {
               "kind": "assert",
@@ -7510,7 +7959,11 @@
             }
           ],
           "passed": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
         }
       ],
       "trailing_statements": 0,
@@ -9559,7 +10012,7 @@
           "line": 604,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010614719999466615,
+          "value": 0.0011641620001228148,
           "expected": [
             {
               "__sym": ">="
@@ -9587,7 +10040,7 @@
           "line": 605,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010910349999448954,
+          "value": 0.0011991260000741022,
           "expected": [
             {
               "__sym": "<"
@@ -9944,7 +10397,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ConnectionTimeoutError",
-            "message": "could not obtain a connection from the pool within 0.001 seconds (waited 0.001 seconds); all pooled connections were in use"
+            "message": "could not obtain a connection from the pool within 0.001 seconds (waited 0.002 seconds); all pooled connections were in use"
           },
           "inner": [
             {
@@ -9953,7 +10406,11 @@
             }
           ],
           "passed": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
         },
         {
           "line": 137,
@@ -10251,7 +10708,7 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 716,
-          "value": 0.39999999999997726,
+          "value": 0.40000000000009095,
           "expected": [
             {
               "__sym": ">"
@@ -10276,7 +10733,7 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 716,
-          "value": 0.6000000000000227,
+          "value": 0.6000000000001364,
           "expected": [
             {
               "__sym": ">"
@@ -10632,7 +11089,7 @@
           "line": 623,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000011871000083374383,
+          "value": 0.00001613500012354052,
           "expected": [
             {
               "__sym": "<"
@@ -10661,11 +11118,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.000000874999955,
+          "value": 50.00000146000002,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.000000874999955
+              "value": 50.00000146000002
             },
             {
               "kind": "assert",
@@ -10685,11 +11142,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.000033239000004,
+          "value": 50.00004572800003,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.000033239000004
+              "value": 50.00004572800003
             },
             {
               "kind": "assert",
@@ -10708,7 +11165,7 @@
           "line": 640,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000005528000087906548,
+          "value": 0.0000057100000958598685,
           "expected": [
             {
               "__sym": "<"
@@ -10778,7 +11235,7 @@
           "line": 650,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000009776000069905422,
+          "value": 0.000021670000023732428,
           "expected": [
             {
               "__sym": "<"
@@ -10807,11 +11264,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.00000054199995,
+          "value": 50.000000881000005,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.00000054199995
+              "value": 50.000000881000005
             },
             {
               "kind": "assert",
@@ -10831,11 +11288,11 @@
           "occurrence": 0,
           "kind": "assert_in_epsilon",
           "expected": 50,
-          "value": 50.00003226399997,
+          "value": 50.000047417999895,
           "inner": [
             {
               "kind": "assert_in_delta",
-              "value": 50.00003226399997
+              "value": 50.000047417999895
             },
             {
               "kind": "assert",
@@ -10854,7 +11311,7 @@
           "line": 667,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.000004801000045517867,
+          "value": 0.000006864999932076898,
           "expected": [
             {
               "__sym": "<"
@@ -10976,7 +11433,7 @@
           "line": 534,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.001435770000057346,
+          "value": 0.001287439000179802,
           "expected": [
             {
               "__sym": ">="
@@ -11004,7 +11461,7 @@
           "line": 535,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0015173290000802808,
+          "value": 0.0013256280001314735,
           "expected": [
             {
               "__sym": "<"
@@ -11032,7 +11489,7 @@
           "line": 539,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 11.00000123999996,
+          "value": 11.0000012590001,
           "expected": [
             {
               "__sym": ">"
@@ -11150,7 +11607,7 @@
           "line": 559,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010150829999702182,
+          "value": 0.005638870999973733,
           "expected": [
             {
               "__sym": ">="
@@ -11178,7 +11635,7 @@
           "line": 560,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 0.0010436089999075193,
+          "value": 0.005671099999972284,
           "expected": [
             {
               "__sym": "<"
@@ -11206,7 +11663,7 @@
           "line": 564,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": 11.000001022999982,
+          "value": 11.00000132199989,
           "expected": [
             {
               "__sym": ">"
@@ -11370,7 +11827,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ExclusiveConnectionTimeoutError",
-            "message": "could not obtain ownership of all database connections in 0.001995666999846435 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007f9ec10199d0> is owned by #<Thread:0x00007f9edc46a9d8 sleep_forever>)"
+            "message": "could not obtain ownership of all database connections in 0.0019875760001468734 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007fc85fa03ac8> is owned by #<Thread:0x00007fc87ae5a9a8 sleep_forever>)"
           },
           "inner": [
             {
@@ -11420,7 +11877,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::ExclusiveConnectionTimeoutError",
-            "message": "could not obtain ownership of all database connections in 0.0019971729999497256 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007f9ec10199d0> is owned by #<Thread:0x00007f9edc46a9d8 sleep_forever>)"
+            "message": "could not obtain ownership of all database connections in 0.001987493999877188 seconds (#<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007fc85fa03ac8> is owned by #<Thread:0x00007fc87ae5a9a8 sleep_forever>)"
           },
           "inner": [
             {
@@ -12444,84 +12901,526 @@
           "at": 1164,
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": true,
+                "rowid": true,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "TEXT",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "datetime(6)",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": true,
+                "rowid": true,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "author_id",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "title",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "body",
+                "sql_type": "TEXT",
+                "type": "text",
+                "null": false,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "type",
+                "sql_type": "varchar",
+                "type": "string",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "legacy_comments_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_delete_all_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "taggings_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "indestructible_tags_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_destroy_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "tags_with_nullify_count",
+                "sql_type": "INTEGER",
+                "type": "integer",
+                "null": true,
+                "default": "0",
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": null,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+              "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+              "parts": {
+                "name": "deleted_at",
+                "sql_type": "datetime(6)",
+                "type": "datetime",
+                "null": true,
+                "default": null,
+                "default_function": null,
+                "comment": null,
+                "collation": null,
+                "limit": null,
+                "precision": 6,
+                "scale": null,
+                "auto_increment": null,
+                "rowid": false,
+                "generated_type": null,
+                "virtual": false
+              }
             }
           ],
           "inner": [
@@ -12531,7 +13430,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

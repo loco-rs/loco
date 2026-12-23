@@ -1,4 +1,4 @@
-//! Transaction options (SPEC §7.3): isolation level, read-only, deferrable, per-transaction
+//! Transaction options: isolation level, read-only, deferrable, per-transaction
 //! timeouts, laziness and retry. A [`TxOptions`] turns into the `BEGIN` text and the `SET
 //! LOCAL` statements that follow it; nothing here talks to a driver.
 

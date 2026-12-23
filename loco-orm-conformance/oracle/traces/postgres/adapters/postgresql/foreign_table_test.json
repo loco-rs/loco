@@ -50,7 +50,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -114,7 +114,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -199,7 +199,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -292,7 +292,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -343,7 +343,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -455,7 +455,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -506,7 +506,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -564,7 +564,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -644,7 +644,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {
@@ -702,7 +702,7 @@
               "name": "SQL"
             },
             {
-              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w0_2')\n",
               "name": null
             },
             {

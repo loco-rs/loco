@@ -7,8 +7,10 @@ use loco_orm::migrate::Schema;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
-use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_holds, check_passes, pg18_missing, rails_skipped};
+use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::oracle::{
+    check_holds, check_passes, pg18_missing, rails_skipped, Dialect,
+};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "virtual_columns")]
@@ -234,8 +236,13 @@ async fn adapters__postgresql__virtual_column__test_virtual_column_does_not_dedu
     check("L138", &virtual_col.generated.is_some());
     // `assert_not_predicate regular_col, :virtual?`
     check("L139", &regular_col.generated.is_none());
-    // `assert_not_equal regular_col, virtual_col` (opaque in the trace: a skip).
-    check("L140", &(regular_col != virtual_col));
+    // `assert_not_equal regular_col, virtual_col`.
+    // An equal pair reads as no column at all.
+    let (regular, second) = (
+        rails_column(Dialect::Postgres, &regular_col),
+        rails_column(Dialect::Postgres, &virtual_col),
+    );
+    check("L140", &(regular != second).then_some(second));
     // The regular column is not excluded from inserts.
     let record = RegularColumn::new()
         .set(RegularColumn::name, Some("hello".to_owned()))

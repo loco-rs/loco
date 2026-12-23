@@ -35,6 +35,8 @@ settings:
 
 ```rust
 // src/settings.rs — `loco new` ships this file with `support_email`
+use serde::Deserialize;
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppSettings {
     pub support_email: String,
@@ -62,7 +64,9 @@ Then read it where you need it — every read after the first is an `Arc` clone:
 async fn show(Settings(settings): Settings<AppSettings>) -> Result<Response> {
     format::text(&settings.support_email)
 }
+```
 
+```rust
 // a mailer, worker, task, or model method holding `&AppContext`
 let settings = ctx.settings::<AppSettings>()?;
 ```
@@ -85,16 +89,21 @@ engine) goes in `ctx.shared_store`, registered in `after_context` and read with
 `Service<T>`:
 
 ```rust
+// src/app.rs, in `impl Hooks for App`; needs `use std::sync::Arc;`
 async fn after_context(ctx: AppContext) -> Result<AppContext> {
     ctx.settings::<AppSettings>()?;
     ctx.shared_store.insert(Arc::new(Pricing::new(&ctx)?));
     Ok(ctx)
 }
+```
 
-async fn quote(
-    State(ctx): State<AppContext>,
-    Service(pricing): Service<Arc<Pricing>>,
-) -> Result<Response> { /* ... */ }
+```rust
+use std::sync::Arc;
+
+#[debug_handler(state = AppContext)]
+pub async fn quote(Service(pricing): Service<Arc<Pricing>>) -> Result<Response> {
+    format::json(pricing.quote())
+}
 ```
 
 Register an `Arc<Svc>`: the extractor clones the value per request. A service

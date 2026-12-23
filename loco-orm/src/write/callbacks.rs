@@ -1,4 +1,4 @@
-//! Callback chains (SPEC §6.9): several callbacks per point, in Rails' order.
+//! Callback chains: several callbacks per point, in Rails' order.
 //!
 //! A model that declares `#[model(callbacks)]` may also register a chain from
 //! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of

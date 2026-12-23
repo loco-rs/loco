@@ -27,7 +27,7 @@ pub mod oracle;
 pub mod ser;
 /// `Ser` impls for `loco_orm` types (orphan rule).
 #[path = "../../../src/ser_foreign.rs"]
-mod ser_foreign;
+pub mod ser_foreign;
 #[path = "../../../src/sql.rs"]
 pub mod sql;
 

@@ -94,9 +94,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 98,
@@ -111,9 +109,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 99,
@@ -128,9 +124,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 100,
@@ -145,9 +139,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -245,9 +237,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 63,
@@ -271,8 +261,8 @@
               "sql": "INSERT INTO \"foos\" (\"start\", \"finish\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "TimePrecisionTest::Foo Create",
               "binds": [
-                "04:39:31",
-                "04:39:31"
+                "10:04:22",
+                "10:04:22"
               ]
             },
             {
@@ -303,9 +293,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -353,9 +341,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -437,9 +423,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -497,9 +481,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -557,9 +539,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 44,
@@ -583,8 +563,8 @@
               "sql": "INSERT INTO \"foos\" (\"start\", \"finish\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "TimePrecisionTest::Foo Create",
               "binds": [
-                "04:39:31",
-                "04:39:31.123456"
+                "10:04:22",
+                "10:04:22.123456"
               ]
             },
             {
@@ -615,9 +595,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -699,9 +677,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,

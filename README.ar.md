@@ -89,7 +89,7 @@ $ cargo loco start
       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                 https://loco.rs
 
-listening on port 5150
+listening on http://localhost:5150
 ```
 
 ## مدعوم من Loco

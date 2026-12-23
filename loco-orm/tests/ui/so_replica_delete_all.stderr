@@ -8,7 +8,7 @@ error[E0277]: `Replica` cannot run this write
    |
    = help: the trait `Primary` is not implemented for `Replica`
    = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
-   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy
    = help: the following other types implement trait `Primary`:
              Cached<'_, E>
              Connection

@@ -338,6 +338,7 @@ EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key deri
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "pg: D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes",
+                 ("schemadumpx", "D01"): "sqlite: Loco dumps a smallint column as small_integer; Rails reads the declared type smallint as integer and loses it",
                  ("jsonx2", "X01"): "D2701: a Loco model's attribute order is its struct's field order (Rails reads the table's column order); declare fields in table order, as `generate model` does"}
 PG_RUN = False
 

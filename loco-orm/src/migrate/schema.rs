@@ -1,6 +1,6 @@
-//! The schema DSL (SPEC §10.1–§10.3). `Schema` records operations; nothing here
+//! The schema DSL. `Schema` records operations; nothing here
 //! touches a database. Table and column names are strings on purpose: a migration is a
-//! frozen record of a past schema (§10.1).
+//! frozen record of a past schema.
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
@@ -127,7 +127,7 @@ impl Columns for Vec<String> {
     }
 }
 
-/// One recorded operation and how to invert it (§10.2).
+/// One recorded operation and how to invert it.
 #[derive(Clone, Debug)]
 pub struct Op {
     /// The operation with its arguments; its verb starts the description.
@@ -1971,12 +1971,12 @@ impl TableBuilder {
         &mut self.timestamps[at]
     }
 
-    /// `deleted_at`, a nullable timestamp (§6.7).
+    /// `deleted_at`, a nullable timestamp.
     pub fn soft_delete(&mut self) -> &mut ColumnBuilder {
         self.push_column("deleted_at", datetime_col()).null()
     }
 
-    /// `lock_version integer NOT NULL DEFAULT 0` (§6.4).
+    /// `lock_version integer NOT NULL DEFAULT 0`.
     pub fn lock_version(&mut self) -> &mut ColumnBuilder {
         self.push_column("lock_version", ColType::Integer)
             .default(0)
@@ -3541,7 +3541,7 @@ impl PrimaryKeyPrefix {
 }
 
 /// What a migration's `change` / `up` / `down` writes into. It records operations;
-/// nothing touches the database while a migration body runs (§10.1).
+/// nothing touches the database while a migration body runs.
 #[derive(Clone, Debug, Default)]
 pub struct Schema {
     items: Vec<Item>,
@@ -3558,6 +3558,8 @@ pub struct Schema {
     /// `datetime_type` for this migration (`None`: the process-wide setting).
     pub(super) datetime_type: Option<DatetimeType>,
     pub(super) probe: Probe,
+    /// What [`Schema::versions`] was given.
+    pub(super) versions: Option<Vec<i64>>,
 }
 
 impl Schema {
@@ -3567,6 +3569,13 @@ impl Schema {
             probe,
             ..Self::default()
         }
+    }
+
+    /// The migrations a schema dump holds (the version of Rails' `ActiveRecord::Schema.define`):
+    /// loading the schema records these as applied, and any other migration stays pending.
+    /// `cargo loco db schema` writes the line; in a migration it does nothing.
+    pub fn versions(&mut self, versions: impl IntoIterator<Item = i64>) {
+        self.versions = Some(versions.into_iter().collect());
     }
 
     /// Rails `column_exists?(table, column)`: whether the table has the column when the
@@ -4567,20 +4576,22 @@ impl Schema {
     /// both databases need the name). Inverse `drop_materialized_view`. The view holds the rows of
     /// the moment it was created; `Db::refresh_materialized_view::<Model>(..)` brings it up to date.
     pub fn create_materialized_view(&mut self, name: &str, sql: &str) {
+        let name = crate::render::quote::ident(name);
         self.on(Dialect::Postgres, |s| {
             s.execute_with_down(
-                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
-                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+                &format!("CREATE MATERIALIZED VIEW {name} AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW {name}"),
             );
         });
     }
 
     /// Drop a materialized view (give its SQL); inverse `create_materialized_view`. PostgreSQL only.
     pub fn drop_materialized_view(&mut self, name: &str, sql: &str) {
+        let name = crate::render::quote::ident(name);
         self.on(Dialect::Postgres, |s| {
             s.execute_with_down(
-                &format!("DROP MATERIALIZED VIEW \"{name}\""),
-                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW {name}"),
+                &format!("CREATE MATERIALIZED VIEW {name} AS {sql}"),
             );
         });
     }
@@ -4618,7 +4629,7 @@ impl Schema {
     }
 
     /// A data step in Rust, run on the migration's own connection and inside its
-    /// transaction (§10.4): backfill rows through your models, the typed way. Rails'
+    /// transaction: backfill rows through your models, the typed way. Rails'
     /// `reversible`-less data migration; going down it fails with `Error::Irreversible`
     /// before anything runs, as `execute` does. `run_with_down` is reversible.
     ///

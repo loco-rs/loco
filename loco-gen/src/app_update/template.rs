@@ -240,6 +240,12 @@ pub fn render(templates: &Templates, settings: &Settings) -> Result<Rendered> {
             }
             "dir" => replay_dir(&mut out, templates, arg(1), arg(1), false, settings)?,
             "dir_to" => replay_dir(&mut out, templates, arg(1), arg(2), false, settings)?,
+            "template_to" => {
+                let source =
+                    std::str::from_utf8(templates.file(arg(1))?).map_err(template_error)?;
+                let rendered = render_template(source, settings)?;
+                out.insert(arg(2).to_string(), rendered.into_bytes());
+            }
             "template_dir" => replay_dir(&mut out, templates, arg(1), arg(1), true, settings)?,
             // The script runs it last: it reads the files written before it.
             "authentication" => authentication = true,

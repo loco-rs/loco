@@ -97,7 +97,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"p_ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-10 20:47:23.800147', '2026-12-10 20:47:23.800150') RETURNING \"key\"",
+              "sql": "INSERT INTO \"p_ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-23 10:10:15.454158', '2026-12-23 10:10:15.454161') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {

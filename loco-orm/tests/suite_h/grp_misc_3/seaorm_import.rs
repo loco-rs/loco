@@ -220,3 +220,77 @@ async fn a_database_seaorm_never_migrated_has_nothing_to_import() {
         assert_eq!(migrator.up().await.unwrap().len(), 3);
     }
 }
+
+/// Every form Loco 1.x wrote to `SQLite`, next to the same value as this version writes it.
+#[tokio::test]
+async fn columns_with_values_of_loco_1_are_named() {
+    for db in dbs("seaorm_values").await {
+        let sqlite = db.dialect() == loco_orm::Dialect::Sqlite;
+        let blob = |hex: &str| {
+            if sqlite {
+                format!("x'{hex}'")
+            } else {
+                format!("'\\x{hex}'")
+            }
+        };
+        let old_uuid = blob("67e5504410b1426f9247bb680e5fe0c8");
+        let cases = [
+            (
+                "timestamp_with_timezone_text",
+                "'2025-03-01T10:00:00+05:00'",
+                true,
+            ),
+            (
+                "timestamp_with_timezone_text",
+                "'2026-12-23T09:16:06.478483745+00:00'",
+                true,
+            ),
+            (
+                "timestamp_with_timezone_text",
+                "'2025-03-01 10:00:00+00:00'",
+                true,
+            ),
+            (
+                "timestamp_with_timezone_text",
+                "'2026-12-23 09:16:06'",
+                false,
+            ),
+            ("datetime_text", "'2025-03-01 06:30:00.250'", true),
+            ("datetime_text", "'2025-03-01 06:30:00.000000'", true),
+            ("datetime_text", "'2025-03-01 06:30:00.250000'", false),
+            ("datetime(6)", "'2025-03-01T06:30:00'", true),
+            ("time_text", "'23:59:59.500'", true),
+            ("time_text", "'2000-01-01 23:59:59.500000'", false),
+            ("uuid_text", old_uuid.as_str(), true),
+            ("uuid_text", "'67e55044-10b1-426f-9247-bb680e5fe0c8'", false),
+            // Neither form, and columns of other types.
+            ("datetime_text", "'soon'", false),
+            ("datetime_text", "NULL", false),
+            ("varchar", "'2025-03-01T10:00:00+05:00'", false),
+            ("blob", old_uuid.as_str(), false),
+        ];
+        let mut old = Vec::new();
+        for (i, (ty, value, is_old)) in cases.iter().enumerate() {
+            let ty = match (sqlite, *ty) {
+                (true, ty) => ty,
+                (false, "blob") => "bytea",
+                (false, _) if *value == old_uuid => "bytea",
+                (false, _) => "text",
+            };
+            exec(&db, &format!("CREATE TABLE \"t{i:02}\" (\"a b\" {ty})")).await;
+            exec(
+                &db,
+                &format!("INSERT INTO \"t{i:02}\" VALUES (NULL), ({value})"),
+            )
+            .await;
+            if sqlite && *is_old {
+                old.push(format!("t{i:02}.a b"));
+            }
+        }
+        let migrator = Migrator::new(&db, app());
+        // No `seaql_migrations`: this is not a database of Loco 1.x.
+        assert_eq!(migrator.unconverted_columns().await.unwrap(), [""; 0]);
+        migrated_by_seaorm(&db, &OLD).await;
+        assert_eq!(migrator.unconverted_columns().await.unwrap(), old);
+    }
+}

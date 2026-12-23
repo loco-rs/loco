@@ -39,9 +39,7 @@
           "name": "Ruby on Rails"
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

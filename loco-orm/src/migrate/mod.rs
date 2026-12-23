@@ -1,4 +1,4 @@
-//! Migrations (SPEC §10): a schema DSL that records operations, a list of
+//! Migrations: a schema DSL that records operations, a list of
 //! migrations, and the runner that applies them.
 //!
 //! ```
@@ -21,6 +21,7 @@ mod catalog;
 mod data;
 mod drift;
 mod dump;
+mod dump_objects;
 pub use dump::range_schema_literal;
 mod copy;
 mod files;
@@ -50,6 +51,7 @@ pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, DumpSchemas, SchemaDump};
+pub use dump_objects::DumpObject;
 pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
@@ -62,7 +64,7 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{
     advisory_lock_id, AdvisoryLock, Applied, Event, ImportedMigration, Mark, MigrationImport,
-    MigrationState, Migrator, Status,
+    MigrationState, Migrator, Prepared, Status,
 };
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
@@ -128,7 +130,7 @@ pub trait Change: Send + Sync + 'static {
     }
 
     /// `false` runs the migration outside a transaction, recording progress in
-    /// `schema_migrations` (the dirty state, §10.4).
+    /// `schema_migrations` (the dirty state).
     fn transactional(&self) -> bool {
         true
     }
@@ -254,7 +256,7 @@ impl Entry {
     }
 
     /// `concurrently()` forces a non-transactional migration on PostgreSQL and is
-    /// ignored on SQLite (§10.3).
+    /// ignored on SQLite.
     fn transactional(&self, ops: &[Op], dialect: Dialect) -> bool {
         self.migration.transactional()
             && !(dialect == Dialect::Postgres && ops.iter().any(Op::concurrently))

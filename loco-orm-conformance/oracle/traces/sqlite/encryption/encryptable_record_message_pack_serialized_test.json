@@ -16,7 +16,12 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgJXybD7ezUocEQfiIPGNKLZZxDquodWh6zAEtdaXGie/LgPxDIgX2ZSR5PiNe8LfjWlC4OFjZsF+oClRMjSJ4ejAaJkqY/oLW7sGzvV/4sEr8QxfCTPAPalOi3we5VxeADafPspInC8aVDKA8pKMSd8EYGzSbdogmtqTKrSVDB5RoWiD1QBpdsQMaHCy5qCJAd+OPnqM1QBhdMQQ8dvMKR6WS15N0H/+/tPT5NQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -29,7 +34,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN immediate TRANSACTION",
@@ -52,7 +56,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:47:59.975252', '2026-12-10 19:47:59.975252')",
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:24.348748', '2026-12-23 09:51:24.348748')",
               "name": "Fixtures Load"
             },
             {
@@ -84,16 +88,20 @@
               "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
               "binds": [
                 {
-                  "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+                  "__binary": "zICCoXDEgJXybD7ezUocEQfiIPGNKLZZxDquodWh6zAEtdaXGie/LgPxDIgX2ZSR5PiNe8LfjWlC4OFjZsF+oClRMjSJ4ejAaJkqY/oLW7sGzvV/4sEr8QxfCTPAPalOi3we5VxeADafPspInC8aVDKA8pKMSd8EYGzSbdogmtqTKrSVDB5RoWiD1QBpdsQMaHCy5qCJAd+OPnqM1QBhdMQQ8dvMKR6WS15N0H/+/tPT5NQAZapBU0NJSS04QklU"
                 },
-                "2026-12-10 19:48:00.008602",
-                "2026-12-10 19:48:00.008602"
+                "2026-12-23 09:51:24.503198",
+                "2026-12-23 09:51:24.503198"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -103,7 +111,12 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgJXybD7ezUocEQfiIPGNKLZZxDquodWh6zAEtdaXGie/LgPxDIgX2ZSR5PiNe8LfjWlC4OFjZsF+oClRMjSJ4ejAaJkqY/oLW7sGzvV/4sEr8QxfCTPAPalOi3we5VxeADafPspInC8aVDKA8pKMSd8EYGzSbdogmtqTKrSVDB5RoWiD1QBpdsQMaHCy5qCJAd+OPnqM1QBhdMQQ8dvMKR6WS15N0H/+/tPT5NQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -116,8 +129,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 22,
@@ -155,7 +171,7 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+            "__binary": "zICCoXDEgJXybD7ezUocEQfiIPGNKLZZxDquodWh6zAEtdaXGie/LgPxDIgX2ZSR5PiNe8LfjWlC4OFjZsF+oClRMjSJ4ejAaJkqY/oLW7sGzvV/4sEr8QxfCTPAPalOi3we5VxeADafPspInC8aVDKA8pKMSd8EYGzSbdogmtqTKrSVDB5RoWiD1QBpdsQMaHCy5qCJAd+OPnqM1QBhdMQQ8dvMKR6WS15N0H/+/tPT5NQAZapBU0NJSS04QklU"
           },
           "inner": [
             {
@@ -189,7 +205,7 @@
           "kind": "refute_equal",
           "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
           "value": {
-            "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+            "__binary": "zICCoXDEgJXybD7ezUocEQfiIPGNKLZZxDquodWh6zAEtdaXGie/LgPxDIgX2ZSR5PiNe8LfjWlC4OFjZsF+oClRMjSJ4ejAaJkqY/oLW7sGzvV/4sEr8QxfCTPAPalOi3we5VxeADafPspInC8aVDKA8pKMSd8EYGzSbdogmtqTKrSVDB5RoWiD1QBpdsQMaHCy5qCJAd+OPnqM1QBhdMQQ8dvMKR6WS15N0H/+/tPT5NQAZapBU0NJSS04QklU"
           },
           "inner": [
             {
@@ -246,7 +262,12 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgJAgR4htz6KUkgQbhQv74+OUpNIGCUDqmdwsmINlgNQZVN9oKK7091cTo4qVOJg1df2ThVjcuajhgrrbS/KCL+GJgNzusMhjFJhOEUN5ddo7NiyueSN7M5lrKPHGbiF12rqDq01aD9p9tZ8SZoS3nL3lpYd8+5ikSS1qpd/Cl4fHoWiD1QBpdsQM3IqZD7jEvgEp7Gc/1QBhdMQQ65Io0Bx9QfbX/dwJ538nMtQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -259,7 +280,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "SAVEPOINT active_record_1",
@@ -270,16 +290,20 @@
               "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
               "binds": [
                 {
-                  "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+                  "__binary": "zICCoXDEgJAgR4htz6KUkgQbhQv74+OUpNIGCUDqmdwsmINlgNQZVN9oKK7091cTo4qVOJg1df2ThVjcuajhgrrbS/KCL+GJgNzusMhjFJhOEUN5ddo7NiyueSN7M5lrKPHGbiF12rqDq01aD9p9tZ8SZoS3nL3lpYd8+5ikSS1qpd/Cl4fHoWiD1QBpdsQM3IqZD7jEvgEp7Gc/1QBhdMQQ65Io0Bx9QfbX/dwJ538nMtQAZapBU0NJSS04QklU"
                 },
-                "2026-12-10 19:48:00.014177",
-                "2026-12-10 19:48:00.014177"
+                "2026-12-23 09:51:24.535545",
+                "2026-12-23 09:51:24.535545"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -291,7 +315,12 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDEgJAgR4htz6KUkgQbhQv74+OUpNIGCUDqmdwsmINlgNQZVN9oKK7091cTo4qVOJg1df2ThVjcuajhgrrbS/KCL+GJgNzusMhjFJhOEUN5ddo7NiyueSN7M5lrKPHGbiF12rqDq01aD9p9tZ8SZoS3nL3lpYd8+5ikSS1qpd/Cl4fHoWiD1QBpdsQM3IqZD7jEvgEp7Gc/1QBhdMQQ65Io0Bx9QfbX/dwJ538nMtQAZapBU0NJSS04QklU"
+              }
+            }
           },
           "inner": [
             {
@@ -304,8 +333,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 23,
@@ -353,7 +385,7 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+            "__binary": "zICCoXDEgJAgR4htz6KUkgQbhQv74+OUpNIGCUDqmdwsmINlgNQZVN9oKK7091cTo4qVOJg1df2ThVjcuajhgrrbS/KCL+GJgNzusMhjFJhOEUN5ddo7NiyueSN7M5lrKPHGbiF12rqDq01aD9p9tZ8SZoS3nL3lpYd8+5ikSS1qpd/Cl4fHoWiD1QBpdsQM3IqZD7jEvgEp7Gc/1QBhdMQQ65Io0Bx9QfbX/dwJ538nMtQAZapBU0NJSS04QklU"
           },
           "inner": [
             {
@@ -389,7 +421,7 @@
             "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
           },
           "value": {
-            "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+            "__binary": "zICCoXDEgJAgR4htz6KUkgQbhQv74+OUpNIGCUDqmdwsmINlgNQZVN9oKK7091cTo4qVOJg1df2ThVjcuajhgrrbS/KCL+GJgNzusMhjFJhOEUN5ddo7NiyueSN7M5lrKPHGbiF12rqDq01aD9p9tZ8SZoS3nL3lpYd8+5ikSS1qpd/Cl4fHoWiD1QBpdsQM3IqZD7jEvgEp7Gc/1QBhdMQQ65Io0Bx9QfbX/dwJ538nMtQAZapBU0NJSS04QklU"
           },
           "inner": [
             {
@@ -465,7 +497,12 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDFAQvYU36hmSOLlqn3LdYpmzayFWbIeP0Nkd+9qL0HOfh7KOrBO4KmzWotgSdcmMr9W5pBmv9Acrh9Kn6JxJP7XjIZxqD864rAqWX9YaCqxIuCSRcjLwNjBckeIuKP2nKXJskAGE4P+oDNHG0dTIvkvYMoCGFKLLph5NiUN8Qttel9NjEleY6EuD44szrPqdLTKJO9s2U8qJq3Ycc0qfVdpTrL4MQ7gv9uOK7LiwYTMOJLf3QzStz3i7zazY5ZtTSgKTBGe5hYIDeSLNryFFnnY2/wayBXrXiYa1WB9nrYMqKodPdd/ODf+nWi90pGca3u61AE1Iq15G06Peo/UsE38CmwlIZ1qE3md0K1W/GhaITVAGl2xAxxtnSkWcuBbhoJ25/VAGF0xBBL8MbLqDUW0LbBwdUia76y1ABlqkFTQ0lJLThCSVTUAGPD"
+              }
+            }
           },
           "inner": [
             {
@@ -478,7 +515,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -497,16 +533,20 @@
               "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
               "binds": [
                 {
-                  "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+                  "__binary": "zICCoXDFAQvYU36hmSOLlqn3LdYpmzayFWbIeP0Nkd+9qL0HOfh7KOrBO4KmzWotgSdcmMr9W5pBmv9Acrh9Kn6JxJP7XjIZxqD864rAqWX9YaCqxIuCSRcjLwNjBckeIuKP2nKXJskAGE4P+oDNHG0dTIvkvYMoCGFKLLph5NiUN8Qttel9NjEleY6EuD44szrPqdLTKJO9s2U8qJq3Ycc0qfVdpTrL4MQ7gv9uOK7LiwYTMOJLf3QzStz3i7zazY5ZtTSgKTBGe5hYIDeSLNryFFnnY2/wayBXrXiYa1WB9nrYMqKodPdd/ODf+nWi90pGca3u61AE1Iq15G06Peo/UsE38CmwlIZ1qE3md0K1W/GhaITVAGl2xAxxtnSkWcuBbhoJ25/VAGF0xBBL8MbLqDUW0LbBwdUia76y1ABlqkFTQ0lJLThCSVTUAGPD"
                 },
-                "2026-12-10 19:48:00.019624",
-                "2026-12-10 19:48:00.019624"
+                "2026-12-23 09:51:24.566234",
+                "2026-12-23 09:51:24.566234"
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
           ],
           "statements_volatile": true
         },
@@ -518,7 +558,12 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary::Data"
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "zICCoXDFAQvYU36hmSOLlqn3LdYpmzayFWbIeP0Nkd+9qL0HOfh7KOrBO4KmzWotgSdcmMr9W5pBmv9Acrh9Kn6JxJP7XjIZxqD864rAqWX9YaCqxIuCSRcjLwNjBckeIuKP2nKXJskAGE4P+oDNHG0dTIvkvYMoCGFKLLph5NiUN8Qttel9NjEleY6EuD44szrPqdLTKJO9s2U8qJq3Ycc0qfVdpTrL4MQ7gv9uOK7LiwYTMOJLf3QzStz3i7zazY5ZtTSgKTBGe5hYIDeSLNryFFnnY2/wayBXrXiYa1WB9nrYMqKodPdd/ODf+nWi90pGca3u61AE1Iq15G06Peo/UsE38CmwlIZ1qE3md0K1W/GhaITVAGl2xAxxtnSkWcuBbhoJ25/VAGF0xBBL8MbLqDUW0LbBwdUia76y1ABlqkFTQ0lJLThCSVTUAGPD"
+              }
+            }
           },
           "inner": [
             {
@@ -531,8 +576,11 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": []
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.ivars.@value.__binary"
+          ]
         },
         {
           "line": 14,
@@ -580,7 +628,7 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+            "__binary": "zICCoXDFAQvYU36hmSOLlqn3LdYpmzayFWbIeP0Nkd+9qL0HOfh7KOrBO4KmzWotgSdcmMr9W5pBmv9Acrh9Kn6JxJP7XjIZxqD864rAqWX9YaCqxIuCSRcjLwNjBckeIuKP2nKXJskAGE4P+oDNHG0dTIvkvYMoCGFKLLph5NiUN8Qttel9NjEleY6EuD44szrPqdLTKJO9s2U8qJq3Ycc0qfVdpTrL4MQ7gv9uOK7LiwYTMOJLf3QzStz3i7zazY5ZtTSgKTBGe5hYIDeSLNryFFnnY2/wayBXrXiYa1WB9nrYMqKodPdd/ODf+nWi90pGca3u61AE1Iq15G06Peo/UsE38CmwlIZ1qE3md0K1W/GhaITVAGl2xAxxtnSkWcuBbhoJ25/VAGF0xBBL8MbLqDUW0LbBwdUia76y1ABlqkFTQ0lJLThCSVTUAGPD"
           },
           "inner": [
             {
@@ -616,7 +664,7 @@
             "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
           },
           "value": {
-            "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+            "__binary": "zICCoXDFAQvYU36hmSOLlqn3LdYpmzayFWbIeP0Nkd+9qL0HOfh7KOrBO4KmzWotgSdcmMr9W5pBmv9Acrh9Kn6JxJP7XjIZxqD864rAqWX9YaCqxIuCSRcjLwNjBckeIuKP2nKXJskAGE4P+oDNHG0dTIvkvYMoCGFKLLph5NiUN8Qttel9NjEleY6EuD44szrPqdLTKJO9s2U8qJq3Ycc0qfVdpTrL4MQ7gv9uOK7LiwYTMOJLf3QzStz3i7zazY5ZtTSgKTBGe5hYIDeSLNryFFnnY2/wayBXrXiYa1WB9nrYMqKodPdd/ODf+nWi90pGca3u61AE1Iq15G06Peo/UsE38CmwlIZ1qE3md0K1W/GhaITVAGl2xAxxtnSkWcuBbhoJ25/VAGF0xBBL8MbLqDUW0LbBwdUia76y1ABlqkFTQ0lJLThCSVTUAGPD"
           },
           "inner": [
             {

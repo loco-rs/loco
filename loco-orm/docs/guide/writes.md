@@ -2,7 +2,7 @@
 
 Creating, updating and deleting rows: single and bulk writes, upserts, counters, touch and timestamps, dirty tracking, nested attributes, autosave, transactions and soft delete.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -847,7 +847,7 @@ them), and the bulk `Query::delete_all` is one `UPDATE` that moves no `counter_c
 `delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update().on(db)` recounts, or
 delete the rows one by one when the counter must follow (`record.destroy().on(db)` moves it).
 
-**Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
+**Unique keys that ignore deleted rows** are partial indexes ([migrations, section 3.6](migrations.md#36-indexes-checks-and-foreign-keys)), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
 
 ```rust
@@ -1023,7 +1023,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 **Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
 
-**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks of its own is touched at once (SPEC §12 row 45).
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks of its own is touched at once.
 
 **Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[polymorphic(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
 

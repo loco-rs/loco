@@ -5,8 +5,8 @@ use loco_orm::migrate::Schema;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
-use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_holds, rails_skipped};
+use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::oracle::{check_holds, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "virtual_columns")]
@@ -250,7 +250,12 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_does_not_dedupli
     let regular_col = column(&m, "regular_columns", "name").await;
     check("L126", &is_virtual(&virtual_col));
     check("L127", &!is_virtual(&regular_col));
-    check("L128", &(regular_col != virtual_col));
+    // An equal pair reads as no column at all.
+    let (regular, second) = (
+        rails_column(Dialect::Sqlite, &regular_col),
+        rails_column(Dialect::Sqlite, &virtual_col),
+    );
+    check("L128", &(regular != second).then_some(second));
     let record = RegularColumn::new()
         .set(RegularColumn::name, Some("hello".to_owned()))
         .create()

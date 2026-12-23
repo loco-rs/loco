@@ -78,10 +78,26 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "access",
+              "@identifier": "users",
+              "@parts": [
+                "access",
+                "users"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "access",
+              "@identifier": "users",
+              "@parts": [
+                "access",
+                "users"
+              ]
+            }
           },
           "inner": [
             {
@@ -90,7 +106,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -107,10 +122,24 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "users",
+              "@parts": [
+                "users"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "users",
+              "@parts": [
+                "users"
+              ]
+            }
           },
           "inner": [
             {
@@ -119,7 +148,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -127,10 +155,25 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "users",
+              "@parts": [
+                "users"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "access",
+              "@identifier": "users",
+              "@parts": [
+                "access",
+                "users"
+              ]
+            }
           },
           "inner": [
             {
@@ -143,7 +186,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -151,10 +193,26 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "access",
+              "@identifier": "users",
+              "@parts": [
+                "access",
+                "users"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "public",
+              "@identifier": "users",
+              "@parts": [
+                "public",
+                "users"
+              ]
+            }
           },
           "inner": [
             {
@@ -167,7 +225,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -175,10 +232,26 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "public",
+              "@identifier": "users",
+              "@parts": [
+                "public",
+                "users"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "public",
+              "@identifier": "articles",
+              "@parts": [
+                "public",
+                "articles"
+              ]
+            }
           },
           "inner": [
             {
@@ -191,7 +264,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -381,10 +453,24 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "table_name",
+              "@parts": [
+                "table_name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "table_name",
+              "@parts": [
+                "table_name"
+              ]
+            }
           },
           "inner": [
             {
@@ -393,7 +479,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -411,10 +496,24 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "table.name",
+              "@parts": [
+                "table.name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": null,
+              "@identifier": "table.name",
+              "@parts": [
+                "table.name"
+              ]
+            }
           },
           "inner": [
             {
@@ -423,7 +522,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -432,10 +530,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "inner": [
             {
@@ -444,7 +558,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -453,10 +566,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "inner": [
             {
@@ -465,7 +594,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -474,10 +602,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "inner": [
             {
@@ -486,7 +630,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -495,10 +638,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table_name",
+              "@parts": [
+                "schema",
+                "table_name"
+              ]
+            }
           },
           "inner": [
             {
@@ -507,7 +666,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -516,10 +674,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "even spaces",
+              "@identifier": "table",
+              "@parts": [
+                "even spaces",
+                "table"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "even spaces",
+              "@identifier": "table",
+              "@parts": [
+                "even spaces",
+                "table"
+              ]
+            }
           },
           "inner": [
             {
@@ -528,7 +702,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -537,10 +710,26 @@
           "kind": "assert_equal",
           "at": 20,
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table.name",
+              "@parts": [
+                "schema",
+                "table.name"
+              ]
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+              "@schema": "schema",
+              "@identifier": "table.name",
+              "@parts": [
+                "schema",
+                "table.name"
+              ]
+            }
           },
           "inner": [
             {
@@ -549,7 +738,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

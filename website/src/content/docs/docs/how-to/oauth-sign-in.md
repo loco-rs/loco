@@ -69,18 +69,18 @@ auth:
     # state_cookie_name: loco_oauth_state # prefix; the provider name is appended
     providers:
       github:
-        client_id: <%= get_env(name="GITHUB_CLIENT_ID") %>
-        client_secret: <%= get_env(name="GITHUB_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="GITHUB_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="GITHUB_CLIENT_SECRET") %>'
         # scopes: [read:user, user:email]
       google:
-        client_id: <%= get_env(name="GOOGLE_CLIENT_ID") %>
-        client_secret: <%= get_env(name="GOOGLE_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="GOOGLE_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="GOOGLE_CLIENT_SECRET") %>'
         authorize_params:
           prompt: select_account
       okta:
         strategy: generic
-        client_id: <%= get_env(name="OKTA_CLIENT_ID") %>
-        client_secret: <%= get_env(name="OKTA_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="OKTA_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="OKTA_CLIENT_SECRET") %>'
         authorize_url: https://acme.okta.com/oauth2/v1/authorize
         token_url: https://acme.okta.com/oauth2/v1/token
         userinfo_url: https://acme.okta.com/oauth2/v1/userinfo

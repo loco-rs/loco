@@ -1104,8 +1104,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 236,
-          "expected": 1,
-          "value": 1,
+          "expected": 3,
+          "value": 3,
           "inner": [
             {
               "kind": "assert",
@@ -1126,6 +1126,11 @@
               "sql": "select max(id) from postgresql_partitioned_table_parent",
               "name": null
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
@@ -1144,8 +1149,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 228,
-          "expected": 1,
-          "value": 1,
+          "expected": 4,
+          "value": 4,
           "inner": [
             {
               "kind": "assert",
@@ -1166,12 +1171,16 @@
               "sql": "select max(id) from postgresql_partitioned_table_parent",
               "name": null
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10,
-      "unstable": true
+      "schema_queries": 10
     },
     {
       "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_insert_with_returning_disabled",
@@ -1207,6 +1216,11 @@
               "sql": "select max(id) from postgresql_partitioned_table_parent",
               "name": null
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
@@ -1225,8 +1239,8 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "at": 220,
-          "expected": 1,
-          "value": 1,
+          "expected": 2,
+          "value": 2,
           "inner": [
             {
               "kind": "assert",
@@ -1247,12 +1261,16 @@
               "sql": "select max(id) from postgresql_partitioned_table_parent",
               "name": null
             }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
           ]
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10,
-      "unstable": true
+      "schema_queries": 10
     },
     {
       "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_no_binds",
@@ -3844,7 +3862,7 @@
               "name": null
             },
             {
-              "sql": "SELECT pg_terminate_backend(17480)",
+              "sql": "SELECT pg_terminate_backend(20545)",
               "name": null
             },
             {
@@ -3936,7 +3954,7 @@
             },
             {
               "sql": "INSERT INTO \"ex\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007efd616d8340> Create"
+              "name": "#<Class:0x00007fbc1ff93a20> Create"
             },
             {
               "sql": "COMMIT",

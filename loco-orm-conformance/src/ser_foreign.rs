@@ -5,15 +5,33 @@
 //! `impl Ser for <foreign type>` goes here too.
 
 use crate::ser::Ser;
+use loco_orm::error::ErrorKind;
 use loco_orm::Isolation;
 use serde_json::{json, Value};
 
-/// `error.inner_error` is an `ActiveModel::Error`, which the oracle records as an opaque value
-/// (the check is that the nested error carries one).
-impl Ser for loco_orm::InnerError<'_> {
-    fn ser(&self) -> Value {
-        json!({ "__opaque": "ActiveModel::Error" })
-    }
+/// `error.inner_error`, an `ActiveModel::Error`: what its `==` compares, as the oracle records it. `base` is the
+/// child it is about, which Rails' error holds and [`loco_orm::InnerError`] does not.
+///
+/// # Panics
+/// On an [`ErrorKind`] no recorded nested error has.
+#[must_use]
+pub fn inner_error(error: &loco_orm::InnerError<'_>, base: &Value) -> Value {
+    let options = match error.kind {
+        ErrorKind::Blank => json!({}),
+        ErrorKind::NotANumber { value } => json!({ ":value": value }),
+        other => panic!("inner_error: the options of {other:?} are not spelled yet"),
+    };
+    let code = json!({ "__sym": error.kind.code() });
+    json!({
+        "__object": "ActiveModel::Error",
+        "ivars": {
+            "@base": base,
+            "@attribute": { "__sym": error.attribute },
+            "@raw_type": code,
+            "@type": code,
+            "@options": options,
+        }
+    })
 }
 
 impl<T: Ser> Ser for loco_orm::Readonly<T> {

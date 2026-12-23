@@ -80,7 +80,19 @@ pub mod storage;
 #[cfg(feature = "testing")]
 pub mod tests_cfg;
 pub mod validation;
-pub use validator;
+/// The [`validator`](https://docs.rs/validator) crate, which checks the
+/// parameters of a request. `#[derive(Validate)]` works here without
+/// `validator` in the app's own `Cargo.toml`.
+pub mod validator {
+    pub use ::validator::*;
+    pub use loco_macros::Validate;
+
+    #[doc(hidden)]
+    pub mod __derive {
+        pub use ::validator::Validate;
+        pub use loco_macros::__erase;
+    }
+}
 
 /// Application results options list
 pub type Result<T, E = Error> = std::result::Result<T, E>;

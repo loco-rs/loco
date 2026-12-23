@@ -1,4 +1,4 @@
-//! Statement instrumentation (SPEC §7.8): every statement an executor sends is
+//! Statement instrumentation: every statement an executor sends is
 //! reported to the hooks registered on its `Db`, with its binds, timing and outcome.
 
 use std::panic::Location;
@@ -1456,7 +1456,7 @@ pub enum TransactionOutcome {
     Incomplete,
 }
 
-/// A typed transaction event (SPEC §7.8), delivered to the hooks of
+/// A typed transaction event, delivered to the hooks of
 /// `Db::on_transaction`. A transaction is reported once it is *materialized*: when
 /// the first statement runs inside it (or inside a block nested in it). A block that
 /// sent nothing is never reported, as in Rails' lazy transactions.

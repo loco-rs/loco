@@ -39,11 +39,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "eob5rWV6AejsYBmW5Q22ivQk",
-                "WuJ77AFGWU8mzvAPqSVqvN2JQ7n5mYKun8j3",
+                "9Y5d8Bh2kFFPwZSYuPknRMNe",
+                "CasQ9BTaZA29YbAEDsNun7KN7D6Uo5n8fGeb",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.902421",
-                "2026-12-02 17:05:16.902421"
+                "2026-12-23 09:46:53.863296",
+                "2026-12-23 09:46:53.863296"
               ]
             },
             {
@@ -58,8 +58,8 @@
               "sql": "UPDATE \"users\" SET \"password_digest\" = ?, \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
               "name": "TokenForTest::User Update",
               "binds": [
-                "$2a$12$W3V58j7oFPb2FN7B6jpt6.g66m6y7313eWebWpRuabWoh4S.m/0ye",
-                "2026-12-02 17:05:17.122269",
+                "$2a$12$dfuL9ZyEEnxXzmTGHHiSWeVsuKfWK732Oh1dBqsccn6jXHJ5Xuirm",
+                "2026-12-23 09:46:54.473365",
                 1
               ]
             },
@@ -151,11 +151,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "mH477fGUJKTQqrZE9Sb58Pie",
-                "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+                "kyeH3AEPaqSVHZRqivdFdNcd",
+                "ZCPN3b2CQh1MdhvaiZVNG22bVPB1w7AW4iR6",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.895555",
-                "2026-12-02 17:05:16.895555"
+                "2026-12-23 09:46:53.826747",
+                "2026-12-23 09:46:53.826747"
               ]
             },
             {
@@ -173,24 +173,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "mH477fGUJKTQqrZE9Sb58Pie",
-              "auth_token": "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+              "token": "kyeH3AEPaqSVHZRqivdFdNcd",
+              "auth_token": "ZCPN3b2CQh1MdhvaiZVNG22bVPB1w7AW4iR6",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.895555Z",
-              "updated_at": "2026-12-02T17:05:16.895555Z"
+              "created_at": "2026-12-23T09:46:53.826747Z",
+              "updated_at": "2026-12-23T09:46:53.826747Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "mH477fGUJKTQqrZE9Sb58Pie",
-              "auth_token": "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+              "token": "kyeH3AEPaqSVHZRqivdFdNcd",
+              "auth_token": "ZCPN3b2CQh1MdhvaiZVNG22bVPB1w7AW4iR6",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.895555Z",
-              "updated_at": "2026-12-02T17:05:16.895555Z"
+              "created_at": "2026-12-23T09:46:53.826747Z",
+              "updated_at": "2026-12-23T09:46:53.826747Z"
             }
           },
           "inner": [
@@ -262,11 +262,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "ZxWaTkNrg8XLTBzmaGZYj5SU",
-                "ygXLZ5uSFKtQtucZxJ5vSeSkVLa59EZyrbbp",
+                "nvVoNRVVMc7we7yRs3Sf3eFg",
+                "YjfyU5ne4Z1JfNq8EaEhfeyK8Th9eLvr43xw",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.869119",
-                "2026-12-02 17:05:16.869119"
+                "2026-12-23 09:46:53.697432",
+                "2026-12-23 09:46:53.697432"
               ]
             },
             {
@@ -298,9 +298,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -342,11 +340,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "GUQZzZWGrNUUHDLLC2qGmisJ",
-                "NJhkoYYiMd3oiBkvCtjoEsxAMqsEDaqTvDdS",
+                "afifzNnzd2tLC1dSKtbP8jEA",
+                "w2Rp4PQ5X6AK4iqkHjVhUif95f87NEFE1pAx",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.865869",
-                "2026-12-02 17:05:16.865869"
+                "2026-12-23 09:46:53.681454",
+                "2026-12-23 09:46:53.681454"
               ]
             },
             {
@@ -378,9 +376,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -422,11 +418,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "vCeRkcjncGWfjzGrWjWkLeyN",
-                "RsDfwYaCWSMjGCY7GJeyGoxQ57fyFCTrk1xr",
+                "JN8tf9oQCLEMmcVD6T8s9QXG",
+                "bUhQ7DvUAkSuJ9CR2mJ4v8x6hvAL2UmTr1sN",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.894092",
-                "2026-12-02 17:05:16.894092"
+                "2026-12-23 09:46:53.816902",
+                "2026-12-23 09:46:53.816902"
               ]
             },
             {
@@ -458,9 +454,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -481,24 +475,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
-              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "token": "5eKrqk6BSdB5TRBdcmPxQKER",
+              "auth_token": "f3vNRT2SrQBqtRpwcX8rco5UQKaZkNW3YidA",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.153199Z",
-              "updated_at": "2026-12-02T17:05:17.153199Z"
+              "created_at": "2026-12-23T09:46:54.524529Z",
+              "updated_at": "2026-12-23T09:46:54.524529Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
-              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "token": "5eKrqk6BSdB5TRBdcmPxQKER",
+              "auth_token": "f3vNRT2SrQBqtRpwcX8rco5UQKaZkNW3YidA",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.153199Z",
-              "updated_at": "2026-12-02T17:05:17.153199Z"
+              "created_at": "2026-12-23T09:46:54.524529Z",
+              "updated_at": "2026-12-23T09:46:54.524529Z"
             }
           },
           "inner": [
@@ -525,11 +519,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "xokwDCEjnTfLF1y3CVfb3PPq",
-                "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+                "5eKrqk6BSdB5TRBdcmPxQKER",
+                "f3vNRT2SrQBqtRpwcX8rco5UQKaZkNW3YidA",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.153199",
-                "2026-12-02 17:05:17.153199"
+                "2026-12-23 09:46:54.524529",
+                "2026-12-23 09:46:54.524529"
               ]
             },
             {
@@ -566,24 +560,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
-              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "token": "5eKrqk6BSdB5TRBdcmPxQKER",
+              "auth_token": "f3vNRT2SrQBqtRpwcX8rco5UQKaZkNW3YidA",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.153199Z",
-              "updated_at": "2026-12-02T17:05:17.153199Z"
+              "created_at": "2026-12-23T09:46:54.524529Z",
+              "updated_at": "2026-12-23T09:46:54.524529Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
-              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "token": "5eKrqk6BSdB5TRBdcmPxQKER",
+              "auth_token": "f3vNRT2SrQBqtRpwcX8rco5UQKaZkNW3YidA",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.153199Z",
-              "updated_at": "2026-12-02T17:05:17.153199Z"
+              "created_at": "2026-12-23T09:46:54.524529Z",
+              "updated_at": "2026-12-23T09:46:54.524529Z"
             }
           },
           "inner": [
@@ -634,24 +628,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "os36CBQfzeoQ4ZAt77xaVbw8",
-              "auth_token": "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+              "token": "jD8uL8QiqvqHarkiSY1kFmLi",
+              "auth_token": "V9BWHoV9qVKZabXNpYabDf6icbuJP21YUsLv",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.823312Z",
-              "updated_at": "2026-12-02T17:05:16.823312Z"
+              "created_at": "2026-12-23T09:46:53.627127Z",
+              "updated_at": "2026-12-23T09:46:53.627127Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "os36CBQfzeoQ4ZAt77xaVbw8",
-              "auth_token": "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+              "token": "jD8uL8QiqvqHarkiSY1kFmLi",
+              "auth_token": "V9BWHoV9qVKZabXNpYabDf6icbuJP21YUsLv",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.823312Z",
-              "updated_at": "2026-12-02T17:05:16.823312Z"
+              "created_at": "2026-12-23T09:46:53.627127Z",
+              "updated_at": "2026-12-23T09:46:53.627127Z"
             }
           },
           "inner": [
@@ -678,11 +672,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "os36CBQfzeoQ4ZAt77xaVbw8",
-                "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+                "jD8uL8QiqvqHarkiSY1kFmLi",
+                "V9BWHoV9qVKZabXNpYabDf6icbuJP21YUsLv",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.823312",
-                "2026-12-02 17:05:16.823312"
+                "2026-12-23 09:46:53.627127",
+                "2026-12-23 09:46:53.627127"
               ]
             },
             {
@@ -779,11 +773,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "eydfqm4bh69PoA6unwdryDzn",
-                "oQwCtEbEWcDEtFXMiya8Xa4oWZ8eveCZLb2V",
+                "oQiGZr1k4jtSSLe7cNe4fQYb",
+                "2wNX99KRn6aDW8qJZ2pAx8ukW7uQr2FdTURa",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.885127",
-                "2026-12-02 17:05:16.885127"
+                "2026-12-23 09:46:53.782210",
+                "2026-12-23 09:46:53.782210"
               ]
             },
             {
@@ -814,9 +808,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -837,24 +829,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "DnVECg89iHWj5yb8fa1PQ2Cv",
-              "auth_token": "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+              "token": "QjVR8c53Mj1EpF54Ex4bCSy2",
+              "auth_token": "kvzhEem5SHGcjQVp44nMR9DGS4zMXpCSgNvL",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.139016Z",
-              "updated_at": "2026-12-02T17:05:17.139016Z"
+              "created_at": "2026-12-23T09:46:54.516539Z",
+              "updated_at": "2026-12-23T09:46:54.516539Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "DnVECg89iHWj5yb8fa1PQ2Cv",
-              "auth_token": "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+              "token": "QjVR8c53Mj1EpF54Ex4bCSy2",
+              "auth_token": "kvzhEem5SHGcjQVp44nMR9DGS4zMXpCSgNvL",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.139016Z",
-              "updated_at": "2026-12-02T17:05:17.139016Z"
+              "created_at": "2026-12-23T09:46:54.516539Z",
+              "updated_at": "2026-12-23T09:46:54.516539Z"
             }
           },
           "inner": [
@@ -881,11 +873,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "DnVECg89iHWj5yb8fa1PQ2Cv",
-                "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+                "QjVR8c53Mj1EpF54Ex4bCSy2",
+                "kvzhEem5SHGcjQVp44nMR9DGS4zMXpCSgNvL",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.139016",
-                "2026-12-02 17:05:17.139016"
+                "2026-12-23 09:46:54.516539",
+                "2026-12-23 09:46:54.516539"
               ]
             },
             {
@@ -975,11 +967,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "Xgy8gS1Y3WuaE381Qr7L9ve6",
-                "b9ajKT2ozLadtvubyeji71uEFiFDjwSx9tVm",
+                "JCcqBNA1ytu1wLfv3KvgYgBF",
+                "33pyMWMmm4BtyaQ6CG8p9rzjYdWqAgG6C4ai",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.131593",
-                "2026-12-02 17:05:17.131593"
+                "2026-12-23 09:46:54.506968",
+                "2026-12-23 09:46:54.506968"
               ]
             },
             {
@@ -1034,24 +1026,24 @@
             "__record": null,
             "attributes": {
               "id": 1,
-              "token": "syyhByrRV6zcx7QtRFdA4zuz",
-              "auth_token": "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+              "token": "AuM4e2Y3o3nnEuQfLC3iLUv7",
+              "auth_token": "8jJZ1JXL6zju4Pfc7pCRDHKEUwSNDPWJ4mmZ",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.897848Z",
-              "updated_at": "2026-12-02T17:05:16.897848Z"
+              "created_at": "2026-12-23T09:46:53.839509Z",
+              "updated_at": "2026-12-23T09:46:53.839509Z"
             }
           },
           "value": {
             "__record": null,
             "attributes": {
               "id": 1,
-              "token": "syyhByrRV6zcx7QtRFdA4zuz",
-              "auth_token": "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+              "token": "AuM4e2Y3o3nnEuQfLC3iLUv7",
+              "auth_token": "8jJZ1JXL6zju4Pfc7pCRDHKEUwSNDPWJ4mmZ",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.897848Z",
-              "updated_at": "2026-12-02T17:05:16.897848Z"
+              "created_at": "2026-12-23T09:46:53.839509Z",
+              "updated_at": "2026-12-23T09:46:53.839509Z"
             }
           },
           "inner": [
@@ -1078,11 +1070,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "syyhByrRV6zcx7QtRFdA4zuz",
-                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                "AuM4e2Y3o3nnEuQfLC3iLUv7",
+                "8jJZ1JXL6zju4Pfc7pCRDHKEUwSNDPWJ4mmZ",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.897848",
-                "2026-12-02 17:05:16.897848"
+                "2026-12-23 09:46:53.839509",
+                "2026-12-23 09:46:53.839509"
               ]
             },
             {
@@ -1093,7 +1085,7 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"auth_token\" = ? LIMIT ?",
               "name": " Load",
               "binds": [
-                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                "8jJZ1JXL6zju4Pfc7pCRDHKEUwSNDPWJ4mmZ",
                 1
               ]
             },
@@ -1101,7 +1093,7 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"auth_token\" = ? LIMIT ?",
               "name": " Load",
               "binds": [
-                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                "8jJZ1JXL6zju4Pfc7pCRDHKEUwSNDPWJ4mmZ",
                 1
               ]
             }
@@ -1192,11 +1184,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "Xpk4uMkayvF9JB4PaAAexr5c",
-                "M7nkFzFAzeq1XeKUurmnvaqg8nY4CSHciKTa",
+                "YuLitJYNP1nyFKucN6nixw8S",
+                "91QQRUD2yjxZ8pXZxv4iLAv94zeGsB6wW8nB",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.149985",
-                "2026-12-02 17:05:17.149985"
+                "2026-12-23 09:46:54.521656",
+                "2026-12-23 09:46:54.521656"
               ]
             },
             {
@@ -1276,7 +1268,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::UnknownPrimaryKey",
-            "message": "Unknown primary key for table mateys in model #<#<Class:0x00007f67ac436b90>::ActiveRecord_Relation:0x00007f67ac41d410>."
+            "message": "Unknown primary key for table mateys in model #<#<Class:0x00007f41d900b690>::ActiveRecord_Relation:0x00007f41d915ca30>."
           },
           "inner": [
             {
@@ -1302,11 +1294,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "hpBWQAMGF6868cPYe6QBWgi3",
-                "2BnzvuqJffhqxNv6qkwY1oNNsafYyiewthb7",
+                "usLZBTmpRzxWsCY6bL3nXcwy",
+                "j2Dmj4Lf5rQuUn5Q47gUuSae4GLTbMUbiT4p",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.141185",
-                "2026-12-02 17:05:17.141185"
+                "2026-12-23 09:46:54.519302",
+                "2026-12-23 09:46:54.519302"
               ]
             },
             {
@@ -1336,9 +1328,7 @@
           "occurrence": 0,
           "kind": "assert_raises",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": {
             "__exception": "KeyError",
@@ -1368,11 +1358,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "nYGp6ziMuKCs1DC2N2Y7DEp1",
-                "HamhZGWGd1YNbzby3mZSnLWeXT6HNAETyvtE",
+                "BjWRXgtBqoF6uxdH9cbLeZiL",
+                "WKiWudrKxG1QX7ZaCMMtGrPdNq8fqKoEye8w",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.867729",
-                "2026-12-02 17:05:16.867729"
+                "2026-12-23 09:46:53.695704",
+                "2026-12-23 09:46:53.695704"
               ]
             },
             {
@@ -1422,11 +1412,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "dvxhrjJp9xkwYoCAyiRBki9A",
-                "CqkZpCbfQRRKdAd63oZqdKQHnGGCvAtSARaT",
+                "AJUNdheyAVcLrUUGhjdoyd8F",
+                "r9qPfWSc9Q2TNaePcHkcUuQbe6CurV7QB4ww",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.871467",
-                "2026-12-02 17:05:16.871467"
+                "2026-12-23 09:46:53.708288",
+                "2026-12-23 09:46:53.708288"
               ]
             },
             {
@@ -1501,24 +1491,24 @@
             "__record": null,
             "attributes": {
               "id": 1,
-              "token": "PVcgFUbQqYvQwEsNRRf8raiM",
-              "auth_token": "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+              "token": "TkA4tEk4991zQLde7fnGyzBc",
+              "auth_token": "6rSZ6xKLsvXzKgwV7CMn7VBv3mJWjxnAwP48",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.889272Z",
-              "updated_at": "2026-12-02T17:05:16.889272Z"
+              "created_at": "2026-12-23T09:46:53.800489Z",
+              "updated_at": "2026-12-23T09:46:53.800489Z"
             }
           },
           "value": {
             "__record": null,
             "attributes": {
               "id": 1,
-              "token": "PVcgFUbQqYvQwEsNRRf8raiM",
-              "auth_token": "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+              "token": "TkA4tEk4991zQLde7fnGyzBc",
+              "auth_token": "6rSZ6xKLsvXzKgwV7CMn7VBv3mJWjxnAwP48",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:16.889272Z",
-              "updated_at": "2026-12-02T17:05:16.889272Z"
+              "created_at": "2026-12-23T09:46:53.800489Z",
+              "updated_at": "2026-12-23T09:46:53.800489Z"
             }
           },
           "inner": [
@@ -1545,11 +1535,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "PVcgFUbQqYvQwEsNRRf8raiM",
-                "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+                "TkA4tEk4991zQLde7fnGyzBc",
+                "6rSZ6xKLsvXzKgwV7CMn7VBv3mJWjxnAwP48",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:16.889272",
-                "2026-12-02 17:05:16.889272"
+                "2026-12-23 09:46:53.800489",
+                "2026-12-23 09:46:53.800489"
               ]
             },
             {
@@ -1598,9 +1588,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 135,
@@ -1614,9 +1602,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1637,24 +1623,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "3pA4c9VFAv22EjQa7Fcxe5Gn",
-              "auth_token": "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+              "token": "92eYqfXyThyh83zxdMrosqxv",
+              "auth_token": "U286jy6FTtUpEJbhZpcCQSBfATPkBRcRany3",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.128454Z",
-              "updated_at": "2026-12-02T17:05:17.128454Z"
+              "created_at": "2026-12-23T09:46:54.490564Z",
+              "updated_at": "2026-12-23T09:46:54.490564Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "3pA4c9VFAv22EjQa7Fcxe5Gn",
-              "auth_token": "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+              "token": "92eYqfXyThyh83zxdMrosqxv",
+              "auth_token": "U286jy6FTtUpEJbhZpcCQSBfATPkBRcRany3",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.128454Z",
-              "updated_at": "2026-12-02T17:05:17.128454Z"
+              "created_at": "2026-12-23T09:46:54.490564Z",
+              "updated_at": "2026-12-23T09:46:54.490564Z"
             }
           },
           "inner": [
@@ -1681,11 +1667,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "3pA4c9VFAv22EjQa7Fcxe5Gn",
-                "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+                "92eYqfXyThyh83zxdMrosqxv",
+                "U286jy6FTtUpEJbhZpcCQSBfATPkBRcRany3",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.128454",
-                "2026-12-02 17:05:17.128454"
+                "2026-12-23 09:46:54.490564",
+                "2026-12-23 09:46:54.490564"
               ]
             },
             {
@@ -1735,7 +1721,7 @@
               "sql": "UPDATE \"users\" SET \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
               "name": "TokenForTest::User Update",
               "binds": [
-                "2026-12-02 17:05:18.128454",
+                "2026-12-23 09:46:55.490564",
                 1
               ]
             },
@@ -1773,24 +1759,24 @@
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "ezA7XvC5mZFEG1rba4CRjcUP",
-              "auth_token": "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+              "token": "QdZhfHTAMaf2p1gXeHjXrE6m",
+              "auth_token": "XvHKJrvszsKspGSew5W2x5rZncHNqTvyHwPr",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.125994Z",
-              "updated_at": "2026-12-02T17:05:17.125994Z"
+              "created_at": "2026-12-23T09:46:54.483960Z",
+              "updated_at": "2026-12-23T09:46:54.483960Z"
             }
           },
           "value": {
             "__record": "TokenForTest::User",
             "attributes": {
               "id": 1,
-              "token": "ezA7XvC5mZFEG1rba4CRjcUP",
-              "auth_token": "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+              "token": "QdZhfHTAMaf2p1gXeHjXrE6m",
+              "auth_token": "XvHKJrvszsKspGSew5W2x5rZncHNqTvyHwPr",
               "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T17:05:17.125994Z",
-              "updated_at": "2026-12-02T17:05:17.125994Z"
+              "created_at": "2026-12-23T09:46:54.483960Z",
+              "updated_at": "2026-12-23T09:46:54.483960Z"
             }
           },
           "inner": [
@@ -1817,11 +1803,11 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
               "name": "TokenForTest::User Create",
               "binds": [
-                "ezA7XvC5mZFEG1rba4CRjcUP",
-                "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+                "QdZhfHTAMaf2p1gXeHjXrE6m",
+                "XvHKJrvszsKspGSew5W2x5rZncHNqTvyHwPr",
                 "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
-                "2026-12-02 17:05:17.125994",
-                "2026-12-02 17:05:17.125994"
+                "2026-12-23 09:46:54.483960",
+                "2026-12-23 09:46:54.483960"
               ]
             },
             {

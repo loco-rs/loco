@@ -14,15 +14,16 @@ use rstest::rstest;
 use super::*;
 use crate::assertion;
 
-/// Every file under `base_template/.claude/skills/loco/`. Listed rather than
+/// Every file of the skill in a generated app. Listed rather than
 /// globbed: a new file has to be added here deliberately, and a deleted one has
 /// to fail.
-const SKILL_FILES: [&str; 19] = [
+const SKILL_FILES: [&str; 20] = [
     "SKILL.md",
     "doctrine.md",
     "workflow.md",
     "errors.md",
     "cli.md",
+    "app.md",
     "api-index.md",
     "orm-index.md",
     "starter-app.md",

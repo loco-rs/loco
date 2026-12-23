@@ -243,11 +243,15 @@ handler — see `endpoint.md`.
 
 ## Secrets in columns
 
-```rust no-syntax-check="fields of a model"
-#[encrypts]
-pub ssn: Option<String>,
-#[encrypts(deterministic, downcase)]
-pub phone: Option<String>,
+```rust
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    #[encrypts]
+    pub ssn: Option<String>,
+    #[encrypts(deterministic, downcase)]
+    pub phone: Option<String>,
+}
 ```
 
 `#[encrypts]` (Rails `encrypts`) goes on a `String` or `Option<String>` field
@@ -265,12 +269,19 @@ Declare both sides by hand (import the other model so the attribute can name
 it) and read through `related` / `includes` / `joins`; nothing loads lazily:
 
 ```rust
+#[model(crate = loco_rs::orm)]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
-#[has_many(attachments: crate::models::attachments::Attachment, as = attachable)]
+#[has_many(attachments: Attachment, as = attachable)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
-pub struct Post { /* .. */ }
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    pub comments_count: i64,
+}
+```
 
+```rust
 let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
 let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
 let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
@@ -305,7 +316,8 @@ The docs site has a how-to for each: `model-associations`,
 `model-validations-callbacks` and `transactions-locking`. Scopes and batches
 (`find_each`, `find_in_batches`) are in `query-data`, label fixtures in
 `model-tests`. Niche features (encryption, STI, composite keys, soft delete,
-upsert, JSON stores, PostgreSQL types) are in `loco-orm/docs/guide/`.
+upsert, JSON stores, PostgreSQL types) are in the
+[ORM guide](https://github.com/loco-rs/loco/tree/master/loco-orm/docs/guide).
 
 ## Changing an existing schema
 
@@ -327,7 +339,18 @@ cargo loco db down         # roll back the last migration
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
+cargo loco db prepare      # first set-up or deploy: create, load the schema or migrate, seed
+cargo loco db schema       # write db/schema.rs
 ```
+
+`db prepare` drops nothing. A database that has tables but no recorded migration stops
+it with an error that says what to do. `db migrate` and `db prepare` print a warning
+that names each migration the database has and the code does not.
+
+`db/schema.rs` is Rails' `schema.rb`: return it from `Hooks::schema` and `db prepare`
+builds a new database from it, then runs the migrations it does not hold. Objects made with
+`s.execute` (functions, triggers, sequences, types) are in it as SQL; `db schema` prints
+the name of any it cannot write.
 
 `db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
@@ -337,18 +360,25 @@ add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
 `cargo loco generate attachments` once (two tables and the serving route), then
 declare on the model:
 
-```rust,ignore
+```rust
 #[model(crate = loco_rs::orm, timestamps)]
 #[has_one_attached(avatar)]
 #[has_many_attached(photos)]
-pub struct User { /* .. */ }
+pub struct User {
+    pub id: Id<User>,
+    // ...
+}
 ```
 
-```rust,ignore
+```rust
+use loco_rs::attachments::Upload;
+
 user.avatar().attach(Upload::from_field(field).await?).await?; // or Upload::new(name, bytes)
 user.avatar().attached().await?;
 user.avatar().url(&ctx)?;                 // signed path, no query
-for photo in user.photos().blobs().await? { photo.url(&ctx)?; }
+for photo in user.photos().blobs().await? {
+    photo.url(&ctx)?;
+}
 user.avatar().purge().await?;
 ```
 

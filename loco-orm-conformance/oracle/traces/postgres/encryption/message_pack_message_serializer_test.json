@@ -235,10 +235,32 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": "some payload",
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":key_1": "1"
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": "some payload",
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":key_1": "1"
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -247,7 +269,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -275,10 +296,60 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": "some payload",
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":key_1": "1",
+                    ":other_message": {
+                      "__object": "ActiveRecord::Encryption::Message",
+                      "ivars": {
+                        "@payload": "some other secret payload",
+                        "@headers": {
+                          "__object": "ActiveRecord::Encryption::Properties",
+                          "ivars": {
+                            "@data": {
+                              ":some_header": "some other value"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Message"
+            "__object": "ActiveRecord::Encryption::Message",
+            "ivars": {
+              "@payload": "some payload",
+              "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": {
+                  "@data": {
+                    ":key_1": "1",
+                    ":other_message": {
+                      "__object": "ActiveRecord::Encryption::Message",
+                      "ivars": {
+                        "@payload": "some other secret payload",
+                        "@headers": {
+                          "__object": "ActiveRecord::Encryption::Properties",
+                          "ivars": {
+                            "@data": {
+                              ":some_header": "some other value"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -287,7 +358,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",

@@ -51,9 +51,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 18,
@@ -78,10 +76,10 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-08 04:39:51.879432",
+                "2026-12-23 10:04:42.558461",
                 "10:30:00",
-                "2026-12-08 04:39:51.879354",
-                "2026-12-08 04:39:51.879354"
+                "2026-12-23 10:04:42.558403",
+                "2026-12-23 10:04:42.558403"
               ]
             },
             {
@@ -108,9 +106,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 23,
@@ -153,9 +149,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -173,10 +167,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Type::Time::Value"
+            "__object": "ActiveRecord::Type::Time::Value",
+            "ivars": {
+              "@delegate_dc_obj": "2000-01-01T22:34:56.700000Z"
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::Type::Time::Value"
+            "__object": "ActiveRecord::Type::Time::Value",
+            "ivars": {
+              "@delegate_dc_obj": "2000-01-01T22:34:56.700000Z"
+            }
           },
           "inner": [
             {
@@ -185,7 +185,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -214,9 +213,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 33,
@@ -235,9 +232,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

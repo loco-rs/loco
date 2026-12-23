@@ -2,7 +2,7 @@
 
 Single-table inheritance, composite keys, enums, delegated types, composed_of, serialized documents, signed ids and tokens, attributes, numeric types and raw statements.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -200,7 +200,7 @@ pub struct Plain { /* .. */
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` (§165) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
+more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` ([section 165](#165-alias_attribute-has_attribute-and-a-table-alias-for-from)) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -254,7 +254,7 @@ renamed.destroy().on(db).await?;
 ```
 
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
-(`has_many`, `has_one`, `belongs_to`, `through`) are built (§108) and so is `query_constraints`;
+(`has_many`, `has_one`, `belongs_to`, `through`) are built ([section 108](#108-relations-over-a-composite-key)) and so is `query_constraints`;
 `reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
@@ -350,7 +350,7 @@ reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, for
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
 primary-key column when the target is nil). A writer on a `through` relation over a composite link
-writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration.
+writes every column of both links ([associations-loading, section 133](associations-loading.md#133-composite-keys-end-to-end-key-order-and-through-writers), [associations-loading, section 350](associations-loading.md#350-composite-through-dependent--nullify-and-a-singular-set)); `query_constraints` stays the model's `key = (..)` declaration.
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 128. Delegated types, typed events, and what Rails reads from strings
@@ -566,7 +566,7 @@ A write that changes a constraint column addresses the row by the value the reco
 as Rails does (`test_it_is_possible_to_update_parts_of_the_query_constraints_config`). The list
 takes one to six fields of the struct, written as field names, never as strings. A child that
 keeps its parent's list repeats it and one that overrides it declares its own (a model is one
-struct, SPEC §12.32).
+struct).
 
 A constraint field may be nullable. `Sharded::Comment` is `query_constraints :blog_id, :id` and
 loses its `blog_id` when it is taken off its post; the row stays addressable, matched with
@@ -629,7 +629,7 @@ let owner = Note::new().set(Note::author_id, Id::new(7)).related(Note::author).f
 # Ok(()) }
 ```
 
-It reads and never writes: the shape is not a stored row (SPEC §12.7).
+It reads and never writes: the shape is not a stored row.
 
 `tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
@@ -1483,7 +1483,7 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 `FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
 `DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
 
-Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`, SPEC §12.8),
+Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
 ## 151. Trimming a model's JSON (serializable_hash)
@@ -1724,7 +1724,7 @@ let rows = plain.all().on(db).await?;
 # Ok(()) }
 ```
 
-**`RoleDb`.** `db.connected_to(Role::Reading)` (§482) is a `RoleDb`: an executor bound to a role. `.role()` says which.
+**`RoleDb`.** `db.connected_to(Role::Reading)` ([connections-and-schema, section 482](connections-and-schema.md#482-connected_torole)) is a `RoleDb`: an executor bound to a role. `.role()` says which.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1737,7 +1737,7 @@ let n = Book::query().count().on(&reading).await?;
 # Ok(()) }
 ```
 
-**`Coalesced`.** `coalesce_of(a, b)` (§ on `COALESCE`) has the type `Coalesced<A, B>`: the scope of both, the type of `a`, and the
+**`Coalesced`.** `coalesce_of(a, b)` has the type `Coalesced<A, B>`: the scope of both, the type of `a`, and the
 nullability of the fallback. Name it to return the expression from a helper.
 
 ```rust
@@ -1750,11 +1750,11 @@ fn first_or<X: IntoExpr, Y: IntoExpr<Type = X::Type>>(first: X, fallback: Y) -> 
 }
 ```
 
-**`CollectionHook` and `Habtm`.** `before_add = f` / `after_add = f` on a `has_many` or habtm (§332 callbacks) take a plain
+**`CollectionHook` and `Habtm`.** `before_add = f` / `after_add = f` on a `has_many` or habtm ([differential-tests, section 332](differential-tests.md#332-nested-filtered-and-counted-preloads-across-contexts) callbacks) take a plain
 `fn(Owner<'_, S>, Member<'_, T>) -> Result<()>`; that signature is `CollectionHook<S, T>`. `Habtm` is the marker trait of a
 `has_and_belongs_to_many` relation; `attach`/`detach` are bounded by it, so a `has_many` cannot be passed to them.
 
-**`Locales::current_messages` and `scoped_locale`.** Inside `with_locale("es", ..)` (§490), `scoped_locale()` is `Some("es")`
+**`Locales::current_messages` and `scoped_locale`.** Inside `with_locale("es", ..)` ([connections-and-schema, section 490](connections-and-schema.md#490-locale-switching-for-validation-and-error-messages)), `scoped_locale()` is `Some("es")`
 (outside any scope, `None`), and `locales.current_messages()?` is the catalogue of the locale in force, falling back to the
 default locale when no scope is set.
 
@@ -1773,7 +1773,7 @@ with_locale("es", async {
 # Ok(()) }
 ```
 
-**`DataStep` and `DataFuture`.** A data step of a migration, `s.run(|db| Box::pin(async move { .. }))` (§10.4), is stored as a
+**`DataStep` and `DataFuture`.** A data step of a migration, `s.run(|db| Box::pin(async move { .. }))` ([migrations, section 3](migrations.md#3-writing-a-migration)), is stored as a
 `DataStep`; the closure returns a `DataFuture<'a>`, which is `Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>`. A helper that
 builds the future is written with that return type:
 
@@ -1785,7 +1785,7 @@ fn backfill(db: &Connection) -> DataFuture<'_> {
 }
 ```
 
-**`raw::ExecQuery` and `raw::RawInsert`.** `raw::exec_query(sql)` (§430) builds an `ExecQuery` and `raw::insert(sql)` a `RawInsert`;
+**`raw::ExecQuery` and `raw::RawInsert`.** `raw::exec_query(sql)` ([querying, section 430](querying.md#430-raw-statements-an-empty-read-keeps-its-columns-exec_query-insert)) builds an `ExecQuery` and `raw::insert(sql)` a `RawInsert`;
 each takes `.bind(v)` once per placeholder and ends in `.run().on(db)`.
 
 ```rust

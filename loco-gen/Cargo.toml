@@ -12,7 +12,7 @@ categories = ["development-tools", "web-programming"]
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE"]
+include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [features]
 with-db = []

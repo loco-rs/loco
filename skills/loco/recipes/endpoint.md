@@ -19,7 +19,7 @@ and `--api` does nothing.
 
 ## Server-side HTML pages (Tera)
 
-No generator emits views in 1.0. In an app created with `--assets serverside`,
+No generator emits Tera views. In an app created with `--assets serverside`,
 write the page by hand: put the template at `assets/views/<name>/<file>.html`
 (the `ViewEngineInitializer` loads `assets/views/`), then render it from a
 handler that takes the `ViewEngine` extractor — the generated `src/controllers/page.rs`
@@ -50,13 +50,12 @@ resubmit). Carry the outcome across that one redirect with the session
 (`auth` feature, `auth.session` configured), Rails' `flash` and
 Laravel's `withErrors()->withInput()`:
 
-```rust no-syntax-check="handler fragment; Session, ModelError and the model are the app's"
+```rust
 pub async fn create(
-    State(ctx): State<AppContext>,
     session: Session,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    match Post::create_from(&params, &ctx.db).await {
+    match Post::create_from(&params).await {
         Ok(post) => Ok((
             session.flash("notice", "Post created")?,
             format::redirect(&format!("/posts/{}", post.id))?,
@@ -113,8 +112,9 @@ In an app created with `--assets inertia`, a handler renders a component of
 `frontend/src/pages/` and hands it props. `scaffold` writes the controller and
 the pages. By hand, copy `src/controllers/greetings.rs` and `Home.tsx`:
 
-```rust no-syntax-check="handler fragments"
+```rust
 pub async fn index(inertia: Inertia) -> Result<Response> {
+    let posts: Vec<_> = Post::query().all().await?.iter().map(PostResponse::from).collect();
     inertia.render("posts/Index", data!({ "posts": posts }))   // view structs, never models
 }
 
@@ -124,7 +124,10 @@ pub async fn create(
     form: Result<Valid<Json<PostParams>>, Invalid>,            // the client sends JSON
 ) -> Result<Response> {
     let session = match form {
-        Ok(Valid(Json(params))) => { /* create */ session.flash("notice", "Post created")? }
+        Ok(Valid(Json(params))) => {
+            Post::create_from(&params).await?;
+            session.flash("notice", "Post created")?
+        }
         Err(invalid) => invalid.flash_errors(session)?,        // the page's `errors` prop
     };
     Ok((session, inertia.redirect("/posts")?).into_response())
@@ -152,7 +155,7 @@ use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
 pub async fn index() -> Result<Response> {
-    let posts = Post::published().await?;
+    let posts = Post::visible().all().await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
 
@@ -251,12 +254,12 @@ Rails names a route (`post_path(post)`):
 
 ```rust
 // in a handler: the table of the app serving this request
-let href = path(posts::show, post.id.into_inner())?;       // "/api/posts/7"
+let href = path(posts::show, &post)?;                       // "/api/posts/7"
 let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
 
 // anywhere there is a ctx (a mailer, a worker, a task): no request needed
-let href = ctx.path(posts::show, post.id.into_inner())?;   // "/api/posts/7"
-let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:5150/passwords/…/edit"
+let href = ctx.path(posts::show, &post)?;                   // "/api/posts/7"
+let link = ctx.url_for(passwords::edit, token.as_str())?;   // "http://localhost:5150/passwords/…/edit"
 ```
 
 ```html
@@ -266,8 +269,8 @@ let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:
 - The handler is a Rust path, so renaming or deleting it breaks every link to
   it at compile time. The handler must be reachable from where you link
   (`pub async fn show`).
-- One param: pass the value (any integer type, `&str`, `String`, `&String`,
-  `Uuid`, `&Uuid`; a model's `Id<Post>` is `post.id.into_inner()`). Several: pass `[(name, value); N]` or a
+- One param: pass the value (an integer, `&str`, `String`, `Uuid`, an
+  `Id<Post>`, or the record itself, `&post`). Several: pass `[(name, value); N]` or a
   `BTreeMap<String, String>`. No params: `()`. A missing or unknown param is
   an `Err`, not a broken URL. Values are percent-encoded; a `{*rest}` param
   keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
@@ -375,8 +378,8 @@ Each returns `Result<Response>`, so a handler ends with one of these and no
 
 ```rust
 #[debug_handler]
-async fn go(State(ctx): State<AppContext>, Path(slug): Path<String>) -> Result<Response> {
-    let link = Link::find_by_slug(&slug, &ctx).await?;
+async fn go(Path(slug): Path<String>) -> Result<Response> {
+    let link = Link::find_by_slug(&slug).await?;
     format::redirect(&link.url)
 }
 ```
@@ -416,7 +419,7 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = Post::create_from(&params, &ctx.db).await?;
+    let post = Post::create_from(&params).await?;
     let stream = TurboStream::prepend("posts", "")
         .render(&v, "posts/_post.html", data!({ "post": PostResponse::from(&post) }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
@@ -488,9 +491,15 @@ into `Error` automatically, so a model call is just `.await?`.
 Return typed errors so the right status comes out:
 
 ```rust
-return bad_request("title is required");
-return unauthorized("bad token");
-return not_found();
+if title.is_empty() {
+    return bad_request("title is required");
+}
+if token != expected {
+    return unauthorized("bad token");
+}
+if !found {
+    return not_found();
+}
 ```
 
 `Error::string("...")` produces a **500**. Using it for a client error is a bug.
@@ -523,7 +532,7 @@ let user = User::find(id).await?;
 your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-let item = match Item::create_from(&params, &ctx.db).await {
+let item = match Item::create_from(&params).await {
     Err(ModelError::EntityAlreadyExists) => return bad_request("that name is taken"),
     other => other?,
 };
@@ -550,7 +559,8 @@ Not `.await?.ok_or(Error::NotFound)?`, and not a local `not_found()` helper.
 
 An app error enum gets its status by implementing `HttpError`; `?` then
 converts it into `loco_rs::Error` (Rails' `rescue_from`, minus the
-indirection):
+indirection). `thiserror` writes the `Display` text; add it to the app once
+with `cargo add thiserror`:
 
 ```rust
 use loco_rs::prelude::*;
@@ -641,6 +651,8 @@ Error` produced.
 Define a params struct, derive `Deserialize`, and extract it.
 
 ```rust
+use serde::Deserialize;
+
 #[derive(Debug, Deserialize)]
 pub struct ListParams {
     pub page: Option<u64>,
@@ -653,7 +665,9 @@ Wrap the extractor in `Valid`: the body is parsed, then its `validator` rules
 run, and the handler only sees a value that passed. Rails' strong params plus
 `validates`, Laravel's `FormRequest`.
 
-```rust no-syntax-check="handler fragment; the model is the app's"
+```rust
+use serde::Deserialize;
+
 #[derive(Debug, Deserialize, Validate)]
 pub struct CreatePost {
     #[validate(custom(function = "loco_rs::validation::not_blank"))]
@@ -662,11 +676,8 @@ pub struct CreatePost {
     pub category_id: Id<Category>,
 }
 
-async fn create(
-    State(ctx): State<AppContext>,
-    Valid(Json(params)): Valid<Json<CreatePost>>,
-) -> Result<Response> {
-    let post = Post::create_from(&params, &ctx.db).await?;
+async fn create(Valid(Json(params)): Valid<Json<CreatePost>>) -> Result<Response> {
+    let post = Post::create_from(&params).await?;
     format::json(PostResponse::from(&post))
 }
 ```
@@ -680,7 +691,7 @@ extractor decides where the data comes from.
 attributes: those are synchronous and cannot see the database. Put them in
 `ValidateWith` and extract with `ValidWith`:
 
-```rust no-syntax-check="fragment; the models are the app's"
+```rust
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
         rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
@@ -689,10 +700,10 @@ impl ValidateWith for CreatePost {
     }
 }
 
-async fn create(
-    State(ctx): State<AppContext>,
-    ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
-) -> Result<Response> { /* ... */ }
+async fn create(ValidWith(Json(params)): ValidWith<Json<CreatePost>>) -> Result<Response> {
+    let post = Post::create_from(&params).await?;
+    format::json(PostResponse::from(&post))
+}
 ```
 
 - The `validator` rules run first; the database rules only run when those
@@ -702,7 +713,7 @@ async fn create(
 - An update must not collide with itself, and the id is in the path, which a
   body extractor cannot see. Run that rule in the handler:
 
-  ```rust no-syntax-check="handler fragment"
+  ```rust
   let mut rules = Rules::new(&ctx.db);
   rules
       .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
@@ -746,9 +757,8 @@ unless the caller needs the message before the insert.
 An HTML handler should redirect back with the errors, not answer JSON. Take
 the extractor as a `Result` and flash the rejection (`auth` feature):
 
-```rust no-syntax-check="handler fragment; Session and the model are the app's"
+```rust
 async fn create(
-    State(ctx): State<AppContext>,
     session: Session,
     form: Result<Valid<Form<PostParams>>, Invalid>,
 ) -> Result<Response> {
@@ -758,7 +768,7 @@ async fn create(
             return Ok((invalid.flash(session)?, format::redirect("/posts/new")?).into_response())
         }
     };
-    let post = Post::create_from(&params, &ctx.db).await?;
+    let post = Post::create_from(&params).await?;
     Ok((
         session.flash("notice", "Post created")?,
         format::redirect(&format!("/posts/{}", post.id))?,

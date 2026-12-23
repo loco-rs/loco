@@ -358,11 +358,12 @@ pub enum RunDbCommand {
     },
     /// Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`]).
     Schema,
-    /// Empty the database and build it from [`Hooks::schema`], recording every
-    /// migration as applied (Rails `db:schema:load`).
+    /// Empty the database and build it from [`Hooks::schema`], recording the
+    /// migrations the dump holds as applied (Rails `db:schema:load`).
     SchemaLoad,
-    /// Load the schema (or migrate) and seed a database nothing has run on yet;
-    /// migrate one that has (Rails `db:prepare`, once the database exists).
+    /// Load the schema (or migrate) and seed an empty database; migrate one that has
+    /// recorded migrations (Rails `db:prepare`, once the database exists). It drops nothing:
+    /// a database with tables and no recorded migration is an error.
     Prepare,
     /// Replace the rows of every table that has a fixture file in the folder (Rails
     /// `db:fixtures:load`).
@@ -447,6 +448,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             db::cli_migrator::<H>(&app_context.db).up().await?;
+            db::say_unconverted_values(&app_context.db).await?;
         }
         RunDbCommand::Down(steps) => {
             db::cli_migrator::<H>(&app_context.db).down(steps).await?;
@@ -460,6 +462,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Status => {
             tracing::warn!("status:");
             say!("{}", db::status_table::<H>(&app_context.db).await?);
+            db::say_unconverted_values(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -486,8 +489,14 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::write(SCHEMA_DUMP_FILE, schema)?;
+            std::fs::write(SCHEMA_DUMP_FILE, schema.render())?;
             say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+            for object in &schema.not_dumped {
+                say!(
+                    "warning: {object} is not in '{SCHEMA_DUMP_FILE}': a database loaded from it \
+                     lacks it"
+                );
+            }
         }
         RunDbCommand::SchemaLoad => {
             db::refuse_in_production(&app_context.environment, "db schema load")?;
@@ -502,18 +511,17 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                 .await?;
         }
         RunDbCommand::Prepare => {
-            let migrator = db::cli_migrator::<H>(&app_context.db);
-            if migrator.current_version().await?.is_none() {
-                if let Some(schema) = H::schema() {
-                    migrator.load_schema(schema).await?;
-                }
-                migrator.up().await?;
+            let prepared = db::cli_migrator::<H>(&app_context.db)
+                .prepare(H::schema(), db::IGNORED_TABLES)
+                .await?;
+            if prepared.loaded {
+                say!("Loaded the schema from `Hooks::schema`");
+            }
+            if prepared.first {
                 let seeds = Path::new(SEED_DIR);
                 refuse_old_seeds(Path::new(""), seeds)?;
                 let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
                 unless_no_seeds(seeded, seeds)?;
-            } else {
-                migrator.up().await?;
             }
         }
         RunDbCommand::FixturesLoad(from) => {

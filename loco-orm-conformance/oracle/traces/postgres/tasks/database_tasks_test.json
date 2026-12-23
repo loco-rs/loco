@@ -15,9 +15,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -54,9 +52,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -93,9 +89,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -121,9 +115,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -133,18 +125,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1639,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -154,18 +142,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1642,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -175,18 +159,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1645,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -196,9 +176,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -263,9 +241,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1603,
@@ -289,9 +265,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1604,
@@ -312,9 +286,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1607,
@@ -338,9 +310,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1608,
@@ -361,9 +331,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1611,
@@ -387,9 +355,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1612,
@@ -410,9 +376,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1615,
@@ -436,9 +400,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1616,
@@ -459,9 +421,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1619,
@@ -485,9 +445,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1620,
@@ -508,9 +466,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1623,
@@ -534,9 +490,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1624,
@@ -557,9 +511,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -609,9 +561,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1570,
@@ -626,9 +576,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1573,
@@ -643,9 +591,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2911,9 +2857,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3006,9 +2950,7 @@
           "at": 422,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3122,9 +3064,7 @@
           "at": 399,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3152,7 +3092,7 @@
           "passed": true,
           "statements": [
             {
-              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
               "name": null
             },
             {
@@ -3167,11 +3107,11 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:11:34.780981' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 10:00:08.272207' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             },
             {
-              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
               "name": null
             }
           ],
@@ -3211,9 +3151,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1249,
@@ -3229,9 +3167,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -3266,9 +3202,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1213,
@@ -3289,9 +3223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1216,
@@ -3315,9 +3247,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1217,
@@ -3338,9 +3268,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1220,
@@ -3364,9 +3292,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1221,
@@ -3387,9 +3313,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1224,
@@ -3413,9 +3337,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1225,
@@ -3436,9 +3358,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1228,
@@ -3462,9 +3382,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1229,
@@ -3485,9 +3403,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1232,
@@ -3511,9 +3427,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1233,
@@ -3534,9 +3448,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1236,
@@ -3560,9 +3472,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1237,
@@ -3583,9 +3493,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1240,
@@ -3609,9 +3517,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1241,
@@ -3632,9 +3538,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -3699,9 +3603,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4220,7 +4122,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4232,7 +4134,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4263,7 +4165,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata', NULL, '2026-12-02 17:11:34.443030', '2026-12-02 17:11:34.443034') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata', NULL, '2026-12-23 10:00:05.128057', '2026-12-23 10:00:05.128059') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -4388,7 +4290,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4396,7 +4298,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "TRUNCATE TABLE \"p_schema_migrations\", \"p_ar_internal_metadata\", \"courses\", \"colleges\", \"professors\", \"courses_professors\", \"dogs\"",
+              "sql": "TRUNCATE TABLE \"courses\", \"colleges\", \"professors\", \"courses_professors\", \"dogs\", \"p_schema_migrations\", \"p_ar_internal_metadata\"",
               "name": "Truncate Tables"
             },
             {
@@ -4404,7 +4306,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4415,7 +4317,8 @@
               "sql": "SELECT COUNT(*) FROM \"schema_migrations\"",
               "name": "ActiveRecord::SchemaMigration Count"
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 1360,
@@ -4568,7 +4471,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"p_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('p_ar_internal_metadata', NULL, '2026-12-02 17:11:34.241482', '2026-12-02 17:11:34.241486') RETURNING \"key\"",
+              "sql": "INSERT INTO \"p_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('p_ar_internal_metadata', NULL, '2026-12-23 10:00:04.262279', '2026-12-23 10:00:04.262282') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -4709,7 +4612,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4720,7 +4623,8 @@
               "sql": "SELECT COUNT(*) FROM \"p_schema_migrations\"",
               "name": "ActiveRecord::SchemaMigration Count"
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 1360,
@@ -4830,7 +4734,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4842,7 +4746,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -4873,7 +4777,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata_s', NULL, '2026-12-02 17:11:34.539072', '2026-12-02 17:11:34.539075') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata_s', NULL, '2026-12-23 10:00:05.454462', '2026-12-23 10:00:05.454465') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -4998,7 +4902,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations_s\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata_s\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"courses\" DISABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations_s\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata_s\" DISABLE TRIGGER ALL;ALTER TABLE \"colleges\" DISABLE TRIGGER ALL;ALTER TABLE \"professors\" DISABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -5006,7 +4910,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "TRUNCATE TABLE \"schema_migrations\", \"ar_internal_metadata\", \"p_schema_migrations\", \"p_ar_internal_metadata\", \"courses\", \"courses_professors\", \"dogs\", \"colleges\", \"professors\"",
+              "sql": "TRUNCATE TABLE \"courses\", \"p_schema_migrations\", \"p_ar_internal_metadata\", \"schema_migrations\", \"ar_internal_metadata\", \"colleges\", \"professors\", \"courses_professors\", \"dogs\"",
               "name": "Truncate Tables"
             },
             {
@@ -5014,7 +4918,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"schema_migrations_s\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata_s\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"schema_migrations_s\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata_s\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"colleges\" ENABLE TRIGGER ALL;ALTER TABLE \"professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses_professors\" ENABLE TRIGGER ALL;ALTER TABLE \"courses\" ENABLE TRIGGER ALL;ALTER TABLE \"p_schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"p_ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL",
               "name": null
             },
             {

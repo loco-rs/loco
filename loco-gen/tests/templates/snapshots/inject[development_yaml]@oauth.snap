@@ -22,8 +22,8 @@ auth:
   oauth:
     providers:
       github:
-        client_id: <%= get_env(name="GITHUB_CLIENT_ID", default="") %>
-        client_secret: <%= get_env(name="GITHUB_CLIENT_SECRET", default="") %>
+        client_id: '<%= get_env(name="GITHUB_CLIENT_ID", default="") %>'
+        client_secret: '<%= get_env(name="GITHUB_CLIENT_SECRET", default="") %>'
 
 workers:
   mode: BackgroundAsync

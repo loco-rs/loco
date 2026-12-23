@@ -205,7 +205,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Name an alias the statement already joined, so its columns can be read (§161).
+    /// Name an alias the statement already joined, so its columns can be read.
     /// A table reached by two paths of one `eager_load` tree is read the second time under
     /// Rails' alias (`author_addresses_authors`); the typed column names the first visit only, so
     /// declare the alias with [`alias!`](crate::alias) and bring it into the query's scope after

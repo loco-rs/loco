@@ -1,4 +1,4 @@
-//! The rules `#[validate(..)]` generates calls to (SPEC §6.9).
+//! The rules `#[validate(..)]` generates calls to.
 //!
 //! A rule is a function from the typed value (`Option<&T>`: the column is NULL or not set
 //! when `None`) to the [`ErrorKind`] it breaks, or `None`. Rails' `errors` is a
@@ -744,7 +744,7 @@ impl<M: crate::model::Model, F: Fn(&Validator<'_, M>)> ModelValidator<M> for F {
     }
 }
 
-/// What a model-level validator (`#[model(validate = f)]`, SPEC §6.8) sees: the record as the
+/// What a model-level validator (`#[model(validate = f)]`) sees: the record as the
 /// write leaves it, and where it files what it finds (Rails' `validate :check` with
 /// `errors.add`).
 ///

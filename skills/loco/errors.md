@@ -42,7 +42,8 @@ and a guessed name fails as "no method named X". Check this table, then
 | `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict` relation refuses |
 | `Post::first!()`, `.take!()` | `.first_or_fail()`, `.take_or_fail()`; `first()` answers `Option` |
 | `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1)`, `toggle_now(..)` |
-| `post.is_new()`, `is_persisted()`, `is_changed()` | `new_record()`, `persisted()`, `has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
+| `post.is_new()`, `post.is_persisted()` | nothing to ask: a `Post` was read from the database, and a new row is a `Post::new()..` that `create()` turns into one. `find_or_initialize_by` answers either, and that value has `new_record()` and `persisted()` |
+| `change.is_changed()` | `post.change().set(..).has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
 | `post.delete()` expecting callbacks | `post.destroy()`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
 
 A few Rails names are answered by the compiler itself: the message is not
@@ -66,14 +67,14 @@ hunting for trait names.
 
 Not a compile error, but the most common wrong query:
 
-```rust no-syntax-check="condition fragments side by side"
-Post::title.contains(&term)          // LIKE %term%, literal, CASE-SENSITIVE on both databases
-Post::title.like("%rust%")           // database LIKE: case-sensitive on PostgreSQL, not on SQLite
-Post::title.ilike("%rust%")          // case-insensitive on both
+```rust
+Post::title.contains(&term);         // LIKE %term%, literal, CASE-SENSITIVE on both databases
+Post::title.like("%rust%");          // database LIKE: case-sensitive on PostgreSQL, not on SQLite
+Post::title.ilike("%rust%");         // case-insensitive on both
 
 // user input in a pattern: escape it, or `%` and `_` in it are wildcards
 let pattern = format!("%{}%", orm::sanitize_like(&term, '\\'));
-Post::title.ilike(orm::LikePattern::new(pattern).escape('\\'))
+Post::title.ilike(orm::LikePattern::new(pattern).escape('\\'));
 ```
 
 A test that passes on SQLite and fails on PostgreSQL is usually `like` where
@@ -86,9 +87,11 @@ is `.filter(params.tag.as_deref().map(|t| Post::slug.eq(t)))`.
 Axum reports handler signature problems as an unreadable trait-bound wall that
 names none of the offending types.
 
-```rust no-syntax-check="a handler signature, deliberately without its body"
+```rust
 #[debug_handler]                    // <- this, always, on every handler
 async fn show(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
+    format::json(ctx.cache.get::<String>(&format!("post:{id}")).await?)
+}
 ```
 
 `debug_handler` is in `loco_rs::prelude`. With it, the error names the actual
@@ -129,8 +132,8 @@ never the reverse. So the moment a model method calls a *framework* helper that
 returns `loco_rs::Result` — `hash::hash_password` is the usual case — `?` stops
 working. The starter maps it:
 
-```rust no-syntax-check="one line from a model method"
-let hash = hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e.into()))?;
+```rust
+let hash = loco_rs::hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e.into()))?;
 ```
 
 **Do not over-apply that.** A method that only calls the ORM — `find`,
@@ -194,7 +197,7 @@ This is what generating instead of hand-writing prevents. The fix is not to add
 the line by hand — it is to check why the generator did not run.
 
 The same failure shape applies to jobs (never registered in `Hooks::jobs`,
-so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
+so `perform_later` goes nowhere) and tasks (absent from the list `cargo loco task` prints).
 
 `cargo loco doctor --wiring` finds all of these at once: a file under
 `src/controllers`, `src/jobs` or `src/tasks` that is not declared in its
@@ -208,7 +211,7 @@ When the typed query API cannot say it, `orm::raw` can. The text is sent as
 written, with the dialect's own placeholders (`?` on SQLite, `$1` on
 PostgreSQL), and every value is a bind:
 
-```rust no-syntax-check="call fragments side by side; db is any executor"
+```rust
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
     .bind(status).bind(id).run().on(db).await?;       // -> rows affected
 let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
@@ -218,7 +221,7 @@ let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
 An app that runs on both dialects writes `?` and adds `.portable()`, which
 rewrites the placeholders for PostgreSQL:
 
-```rust no-syntax-check="call fragment; db is any executor"
+```rust
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
     .portable().bind(status).bind(id).run().on(db).await?;
 ```
@@ -293,7 +296,7 @@ not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
 
 ## 15. An app upgraded from Loco 1.x
 
-Work through [the upgrade guide](/docs/extras/upgrades#upgrade-from-1x-to-20) in
+Work through [the upgrade guide](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) in
 order; most of these disappear a step at a time.
 
 | Error | Fix |

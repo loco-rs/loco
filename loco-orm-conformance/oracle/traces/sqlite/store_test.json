@@ -14,10 +14,8 @@
           "line": 346,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -381,9 +379,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 148,
@@ -397,9 +393,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 151,
@@ -449,9 +443,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -530,9 +522,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 257,
@@ -547,9 +537,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 258,
@@ -564,9 +552,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 259,
@@ -581,9 +567,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 262,
@@ -598,9 +582,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 263,
@@ -615,9 +597,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 264,
@@ -632,9 +612,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 265,
@@ -649,9 +627,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 266,
@@ -666,9 +642,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -739,9 +713,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 274,
@@ -756,9 +728,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 275,
@@ -773,9 +743,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -850,9 +818,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 174,
@@ -873,9 +839,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -949,9 +913,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 167,
@@ -972,9 +934,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1006,8 +966,7 @@
                 "name": "Dallas",
                 "birthday": "1997-11-1"
               },
-              "configs": {
-              },
+              "configs": {},
               "preferences": {
                 "remember_login": true
               },
@@ -1017,8 +976,7 @@
               "json_data_empty": {
                 "is_a_good_guy": true
               },
-              "params": {
-              },
+              "params": {},
               "account_id": null,
               "json_options": null
             }
@@ -1038,8 +996,7 @@
                 "name": "Dallas",
                 "birthday": "1997-11-1"
               },
-              "configs": {
-              },
+              "configs": {},
               "preferences": {
                 "remember_login": true
               },
@@ -1049,8 +1006,7 @@
               "json_data_empty": {
                 "is_a_good_guy": true
               },
-              "params": {
-              },
+              "params": {},
               "account_id": null,
               "json_options": null
             }
@@ -1113,8 +1069,7 @@
                 "name": "Dallas",
                 "birthday": "1997-11-1"
               },
-              "configs": {
-              },
+              "configs": {},
               "preferences": {
                 "remember_login": true
               },
@@ -1124,8 +1079,7 @@
               "json_data_empty": {
                 "is_a_good_guy": true
               },
-              "params": {
-              },
+              "params": {},
               "account_id": null,
               "json_options": null
             }
@@ -1145,8 +1099,7 @@
                 "name": "Dallas",
                 "birthday": "1997-11-1"
               },
-              "configs": {
-              },
+              "configs": {},
               "preferences": {
                 "remember_login": true
               },
@@ -1156,8 +1109,7 @@
               "json_data_empty": {
                 "is_a_good_guy": true
               },
-              "params": {
-              },
+              "params": {},
               "account_id": null,
               "json_options": null
             }
@@ -1169,9 +1121,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1240,9 +1190,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 107,
@@ -1256,9 +1204,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 110,
@@ -1277,9 +1223,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 111,
@@ -1293,9 +1237,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 112,
@@ -1310,9 +1252,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1387,9 +1327,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 160,
@@ -1410,9 +1348,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1895,9 +1831,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 231,
@@ -1912,9 +1846,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 232,
@@ -1929,9 +1861,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 233,
@@ -1946,9 +1876,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2186,9 +2114,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2258,9 +2184,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2330,9 +2254,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 51,
@@ -2347,9 +2269,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 52,
@@ -2364,9 +2284,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2437,9 +2355,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2549,9 +2465,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 184,
@@ -2572,9 +2486,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 185,
@@ -2589,9 +2501,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2701,9 +2611,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 198,
@@ -2724,9 +2632,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 202,
@@ -2853,9 +2759,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 242,
@@ -2870,9 +2774,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2961,9 +2863,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3095,9 +2995,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3190,9 +3088,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3291,9 +3187,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 341,
@@ -3328,9 +3222,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 342,
@@ -3353,9 +3245,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3434,9 +3324,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 126,
@@ -3459,9 +3347,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3532,9 +3418,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 133,
@@ -3549,9 +3433,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3622,9 +3504,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3934,9 +3814,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4185,10 +4063,8 @@
           "line": 45,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": {
-          },
-          "value": {
-          },
+          "expected": {},
+          "value": {},
           "inner": [
             {
               "kind": "assert",
@@ -4297,9 +4173,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4370,9 +4244,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -4443,9 +4315,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -9,6 +9,7 @@ pub mod dot;
 mod expr;
 #[cfg(test)]
 mod mut_tests;
+pub mod quote;
 pub mod reflect;
 pub mod retry;
 pub mod select;

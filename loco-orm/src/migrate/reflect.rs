@@ -1,4 +1,4 @@
-//! Runtime schema reflection (SPEC §10.7): what the database says a table looks like,
+//! Runtime schema reflection: what the database says a table looks like,
 //! as typed values. `db.schema().columns("posts")` is Rails' `connection.columns`.
 //!
 //! This is for migrations, tests and tooling that look at a table the program did not
@@ -34,7 +34,8 @@ impl PkSequence {
     /// `"schema"."name"`, ready for `nextval` / `setval`.
     #[must_use]
     pub fn qualified(&self) -> String {
-        crate::render::ddl::quote_table(&format!("{}.{}", self.schema, self.name))
+        use crate::render::quote::ident;
+        format!("{}.{}", ident(&self.schema), ident(&self.name))
     }
 }
 
@@ -211,7 +212,8 @@ pub struct DbColumn {
     pub null: bool,
     /// The column's database default (Rails `default:`); `None` when it has none.
     pub default: Option<DbDefault>,
-    /// `varchar(n)`'s `n`; `None` when the type has none.
+    /// Rails' `column.limit`: the `n` of `varchar(n)` or `bit(n)`. On PostgreSQL also the width of a number:
+    /// 2, 4 and 8 (bytes) for `smallint`, `integer` and `bigint`, 24 (bits) for `real`. `None` when the type has none.
     pub limit: Option<u32>,
     /// A decimal's total digits, or a timestamp's fractional digits.
     pub precision: Option<u32>,
@@ -381,11 +383,121 @@ pub struct DbView {
     pub materialized: bool,
 }
 
-/// `CREATE VIEW "name" AS SELECT ..` (SQLite keeps the statement as written): the `SELECT`.
+/// The query of a SQLite view, whose `CREATE VIEW "name" [(a, b)] AS SELECT ..` is kept as written.
+/// A column list names the query's columns, so it becomes a `WITH "name" (a, b) AS (..)` around it.
 fn view_select(sql: &str) -> String {
-    let lower = sql.to_ascii_lowercase();
-    let from = lower.find(" as ").map_or(0, |i| i + 4);
-    sql[from..].trim().trim_end_matches(';').trim().to_owned()
+    let sql = strip_comments(sql);
+    let sql = sql.trim().trim_end_matches(';').trim_end();
+    // `CREATE [TEMP] VIEW [IF NOT EXISTS] [main.]name`
+    let mut rest = sql;
+    loop {
+        let (word, after) = first_word(rest);
+        if word.is_empty() {
+            return sql.to_owned();
+        }
+        rest = after;
+        if word.eq_ignore_ascii_case("view") {
+            break;
+        }
+    }
+    if let Some(after) = ["if", "not", "exists"].iter().try_fold(rest, |rest, word| {
+        let (first, after) = first_word(rest);
+        first.eq_ignore_ascii_case(word).then_some(after)
+    }) {
+        rest = after;
+    }
+    // The name ends at `AS` or at a column list.
+    let (name, columns, query) = loop {
+        let (word, after) = view_name_part(rest);
+        if word.is_empty() {
+            return sql.to_owned();
+        }
+        let after = after.trim_start();
+        if let Some(next) = after.strip_prefix('.') {
+            rest = next;
+            continue;
+        }
+        let (columns, after) = match balanced_group(after) {
+            Some((columns, after)) => (Some(columns), after),
+            None => (None, after),
+        };
+        let (keyword, query) = first_word(after);
+        if keyword.eq_ignore_ascii_case("as") {
+            break (word, columns, query.trim().to_owned());
+        }
+        // `AS(SELECT ..)`, without a space.
+        break (
+            word,
+            columns,
+            after
+                .trim_start()
+                .get(2..)
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+        );
+    };
+    match columns {
+        Some(columns) => format!("WITH {name} ({columns}) AS ({query}) SELECT * FROM {name}"),
+        None => query,
+    }
+}
+
+/// One part of a view's name (`main`, `"my view"`) and what follows it.
+fn view_name_part(text: &str) -> (&str, &str) {
+    let text = text.trim_start();
+    if text.starts_with(['"', '`', '[']) {
+        return first_word(text);
+    }
+    let end = text
+        .find(|c: char| c.is_whitespace() || matches!(c, '(' | '.'))
+        .unwrap_or(text.len());
+    text.split_at(end)
+}
+
+/// `sql` without its comments (`-- ..` and `/* .. */`), a space in their place.
+pub(super) fn strip_comments(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut quote: Option<char> = None;
+    let mut chars = sql.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quote, c, chars.peek()) {
+            (Some(q), _, _) => {
+                if c == q {
+                    quote = None;
+                }
+                out.push(c);
+            }
+            (None, '-', Some('-')) => {
+                for c in chars.by_ref() {
+                    if c == '\n' {
+                        break;
+                    }
+                }
+                out.push(' ');
+            }
+            (None, '/', Some('*')) => {
+                chars.next();
+                let mut last = ' ';
+                for c in chars.by_ref() {
+                    if last == '*' && c == '/' {
+                        break;
+                    }
+                    last = c;
+                }
+                out.push(' ');
+            }
+            (None, _, _) => {
+                if matches!(c, '\'' | '"' | '`') {
+                    quote = Some(c);
+                } else if c == '[' {
+                    quote = Some(']');
+                }
+                out.push(c);
+            }
+        }
+    }
+    out
 }
 
 /// `CREATE VIRTUAL TABLE "name" USING fts5(a, b UNINDEXED)` read back.
@@ -633,7 +745,7 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
 /// Rails' SQLite `data_source_sql` for base tables, optionally of the one named `table`.
 fn sqlite_table_list(table: Option<&str>) -> String {
     let name = table.map_or_else(String::new, |t| {
-        format!(" AND name = '{}'", t.replace('\'', "''"))
+        format!(" AND name = {}", crate::render::quote::text(t))
     });
     format!(
         "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema'){name} AND type IN ('table')"
@@ -696,6 +808,7 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
         r.get_i64(3)?.unwrap_or(0) == 0,
         default,
     );
+    c.limit = c.limit.or_else(|| pg_limit(&c.sql_type));
     c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
     c.primary_key = r.get_bool(8)?.unwrap_or(false);
     c.collation = r.get_string(9)?;
@@ -703,7 +816,8 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
     // `domain_test#test_column`) and keeps its own name as `sql_type`.
     if let Some(base) = r.get_string(10)? {
         let b = column_of(c.name.clone(), &base, c.null, None);
-        (c.ty, c.limit, c.precision, c.scale) = (b.ty, b.limit, b.precision, b.scale);
+        let limit = b.limit.or_else(|| pg_limit(&base));
+        (c.ty, c.limit, c.precision, c.scale) = (b.ty, limit, b.precision, b.scale);
         c.array = b.array;
     }
     Ok(c)
@@ -1029,7 +1143,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// One literal catalog statement, named `SCHEMA` and sent without binds (the text Rails sends on SQLite).
-    async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
+    pub(super) async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
         self.exec
             .__fetch(Statement {
                 skip_cache: true,
@@ -1265,9 +1379,27 @@ impl<E: Executor> SchemaReader<'_, E> {
             let (name, sql, kind) = (st(&r, 0)?, st(&r, 1)?, st(&r, 2)?);
             out.push(DbView {
                 name,
-                sql: view_select(&sql),
+                sql: if self.postgres() {
+                    // Already the query alone (`pg_get_viewdef`).
+                    sql.trim().trim_end_matches(';').trim_end().to_owned()
+                } else {
+                    view_select(&sql)
+                },
                 materialized: kind == "m",
             });
+        }
+        Ok(out)
+    }
+
+    /// The checks SQLite tables have on a column definition: `(table, index among the table's
+    /// checks, column)`.
+    pub(super) async fn sqlite_column_checks(&self) -> Result<Vec<(String, usize, String)>> {
+        let mut out = Vec::new();
+        for r in self.rows(Read::Checks, &[None]).await? {
+            let table = st(&r, 0)?;
+            for (index, column) in sqlite_table_text(&st(&r, 1)?, &table).on_column {
+                out.push((table.clone(), index, column));
+            }
         }
         Ok(out)
     }
@@ -1468,12 +1600,15 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect: self.exec.dialect(),
             });
         }
+        // The default depends on the sequence it draws from, so its name is never read back from text.
         let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
              FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
              JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-             JOIN pg_class sc ON sc.oid = (regexp_match(pg_get_expr(d.adbin, d.adrelid), \
-                  'nextval\\(''(.*)''::regclass\\)'))[1]::regclass \
+                  AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%' \
+             JOIN pg_depend dep ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
+                  AND dep.refclassid = 'pg_class'::regclass \
+             JOIN pg_class sc ON sc.oid = dep.refobjid AND sc.relkind = 'S' \
              JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
              WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
         Ok(crate::raw::query::<(String, String, String)>(sql)
@@ -1750,8 +1885,8 @@ impl<E: Executor> SchemaReader<'_, E> {
             // Rails asks `PRAGMA index_list` first and reads nothing more for a table without indexes.
             let listed = self
                 .schema_text(format!(
-                    "PRAGMA index_list(\"{}\")",
-                    table.replace('"', "\"\"")
+                    "PRAGMA index_list({})",
+                    crate::render::quote::ident(table)
                 ))
                 .await?;
             let mut any = false;
@@ -2304,13 +2439,17 @@ fn balanced_group(text: &str) -> Option<(&str, &str)> {
 
 struct SqliteTableText {
     checks: Vec<DbCheck>,
+    /// The unnamed checks written on a column: the index in `checks` and the column.
+    on_column: Vec<(usize, String)>,
     /// `(columns, name, deferrable, immediate)` per foreign key clause, by its column list.
     foreign: Vec<(Vec<String>, Option<String>, bool, bool)>,
 }
 
 fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
+    let sql = &strip_comments(sql);
     let mut out = SqliteTableText {
         checks: Vec::new(),
+        on_column: Vec::new(),
         foreign: Vec::new(),
     };
     let check = |name: Option<String>, expr: &str| DbCheck {
@@ -2349,13 +2488,22 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
             // A column may carry several `CHECK (…)` clauses; the ones loco-orm writes for a
             // `varchar(n)` length or an integer's range are the type, not a constraint.
             let mut from = 0;
-            while let Some(at) = rest_upper[from..].find("CHECK") {
-                let start = from + at + 5;
+            while let Some(at) = find_word(rest, "CHECK", from) {
+                let start = at + 5;
                 let Some((expr, after)) = balanced_group(&rest[start..]) else {
-                    break;
+                    from = start;
+                    continue;
                 };
-                if !is_type_check(expr) {
-                    out.checks.push(check(None, expr));
+                // `CONSTRAINT name CHECK (..)`.
+                let name = find_word(&rest[..at], "CONSTRAINT", from)
+                    .map(|c| first_word(&rest[c + 10..at]))
+                    .filter(|(_, between)| between.trim().is_empty())
+                    .map(|(name, _)| bare(name));
+                if !is_type_check(expr, &rest[..at]) {
+                    if name.is_none() {
+                        out.on_column.push((out.checks.len(), bare(col)));
+                    }
+                    out.checks.push(check(name, expr));
                 }
                 from = rest.len() - after.len();
             }
@@ -2371,26 +2519,65 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
+/// Where `word` (uppercase) stands outside quotes and parentheses in `text`, from `from` on.
+fn find_word(text: &str, word: &str, from: usize) -> Option<usize> {
+    let mut depth = 0_i32;
+    let mut quote: Option<char> = None;
+    let mut before = ' ';
+    for (i, c) in text.char_indices().skip_while(|(i, _)| *i < from) {
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+        } else {
+            match c {
+                '\'' | '"' | '`' => quote = Some(c),
+                '[' => quote = Some(']'),
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if depth == 0
+                    && !before.is_alphanumeric()
+                    && before != '_'
+                    && text
+                        .get(i..i + word.len())
+                        .is_some_and(|t| t.eq_ignore_ascii_case(word))
+                    && !text[i + word.len()..]
+                        .starts_with(|c: char| c.is_alphanumeric() || c == '_') =>
+                {
+                    return Some(i);
+                }
+                _ => {}
+            }
+        }
+        before = c;
+    }
+    None
+}
+
 /// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
-/// give a SQLite column the range of its declared type.
-fn is_type_check(expr: &str) -> bool {
+/// give a SQLite column the range of its declared type. `declared` is the column definition in
+/// front of the check: a length is the type's only when the type says the same number, a range
+/// only when it is that of a whole number of bytes. Anything else is a check of the app's own.
+fn is_type_check(expr: &str, declared: &str) -> bool {
     let e = expr.trim();
     if let Some(rest) = e.strip_prefix("length(") {
-        return rest
-            .split_once(") <= ")
-            .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+        return rest.split_once(") <= ").is_some_and(|(_, n)| {
+            !n.is_empty()
+                && n.chars().all(|c| c.is_ascii_digit())
+                && declared.contains(&format!("({n})"))
+        });
     }
     if let Some(rest) = e.strip_prefix("typeof(") {
         return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
-            && range.split_once(" AND ").is_some_and(|(lo, hi)| {
-                lo.trim_start_matches('-')
-                    .chars()
-                    .all(|c| c.is_ascii_digit())
-                    && hi.chars().all(|c| c.is_ascii_digit())
-            })
+            && range
+                .split_once(" AND ")
+                .and_then(|(lo, hi)| Some((lo.parse::<i128>().ok()?, hi.parse::<i128>().ok()?)))
+                .is_some_and(|(lo, hi)| {
+                    (1..=8).any(|bytes| hi == (1_i128 << (bytes * 8 - 1)) - 1) && lo == -hi - 1
+                })
     })
 }
 
@@ -2502,9 +2689,11 @@ type TypeShape = (DbColumnType, Option<u32>, Option<u32>, Option<u32>);
 /// The shape of an integer, floating-point or numeric type head; `None` for every other head.
 fn numeric_shape(head: &str, args: &[u32]) -> Option<TypeShape> {
     Some(match head {
-        "smallint" | "int2" => (DbColumnType::SmallInt, None, None, None),
-        "integer" | "int" | "int4" | "mediumint" => (DbColumnType::Integer, None, None, None),
-        "bigint" | "int8" => (DbColumnType::BigInt, None, None, None),
+        "smallint" | "int2" => (DbColumnType::SmallInt, args.first().copied(), None, None),
+        "integer" | "int" | "int4" | "mediumint" => {
+            (DbColumnType::Integer, args.first().copied(), None, None)
+        }
+        "bigint" | "int8" => (DbColumnType::BigInt, args.first().copied(), None, None),
         "real" | "float4" | "float" if args.is_empty() => (DbColumnType::Real, None, None, None),
         "double precision" | "double" | "float8" => (DbColumnType::Double, None, None, None),
         "numeric" | "decimal" => (
@@ -2522,8 +2711,8 @@ fn other_shape(head: &str, args: &[u32]) -> TypeShape {
     match head {
         "character varying" | "varchar" | "character" | "char" | "nvarchar"
         | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
-        "text" | "clob" => (DbColumnType::LongText, None, None, None),
-        "boolean" | "bool" => (DbColumnType::Boolean, None, None, None),
+        "text" | "clob" => (DbColumnType::LongText, args.first().copied(), None, None),
+        "boolean" | "bool" => (DbColumnType::Boolean, args.first().copied(), None, None),
         "date" => (DbColumnType::Day, None, None, None),
         "time" | "time without time zone" => {
             (DbColumnType::TimeOfDay, None, args.first().copied(), None)
@@ -2544,6 +2733,20 @@ fn other_shape(head: &str, args: &[u32]) -> TypeShape {
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
         _ => (DbColumnType::Other, None, None, None),
+    }
+}
+
+/// The limits Rails' PostgreSQL type map adds to what the declared type spells: the widths of the
+/// number types, and the length of a bit string. An array has its element's limit.
+fn pg_limit(sql_type: &str) -> Option<u32> {
+    let (head, args) = type_head_args(sql_type.trim_end_matches("[]"));
+    match head.as_str() {
+        "smallint" => Some(2),
+        "integer" => Some(4),
+        "bigint" => Some(8),
+        "real" => Some(24),
+        "bit" | "bit varying" => args.first().copied(),
+        _ => None,
     }
 }
 

@@ -9,9 +9,7 @@
   "tables": [
     {
       "table": "string_key_objects",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "id",
@@ -41,9 +39,7 @@
           "lock_version": 0
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

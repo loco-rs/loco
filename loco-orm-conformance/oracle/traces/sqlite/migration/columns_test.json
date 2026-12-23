@@ -52,9 +52,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -97,8 +95,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"girlfriend\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:03:30.539073",
-                "2026-12-02 17:03:30.539073",
+                "2026-12-23 09:42:33.308232",
+                "2026-12-23 09:42:33.308232",
                 "bobette"
               ]
             },
@@ -296,9 +294,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -316,10 +312,26 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "age",
+              "sql_type": "INTEGER",
+              "type": "integer",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
@@ -411,26 +423,54 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "age",
+              "sql_type": "varchar",
+              "type": "string",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 197,
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "approved",
+              "sql_type": "boolean",
+              "type": "boolean",
+              "null": true,
+              "default": true,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 205,
@@ -508,13 +548,27 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "approved",
+              "sql_type": "boolean",
+              "type": "boolean",
+              "null": true,
+              "default": false,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": null,
+              "virtual": false
+            }
           },
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 15,
@@ -783,9 +837,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1339,9 +1391,7 @@
       "line": 349,
       "outcome": "skip",
       "message": "Skipped, no message given",
-      "assertions": [
-
-      ],
+      "assertions": [],
       "trailing_statements": 2,
       "schema_queries": 0
     },
@@ -1447,8 +1497,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:03:30.594171",
-                "2026-12-02 17:03:30.594171"
+                "2026-12-23 09:42:33.397486",
+                "2026-12-23 09:42:33.397486"
               ]
             },
             {
@@ -1474,9 +1524,7 @@
           "occurrence": 0,
           "kind": "assert_difference",
           "expected": {
-            "args": [
-
-            ],
+            "args": [],
             "TestModel.count": 1
           },
           "value": null,
@@ -1572,8 +1620,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:03:30.632983",
-                "2026-12-02 17:03:30.632983"
+                "2026-12-23 09:42:33.505940",
+                "2026-12-23 09:42:33.505940"
               ]
             },
             {
@@ -1644,9 +1692,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -1943,9 +1989,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -2431,9 +2475,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -3016,9 +3058,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3230,8 +3270,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:03:30.353575",
-                "2026-12-02 17:03:30.353575",
+                "2026-12-23 09:42:33.012776",
+                "2026-12-23 09:42:33.012776",
                 "foo"
               ]
             },
@@ -3583,9 +3623,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -3646,8 +3684,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:03:30.465350",
-                "2026-12-02 17:03:30.465350",
+                "2026-12-23 09:42:33.196205",
+                "2026-12-23 09:42:33.196205",
                 "foo"
               ]
             },

@@ -5,9 +5,7 @@
   "tables": [
     {
       "table": "edges",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "source_id",
@@ -38,9 +36,7 @@
           "sink_id": 5
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -15,9 +15,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -54,9 +52,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -93,9 +89,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -121,9 +115,7 @@
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -133,18 +125,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1639,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -154,18 +142,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1642,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -175,18 +159,14 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1645,
           "occurrence": 0,
           "kind": "assert_nothing_raised",
           "expected": {
-            "args": [
-
-            ]
+            "args": []
           },
           "value": null,
           "inner": [
@@ -196,9 +176,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -263,9 +241,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1603,
@@ -289,9 +265,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1604,
@@ -312,9 +286,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1607,
@@ -338,9 +310,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1608,
@@ -361,9 +331,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1611,
@@ -387,9 +355,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1612,
@@ -410,9 +376,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1615,
@@ -436,9 +400,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1616,
@@ -459,9 +421,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1619,
@@ -485,9 +445,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1620,
@@ -508,9 +466,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1623,
@@ -534,9 +490,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1624,
@@ -557,9 +511,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -609,9 +561,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1570,
@@ -626,9 +576,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1573,
@@ -643,9 +591,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -896,8 +842,7 @@
       "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest",
       "name": "test_with_multiple_databases",
       "line": 193,
-      "outcome": "error",
-      "message": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: schema_migrations:\nSELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC\n    /home/user/loco/loco-orm-conformance/oracle/vendor/bundle/ruby/3.3.0/gems/sqlite3-2.9.4-x86_64-linux-gnu/lib/sqlite3/statement.rb:36:in `prepare'\n",
+      "outcome": "pass",
       "assertions": [
         {
           "line": 199,
@@ -913,9 +858,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 207,
@@ -949,6 +892,17 @@
           "passed": true,
           "statements": [
             {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'default_env', \"updated_at\" = '2026-12-23 09:46:45.780557' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
               "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
               "name": null
             },
@@ -960,22 +914,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.300823', '2026-12-02 17:05:13.300826') RETURNING \"key\"",
-              "name": "ActiveRecord::InternalMetadata Create"
-            },
-            {
-              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
-              "name": null
-            },
-            {
-              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
-              "name": "ActiveRecord::InternalMetadata Load",
-              "binds": [
-                "environment"
-              ]
-            },
-            {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.306459', '2026-12-02 17:05:13.306462') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:46:45.798472', '2026-12-23 09:46:45.798475') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             }
           ],
@@ -1006,12 +945,28 @@
           "passed": true,
           "statements": [
             {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
               "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
               "name": null
             },
             {
               "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
               "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
             },
             {
               "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
@@ -1047,19 +1002,18 @@
               ]
             }
           ],
-          "volatile": true
+          "statements_volatile": true
         }
       ],
-      "trailing_statements": 1,
-      "schema_queries": 20
+      "trailing_statements": 5,
+      "schema_queries": 21
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_if_no_migrations_have_been_made",
       "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
       "name": "test_raises_an_error_if_no_migrations_have_been_made",
       "line": 148,
-      "outcome": "fail",
-      "message": "ActiveRecord::NoEnvironmentInSchemaError expected but nothing was raised.",
+      "outcome": "pass",
       "assertions": [
         {
           "line": 155,
@@ -1133,7 +1087,6 @@
           "line": 159,
           "occurrence": 0,
           "kind": "assert_raises",
-          "failure": "ActiveRecord::NoEnvironmentInSchemaError expected but nothing was raised.",
           "expected": {
             "args": [
               {
@@ -1141,35 +1094,34 @@
               }
             ]
           },
-          "value": null,
+          "value": {
+            "__exception": "ActiveRecord::NoEnvironmentInSchemaError",
+            "message": "\n\nEnvironment data not found in the schema. To resolve this issue, run: \n\n        bin/rails db:environment:set\n\n"
+          },
           "inner": [
             {
               "kind": "assert",
-              "value": false
+              "value": true
             }
           ],
-          "passed": false,
+          "passed": true,
           "statements": [
-
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            ""
-          ],
-          "statements_volatile": true
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 8,
-      "flaky": true
+      "schema_queries": 10
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_when_called_with_protected_environment",
       "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
       "name": "test_raises_an_error_when_called_with_protected_environment",
       "line": 97,
-      "outcome": "fail",
-      "message": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+      "outcome": "pass",
       "assertions": [
         {
           "line": 109,
@@ -1226,7 +1178,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.369048', '2026-12-02 17:05:13.369052') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:46:45.894355', '2026-12-23 09:46:45.894358') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             }
           ],
@@ -1237,7 +1189,6 @@
           "occurrence": 0,
           "kind": "assert_raises",
           "at": 103,
-          "failure": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
           "expected": {
             "args": [
               {
@@ -1245,35 +1196,87 @@
               }
             ]
           },
-          "value": null,
+          "value": {
+            "__exception": "ActiveRecord::ProtectedEnvironmentError",
+            "message": "You are attempting to run a destructive action against your 'default_env' database.\nIf you are sure you want to continue, run the same command with the environment variable:\nDISABLE_DATABASE_ENVIRONMENT_CHECK=1"
+          },
           "inner": [
             {
               "kind": "assert",
-              "value": false
+              "value": true
             }
           ],
-          "passed": false,
+          "passed": true,
           "statements": [
-
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
           ],
-          "volatile": true,
-          "volatile_paths": [
-            ""
-          ],
-          "statements_volatile": true
+          "passed": true,
+          "statements": []
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 4,
-      "flaky": true
+      "schema_queries": 5
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol",
       "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
       "name": "test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol",
       "line": 123,
-      "outcome": "fail",
-      "message": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+      "outcome": "pass",
       "assertions": [
         {
           "line": 135,
@@ -1330,7 +1333,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.344442', '2026-12-02 17:05:13.344446') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-23 09:46:45.873170', '2026-12-23 09:46:45.873172') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             }
           ],
@@ -1341,7 +1344,6 @@
           "occurrence": 0,
           "kind": "assert_raises",
           "at": 129,
-          "failure": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
           "expected": {
             "args": [
               {
@@ -1349,27 +1351,80 @@
               }
             ]
           },
-          "value": null,
+          "value": {
+            "__exception": "ActiveRecord::ProtectedEnvironmentError",
+            "message": "You are attempting to run a destructive action against your 'default_env' database.\nIf you are sure you want to continue, run the same command with the environment variable:\nDISABLE_DATABASE_ENVIRONMENT_CHECK=1"
+          },
           "inner": [
             {
               "kind": "assert",
-              "value": false
+              "value": true
             }
           ],
-          "passed": false,
+          "passed": true,
           "statements": [
-
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
           ],
-          "volatile": true,
-          "volatile_paths": [
-            ""
-          ],
-          "statements_volatile": true
+          "passed": true,
+          "statements": []
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 4,
-      "flaky": true
+      "schema_queries": 5
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_defaults",
@@ -3391,9 +3446,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3446,7 +3499,7 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 1413
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_db_dir_ignored_if_included_in_schema_dump",
@@ -3486,9 +3539,7 @@
           "at": 422,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3602,9 +3653,7 @@
           "at": 399,
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -3639,7 +3688,7 @@
               ]
             },
             {
-              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:05:13.231393' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-23 09:46:45.680069' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
               "name": "ActiveRecord::InternalMetadata Update"
             }
           ],
@@ -3679,9 +3728,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1249,
@@ -3697,9 +3744,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -3734,9 +3779,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1213,
@@ -3757,9 +3800,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1216,
@@ -3783,9 +3824,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1217,
@@ -3806,9 +3845,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1220,
@@ -3832,9 +3869,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1221,
@@ -3855,9 +3890,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1224,
@@ -3881,9 +3914,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1225,
@@ -3904,9 +3935,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1228,
@@ -3930,9 +3959,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1229,
@@ -3953,9 +3980,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1232,
@@ -3979,9 +4004,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1233,
@@ -4002,9 +4025,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1236,
@@ -4028,9 +4049,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1237,
@@ -4051,9 +4070,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1240,
@@ -4077,9 +4094,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1241,
@@ -4100,9 +4115,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -4181,11 +4194,7 @@
               "name": "TRANSACTION"
             }
           ],
-          "volatile": true,
-          "volatile_paths": [
-            "value",
-            "inner[0].value"
-          ]
+          "statements_volatile": true
         },
         {
           "line": 1168,
@@ -4212,14 +4221,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value",
-            "inner[0].value"
-          ]
+          "statements": []
         },
         {
           "line": 1172,
@@ -4284,9 +4286,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -4347,7 +4347,8 @@
               "sql": "COMMIT TRANSACTION",
               "name": "TRANSACTION"
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 1153,
@@ -4451,7 +4452,8 @@
               "sql": "COMMIT TRANSACTION",
               "name": "TRANSACTION"
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 1132,
@@ -4478,9 +4480,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1136,
@@ -4550,9 +4550,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 0,
@@ -4610,9 +4608,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1191,
@@ -4633,9 +4629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 1192,
@@ -4656,9 +4650,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 1,
@@ -4746,12 +4738,12 @@
           "line": 1093,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0004s\n== 3 InnocentJointable: migrated (0.0005s) ====================================\n\n",
+          "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0003s\n== 3 InnocentJointable: migrated (0.0003s) ====================================\n\n",
           "expected": "migrating",
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0004s\n== 3 InnocentJointable: migrated (0.0005s) ====================================\n\n"
+              "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0003s\n== 3 InnocentJointable: migrated (0.0003s) ====================================\n\n"
             },
             {
               "kind": "assert",
@@ -4981,9 +4973,7 @@
           "kind": "assert",
           "value": true,
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -5553,7 +5543,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata', NULL, '2026-12-02 17:05:13.128018', '2026-12-02 17:05:13.128021') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata', NULL, '2026-12-23 09:46:45.369022', '2026-12-23 09:46:45.369025') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -5866,7 +5856,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"p_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('p_ar_internal_metadata', NULL, '2026-12-02 17:05:13.040515', '2026-12-02 17:05:13.040518') RETURNING \"key\"",
+              "sql": "INSERT INTO \"p_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('p_ar_internal_metadata', NULL, '2026-12-23 09:46:45.126379', '2026-12-23 09:46:45.126382') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -6179,7 +6169,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata_s', NULL, '2026-12-02 17:05:13.146689', '2026-12-02 17:05:13.146694') RETURNING \"key\"",
+              "sql": "INSERT INTO \"ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata_s', NULL, '2026-12-23 09:46:45.434993', '2026-12-23 09:46:45.434995') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {

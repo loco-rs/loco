@@ -42,8 +42,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.877106",
-                "2026-12-02 17:04:03.877106"
+                "2026-12-23 09:43:25.563455",
+                "2026-12-23 09:43:25.563455"
               ]
             },
             {
@@ -117,9 +117,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -171,8 +169,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.885500",
-                "2026-12-02 17:04:03.885500"
+                "2026-12-23 09:43:25.583437",
+                "2026-12-23 09:43:25.583437"
               ]
             },
             {
@@ -263,9 +261,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -283,9 +279,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 103,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -315,8 +309,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.849699",
-                "2026-12-02 17:04:03.849699"
+                "2026-12-23 09:43:25.501252",
+                "2026-12-23 09:43:25.501252"
               ]
             },
             {
@@ -361,9 +355,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 103,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -375,9 +367,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -429,8 +419,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.881448",
-                "2026-12-02 17:04:03.881448"
+                "2026-12-23 09:43:25.576094",
+                "2026-12-23 09:43:25.576094"
               ]
             },
             {
@@ -468,9 +458,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 97,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -505,9 +493,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 97,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -519,9 +505,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -539,9 +523,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 91,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -571,8 +553,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.871784",
-                "2026-12-02 17:04:03.871784"
+                "2026-12-23 09:43:25.536309",
+                "2026-12-23 09:43:25.536309"
               ]
             },
             {
@@ -617,9 +599,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 91,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -631,9 +611,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -685,8 +663,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.902421",
-                "2026-12-02 17:04:03.902421"
+                "2026-12-23 09:43:25.788662",
+                "2026-12-23 09:43:25.788662"
               ]
             },
             {
@@ -724,9 +702,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 85,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -762,9 +738,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "at": 85,
-          "value": [
-
-          ],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -776,9 +750,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -827,8 +799,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.862831",
-                "2026-12-02 17:04:03.862831"
+                "2026-12-23 09:43:25.533176",
+                "2026-12-23 09:43:25.533176"
               ]
             },
             {
@@ -886,9 +858,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -937,8 +907,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.889338",
-                "2026-12-02 17:04:03.889338"
+                "2026-12-23 09:43:25.632204",
+                "2026-12-23 09:43:25.632204"
               ]
             },
             {
@@ -996,9 +966,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1050,8 +1018,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.892963",
-                "2026-12-02 17:04:03.892963"
+                "2026-12-23 09:43:25.751974",
+                "2026-12-23 09:43:25.751974"
               ]
             },
             {
@@ -1139,9 +1107,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1193,8 +1159,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:04:03.857237",
-                "2026-12-02 17:04:03.857237"
+                "2026-12-23 09:43:25.518702",
+                "2026-12-23 09:43:25.518702"
               ]
             },
             {
@@ -1282,9 +1248,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

@@ -1,4 +1,4 @@
-//! Scope checking (SPEC §3.4): which tables an expression may mention is part of the
+//! Scope checking: which tables an expression may mention is part of the
 //! query's type. `T: Within<S, I>` reads "table `T` is part of scope `S`"; `I` is an
 //! inferred witness and is never written by hand.
 

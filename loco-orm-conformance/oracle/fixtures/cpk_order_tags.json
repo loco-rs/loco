@@ -51,9 +51,7 @@
           "attached_reason": null
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

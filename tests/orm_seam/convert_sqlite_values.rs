@@ -48,6 +48,12 @@ impl Change for Migration {
         s.on(Dialect::Sqlite, |s| {
             uuids(s, "users", &["pid"]);
             datetimes(s, "users", &["created_at", "updated_at", "reset_sent_at"]);
+            datetimes(
+                s,
+                "users",
+                &["email_verification_sent_at", "email_verified_at"],
+            );
+            datetimes(s, "users", &["magic_link_expiration"]);
             datetimes(s, "posts", &["created_at", "updated_at", "published_at"]);
             times(s, "shops", &["opens_at"]);
         });

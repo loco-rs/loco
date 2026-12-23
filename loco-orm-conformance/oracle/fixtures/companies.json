@@ -220,9 +220,7 @@
           "status": 0
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

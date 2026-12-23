@@ -1,4 +1,4 @@
-//! A SQLite table no migration created (SPEC §10.6): read from the live database so a
+//! A SQLite table no migration created: read from the live database so a
 //! rebuild has something to rebuild from. Rails does the same, `copy_table` takes the
 //! table's columns, indexes and keys from `PRAGMA table_xinfo`, `index_list` and
 //! `foreign_key_list`, and its checks from the `sqlite_master` text.
@@ -325,13 +325,10 @@ fn number_type(c: &DbColumn) -> ColType {
 
 /// The table's own SQL names Loco's `loco_range_` or `loco_len_` check on the column.
 fn made_by_loco(table: &str, c: &DbColumn, sql: &str) -> bool {
-    sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_range_{table}_{}", c.name))
-    )) || sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_len_{table}_{}", c.name))
-    ))
+    ["range", "len"].iter().any(|kind| {
+        let name = short_name(&format!("loco_{kind}_{table}_{}", c.name));
+        sql.contains(&crate::render::quote::ident(&name))
+    })
 }
 
 fn column_def(

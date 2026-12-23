@@ -8,10 +8,7 @@ use crate::error::{Dialect, Error, Result};
 use crate::exec::{AsDbError, Primary};
 use crate::migrate::reflect::Reflect;
 use crate::raw;
-
-fn quote(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
-}
+use crate::render::quote::{dollar_block, ident as quote, text as lit};
 
 /// Run `f` with foreign keys unenforced, then enforce them again.
 ///
@@ -148,23 +145,23 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
             // Rails' statement: mark the constraint not validated, then validate it, so a constraint
             // that PostgreSQL already holds valid is checked against the rows anyway. One `DO`
             // block is atomic: a failing validation leaves the flag as it was.
-            let lit = |text: &str| format!("'{}'", text.replace('\'', "''"));
             for (schema, table, name) in constraints {
-                raw::execute(&format!(
-                    "DO $$ BEGIN \
+                let body = format!(
+                    " BEGIN \
                      UPDATE pg_catalog.pg_constraint SET convalidated = false \
                      WHERE conname = {name_lit} AND connamespace = {schema_lit}::regnamespace \
                      AND conrelid = {rel_lit}::regclass; \
-                     ALTER TABLE {schema}.{table} VALIDATE CONSTRAINT {name}; END $$",
+                     ALTER TABLE {schema}.{table} VALIDATE CONSTRAINT {name}; END ",
                     name_lit = lit(&name),
                     schema_lit = lit(&schema),
                     rel_lit = lit(&format!("{}.{}", quote(&schema), quote(&table))),
                     schema = quote(&schema),
                     table = quote(&table),
                     name = quote(&name),
-                ))
-                .__in_run(db)
-                .await?;
+                );
+                raw::execute(&format!("DO {}", dollar_block(&body)))
+                    .__in_run(db)
+                    .await?;
             }
             Ok(())
         }

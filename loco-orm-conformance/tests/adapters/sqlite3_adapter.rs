@@ -1,6 +1,7 @@
 //! `adapters/sqlite3/sqlite3_adapter_test.rb`: the rows the trace recorded (D2211). Rails runs them on SQLite only; on
 //! PostgreSQL the port stops at `rails_skipped`. The table `ex` is Rails' `with_example_table`.
 use loco_orm::raw::{self, Cast};
+use loco_orm::reflect::DbColumn;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::prelude::*;
 
@@ -904,34 +905,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_indexes_logs() {
     check("L659", &log);
 }
 
-/// A column read back from the database, spelled as the recorded `SQLite3::Column` (`__column` with its parts).
-fn column_value(c: &loco_orm::reflect::DbColumn) -> serde_json::Value {
-    use loco_orm::reflect::DbColumnType as T;
-    let ty = match c.ty {
-        T::Integer => "integer",
-        T::Varchar => "string",
-        _ => "other",
-    };
-    serde_json::json!({
-        "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
-        "parts": {
-            "name": c.name,
-            "sql_type": c.sql_type.to_lowercase(),
-            "type": ty,
-            "null": c.null,
-            "default": serde_json::Value::Null,
-            "default_function": serde_json::Value::Null,
-            "comment": c.comment,
-            "collation": c.collation,
-            "limit": c.limit,
-            "precision": c.precision,
-            "scale": c.scale,
-            "auto_increment": serde_json::Value::Null,
-            "rowid": c.identity,
-            "generated_type": c.generated.as_ref().map(|_| if c.generated_virtual { "virtual" } else { "stored" }),
-            "virtual": c.generated_virtual,
-        }
-    })
+fn column_value(c: &DbColumn) -> serde_json::Value {
+    loco_orm_conformance::mig::rails_column(loco_orm_conformance::oracle::Dialect::Sqlite, c)
 }
 
 #[tokio::test]
@@ -940,16 +915,18 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality(
         return;
     }
     let m = Mig::new().await;
-    ex(&m, "id integer PRIMARY KEY AUTOINCREMENT").await;
-    let rowid = m.db().schema().columns("ex").await.unwrap().remove(0);
-    raw::execute("CREATE TABLE plain (id integer)")
-        .run()
-        .on(m.db())
-        .await
-        .unwrap();
-    let regular = m.db().schema().columns("plain").await.unwrap().remove(0);
+    ex(&m, "id integer").await;
+    // Rails builds both columns by hand from one `SqlTypeMetadata`; only `rowid` differs.
+    let regular = DbColumn {
+        sql_type: "integer".into(),
+        ..m.db().schema().columns("ex").await.unwrap().remove(0)
+    };
+    let rowid = DbColumn {
+        identity: true,
+        ..regular.clone()
+    };
     // `refute_equal`: the columns differ in `rowid`; an equal pair reads as no column at all.
-    let differ = column_value(&rowid) != column_value(&regular);
+    let differ = rowid != regular;
     let second = if differ {
         column_value(&regular)
     } else {
@@ -958,38 +935,23 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality(
     check("L1158", &second);
 }
 
-async fn named_column(m: &Mig, table: &str) -> loco_orm::reflect::DbColumn {
-    m.db()
-        .schema()
-        .columns(table)
-        .await
-        .unwrap()
-        .into_iter()
-        .find(|c| c.name == "name")
-        .unwrap()
-}
-
 #[tokio::test]
 async fn adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality() {
     if rails_skipped() {
         return;
     }
     let m = Mig::new().await;
-    ex(
-        &m,
-        "base varchar, name varchar GENERATED ALWAYS AS (base) STORED",
-    )
-    .await;
-    raw::execute(
-        "CREATE TABLE ex2 (base varchar, name varchar GENERATED ALWAYS AS (base) VIRTUAL)",
-    )
-    .run()
-    .on(m.db())
-    .await
-    .unwrap();
-    let stored = named_column(&m, "ex").await;
-    let virt = named_column(&m, "ex2").await;
-    let differ = column_value(&stored) != column_value(&virt);
+    ex(&m, "name varchar").await;
+    // Built by hand as Rails does: no expression, and only `generated_type` differs.
+    let stored = DbColumn {
+        generated: Some(String::new()),
+        ..m.db().schema().columns("ex").await.unwrap().remove(0)
+    };
+    let virt = DbColumn {
+        generated_virtual: true,
+        ..stored.clone()
+    };
+    let differ = stored != virt;
     let second = if differ {
         column_value(&virt)
     } else {

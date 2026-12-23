@@ -1,4 +1,4 @@
-//! Query logs (SPEC §7.10): Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
+//! Query logs: Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
 //!
 //! A [`QueryLogs`] value says which [`Tag`]s to write, in which [`TagFormat`], and whether
 //! the `/*..*/` comment goes before or after the statement. A [`QueryContext`] (the
@@ -362,7 +362,7 @@ impl QueryLogs {
             })
             .collect();
         let content = pairs.join(",");
-        (!content.is_empty()).then(|| format!("/*{}*/", escape_comment(&content)))
+        (!content.is_empty()).then(|| crate::render::quote::block_comment(&content))
     }
 }
 

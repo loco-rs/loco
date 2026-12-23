@@ -104,6 +104,16 @@ Values are serialized, so `T` needs `Serialize` + `DeserializeOwned`. A
 Read-through on a hot lookup, with a TTL:
 
 ```rust
+use std::time::Duration;
+
+#[model(crate = loco_rs::orm)]
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Link {
+    pub id: Id<Link>,
+    pub slug: String,
+    pub url: String,
+}
+
 impl Link {
     /// # Errors
     /// A not-found error (404) when no such slug exists.
@@ -162,7 +172,7 @@ use std::time::Duration;
 let rebuilt = ctx
     .cache
     .with_lock("rebuild:report", Duration::from_secs(30), || async {
-        Report::rebuild(&ctx).await
+        Report::rebuild().await
     })
     .await?;
 if rebuilt.is_none() {
@@ -213,7 +223,7 @@ use loco_rs::cache::Refresh;
 let policy = Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600));
 let feed: Feed = ctx
     .cache
-    .get_or_refresh("feed:home", policy, || async { Feed::build(&ctx.db).await })
+    .get_or_refresh("feed:home", policy, || async { Feed::build().await })
     .await?;
 ```
 

@@ -12,7 +12,7 @@
 //!   routes to the replica pool and implies `preventing_writes`.
 //!
 //! Nothing is ambient: a statement sent through another handle is not affected by a scope, which
-//! is the point of the divergence from Rails' thread-local swap (SPEC §7.6).
+//! is the point of the divergence from Rails' thread-local swap.
 
 use std::collections::BTreeMap;
 use std::future::Future;

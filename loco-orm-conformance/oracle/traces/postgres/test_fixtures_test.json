@@ -64,7 +64,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 55,
@@ -114,6 +115,14 @@
               "name": "TRANSACTION"
             }
           ]
+        }
+      ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 53,
+          "first": 0,
+          "count": 2
         }
       ],
       "trailing_statements": 0,
@@ -292,7 +301,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 214,
@@ -386,6 +396,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 212,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 5
     },
@@ -454,7 +472,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 182,
@@ -556,6 +575,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 180,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 5
     },
@@ -616,7 +643,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 118,
@@ -710,6 +738,14 @@
           ]
         }
       ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 116,
+          "first": 0,
+          "count": 2
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 5
     },
@@ -778,7 +814,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "statements_volatile": true
         },
         {
           "line": 150,
@@ -878,6 +915,14 @@
               ]
             }
           ]
+        }
+      ],
+      "nested": [
+        {
+          "name": "test_run_successfully",
+          "line": 148,
+          "first": 0,
+          "count": 2
         }
       ],
       "trailing_statements": 0,

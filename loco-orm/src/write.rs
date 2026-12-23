@@ -1,4 +1,4 @@
-//! Writes (SPEC §6): create, update and delete. Every statement is built from the
+//! Writes: create, update and delete. Every statement is built from the
 //! model's metadata; values are always binds.
 
 mod build;
@@ -1622,7 +1622,7 @@ where
     touch_rows_with::<R::Target, E>(filter, &[], Some(later), None, db).await
 }
 
-/// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
+/// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache`:
 /// never a read-modify-write. A key of `NULL` and a parent that is gone send nothing.
 #[doc(hidden)]
 pub async fn count_parent<P, E>(
@@ -1805,7 +1805,7 @@ pub enum Dependent {
     DestroyAsync,
 }
 
-/// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
+/// Run one `dependent` option of the relation `R` for `source`.
 #[doc(hidden)]
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub async fn run_dependent<R, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
@@ -2000,7 +2000,7 @@ fn scope_writable(scope: &crate::load::HopScope, dialect: Dialect) -> Result<()>
     }
 }
 
-/// Run the `dependent` option of a `through` relation `R` (SPEC §6.6). Rails acts on
+/// Run the `dependent` option of a `through` relation `R`. Rails acts on
 /// the join rows, not on the targets: the rows of `T` (the relation `through` names) that
 /// reach a target through `source` are deleted (`Delete`: each through its own delete,
 /// `DeleteAll`: one `DELETE`) or have their `source` key set to `NULL` (`Nullify`);
@@ -2566,7 +2566,7 @@ impl<M: Model> NewRow<M> for M {
     }
 }
 
-/// The most binds one statement may carry (SPEC §13).
+/// The most binds one statement may carry.
 pub(crate) const fn bind_limit(dialect: Dialect) -> usize {
     match dialect {
         Dialect::Sqlite => 32_766,
@@ -2625,7 +2625,7 @@ pub(crate) fn plan_statements<M: Model>(
 
 /// A bulk insert, from `Post::insert_all(rows)`: the rows go out in as few
 /// statements as the bind limit allows, which is why it runs only inside a
-/// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
+/// transaction. Managed timestamps are set; hooks do not run.
 #[must_use = "an insert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct InsertMany<M> {
     rows: Vec<Vec<(&'static str, Bind)>>,
@@ -2807,7 +2807,7 @@ enum Target<M> {
 }
 
 /// The changeset behind the type `#[model]` generates (`PostChangeset<T>`), which is
-/// the one to name: the columns to write and what to write them on (SPEC §6.3).
+/// the one to name: the columns to write and what to write them on.
 #[doc(hidden)]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Changes<M, T> {
@@ -4096,7 +4096,7 @@ fn annotated(mut statement: Statement, notes: &[&'static str]) -> Statement {
     statement
 }
 
-/// The `WHERE` of a bulk write (SPEC §6.3). A plain query gives its own filter. A
+/// The `WHERE` of a bulk write. A plain query gives its own filter. A
 /// query with a limit, an offset or joins cannot be written as `UPDATE`/`DELETE …
 /// WHERE` on either dialect, so its rows are named by key instead:
 /// `key IN (SELECT key FROM … WHERE … ORDER BY … LIMIT n)`.

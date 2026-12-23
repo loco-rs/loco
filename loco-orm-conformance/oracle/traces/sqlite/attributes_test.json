@@ -15,10 +15,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Type::Value"
+            "__type": "ActiveModel::Type::Value"
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Value"
+            "__type": "ActiveModel::Type::Value"
           },
           "inner": [
             {
@@ -27,7 +27,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -161,9 +160,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -279,9 +276,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -342,10 +337,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Type::Decimal"
+            "__type": "ActiveModel::Type::Decimal"
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Decimal"
+            "__type": "ActiveModel::Type::Decimal"
           },
           "inner": [
             {
@@ -354,7 +349,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -381,9 +375,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -424,10 +416,10 @@
             },
             {
               "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fb08f053038> Create",
+              "name": "#<Class:0x00007f3d28d62a88> Create",
               "binds": [
-                "2026-12-08 04:36:57.785417",
-                "2026-12-08 04:36:57.785417"
+                "2026-12-23 09:49:11.673819",
+                "2026-12-23 09:49:11.673819"
               ]
             },
             {
@@ -457,9 +449,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 352,
@@ -478,9 +468,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 355,
@@ -527,9 +515,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -572,7 +558,7 @@
             },
             {
               "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fb08fb0cee8> Create",
+              "name": "#<Class:0x00007f3d286b5be0> Create",
               "binds": [
                 "the overloaded default"
               ]
@@ -607,10 +593,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
           },
           "inner": [
             {
@@ -619,7 +605,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -644,9 +629,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -696,9 +679,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 192,
@@ -713,9 +694,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 193,
@@ -729,9 +708,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 197,
@@ -746,9 +723,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 198,
@@ -763,9 +738,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 199,
@@ -780,9 +753,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 200,
@@ -790,37 +761,37 @@
           "kind": "assert_includes",
           "value": {
             "id": {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+              "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
             },
             "overloaded_float": {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+              "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
             },
             "unoverloaded_float": {
-              "__opaque": "ActiveModel::Type::Float"
+              "__type": "ActiveModel::Type::Float"
             },
             "overloaded_string_with_limit": {
-              "__opaque": "ActiveModel::Type::String"
+              "__type": "ActiveModel::Type::String"
             },
             "string_with_default": {
-              "__opaque": "ActiveModel::Type::String"
+              "__type": "ActiveModel::Type::String"
             },
             "inferred_string": {
-              "__opaque": "ActiveModel::Type::String"
+              "__type": "ActiveModel::Type::String"
             },
             "overloaded_boolean": {
-              "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+              "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
             },
             "starts_at": {
-              "__opaque": "ActiveRecord::Type::DateTime"
+              "__type": "ActiveRecord::Type::DateTime"
             },
             "ends_at": {
-              "__opaque": "ActiveRecord::Type::DateTime"
+              "__type": "ActiveRecord::Type::DateTime"
             },
             "non_existent_decimal": {
-              "__opaque": "ActiveModel::Type::Decimal"
+              "__type": "ActiveModel::Type::Decimal"
             },
             "wibble": {
-              "__opaque": "ActiveModel::Type::Value"
+              "__type": "ActiveModel::Type::Value"
             }
           },
           "expected": "wibble",
@@ -829,37 +800,37 @@
               "kind": "assert_operator",
               "value": {
                 "id": {
-                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                  "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
                 },
                 "overloaded_float": {
-                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                  "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
                 },
                 "unoverloaded_float": {
-                  "__opaque": "ActiveModel::Type::Float"
+                  "__type": "ActiveModel::Type::Float"
                 },
                 "overloaded_string_with_limit": {
-                  "__opaque": "ActiveModel::Type::String"
+                  "__type": "ActiveModel::Type::String"
                 },
                 "string_with_default": {
-                  "__opaque": "ActiveModel::Type::String"
+                  "__type": "ActiveModel::Type::String"
                 },
                 "inferred_string": {
-                  "__opaque": "ActiveModel::Type::String"
+                  "__type": "ActiveModel::Type::String"
                 },
                 "overloaded_boolean": {
-                  "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+                  "__type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
                 },
                 "starts_at": {
-                  "__opaque": "ActiveRecord::Type::DateTime"
+                  "__type": "ActiveRecord::Type::DateTime"
                 },
                 "ends_at": {
-                  "__opaque": "ActiveRecord::Type::DateTime"
+                  "__type": "ActiveRecord::Type::DateTime"
                 },
                 "non_existent_decimal": {
-                  "__opaque": "ActiveModel::Type::Decimal"
+                  "__type": "ActiveModel::Type::Decimal"
                 },
                 "wibble": {
-                  "__opaque": "ActiveModel::Type::Value"
+                  "__type": "ActiveModel::Type::Value"
                 }
               }
             },
@@ -873,10 +844,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -926,9 +894,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1083,9 +1049,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 113,
@@ -1100,9 +1064,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 115,
@@ -1121,9 +1083,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 116,
@@ -1142,9 +1102,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1294,7 +1252,7 @@
             },
             {
               "sql": "INSERT INTO \"overloaded_types\" (\"string_with_default\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007fb08f198b78> Create",
+              "name": "#<Class:0x00007f3d28712638> Create",
               "binds": [
                 "the overloaded default"
               ]
@@ -1367,9 +1325,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1419,9 +1375,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 91,
@@ -1435,9 +1389,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 92,
@@ -1452,9 +1404,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1640,9 +1590,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1748,9 +1696,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 35,
@@ -1765,9 +1711,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 36,
@@ -1782,9 +1726,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1834,9 +1776,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1886,9 +1826,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1938,9 +1876,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2025,9 +1961,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -2122,9 +2056,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 131,
@@ -2144,9 +2076,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 132,
@@ -2166,9 +2096,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 133,
@@ -2188,9 +2116,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 134,
@@ -2210,9 +2136,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
