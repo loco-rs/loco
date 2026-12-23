@@ -172,8 +172,15 @@ impl Generator<'_> {
             let rule_infos: Vec<Tokens> = self
                 .fields
                 .iter()
-                .flat_map(|f| f.rules.iter().map(move |r| (&f.column, &r.name)))
-                .map(|(column, rule)| quote!(#krate::validate::RuleInfo { column: #column, rule: #rule }))
+                .flat_map(|f| f.rules.iter().map(move |r| (&f.column, r)))
+                .map(|(column, rule)| {
+                    let name = &rule.name;
+                    let options = rule
+                        .options
+                        .iter()
+                        .map(|(option, value)| quote!((#option, #value)));
+                    quote!(#krate::validate::RuleInfo { column: #column, rule: #name, options: &[#(#options),*] })
+                })
                 .collect();
             let mut sync_blocks = blocks_of(false);
             let sync_field_blocks = sync_blocks.len();

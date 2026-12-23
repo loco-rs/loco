@@ -112,7 +112,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     // A valid row, and Rails' error types for each option.
-    thing!("a", Some(30), 4, 3, 2, Some(2.0), "ok")
+    thing!("a", Some(30), 4, 3, 2, None::<f64>, "ok")
         .create()
         .on(db)
         .await?;

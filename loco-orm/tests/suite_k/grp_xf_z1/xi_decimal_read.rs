@@ -100,12 +100,13 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .await?;
     assert_eq!(Line::find(f.id).on(db).await?.single, Some(0.5f32));
 
-    // `numericality(greater_than = Decimal::ZERO)` on a decimal column.
+    // `numericality(greater_than = Decimal::ZERO)` on a decimal column. The message has
+    // the bound as a decimal, `0.0`, as in Rails.
     assert!(Line::new().set(Line::price, d("0.01")).validate().is_ok());
     let Err(e) = Line::new().set(Line::price, d("0")).validate() else {
         panic!("zero is not greater than zero")
     };
-    assert_eq!(e.full_messages(), ["Price must be greater than 0"]);
+    assert_eq!(e.full_messages(), ["Price must be greater than 0.0"]);
     assert!(Line::new()
         .set(Line::price, None::<Decimal>)
         .validate()

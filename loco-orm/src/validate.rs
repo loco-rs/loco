@@ -7,10 +7,18 @@
 use crate::error::ErrorKind;
 
 mod args;
+mod comparison;
+mod number;
 mod text_range;
 pub use args::{
     with_draft, with_message_data, BlankKnown, BlankNever, Bound, BoundCall, BoundDraft,
     BoundValue, MessageData,
+};
+pub use comparison::{
+    acceptance, accepts, comparison, Acceptable, BoundDisplay, BoundText, Comparable, RubyText,
+};
+pub use number::{
+    numeric_errors, numericality, Compare, Number, NumberRange, NumberRules, Numeric,
 };
 
 /// What Rails calls `blank?`.
@@ -91,118 +99,6 @@ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
     value
         .is_none_or(Blank::is_blank)
         .then_some(ErrorKind::Blank)
-}
-
-/// `acceptance` (Rails `validates_acceptance_of`): `NULL` or `true`; `false` is refused.
-#[must_use]
-pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
-    (value == Some(&false)).then_some(ErrorKind::Accepted)
-}
-
-/// A column type `numericality` accepts: a number. A text column is refused at compile time
-/// (it would pass any text).
-#[doc(hidden)]
-pub trait Numeric {
-    /// The value as `f64` (exact for the integer widths up to 2^53), for `odd`, `even` and `only_integer`.
-    #[doc(hidden)]
-    fn as_f64(&self) -> f64;
-}
-macro_rules! numeric {
-    ($($t:ty),*) => {$(impl Numeric for $t {
-        #[allow(
-            clippy::cast_lossless, clippy::cast_precision_loss,
-            reason = "i64 has no `From` into f64; rounding is intended"
-        )]
-        fn as_f64(&self) -> f64 { *self as f64 }
-    })*};
-}
-numeric!(i16, i32, i64, f32, f64);
-// A decimal column is a number: `numericality(greater_than = Decimal::ZERO)`. The bound is written as a `Decimal`.
-impl Numeric for rust_decimal::Decimal {
-    fn as_f64(&self) -> f64 {
-        rust_decimal::prelude::ToPrimitive::to_f64(self).unwrap_or(f64::NAN)
-    }
-}
-
-/// `numericality`: the column holds a number. A typed number column cannot hold anything
-/// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
-#[must_use]
-pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
-    value
-        .is_none()
-        .then_some(ErrorKind::NotANumber { value: None })
-}
-
-/// One comparison of `numericality(..)`.
-#[doc(hidden)]
-#[derive(Clone, Copy)]
-pub enum NumCheck {
-    /// `greater_than`.
-    Gt,
-    /// `greater_than_or_equal_to`.
-    Ge,
-    /// `equal_to`.
-    Eq,
-    /// `less_than`.
-    Lt,
-    /// `less_than_or_equal_to`.
-    Le,
-    /// `other_than`.
-    Ne,
-    /// `odd`.
-    Odd,
-    /// `even`.
-    Even,
-    /// `only_integer`.
-    OnlyInteger,
-}
-
-/// One check of `numericality(..)` on a present value (Rails adds one error per failing option, in the order
-/// the options are written, so the macro calls this once per option). `bound` is unused by `Odd`, `Even`
-/// and `OnlyInteger`.
-#[doc(hidden)]
-#[must_use]
-#[allow(clippy::float_cmp, reason = "exact whole-number tests")]
-pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
-    v: &T,
-    check: NumCheck,
-    bound: Option<&T>,
-) -> Option<ErrorKind> {
-    let odd = v.as_f64().rem_euclid(2.0) == 1.0;
-    let count = || bound.map(ToString::to_string).unwrap_or_default();
-    match check {
-        NumCheck::OnlyInteger => (v.as_f64().fract() != 0.0).then_some(ErrorKind::NotAnInteger),
-        NumCheck::Odd => (!odd).then_some(ErrorKind::Odd),
-        NumCheck::Even => odd.then_some(ErrorKind::Even),
-        NumCheck::Gt => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Greater)))
-            .map(|_| ErrorKind::GreaterThan { count: count() }),
-        NumCheck::Ge => bound
-            .filter(|b| {
-                !matches!(
-                    v.partial_cmp(b),
-                    Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
-                )
-            })
-            .map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
-        NumCheck::Eq => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Equal)))
-            .map(|_| ErrorKind::EqualTo { count: count() }),
-        NumCheck::Lt => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Less)))
-            .map(|_| ErrorKind::LessThan { count: count() }),
-        NumCheck::Le => bound
-            .filter(|b| {
-                !matches!(
-                    v.partial_cmp(b),
-                    Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
-                )
-            })
-            .map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
-        NumCheck::Ne => bound
-            .filter(|b| *b == v)
-            .map(|_| ErrorKind::OtherThan { count: count() }),
-    }
 }
 
 /// `absence`: NULL or blank.
@@ -1061,6 +957,20 @@ pub struct RuleInfo {
     pub column: &'static str,
     /// The rule: `presence`, `absence`, `length`, `range`, `unique`, `email`, ..
     pub rule: &'static str,
+    /// The options as written, those beside the rule included: `("minimum", "10")`.
+    pub options: &'static [(&'static str, &'static str)],
+}
+
+impl RuleInfo {
+    /// One option as written (Rails `validator.options[:minimum]`): `Some("10")`, `"true"` for
+    /// an option without a value.
+    #[must_use]
+    pub fn option(&self, name: &str) -> Option<&'static str> {
+        self.options
+            .iter()
+            .find(|(option, _)| *option == name)
+            .map(|(_, value)| *value)
+    }
 }
 
 /// A record or create shape that can say whether it is valid: what an association's children are.

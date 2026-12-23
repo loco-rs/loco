@@ -1984,6 +1984,9 @@ every association and `unscoped` call. Loco builds in the one case and makes any
 | `presence` | `String`, `Vec<u8>`, `Option<_>` | not empty / not whitespace-only / not `None` |
 | `length(min, max, is)` | `String` | Unicode scalar values, not bytes |
 | `range(min, max)` | numbers, `Decimal`, dates | inclusive bounds |
+| `numericality(..)` | numbers, `String`, `validate::Numeric` | a number, with Rails' options |
+| `comparison(..)` | any `validate::Comparable` | six bounds: a constant or a function of the record |
+| `acceptance(accept)` | `bool`, `String`, any `PartialEq` with `accept` | an accepted value |
 | `with = path` | any | `fn(&T) -> bool` |
 | `one_of(a, b, …)` | any `PartialEq` | membership |
 | `unique`, `unique(scope = col)` | any column | a `SELECT`; racy by nature — keep the unique index. `None` is compared with `IS NULL`, so a second NULL fails (Rails); `unique(allow_null)` skips the check for `None` |
@@ -1996,6 +1999,7 @@ Built: `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclus
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
 `presence(message = "..")`-style messages; failures carry a typed `ErrorKind` (`kinds_on`,
 `full_messages`). `None` fails `presence`, `length` (`minimum`, `is`), `range`, `numericality`, `inclusion` and `format` unless `allow_nil` is given. Updates check the columns they set.
+`full_messages`). `None` fails `presence`, `length` (but for `maximum` alone), `range`, `numericality` and `comparison` unless `allow_nil`. Updates check the columns they set.
 `.skip_validation()` on a create shape and on `PostChanges<OneRow>` is `save(validate: false)`.
 Built: `unique`, `unique(scope = col | (a, b))`, `unique(case_insensitive)`, `unique(allow_null)`,
 `unique(message = "..")`: a `SELECT 1 .. LIMIT 1` on the write's own executor (inside its transaction),
@@ -3538,7 +3542,7 @@ A relation scope joined under an alias (`join_alias`, `left_join_alias`, a scope
 
 A habtm (or `through`) join from a table read under `from_alias` reads its join table as Rails does, `<join_table>_<parent>_join` (`categories_posts_posts_join` under `from_alias::<CategoriesPosts>()`), since the alias takes the join table's own name.
 `#[polymorphic(A, B, counter_cache = col)]` (guide §99) keeps the count column `col` that every target carries: a create adds 1 to the target the reference names, a delete subtracts 1, a move subtracts from the old and adds to the new, and the parent's `#[lock_version]` moves with it; `has_many(.., as = x, counter_cache = col)` names the column for `reset`. `Query::merge` takes the merged query's `from_query` when the receiver has none; a merged join to a table the query already reads is read under the alias `<table>_<source table>` (a condition on the aliased table refuses the query: `Error::Unsupported`); an aggregate-only select over an empty set is sent (`COUNT(*)` is `0`), while `Query::sum` / `count` / `minimum` / `maximum` / `average` send nothing over one.
-Deleting the join rows of a `has_many … through` (`post.tags.delete(tag)`, `clear`, `replace`) moves the counter a join model with `counter_cache` keeps on its owner (guide §102). `#[validate(numericality)]` fails a NULL number column of a number type (`i16`, `i32`, `i64`, `f32`, `f64`; a text column does not compile) with `ErrorKind::NotANumber { value }` (`not_a_number`, "is not a number"; `value` is `None` for NULL).
+Deleting the join rows of a `has_many … through` (`post.tags.delete(tag)`, `clear`, `replace`) moves the counter a join model with `counter_cache` keeps on its owner (guide §102). `#[validate(numericality)]` fails a NULL number column of a number type (`i16`, `i32`, `i64`, `f32`, `f64`, `Decimal`) and a text that is no number with `ErrorKind::NotANumber { value }` (`not_a_number`, "is not a number"; `value` is `None` for NULL).
 
 A relation scope's `unscope(column)` / `unscope(Clause::Where)` acts on the target's default scope (guide §104): `has_many :all_bulbs, scope = |q| q.unscope(Bulb::name)` reads past `Bulb`'s default `name` condition in `related`, `with`, `eager_load` and `join`; `Clause::Where` drops every default condition but keeps the owner key (the link's `ON`); `rewhere` replaces it.
 `Query::excluding(records)` / `excluding_query(query)` (Rails `excluding`, `without`), `Query::in_order_of(column, values)` / `in_order_of_unfiltered` (Rails `in_order_of`, `filter: false`: `WHERE c IN (..)` and `ORDER BY CASE WHEN c = v THEN n .. END`, `None` is NULL; the free `in_order_of` of §4.3 is not built: the method also filters) and `delete_all` over a composite key (`(a, b) IN (SELECT a, b ..)`) or a grouped query (guide §98).

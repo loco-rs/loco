@@ -845,7 +845,8 @@ children are asked in the same one, by a `ContextName` (`context.context_name()`
 record is ever asked for a context by a raw string. `Owner::pets.holding(&pets)` (the
 `Holding` trait) ties a list of children to their relation as `Children`, and
 `ChildCheck` is what `errors.children` accepts: one `Children`, or a tuple of up to three.
-`RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it.
+`RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it; `rule.option("minimum")` is the option as
+written (Rails `validator.options[:minimum]`).
 
 `Graph::save_ref().on(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
 was built, so a second `save_ref` writes it, as Rails keeps the objects across a rolled-back
@@ -1667,12 +1668,12 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 | `presence` | `#[validate(presence)]` | not NULL, and not blank for a `String` |
 | `absence` | `#[validate(absence)]` | the opposite |
 | `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
-| `numericality` | the column's number type, plus `numericality` on a number column | a NULL in a number column is `NotANumber` |
-| `comparison`, `numericality: { greater_than: }` | `range(min = .., max = ..)` for constants; a `chain.validate` rule for another column | `range` bounds are inclusive |
+| `numericality` | `numericality`, `numericality(only_integer, greater_than = 0)` | a number column or a text; a NULL is `NotANumber` |
+| `comparison` | `comparison(greater_than = ..)`: a constant, or a function of the record for another column | `range(min = .., max = ..)` checks both ends with one rule |
 | `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
 | `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `without` for the opposite, `with_by`/`without_by = f` for a regex per record; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z`; NULL is matched as `""` |
 | `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
-| `acceptance` | `acceptance` on a `#[transient]` field | a terms-of-service tick that is not stored; NULL passes unless `acceptance(allow_nil = false)` |
+| `acceptance` | `acceptance`, `acceptance(accept = "yes")` | a tick that is not stored is a `#[transient]` field; NULL passes unless `allow_nil = false` |
 | `confirmation` | `confirmation`, `confirmation(case_sensitive = false)`, and a `#[transient]` field `<name>_confirmation` | not checked while the confirmation is NULL; the error is on the confirmation (below) |
 | `validates_associated` | `Graph::save` validates what it attaches ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns) of the querying guide); `validate`/`validate = false` on the relation | a loaded collection is never validated implicitly |
 | `validates_each` | `with = f` with `fn(&Validator<M>, &'static str, Option<&T>)`, or `custom = fn(&T) -> Result<(), String>` | one function can serve many columns |
@@ -1716,7 +1717,7 @@ pub struct Signup {
 ### 18.3 Options
 
 - `:allow_nil` / `:allow_blank`. `allow_nil` beside the rules, or in one rule's list, skips
-  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range`,
+  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range`, `comparison`,
   `numericality`, `inclusion` and `format` refuse a NULL as Rails does, so a nullable column (`Option<T>`) that may
   stay empty says `allow_nil`.
 - `:message`. `message = ".."` on any rule; the text changes, the kind stays typed

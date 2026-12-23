@@ -1956,13 +1956,13 @@ Rails' `serialize` writes NULL for a value equal to what the coder loads from NU
 
 A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, as Rails casts a plucked value with the column type:
 `Line::query().select(Line::price)` and a `group` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
-(the model read already did). `numericality(greater_than = Decimal::ZERO, less_than_or_equal_to = d("99.99"))` works on a `Decimal` column; the
-bound is written as a `Decimal`, and the message names it (`must be greater than 0`). `serializable::decimal_opt` is the `serialize_with` that
+(the model read already did). `numericality(greater_than = Decimal::ZERO, less_than_or_equal_to = d("99.99"))` works on a `Decimal` column, and so
+does a plain `greater_than = 0`; the message names the bound (`must be greater than 0`; a `Decimal` bound shows its fraction, `0.0`). `serializable::decimal_opt` is the `serialize_with` that
 writes a decimal as Rails' `as_json` does (`"20.0"`).
 
 `sum` of a decimal column is a `Decimal` (0 over no rows with `unwrap_or`), `avg_decimal(col)` an exact `Decimal`, `average` of a float column
 an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on both dialects, where Rails answers a `Float` on SQLite and a `BigDecimal` on PostgreSQL.
-Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`, so Rails' `is not a number` has no typed counterpart.
+Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`. Keep the text in a `String` field with `numericality` for Rails' `is not a number`.
 `loco-orm/tests/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
 with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
 

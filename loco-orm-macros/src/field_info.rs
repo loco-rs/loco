@@ -1,7 +1,7 @@
 //! What `#[model]` knows about a field (`FieldInfo`, `MorphInfo`) and the `#[validate(..)]` rules.
 
 use crate::rule_checks::{self, RuleCx};
-use crate::rule_options::{literal_bool, message_value, Shared};
+use crate::rule_options::{self, literal_bool, message_value, Shared};
 use crate::{
     format_ident, last_ident, option_inner, path_value, quote, string_value, Attribute, Error,
     Expr, Ident, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens, Type,
@@ -313,6 +313,8 @@ pub enum Generate {
 pub struct Rule {
     /// The rule's name as written (`presence`, `length`, `unique`, ..), for `validators`.
     pub(crate) name: String,
+    /// Its options as written, name and value, for `validators`.
+    pub(crate) options: Vec<(String, Tokens)>,
     /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
     /// `__db` and `__e` that may `.await`.
     pub(crate) stmt: Tokens,
@@ -500,7 +502,7 @@ pub fn parse_validate(
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     // `options(extra = "..")` beside the rules: values of your own a message reads as `%{extra}`.
-    let mut options: Vec<(String, Expr)> = Vec::new();
+    let mut user_options: Vec<(String, Expr)> = Vec::new();
     for meta in &metas {
         if let Meta::List(list) = meta
             && list.path.is_ident("options")
@@ -511,13 +513,19 @@ pub fn parse_validate(
                 let Some(name) = pair.path.get_ident() else {
                     return Err(Error::new(pair.path.span(), "expected `name = value`"));
                 };
-                options.push((name.unraw().to_string(), pair.value));
+                user_options.push((name.unraw().to_string(), pair.value));
             }
         }
     }
     // The options beside the rules (Rails `validates :a, length: .., on: :create, allow_blank: true`)
     // are the default of every rule of this attribute; a rule's own list may repeat one.
-    let (beside, metas) = Shared::split(&p, metas.into_iter().collect())?;
+    let metas: Vec<Meta> = metas.into_iter().collect();
+    let shared_metas: Vec<Meta> = metas
+        .iter()
+        .filter(|meta| rule_options::is_shared(meta.path()))
+        .cloned()
+        .collect();
+    let (beside, metas) = Shared::split(&p, metas)?;
     let mut out: Vec<Rule> = Vec::new();
     for meta in metas {
         let (meta, message_key) = take_message_key(meta)?;
@@ -534,6 +542,7 @@ pub fn parse_validate(
             }
             _ => meta,
         };
+        let options = rule_options::written(&meta, &shared_metas)?;
         let (shared, meta) = beside.for_rule(&p, meta)?;
         let cx = RuleCx {
             p: &p,
@@ -667,156 +676,11 @@ pub fn parse_validate(
                 let add = add_with(&col, &add, message);
                 quote! { let __r = #call; #add }
             }
-            ("acceptance", Meta::Path(_) | Meta::List(_)) => {
-                // Rails lets a NULL pass unless told `allow_nil = false`.
-                let message = message_only(&p, &col, &meta)?;
-                let nil_passes = shared.allow_nil != Some(false);
-                let add = add_with(&col, &add, message);
-                quote! {
-                    let __r = if __v.is_none() && !#nil_passes {
-                        ::core::option::Option::Some(#p::error::ErrorKind::Accepted)
-                    } else {
-                        #p::validate::acceptance(__v)
-                    };
-                    #add
-                }
+            ("acceptance", Meta::Path(_) | Meta::List(_)) => rule_checks::acceptance(&cx, &meta)?,
+            ("numericality", Meta::Path(_) | Meta::List(_)) => {
+                rule_checks::numericality(&cx, &meta)?
             }
-            ("numericality", Meta::Path(_)) => {
-                // A typed number is a number: the rule fails on NULL (`validates_numericality_of`
-                // without `allow_nil`), which Rails reports as `not_a_number`.
-                quote! { let __r = #p::validate::numericality(__v); #add }
-            }
-            ("numericality", Meta::List(list)) => {
-                // `numericality(greater_than = n, less_than = n, .., odd, even, only_integer, allow_nil,
-                // message = "..")`: Rails' NumericalityValidator options. Each failing option adds its own
-                // error, in the order written (`only_integer` first, as Rails parses before comparing).
-                let mut checks: Vec<(Tokens, Tokens)> = Vec::new();
-                let mut only_integer = false;
-                let mut in_range: Option<Expr> = None;
-                let mut allow_nil = false;
-                let mut message = None;
-                let pairs =
-                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-                for pair in pairs {
-                    match &pair {
-                        Meta::Path(path) if path.is_ident("odd") => {
-                            checks.push((quote!(Odd), quote!(::core::option::Option::None)));
-                        }
-                        Meta::Path(path) if path.is_ident("even") => {
-                            checks.push((quote!(Even), quote!(::core::option::Option::None)));
-                        }
-                        Meta::Path(path) if path.is_ident("only_integer") => only_integer = true,
-                        Meta::Path(path) if path.is_ident("allow_nil") => allow_nil = true,
-                        Meta::NameValue(pair) if pair.path.is_ident("in_range") => {
-                            in_range = Some(pair.value.clone());
-                        }
-                        Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                            message = Some(message_value(&p, &col, &pair.value)?);
-                        }
-                        Meta::NameValue(pair) => {
-                            let which = [
-                                ("greater_than", "Gt"),
-                                ("greater_than_or_equal_to", "Ge"),
-                                ("equal_to", "Eq"),
-                                ("less_than", "Lt"),
-                                ("less_than_or_equal_to", "Le"),
-                                ("other_than", "Ne"),
-                            ]
-                            .into_iter()
-                            .find(|(k, _)| pair.path.is_ident(k));
-                            let Some((_, variant)) = which else {
-                                return Err(Error::new(
-                                    pair.span(),
-                                    "unknown `numericality` option",
-                                ));
-                            };
-                            let variant = format_ident!("{}", variant);
-                            let value = &pair.value;
-                            checks.push((
-                                quote!(#variant),
-                                quote!(::core::option::Option::Some(&(#value))),
-                            ));
-                        }
-                        other => {
-                            return Err(Error::new(
-                                other.span(),
-                                "expected `greater_than = n`, `greater_than_or_equal_to`, `equal_to`, `less_than`, \
-                                 `less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` or `message = \"..\"`",
-                            ));
-                        }
-                    }
-                }
-                // Rails checks the comparisons in its own order (`greater_than` .. `other_than`), then `odd` /
-                // `even`, whatever order the options were written in (`options.slice(*RESERVED_OPTIONS)`).
-                let rank = |t: &Tokens| match t.to_string().as_str() {
-                    "Gt" => 0,
-                    "Ge" => 1,
-                    "Eq" => 2,
-                    "Lt" => 3,
-                    "Le" => 4,
-                    "Ne" => 5,
-                    "Odd" => 6,
-                    _ => 7,
-                };
-                checks.sort_by_key(|c| rank(&c.0));
-                if only_integer {
-                    checks.insert(
-                        0,
-                        (quote!(OnlyInteger), quote!(::core::option::Option::None)),
-                    );
-                }
-                let push = message.map_or_else(
-                    || quote! { __e.add_kind(#col, __k); },
-                    |message| quote! { __e.add_kind_with(#col, __k, #message); },
-                );
-                let push_missing = quote! {
-                    let __k = #p::error::ErrorKind::NotANumber { value: None };
-                    #push
-                };
-                // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
-                let record = quote! {
-                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
-                        __e.with_last_value(__val);
-                    }
-                };
-                let push = quote! { #push #record };
-                let check_kinds: Vec<&Tokens> = checks.iter().map(|c| &c.0).collect();
-                let check_bounds: Vec<&Tokens> = checks.iter().map(|c| &c.1).collect();
-                let missing = if allow_nil {
-                    quote! {}
-                } else {
-                    push_missing
-                };
-                // `in: 1..5` (`1..=5`): one error `in`, "must be in 1..5", after the others.
-                let in_check = in_range.as_ref().map(|range| {
-                    quote! {
-                        {
-                            let __range = #range;
-                            if !__range.contains(__n) {
-                                let __k = #p::error::ErrorKind::In {
-                                    count: ::std::format!("{}..{}", __range.start(), __range.end()),
-                                };
-                                #push
-                            }
-                        }
-                    }
-                });
-                quote! {
-                    match __v {
-                        ::core::option::Option::None => { #missing }
-                        ::core::option::Option::Some(__n) => {
-                            #(
-                                if let ::core::option::Option::Some(__k) =
-                                    #p::validate::numeric_check(__n, #p::validate::NumCheck::#check_kinds, #check_bounds)
-                                {
-                                    #push
-                                }
-                            )*
-                            #in_check
-                        }
-                    }
-                }
-            }
+            ("comparison", Meta::Path(_) | Meta::List(_)) => rule_checks::comparison(&cx, &meta)?,
             ("length", Meta::Path(_) | Meta::List(_)) => rule_checks::length(&cx, &meta)?,
             ("range", Meta::List(list)) => {
                 let decimal = if text {
@@ -1090,7 +954,7 @@ pub fn parse_validate(
                 return Err(Error::new(
                     meta.span(),
                     "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
-                     `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
+                     `numericality`, `comparison(..)`, `acceptance`, `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
                      `confirmation`, `with = validator`, `email`, `url`, `uuid`, `uniqueness` or `on = context`",
                 ));
             }
@@ -1106,8 +970,8 @@ pub fn parse_validate(
         let filed = also
             .as_ref()
             .map_or_else(|| col.clone(), |also| quote!(Self::#also));
-        let extras = (!options.is_empty()).then(|| {
-            let (names, values): (Vec<_>, Vec<_>) = options.iter().cloned().unzip();
+        let extras = (!user_options.is_empty()).then(|| {
+            let (names, values): (Vec<_>, Vec<_>) = user_options.iter().cloned().unzip();
             quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
         });
         let stmt = quote! {
@@ -1125,7 +989,14 @@ pub fn parse_validate(
         // A value only the database knows (an expression, a column default) is not NULL.
         let stmt = if matches!(
             name.as_str(),
-            "length" | "range" | "numericality" | "inclusion" | "exclusion" | "format"
+            "length"
+                | "range"
+                | "numericality"
+                | "comparison"
+                | "acceptance"
+                | "inclusion"
+                | "exclusion"
+                | "format"
         ) {
             quote! { if !__d.__unknown(#col) { #stmt } }
         } else {
@@ -1135,6 +1006,7 @@ pub fn parse_validate(
             stmt: shared.wrap(&p, stmt),
             query,
             name,
+            options,
             contexts: shared.on.clone().unwrap_or_default(),
             also,
             except: shared.except_on.clone().unwrap_or_default(),

@@ -235,3 +235,87 @@ pub fn message_value(p: &Tokens, col: &Tokens, value: &Expr) -> Result<Tokens> {
         )),
     }
 }
+
+/// Whether an option is one every rule takes.
+pub fn is_shared(path: &syn::Path) -> bool {
+    [
+        "allow_nil",
+        "allow_blank",
+        "on",
+        "except_on",
+        "when",
+        "unless",
+        "strict",
+    ]
+    .iter()
+    .any(|name| path.is_ident(name))
+}
+
+/// The options of a rule as written, for `Model::validators`: its own, then those `beside` it
+/// that it does not repeat.
+pub fn written(rule: &Meta, beside: &[Meta]) -> Result<Vec<(String, Tokens)>> {
+    let own = match rule {
+        Meta::Path(_) => Vec::new(),
+        Meta::List(list) => list
+            .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+            .into_iter()
+            .collect(),
+        // `inclusion = [..]` is `inclusion(list = [..])`, `format = f` is `format(with = f)`.
+        Meta::NameValue(pair) => {
+            let key = if pair.path.is_ident("inclusion") || pair.path.is_ident("exclusion") {
+                "list"
+            } else {
+                "with"
+            };
+            return Ok(std::iter::once((key.to_owned(), source(&pair.value)))
+                .chain(beside.iter().filter_map(named))
+                .collect());
+        }
+    };
+    let mut out: Vec<(String, Tokens)> = Vec::new();
+    for (name, value) in own.iter().chain(beside).filter_map(named) {
+        if !out.iter().any(|(known, _)| *known == name) {
+            out.push((name, value));
+        }
+    }
+    Ok(out)
+}
+
+/// An option's name and value; one without a value is `true`.
+fn named(meta: &Meta) -> Option<(String, Tokens)> {
+    let name = meta.path().get_ident()?.to_string();
+    Some(match meta {
+        Meta::NameValue(pair) => (name, source(&pair.value)),
+        Meta::Path(_) | Meta::List(_) => (name, quote!("true")),
+    })
+}
+
+/// A value as written; a text without its quotes.
+fn source(value: &Expr) -> Tokens {
+    match value {
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) => text.to_token_stream(),
+        // `-1` may arrive as one literal, whose tokens print as `- 1`.
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Int(number),
+            ..
+        }) => number.to_string().to_token_stream(),
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Float(number),
+            ..
+        }) => number.to_string().to_token_stream(),
+        Expr::Range(range) => {
+            let end =
+                |bound: &Option<Box<Expr>>| bound.as_deref().map(source).map(|text| quote!(#text,));
+            let dots = match range.limits {
+                syn::RangeLimits::HalfOpen(_) => "..",
+                syn::RangeLimits::Closed(_) => "..=",
+            };
+            let (from, to) = (end(&range.start), end(&range.end));
+            quote!(::core::concat!(#from #dots, #to))
+        }
+        other => quote!(::core::stringify!(#other)),
+    }
+}

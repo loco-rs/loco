@@ -30,7 +30,7 @@ impl<M: Model> ModelValidator<M> for OtherValidatorThatAddsErrors {
 struct ValidatorThatDoesNotAddErrors;
 
 impl<M: Model> ModelValidator<M> for ValidatorThatDoesNotAddErrors {
-    fn run(&self, _: &Validator<'_, M>) {}
+    fn validate(&self, _: &Validator<'_, M>) {}
 }
 
 /// Its own copy of the options is all it can clear.
@@ -39,7 +39,7 @@ struct ValidatorThatClearsOptions {
 }
 
 impl<M: Model> ModelValidator<M> for ValidatorThatClearsOptions {
-    fn run(&self, _: &Validator<'_, M>) {
+    fn validate(&self, _: &Validator<'_, M>) {
         self.field.set(None);
     }
 }
@@ -122,7 +122,7 @@ struct MockValidator {
 }
 
 impl<M: Model> ModelValidator<M> for MockValidator {
-    fn run(&self, _: &Validator<'_, M>) {
+    fn validate(&self, _: &Validator<'_, M>) {
         SEEN.set(Some(self.foo));
     }
 }

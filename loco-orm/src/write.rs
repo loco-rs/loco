@@ -94,7 +94,7 @@ use crate::model::{
 };
 use crate::query::Projection;
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
-use crate::validate::DecimalInput;
+use crate::validate::{DecimalInput, Number};
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
@@ -948,9 +948,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     validation_result(errors)
 }
 
-/// `unique`: whether another row holds the value (and the scope). An update that sets
-/// neither the column nor a scope column is not checked (unless the value is `NULL`), and
-/// the record is left out.
+/// The value a rule checked, as `errors.details` shows it; `None` when only the database knows it.
 #[doc(hidden)]
 #[must_use]
 pub fn unique_value<M: Model>(
@@ -958,12 +956,23 @@ pub fn unique_value<M: Model>(
     column: &'static str,
 ) -> Option<serde_json::Value> {
     Some(match draft.__effective(column)? {
-        Bind::Text(t) => serde_json::Value::String(t),
+        Bind::Text(t) | Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),
         Bind::I32(n) => n.into(),
         Bind::I64(n) => n.into(),
         Bind::Bool(b) => b.into(),
         Bind::Null(_) => serde_json::Value::Null,
+        Bind::Json(value) => value,
+        Bind::F32(n) => n
+            .to_string()
+            .parse::<f64>()
+            .map_or(serde_json::Value::Null, Into::into),
+        Bind::F64(n) => n.into(),
+        Bind::Decimal(n) => serde_json::Value::String(Number::from(n).to_string()),
+        Bind::Uuid(id) => serde_json::Value::String(id.to_string()),
+        Bind::Date(d) => serde_json::Value::String(d.to_string()),
+        Bind::Timestamp(t) => serde_json::Value::String(t.format("%FT%T%.3fZ").to_string()),
+        Bind::NaiveDateTime(t) => serde_json::Value::String(t.format("%FT%T%.3fZ").to_string()),
         other => serde_json::Value::String(format!("{other:?}")),
     })
 }

@@ -1861,7 +1861,7 @@ fn leading_float(text: &str) -> f64 {
 }
 
 /// Ruby's `Float#to_s`: `1.0`, `1.5`, `1.0e+16`, `1.0e-05`, `NaN`, `Infinity`.
-fn ruby_float_text(f: f64) -> String {
+pub(crate) fn ruby_float_text(f: f64) -> String {
     if f.is_nan() {
         return "NaN".to_owned();
     }
