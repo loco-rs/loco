@@ -1033,9 +1033,9 @@ where
 {
     const LOGICAL: LogicalType = LogicalType::Bytes;
     fn to_bind(&self) -> Bind {
-        match serde_json::to_vec(&self.0) {
-            Ok(json) => seal_bytes::<S>(&json),
-            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        match crate::json_document::text_of(&self.0) {
+            Ok(json) => seal_bytes::<S>(json.as_bytes()),
+            Err(message) => Bind::Unencodable(message),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
@@ -1075,9 +1075,9 @@ where
 {
     const LOGICAL: LogicalType = LogicalType::Json;
     fn to_bind(&self) -> Bind {
-        let text = match serde_json::to_string(&self.0) {
+        let text = match crate::json_document::text_of(&self.0) {
             Ok(text) => text,
-            Err(e) => return Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            Err(message) => return Bind::Unencodable(message),
         };
         match Encrypted::<S>::ciphertext_for(&text) {
             Ok(sealed) => match serde_json::from_str(&sealed) {
@@ -1130,9 +1130,9 @@ where
         unique_forms: |plain| Encrypted::<S>::unique_forms(plain),
     });
     fn to_bind(&self) -> Bind {
-        match serde_json::to_string(&self.0) {
+        match crate::json_document::text_of(&self.0) {
             Ok(json) => Encrypted::<S>::new(json).to_bind(),
-            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            Err(message) => Bind::Unencodable(message),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {

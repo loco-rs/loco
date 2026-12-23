@@ -1140,6 +1140,34 @@ fn text_array_operator<D: SqlDialect, S: Sink>(
     binary_nodes::<D, S>(out, bin_op(op), &cast, right)
 }
 
+/// Whether `node` is a bound JSON document.
+const fn is_json(node: &Node) -> bool {
+    matches!(node, Node::Bind(Bind::Json(_)))
+}
+
+/// PostgreSQL has no `=` for `json`, and a document is bound as `jsonb`: what it is compared
+/// with is read as `jsonb`. For a `jsonb` column the cast is dropped when the statement is
+/// planned, so its index is still used.
+fn as_jsonb(node: &Node) -> Node {
+    Node::Cast(Box::new(node.clone()), LogicalType::Json)
+}
+
+/// The two sides of a comparison with a bound JSON document, `None` when neither is one.
+fn json_sides<D: SqlDialect>(left: &Node, right: &Node) -> Option<(Node, Node)> {
+    let side = |node: &Node| {
+        if is_json(node) {
+            node.clone()
+        } else {
+            as_jsonb(node)
+        }
+    };
+    let document = is_json(left) || is_json(right);
+    if !document || D::DIALECT != Dialect::Postgres {
+        return None;
+    }
+    Some((side(left), side(right)))
+}
+
 /// `value = ANY(array)` / `value = ALL(array)`.
 fn any_all<D: SqlDialect, S: Sink>(value: &Node, op: BinOp, array: &Node, out: &mut S) -> R {
     atom::<D, S>(value, out)?;
@@ -1174,6 +1202,12 @@ fn binary_node<D: SqlDialect, S: Sink>(left: &Node, op: BinOp, right: &Node, out
                 && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
         {
             inline_arithmetic::<D, S>(left, op, right, out)
+        }
+        BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+            match json_sides::<D>(left, right) {
+                Some((left, right)) => binary_nodes::<D, S>(out, bin_op(op), &left, &right),
+                None => binary_nodes::<D, S>(out, bin_op(op), left, right),
+            }
         }
         _ => binary_nodes::<D, S>(out, bin_op(op), left, right),
     }
@@ -1287,6 +1321,13 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
     if let Some(literals) = inline {
         return in_literals::<D, S>(inner, &literals, negated, out);
     }
+    let cast;
+    let inner = if D::DIALECT == Dialect::Postgres && list.iter().any(is_json) {
+        cast = as_jsonb(inner);
+        &cast
+    } else {
+        inner
+    };
     // sea-query renders the list before the operand, so its error wins.
     let head = binary(
         out,
@@ -1349,6 +1390,8 @@ fn distinct_node<D: SqlDialect, S: Sink>(
             binary_nodes::<D, S>(out, if negated { Op::Is } else { Op::IsNot }, left, right)
         }
         Dialect::Postgres => {
+            let sides = json_sides::<D>(left, right);
+            let (left, right) = sides.as_ref().map_or((left, right), |(l, r)| (l, r));
             atom::<D, S>(left, out)?;
             out.push(if negated {
                 " IS NOT DISTINCT FROM "

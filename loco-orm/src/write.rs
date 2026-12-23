@@ -178,9 +178,34 @@ fn updated_in_memory<M: Model>(
         .all(|(name, bind)| {
             crate::model::column_index(M::COLUMNS, name)
                 .and_then(|at| row.__bind_at(at))
-                .is_some_and(|held| same_value::<M>(name, &held, bind))
+                .is_some_and(|held| {
+                    same_value::<M>(name, &held, bind)
+                        || (M::NORMALIZES && M::__normalize(name, held) == *bind)
+                })
         })
         .then_some(row)
+}
+
+/// A value the database may store as another one, by what the column declares and the field does not
+/// say: `numeric(10, 2)` rounds a decimal with more places, `varchar(5)` drops trailing spaces
+/// past its limit, `char(4)` pads. The update reads its row back, so the record holds what is
+/// stored. A field that casts for itself (`#[column(decimal(P, S))]`) already holds that. A JSON
+/// column of SQLite keeps the document `1.0` as the number 1.
+fn recast_by_the_column<M: Model>(sets: &[(&'static str, Node)], dialect: Dialect) -> bool {
+    let postgres = dialect == Dialect::Postgres;
+    sets.iter().any(|(name, node)| match node {
+        Node::Bind(Bind::Json(serde_json::Value::Number(v))) => !postgres && v.is_f64(),
+        Node::Bind(Bind::Decimal(value)) if postgres && value.scale() > 0 => {
+            let fine = Bind::Decimal(rust_decimal::Decimal::new(1, 28));
+            !M::NORMALIZES || M::__normalize(name, fine.clone()) == fine
+        }
+        // A field that pads (`#[column(char = N)]`) knows what the column does.
+        Node::Bind(Bind::Text(text)) if postgres && text.ends_with(' ') => {
+            let empty = Bind::Text(String::new());
+            !M::NORMALIZES || M::__normalize(name, empty.clone()) == empty
+        }
+        _ => false,
+    })
 }
 
 /// A value the server stores in another form than it was sent: a PostgreSQL range is
@@ -636,6 +661,7 @@ pub(crate) async fn run_asts<E: Executor>(
         }
         Ok(n)
     }
+    check_batches(&asts, db.dialect())?;
     match db.__bulk_pool() {
         // The transaction body may run again on a retry, so it renders from a copy.
         Some(pool) if asts.len() > 1 => {
@@ -644,6 +670,22 @@ pub(crate) async fn run_asts<E: Executor>(
         }
         _ => go(asts, db, label).await,
     }
+}
+
+/// Refuse a value of any statement before the first is sent: inside a caller's transaction the rows
+/// of an earlier statement would stay. One statement is checked as it goes out.
+fn check_batches(asts: &[InsertAst], dialect: Dialect) -> Result<()> {
+    if asts.len() < 2 {
+        return Ok(());
+    }
+    for ast in asts {
+        for row in &ast.rows {
+            for (bind, column) in row.iter().zip(&ast.columns) {
+                crate::driver::storable(bind, column, dialect)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Fetch the rows of a bulk write, as [`run_asts`] does for counts.
@@ -675,6 +717,7 @@ where
         }
         Ok(out)
     }
+    check_batches(&asts, db.dialect())?;
     match db.__bulk_pool() {
         Some(pool) if asts.len() > 1 => {
             pool.transaction(async |tx| go(&asts, tx, label, decode).await)
@@ -3689,6 +3732,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         // affected-row count tells a stale row (the same reasoning holds for every column). Only a set
         // the record cannot work out (a counter's expression) reads the row back.
         let applied = match bump {
+            _ if recast_by_the_column::<M>(&sets, db.dialect()) => None,
             Some(None) => None,
             Some(Some(bump)) => updated_in_memory::<M>(&record, &sets, Some(bump)),
             None => updated_in_memory::<M>(&record, &sets, None),

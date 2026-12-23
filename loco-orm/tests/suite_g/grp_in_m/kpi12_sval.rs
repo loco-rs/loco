@@ -429,18 +429,18 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
         .set(Dc::amt, wide)
         .create()
         .on(db)
-        .await?;
-    let back = Dc::find(made.id).on(db).await?;
+        .await;
     if d == "postgres" {
+        let back = Dc::find(made?.id).on(db).await?;
         assert_eq!(back.amt, wide, "{d}");
         assert_eq!(Dc::filter(Dc::amt.eq(wide)).count().on(db).await?, 1, "{d}");
     } else {
-        // SQLite keeps a decimal as a double: 17 significant digits survive, not 28.
+        // SQLite would keep it as a double and lose digits: refused, and no row is left.
         assert!(
-            (back.amt - wide).abs() < dec("1000"),
-            "{d}: {} vs {wide}",
-            back.amt
+            matches!(&made, Err(Error::UnstorableValue { column: Some(c), .. }) if c == "amt"),
+            "{d}: {made:?}"
         );
+        assert_eq!(Dc::query().count().on(db).await?, 0, "{d}");
     }
     // trailing zeros do not change the value or the match
     let a = Dc::new()

@@ -16,7 +16,11 @@ macro_rules! arrays {
             get_array_i16 -> Vec<i16>;
             get_array_i32 -> Vec<i32>;
             get_array_i64 -> Vec<i64>;
+            get_array_f32 -> Vec<f32>;
             get_array_f64 -> Vec<f64>;
+            get_array_date -> Vec<Date>;
+            get_array_time -> Vec<Time>;
+            get_array_bytes -> Vec<Vec<u8>>;
             get_array_string -> Vec<String>;
             get_array_uuid -> Vec<Uuid>;
             get_array_naive_datetime -> Vec<NaiveDateTime>;
@@ -27,7 +31,11 @@ macro_rules! arrays {
             get_array_opt_i16 -> Vec<Option<i16>>;
             get_array_opt_i32 -> Vec<Option<i32>>;
             get_array_opt_i64 -> Vec<Option<i64>>;
+            get_array_opt_f32 -> Vec<Option<f32>>;
             get_array_opt_f64 -> Vec<Option<f64>>;
+            get_array_opt_date -> Vec<Option<Date>>;
+            get_array_opt_time -> Vec<Option<Time>>;
+            get_array_opt_bytes -> Vec<Option<Vec<u8>>>;
             get_array_opt_string -> Vec<Option<String>>;
             get_array_opt_uuid -> Vec<Option<Uuid>>;
             get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
@@ -47,6 +55,8 @@ pub mod reaper;
 pub mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
+mod sqlite_decimal;
+mod stored;
 pub mod warnings;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
@@ -366,6 +376,7 @@ impl Pool {
     /// Run a read on one acquired connection and stream its rows. The acquire happens
     /// here, so a pool with no free connection fails now with `PoolTimeout`.
     pub(crate) async fn stream(&self, statement: Statement) -> Result<RowCursor> {
+        stored::check(&statement, self.dialect())?;
         let (tx, rows) = tokio::sync::mpsc::channel(CURSOR_AHEAD);
         let task = match self {
             #[cfg(feature = "sqlite")]
@@ -377,9 +388,9 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
-                let slot = o.warnings.clone();
+                let opts = o.clone();
                 tokio::spawn(async move {
-                    postgres::stream_into(&mut *conn, statement, tx, &slot).await;
+                    postgres::stream_into(&mut *conn, statement, tx, &opts).await;
                 })
             }
         };
@@ -487,6 +498,15 @@ pub enum Tx {
 }
 
 impl Pool {
+    const fn dialect(&self) -> Dialect {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(..) => Dialect::Sqlite,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => Dialect::Postgres,
+        }
+    }
+
     pub(crate) async fn connect(config: &PoolConfig) -> Result<Self> {
         match dialect_of(&config.url)? {
             #[cfg(feature = "sqlite")]
@@ -514,6 +534,7 @@ impl Pool {
     }
 
     pub(crate) async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
+        stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
@@ -530,7 +551,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut *conn, statement, &o.warnings),
+                    postgres::fetch(&mut *conn, statement, o),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -542,6 +563,7 @@ impl Pool {
     /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
     /// `payload[:lock_wait]`). Only the statement-event path asks for it.
     pub(crate) async fn fetch_waited(&self, statement: Statement) -> Result<(Vec<Row>, Duration)> {
+        stored::check(&statement, self.dialect())?;
         let started = std::time::Instant::now();
         match self {
             #[cfg(feature = "sqlite")]
@@ -561,7 +583,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut *conn, statement, &o.warnings),
+                    postgres::fetch(&mut *conn, statement, o),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -571,6 +593,7 @@ impl Pool {
     }
 
     pub(crate) async fn fetch_first(&self, statement: Statement) -> Result<Option<Row>> {
+        stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
@@ -587,7 +610,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch_first(&mut *conn, statement, &o.warnings),
+                    postgres::fetch_first(&mut *conn, statement, o),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -597,6 +620,7 @@ impl Pool {
     }
 
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
+        stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
@@ -622,7 +646,7 @@ impl Pool {
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
-                        postgres::execute(&mut *conn, statement, &copy_at.warnings),
+                        postgres::execute(&mut *conn, statement, copy_at),
                     )
                     .await;
                     discard_if_lost(&mut conn, &out);
@@ -816,6 +840,15 @@ impl Pool {
 }
 
 impl Conn {
+    const fn dialect(&self) -> Dialect {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(..) => Dialect::Sqlite,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => Dialect::Postgres,
+        }
+    }
+
     /// The pool slot this connection is checked out of (Rails: the leased adapter object): stable while the slot
     /// is leased, and the same for any later lease of the same slot.
     pub(crate) fn slot_id(&self) -> u64 {
@@ -907,6 +940,7 @@ impl Conn {
     }
 
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
+        stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
@@ -918,7 +952,7 @@ impl Conn {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut **live(conn)?, statement, &o.warnings),
+                    postgres::fetch(&mut **live(conn)?, statement, o),
                 )
                 .await;
                 if let (Err(Error::ConnectionLost { .. }), Some(c)) = (&out, conn.as_mut()) {
@@ -930,6 +964,7 @@ impl Conn {
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
+        stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
@@ -954,7 +989,7 @@ impl Conn {
                     bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
-                        postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
+                        postgres::execute(&mut **live(slot)?, statement, copy_at),
                     )
                     .await
                 }
@@ -1047,7 +1082,21 @@ impl Tx {
         let _ = out;
     }
 
+    /// Refuse a value the database would not give back, before the transaction is touched.
+    fn check(&self, statement: &Statement) -> Result<()> {
+        let dialect = match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(_) => Dialect::Sqlite,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => Dialect::Postgres,
+            Self::Pending(conn) => conn.dialect(),
+            Self::Gone => return Ok(()),
+        };
+        stored::check(statement, dialect)
+    }
+
     async fn fetch_inner(&mut self, statement: Statement) -> Result<Vec<Row>> {
+        self.check(&statement)?;
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
@@ -1060,7 +1109,7 @@ impl Tx {
                 bounded(
                     o.timeout,
                     Phase::InTransaction,
-                    postgres::fetch(&mut **live(tx)?, statement, &o.warnings),
+                    postgres::fetch(&mut **live(tx)?, statement, o),
                 )
                 .await
             }
@@ -1074,6 +1123,7 @@ impl Tx {
     }
 
     async fn execute_inner(&mut self, statement: Statement) -> Result<u64> {
+        self.check(&statement)?;
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
@@ -1099,7 +1149,7 @@ impl Tx {
                     bounded(
                         copy_at.timeout,
                         Phase::InTransaction,
-                        postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
+                        postgres::execute(&mut **live(slot)?, statement, copy_at),
                     )
                     .await
                 }
@@ -1215,6 +1265,8 @@ where
         })
     })
 }
+
+pub use stored::storable;
 
 /// Record `sql` on a database error: Rails' `StatementInvalid#sql`.
 pub fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
@@ -1535,6 +1587,7 @@ getters! {
     get_time -> Time;
     get_uuid -> Uuid;
     get_decimal -> Decimal;
+    get_numeric -> String;
     get_json -> serde_json::Value;
     get_raw -> Vec<u8>;
 }

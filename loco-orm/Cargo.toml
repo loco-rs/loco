@@ -57,7 +57,8 @@ bigdecimal = { version = "0.4", default-features = false, optional = true }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
 uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# float_roundtrip: a float in a JSON column reads back as the same float.
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
 # Fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
 serde_yaml = { package = "serde_yaml_ng", version = "0.10", optional = true }
 # Signed ids. Both are in the lock already through sqlx.

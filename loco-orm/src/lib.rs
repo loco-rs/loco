@@ -27,6 +27,7 @@ mod ast;
 pub mod col;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
+mod json_document;
 mod render;
 
 pub mod coded;

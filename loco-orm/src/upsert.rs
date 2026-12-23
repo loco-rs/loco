@@ -313,7 +313,11 @@ impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
     {
         let _ = column;
         self.sets.retain(|(name, _)| *name != C::NAME);
-        self.sets.push((C::NAME, value.set_node()));
+        let value = match value.set_node() {
+            Node::Bind(bind) if M::NORMALIZES => Node::Bind(M::__normalize(C::NAME, bind)),
+            other => other,
+        };
+        self.sets.push((C::NAME, value));
         self.into_state()
     }
 }
