@@ -616,7 +616,9 @@ async fn am__validations__test_strict_validation_custom_exception() {
     let Err(Error::StrictCustom { error, .. }) = raised else {
         panic!("not the exception of the rule");
     };
-    assert!(error.is::<CustomStrictValidationException>());
+    error
+        .downcast_ref::<CustomStrictValidationException>()
+        .expect("the exception of the rule");
 }
 
 #[tokio::test]
