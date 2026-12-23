@@ -20,9 +20,9 @@
 //! }
 //! ```
 //!
-//! Both extractors fail with `500` in production when `auth.session.secret`
-//! is unset (the development default would let anyone forge cookies), and
-//! `cargo loco doctor -e production` reports it.
+//! A production app does not start when `auth.session.secret` is unset, short
+//! or a development one (anyone could forge cookies), and `cargo loco doctor -e
+//! production` reports it.
 //!
 //! [`seal`]/[`unseal`] put an expiry *inside* the signed value, so a cookie
 //! stops being accepted at a server-chosen time no matter what the browser
@@ -81,8 +81,8 @@ fn session_config(config: &Config) -> Option<&SessionConfig> {
 ///
 /// # Errors
 ///
-/// In production, when `auth.session.secret` is unset or left at the
-/// development default.
+/// In production, when `auth.session.secret` is unset, public, or too easy to
+/// guess.
 pub fn key(ctx: &AppContext) -> Result<Key> {
     key_for(&ctx.config, &ctx.environment)
 }
@@ -91,22 +91,17 @@ pub fn key(ctx: &AppContext) -> Result<Key> {
 ///
 /// # Errors
 ///
-/// In production, when `auth.session.secret` is unset or left at the
-/// development default.
+/// In production, when `auth.session.secret` is unset, public, or too easy to
+/// guess.
 pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
     static WARNED: OnceLock<()> = OnceLock::new();
+    if *environment == Environment::Production
+        && let Some(problem) = crate::config::session_secret_problem(config)
+    {
+        tracing::error!("refusing to sign cookies: {problem}");
+        return Err(Error::Message(problem));
+    }
     if uses_default_secret(config) {
-        if *environment == Environment::Production {
-            tracing::error!(
-                "auth.session.secret is not set; refusing to sign cookies with the development \
-                 default in production"
-            );
-            return Err(Error::Message(
-                "auth.session.secret is not set. Signed cookies would be forgeable with the \
-                 development default; set it (e.g. `openssl rand -base64 64`) for production."
-                    .to_string(),
-            ));
-        }
         WARNED.get_or_init(|| {
             tracing::warn!(
                 "auth.session.secret is not set; signing cookies with the development default"

@@ -315,3 +315,163 @@ fn credentials_round_trip_and_config_masks_them() {
     let (_, raw) = run_in_copy(&["config", "show"]);
     assert!(!String::from_utf8_lossy(&raw).contains("hunter2"));
 }
+
+const SESSION_SECRET: &str = "kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO";
+
+/// The production config the cases below break, one setting at a time.
+const PRODUCTION: &str = r#"
+logger: { enable: false, level: error, format: json }
+server:
+  port: 0
+  binding: 0.0.0.0
+  host: https://example.com
+  middlewares: {}
+database:
+  uri: "sqlite://production.sqlite?mode=rwc"
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+auth:
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
+workers: { mode: ForegroundBlocking }
+settings:
+  stripe_key: <%= get_env(name="STRIPE") %>
+"#;
+
+/// Runs a command in production with `yaml` as its config.
+fn production(name: &str, yaml: &str, secret: &str, args: &[&str]) -> (Option<i32>, String) {
+    let dir = scratch().join(format!("production-{name}"));
+    std::fs::create_dir_all(dir.join("config")).unwrap();
+    std::fs::write(dir.join("config/production.yaml"), yaml).unwrap();
+    let output = dir.join("output");
+    let file = std::fs::File::create(&output).unwrap();
+    let mut child = Command::new(binary())
+        .args(args)
+        .current_dir(&dir)
+        .env("LOCO_CONFIG_FOLDER", dir.join("config"))
+        .env("SESSION_SECRET", secret)
+        .env("STRIPE", "plain-looking-value")
+        .env("MAILER_PASSWORD", "8811223344")
+        .env_remove("LOCO_ENV")
+        .env_remove("LOCO_MASTER_KEY")
+        .stdin(Stdio::null())
+        .stdout(file.try_clone().unwrap())
+        .stderr(file)
+        .spawn()
+        .unwrap();
+    // An app that starts serves until it is stopped.
+    let started = std::time::Instant::now();
+    let code = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status.code();
+        }
+        if started.elapsed() > std::time::Duration::from_secs(20) {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    (code, std::fs::read_to_string(output).unwrap())
+}
+
+#[test]
+fn an_unsafe_production_config_stops_start_and_doctor() {
+    let hosts = |list: &str| {
+        PRODUCTION.replace(
+            "  middlewares: {}",
+            &format!("  hosts: {list}\n  middlewares: {{}}"),
+        )
+    };
+    let middleware =
+        |yaml: &str| PRODUCTION.replace("middlewares: {}", &format!("middlewares: {yaml}"));
+    let mailer = "mailer: { smtp: { enable: true, host: localhost, secure: true, port: <%= \
+                  get_env(name=\"MAILER_PASSWORD\") %>  } }\n";
+
+    // name, config, session secret, what the error names
+    let cases = [
+        (
+            "short",
+            PRODUCTION.to_string(),
+            "Zq81",
+            "auth.session.secret",
+        ),
+        ("empty", PRODUCTION.to_string(), "", "auth.session.secret"),
+        (
+            "public",
+            PRODUCTION.to_string(),
+            loco_rs::config::DEV_SESSION_SECRET,
+            "auth.session.secret",
+        ),
+        ("hosts", hosts("[]"), SESSION_SECRET, "server.hosts"),
+        (
+            "blank-hosts",
+            hosts("").replace("https://example.com", "http://localhost"),
+            SESSION_SECRET,
+            "server.hosts",
+        ),
+        (
+            "no-host-in-list",
+            hosts("[\"\"]"),
+            SESSION_SECRET,
+            "server.hosts",
+        ),
+        (
+            "typo",
+            middleware("{ forgery_protecton: { enable: true } }"),
+            SESSION_SECRET,
+            "server.middlewares.forgery_protecton",
+        ),
+        (
+            "cors",
+            middleware("{ cors: { enable: true } }"),
+            SESSION_SECRET,
+            "allow_origins",
+        ),
+        (
+            "bad-value",
+            format!("{PRODUCTION}{mailer}"),
+            SESSION_SECRET,
+            "mailer.smtp.port",
+        ),
+    ];
+    for (name, yaml, secret, named) in cases {
+        for args in [
+            &["start", "--environment", "production"][..],
+            &["doctor", "--production"],
+            &["doctor", "--environment", "production"],
+        ] {
+            let (code, output) = production(name, &yaml, secret, args);
+            assert!(
+                code.is_some_and(|code| code != 0),
+                "{name}: {args:?} ended with {code:?}\n{output}"
+            );
+            assert!(output.contains(named), "{name}: {args:?}\n{output}");
+            assert!(!output.contains("8811223344"), "{name}: {args:?}\n{output}");
+            if !secret.is_empty() {
+                assert!(!output.contains(secret), "{name}: {args:?}\n{output}");
+            }
+        }
+    }
+
+    // The same config is fine without the mistake.
+    let (code, output) = production("fine", PRODUCTION, SESSION_SECRET, &["doctor", "-p"]);
+    assert_eq!(code, Some(0), "{output}");
+}
+
+#[test]
+fn config_show_hides_what_came_from_a_variable() {
+    let (code, output) = production(
+        "show",
+        PRODUCTION,
+        SESSION_SECRET,
+        &["config", "show", "--environment", "production"],
+    );
+    assert_eq!(code, Some(0), "{output}");
+    assert!(output.contains("stripe_key"), "{output}");
+    assert!(!output.contains("plain-looking-value"), "{output}");
+    assert!(!output.contains(SESSION_SECRET), "{output}");
+}

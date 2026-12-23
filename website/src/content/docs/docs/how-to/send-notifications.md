@@ -101,12 +101,12 @@ async fn pause(
 # config/production.yaml
 notifications:
   slack:
-    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL", default="") %>
+    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL") %>
   webhook:
     url: https://hooks.example.com/loco
-    secret: <%= get_env(name="WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="WEBHOOK_SECRET") %>
     headers:
-      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN", default="") %>
+      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN") %>
   email:
     to: [ops@example.com]
     from: Alerts <alerts@example.com> # default: the mailer default sender
@@ -308,7 +308,7 @@ A receiver checks the signature, then rejects old timestamps to stop replays. If
 # receiver's config/<env>.yaml
 webhooks:
   ci:
-    secret: <%= get_env(name="CI_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="CI_WEBHOOK_SECRET") %>
     scheme: loco
 ```
 

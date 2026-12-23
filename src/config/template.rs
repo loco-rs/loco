@@ -32,7 +32,7 @@
 
 use std::path::Path;
 
-use crate::{Error, Result};
+use crate::{tera::Reads, Error, Result};
 
 /// Opening delimiter of a YAML-safe template tag.
 const OPEN: &str = "<%";
@@ -53,15 +53,20 @@ const CLOSE: &str = "%>";
 /// missing, or if rendering fails.
 #[cfg(test)]
 pub fn render(content: &str) -> Result<String> {
-    render_file(content, Path::new("config"))
+    warn_legacy_delimiters(content, &mut std::io::stderr());
+    render_file(content, Path::new("config"), Reads::new()).map(|(text, _)| text)
 }
 
-/// `render`, naming `file` in a missing-variables error.
-pub fn render_file(content: &str, file: &Path) -> Result<String> {
-    warn_legacy_delimiters(content, &mut std::io::stderr());
-
+/// `render`, naming `file` in a missing-variables error. Also returns the
+/// variables the file read; those in `replace` render as the value given there.
+pub fn render_file(content: &str, file: &Path, replace: Reads) -> Result<(String, Reads)> {
     let translated = to_tera_syntax(content)?;
-    crate::tera::render_config_string(&translated, file)
+    crate::tera::render_config_string(&translated, file, replace)
+}
+
+/// Renders a config as if no environment variable were set.
+pub fn render_defaults(content: &str) -> Result<String> {
+    crate::tera::render_config_defaults(&to_tera_syntax(content)?)
 }
 
 /// Writes the legacy-delimiter deprecation notice, if it applies.
@@ -74,7 +79,7 @@ pub fn render_file(content: &str, file: &Path) -> Result<String> {
 ///
 /// Takes its sink so the message can be asserted on; production passes
 /// stderr.
-fn warn_legacy_delimiters(content: &str, out: &mut impl std::io::Write) {
+pub fn warn_legacy_delimiters(content: &str, out: &mut impl std::io::Write) {
     if !has_legacy_delimiters(content) {
         return;
     }
@@ -373,7 +378,7 @@ database:
                    secret: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_B\") %>\n\
                    port: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_D\", default=\"5150\") %>\n";
 
-        let err = render_file(src, Path::new("config/production.yaml"))
+        let err = render_file(src, Path::new("config/production.yaml"), Reads::new())
             .expect_err("missing variables must fail rendering");
         match &err {
             Error::MissingEnvVars { file, names, cause } => {

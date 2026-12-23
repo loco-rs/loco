@@ -872,12 +872,25 @@ correct its name.
 
 ### Step 14: configuration
 
-1.x configuration files load as they are. Check these, whose meaning or default
-changed:
+A key Loco does not know now stops the app, in every environment. The error
+names the key, where it is and the closest valid name, and says what to do about
+a key that 1.x had and 2.0 dropped. Run this for each environment before you
+deploy:
+
+```sh
+cargo loco config show --environment production
+```
+
+Your own values belong under `settings:`, which is free-form
+([details](#unknown-keys-and-unsafe-secrets-stop-the-app)). Then check these,
+whose meaning or default changed:
 
 | Key | What to do |
 |---|---|
-| `server.hosts` | list every public host name: production answers `403` to others ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
+| `server.hosts` | list every public host name: production answers `403` to others. An empty list no longer starts there; write `["*"]` to accept any host ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
+| `auth.session.secret`, `auth.jwt.secret` | production needs random ones of at least 32 characters. The session secret is required, also in an app that only uses JWT |
+| `server.middlewares.cors.allow_origins` | required when `cors` is enabled; write `["*"]` to allow any site |
+| `server.middlewares.limit_payload.enable` | delete it: nothing read it. `body_limit: disable` turns the limit off |
 | `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
 | `logger.filter_parameters` | personal data and secrets are now filtered from the log; extend the list if you have more |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
@@ -988,7 +1001,33 @@ server:
   hosts: [example.com, www.example.com]
 ```
 
-`hosts: []` turns the check off.
+`hosts: ["*"]` turns the check off, and the app logs a warning at start. Without a list, `server.host` has to be a public host: production does not start with `hosts: []`, nor with no list (or a blank `hosts:`) and a `server.host` such as `http://localhost`.
+
+## Unknown keys and unsafe secrets stop the app
+
+**An unknown configuration key is an error.** Before, a typo such as `forgery_protecton:` was ignored and left the protection off. Now the config does not load, in any environment:
+
+```text
+unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protection`? Valid keys: ...
+```
+
+Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature.
+
+**Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. Generate each with `openssl rand -base64 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
+
+An app that only uses JWT needs the session secret as well:
+
+```yaml
+auth:
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
+```
+
+`cargo loco doctor --environment production` reports all of these, and exits with an error.
+
+**CORS has no default origin.** `cors: { enable: true }` without `allow_origins` allowed every site. It is now an error. List the origins, or write `allow_origins: ["*"]`.
+
+**`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
 **Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default.
 
@@ -1658,9 +1697,9 @@ explicitly. The file-based fallback (`ServeFile`) is unaffected.
 
 ### `remote_ip` rebuilt on `axum-client-ip`; `trusted_proxies` removed (security)
 
-**This is a silent, security-relevant change.** An old config's `trusted_proxies:`
-key is now an unknown field and is **ignored without error**, so review your
-`remote_ip` config before upgrading — it will not fail to load.
+**This is a security-relevant change.** In 1.x an old config's `trusted_proxies:`
+key is **ignored without error**, so review your `remote_ip` config before
+upgrading. From 2.0 on it is an error that says what to do.
 
 Previously the middleware walked `X-Forwarded-For` right-to-left, skipping any
 address in a `trusted_proxies` CIDR list (or a built-in RFC-1918 + loopback list).

@@ -132,6 +132,9 @@ pub const MASKED: &str = "[secret]";
 /// Replaces the secrets in `value` (a serialized [`crate::config::Config`])
 /// with `"[secret]"`:
 ///
+/// - any value under `settings`, `initializers` or a map of headers that came
+///   from an environment variable or a credential, and elsewhere one from a
+///   credential or a variable named like a secret;
 /// - any string equal to a value in `credentials`, wherever it appears (so
 ///   `password: <%= credential(name="smtp.password") %>` is masked whatever
 ///   the key is called);
@@ -139,19 +142,94 @@ pub const MASKED: &str = "[secret]";
 ///   from it;
 /// - any value, at any depth, under a key named like a secret (`secret`,
 ///   `password`, `token`, `api_key`, `access_key`, `private_key`,
-///   `authorization`, `webhook_url`, `dsn`, ...) or under `headers`;
+///   `authorization`, `webhook_url`, `dsn`, `.._key`, `salt`, ...) or under
+///   `headers`;
 /// - the password in a URI's userinfo (`postgres://user:pw@host/db` becomes
 ///   `postgres://user:[secret]@host/db`) and secret-named query parameters.
-pub fn mask(value: &mut serde_json::Value, credentials: &Credentials) {
+pub fn mask(
+    value: &mut serde_json::Value,
+    credentials: &Credentials,
+    sources: &crate::config::Sources,
+) {
     let known = credentials.secret_values();
+    mask_sourced(value, &mut Vec::new(), sources);
     walk(value, false, None, &known);
 }
 
-fn secret_key(key: &str) -> bool {
-    let key = key.to_ascii_lowercase().replace('-', "_");
+/// Masks what came from outside the config file. See [`mask`].
+fn mask_sourced(
+    value: &mut serde_json::Value,
+    path: &mut Vec<String>,
+    sources: &crate::config::Sources,
+) {
+    use serde_json::Value;
+
+    if let Some(source) = sources.covering(path) {
+        // Loco knows what its own settings hold, `server.port` for one, so
+        // only the app's are all masked.
+        let app_owned = path
+            .first()
+            .is_some_and(|section| section == "settings" || section == "initializers")
+            || path.iter().any(|key| key == "headers");
+        let secret = source.variables.iter().any(|variable| match variable {
+            crate::tera::Variable::Env(name) => secret_key(name),
+            crate::tera::Variable::Credential(_) => true,
+        });
+        let scalar = !matches!(value, Value::Object(_) | Value::Array(_) | Value::Null);
+        if scalar && (app_owned || secret) {
+            *value = Value::String(MASKED.to_string());
+            return;
+        }
+    }
+    match value {
+        Value::Object(map) => {
+            for (key, value) in map.iter_mut() {
+                path.push(key.clone());
+                mask_sourced(value, path, sources);
+                path.pop();
+            }
+        }
+        Value::Array(items) => {
+            for (index, value) in items.iter_mut().enumerate() {
+                path.push(index.to_string());
+                mask_sourced(value, path, sources);
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether a key or a variable is named like a secret.
+pub fn secret_key(key: &str) -> bool {
+    // `apiKey` reads as `api_key`.
+    let mut words = String::with_capacity(key.len());
+    let mut after_lowercase = false;
+    for c in key.chars() {
+        if c.is_ascii_uppercase() && after_lowercase {
+            words.push('_');
+        }
+        after_lowercase = c.is_ascii_lowercase();
+        words.push(if c == '-' {
+            '_'
+        } else {
+            c.to_ascii_lowercase()
+        });
+    }
+    let key = words;
     // `cors.allow_credentials` is a flag, not a credential.
     if key.contains("allow_credentials") {
         return false;
+    }
+    // `stripe_key`, `KEY`, but not `public_key`: a published key is no secret.
+    let last = key.rsplit('_').next().unwrap_or_default();
+    if (last.ends_with("key")
+        || last.ends_with("keys")
+        || matches!(last, "salt" | "pwd" | "pw" | "pass" | "pin"))
+        && !key.contains("public")
+        && !key.contains("publishable")
+    {
+        return true;
     }
     [
         "secret",
@@ -549,7 +627,7 @@ mod tests {
             "database": {"uri": "postgres://app:pw@db:5432/app?x=1", "plain": "sqlite://a.db"},
             "port": 5150, "empty_token": "",
         });
-        mask(&mut v, &creds);
+        mask(&mut v, &creds, &crate::config::Sources::default());
         assert_eq!(v["mailer"]["smtp"]["auth"]["password"], MASKED);
         assert_eq!(v["mailer"]["smtp"]["auth"]["user"], "bob");
         assert_eq!(v["renamed"], MASKED);
@@ -578,7 +656,7 @@ mod tests {
             "cors": {"allow_credentials": true},
             "n": 4242, "dash": {"api-key": "k"},
         });
-        mask(&mut v, &creds);
+        mask(&mut v, &creds, &crate::config::Sources::default());
         assert_eq!(v["tokens"]["github"], MASKED);
         assert_eq!(v["tokens"]["n"], MASKED);
         assert_eq!(v["storage"]["access_key"], MASKED);
@@ -602,7 +680,7 @@ mod tests {
         let mut v = serde_json::json!({
             "x": "has hunter2abc-LONGTAIL inside", "port": 4242, "y": "line-one-secret"
         });
-        mask(&mut v, &creds);
+        mask(&mut v, &creds, &crate::config::Sources::default());
         assert_eq!(v["x"], "has [secret] inside");
         assert_eq!(v["port"], MASKED);
         assert_eq!(v["y"], MASKED);

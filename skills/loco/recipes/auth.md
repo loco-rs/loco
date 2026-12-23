@@ -208,6 +208,10 @@ auth:
     expiration: 604800    # seconds
 ```
 
+Production does not start unless both are random and at least 32 characters:
+`openssl rand -base64 64`. The ones `loco new` wrote for development and test are
+refused there.
+
 Never `std::env::var` in handler code. Token location (bearer header by
 default, cookie, query) is `auth.jwt.location`; see **How-to → JWT locations**.
 
@@ -267,9 +271,9 @@ Do not hand-roll `Hmac<Sha256>` in a handler, and do not read the secret with
 ```yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped        # hmac (default) | timestamped | loco
 ```
 

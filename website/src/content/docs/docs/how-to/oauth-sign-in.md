@@ -392,7 +392,7 @@ A tampered cookie, or one signed with a different secret, reads as absent. Every
 
 ## Production checklist
 
-- **Set `auth.session.secret`** from the environment, with a long random value (`openssl rand -base64 64`). Without it, development and test sign cookies with a public default and log a warning. Production refuses (signed-cookie extractors answer `500`), and `cargo loco doctor --production` reports it, along with secrets shorter than 32 characters. Changing the secret signs everyone out.
+- **Set `auth.session.secret`** from the environment, with a long random value (`openssl rand -base64 64`). Without it, development and test sign cookies with a public default and log a warning. Production does not start without it, nor with one shorter than 32 characters or taken from the development config, and `cargo loco doctor --environment production` reports it. Changing the secret signs everyone out.
 - **Set `auth.oauth.base_url`** to your public origin, so callback URLs match what you registered with each provider.
 - **Starting the flow with `POST`.** A `GET /auth/{provider}` lets any page sign a visitor in with whatever account their browser already has at the provider. For plain sign-in that does no harm. For *account linking*, where the identity is attached to the user who is already signed in, it does (OmniAuth's CVE-2015-9284). If you link accounts in `on_sign_in`, start the flow from a CSRF-protected `POST` form.
 - `/auth/sign_out` answers `GET` for simple links. A third-party page can sign users out with it, which is a nuisance, not a breach. Serve sign-out from a `POST` form if that matters to you.

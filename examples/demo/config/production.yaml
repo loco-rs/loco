@@ -27,7 +27,7 @@ server:
   # `localhost`: inside a container, a server on loopback is unreachable.
   binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
   # The UI hostname or IP address that mailers will point to.
-  host: <%= get_env(name="HOST", default="http://localhost") %>
+  host: <%= get_env(name="HOST") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
     static:
@@ -95,12 +95,15 @@ database:
 
 # Authentication Configuration
 auth:
+  # Signs the session cookie. The app does not start without one of at least 32
+  # random characters. Generate it with `openssl rand -base64 64`.
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification. This is an example app,
-    # so it falls back to the development secret rather than refusing to boot —
-    # a generated app requires JWT_SECRET here instead.
-    secret: <%= get_env(name="JWT_SECRET", default="8skwB9XSl9WrzzAPhcQ8") %>
+    # Secret key for token generation and verification, at least 32 characters
+    # of base64. Generate it with `openssl rand -base64 64`.
+    secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 

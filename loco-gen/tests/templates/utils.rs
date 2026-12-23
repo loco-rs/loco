@@ -10,6 +10,14 @@ pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs:
 );
 ";
 
+/// The generated text with its random secrets replaced, to compare it.
+pub fn without_secrets(text: &str) -> String {
+    regex::Regex::new(r"(development|test)-only-[A-Za-z0-9]{48}\b")
+        .unwrap()
+        .replace_all(text, "$1-only-RANDOM")
+        .into_owned()
+}
+
 pub const ROUTES_RS: &str = r#"use loco_rs::prelude::*;
 
 use crate::controllers;

@@ -23,12 +23,18 @@ since they restate the trait's own API.
 ## `loco_rs`
 
 - `type` **Result** — Application results options list
+- `enum` **Variable** — What a config file reads its values from
 - `enum` **VersionCheckError**
 - `macro` **context** — The context of an error report: `context!(post_id = post.id, plan = "pro")`
 - `macro` **resource** — The singular resource of a controller module: Rails' `resource :profile`
 - `macro` **resources** — The resources of a controller module: Rails' `resources :posts`
 - `fn` **run_script**`(script: impl Trait) -> Result<()>` — Runs `script` with the app's context, its database in scope and the
 - `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
+
+### `Variable`
+
+- `variant` **Credential** — `credential(name="..")`
+- `variant` **Env** — `get_env(name="..")`
 
 ### `VersionCheckError`
 
@@ -915,6 +921,8 @@ since they restate the trait's own API.
 - `enum` **SignatureEncoding** — How the digest bytes are written in the header
 - `struct` **SlackNotifications**` { webhook_url: String }` — Default Slack destination
 - `struct` **SmtpMailer**` { enable: bool, host: String, port: u16, secure: bool, tls: Option<MailerTls>, auth: Option<MailerAuth>, hello_name: Option<String> }` — SMTP mailer configuration structure
+- `struct` **Source**` { variables: BTreeSet<Variable>, text: Option<String> }` — A value that came, entirely or in part, from outside the file
+- `struct` **Sources** — Every value of a configuration that came from an environment variable or a
 - `struct` **SqliteConfig**` { pragmas: BTreeMap<String, String> }` — `SQLite` settings shared by the database and the `SQLite` queue
 - `struct` **SqliteQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
 - `enum` **StorageConfig** — Storage configuration for the application
@@ -1006,6 +1014,7 @@ since they restate the trait's own API.
 
 - `field` **navigational_formats** — Which requests are redirected to `sign_in_path`
 - `field` **remember_for** — Lifetime of the remember-me cookie and its server-side token, in
+- `field` **secret** — The key material for signed (and encrypted) cookies, stretched with
 - `field` **sign_in_path** — Where `CurrentUser` redirects a signed-out browser (a request in one
 - `field` **store** — Where the session data lives. Default [`SessionStoreKind::Cookie`]
 - `field` **ttl** — How long an idle server-side session lives, in seconds; each use
@@ -1871,7 +1880,8 @@ since they restate the trait's own API.
 - `const` **MASTER_KEY_VAR** — The environment variable that holds the key (64 hex characters)
 - `fn` **decrypt**`(key: &[u8; 32], env: &str, text: &str) -> Result<String>` — Decrypts what [`encrypt`] wrote for `env`
 - `fn` **encrypt**`(key: &[u8; 32], env: &str, plain: &str) -> Result<String>` — Encrypts `plain` for `env`
-- `fn` **mask**`(value: &mut Value, credentials: &Credentials)` — Replaces the secrets in `value` (a serialized [`crate::config::Config`])
+- `fn` **mask**`(value: &mut Value, credentials: &Credentials, sources: &Sources)` — Replaces the secrets in `value` (a serialized [`crate::config::Config`])
+- `fn` **secret_key**`(key: &str) -> bool` — Whether a key or a variable is named like a secret
 
 ### `CredentialFiles`
 

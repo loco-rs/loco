@@ -1,4 +1,4 @@
-use super::utils::ROUTES_RS;
+use super::utils::{without_secrets, ROUTES_RS};
 use insta::assert_snapshot;
 use loco_gen::{generate, AppInfo, Component, RRgen};
 use std::fs;
@@ -122,7 +122,7 @@ fn writes_the_files_and_wires_them() {
         for env in ["development", "production"] {
             assert_snapshot!(
                 format!("inject[{kind}_{env}_yaml]"),
-                read(&tree, &format!("config/{env}.yaml"))
+                without_secrets(&read(&tree, &format!("config/{env}.yaml")))
             );
         }
         if html {

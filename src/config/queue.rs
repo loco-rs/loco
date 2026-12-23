@@ -32,6 +32,7 @@ impl QueueConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
     #[serde(default)]
@@ -50,6 +51,7 @@ pub struct RedisQueueConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostgresQueueConfig {
     pub uri: String,
 
@@ -88,6 +90,7 @@ pub struct PostgresQueueConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg(feature = "sqlite")]
+#[serde(deny_unknown_fields)]
 pub struct SqliteQueueConfig {
     pub uri: String,
 
@@ -149,6 +152,7 @@ pub struct SqliteQueueConfig {
 ///   #   interval_seconds: 60
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReaperConfig {
     /// Requeue jobs that have been in the `processing` state for longer than
     /// this many minutes.
@@ -181,6 +185,7 @@ pub struct ReaperConfig {
 ///   #   interval_seconds: 3600
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetentionConfig {
     /// Delete `completed` jobs this many days after they completed.
     #[serde(default)]

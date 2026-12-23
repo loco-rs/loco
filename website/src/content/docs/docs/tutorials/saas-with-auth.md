@@ -105,7 +105,7 @@ The generated tests in `tests/requests/notes.rs` sign a user in with `init_user_
 
 ## What to know
 
-- The settings are under `auth:` in `config/*.yaml`. Production reads `JWT_SECRET` and `SESSION_SECRET` from the environment.
+- The settings are under `auth:` in `config/*.yaml`. Production reads `JWT_SECRET` and `SESSION_SECRET` from the environment, and does not start with a missing or short one, or with the ones generated for development.
 - The reset link is mailed by `PasswordsMailer`. In development it is sent to SMTP on `localhost:1025`; run a local mail catcher there, or set `mailer.stub: true`.
 - There is no registration or email verification. Add the ones your app needs on `User`.
 

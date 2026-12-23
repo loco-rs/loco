@@ -12,7 +12,6 @@ use crate::controller::middleware;
 ///   host: http://localhost
 ///   middlewares:
 ///     limit_payload:
-///       enable: true
 ///       body_limit: 5mb
 ///     logger:
 ///       enable: true
@@ -25,6 +24,7 @@ use crate::controller::middleware;
 ///       enable: true
 ///     cors:
 ///       enable: true
+///       allow_origins: ["https://example.com"]
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Server {
@@ -43,7 +43,8 @@ pub struct Server {
     /// The hosts the app answers for, Rails' `config.hosts`: `example.com`,
     /// `.example.com` for its subdomains too, `10.0.0.0/8`, or `*`. Another
     /// host gets `403`. Without a list, production answers for the host in
-    /// [`host`](Self::host); `[]` turns the check off.
+    /// [`host`](Self::host). Production does not start with an empty list; `*`
+    /// is the way to accept any host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosts: Option<Vec<String>>,
     /// The `Content-Security-Policy` header. None is sent without it.

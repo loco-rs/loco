@@ -50,8 +50,7 @@ etag:
 ```yaml
 server:
   middlewares:
-    limit_payload:
-      enable: true
+    limit_payload:             # always on
       body_limit: 5mb          # or "disable"
     cors:
       enable: true
@@ -112,8 +111,9 @@ forgery_protection:
   `exempt`, not behind `enable: false`.
 
 The full catalog — every key, its type, and its real default — is in the docs
-under **Reference → Middleware catalog**. Check there before inventing a key;
-an unknown key is silently ignored, so a typo produces no error and no effect.
+under **Reference → Middleware catalog**. An unknown key stops the app
+with an error that names it and the closest valid one. `cors` needs
+`allow_origins`; `["*"]` allows any site.
 
 ## Set on `server`, not under `middlewares`
 
@@ -127,7 +127,8 @@ server:
 ```
 
 - `server.hosts` is Rails' `config.hosts`. In production it is on without the
-  key, for the host in `server.host`; `hosts: []` turns it off. `/_ping`,
+  key, for the host in `server.host`; `hosts: ["*"]` turns it off, and an empty
+  list does not start. `/_ping`,
   `/_health` and `/_readiness` always answer.
 - `server.csp` sends `Content-Security-Policy` with a nonce per request.
   Templates use `<script nonce="{{ csp_nonce() }}">` (or `csp_meta_tag()`);

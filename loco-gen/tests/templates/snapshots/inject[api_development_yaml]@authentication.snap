@@ -1,6 +1,6 @@
 ---
 source: loco-gen/tests/templates/authentication.rs
-expression: "read(&tree, &format!(\"config/{env}.yaml\"))"
+expression: "without_secrets(&read(&tree, &format!(\"config/{env}.yaml\")))"
 ---
 server:
   port: 5150
@@ -10,9 +10,9 @@ auth:
   # `jwt` or `api_key` (`Authorization: Bearer`).
   strategies: [jwt]
   session:
-    # Signs the session cookie. Production reads it from SESSION_SECRET;
-    # generate one with `openssl rand -base64 64`.
-    secret: development-session-secret-change-me-0123456789abcdef
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -base64 64`.
+    secret: development-only-RANDOM
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie

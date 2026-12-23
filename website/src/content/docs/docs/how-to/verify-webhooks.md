@@ -19,9 +19,9 @@ Each source gets an entry under `webhooks:`, keyed by a name you choose. Read th
 # config/development.yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped
     tolerance_secs: 300
 ```
@@ -41,7 +41,7 @@ For `hmac`, `header`, `prefix` and `encoding` cover the variations. Shopify, for
 ```yaml
 webhooks:
   shopify:
-    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET") %>
     header: X-Shopify-Hmac-Sha256
     prefix: ""
     encoding: base64

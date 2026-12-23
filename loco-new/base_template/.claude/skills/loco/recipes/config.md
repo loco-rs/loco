@@ -182,6 +182,18 @@ config/production.yaml references environment variables that are not set:
 Set them, give `get_env` a `default=`, or add them to .env (non-production only).
 ```
 
+## Unknown keys and unsafe secrets fail boot
+
+A key Loco does not know is an error in every environment; the message names the
+closest valid key. The app's own values go under `settings:`, which is free-form.
+
+Production does not start with a missing, short (under 32 characters),
+placeholder or development `auth.session.secret` or `auth.jwt.secret`, nor with
+an empty `server.hosts`. Generate a secret with `openssl rand -base64 64`.
+
+`cargo loco config show` prints the merged config with the secrets as
+`[secret]`.
+
 ## Reaching config from each place
 
 | Where | How |
@@ -199,7 +211,7 @@ handler keeps the knowledge of where settings come from.
 ## Hosts, log filtering, encryption key
 
 - `server.hosts`: the hosts the app answers for. Production checks the host in
-  `server.host` without it (`middleware.md`).
+  `server.host` without it; `["*"]` accepts any (`middleware.md`).
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
   (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc`).

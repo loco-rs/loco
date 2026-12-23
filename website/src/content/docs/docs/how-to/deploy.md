@@ -107,7 +107,7 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
 
-A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
+Both secrets need at least 32 random characters; the app does not start with a shorter one, a placeholder, or one from `development.yaml` or `test.yaml`. A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
 
 ```sh
 export DATABASE_URL='postgres://user:password@db-host:5432/myapp_production'
@@ -116,7 +116,7 @@ export SESSION_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 export HOST='https://myapp.example.com'
 ```
 
-In production a request for a host other than the one in `HOST` gets `403`. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
+In production a request for a host other than the one in `HOST` gets `403`. Set it to the public URL: with `http://localhost` and no `server.hosts` the app does not start. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 
@@ -128,7 +128,7 @@ See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Co
 myapp-cli doctor --environment production
 ```
 
-Run this on the server, where the environment variables and the database it will actually use are. `doctor` opens the production config, connects to the DB and queue it names, and additionally reports settings that are safe in development and not in production — a loopback binding, `dangerously_truncate`, backtraces left on.
+Run this on the server, where the environment variables and the database it will actually use are. `doctor` opens the production config, connects to the DB and queue it names, and additionally reports settings that are safe in development and not in production — a loopback binding, a development or short secret, `dangerously_truncate`, backtraces left on. Any of these makes it exit with an error.
 
 Add `-c`/`--config` to print the fully-resolved config, after environment substitution, for inspection:
 

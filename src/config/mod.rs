@@ -38,9 +38,12 @@ mod errors;
 mod logger;
 mod mailer;
 mod notifications;
+mod production;
 mod queue;
 mod server;
+mod sources;
 mod storage;
+mod strict;
 mod template;
 mod webhooks;
 
@@ -55,6 +58,11 @@ pub use queue::*;
 pub use server::*;
 pub use storage::*;
 pub use webhooks::*;
+
+#[cfg(feature = "auth")]
+pub(crate) use production::session_secret_problem;
+pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+pub(crate) use sources::{redact, Sources};
 
 use crate::{environment::Environment, scheduler, Error, Result};
 
@@ -117,6 +125,15 @@ pub struct Config {
     /// [`Config::credential`]. Never serialized or printed.
     #[serde(skip)]
     pub(crate) credentials: crate::credentials::Credentials,
+
+    /// Which values came from environment variables and credentials.
+    #[serde(skip)]
+    pub(crate) sources: Sources,
+
+    /// What the development and test configs use as secrets. Read in
+    /// production only.
+    #[serde(skip)]
+    pub(crate) development_secrets: DevelopmentSecrets,
 }
 
 /// Initializers configuration
@@ -126,11 +143,13 @@ pub struct Config {
 /// ```yaml
 /// # config/development.yaml
 /// initializers:
-///  oauth2:
-///   authorization_code: # Authorization code grant type
-///     - client_identifier: google # Identifier for the `OAuth2` provider.
-///       Replace 'google' with your provider's name if different, must be
-///       unique within the oauth2 config. ... # other fields
+///   oauth2:
+///     authorization_code: # Authorization code grant type
+///       # Identifier for the `OAuth2` provider. Replace 'google' with your
+///       # provider's name if different, must be unique within the oauth2
+///       # config.
+///       - client_identifier: google
+/// ```
 pub type Initializers = BTreeMap<String, serde_json::Value>;
 
 impl Config {
@@ -155,13 +174,34 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// When the block does not deserialize into `T`.
+    /// When the block does not deserialize into `T`. The error does not quote
+    /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
         let raw = self
             .settings
             .clone()
             .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-        Ok(serde_json::from_value(raw)?)
+        match serde_json::from_value(raw.clone()) {
+            Ok(settings) => Ok(settings),
+            Err(err) => self.settings_from_variables(&raw, err),
+        }
+    }
+
+    /// The second try for `settings`, after serde failed with `err`: reads a
+    /// text field that a variable fills from the variable, so `password:
+    /// <%= get_env(name="PW") %>` accepts a password of digits.
+    fn settings_from_variables<T: serde::de::DeserializeOwned>(
+        &self,
+        raw: &serde_json::Value,
+        err: serde_json::Error,
+    ) -> Result<T> {
+        let base = ["settings".to_string()];
+        if !self.sources.touches(&base) {
+            return Err(err.into());
+        }
+        let raw = serde_yaml::to_value(raw).map_err(|_| err)?;
+        strict::decode(&raw, &base, &self.sources, false)
+            .map_err(|problem| Error::JSON(serde::de::Error::custom(problem)))
     }
 
     /// Creates a new configuration instance based on the specified environment.
@@ -217,7 +257,7 @@ impl Config {
         let base_exists = base_path.exists();
         let local_exists = local_path.exists();
 
-        let (merged, selected_path_display) = match (base_exists, local_exists) {
+        let ((merged, sources), selected_path_display) = match (base_exists, local_exists) {
             (false, false) => {
                 return Err(Error::Message(format!(
                     "no configuration file found in folder: {}",
@@ -233,10 +273,11 @@ impl Config {
                 local_path.display().to_string(),
             ),
             (true, true) => {
-                let base = Self::load_yaml_value(&base_path)?;
-                let local = Self::load_yaml_value(&local_path)?;
+                let (base, base_sources) = Self::load_yaml_value(&base_path)?;
+                let (local, local_sources) = Self::load_yaml_value(&local_path)?;
+                let sources = base_sources.merge(&local, local_sources);
                 (
-                    merge_yaml(base, local),
+                    (merge_yaml(base, local), sources),
                     format!(
                         "{} (merged with {})",
                         base_path.display(),
@@ -251,19 +292,66 @@ impl Config {
             "loading environment from"
         );
 
-        let mut config: Self = serde_yaml::from_value(merged).map_err(|err| {
-            if credentials.is_empty() {
-                return Error::YAMLFile(err, selected_path_display.clone());
-            }
-            // An unquoted credential that does not fit its field (a numeric
-            // password) is quoted back by serde: keep it out of the message.
-            let mut message = err.to_string();
-            for secret in credentials.secret_values() {
-                message = message.replace(&secret, crate::credentials::MASKED);
-            }
-            Error::Message(format!("{selected_path_display}: {message}"))
+        let mut config = Self::decode(&merged, &sources).map_err(|problem| {
+            Error::YAMLFile(serde::de::Error::custom(problem), selected_path_display)
         })?;
+        config.sources = sources;
+        if *env == Environment::Production {
+            config.development_secrets = DevelopmentSecrets::in_folder(path);
+        }
         config.credentials = credentials;
+        Ok(config)
+    }
+
+    /// Decodes a merged configuration. Every key must be one that Loco reads,
+    /// except in `settings:` and under the names an app chooses itself.
+    fn decode(
+        merged: &serde_yaml::Value,
+        sources: &Sources,
+    ) -> std::result::Result<Self, strict::Problem> {
+        let config: Self = strict::decode(merged, &[], sources, true)?;
+
+        // `kind: Null` and `from: Bearer` take no other key, but serde does
+        // not refuse one there.
+        let mut unknown = Vec::new();
+        for (path, tag) in [
+            (vec!["cache"], "kind"),
+            (vec!["storage"], "kind"),
+            (vec!["auth", "jwt", "location"], "from"),
+        ] {
+            let path: Vec<String> = path.into_iter().map(ToString::to_string).collect();
+            let bare = |kind: &str| matches!(kind, "Null" | "Bearer");
+            unknown.extend(strict::extra_keys(merged, &path, tag, bare));
+        }
+        if !unknown.is_empty() {
+            return Err(strict::Problem(strict::unknown_keys_message(
+                &unknown, sources,
+            )));
+        }
+
+        config
+            .server
+            .middlewares
+            .cors
+            .as_ref()
+            .filter(|cors| cors.enable)
+            .map_or(
+                Ok(()),
+                crate::controller::middleware::cors::Cors::check_origins,
+            )
+            .map_err(|err| strict::Problem(err.to_string()))?;
+
+        // The one initializer whose shape is Loco's: a database per name.
+        #[cfg(loco_db)]
+        if let Some(multi_db) = merged.get("initializers").and_then(|i| i.get("multi_db")) {
+            strict::decode::<Option<BTreeMap<String, Database>>>(
+                multi_db,
+                &["initializers".to_string(), "multi_db".to_string()],
+                sources,
+                true,
+            )?;
+        }
+
         Ok(config)
     }
 
@@ -284,12 +372,39 @@ impl Config {
     /// # Errors
     /// Returns an error naming `path` when the file cannot be read, rendered,
     /// or parsed as YAML.
-    fn load_yaml_value(path: &Path) -> Result<serde_yaml::Value> {
+    fn load_yaml_value(path: &Path) -> Result<(serde_yaml::Value, Sources)> {
         let content = fs::read_to_string(path)?;
-        let rendered = template::render_file(&content, path)?;
+        template::warn_legacy_delimiters(&content, &mut std::io::stderr());
+        let (rendered, reads) =
+            template::render_file(&content, path, crate::tera::Reads::default())?;
+        let with = |replace: &crate::tera::Reads| {
+            let (text, _) = template::render_file(&content, path, replace.clone()).ok()?;
+            serde_yaml::from_str(&text).ok()
+        };
 
-        serde_yaml::from_str(&rendered)
-            .map_err(|err| Error::YAMLFile(err, path.to_string_lossy().to_string()))
+        match serde_yaml::from_str(&rendered) {
+            Ok(value) => {
+                let sources = sources::trace(&value, &reads, with);
+                Ok((value, sources))
+            }
+            Err(err) => {
+                let breaking = sources::breaking(&reads, with);
+                let message = if breaking.is_empty() {
+                    redact(&err.to_string(), &reads.values().cloned().collect())
+                } else {
+                    let names: Vec<String> = breaking.iter().map(ToString::to_string).collect();
+                    format!(
+                        "the value of {} is not valid YAML where it is used; put double quotes \
+                         around the `<%= .. %>` tag",
+                        names.join(", ")
+                    )
+                };
+                Err(Error::YAMLFile(
+                    serde::de::Error::custom(message),
+                    path.to_string_lossy().to_string(),
+                ))
+            }
+        }
     }
 
     /// Get a reference to the JWT configuration.
@@ -341,7 +456,7 @@ impl Config {
     /// When the configuration does not serialize.
     pub fn masked_json(&self) -> Result<serde_json::Value> {
         let mut value = serde_json::to_value(self)?;
-        crate::credentials::mask(&mut value, &self.credentials);
+        crate::credentials::mask(&mut value, &self.credentials, &self.sources);
         Ok(value)
     }
 }
@@ -368,6 +483,9 @@ impl std::fmt::Display for Config {
         write!(f, "{content}")
     }
 }
+
+#[cfg(test)]
+mod loading_tests;
 
 #[cfg(test)]
 mod tests {

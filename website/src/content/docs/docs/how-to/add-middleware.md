@@ -73,7 +73,7 @@ server:
       body_limit: 5mb   # or "disable" to remove the limit entirely
 ```
 
-Turn on CORS (disabled by default — note the field is `expose_headers`, **plural**):
+Turn on CORS (disabled by default; it needs `allow_origins`, and `["*"]` allows any site — note the field is `expose_headers`, **plural**):
 
 ```yaml
 server:

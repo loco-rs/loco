@@ -19,6 +19,7 @@ pub enum CacheConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct InMemCacheConfig {
     #[serde(default = "cache_in_mem_max_capacity")]
     pub max_capacity: u64,
@@ -29,6 +30,7 @@ fn cache_in_mem_max_capacity() -> u64 {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RedisCacheConfig {
     pub uri: String,
     /// Sets the maximum number of connections managed by the pool.
@@ -39,6 +41,7 @@ pub struct RedisCacheConfig {
 /// defaults, so `kind: Database` alone is a complete configuration.
 #[cfg(loco_db)]
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct DatabaseCacheConfig {
     /// Sweep expired rows after this many writes. `0` turns the sweep off.
     #[serde(default = "cache_db_sweep_every")]

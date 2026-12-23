@@ -11,14 +11,14 @@ use serde::{Deserialize, Serialize};
 /// ```yaml
 /// webhooks:
 ///   github:
-///     secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+///     secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
 ///     # scheme: hmac (default), header X-Hub-Signature-256, prefix "sha256="
 ///   stripe:
-///     secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+///     secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
 ///     scheme: timestamped
 ///     tolerance_secs: 300
 ///   shopify:
-///     secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET", default="") %>
+///     secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET") %>
 ///     header: X-Shopify-Hmac-Sha256
 ///     prefix: ""
 ///     encoding: base64
