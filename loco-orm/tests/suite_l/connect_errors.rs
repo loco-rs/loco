@@ -89,6 +89,32 @@ async fn a_server_that_does_not_answer_is_a_timeout() {
     assert_eq!(failure.reason, ConnectReason::TimedOut, "{err}");
 }
 
+/// The address asks for encryption and the server has none.
+#[tokio::test]
+async fn a_server_without_tls_is_named_as_the_reason() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            // The 8 bytes of an SSLRequest, answered with "no".
+            let mut request = [0; 8];
+            if socket.read_exact(&mut request).await.is_ok() {
+                socket.write_all(b"N").await.ok();
+            }
+        }
+    });
+    let url = format!("postgres://a:hush-hush@127.0.0.1:{port}/shop?sslmode=require");
+    let err = Db::connect_with(options(&url)).await.err().unwrap();
+    server.abort();
+    let Error::ConnectionNotEstablished(failure) = &err else {
+        panic!("{err:?}");
+    };
+    assert_eq!(failure.reason, ConnectReason::Tls, "{err}");
+    assert!(!format!("{err} {err:?}").contains("hush-hush"), "{err:?}");
+}
+
 #[tokio::test]
 async fn a_refused_login_and_a_missing_database_say_so() {
     let Ok(url) = crate::common::pg_server_url() else {
