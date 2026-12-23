@@ -14,6 +14,19 @@ use loco_rs::task::{Task, TaskInfo, Vars};
 
 use super::*;
 
+/// The `touch_up` of the guide on transactions and locking: borrows its arguments.
+async fn touch_up(db: &Db, id: Id<Note>) -> orm::Result<()> {
+    db.transaction_with(TxOptions::new().immediate(), async |_tx| {
+        let note = Note::find(id).await?;
+        note.change()
+            .set(Note::title, "Edited".to_string())
+            .update()
+            .await?;
+        Ok(())
+    })
+    .await
+}
+
 /// Each `name: |ctx| { .. }` as a handler, a job, a task and a spawned task.
 macro_rules! in_every_place {
     ($($name:ident: |$ctx:ident| $body:block)*) => {
@@ -513,6 +526,23 @@ in_every_place! {
             })
             .await?;
         assert_eq!(n, 1);
+    }
+
+    transactions_with_options: |ctx| {
+        let id = Note::find_by(Note::slug.eq("n1")).await?.expect("n1").id;
+        touch_up(&ctx.db, id).await?;
+        assert_eq!(Note::find(id).await?.title, "Edited");
+        let db = ctx.db.clone();
+        db.transaction_with(TxOptions::new().immediate(), async |_tx| {
+            Note::find(id).await?;
+            Ok::<_, orm::Error>(())
+        })
+        .await?;
+        db.transaction_with(TxOptions::new().immediate(), |_tx: &orm::Transaction<'_>| async move {
+            Note::find(id).await?;
+            Ok::<_, orm::Error>(())
+        })
+        .await?;
     }
 
     one_connection: |ctx| {
