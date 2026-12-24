@@ -4,6 +4,7 @@ use std::time::Duration;
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 #[cfg(loco_db)]
 use super::transactional::{self, SameDatabase};
+use super::unreachable::QueueUnreachable;
 use super::{
     process::{self, Processes},
     sql::{in_list, stored, to_job, Claim, Driver},
@@ -422,7 +423,8 @@ impl QueueProvider for SqliteQueue {
 }
 
 async fn connect(cfg: &SqliteQueueConfig) -> Result<SqlitePool> {
-    let mut conn_opts: SqliteConnectOptions = cfg.uri.parse()?;
+    let failed = |err: sqlx::Error| QueueUnreachable::wrap(&cfg.uri, err);
+    let mut conn_opts: SqliteConnectOptions = cfg.uri.parse().map_err(failed)?;
     crate::sqlite_pragmas::validate(&cfg.pragmas)?;
     conn_opts = crate::sqlite_pragmas::apply(conn_opts, &cfg.uri, &cfg.pragmas);
     if !cfg.enable_logging {
@@ -437,7 +439,8 @@ async fn connect(cfg: &SqliteQueueConfig) -> Result<SqlitePool> {
                 .saturating_add(crate::sqlite_pragmas::open_budget_ms(&cfg.pragmas)),
         ))
         .connect_with(conn_opts)
-        .await?;
+        .await
+        .map_err(failed)?;
     Ok(pool)
 }
 
@@ -1372,7 +1375,7 @@ async fn build_provider(
         "Creating job queue provider"
     );
     process::check(&qcfg.process)?;
-    let pool = connect(qcfg).await.map_err(Box::from)?;
+    let pool = connect(qcfg).await?;
     let registry = JobRegistry::new();
     let token = CancellationToken::new();
     Ok(SqliteQueue {

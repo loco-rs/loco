@@ -28,6 +28,8 @@ pub(crate) mod sql;
 pub mod sqlt;
 #[cfg(loco_db)]
 pub(crate) mod transactional;
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+pub(crate) mod unreachable;
 #[cfg(all(test, any(feature = "postgres", feature = "sqlite", feature = "redis")))]
 mod worker_tests;
 
@@ -1417,7 +1419,12 @@ impl Queue {
 
         // Read the file asynchronously rather than blocking the runtime on a
         // synchronous `File`/`from_reader`.
-        let import_bytes = tokio::fs::read(path).await?;
+        let import_bytes = tokio::fs::read(path).await.map_err(|err| {
+            std::io::Error::new(
+                err.kind(),
+                format!("cannot read `{}`: {err}", path.display()),
+            )
+        })?;
         let jobs: Vec<Job> = match serde_json::from_slice(&import_bytes) {
             Ok(jobs) => jobs,
             Err(_) => serde_yaml::from_slice(&import_bytes)?,
