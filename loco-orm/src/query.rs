@@ -137,7 +137,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
 /// The query read backwards: every ordering term reversed (NULL placement included), skipping
 /// `skip` rows, at most `n` rows. A query with a limit or offset of its own is first turned into a
 /// derived table that also returns its sort keys, so the window is the one being read backwards.
-fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst {
+pub(crate) fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst {
     let terms = std::mem::take(&mut ast.order);
     if ast.limit.is_none() && ast.offset.is_none() {
         match compose::reverse_all(terms) {
@@ -177,10 +177,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     db: &E,
 ) -> Result<Vec<M>> {
     if ast.narrowed {
-        return Err(Error::Configuration(
-            "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
-                .to_owned(),
-        ));
+        return Err(narrowed_list());
     }
     let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
     if ast.is_empty_set() {
@@ -192,6 +189,40 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
         Some(shape) => shape.arrange(out),
         None => out,
     })
+}
+
+/// [`fetch_models`] for code that knows the model only by its functions: `found` builds a record
+/// from its row and `bind` reads a column of it.
+#[cfg(all(feature = "console", not(trybuild)))]
+pub(crate) async fn fetch_as<T, E: Executor>(
+    mut ast: SelectAst,
+    model: &'static str,
+    found: &dyn Fn(&Row) -> Result<T>,
+    bind: &dyn Fn(&T, &str) -> Option<crate::types::Bind>,
+    db: &E,
+) -> Result<Vec<T>> {
+    if ast.narrowed {
+        return Err(narrowed_list());
+    }
+    let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
+    if ast.is_empty_set() {
+        return Ok(Vec::new());
+    }
+    let statement = render_shaped(&mut ast, db)?;
+    let rows = db.__fetch(statement).await?;
+    let out = rows.iter().map(found).collect::<Result<Vec<T>>>()?;
+    db.__instantiated(model, rows.len());
+    Ok(match in_memory {
+        Some(shape) => shape.arrange_by(out, bind),
+        None => out,
+    })
+}
+
+fn narrowed_list() -> Error {
+    Error::Configuration(
+        "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
+            .to_owned(),
+    )
 }
 
 /// Render a select, reusing the text of an earlier select of the same shape when it filters on one column.
@@ -420,6 +451,32 @@ async fn count_distinct_key<E: Executor>(
         }
         None => Ok(0),
     }
+}
+
+/// [`Query::count`], for the model whose table and columns are given.
+pub(crate) async fn count_records<E: Executor>(
+    mut ast: SelectAst,
+    eager_many: bool,
+    (table, columns): (&'static str, &'static [crate::model::ColumnInfo]),
+    db: &E,
+) -> Result<i64> {
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
+    if eager_many {
+        ast.distinct = true;
+    }
+    let plain = ast.limit.is_none()
+        && ast.offset.is_none()
+        && ast.set_ops.is_empty()
+        && ast.group_by.is_empty()
+        && ast.having.is_none();
+    let mut keys = columns.iter().filter(|c| c.primary_key);
+    if let (true, true, Some(key), None) = (ast.distinct, plain, keys.next(), keys.next()) {
+        if ast.is_empty_set() {
+            return Ok(0);
+        }
+        return count_distinct_key(ast, table, key.name, db).await;
+    }
+    count_rows::<E>(ast, db).await
 }
 
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
@@ -1362,15 +1419,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
-        // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
-        // statement and the query still sends nothing.
-        self.ast.none = true;
-        let filter = match self.ast.filter.take() {
-            Some(existing) if existing.matches_nothing() => existing,
-            Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),
-            None => Node::NoRows,
-        };
-        self.ast.filter = Some(filter);
+        self.ast.match_nothing();
         self
     }
 
@@ -2602,24 +2651,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let mut ast = self.ast;
-        disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
-        if self.loads.eager_many() {
-            ast.distinct = true;
-        }
-        let plain = ast.limit.is_none()
-            && ast.offset.is_none()
-            && ast.set_ops.is_empty()
-            && ast.group_by.is_empty()
-            && ast.having.is_none();
-        let mut keys = M::COLUMNS.iter().filter(|c| c.primary_key);
-        if let (true, true, Some(key), None) = (ast.distinct, plain, keys.next(), keys.next()) {
-            if ast.is_empty_set() {
-                return Ok(0);
-            }
-            return count_distinct_key(ast, M::TABLE, key.name, db).await;
-        }
-        count_rows::<E>(ast, db).await
+        count_records(
+            self.ast,
+            self.loads.eager_many(),
+            (M::TABLE, M::COLUMNS),
+            db,
+        )
+        .await
     }
 
     /// Whether any row matches.

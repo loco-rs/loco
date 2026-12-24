@@ -5,18 +5,25 @@
 //! (`for c in p.comments() { .. }`), and a query is a value that filters, orders, limits, counts
 //! and loads. `#[scopes]` adds its scopes and `#[console]` its marked methods.
 //!
-//! The generated code only lists what a model has; everything here is generic over the model.
+//! The generated code only lists what a model has. What the console does with it is compiled once,
+//! here: a model gives its [`Kind`], a table of constants and a few small functions, and scripts
+//! hold its records as [`Dynamic`]s. Code generic over the model is compiled again in the app for
+//! every model it has, at every rebuild, so keep it out of here.
 
+use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::future::Future;
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Mutex;
 
-use rhai::{Dynamic, Engine, EvalAltResult, Module};
+use rhai::{Dynamic, Engine, EvalAltResult, ImmutableString, Map, Module};
 
 use super::{error, from_dynamic, to_dynamic, wait, ScriptResult};
-use crate::ast::{BinOp, Node, OrderAst};
+use crate::ast::{BinOp, Node, OrderAst, SelectAst};
+use crate::driver::Row;
 use crate::exec::{Current, Executor, Suits};
 use crate::load::{Cardinality, Relation};
 use crate::model::{ColumnInfo, Model, Record, Writable};
@@ -41,15 +48,15 @@ const BUILT_IN: &[&str] = &[
 /// type knows (`EncryptedBytes`, `EncryptedJson`, `EncryptedDocument`).
 static OPAQUE: Mutex<BTreeSet<(&'static str, &'static str)>> = Mutex::new(BTreeSet::new());
 
-fn is_opaque<M: Model>(info: &ColumnInfo) -> bool {
+fn is_opaque(kind: &Kind, info: &ColumnInfo) -> bool {
     OPAQUE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .contains(&(M::TABLE, info.name))
+        .contains(&(kind.table, info.name))
 }
 
-fn refuse_opaque<M: Model>(info: &ColumnInfo) -> ScriptResult<()> {
-    if is_opaque::<M>(info) {
+fn refuse_opaque(kind: &Kind, info: &ColumnInfo) -> ScriptResult<()> {
+    if is_opaque(kind, info) {
         return Err(error(format!(
             "`{}` is encrypted and cannot be read or written from the console",
             info.field
@@ -93,6 +100,95 @@ fn not_callable(name: &str) -> String {
     format!("`{name}` is not callable from the console; mark it #[console]")
 }
 
+/// The columns to write, by name.
+type Sets = Vec<(&'static str, Bind)>;
+
+/// A statement on the executor in scope, whatever model it is for.
+type Work<T> = Pin<Box<dyn Future<Output = crate::Result<T>>>>;
+
+/// What the console knows of a model: everything it does with one goes through this table.
+struct Kind {
+    name: &'static str,
+    table: &'static str,
+    columns: &'static [ColumnInfo],
+    lock_version: Option<&'static str>,
+    /// The types of a record and of a query in a script.
+    record: fn() -> TypeId,
+    query: fn() -> TypeId,
+    /// `M::query()` with its default scope, without the eager loads the model declares: the
+    /// console reads associations when a script asks for them.
+    plain: fn() -> SelectAst,
+    /// The query of a script value that is one, and back.
+    select: fn(&Dynamic) -> Option<SelectAst>,
+    wrap: fn(SelectAst) -> Dynamic,
+    /// The record of a row.
+    found: fn(&Row) -> crate::Result<Dynamic>,
+    /// The query for the first or the last row.
+    end: fn(SelectAst, bool) -> SelectAst,
+    /// Runs the function on a script value that is a record; `false` when it is not one.
+    see: fn(&Dynamic, &mut dyn FnMut(&dyn AnyRecord)) -> bool,
+    edit: fn(&mut Dynamic, &mut dyn FnMut(&mut dyn AnyRecord)) -> bool,
+    /// Whether `filter_attributes` hides a field.
+    hides: fn(&str) -> bool,
+}
+
+/// The [`Kind`] of every model.
+trait Kinded {
+    const KIND: &'static Kind;
+}
+
+impl<M: Model> Kinded for M {
+    const KIND: &'static Kind = &Kind {
+        name: M::NAME,
+        table: M::TABLE,
+        columns: M::COLUMNS,
+        lock_version: M::LOCK_VERSION,
+        record: TypeId::of::<ConsoleRecord<M>>,
+        query: TypeId::of::<ConsoleQuery<M>>,
+        plain: || M::query().into_ast(),
+        select: |value| Some(value.read_lock::<ConsoleQuery<M>>()?.0.clone().into_ast()),
+        wrap: |ast| Dynamic::from(ConsoleQuery::<M>(Query::from_ast(ast))),
+        found: |row| Ok(Dynamic::from(ConsoleRecord::new(M::__found(row, 0)?))),
+        end: |mut ast, last| {
+            crate::query::default_order::<M>(&mut ast);
+            if last {
+                return crate::query::reversed_window::<M>(ast, 1, 0);
+            }
+            ast.cap(1);
+            ast
+        },
+        see: |value, f| match value.read_lock::<ConsoleRecord<M>>() {
+            Some(record) => {
+                f(&*record);
+                true
+            }
+            None => false,
+        },
+        edit: |value, f| match value.write_lock::<ConsoleRecord<M>>() {
+            Some(mut record) => {
+                f(&mut *record);
+                true
+            }
+            None => false,
+        },
+        hides: |field| crate::filter::Active::<M>::of().shown(field, &()).is_some(),
+    };
+}
+
+/// A [`ConsoleRecord`] of any model, by the position of its columns.
+trait AnyRecord {
+    /// The column as the script sees it.
+    fn now(&self, at: usize) -> Option<Bind>;
+    /// The column as it is stored.
+    fn was(&self, at: usize) -> Option<Bind>;
+    /// Sets the columns, when `keep` agrees with what the one at `at` then holds.
+    fn set(&mut self, sets: &[(&'static str, Bind)], at: usize, keep: &dyn Fn(Option<&Bind>) -> bool)
+        -> bool;
+    /// Moves what `save` compares with.
+    fn rebase(&mut self, sets: &[(&'static str, Bind)]);
+    fn inspect(&self) -> String;
+}
+
 /// A record in a script.
 #[derive(Clone, Debug)]
 pub struct ConsoleRecord<M: Model> {
@@ -101,6 +197,38 @@ pub struct ConsoleRecord<M: Model> {
     /// The row as it was read or last saved: what `save` compares with, and whose
     /// `lock_version` it checks.
     stored: M,
+}
+
+impl<M: Model> AnyRecord for ConsoleRecord<M> {
+    fn now(&self, at: usize) -> Option<Bind> {
+        self.record.__bind_at(at)
+    }
+
+    fn was(&self, at: usize) -> Option<Bind> {
+        self.stored.__bind_at(at)
+    }
+
+    fn set(
+        &mut self,
+        sets: &[(&'static str, Bind)],
+        at: usize,
+        keep: &dyn Fn(Option<&Bind>) -> bool,
+    ) -> bool {
+        let record = self.record.__with_binds(sets);
+        let kept = keep(record.__bind_at(at).as_ref());
+        if kept {
+            self.record = record;
+        }
+        kept
+    }
+
+    fn rebase(&mut self, sets: &[(&'static str, Bind)]) {
+        self.stored = self.stored.__with_binds(sets);
+    }
+
+    fn inspect(&self) -> String {
+        self.record.inspect()
+    }
 }
 
 impl<M: Model> ConsoleRecord<M> {
@@ -129,127 +257,259 @@ impl<M: Model> ConsoleRecord<M> {
     /// # Errors
     /// When the row cannot be read.
     pub fn written(&mut self) -> ScriptResult<()> {
-        let mut query = ConsoleQuery::new(Query::<M>::new());
-        for (at, info) in M::COLUMNS.iter().enumerate() {
-            if info.primary_key {
-                let Some(bind) = self.record.__bind_at(at) else {
-                    return Ok(());
-                };
-                query = match matches::<M>(info.name, vec![bind]) {
-                    Some(node) => query.and(node),
-                    None => return Ok(()),
-                };
+        written(M::KIND, self)
+    }
+}
+
+/// [`ConsoleRecord::written`].
+fn written(kind: &'static Kind, record: &mut dyn AnyRecord) -> ScriptResult<()> {
+    let mut ast = (kind.plain)();
+    for (at, info) in kind.columns.iter().enumerate() {
+        if info.primary_key {
+            let Some(bind) = record.now(at) else {
+                return Ok(());
+            };
+            match matches(kind, info.name, vec![bind]) {
+                Some(node) => ast.and_filter(node),
+                None => return Ok(()),
             }
         }
-        if M::COLUMNS.iter().all(|c| !c.primary_key) {
-            return Ok(());
+    }
+    if kind.columns.iter().all(|c| !c.primary_key) {
+        return Ok(());
+    }
+    let Some(row) = kind.load(ast)?.into_iter().next() else {
+        return Ok(());
+    };
+    let agreed: Sets = kind
+        .columns
+        .iter()
+        .enumerate()
+        .filter(|(_, info)| !info.primary_key)
+        .filter_map(|(at, info)| {
+            let now = kind.with(&row, |row| row.now(at))??;
+            let here = record.now(at)?;
+            same(info, &now, &here).then_some((info.name, now))
+        })
+        .collect();
+    record.rebase(&agreed);
+    Ok(())
+}
+
+impl Kind {
+    /// `f` of a script value that is a record of this model.
+    fn with<T>(&self, value: &Dynamic, f: impl FnOnce(&dyn AnyRecord) -> T) -> Option<T> {
+        let (mut f, mut out) = (Some(f), None);
+        (self.see)(value, &mut |record| out = f.take().map(|f| f(record)));
+        out
+    }
+
+    /// [`with`](Self::with) for the receiver of a method, which the engine picked by its type.
+    fn of<T>(&self, it: &Dynamic, f: impl FnOnce(&dyn AnyRecord) -> T) -> ScriptResult<T> {
+        self.with(it, f).ok_or_else(|| self.not_one(it))
+    }
+
+    fn change<T>(&self, it: &mut Dynamic, f: impl FnOnce(&mut dyn AnyRecord) -> T) -> ScriptResult<T> {
+        let (mut f, mut out) = (Some(f), None);
+        (self.edit)(it, &mut |record| out = f.take().map(|f| f(record)));
+        out.ok_or_else(|| self.not_one(it))
+    }
+
+    fn query_of(&self, it: &Dynamic) -> ScriptResult<SelectAst> {
+        (self.select)(it).ok_or_else(|| self.not_one(it))
+    }
+
+    fn not_one(&self, it: &Dynamic) -> Box<EvalAltResult> {
+        error(format!("a {} is not one of {}", it.type_name(), self.name))
+    }
+
+    /// The records of a query.
+    fn load(&'static self, ast: SelectAst) -> ScriptResult<rhai::Array> {
+        wait(async move {
+            let db = Current::get()?;
+            let bind = |record: &Dynamic, column: &str| {
+                self.with(record, |record| record.now(self.index(column)?))?
+            };
+            crate::query::fetch_as(ast, self.name, &self.found, &bind, &db).await
+        })
+    }
+
+    /// The first row as the query stands (no ordering added).
+    fn one(&'static self, mut ast: SelectAst) -> ScriptResult<Dynamic> {
+        ast.cap(1);
+        Ok(self.load(ast)?.into_iter().next().unwrap_or(Dynamic::UNIT))
+    }
+
+    fn end(&'static self, ast: SelectAst, last: bool) -> ScriptResult<Dynamic> {
+        let found = self.load((self.end)(ast, last))?.into_iter().next();
+        Ok(found.unwrap_or(Dynamic::UNIT))
+    }
+
+    fn count(&'static self, ast: SelectAst) -> ScriptResult<Dynamic> {
+        let counted = wait(async move {
+            let db = Current::get()?;
+            crate::query::count_records(ast, false, (self.table, self.columns), &db).await
+        })?;
+        Ok(counted.into())
+    }
+
+    fn index(&self, column: &str) -> Option<usize> {
+        self.columns.iter().position(|c| c.name == column)
+    }
+
+    /// The name a script uses for a column: its field, or the column name when one field has
+    /// several (a polymorphic reference's kind and key).
+    fn property(&self, info: &ColumnInfo) -> &'static str {
+        if self.columns.iter().filter(|c| c.field == info.field).count() > 1 {
+            info.name
+        } else {
+            info.field
         }
-        let Some(row) = query.load()?.into_iter().next() else {
-            return Ok(());
-        };
-        let agreed: Vec<(&'static str, Bind)> = M::COLUMNS
+    }
+
+    /// The column the script names, by field or column name.
+    fn column(&self, name: &str) -> ScriptResult<&'static ColumnInfo> {
+        self.columns
             .iter()
-            .enumerate()
-            .filter(|(_, info)| !info.primary_key)
-            .filter_map(|(at, info)| {
-                let now = row.record.__bind_at(at)?;
-                let here = self.record.__bind_at(at)?;
-                same(info, &now, &here).then_some((info.name, now))
-            })
-            .collect();
-        self.stored = self.stored.__with_binds(&agreed);
-        Ok(())
+            .find(|c| self.property(c) == name || c.name == name)
+            .ok_or_else(|| error(format!("{} has no column `{name}`", self.name)))
     }
 
-    fn bind(&self, column: &str) -> Option<Bind> {
-        self.record.__bind_at(index::<M>(column)?)
+    /// Whether a script may not assign the column.
+    fn is_fixed(&self, info: &ColumnInfo) -> bool {
+        info.primary_key
+            || info.readonly
+            || info.generated
+            || self.lock_version == Some(info.name)
     }
+}
 
-    /// Assigns a column, refusing a value the model's field cannot hold.
-    fn assign(&mut self, info: &'static ColumnInfo, value: &Dynamic) -> ScriptResult<()> {
-        if info.primary_key || info.readonly || info.generated || M::LOCK_VERSION == Some(info.name)
-        {
-            return Err(error(format!(
-                "`{}` of {} cannot be assigned",
-                info.field,
-                M::NAME
-            )));
-        }
-        let bind = written_bind::<M>(info, value)?;
-        let before = self.bind(info.name);
-        let record = self.record.__with_binds(&[(info.name, bind.clone())]);
-        let kept = index::<M>(info.name).and_then(|at| record.__bind_at(at));
-        // A field that cannot hold the value keeps what it had; one that can may give it back in
-        // another form (a numeric, a typed JSON document).
-        let refused = kept.as_ref().is_none_or(|kept| {
-            !same(info, kept, &bind)
-                && before.as_ref() == Some(kept)
-                && to_dynamic(kept).to_string() != to_dynamic(&bind).to_string()
-        });
-        if refused {
-            return Err(error(format!(
-                "`{}` of {} cannot hold {value:?}",
-                info.field,
-                M::NAME
-            )));
-        }
-        self.record = record;
-        Ok(())
+/// Assigns a column, refusing a value the model's field cannot hold.
+fn assign(
+    kind: &Kind,
+    record: &mut dyn AnyRecord,
+    info: &'static ColumnInfo,
+    value: &Dynamic,
+) -> ScriptResult<()> {
+    if kind.is_fixed(info) {
+        return Err(error(format!(
+            "`{}` of {} cannot be assigned",
+            info.field, kind.name
+        )));
     }
+    let bind = written_bind(kind, info, value)?;
+    let at = kind.index(info.name).unwrap_or(usize::MAX);
+    let before = record.now(at);
+    // A field that cannot hold the value keeps what it had; one that can may give it back in
+    // another form (a numeric, a typed JSON document).
+    let held = |kept: Option<&Bind>| {
+        kept.is_some_and(|kept| {
+            same(info, kept, &bind)
+                || before.as_ref() != Some(kept)
+                || to_dynamic(kept).to_string() == to_dynamic(&bind).to_string()
+        })
+    };
+    if !record.set(&[(info.name, bind.clone())], at, &held) {
+        return Err(error(format!(
+            "`{}` of {} cannot hold {value:?}",
+            info.field, kind.name
+        )));
+    }
+    Ok(())
+}
 
-    /// The columns that differ from the stored row.
-    fn changes(&self) -> Vec<(&'static str, Bind)> {
-        M::COLUMNS
+/// The columns that differ from the stored row.
+fn changes(kind: &Kind, record: &dyn AnyRecord) -> Sets {
+    kind.columns
+        .iter()
+        .enumerate()
+        .filter(|(_, info)| !kind.is_fixed(info))
+        .filter_map(|(at, info)| {
+            let now = record.now(at)?;
+            let was = record.was(at)?;
+            (!same(info, &now, &was)).then_some((info.name, now))
+        })
+        .collect()
+}
+
+/// The column as the script reads it: an encrypted one as its plaintext.
+fn read(kind: &Kind, record: &dyn AnyRecord, at: usize, info: &ColumnInfo) -> Dynamic {
+    if is_opaque(kind, info) {
+        return "[FILTERED]".into();
+    }
+    let Some(bind) = record.now(at) else {
+        return Dynamic::UNIT;
+    };
+    match plaintext(info, &bind) {
+        Some(text) => text.into(),
+        None => to_dynamic(&bind),
+    }
+}
+
+/// The columns as a script map, with filtered and encrypted ones masked.
+fn attributes(kind: &Kind, record: &dyn AnyRecord) -> Map {
+    kind.columns
+        .iter()
+        .enumerate()
+        .map(|(at, info)| {
+            let value = record.now(at).map_or(Dynamic::UNIT, |bind| {
+                let null = matches!(bind, Bind::Null(_));
+                if is_opaque(kind, info)
+                    || !null && (info.encryption.is_some() || (kind.hides)(info.field))
+                {
+                    "[FILTERED]".into()
+                } else {
+                    to_dynamic(&bind)
+                }
+            });
+            (kind.property(info).into(), value)
+        })
+        .collect()
+}
+
+/// The values of `columns`, one entry per row: the value itself for one column, an array for
+/// several (Rails `pluck`). The rows are read whole, so a value is what the record shows.
+fn pluck(kind: &'static Kind, ast: SelectAst, columns: &[Dynamic]) -> ScriptResult<rhai::Array> {
+    let columns = columns
+        .iter()
+        .map(|name| {
+            let name = name
+                .clone()
+                .into_immutable_string()
+                .map_err(|_| error("pluck takes column names, as text"))?;
+            let info = kind.column(&name)?;
+            kind.index(info.name)
+                .map(|at| (at, info))
+                .ok_or_else(|| error(format!("{} has no column `{name}`", kind.name)))
+        })
+        .collect::<ScriptResult<Vec<_>>>()?;
+    let values = |record: &dyn AnyRecord| match columns.as_slice() {
+        [(at, info)] => read(kind, record, *at, info),
+        several => several
             .iter()
-            .enumerate()
-            .filter(|(_, info)| {
-                !info.primary_key
-                    && !info.readonly
-                    && !info.generated
-                    && M::LOCK_VERSION != Some(info.name)
-            })
-            .filter_map(|(at, info)| {
-                let now = self.record.__bind_at(at)?;
-                let was = self.stored.__bind_at(at)?;
-                (!same(info, &now, &was)).then_some((info.name, now))
-            })
-            .collect()
-    }
+            .map(|(at, info)| read(kind, record, *at, info))
+            .collect::<Vec<_>>()
+            .into(),
+    };
+    kind.load(ast)?
+        .iter()
+        .map(|record| kind.of(record, values))
+        .collect()
+}
 
-    /// The column as the script reads it: an encrypted one as its plaintext.
-    fn read(&self, at: usize, info: &ColumnInfo) -> Dynamic {
-        if is_opaque::<M>(info) {
-            return "[FILTERED]".into();
-        }
-        let Some(bind) = self.record.__bind_at(at) else {
-            return Dynamic::UNIT;
-        };
-        match plaintext(info, &bind) {
-            Some(text) => text.into(),
-            None => to_dynamic(&bind),
-        }
+/// What the prompt prints for a query: its first records.
+fn inspect(kind: &'static Kind, mut ast: SelectAst) -> ScriptResult<Dynamic> {
+    ast.cap(SHOWN as u64 + 1);
+    let records = kind.load(ast)?;
+    let mut text = records
+        .iter()
+        .take(SHOWN)
+        .map(|record| kind.of(record, |record| record.inspect()))
+        .collect::<ScriptResult<Vec<String>>>()?;
+    if records.len() > SHOWN {
+        text.push("..".to_string());
     }
-
-    /// The columns as a script map, with filtered and encrypted ones masked.
-    fn attributes(&self) -> rhai::Map {
-        M::COLUMNS
-            .iter()
-            .enumerate()
-            .map(|(at, info)| {
-                let value = self.record.__bind_at(at).map_or(Dynamic::UNIT, |bind| {
-                    let hidden = is_opaque::<M>(info)
-                        || info.encryption.is_some() && !matches!(bind, Bind::Null(_))
-                        || crate::inspect::attribute::<M>(info.field, &bind) == "[FILTERED]";
-                    if hidden {
-                        "[FILTERED]".into()
-                    } else {
-                        to_dynamic(&bind)
-                    }
-                });
-                (property::<M>(info).into(), value)
-            })
-            .collect()
-    }
+    Ok(format!("[{}]", text.join(", ")).into())
 }
 
 /// The entered console's database.
@@ -257,20 +517,6 @@ fn database() -> ScriptResult<crate::exec::Db> {
     super::HERE
         .with(|here| here.borrow().as_ref().map(|runtime| runtime.db.clone()))
         .ok_or_else(|| error("no console is running on this thread"))
-}
-
-fn index<M: Model>(column: &str) -> Option<usize> {
-    M::COLUMNS.iter().position(|c| c.name == column)
-}
-
-/// The name a script uses for a column: its field, or the column name when one field has several
-/// (a polymorphic reference's kind and key).
-fn property<M: Model>(info: &ColumnInfo) -> &'static str {
-    if M::COLUMNS.iter().filter(|c| c.field == info.field).count() > 1 {
-        info.name
-    } else {
-        info.field
-    }
 }
 
 fn plaintext(info: &ColumnInfo, bind: &Bind) -> Option<String> {
@@ -291,8 +537,8 @@ fn same(info: &ColumnInfo, a: &Bind, b: &Bind) -> bool {
 }
 
 /// The bind that writes a script value to a column: an encrypted one is sealed.
-fn written_bind<M: Model>(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
-    refuse_opaque::<M>(info)?;
+fn written_bind(kind: &Kind, info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
+    refuse_opaque(kind, info)?;
     let bind = from_dynamic(info.logical, value)?;
     let (Some(encryption), Bind::Text(text)) = (&info.encryption, &bind) else {
         return Ok(bind);
@@ -305,8 +551,8 @@ fn written_bind<M: Model>(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bi
 }
 
 /// Every bind a stored row may hold for a script value in a condition.
-fn matched_binds<M: Model>(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Vec<Bind>> {
-    refuse_opaque::<M>(info)?;
+fn matched_binds(kind: &Kind, info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Vec<Bind>> {
+    refuse_opaque(kind, info)?;
     let bind = from_dynamic(info.logical, value)?;
     let (Some(encryption), Bind::Text(text)) = (&info.encryption, &bind) else {
         return Ok(vec![bind]);
@@ -332,102 +578,6 @@ impl<M: Model> ConsoleQuery<M> {
     pub const fn new(query: Query<M>) -> Self {
         Self(query)
     }
-
-    fn load(self) -> ScriptResult<Vec<ConsoleRecord<M>>> {
-        Ok(wait(self.0.all())?
-            .into_iter()
-            .map(ConsoleRecord::new)
-            .collect())
-    }
-
-    fn array(self) -> ScriptResult<rhai::Array> {
-        Ok(self.load()?.into_iter().map(Dynamic::from).collect())
-    }
-
-    /// The first row as the query stands (no ordering added).
-    fn one(self) -> ScriptResult<Dynamic> {
-        let mut ast = self.0.into_ast();
-        ast.cap(1);
-        Ok(Self(Query::from_ast(ast))
-            .load()?
-            .into_iter()
-            .next()
-            .map_or(Dynamic::UNIT, Dynamic::from))
-    }
-
-    fn end(self, last: bool) -> ScriptResult<Dynamic> {
-        let db = database()?;
-        let found = if last {
-            wait(self.0.last_unchecked(&db))?
-        } else {
-            wait(self.0.first_unchecked(&db))?
-        };
-        Ok(found.map_or(Dynamic::UNIT, |record| {
-            Dynamic::from(ConsoleRecord::new(record))
-        }))
-    }
-
-    /// The values of `columns`, one entry per row: the value itself for one column, an array for
-    /// several (Rails `pluck`). The rows are read whole, so a value is what the record shows.
-    fn pluck(self, columns: &[Dynamic]) -> ScriptResult<rhai::Array> {
-        let columns = columns
-            .iter()
-            .map(|name| {
-                let name = name
-                    .clone()
-                    .into_immutable_string()
-                    .map_err(|_| error("pluck takes column names, as text"))?;
-                let info = column::<M>(&name)?;
-                index::<M>(info.name)
-                    .map(|at| (at, info))
-                    .ok_or_else(|| error(format!("{} has no column `{name}`", M::NAME)))
-            })
-            .collect::<ScriptResult<Vec<_>>>()?;
-        let values = |record: &ConsoleRecord<M>| match columns.as_slice() {
-            [(at, info)] => record.read(*at, info),
-            several => several
-                .iter()
-                .map(|(at, info)| record.read(*at, info))
-                .collect::<Vec<_>>()
-                .into(),
-        };
-        Ok(self.load()?.iter().map(values).collect())
-    }
-
-    fn none(self) -> Self {
-        Self(self.0.none())
-    }
-
-    fn count(self) -> ScriptResult<i64> {
-        wait(self.0.count())
-    }
-
-    fn and(self, node: Node) -> Self {
-        let mut ast = self.0.into_ast();
-        ast.and_filter(node);
-        Self(Query::from_ast(ast))
-    }
-
-    fn ordered(self, column: &'static str, desc: bool) -> Self {
-        let mut ast = self.0.into_ast();
-        ast.order.push(OrderAst {
-            expr: column_node::<M>(column),
-            desc,
-            nulls: None,
-            bare: false,
-        });
-        Self(Query::from_ast(ast))
-    }
-
-    fn limit(self, rows: u64) -> Self {
-        Self(self.0.limit(rows))
-    }
-
-    fn offset(self, rows: u64) -> Self {
-        let mut ast = self.0.into_ast();
-        ast.offset = Some(rows);
-        Self(Query::from_ast(ast))
-    }
 }
 
 impl<M: Model> IntoIterator for ConsoleQuery<M> {
@@ -435,33 +585,15 @@ impl<M: Model> IntoIterator for ConsoleQuery<M> {
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        match self.load() {
-            Ok(records) => records.into_iter().map(Ok).collect::<Vec<_>>(),
+        match M::KIND.load(self.0.into_ast()) {
+            Ok(records) => records
+                .into_iter()
+                .filter_map(|record| record.try_cast().map(Ok))
+                .collect::<Vec<_>>(),
             Err(failed) => vec![Err(failed)],
         }
         .into_iter()
     }
-}
-
-/// `M::query()` with its default scope, without the eager loads the model declares: the console
-/// reads associations when a script asks for them.
-fn plain<M: Model>() -> Query<M> {
-    Query::from_ast(M::query().into_ast())
-}
-
-const fn column_node<M: Model>(column: &'static str) -> Node {
-    Node::Column {
-        table: M::TABLE,
-        column,
-    }
-}
-
-/// The column of `M` the script names, by field or column name.
-fn column<M: Model>(name: &str) -> ScriptResult<&'static ColumnInfo> {
-    M::COLUMNS
-        .iter()
-        .find(|c| property::<M>(c) == name || c.name == name)
-        .ok_or_else(|| error(format!("{} has no column `{name}`", M::NAME)))
 }
 
 /// The `belongs_to`s of a model, shared by every function that takes a map: they are named after
@@ -471,10 +603,19 @@ type Parents = Rc<RefCell<Vec<Parent>>>;
 /// What a `belongs_to` turns a record into: the values of its key columns.
 struct Parent {
     name: &'static str,
-    /// The columns of this model, matched by position with the values.
+    /// The columns of this model, matched by position with the target's.
     keys: Vec<&'static str>,
-    #[allow(clippy::type_complexity)]
-    values: Box<dyn Fn(&Dynamic) -> Option<Vec<Bind>>>,
+    target: &'static Kind,
+    columns: Vec<&'static str>,
+}
+
+impl Parent {
+    fn values(&self, value: &Dynamic) -> Option<Vec<Bind>> {
+        self.target.with(value, |parent| {
+            let at = |column: &&'static str| parent.now(self.target.index(column)?);
+            self.columns.iter().map(at).collect()
+        })?
+    }
 }
 
 /// `#{ title: "x", user: ann }` as columns and values. `None` is SQL `NULL`; an array is kept
@@ -486,7 +627,7 @@ enum Given {
     Any(&'static str, rhai::Array),
 }
 
-fn given<M: Model>(parents: &Parents, map: rhai::Map) -> ScriptResult<Vec<Given>> {
+fn given(kind: &Kind, parents: &Parents, map: Map) -> ScriptResult<Vec<Given>> {
     let parents = parents.borrow();
     let mut given = Vec::new();
     for (name, value) in map {
@@ -495,10 +636,11 @@ fn given<M: Model>(parents: &Parents, map: rhai::Map) -> ScriptResult<Vec<Given>
                 parent
                     .keys
                     .iter()
-                    .map(|key| Ok(Bind::Null(column::<M>(key)?.logical)))
+                    .map(|key| Ok(Bind::Null(kind.column(key)?.logical)))
                     .collect::<ScriptResult<Vec<_>>>()?
             } else {
-                (parent.values)(&value)
+                parent
+                    .values(&value)
                     .ok_or_else(|| error(format!("`{name}` takes a record of its association")))?
             };
             given.extend(
@@ -510,7 +652,7 @@ fn given<M: Model>(parents: &Parents, map: rhai::Map) -> ScriptResult<Vec<Given>
             );
             continue;
         }
-        let info = column::<M>(&name)?;
+        let info = kind.column(&name)?;
         match value.clone().try_cast::<rhai::Array>() {
             Some(items) => given.push(Given::Any(info.name, items)),
             None => given.push(Given::One(info.name, value)),
@@ -520,11 +662,11 @@ fn given<M: Model>(parents: &Parents, map: rhai::Map) -> ScriptResult<Vec<Given>
 }
 
 /// `column IN (binds)`, with `IS NULL` for the `NULL`s; `None` when nothing can match.
-fn matches<M: Model>(column: &'static str, binds: Vec<Bind>) -> Option<Node> {
+fn matches(kind: &Kind, column: &'static str, binds: Vec<Bind>) -> Option<Node> {
     let (nulls, values): (Vec<_>, Vec<_>) = binds
         .into_iter()
         .partition(|bind| matches!(bind, Bind::Null(_)));
-    let node = || column_node::<M>(column);
+    let node = || Node::column(kind.table, column);
     let is_null = (!nulls.is_empty()).then(|| Node::IsNull(Box::new(node())));
     let is_in = match values.len() {
         0 => None,
@@ -544,35 +686,51 @@ fn matches<M: Model>(column: &'static str, binds: Vec<Bind>) -> Option<Node> {
     }
 }
 
-/// `query` narrowed by `map`, as Rails' `where(hash)`.
-fn narrowed<M: Model>(
-    mut query: ConsoleQuery<M>,
+/// `ast` with the rows whose `column` holds one of `binds`.
+fn holding(kind: &Kind, ast: &mut SelectAst, column: &'static str, binds: Vec<Bind>) {
+    match matches(kind, column, binds) {
+        Some(node) => ast.and_filter(node),
+        None => ast.match_nothing(),
+    }
+}
+
+/// `ast` narrowed by `map`, as Rails' `where(hash)`.
+fn narrowed(
+    kind: &Kind,
+    mut ast: SelectAst,
     parents: &Parents,
-    map: rhai::Map,
-) -> ScriptResult<ConsoleQuery<M>> {
-    for given in given::<M>(parents, map)? {
-        let (column_name, binds) = match given {
+    map: Map,
+) -> ScriptResult<SelectAst> {
+    for given in given(kind, parents, map)? {
+        let (column, binds) = match given {
             Given::Keys(name, bind) => (name, vec![bind]),
-            Given::One(name, value) => (name, matched_binds::<M>(column::<M>(name)?, &value)?),
+            Given::One(name, value) => (name, matched_binds(kind, kind.column(name)?, &value)?),
             Given::Any(name, items) => {
-                let info = column::<M>(name)?;
+                let info = kind.column(name)?;
                 let mut binds = Vec::new();
                 for item in &items {
-                    binds.extend(matched_binds::<M>(info, item)?);
+                    binds.extend(matched_binds(kind, info, item)?);
                 }
                 (name, binds)
             }
         };
-        query = match matches::<M>(column_name, binds) {
-            Some(node) => query.and(node),
-            None => query.none(),
-        };
+        holding(kind, &mut ast, column, binds);
     }
-    Ok(query)
+    Ok(ast)
+}
+
+fn push_order(kind: &Kind, ast: &mut SelectAst, name: &str, desc: bool) -> ScriptResult<()> {
+    ast.order.push(OrderAst {
+        expr: Node::column(kind.table, kind.column(name)?.name),
+        desc,
+        nulls: None,
+        bare: false,
+    });
+    Ok(())
 }
 
 /// `order("title")`, `order("created_at desc, id")`.
-fn order_by<M: Model>(mut query: ConsoleQuery<M>, terms: &str) -> ScriptResult<ConsoleQuery<M>> {
+fn order_by(kind: &Kind, mut ast: SelectAst, terms: &str) -> ScriptResult<SelectAst> {
     for term in terms.split(',') {
         let mut words = term.split_whitespace();
         let name = words.next().unwrap_or_default();
@@ -580,23 +738,21 @@ fn order_by<M: Model>(mut query: ConsoleQuery<M>, terms: &str) -> ScriptResult<C
         if words.next().is_some() {
             return Err(error(format!("cannot order by `{term}`")));
         }
-        query = query.ordered(column::<M>(name)?.name, desc);
+        push_order(kind, &mut ast, name, desc)?;
     }
-    Ok(query)
+    Ok(ast)
 }
 
 /// `order(#{ created_at: "desc" })`.
-fn order_by_map<M: Model>(
-    mut query: ConsoleQuery<M>,
-    terms: rhai::Map,
-) -> ScriptResult<ConsoleQuery<M>> {
+fn order_by_map(kind: &Kind, mut ast: SelectAst, terms: Map) -> ScriptResult<SelectAst> {
     for (name, way) in terms {
         let way = way
             .into_immutable_string()
             .map_err(|_| error("order takes `\"asc\"` or `\"desc\"`"))?;
-        query = query.ordered(column::<M>(&name)?.name, direction(&way)?);
+        let desc = direction(&way)?;
+        push_order(kind, &mut ast, &name, desc)?;
     }
-    Ok(query)
+    Ok(ast)
 }
 
 fn direction(word: &str) -> ScriptResult<bool> {
@@ -611,104 +767,128 @@ fn rows(n: i64) -> ScriptResult<u64> {
     u64::try_from(n).map_err(|_| error("a row count cannot be negative"))
 }
 
-fn record_of<M: Model>(value: &Dynamic) -> Option<ConsoleRecord<M>> {
-    value.clone().try_cast::<ConsoleRecord<M>>()
+/// The record with the key `id`.
+fn find(kind: &'static Kind, mut ast: SelectAst, id: &Dynamic) -> ScriptResult<Dynamic> {
+    let keys: Vec<_> = kind.columns.iter().filter(|c| c.primary_key).collect();
+    // A composite key is an array, in the key's order.
+    let values = match id.clone().try_cast::<rhai::Array>() {
+        Some(values) if keys.len() > 1 => values,
+        _ => vec![id.clone()],
+    };
+    if values.len() != keys.len() {
+        return Err(error(format!(
+            "{} is found by {} key values",
+            kind.name,
+            keys.len()
+        )));
+    }
+    for (key, value) in keys.iter().zip(&values) {
+        holding(kind, &mut ast, key.name, matched_binds(kind, key, value)?);
+    }
+    let found = kind.one(ast)?;
+    if found.is_unit() {
+        let names: Vec<_> = keys.iter().map(|k| k.field).collect();
+        return Err(error(format!(
+            "Couldn't find {} with '{}'={id}",
+            kind.name,
+            names.join(", ")
+        )));
+    }
+    Ok(found)
+}
+
+/// The type of an argument that takes any value.
+const ANY: TypeId = TypeId::of::<Dynamic>();
+
+/// A function on a value of the console: the value, then the other arguments.
+type Method = Box<dyn Fn(&mut Dynamic, &mut [&mut Dynamic]) -> ScriptResult<Dynamic>>;
+
+/// Adds a method of the type `on` to the engine; `takes` are the types of its other arguments.
+fn method(engine: &mut Engine, name: &str, on: TypeId, takes: &[TypeId], method: Method) {
+    let types: Vec<TypeId> = std::iter::once(on).chain(takes.iter().copied()).collect();
+    engine.register_raw_fn(name, types, move |_, args| match args {
+        [it, others @ ..] => method(it, others),
+        [] => Err(error("a method needs a receiver")),
+    });
+}
+
+/// The next argument, of the type the function was registered with.
+fn argument<T: Clone + 'static>(args: &mut [&mut Dynamic], at: usize) -> ScriptResult<T> {
+    args.get_mut(at)
+        .and_then(|value| std::mem::take(&mut **value).try_cast::<T>())
+        .ok_or_else(|| error("a function got an argument it does not take"))
 }
 
 /// One model being registered. `#[model]` makes one, names what the model has and
 /// [finishes](Self::finish) it.
 pub struct Registration<'e, M: Model> {
+    model: Registering<'e>,
+    _model: PhantomData<fn() -> M>,
+}
+
+/// A [`Registration`], the model aside.
+struct Registering<'e> {
+    kind: &'static Kind,
     engine: &'e mut Engine,
     name: &'static str,
     module: Module,
     parents: Parents,
-    _model: PhantomData<fn() -> M>,
+}
+
+/// What a `writable` model does with its rows.
+struct Writes {
+    defaults: fn() -> Sets,
+    /// Writes the columns to the row of the record, and gives the record as it then is.
+    save: fn(&Dynamic, Sets) -> Option<Work<Dynamic>>,
+    /// Puts a record in the place of another.
+    put: fn(&mut Dynamic, Dynamic),
+    destroy: fn(&Dynamic) -> Option<Work<()>>,
+    delete: fn(&Dynamic) -> Option<Work<()>>,
+    create: fn(crate::exec::Db, Sets) -> Work<Dynamic>,
 }
 
 impl<'e, M: Model> Registration<'e, M> {
     /// Starts on the model `name` (`"Post"`): its record type and columns.
     pub fn new(engine: &'e mut Engine, name: &'static str) -> Self {
-        MODELS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(name);
         engine.register_type_with_name::<ConsoleRecord<M>>(name);
         engine.register_type_with_name::<ConsoleQuery<M>>(&format!("{name}Query"));
-        for (at, info) in M::COLUMNS.iter().enumerate() {
-            let name = property::<M>(info);
-            engine.register_get(name, move |it: &mut ConsoleRecord<M>| it.read(at, info));
-            engine.register_set(name, move |it: &mut ConsoleRecord<M>, value: Dynamic| {
-                it.assign(info, &value)
-            });
-        }
-        engine
-            .register_fn("inspect", |it: &mut ConsoleRecord<M>| it.record.inspect())
-            .register_fn("to_string", |it: &mut ConsoleRecord<M>| it.record.inspect())
-            .register_fn("to_json", |it: &mut ConsoleRecord<M>| it.attributes())
-            .register_fn("attributes", |it: &mut ConsoleRecord<M>| it.attributes());
         Self {
-            engine,
-            name,
-            module: Module::new(),
-            parents: Parents::default(),
+            model: Registering::new(engine, name, M::KIND),
             _model: PhantomData,
         }
     }
 
     /// Keeps the console off the column of the field `name`; see [`OPAQUE`].
     pub fn opaque(&mut self, name: &'static str) {
-        if let Some(info) = M::COLUMNS.iter().find(|c| c.field == name) {
-            OPAQUE
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert((M::TABLE, info.name));
-        }
+        self.model.opaque(name);
     }
 
     /// An association: `post.comments()` is a query, `post.user()` a record or `()`. A
     /// `belongs_to` can also be named in conditions (`filter(#{ user: ann })`).
     pub fn relation<R: Relation<Source = M>>(&mut self, _relation: R) {
-        let single = <R::Card as Cardinality>::SINGLE;
-        self.engine.register_fn(
+        self.model.relation(
             R::NAME,
-            move |it: &mut ConsoleRecord<M>| -> ScriptResult<Dynamic> {
-                let query = match R::source_key(&it.record) {
-                    Some(key) => crate::query::related_query_of::<R>(&it.record, &key),
-                    None => Query::<R::Target>::new().none(),
-                };
-                let query = ConsoleQuery::new(query);
-                if single {
-                    query.one()
-                } else {
-                    Ok(Dynamic::from(query))
-                }
+            <R::Card as Cardinality>::SINGLE,
+            <R::Target as Kinded>::KIND,
+            |it| {
+                let it = it.read_lock::<ConsoleRecord<M>>()?;
+                let key = R::source_key(&it.record)?;
+                Some(crate::query::related_query_of::<R>(&it.record, &key).into_ast())
             },
         );
-        if R::KIND != "belongs_to" {
-            return;
+        if R::KIND == "belongs_to" {
+            self.model
+                .parent(R::NAME, <R::Target as Kinded>::KIND, R::hops());
         }
-        let Some(hop) = R::hops().into_iter().next() else {
-            return;
-        };
-        let targets = hop.to_cols();
-        self.parents.borrow_mut().push(Parent {
-            name: R::NAME,
-            keys: hop.source_cols(),
-            values: Box::new(move |value| {
-                let parent = record_of::<R::Target>(value)?;
-                targets.iter().map(|column| parent.bind(column)).collect()
-            }),
-        });
     }
 
     /// A scope without arguments: `Post::published()` and `query.published()`.
     pub fn scope0(&mut self, name: &'static str, scope: fn(Query<M>) -> Query<M>) {
-        self.module
-            .set_native_fn(name, move || Ok(ConsoleQuery::new(scope(plain::<M>()))));
-        self.engine
-            .register_fn(name, move |it: &mut ConsoleQuery<M>| {
-                ConsoleQuery(scope(it.0.clone()))
-            });
+        self.model.scope(
+            name,
+            0,
+            Rc::new(move |ast, _| Ok(scope(Query::from_ast(ast)).into_ast())),
+        );
     }
 
     /// A scope with one argument.
@@ -717,13 +897,11 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         scope: fn(Query<M>, Dynamic) -> ScriptResult<Query<M>>,
     ) {
-        self.module.set_native_fn(name, move |a: Dynamic| {
-            scope(plain::<M>(), a).map(ConsoleQuery::new)
-        });
-        self.engine
-            .register_fn(name, move |it: &mut ConsoleQuery<M>, a: Dynamic| {
-                scope(it.0.clone(), a).map(ConsoleQuery::new)
-            });
+        self.model.scope(
+            name,
+            1,
+            Rc::new(move |ast, [a, _]| Ok(scope(Query::from_ast(ast), a)?.into_ast())),
+        );
     }
 
     /// A scope with two arguments.
@@ -732,15 +910,10 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         scope: fn(Query<M>, Dynamic, Dynamic) -> ScriptResult<Query<M>>,
     ) {
-        self.module
-            .set_native_fn(name, move |a: Dynamic, b: Dynamic| {
-                scope(plain::<M>(), a, b).map(ConsoleQuery::new)
-            });
-        self.engine.register_fn(
+        self.model.scope(
             name,
-            move |it: &mut ConsoleQuery<M>, a: Dynamic, b: Dynamic| {
-                scope(it.0.clone(), a, b).map(ConsoleQuery::new)
-            },
+            2,
+            Rc::new(move |ast, [a, b]| Ok(scope(Query::from_ast(ast), a, b)?.into_ast())),
         );
     }
 
@@ -750,7 +923,11 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         method: fn(&mut ConsoleRecord<M>) -> ScriptResult<Dynamic>,
     ) {
-        self.engine.register_fn(name, method);
+        self.model.method(
+            name,
+            0,
+            Box::new(move |it, _| Some(method(&mut *it.write_lock()?))),
+        );
     }
 
     /// A `#[console]` method of a record with one argument.
@@ -759,7 +936,11 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         method: fn(&mut ConsoleRecord<M>, Dynamic) -> ScriptResult<Dynamic>,
     ) {
-        self.engine.register_fn(name, method);
+        self.model.method(
+            name,
+            1,
+            Box::new(move |it, [a, _]| Some(method(&mut *it.write_lock()?, a))),
+        );
     }
 
     /// A `#[console]` method of a record with two arguments.
@@ -768,12 +949,16 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         method: fn(&mut ConsoleRecord<M>, Dynamic, Dynamic) -> ScriptResult<Dynamic>,
     ) {
-        self.engine.register_fn(name, method);
+        self.model.method(
+            name,
+            2,
+            Box::new(move |it, [a, b]| Some(method(&mut *it.write_lock()?, a, b))),
+        );
     }
 
     /// A `#[console]` function of the model: `Post::publish_all()`.
     pub fn function0(&mut self, name: &'static str, function: fn() -> ScriptResult<Dynamic>) {
-        self.module.set_native_fn(name, function);
+        self.model.function0(name, function);
     }
 
     /// A `#[console]` function of the model with one argument.
@@ -782,7 +967,7 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         function: fn(Dynamic) -> ScriptResult<Dynamic>,
     ) {
-        self.module.set_native_fn(name, function);
+        self.model.function1(name, function);
     }
 
     /// A `#[console]` function of the model with two arguments.
@@ -791,184 +976,17 @@ impl<'e, M: Model> Registration<'e, M> {
         name: &'static str,
         function: fn(Dynamic, Dynamic) -> ScriptResult<Dynamic>,
     ) {
-        self.module.set_native_fn(name, function);
+        self.model.function2(name, function);
     }
 
     /// A method of a `#[console]` block that is not marked: calling it says how to allow it.
     pub fn hidden(&mut self, name: &'static str, arguments: usize) {
-        let refuse = move || -> ScriptResult<Dynamic> { Err(error(not_callable(name))) };
-        match arguments {
-            0 => {
-                self.engine
-                    .register_fn(name, move |_: &mut ConsoleRecord<M>| refuse());
-            }
-            1 => {
-                self.engine
-                    .register_fn(name, move |_: &mut ConsoleRecord<M>, _: Dynamic| refuse());
-            }
-            _ => {
-                self.engine.register_fn(
-                    name,
-                    move |_: &mut ConsoleRecord<M>, _: Dynamic, _: Dynamic| refuse(),
-                );
-            }
-        }
+        self.model.hidden(name, arguments);
     }
 
     /// The namespace and the query value. Call last: conditions know the associations named.
-    pub fn finish(mut self) {
-        self.queries();
-        self.conditions();
-        self.engine
-            .register_static_module(self.name, self.module.into());
-    }
-
-    fn queries(&mut self) {
-        let all = || ConsoleQuery::new(plain::<M>());
-        self.module.set_native_fn("query", move || Ok(all()));
-        self.module.set_native_fn("all", move || all().array());
-        self.module.set_native_fn("count", move || all().count());
-        self.module
-            .set_native_fn("limit", move |n: i64| Ok(all().limit(rows(n)?)));
-        self.module
-            .set_native_fn("order", move |terms: rhai::ImmutableString| {
-                order_by(all(), &terms)
-            });
-        self.module
-            .set_native_fn("order", move |terms: rhai::Map| order_by_map(all(), terms));
-        self.module
-            .set_native_fn("pluck", move |name: rhai::ImmutableString| {
-                all().pluck(&[name.into()])
-            });
-        self.module
-            .set_native_fn("pluck", move |names: rhai::Array| all().pluck(&names));
-        self.engine
-            .register_fn(
-                "pluck",
-                |it: &mut ConsoleQuery<M>, name: rhai::ImmutableString| {
-                    it.clone().pluck(&[name.into()])
-                },
-            )
-            .register_fn("pluck", |it: &mut ConsoleQuery<M>, names: rhai::Array| {
-                it.clone().pluck(&names)
-            });
-        self.engine
-            .register_iterator_result::<ConsoleQuery<M>, ConsoleRecord<M>>();
-        self.engine
-            .register_fn("all", |it: &mut ConsoleQuery<M>| it.clone().array())
-            .register_fn("to_a", |it: &mut ConsoleQuery<M>| it.clone().array())
-            .register_fn("count", |it: &mut ConsoleQuery<M>| it.clone().count())
-            .register_fn("len", |it: &mut ConsoleQuery<M>| it.clone().count())
-            .register_fn("exists", |it: &mut ConsoleQuery<M>| {
-                wait(it.0.clone().exists())
-            })
-            .register_fn("is_empty", |it: &mut ConsoleQuery<M>| {
-                wait(it.0.clone().exists()).map(|exists| !exists)
-            })
-            .register_fn("limit", |it: &mut ConsoleQuery<M>, n: i64| {
-                rows(n).map(|n| it.clone().limit(n))
-            })
-            .register_fn("offset", |it: &mut ConsoleQuery<M>, n: i64| {
-                rows(n).map(|n| it.clone().offset(n))
-            })
-            .register_fn(
-                "order",
-                |it: &mut ConsoleQuery<M>, terms: rhai::ImmutableString| {
-                    order_by(it.clone(), &terms)
-                },
-            )
-            .register_fn("order", |it: &mut ConsoleQuery<M>, terms: rhai::Map| {
-                order_by_map(it.clone(), terms)
-            })
-            .register_fn(
-                "inspect",
-                |it: &mut ConsoleQuery<M>| -> ScriptResult<String> {
-                    let limit = it.0.clone().into_ast().limit;
-                    let shown = SHOWN as u64 + 1;
-                    let records = it
-                        .clone()
-                        .limit(limit.map_or(shown, |limit| limit.min(shown)))
-                        .load()?;
-                    let mut text: Vec<String> = records
-                        .iter()
-                        .take(SHOWN)
-                        .map(|it| it.record.inspect())
-                        .collect();
-                    if records.len() > SHOWN {
-                        text.push("..".to_string());
-                    }
-                    Ok(format!("[{}]", text.join(", ")))
-                },
-            )
-            .register_fn("to_json", |it: &mut ConsoleQuery<M>| it.clone().array());
-    }
-
-    fn conditions(&mut self) {
-        let parents = &self.parents;
-        let all = || ConsoleQuery::new(plain::<M>());
-        let by = parents.clone();
-        self.module
-            .set_native_fn("filter", move |map: rhai::Map| narrowed(all(), &by, map));
-        let by = parents.clone();
-        self.module.set_native_fn("find_by", move |map: rhai::Map| {
-            narrowed(all(), &by, map)?.one()
-        });
-        let by = parents.clone();
-        self.engine
-            .register_fn("filter", move |it: &mut ConsoleQuery<M>, map: rhai::Map| {
-                narrowed(it.clone(), &by, map)
-            });
-        let by = parents.clone();
-        self.engine.register_fn(
-            "find_by",
-            move |it: &mut ConsoleQuery<M>, map: rhai::Map| narrowed(it.clone(), &by, map)?.one(),
-        );
-        let keys: Vec<&'static ColumnInfo> = M::COLUMNS.iter().filter(|c| c.primary_key).collect();
-        if !keys.is_empty() {
-            let keys = Rc::new(keys);
-            let find = move |mut query: ConsoleQuery<M>, id: Dynamic| -> ScriptResult<Dynamic> {
-                // A composite key is an array, in the key's order.
-                let values = match id.clone().try_cast::<rhai::Array>() {
-                    Some(values) if keys.len() > 1 => values,
-                    _ => vec![id.clone()],
-                };
-                if values.len() != keys.len() {
-                    return Err(error(format!(
-                        "{} is found by {} key values",
-                        M::NAME,
-                        keys.len()
-                    )));
-                }
-                for (key, value) in keys.iter().zip(&values) {
-                    query = match matches::<M>(key.name, matched_binds::<M>(key, value)?) {
-                        Some(node) => query.and(node),
-                        None => query.none(),
-                    };
-                }
-                let found = query.one()?;
-                if found.is_unit() {
-                    let names: Vec<_> = keys.iter().map(|k| k.field).collect();
-                    return Err(error(format!(
-                        "Couldn't find {} with '{}'={id}",
-                        M::NAME,
-                        names.join(", ")
-                    )));
-                }
-                Ok(found)
-            };
-            let on_query = find.clone();
-            self.module
-                .set_native_fn("find", move |id: Dynamic| find(all(), id));
-            self.engine
-                .register_fn("find", move |it: &mut ConsoleQuery<M>, id: Dynamic| {
-                    on_query(it.clone(), id)
-                });
-        }
-        self.module.set_native_fn("first", move || all().end(false));
-        self.module.set_native_fn("last", move || all().end(true));
-        self.engine
-            .register_fn("first", |it: &mut ConsoleQuery<M>| it.clone().end(false))
-            .register_fn("last", |it: &mut ConsoleQuery<M>| it.clone().end(true));
+    pub fn finish(self) {
+        self.model.finish();
     }
 }
 
@@ -981,94 +999,408 @@ where
     /// `Post::create(#{ .. })`, `post.save()`, `post.update(#{ .. })` and `post.destroy()`, with
     /// the model's validations and callbacks, and `post.delete()`, without them. `defaults` is what `Post::new()` starts from.
     pub fn writable(&mut self, defaults: fn() -> Vec<(&'static str, Bind)>) {
-        self.engine
-            .register_fn("save", |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
-                save(it)?;
-                Ok(true)
-            });
-        let parents = self.parents.clone();
-        self.engine.register_fn(
-            "update",
-            move |it: &mut ConsoleRecord<M>, map: rhai::Map| -> ScriptResult<bool> {
-                let mut next = it.clone();
-                for given in given::<M>(&parents, map)? {
-                    match given {
-                        Given::One(name, value) => next.assign(column::<M>(name)?, &value)?,
-                        Given::Keys(name, bind) => {
-                            next.assign(column::<M>(name)?, &to_dynamic(&bind))?;
-                        }
-                        Given::Any(name, _) => {
-                            return Err(error(format!("`{name}` takes one value")))
-                        }
-                    }
+        self.model.writable(Writes {
+            defaults,
+            save: |it, sets| {
+                // The row as this record read it is the baseline, so a `lock_version` refuses a
+                // stale write.
+                let stored = it.read_lock::<ConsoleRecord<M>>()?.stored.clone();
+                let mut changes = Changes::<M, crate::write::OneRow>::for_record(stored);
+                for (column, bind) in sets {
+                    changes = changes.set_named(column, bind);
                 }
-                save(&mut next)?;
-                *it = next;
-                Ok(true)
+                Some(Box::pin(async move {
+                    Ok(Dynamic::from(ConsoleRecord::new(changes.update().await?)))
+                }))
             },
-        );
-        self.engine.register_fn(
-            "destroy",
-            |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
-                wait(it.record.clone().destroy())?;
-                Ok(true)
-            },
-        );
-        self.engine.register_fn(
-            "delete",
-            |it: &mut ConsoleRecord<M>| -> ScriptResult<bool> {
-                wait(it.record.clone().delete())?;
-                Ok(true)
-            },
-        );
-        let parents = self.parents.clone();
-        self.module.set_native_fn(
-            "create",
-            move |map: rhai::Map| -> ScriptResult<ConsoleRecord<M>> {
-                let mut values = defaults();
-                for given in given::<M>(&parents, map)? {
-                    match given {
-                        Given::One(name, value) => {
-                            let info = column::<M>(name)?;
-                            if M::LOCK_VERSION == Some(info.name) || info.generated {
-                                return Err(error(format!("`{name}` cannot be assigned")));
-                            }
-                            values.push((info.name, written_bind::<M>(info, &value)?));
-                        }
-                        Given::Keys(name, bind) => values.push((name, bind)),
-                        Given::Any(name, _) => {
-                            return Err(error(format!("`{name}` takes one value")))
-                        }
-                    }
+            put: |it, record| {
+                if let (Some(mut it), Some(record)) =
+                    (it.write_lock::<ConsoleRecord<M>>(), record.try_cast())
+                {
+                    *it = record;
                 }
-                // In a transaction: a value the model cannot read back (an unknown enum label)
-                // fails the insert's `RETURNING`, and no row is left behind.
-                let db = database()?;
-                wait(async {
-                    db.transaction(async |tx| Build::<M>::__start(values).create().on(tx).await)
-                        .await
+            },
+            destroy: |it| {
+                let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
+                Some(Box::pin(async move { record.destroy().await.map(drop) }))
+            },
+            delete: |it| {
+                let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
+                Some(Box::pin(async move { record.delete().await.map(drop) }))
+            },
+            // In a transaction: a value the model cannot read back (an unknown enum label)
+            // fails the insert's `RETURNING`, and no row is left behind.
+            create: |db, values| {
+                Box::pin(async move {
+                    let record = db
+                        .transaction(async |tx| Build::<M>::__start(values).create().on(tx).await)
+                        .await?;
+                    Ok(Dynamic::from(ConsoleRecord::new(record)))
                 })
-                .map(ConsoleRecord::new)
             },
-        );
+        });
     }
 }
 
-fn save<M>(it: &mut ConsoleRecord<M>) -> ScriptResult<()>
-where
-    M: Record + Writable,
-    Current: Executor + Suits<<M as Model>::Write>,
-{
-    let sets = it.changes();
+/// What a scope does to a query, given up to two arguments.
+type Scope = Rc<dyn Fn(SelectAst, [Dynamic; 2]) -> ScriptResult<SelectAst>>;
+
+/// What a `#[console]` method does, given up to two arguments. `None` when the receiver is not a
+/// record of the model.
+type Marked = Box<dyn Fn(&mut Dynamic, [Dynamic; 2]) -> Option<ScriptResult<Dynamic>>>;
+
+/// The first two arguments of a function that takes them as they are.
+fn pair(args: &mut [&mut Dynamic]) -> [Dynamic; 2] {
+    let mut args = args.iter_mut().map(|value| std::mem::take(&mut **value));
+    [
+        args.next().unwrap_or(Dynamic::UNIT),
+        args.next().unwrap_or(Dynamic::UNIT),
+    ]
+}
+
+impl<'e> Registering<'e> {
+    fn new(engine: &'e mut Engine, name: &'static str, kind: &'static Kind) -> Self {
+        MODELS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(name);
+        let mut it = Self {
+            kind,
+            engine,
+            name,
+            module: Module::new(),
+            parents: Parents::default(),
+        };
+        for (at, info) in kind.columns.iter().enumerate() {
+            let name = kind.property(info);
+            it.on_record(&format!("get${name}"), &[], move |it, _| {
+                kind.of(it, |record| read(kind, record, at, info))
+            });
+            // The engine takes a function of this name for one that changes its receiver, and
+            // refuses it on a constant.
+            it.on_record(&format!("set${name}"), &[ANY], move |it, args| {
+                let value = argument(args, 0)?;
+                kind.change(it, |record| assign(kind, record, info, &value))??;
+                Ok(Dynamic::UNIT)
+            });
+        }
+        for name in ["inspect", "to_string"] {
+            it.on_record(name, &[], |it, _| {
+                kind.of(it, |record| record.inspect().into())
+            });
+        }
+        for name in ["to_json", "attributes"] {
+            it.on_record(name, &[], |it, _| {
+                kind.of(it, |record| attributes(kind, record).into())
+            });
+        }
+        it
+    }
+
+    /// Adds a method of the model's records.
+    fn on_record(
+        &mut self,
+        name: &str,
+        takes: &[TypeId],
+        does: impl Fn(&mut Dynamic, &mut [&mut Dynamic]) -> ScriptResult<Dynamic> + 'static,
+    ) {
+        method(self.engine, name, (self.kind.record)(), takes, Box::new(does));
+    }
+
+    /// Adds a method of the model's queries, given the query.
+    fn on_query(
+        &mut self,
+        name: &str,
+        takes: &[TypeId],
+        does: impl Fn(SelectAst, &mut [&mut Dynamic]) -> ScriptResult<Dynamic> + 'static,
+    ) {
+        let kind = self.kind;
+        method(
+            self.engine,
+            name,
+            (kind.query)(),
+            takes,
+            Box::new(move |it, args| does(kind.query_of(it)?, args)),
+        );
+    }
+
+    fn opaque(&self, name: &str) {
+        if let Some(info) = self.kind.columns.iter().find(|c| c.field == name) {
+            OPAQUE
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert((self.kind.table, info.name));
+        }
+    }
+
+    /// `related` is the query for a record's association, `None` when its key is `NULL`.
+    fn relation(
+        &mut self,
+        name: &'static str,
+        single: bool,
+        target: &'static Kind,
+        related: fn(&Dynamic) -> Option<SelectAst>,
+    ) {
+        self.on_record(name, &[], move |it, _| {
+            let query = related(it).unwrap_or_else(|| {
+                let mut none = (target.plain)();
+                none.match_nothing();
+                none
+            });
+            if single {
+                target.one(query)
+            } else {
+                Ok((target.wrap)(query))
+            }
+        });
+    }
+
+    fn parent(&self, name: &'static str, target: &'static Kind, hops: Vec<crate::load::Hop>) {
+        if let Some(hop) = hops.into_iter().next() {
+            self.parents.borrow_mut().push(Parent {
+                name,
+                keys: hop.source_cols(),
+                target,
+                columns: hop.to_cols(),
+            });
+        }
+    }
+
+    fn scope(&mut self, name: &'static str, takes: usize, scope: Scope) {
+        let kind = self.kind;
+        let on_query = scope.clone();
+        self.on_query(name, &[ANY, ANY][..takes], move |ast, args| {
+            Ok((kind.wrap)(on_query(ast, pair(args))?))
+        });
+        let all = move |args| Ok((kind.wrap)(scope((kind.plain)(), args)?));
+        match takes {
+            0 => self
+                .module
+                .set_native_fn(name, move || all([Dynamic::UNIT, Dynamic::UNIT])),
+            1 => self
+                .module
+                .set_native_fn(name, move |a: Dynamic| all([a, Dynamic::UNIT])),
+            _ => self
+                .module
+                .set_native_fn(name, move |a: Dynamic, b: Dynamic| all([a, b])),
+        };
+    }
+
+    fn method(&mut self, name: &'static str, takes: usize, marked: Marked) {
+        let kind = self.kind;
+        self.on_record(name, &[ANY, ANY][..takes], move |it, args| {
+            marked(it, pair(args)).unwrap_or_else(|| Err(kind.not_one(it)))
+        });
+    }
+
+    fn function0(&mut self, name: &'static str, function: fn() -> ScriptResult<Dynamic>) {
+        self.module.set_native_fn(name, function);
+    }
+
+    fn function1(&mut self, name: &'static str, function: fn(Dynamic) -> ScriptResult<Dynamic>) {
+        self.module.set_native_fn(name, function);
+    }
+
+    fn function2(
+        &mut self,
+        name: &'static str,
+        function: fn(Dynamic, Dynamic) -> ScriptResult<Dynamic>,
+    ) {
+        self.module.set_native_fn(name, function);
+    }
+
+    fn hidden(&mut self, name: &'static str, arguments: usize) {
+        self.on_record(name, &[ANY, ANY][..arguments.min(2)], move |_, _| {
+            Err(error(not_callable(name)))
+        });
+    }
+
+    fn finish(mut self) {
+        self.queries();
+        self.conditions();
+        self.engine
+            .register_static_module(self.name, self.module.into());
+    }
+
+    fn queries(&mut self) {
+        let kind = self.kind;
+        let all = move || (kind.plain)();
+        let query = move |ast| -> ScriptResult<Dynamic> { Ok((kind.wrap)(ast)) };
+        self.module.set_native_fn("query", move || query(all()));
+        self.module.set_native_fn("all", move || kind.load(all()));
+        self.module.set_native_fn("count", move || kind.count(all()));
+        let limit = move |mut ast: SelectAst, n: i64| {
+            ast.limit = Some(rows(n)?);
+            query(ast)
+        };
+        self.module
+            .set_native_fn("limit", move |n: i64| limit(all(), n));
+        self.module
+            .set_native_fn("order", move |terms: ImmutableString| {
+                query(order_by(kind, all(), &terms)?)
+            });
+        self.module.set_native_fn("order", move |terms: Map| {
+            query(order_by_map(kind, all(), terms)?)
+        });
+        self.module
+            .set_native_fn("pluck", move |name: ImmutableString| {
+                pluck(kind, all(), &[name.into()])
+            });
+        self.module
+            .set_native_fn("pluck", move |names: rhai::Array| {
+                pluck(kind, all(), &names)
+            });
+
+        let (text, map) = (TypeId::of::<ImmutableString>(), TypeId::of::<Map>());
+        let (array, number) = (TypeId::of::<rhai::Array>(), TypeId::of::<i64>());
+        self.on_query("pluck", &[text], move |ast, args| {
+            Ok(pluck(kind, ast, &[argument(args, 0)?])?.into())
+        });
+        self.on_query("pluck", &[array], move |ast, args| {
+            Ok(pluck(kind, ast, &argument::<rhai::Array>(args, 0)?)?.into())
+        });
+        for name in ["all", "to_a", "to_json"] {
+            self.on_query(name, &[], move |ast, _| Ok(kind.load(ast)?.into()));
+        }
+        for name in ["count", "len"] {
+            self.on_query(name, &[], move |ast, _| kind.count(ast));
+        }
+        self.on_query("exists", &[], |ast, _| Ok(exists(ast)?.into()));
+        self.on_query("is_empty", &[], |ast, _| Ok((!exists(ast)?).into()));
+        self.on_query("limit", &[number], move |ast, args| {
+            limit(ast, argument(args, 0)?)
+        });
+        self.on_query("offset", &[number], move |mut ast, args| {
+            ast.offset = Some(rows(argument(args, 0)?)?);
+            query(ast)
+        });
+        self.on_query("order", &[text], move |ast, args| {
+            query(order_by(kind, ast, &argument::<ImmutableString>(args, 0)?)?)
+        });
+        self.on_query("order", &[map], move |ast, args| {
+            query(order_by_map(kind, ast, argument(args, 0)?)?)
+        });
+        self.on_query("inspect", &[], move |ast, _| inspect(kind, ast));
+
+        let mut iterated = Module::new();
+        iterated.set_iter_result((kind.query)(), move |it| {
+            match kind.query_of(&it).and_then(|ast| kind.load(ast)) {
+                Ok(records) => Box::new(records.into_iter().map(Ok)),
+                Err(failed) => Box::new(std::iter::once(Err(failed))),
+            }
+        });
+        self.engine.register_global_module(iterated.into());
+    }
+
+    fn conditions(&mut self) {
+        let kind = self.kind;
+        let map = TypeId::of::<Map>();
+        let all = move || (kind.plain)();
+        let by = self.parents.clone();
+        let filter = move |ast, map| Ok((kind.wrap)(narrowed(kind, ast, &by, map)?));
+        let by = self.parents.clone();
+        let find_by = move |ast, map| kind.one(narrowed(kind, ast, &by, map)?);
+        let (filter, find_by) = (Rc::new(filter), Rc::new(find_by));
+
+        let on_query = filter.clone();
+        self.module
+            .set_native_fn("filter", move |map: Map| filter(all(), map));
+        self.on_query("filter", &[map], move |ast, args| {
+            on_query(ast, argument(args, 0)?)
+        });
+        let on_query = find_by.clone();
+        self.module
+            .set_native_fn("find_by", move |map: Map| find_by(all(), map));
+        self.on_query("find_by", &[map], move |ast, args| {
+            on_query(ast, argument(args, 0)?)
+        });
+        if kind.columns.iter().any(|c| c.primary_key) {
+            self.module
+                .set_native_fn("find", move |id: Dynamic| find(kind, all(), &id));
+            self.on_query("find", &[ANY], move |ast, args| {
+                find(kind, ast, &argument(args, 0)?)
+            });
+        }
+        for (name, last) in [("first", false), ("last", true)] {
+            self.module
+                .set_native_fn(name, move || kind.end(all(), last));
+            self.on_query(name, &[], move |ast, _| kind.end(ast, last));
+        }
+    }
+
+    fn writable(&mut self, writes: Writes) {
+        let kind = self.kind;
+        let writes = Rc::new(writes);
+        let done = |work: Option<Work<()>>, it: &Dynamic| -> ScriptResult<Dynamic> {
+            wait(work.ok_or_else(|| kind.not_one(it))?)?;
+            Ok(true.into())
+        };
+
+        let with = writes.clone();
+        self.on_record("save", &[], move |it, _| {
+            save(kind, &with, it)?;
+            Ok(true.into())
+        });
+        let (with, parents) = (writes.clone(), self.parents.clone());
+        self.on_record("update", &[TypeId::of::<Map>()], move |it, args| {
+            let mut next = it.flatten_clone();
+            for given in given(kind, &parents, argument(args, 0)?)? {
+                let (name, value) = match given {
+                    Given::One(name, value) => (name, value),
+                    Given::Keys(name, bind) => (name, to_dynamic(&bind)),
+                    Given::Any(name, _) => return Err(one_value(name)),
+                };
+                let info = kind.column(name)?;
+                kind.change(&mut next, |record| assign(kind, record, info, &value))??;
+            }
+            save(kind, &with, &mut next)?;
+            (with.put)(it, next);
+            Ok(true.into())
+        });
+        let with = writes.clone();
+        self.on_record("destroy", &[], move |it, _| done((with.destroy)(it), it));
+        let with = writes.clone();
+        self.on_record("delete", &[], move |it, _| done((with.delete)(it), it));
+
+        let parents = self.parents.clone();
+        self.module.set_native_fn("create", move |map: Map| {
+            let mut values = (writes.defaults)();
+            for given in given(kind, &parents, map)? {
+                match given {
+                    Given::One(name, value) => {
+                        let info = kind.column(name)?;
+                        if kind.lock_version == Some(info.name) || info.generated {
+                            return Err(error(format!("`{name}` cannot be assigned")));
+                        }
+                        values.push((info.name, written_bind(kind, info, &value)?));
+                    }
+                    Given::Keys(name, bind) => values.push((name, bind)),
+                    Given::Any(name, _) => return Err(one_value(name)),
+                }
+            }
+            wait((writes.create)(database()?, values))
+        });
+    }
+}
+
+fn exists(ast: SelectAst) -> ScriptResult<bool> {
+    wait(async move {
+        let db = Current::get()?;
+        crate::query::exists_rows(ast, false, &db).await
+    })
+}
+
+fn one_value(name: &str) -> Box<EvalAltResult> {
+    error(format!("`{name}` takes one value"))
+}
+
+fn save(kind: &Kind, writes: &Writes, it: &mut Dynamic) -> ScriptResult<()> {
+    let sets = kind.of(it, |record| changes(kind, record))?;
     if sets.is_empty() {
         return Ok(());
     }
-    // The row as this record read it is the baseline, so a `lock_version` refuses a stale write.
-    let mut changes = Changes::<M, crate::write::OneRow>::for_record(it.stored.clone());
-    for (column, bind) in sets {
-        changes = changes.set_named(column, bind);
-    }
-    *it = ConsoleRecord::new(wait(changes.update())?);
+    let saved = wait((writes.save)(it, sets).ok_or_else(|| kind.not_one(it))?)?;
+    (writes.put)(it, saved);
     Ok(())
 }
 
