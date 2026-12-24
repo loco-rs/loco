@@ -1412,9 +1412,9 @@ const fn array_element(inner: &DumpType) -> &'static str {
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
         DumpType::BigInt => "bigint",
-        DumpType::Float => "float",
-        DumpType::Real => "real",
-        DumpType::Double => "double",
+        // `e.float()` is `real[]`.
+        DumpType::Real => "float",
+        DumpType::Float | DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
         _ => array_text_element(inner),
     }

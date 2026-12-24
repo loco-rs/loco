@@ -449,6 +449,9 @@ fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     Ok(match ty {
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
+        // The element is the Rust type's (`Vec<f32>`): PostgreSQL has no cast between arrays
+        // of the two float types where it compares them, as it has for single values.
+        ColType::Array(element) if pg && matches!(**element, ColType::Float) => "real[]".to_owned(),
         ColType::Array(element) if pg => {
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }

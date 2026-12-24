@@ -68,7 +68,7 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
 | `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same |
-| `float`, `double` | `real`, `double precision` | `float`, `double` |
+| `float`, `double` | `double precision`; as an array element `real` (`Vec<f32>`), `double precision` (`Vec<f64>`) | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
 | `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, `varchar(n)` when limited |

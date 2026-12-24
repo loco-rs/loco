@@ -291,9 +291,10 @@ column_types! {
     integer => ColType::Integer;
     /// `bigint` (`i64`).
     bigint => ColType::BigInt;
-    /// `real` (`f32`).
+    /// `double precision` on PostgreSQL, as in Rails; an `f32` or `f64` field reads it. As the
+    /// element of an array it is `real` (`Vec<f32>`).
     float => ColType::Float;
-    /// `real` (`f32`), the name PostgreSQL gives the same type.
+    /// `real` (`f32`).
     real => ColType::Real;
     /// `double precision` (`f64`).
     double => ColType::Double;

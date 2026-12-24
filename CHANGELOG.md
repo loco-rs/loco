@@ -251,6 +251,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
 - `RunDbCommand::Down` holds an `Option<u32>`: `None` is `db rollback` without a number.
 - PostgreSQL type names are quoted in migrations and queries, so an enum, composite, domain or range type may be called `order`, `MyType` or `my type`. A name in `t.composite(..)`, `CompositeType::NAME`, `CustomRangeType::NAME` or `#[db_enum(native = "..")]` is therefore case-sensitive: write it as the database holds it (`citext`, not `CITEXT`). Names in migrations may contain a `"`, as names in models could.
+- An array of `e.float()` is `real[]` on PostgreSQL, so a `Vec<f32>` field works. A 2.0 development version made `double precision[]`: write `e.double()` for a `Vec<f64>` field, and change the type of an existing column that a `Vec<f32>` field reads.
 - `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
 - A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
 - `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.

@@ -2,6 +2,7 @@
 
 use crate::common;
 
+mod float_arrays;
 mod foreign_key_names;
 mod quoted_names;
 mod rebuild_children;
