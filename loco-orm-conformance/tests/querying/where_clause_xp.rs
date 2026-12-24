@@ -3,7 +3,7 @@
 //! values as `?` (Rails' `BindParam`), and `<>` read as Rails' `!=` (the closed reason `not-equal-spelling`).
 
 use loco_orm::Clause;
-use loco_orm_conformance::oracle::{check_held, unchecked};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -385,10 +385,10 @@ async fn relation__test_merging_a_hash_into_a_relation() {
     // `where_clause.to_h`. Rails keeps the Symbol it was given; the value here is the bound text.
     let name = merged.where_values_hash().get(WcNamedPost::name).unwrap();
     check("L175", &json!({ "name": { "__sym": name } }));
-    unchecked(
+    let readonly = WcNamedPost::filter(WcNamedPost::name.eq("lol")).readonly();
+    check(
         "L176",
-        &["assert_equal"],
-        "`merge` takes a `Query`, and `readonly()` gives a `ReadonlyQuery`: a read-only query is not merged",
+        &WcNamedPost::query().merge(readonly).readonly_value(),
     );
 }
 

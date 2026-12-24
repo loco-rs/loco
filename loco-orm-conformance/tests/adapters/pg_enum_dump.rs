@@ -1,9 +1,8 @@
 //! `adapters/postgresql/enum_test.rb`, the schema-dump rows (D2722): the dump of a table whose column is a native
 //! enum, after the type is renamed, given values or has a value renamed.
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{
-    check_match, known_gap, rails_skipped, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `create_enum("mood", ..)` and `postgresql_enums`.
@@ -22,6 +21,24 @@ async fn run(cx: &Cx, sql: &str) {
         .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
+
+struct AddEnumValues;
+impl Change for AddEnumValues {
+    fn up(&self, s: &mut Schema) {
+        s.add_enum_value_with("mood", "angry", |v| {
+            v.before("ok");
+        });
+        s.add_enum_value_with("mood", "nervous", |v| {
+            v.after("ok");
+        });
+        s.add_enum_value("mood", "glad");
+        for value in ["glad", "curious"] {
+            s.add_enum_value_with("mood", value, |v| {
+                v.if_not_exists();
+            });
+        }
+    }
 }
 
 /// `dump_table_schema "postgresql_enums"`.
@@ -108,24 +125,21 @@ async fn adapters__postgresql__enum__test_schema_dump_renamed_enum_with_to_optio
 
 #[tokio::test]
 async fn adapters__postgresql__enum__test_schema_dump_added_enum_value() {
-    // `@connection.add_enum_value`: a migration has no such call, and the statements below are written by hand.
-    if known_gap(OracleDialect::Postgres, "add-enum-value") {
-        return;
-    }
     if rails_skipped() {
         return;
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    for sql in [
-        "ALTER TYPE mood ADD VALUE 'angry' BEFORE 'ok'",
-        "ALTER TYPE mood ADD VALUE 'nervous' AFTER 'ok'",
-        "ALTER TYPE mood ADD VALUE 'glad'",
-        "ALTER TYPE mood ADD VALUE IF NOT EXISTS 'glad'",
-        "ALTER TYPE mood ADD VALUE IF NOT EXISTS 'curious'",
-    ] {
-        run(&cx, sql).await;
-    }
+    // `@connection.add_enum_value`, as a migration writes it.
+    Migrator::new(
+        cx.db(),
+        Migrations::new().add(1, "add_enum_values", AddEnumValues),
+    )
+    // The fixture schema has Rails' own `schema_migrations`, of one column.
+    .ledger_table("enum_migrations")
+    .up()
+    .await
+    .unwrap();
     let out = dump(&cx).await;
     check_match(
         "L148",

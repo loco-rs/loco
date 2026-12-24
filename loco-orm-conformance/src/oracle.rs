@@ -2152,10 +2152,17 @@ pub fn check_member(key: &str, records: &[Value]) {
     let recorded = &rec["expected"]["attributes"];
     let id = st.id.clone();
     let ok = rec["kind"] == "assert_includes" && rec["passed"] == true && recorded.is_object();
-    assert!(ok, "oracle: `{id}`: {key} records no member of a collection: {rec}");
+    assert!(
+        ok,
+        "oracle: `{id}`: {key} records no member of a collection: {rec}"
+    );
     let mut recorded = recorded.clone();
     if perturb_on() {
-        for value in recorded.as_object_mut().into_iter().flat_map(|own| own.values_mut()) {
+        for value in recorded
+            .as_object_mut()
+            .into_iter()
+            .flat_map(|own| own.values_mut())
+        {
             *value = perturb(value);
         }
     }
