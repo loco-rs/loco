@@ -112,9 +112,9 @@ fn split(list: &str) -> Option<Vec<&str>> {
     if depth != 0 {
         return None;
     }
-    let last = list[start..].trim();
-    if !last.is_empty() {
-        parts.push(last);
+    let rest = list[start..].trim();
+    if !rest.is_empty() {
+        parts.push(rest);
     }
     Some(parts)
 }

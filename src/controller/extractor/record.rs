@@ -90,10 +90,10 @@ fn parse_key<K: FromStr + SqlType>(raw: &str) -> Option<K> {
 /// that gives 0 for a text that starts with none.
 fn leading_integer(text: &str) -> Option<String> {
     let text = text.trim_ascii_start();
-    let (sign, rest) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.strip_prefix('+').unwrap_or(text)),
-    };
+    let (sign, rest) = text.strip_prefix('-').map_or_else(
+        || ("", text.strip_prefix('+').unwrap_or(text)),
+        |rest| ("-", rest),
+    );
     let mut digits = String::from(sign);
     let mut chars = rest.chars().peekable();
     while let Some(c) = chars.next() {

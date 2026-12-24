@@ -188,13 +188,13 @@ A request can have 100 headers, and gets `431` with more. A body can have 2 MB u
 
 HTTP/2 is off by default, as it is in axum. Turn on Loco's `http2` feature if a proxy in front of the app speaks unencrypted HTTP/2 to it.
 
-Forgery protection is one of those middlewares, off by default:
+Forgery protection is one of those middlewares, on by default in an app with `auth.session`:
 
 ```yaml
 server:
   middlewares:
     forgery_protection:
-      enable: true       # optional, default false
+      enable: true       # optional, default true
       mode: header       # header (default) | token (needs the `auth` feature)
       exempt: []         # path prefixes never checked
       trusted_origins: [] # extra origins allowed to post

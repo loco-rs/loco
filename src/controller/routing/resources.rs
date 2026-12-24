@@ -455,11 +455,7 @@ fn draw_in(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
 fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
     let param = res.param.unwrap_or("id");
     let plural = res.name.clone();
-    let singular = if res.singular {
-        plural.clone()
-    } else {
-        cruet::to_singular(&plural)
-    };
+    let singular = singular_of(&res);
     let segment = res
         .path
         .as_deref()
@@ -564,8 +560,23 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
         };
         place(set, route, &path, Some(name), &res);
     }
-    if placed && let Some(route) = set.last_mut() {
-        for (field, regex) in unused {
+    if placed {
+        constrain_last(set, unused);
+    }
+}
+
+/// The name of one of them.
+fn singular_of(res: &Resources) -> String {
+    if res.singular {
+        res.name.clone()
+    } else {
+        cruet::to_singular(&res.name)
+    }
+}
+
+fn constrain_last(set: &mut RouteSet, constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>) {
+    if let Some(route) = set.last_mut() {
+        for (field, regex) in constraints {
             route.constraint(field, regex);
         }
     }

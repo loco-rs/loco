@@ -2,11 +2,12 @@
 
 use std::net::IpAddr;
 
-use axum::http::{header::HOST, request::Parts};
+use axum::http::{header::HOST, request::Parts, uri::Authority};
 
-/// The subdomain of the host a request is for: `admin` for
-/// `admin.example.com:3000`, `a.b` for `a.b.example.com`, empty for
-/// `example.com` or an IP address. The host is the last entry of
+/// The subdomain of the host a request is for: `admin` for `admin.example.com`.
+///
+/// It is `a.b` for `a.b.example.com:3000`, and empty for `example.com` or an
+/// IP address. The host is the last entry of
 /// `X-Forwarded-Host`, or else `Host`.
 ///
 /// `tld_length` is the number of dots in the part of the domain anyone can
@@ -36,7 +37,7 @@ pub fn subdomain(parts: &Parts, tld_length: usize) -> String {
     let authority = forwarded
         .or_else(|| parts.headers.get(HOST)?.to_str().ok())
         // HTTP/2 sends the host in the URI (`:authority`).
-        .or_else(|| parts.uri.authority().map(|authority| authority.as_str()))
+        .or_else(|| parts.uri.authority().map(Authority::as_str))
         .unwrap_or_default();
     // An IPv6 address, the one host with a colon of its own.
     if authority.starts_with('[') {

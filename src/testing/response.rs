@@ -86,11 +86,14 @@ pub fn assert_response(response: &TestResponse, expected: impl Into<Expected>) {
         named(status)
     );
     if let Some(to) = response.maybe_header(LOCATION) {
-        message += &format!(" redirect to <{}>", String::from_utf8_lossy(to.as_bytes()));
+        message.push_str(" redirect to <");
+        message.push_str(&String::from_utf8_lossy(to.as_bytes()));
+        message.push('>');
     }
     let body = String::from_utf8_lossy(response.as_bytes());
     if !body.is_empty() {
-        message += &format!("\nResponse body: {body}");
+        message.push_str("\nResponse body: ");
+        message.push_str(&body);
     }
     panic!("{message}");
 }
