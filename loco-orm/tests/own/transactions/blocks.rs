@@ -13,7 +13,7 @@ use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File, Log};
 
 /// Queue a job the way a job queue does inside a transaction: sent once the work around it is kept.
-fn enqueue(on: &impl Executor, log: &Log, job: &str) {
+pub(super) fn enqueue(on: &impl Executor, log: &Log, job: &str) {
     let (log, job) = (log.clone(), job.to_owned());
     on.__defer(Deferred::enqueue(move |_op, _db| {
         Box::pin(async move {
