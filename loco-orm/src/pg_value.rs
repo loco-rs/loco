@@ -222,8 +222,8 @@ fn is_keyword_type(ty: &str) -> bool {
         words = format!("{head} {tail}");
     }
     let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
-    if words.starts_with("interval ") {
-        return words[9..]
+    if let Some(fields) = words.strip_prefix("interval ") {
+        return fields
             .split(" to ")
             .all(|f| ["year", "month", "day", "hour", "minute", "second"].contains(&f));
     }

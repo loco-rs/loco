@@ -407,7 +407,8 @@ s.rename_enum("app.mood", "feeling");      // stays in `app`
 
 `create_enum` / `drop_enum` / `add_enum_value` / `rename_enum` / `rename_enum_value` and the
 `enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
-column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
+column's `CHECK`. `add_enum_value_with(name, value, |v| ..)` takes `before`, `after` and
+`if_not_exists`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
 
 ## 210. Infinity and BC dates
 

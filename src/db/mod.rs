@@ -357,6 +357,7 @@ pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
             elapsed_ms = u64::try_from(applied.elapsed.as_millis()).unwrap_or(u64::MAX),
             "migration finished"
         ),
+        Event::Message { version, line } => tracing::info!(version, "{line}"),
         Event::MigrationUnknown { version, name } => tracing::warn!(
             version,
             name = name.as_str(),
@@ -397,8 +398,8 @@ fn unknown_line(version: i64, name: &str) -> String {
     )
 }
 
-/// `migrator` hands [`progress_line`] of each finished migration and [`unknown_line`] of each
-/// one the code does not have to `report`, and nothing else: the CLI's migrator, which prints the
+/// `migrator` hands [`progress_line`] of each finished migration, the messages migrations write
+/// and [`unknown_line`] of each one the code does not have to `report`, and nothing else: the CLI's migrator, which prints the
 /// lines instead of logging them.
 pub(crate) fn with_progress<F>(migrator: Migrator<'_>, report: F) -> Migrator<'_>
 where
@@ -406,6 +407,7 @@ where
 {
     migrator.on_event(move |event| match event {
         loco_orm::migrate::Event::MigrationFinished(applied) => report(&progress_line(applied)),
+        loco_orm::migrate::Event::Message { line, .. } => report(line),
         loco_orm::migrate::Event::MigrationUnknown { version, name } => {
             report(&unknown_line(*version, name));
         }
@@ -870,6 +872,37 @@ mod progress_tests {
         assert_eq!(redo.len(), 2, "{redo:?}");
         assert_progress_line(&redo[0], 20_240_101_000_001, "create_posts", "reverted");
         assert_progress_line(&redo[1], 20_240_101_000_001, "create_posts", "migrated");
+        db.close().await;
+    }
+
+    struct Talkative;
+    impl Change for Talkative {
+        fn change(&self, s: &mut Schema) {
+            s.say("Making drafts");
+            s.say_subitem("empty");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_cli_migrator_prints_what_a_migration_says() {
+        let db = connect(
+            &crate::tests_cfg::config::test_config().database,
+            &crate::clock::Clock::system(),
+        )
+        .await
+        .unwrap();
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let heard = lines.clone();
+        let migrations = Migrations::new().add(20_240_101_000_001, "talkative", Talkative);
+        with_progress(Migrator::new(&db, migrations), move |line| {
+            heard.lock().unwrap().push(line.to_string());
+        })
+        .up()
+        .await
+        .unwrap();
+        let lines = lines.lock().unwrap().clone();
+        assert_eq!(lines[..2], ["-- Making drafts", "   -> empty"]);
+        assert_progress_line(&lines[2], 20_240_101_000_001, "talkative", "migrated");
         db.close().await;
     }
 

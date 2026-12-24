@@ -383,7 +383,9 @@ s.change_table("books", |t| {
 Using `change`, `change_default` or `change_null` in `create_table` is a configuration
 error. On SQLite the three go through the table rebuild of [section 8.3](#83-sqlite-table-rebuilds). Outside a block:
 `s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
-takes the column's definition so it can be put back), `s.rename_column`,
+takes the column's definition so it can be put back), `s.remove_columns(table, ["a", "b"])`
+(one `ALTER TABLE` on PostgreSQL; `s.remove_columns_with(table, columns, |c| ..)` gives them
+one definition and is reversible), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
 **Asking the live schema.** `t.column_exists("c")`, `t.index_exists(["a", "b"])`,
@@ -517,7 +519,9 @@ table rebuild copies the values as they are.
 
 `s.create_enum("mood", ["happy", "sad"])` creates a PostgreSQL enum type (on SQLite
 it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
-and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
+and `s.add_enum_value(name, value)`, which puts the value last.
+`s.add_enum_value_with("mood", "calm", |v| { v.before("sad").if_not_exists(); })` takes Rails'
+`before`, `after` and `if_not_exists`. `s.create_view(name, sql)` and
 `s.drop_view(name, sql)`: redefine a view with a `drop_view` of the old SQL followed by a
 `create_view` of the new. A model over a view is `#[model(view, table_name = "..")]` with a `#[primary_key]`
 (`PublishedBook::find` works, `new`, `change` and `delete` do not compile).
@@ -543,6 +547,25 @@ database's own SQL for them as `s.execute(..)`. What it cannot write (a base typ
 aggregate, an object in another PostgreSQL schema) is in `SchemaDump::not_dumped`, and
 `cargo loco db schema` prints each by name.
 
+### 3.11 Messages
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn main() {}
+# fn run(s: &mut Schema) {
+s.say("Slugs come from titles");            // -- Slugs come from titles
+s.say_subitem("in lower case");             //    -> in lower case
+s.say_with_time("Backfilling slugs", |s| {  // -- Backfilling slugs
+    s.execute("UPDATE posts SET slug = lower(title)");
+});                                         //    -> 0.0123s
+s.suppress_messages(|s| s.say("not written"));
+# }
+```
+
+A message is written when the migration gets to it, up and down. `cargo loco db` prints it, an app
+that migrates at start logs it, and `Migrator::on_event` sends it as `Event::Message`. A body only
+records, so `say_with_time` cannot write Rails' `-> 12 rows` line.
+
 ## 4. Reversing
 
 ### 4.1 Using the `change` method
@@ -552,7 +575,7 @@ order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_wit
 `add_index` ↔ `remove_index`, `rename_*` swapped, `change_column_null` and
 `change_column_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
 and so on. Operations without enough information to invert — `drop_table`,
-`remove_column`, `change_column` without `.from`, `add_enum_value`, `execute` — make
+`remove_column`, `remove_columns`, `change_column` without `.from`, `add_enum_value`, `execute` — make
 the revert fail with `Error::Irreversible { version, operation }` before any
 statement runs. `Migrations::check_reversible()` finds them without a database, and
 `Migrations::operations(version, Direction::Down)` lists what a revert would do.

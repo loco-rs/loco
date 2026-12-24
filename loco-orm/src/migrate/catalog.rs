@@ -746,9 +746,23 @@ impl Catalog {
             DdlOp::DropEnum { name, .. } => {
                 self.enums.remove(name);
             }
-            DdlOp::AddEnumValue { name, value } => {
-                if let Some(values) = self.enums.get_mut(name) {
-                    values.push(value.clone());
+            DdlOp::AddEnumValue {
+                name,
+                value,
+                before,
+                after,
+                if_not_exists,
+            } => {
+                if let Some(values) = self.enums.get_mut(name)
+                    && !(*if_not_exists && values.contains(value))
+                {
+                    let place = |label: &Option<String>| {
+                        values.iter().position(|v| Some(v) == label.as_ref())
+                    };
+                    let at = place(before)
+                        .or_else(|| place(after).map(|at| at + 1))
+                        .unwrap_or(values.len());
+                    values.insert(at, value.clone());
                 }
             }
             DdlOp::RenameEnum { from, to } => {
@@ -1245,7 +1259,25 @@ impl Catalog {
             let table = table.clone();
             return self.apply_rebuilt(op, &table);
         }
-        if let DdlOp::AddEnumValue { name, .. } = op {
+        if let DdlOp::AddEnumValue {
+            name,
+            value,
+            before,
+            after,
+            if_not_exists,
+        } = op
+        {
+            if let Some(values) = self.enums.get(name) {
+                if *if_not_exists && values.contains(value) {
+                    return Ok(Vec::new());
+                }
+                // PostgreSQL refuses it too.
+                if let Some(label) = before.iter().chain(after).find(|l| !values.contains(l)) {
+                    return Err(Error::Configuration(format!(
+                        "add_enum_value {name}.{value}: \"{label}\" is not a value of the enum"
+                    )));
+                }
+            }
             return self.apply_enum_value(op, name);
         }
         self.apply(op);

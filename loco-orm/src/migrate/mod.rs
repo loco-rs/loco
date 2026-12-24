@@ -69,7 +69,7 @@ pub use runner::{
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
     set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
-    ColumnBuilder, Columns, Compat, DatetimeType, DefaultValue, ExclusionBuilder,
+    ColumnBuilder, Columns, Compat, DatetimeType, DefaultValue, EnumValueBuilder, ExclusionBuilder,
     ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema,
     SelectSource, TableBuilder, UniqueBuilder,
 };

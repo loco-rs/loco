@@ -540,6 +540,22 @@ pub enum RecordedOp {
         if_exists: bool,
     },
     /// `rename_column(table, from, to)`; the inverse swaps the names.
+    /// `remove_columns`: the inverse, `AddColumns`, needs the definition.
+    RemoveColumns {
+        /// The table the columns are taken from.
+        table: String,
+        /// The columns' names, in the order given.
+        names: Vec<String>,
+        /// The columns as they were, for the inverse; `None` when none was given.
+        columns: Option<Vec<ColumnSpec>>,
+    },
+    /// The inverse of `remove_columns` with a definition.
+    AddColumns {
+        /// The table the columns are added to.
+        table: String,
+        /// The columns added.
+        columns: Vec<ColumnSpec>,
+    },
     RenameColumn {
         /// The table holding the column (Rails `rename_column` first argument).
         table: String,
@@ -756,6 +772,12 @@ pub enum RecordedOp {
         name: String,
         /// The value added.
         value: String,
+        /// The value it is put before (`before:`).
+        before: Option<String>,
+        /// The value it is put after (`after:`).
+        after: Option<String>,
+        /// Do nothing when the type has the value (`if_not_exists: true`).
+        if_not_exists: bool,
     },
     /// `enable_extension`; the inverse is `disable_extension`.
     EnableExtension {
@@ -858,6 +880,21 @@ pub enum RecordedOp {
     /// The inverse of an operation that has none; running it fails with
     /// `Error::Irreversible` before any statement.
     Irreversible(Box<Self>),
+    /// `say`: writes a message; its inverse is itself.
+    Say {
+        /// The text written.
+        message: String,
+        /// Written as `   -> message` instead of `-- message`.
+        subitem: bool,
+    },
+    /// One end of a `say_with_time` block: the message, or the time the block took. Each is
+    /// the inverse of the other.
+    SayWithTime {
+        /// The text written.
+        message: String,
+        /// The end of the block.
+        end: bool,
+    },
     /// What the default `Change::change` records: a migration that defines only `up`.
     UpOnly,
     /// `reversible(|dir| …)`: the operations `dir.up` recorded run up, those
@@ -895,6 +932,8 @@ impl RecordedOp {
             | Self::DropView { .. } => self.verb_table(),
             Self::AddColumn { .. }
             | Self::RemoveColumn { .. }
+            | Self::RemoveColumns { .. }
+            | Self::AddColumns { .. }
             | Self::RenameColumn { .. }
             | Self::ChangeColumn { .. }
             | Self::ChangeNull { .. }
@@ -939,6 +978,8 @@ impl RecordedOp {
             Self::Execute { .. } => "execute",
             Self::Data { .. } => "run",
             Self::Irreversible(op) => op.verb(),
+            Self::Say { .. } => "say",
+            Self::SayWithTime { .. } => "say_with_time",
             Self::UpOnly => "change",
             Self::Reversible { .. } => "reversible",
             Self::UpOnlyBlock(_) => "up_only",
@@ -969,6 +1010,8 @@ impl RecordedOp {
         match self {
             Self::AddColumn { .. } => "add_column",
             Self::RemoveColumn { .. } => "remove_column",
+            Self::RemoveColumns { .. } => "remove_columns",
+            Self::AddColumns { .. } => "add_columns",
             Self::RenameColumn { .. } => "rename_column",
             Self::ChangeColumn { .. } => "change_column",
             Self::ChangeNull { .. } => "change_column_null",

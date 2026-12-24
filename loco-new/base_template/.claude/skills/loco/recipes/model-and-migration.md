@@ -337,6 +337,10 @@ cargo loco db migrate
 `generate migration` writes only the migration: add `pub views: i64` to `Post`
 yourself. Until you do, the column exists but `Post` cannot read or write it.
 
+Several columns at once: `s.remove_columns_with("posts", ["likes", "shares"], |c| { c.integer().default(0); })`.
+Progress lines: `s.say("..")`, `s.say_with_time("..", |s| ..)`. A native enum grows
+with `s.add_enum_value_with("status", "review", |v| { v.before("published"); })`.
+
 ## Commands
 
 ```sh

@@ -117,6 +117,8 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `add_column(table, name, \|c\| ..)` | adds a column: `s.add_column("books", "pages", \|c\| { c.integer().default(0); })` |
 | `remove_column_with(table, name, \|c\| ..)` | removes a column; the definition makes it reversible |
 | `remove_column(table, name)` | removes a column; irreversible |
+| `remove_columns_with(table, ["a", "b"], \|c\| ..)` | removes several columns of one definition, reversibly |
+| `remove_columns(table, ["a", "b"])` | removes several columns; irreversible |
 | `rename_column(table, from, to)` | renames a column, keeping its type and data |
 | `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)` |
 | `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
@@ -129,6 +131,9 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `drop_table_with(name, \|t\| ..)` | drops; the definition makes it reversible |
 | `drop_table(name)` | drops; irreversible |
 | `execute(sql)` / `execute_with_down(up, down)` | raw SQL |
+| `say(message)` / `say_subitem(message)` | writes `-- message` or `   -> message` when the migration gets there |
+| `say_with_time(message, \|s\| ..)` | writes the message, runs the block, writes how long it took |
+| `suppress_messages(\|s\| ..)` | runs the block without its messages |
 | `on(Dialect::Postgres, \|s\| ..)` | operations for one database only |
 
 ## References
@@ -151,11 +156,11 @@ There are three kinds of enum column:
 
 - `t.enum_text("status", ["draft", "published"])` — a string column with a `CHECK`. This is what the generators write for `status:enum:draft,published`, paired with a `#[db_enum]` type in the model.
 - `t.enum_int("level", [..])` — a `smallint` with a `CHECK`.
-- `t.enum_native("mood", "mood")` — a native PostgreSQL enum created with `s.create_enum("mood", ["happy", "sad"])` (on SQLite it records the values and becomes `varchar` + `CHECK`). `s.add_enum_value(name, value)` extends it; `s.drop_enum(name, values)` drops it.
+- `t.enum_native("mood", "mood")` — a native PostgreSQL enum created with `s.create_enum("mood", ["happy", "sad"])` (on SQLite it records the values and becomes `varchar` + `CHECK`). `s.add_enum_value(name, value)` extends it, and `s.add_enum_value_with(name, value, |v| { v.before("sad"); })` says where (`before`, `after`, `if_not_exists`); `s.drop_enum(name, values)` drops it.
 
 ## Reversibility
 
-The runner reverts `change` by running the inverse of each operation in reverse order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_with`, `add_index` ↔ `remove_index`, `rename_*` swapped, and so on. Operations without enough information to invert — `drop_table`, `remove_column`, `change_column` without `.from`, `add_enum_value`, `execute` — make the revert fail with `Error::Irreversible` before any statement runs.
+The runner reverts `change` by running the inverse of each operation in reverse order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_with`, `add_index` ↔ `remove_index`, `rename_*` swapped, and so on. Operations without enough information to invert — `drop_table`, `remove_column`, `remove_columns`, `change_column` without `.from`, `add_enum_value`, `execute` — make the revert fail with `Error::Irreversible` before any statement runs.
 
 When the inverse is not mechanical, implement `up` and `down` instead of `change`:
 

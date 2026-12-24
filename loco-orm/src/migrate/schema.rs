@@ -10,7 +10,7 @@ use crate::error::Dialect;
 use crate::exec::Connection;
 use std::fmt::Write as _;
 
-use super::data::{DataFuture, DataStep};
+use super::data::{DataFuture, DataStep, Work};
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
 use super::probe::Probe;
@@ -3545,6 +3545,34 @@ impl PrimaryKeyPrefix {
     }
 }
 
+/// The options of [`Schema::add_enum_value_with`].
+#[derive(Clone, Debug, Default)]
+pub struct EnumValueBuilder {
+    before: Option<String>,
+    after: Option<String>,
+    if_not_exists: bool,
+}
+
+impl EnumValueBuilder {
+    /// Put the new value before this one.
+    pub fn before(&mut self, value: &str) -> &mut Self {
+        self.before = Some(value.to_owned());
+        self
+    }
+
+    /// Put the new value after this one.
+    pub fn after(&mut self, value: &str) -> &mut Self {
+        self.after = Some(value.to_owned());
+        self
+    }
+
+    /// Do nothing when the type already has the value.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.if_not_exists = true;
+        self
+    }
+}
+
 /// What a migration's `change` / `up` / `down` writes into. It records operations;
 /// nothing touches the database while a migration body runs.
 #[derive(Clone, Debug, Default)]
@@ -3982,6 +4010,90 @@ impl Schema {
         let mut op = add_column_op(table, column, index, false);
         op = op.invert();
         self.push(op);
+    }
+
+    /// Remove several columns: one `ALTER TABLE` on PostgreSQL. Irreversible;
+    /// `remove_columns_with` is reversible.
+    pub fn remove_columns(&mut self, table: &str, columns: impl Columns) {
+        let names = columns.__columns();
+        let ops = names
+            .iter()
+            .map(|name| remove_column_op(table, name, false))
+            .collect();
+        self.remove_columns_op(table, names, None, ops);
+    }
+
+    /// `remove_columns(table, a, b, type: ..)`: the definition, the same for every column,
+    /// makes the removal reversible.
+    ///
+    /// ```
+    /// # use loco_orm::migrate::prelude::*; fn main() {} fn run(s: &mut Schema) {
+    /// s.remove_columns_with("posts", ["likes", "shares"], |c| { c.integer().default(0); });
+    /// # }
+    /// ```
+    pub fn remove_columns_with(
+        &mut self,
+        table: &str,
+        columns: impl Columns,
+        f: impl Fn(&mut ColumnBuilder),
+    ) {
+        let names = columns.__columns();
+        let mut specs = Vec::with_capacity(names.len());
+        let mut ops = Vec::with_capacity(names.len());
+        for name in &names {
+            let mut c = ColumnBuilder::untyped(name);
+            f(&mut c);
+            c.legacy_precision(self.compat, self.datetime_type);
+            let (column, index) = c.finish(table, &mut self.errors);
+            specs.push(ColumnSpec::of(&column));
+            ops.push(add_column_op(table, column, index, false).invert());
+        }
+        self.remove_columns_op(table, names, Some(specs), ops);
+    }
+
+    fn remove_columns_op(
+        &mut self,
+        table: &str,
+        names: Vec<String>,
+        columns: Option<Vec<ColumnSpec>>,
+        ops: Vec<Op>,
+    ) {
+        if names.is_empty() {
+            self.error(format!(
+                "remove_columns {table}: you must specify at least one column name"
+            ));
+            return;
+        }
+        let bulk = |ops: Vec<DdlOp>| {
+            vec![DdlOp::Bulk {
+                table: table.to_owned(),
+                ops,
+            }]
+        };
+        let target = format!("{table}.{}", names.join(", "));
+        let undone: Option<Vec<Vec<DdlOp>>> = ops
+            .iter()
+            .map(|op| op.inverse.as_ref().map(|(_, steps)| steps.clone()))
+            .collect();
+        let inverse = columns.clone().zip(undone).map(|(columns, steps)| {
+            (
+                RecordedOp::AddColumns {
+                    table: table.to_owned(),
+                    columns,
+                },
+                bulk(steps.concat()),
+            )
+        });
+        self.push(Op::new(
+            RecordedOp::RemoveColumns {
+                table: table.to_owned(),
+                names,
+                columns,
+            },
+            target,
+            bulk(ops.into_iter().flat_map(|op| op.steps).collect()),
+            inverse,
+        ));
     }
 
     /// Rename a column; inverse swapped.
@@ -4550,17 +4662,50 @@ impl Schema {
         self.push(rename_enum_value_op(name, from, to));
     }
 
-    /// Add a value to an enum type. Irreversible (PostgreSQL cannot remove one).
+    /// Add a value to an enum type, after the others. Irreversible (PostgreSQL cannot remove
+    /// one). [`add_enum_value_with`](Self::add_enum_value_with) says where it goes.
     pub fn add_enum_value(&mut self, name: &str, value: &str) {
+        self.add_enum_value_with(name, value, |_| {});
+    }
+
+    /// [`add_enum_value`](Self::add_enum_value) with Rails' `before:`, `after:` and
+    /// `if_not_exists:`:
+    ///
+    /// ```
+    /// # use loco_orm::migrate::prelude::*; fn main() {} fn run(s: &mut Schema) {
+    /// s.add_enum_value_with("status", "review", |v| { v.before("published").if_not_exists(); });
+    /// # }
+    /// ```
+    ///
+    /// Giving both `before` and `after` is `Error::Configuration`.
+    pub fn add_enum_value_with(
+        &mut self,
+        name: &str,
+        value: &str,
+        f: impl FnOnce(&mut EnumValueBuilder),
+    ) {
+        let mut options = EnumValueBuilder::default();
+        f(&mut options);
+        let EnumValueBuilder {
+            before,
+            after,
+            if_not_exists,
+        } = options;
         self.push(Op::new(
             RecordedOp::AddEnumValue {
                 name: name.to_owned(),
                 value: value.to_owned(),
+                before: before.clone(),
+                after: after.clone(),
+                if_not_exists,
             },
             format!("{name}.{value}"),
             vec![DdlOp::AddEnumValue {
                 name: name.to_owned(),
                 value: value.to_owned(),
+                before,
+                after,
+                if_not_exists,
             }],
             None,
         ));
@@ -4664,6 +4809,77 @@ impl Schema {
             only: None,
             data: vec![up],
         });
+    }
+
+    /// Write a message with the migration's progress (`-- message`), when the migration gets
+    /// there. `cargo loco db` prints it; [`Event::Message`](super::Event::Message) carries it.
+    /// It is written going down too.
+    pub fn say(&mut self, message: &str) {
+        self.say_op(message, false);
+    }
+
+    /// `say(message, :subitem)`: written as `   -> message`.
+    pub fn say_subitem(&mut self, message: &str) {
+        self.say_op(message, true);
+    }
+
+    fn say_op(&mut self, message: &str, subitem: bool) {
+        let work = Work::Say {
+            message: message.to_owned(),
+            subitem,
+        };
+        let recorded = RecordedOp::Say {
+            message: message.to_owned(),
+            subitem,
+        };
+        self.push(message_op(
+            message,
+            (recorded.clone(), work.clone()),
+            (recorded, work),
+        ));
+    }
+
+    /// `say(message)`, then the operations of the block, then how long they took
+    /// (`   -> 0.0123s`).
+    ///
+    /// ```
+    /// # use loco_orm::migrate::prelude::*; fn main() {} fn run(s: &mut Schema) {
+    /// s.say_with_time("Backfilling slugs", |s| {
+    ///     s.execute("UPDATE posts SET slug = lower(title)");
+    /// });
+    /// # }
+    /// ```
+    ///
+    /// The block records and does not return what its statements did, so Rails' `-> 12 rows`
+    /// line is not written.
+    pub fn say_with_time(&mut self, message: &str, f: impl FnOnce(&mut Self)) {
+        let side = |end: bool| {
+            let work = if end {
+                Work::Finish
+            } else {
+                Work::Start(message.to_owned())
+            };
+            let recorded = RecordedOp::SayWithTime {
+                message: message.to_owned(),
+                end,
+            };
+            (recorded, work)
+        };
+        self.push(message_op(message, side(false), side(true)));
+        f(self);
+        self.push(message_op(message, side(true), side(false)));
+    }
+
+    /// Run the operations of the block without the messages `say`, `say_subitem` and
+    /// `say_with_time` write in it.
+    pub fn suppress_messages(&mut self, f: impl FnOnce(&mut Self)) {
+        let from = self.items.len();
+        f(self);
+        for item in &mut self.items[from..] {
+            if let Item::Op(op) = item {
+                op.data.iter_mut().for_each(DataStep::suppress);
+            }
+        }
     }
 
     /// `run` with the step that undoes it, run when the migration goes down (and the
@@ -4814,6 +5030,19 @@ impl Schema {
         }
         (ops, errors)
     }
+}
+
+/// An operation that only writes a message, up and down.
+fn message_op(message: &str, up: (RecordedOp, Work), down: (RecordedOp, Work)) -> Op {
+    let (does, undoes) = (DataStep::of(message, up.1), DataStep::of(message, down.1));
+    let mut op = Op::new(
+        up.0,
+        message,
+        vec![DdlOp::Data { id: does.id }],
+        Some((down.0, vec![DdlOp::Data { id: undoes.id }])),
+    );
+    op.data = vec![does, undoes];
+    op
 }
 
 /// The operation that does `on`'s side of a pair, with the other side as its inverse.
@@ -5100,7 +5329,6 @@ fn validate_table_step(
         | DdlOp::DropType { name }
         | DdlOp::CreateDomain { name, .. }
         | DdlOp::DropDomain { name }
-        | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),
         DdlOp::CreateSchema {
@@ -5118,6 +5346,17 @@ fn validate_table_step(
         DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
+        }
+        DdlOp::AddEnumValue {
+            name,
+            before,
+            after,
+            ..
+        } => {
+            check_ident(name, errors);
+            if before.is_some() && after.is_some() {
+                errors.push("Cannot have both :before and :after at the same time".to_owned());
+            }
         }
         DdlOp::RenameEnumValue { name, from, to } => {
             check_ident(name, errors);

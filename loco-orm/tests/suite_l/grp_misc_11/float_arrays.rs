@@ -70,7 +70,11 @@ async fn an_f32_vector_round_trips() {
     assert_eq!(found.large, [0.1]);
 
     // The dump makes the same columns.
-    let dump = db.dump_schema(&DumpOptions::default()).await.unwrap().render();
+    let dump = db
+        .dump_schema(&DumpOptions::default())
+        .await
+        .unwrap()
+        .render();
     assert_eq!(dump.matches("e.float()").count(), 2, "{dump}");
     assert_eq!(dump.matches("e.double()").count(), 1, "{dump}");
 }

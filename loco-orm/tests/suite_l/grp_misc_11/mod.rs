@@ -5,6 +5,7 @@ use crate::common;
 mod float_arrays;
 mod foreign_key_names;
 mod quoted_names;
+mod rails_helpers;
 mod rebuild_children;
 mod rebuild_keeps;
 mod runner_state;

@@ -1591,11 +1591,25 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             if *if_exists { "IF EXISTS " } else { "" },
             quote_table(name)
         )],
-        DdlOp::AddEnumValue { name, value } if pg => vec![format!(
-            "ALTER TYPE {} ADD VALUE {}",
-            quote_table(name),
-            text_literal(value)
-        )],
+        DdlOp::AddEnumValue {
+            name,
+            value,
+            before,
+            after,
+            if_not_exists,
+        } if pg => {
+            let place = match (before, after) {
+                (Some(label), _) => format!(" BEFORE {}", text_literal(label)),
+                (None, Some(label)) => format!(" AFTER {}", text_literal(label)),
+                (None, None) => String::new(),
+            };
+            vec![format!(
+                "ALTER TYPE {} ADD VALUE {}{}{place}",
+                quote_table(name),
+                if *if_not_exists { "IF NOT EXISTS " } else { "" },
+                text_literal(value)
+            )]
+        }
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
@@ -3005,6 +3019,9 @@ mod golden {
                 DdlOp::AddEnumValue {
                     name: s("mood"),
                     value: s("v'v"),
+                    before: None,
+                    after: None,
+                    if_not_exists: false,
                 },
             ),
             (

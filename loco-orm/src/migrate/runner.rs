@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::data::{DataStep, Work};
 use super::live::Dependents;
 use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
 use crate::ast::ddl::DdlOp;
@@ -211,6 +212,13 @@ pub enum Event {
         statements: u32,
         /// How long its statements took.
         elapsed: Duration,
+    },
+    /// The migration wrote a message (`say`, `say_with_time`).
+    Message {
+        /// The migration's version number.
+        version: i64,
+        /// The line as Rails writes it: `-- message`, or `   -> message` for a subitem.
+        line: String,
     },
     /// `schema_migrations` records a migration the code does not have: the database is
     /// ahead of the code. Sent once per such migration before the pending ones run.
@@ -903,6 +911,7 @@ impl<'a> Migrator<'a> {
                     // The blank line Rails writes after each migration.
                     log.push(String::new());
                 }
+                Event::Message { line, .. } => log.push(line.clone()),
                 _ => {}
             }
         }
@@ -1550,7 +1559,10 @@ impl<'a> Migrator<'a> {
                         .data
                         .iter()
                         .filter(move |(i, _)| if last { *i >= at } else { *i == at })
-                        .map(|(_, step)| format!("-- run {}", step.label))
+                        .map(|(_, step)| match &step.work {
+                            Work::Run(_) => format!("-- run {}", step.label),
+                            _ => format!("-- say {}", step.label),
+                        })
                         .collect::<Vec<_>>()
                 };
                 for (at, sql) in planned.statements.iter().enumerate() {
@@ -1859,6 +1871,38 @@ impl<'a> Migrator<'a> {
         Ok(out)
     }
 
+    /// Run a data step, or write its message; `clocks` are the open `say_with_time` blocks.
+    async fn run_step(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        step: &DataStep,
+        clocks: &mut Vec<Instant>,
+    ) -> Result<()> {
+        let line = match &step.work {
+            Work::Run(run) => return run(&s.conn).await,
+            Work::Say {
+                message,
+                subitem: false,
+            } => format!("-- {message}"),
+            Work::Say { message, .. } => format!("   -> {message}"),
+            Work::Start(message) => {
+                clocks.push(Instant::now());
+                format!("-- {message}")
+            }
+            Work::Finish => {
+                let took = clocks.pop().map_or(Duration::ZERO, |c| c.elapsed());
+                format!("   -> {:.4}s", took.as_secs_f64())
+            }
+            Work::Suppressed => return Ok(()),
+        };
+        self.emit(&Event::Message {
+            version: entry.version,
+            line,
+        });
+        Ok(())
+    }
+
     async fn run_ops(
         &self,
         s: &Session,
@@ -1866,6 +1910,7 @@ impl<'a> Migrator<'a> {
         planned: &[Planned],
         dirty: bool,
     ) -> Result<()> {
+        let mut clocks = Vec::new();
         for (i, op) in planned.iter().enumerate() {
             let index = count(i);
             self.emit(&Event::OperationStarted {
@@ -1878,7 +1923,7 @@ impl<'a> Migrator<'a> {
             let mut dependents = Dependents::default();
             for (at, sql) in op.statements.iter().enumerate() {
                 for (_, step) in op.data.iter().filter(|(i, _)| *i == at) {
-                    step.call(&s.conn).await?;
+                    self.run_step(s, entry, step, &mut clocks).await?;
                 }
                 if let Some(rebuild) = op.rebuilds.iter().find(|r| r.first == at) {
                     dependents = Dependents::of(&s.conn, &rebuild.table).await?;
@@ -1896,7 +1941,7 @@ impl<'a> Migrator<'a> {
                 }
             }
             for (_, step) in op.data.iter().filter(|(i, _)| *i >= op.statements.len()) {
-                step.call(&s.conn).await?;
+                self.run_step(s, entry, step, &mut clocks).await?;
             }
             let elapsed = started.elapsed();
             if dirty {
