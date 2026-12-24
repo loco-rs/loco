@@ -395,7 +395,8 @@ features = ["testing", "testing-html", "postgres", "oauth"]
 # or a program the command starts prints. Already in the tree through tokio's
 # and tempfile's dependencies.
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "stdio", "process"], optional = true }
+# `fs` and the defaults are for `cargo test`: `tempfile` turns them on, see `hyper`.
+rustix = { version = "1", features = ["fs", "process", "stdio"], optional = true }
 
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }

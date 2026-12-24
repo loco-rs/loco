@@ -1401,6 +1401,7 @@ dependencies = [
  "notify",
  "rand 0.9.5",
  "regex",
+ "rustix",
  "semver",
  "serde",
  "serde_json",
