@@ -120,8 +120,9 @@ pub type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool> + Send
 /// The error for a connection that did not open in time: only the backend knows the address.
 pub type NoAnswer = Arc<dyn Fn(Duration) -> Error + Send + Sync>;
 
-/// Stop what the connection with this [`SlotConn::cancel_key`] is running, from outside it.
-pub type Canceller = Arc<dyn Fn(i64) -> Fut<'static, ()> + Send + Sync>;
+/// Stop what the connection with this [`SlotConn::cancel_key`] is running, from outside it. `false`:
+/// the server could not be told.
+pub type Canceller = Arc<dyn Fn(i64) -> Fut<'static, bool> + Send + Sync>;
 
 /// What a backend gives its pool besides connections.
 #[derive(Clone)]
@@ -1587,20 +1588,31 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// End what `conn` is still running: `cancel` is the cancel already on its way, if any. `true`
     /// once the connection answers again and has nothing left to read, `false` when it is dead.
+    ///
+    /// Nothing is read before the server was told to stop. A read that finds data never waits, so
+    /// what a server keeps sending is read in a single poll: that would hold the thread, and with
+    /// it every timeout and the cancel itself, until the statement ends.
     async fn quieten(
         &self,
         conn: &mut C,
-        cancel: &mut Option<tokio::task::JoinHandle<()>>,
+        cancel: &mut Option<tokio::task::JoinHandle<bool>>,
     ) -> bool {
         let mut stopped = false;
         loop {
-            if let Some(sent) = cancel.as_mut() {
-                let _ = sent.await;
+            let told = if let Some(sent) = cancel.as_mut() {
+                let told = matches!(sent.await, Ok(true));
                 *cancel = None;
-            } else if !stopped
-                && let (Some(cancel), Some(key)) = (&self.inner.wire.cancel, conn.cancel_key())
-            {
-                cancel(key).await;
+                told
+            } else if stopped {
+                true
+            } else if let (Some(cancel), Some(key)) = (&self.inner.wire.cancel, conn.cancel_key()) {
+                cancel(key).await
+            } else {
+                return false;
+            };
+            if !told {
+                tokio::time::sleep(CANCEL_AGAIN).await;
+                continue;
             }
             match tokio::time::timeout(CANCEL_AGAIN, conn.ping()).await {
                 Ok(true) => return true,
@@ -1632,12 +1644,14 @@ impl<C: SlotConn> SlotPool<C> {
             }
             let mut cancel = adrift.cancel;
             let quiet = async {
-                // Often the server had finished already and only the rows were unread: it answers at
+                // Often the server had finished already and only its answer was unread: it answers at
                 // once, and the cancel is not needed.
-                if matches!(
-                    tokio::time::timeout(CANCEL_AGAIN, conn.ping()).await,
-                    Ok(true)
-                ) {
+                if adrift.brief
+                    && matches!(
+                        tokio::time::timeout(CANCEL_AGAIN, conn.ping()).await,
+                        Ok(true)
+                    )
+                {
                     if let Some(sent) = cancel.take() {
                         sent.abort();
                     }
@@ -2437,9 +2451,11 @@ pub struct Lease<C: SlotConn> {
 /// else until it has ended.
 struct Adrift {
     /// The cancel sent when the caller went.
-    cancel: Option<tokio::task::JoinHandle<()>>,
+    cancel: Option<tokio::task::JoinHandle<bool>>,
     /// The connection cannot be brought back in step, only closed (a `COPY` cut in half).
     fatal: bool,
+    /// See [`Flight::brief`].
+    brief: bool,
     /// The server missed the client deadline.
     silent: bool,
 }
@@ -2451,6 +2467,7 @@ pub struct Flight<'a, C: SlotConn> {
     lease: &'a mut Lease<C>,
     armed: bool,
     fatal: bool,
+    brief: bool,
     /// The server missed the client deadline.
     silent: bool,
 }
@@ -2472,6 +2489,14 @@ impl<C: SlotConn> Flight<'_, C> {
     #[cfg(any(feature = "postgres", test))]
     pub(crate) const fn fatal(mut self) -> Self {
         self.fatal = true;
+        self
+    }
+
+    /// Whether the answer is short whatever the statement does, as without rows: what is unread of
+    /// it can be read before the server was told to stop.
+    #[must_use]
+    pub(crate) const fn brief(mut self, brief: bool) -> Self {
+        self.brief = brief;
         self
     }
 
@@ -2514,6 +2539,7 @@ impl<C: SlotConn> Drop for Flight<'_, C> {
         self.lease.adrift = Some(Adrift {
             cancel,
             fatal: self.fatal,
+            brief: self.brief,
             silent: self.silent,
         });
     }
@@ -2528,6 +2554,7 @@ impl<C: SlotConn> Lease<C> {
             lease: self,
             armed,
             fatal: false,
+            brief: false,
             silent: false,
         }
     }
@@ -2622,7 +2649,7 @@ impl<C: SlotConn> Lease<C> {
         if self.conn.is_none() {
             return Ok(());
         }
-        let mut on = self.flight();
+        let mut on = self.flight().brief(true);
         let out = on.execute(sql).await;
         on.land(match &out {
             Err(Error::ConnectionLost { .. }) => End::Lost,

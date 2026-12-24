@@ -279,6 +279,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - An empty webhook URL or OAuth client means "not configured" and no longer breaks the whole configuration.
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
+- PostgreSQL: a long result no longer keeps a runtime thread to itself, neither while it is read nor after its caller is gone. Before, other tasks and timeouts on that thread waited until the statement ended.
 - Opening connections under load no longer causes rare pool timeouts.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
