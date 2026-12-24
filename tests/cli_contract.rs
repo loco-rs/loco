@@ -56,17 +56,28 @@ fn scratch() -> &'static Path {
 }
 
 fn run(args: &[&str]) -> Output {
-    Command::new(binary())
+    run_with_input(args, "")
+}
+
+/// The same with `input` on its stdin.
+fn run_with_input(args: &[&str], input: &str) -> Output {
+    use std::io::Write;
+    let mut child = Command::new(binary())
         .args(args)
         .current_dir(scratch())
         .env("LOCO_ENV", "test")
         .env("LOCO_CONFIG_FOLDER", example().join("config"))
         .env_remove("LOCO_MASTER_KEY")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .output()
-        .expect("run the app")
+        .spawn()
+        .expect("run the app");
+    let mut stdin = child.stdin.take().unwrap();
+    // The command may end before it has read everything.
+    let _ = stdin.write_all(input.as_bytes());
+    drop(stdin);
+    child.wait_with_output().unwrap()
 }
 
 /// The one JSON object on stdout, and the exit status.
@@ -1082,6 +1093,48 @@ fn a_task_ends_after_the_jobs_it_started() {
         "--json",
     ]);
     assert!(without.contains("\"n\":0"), "{without}");
+}
+
+/// `eval` and the console print the first rows of a big value, and say how many
+/// they left out.
+#[test]
+fn eval_and_console_print_a_limited_number_of_rows() {
+    const ROWS: &str = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n \
+                        WHERE i < 250) SELECT i FROM n ORDER BY i";
+    let sql = format!("sql(\"{ROWS}\")");
+    let array = "let a = []; for i in 0..150 { a.push(i); } a";
+    for (source, limit, shown, more) in [
+        (sql.as_str(), None, 100, 150),
+        (&sql, Some("7"), 7, 243),
+        (&sql, Some("0"), 250, 0),
+        (&sql, Some("250"), 250, 0),
+        (array, None, 100, 50),
+        ("[1, 2]", None, 2, 0),
+    ] {
+        let mut args = vec!["eval", source];
+        args.extend(limit.iter().flat_map(|n| ["--limit", n]));
+        let (value, code) = json_run(&args);
+        assert_eq!(code, 0, "{value}");
+        assert_eq!(value["value"].as_array().unwrap().len(), shown, "{args:?}");
+        assert_eq!(value["more"], more, "{args:?}");
+    }
+
+    let out = run(&["eval", &sql, "--limit", "2"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout.trim(), "[#{i: 1}, #{i: 2}, ..]");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("248 more rows, use --limit <N>"),
+        "{stderr}"
+    );
+    // One value is not rows.
+    let out = run(&["eval", "[1, 2]"]);
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("--limit"));
+
+    let out = run_with_input(&["console", "--limit", "2"], &format!("{sql}\n"));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("=> [#{i: 1}, #{i: 2}, ..]"), "{stdout}");
+    assert!(stdout.contains("248 more rows, use --limit"), "{stdout}");
 }
 
 /// A copy of the example app, with a queue and a folder of its own, for the

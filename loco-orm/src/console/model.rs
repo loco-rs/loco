@@ -344,6 +344,38 @@ impl<M: Model> ConsoleQuery<M> {
         Ok(self.load()?.into_iter().map(Dynamic::from).collect())
     }
 
+    /// The first `limit` rows, and how many more there are (counted only then).
+    fn first_rows(self, limit: i64) -> ScriptResult<rhai::Map> {
+        if limit == i64::MAX {
+            return Ok([
+                ("rows".into(), self.array()?.into()),
+                ("more".into(), 0_i64.into()),
+            ]
+            .into_iter()
+            .collect());
+        }
+        let limit = rows(limit)?;
+        let own = self.0.clone().into_ast().limit;
+        let one_more = limit.saturating_add(1);
+        let mut found = self
+            .clone()
+            .limit(own.map_or(one_more, |own| own.min(one_more)))
+            .array()?;
+        let shown = usize::try_from(limit).unwrap_or(usize::MAX);
+        let more = if found.len() > shown {
+            found.truncate(shown);
+            // At least the one that was loaded.
+            (self.count()? - i64::try_from(shown).unwrap_or(i64::MAX)).max(1)
+        } else {
+            0
+        };
+        Ok(
+            [("rows".into(), found.into()), ("more".into(), more.into())]
+                .into_iter()
+                .collect(),
+        )
+    }
+
     /// The first row as the query stands (no ordering added).
     fn one(self) -> ScriptResult<Dynamic> {
         let mut ast = self.0.into_ast();
@@ -900,6 +932,9 @@ impl<'e, M: Model> Registration<'e, M> {
                     Ok(format!("[{}]", text.join(", ")))
                 },
             )
+            .register_fn("first_rows", |it: &mut ConsoleQuery<M>, limit: i64| {
+                it.clone().first_rows(limit)
+            })
             .register_fn("to_json", |it: &mut ConsoleQuery<M>| it.clone().array());
     }
 

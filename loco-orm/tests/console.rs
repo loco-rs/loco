@@ -400,6 +400,33 @@ fn script(engine: &console::rhai::Engine) {
     assert_eq!(json[0]["secret"], "[FILTERED]");
 }
 
+/// A query is printed with a limited number of rows, and one that has fewer is not counted.
+#[allow(clippy::unwrap_used)]
+fn first_rows(engine: &console::rhai::Engine) {
+    let all = engine.eval("Post::query().order(\"id\")").unwrap();
+    let total = engine.eval::<i64>("Post::count()").unwrap();
+    assert!(total > 1, "{total}");
+    let more = u64::try_from(total - 1).unwrap();
+    let printed = console::json_rows(engine, &all, Some(1)).unwrap();
+    assert_eq!(printed.value.as_array().unwrap().len(), 1);
+    assert_eq!(printed.more, more);
+    let printed = console::inspect_rows(engine, &all, Some(1)).unwrap();
+    assert!(printed.value.ends_with(", ..]"), "{}", printed.value);
+    assert_eq!(printed.more, more);
+    for limit in [None, Some(usize::MAX)] {
+        let printed = console::json_rows(engine, &all, limit).unwrap();
+        assert_eq!(printed.value, console::json(engine, &all).unwrap());
+        assert_eq!(printed.more, 0);
+        assert_eq!(console::inspect_rows(engine, &all, limit).unwrap().more, 0);
+    }
+    // The query's own limit stands.
+    let two = engine.eval("Post::query().order(\"id\").limit(2)").unwrap();
+    assert_eq!(console::json_rows(engine, &two, Some(1)).unwrap().more, 1);
+    // A record is a value, whatever it holds.
+    let one = engine.eval("Post::first()").unwrap();
+    assert_eq!(console::json_rows(engine, &one, Some(1)).unwrap().more, 0);
+}
+
 fn vault(engine: &console::rhai::Engine) {
     check(
         engine,
@@ -486,6 +513,7 @@ fn run(db: impl FnOnce(&tokio::runtime::Runtime) -> Option<(Db, &'static str)>) 
     let engine = engine();
     console.enter(|| {
         script(&engine);
+        first_rows(&engine);
         vault(&engine);
     });
 }

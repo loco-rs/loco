@@ -115,7 +115,13 @@ pub const SPECS: &[Spec] = &[
     #[cfg(all(feature = "console", loco_db))]
     spec(
         "eval",
-        &[("value", "any"), ("sql", "array"), ("ms", "number")],
+        &[
+            ("value", "any"),
+            // Rows left out of `value`.
+            ("more", "number"),
+            ("sql", "array"),
+            ("ms", "number"),
+        ],
     ),
     #[cfg(all(feature = "console", loco_db))]
     mutating("runner", OUTPUT),

@@ -127,10 +127,14 @@ cargo loco eval 'Post::count()' --json
 ```
 
 ```json
-{"ok":true,"value":3,"sql":["SELECT COUNT(*) FROM \"posts\""],"ms":1.2}
+{"ok":true,"value":3,"more":0,"sql":["SELECT COUNT(*) FROM \"posts\""],"ms":1.2}
 ```
 
-`eval` is read-only in every environment unless you add `--write`. A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when something was refused.
+`eval` is read-only in every environment unless you add `--write`.
+
+Of an array or a query, `eval` and the prompt print the first 100 rows; of a query printed as text, the first 10. When rows are left out, `N more rows, use --limit <N> (0 for all)` follows, on stderr for `eval`, and with `--json` the number is in `more`. Pass `--limit 500` to either command for another number. A limit in the query (`.limit(5)`, `LIMIT 5`) also keeps the database from reading the rest.
+
+A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when something was refused.
 
 ## 5. Run a Rust script
 

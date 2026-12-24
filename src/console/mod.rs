@@ -12,7 +12,7 @@ mod repl;
 mod runner;
 mod session;
 
-use loco_orm::console::rhai::EvalAltResult;
+use loco_orm::console::{inspect_rows, json_rows, rhai::EvalAltResult, Printed};
 use tokio::sync::oneshot;
 
 pub use runner::{run_script, runner, runner_source};
@@ -52,17 +52,22 @@ async fn on_console_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'st
 pub async fn console<H: Hooks>(
     ctx: AppContext,
     mode: Mode,
+    limit: Option<usize>,
     audit: Option<Audit>,
 ) -> std::result::Result<(), CliError> {
+    let limit = limit.map(all_when_0);
     let prepared = Prepared::new(ctx, mode).await?;
     let binary = reload::Binary::current();
-    on_console_thread(move || repl::run::<H>(prepared, binary.as_ref(), audit.as_ref())).await?
+    on_console_thread(move || repl::run::<H>(prepared, limit, binary.as_ref(), audit.as_ref()))
+        .await?
 }
 
 /// What `eval` prints.
 #[derive(serde::Serialize)]
 struct Evaluated {
     value: serde_json::Value,
+    /// Rows the value leaves out.
+    more: u64,
     sql: Vec<String>,
     ms: f64,
 }
@@ -72,15 +77,22 @@ pub async fn eval<H: Hooks>(
     ctx: AppContext,
     source: String,
     mode: Mode,
+    limit: Option<usize>,
     format: OutputFormat,
 ) -> std::result::Result<Reply, CliError> {
+    let limit = limit.map(all_when_0);
     let prepared = Prepared::new(ctx, mode).await?;
     // Script values stay on their thread; what is printed leaves it.
     let result = on_console_thread(move || {
         let mut session = prepared.session::<H>();
         let done = session.eval(&source, |engine, value| match format {
-            OutputFormat::Json => loco_orm::console::json(engine, value),
-            OutputFormat::Text => loco_orm::console::inspect(engine, value).map(Into::into),
+            OutputFormat::Json => json_rows(engine, value, limit),
+            OutputFormat::Text => {
+                inspect_rows(engine, value, limit).map(|Printed { value, more }| Printed {
+                    value: value.into(),
+                    more,
+                })
+            }
         });
         let lost = session.protection_lost();
         session.close();
@@ -90,8 +102,9 @@ pub async fn eval<H: Hooks>(
         match done.value {
             // The value would hide that part of the expression did not run.
             _ if !done.refusals.is_empty() => Err(refused(done.refusals.join("; "), mode)),
-            Ok(value) => Ok(Evaluated {
+            Ok(Printed { value, more }) => Ok(Evaluated {
                 value,
+                more,
                 sql: done.sql.into_iter().map(|s| s.sql).collect(),
                 ms: (done.elapsed.as_secs_f64() * 10_000.0).round() / 10.0,
             }),
@@ -100,10 +113,27 @@ pub async fn eval<H: Hooks>(
     })
     .await?;
     let evaluated = result?;
+    if evaluated.more > 0 {
+        eprintln!("{}", more_rows(evaluated.more));
+    }
     Ok(Reply {
         text: evaluated.value.as_str().unwrap_or_default().to_string(),
         json: serde_json::to_value(evaluated).map_err(Error::from)?,
     })
+}
+
+const fn all_when_0(limit: usize) -> usize {
+    if limit == 0 {
+        usize::MAX
+    } else {
+        limit
+    }
+}
+
+/// What says that the value printed is not all of it.
+fn more_rows(more: u64) -> String {
+    let rows = if more == 1 { "row" } else { "rows" };
+    format!("{more} more {rows}, use --limit <N> (0 for all)")
 }
 
 /// The error as the prompt prints it: what to change, when a method exists but

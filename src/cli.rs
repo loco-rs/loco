@@ -292,18 +292,26 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
         /// Allow writes in production
         #[arg(long)]
         write: bool,
+        /// Rows to print of an array or a query: 100 when not given (10 of a
+        /// query printed as text), 0 for all
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
     },
     /// Evaluate one console expression and print its value
     #[cfg(all(feature = "console", loco_db))]
     #[command(after_help = format!("{}
   $ cargo loco eval 'Post::published().count()' --json
-  {{\"ok\":true,\"value\":3,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
+  {{\"ok\":true,\"value\":3,\"more\":0,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
     Eval {
         /// The expression
         expression: String,
         /// Allow writes. Without it the database refuses them
         #[arg(long)]
         write: bool,
+        /// Rows to print of an array or a query: 100 when not given (10 of a
+        /// query printed as text), 0 for all
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
     },
     /// Compile a Rust file against the app and run it, with `ctx` and `db` in
     /// scope
@@ -1485,6 +1493,7 @@ fn console_mode(command: &Commands, environment: &Environment) -> crate::console
             sandbox,
             read_only,
             write,
+            ..
         } => crate::console::console_mode(environment, *sandbox, *read_only, *write),
         Commands::Eval { write, .. } => {
             crate::console::console_mode(environment, false, !write, *write)
@@ -1640,14 +1649,14 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             Ok(Reply::said())
         }
         #[cfg(feature = "console")]
-        Commands::Console { .. } => {
-            crate::console::console::<H>(app_context, console_mode, audit).await?;
+        Commands::Console { limit, .. } => {
+            crate::console::console::<H>(app_context, console_mode, limit, audit).await?;
             Ok(Reply::silent())
         }
         #[cfg(feature = "console")]
-        Commands::Eval { expression, .. } => {
-            crate::console::eval::<H>(app_context, expression, console_mode, format).await
-        }
+        Commands::Eval {
+            expression, limit, ..
+        } => crate::console::eval::<H>(app_context, expression, console_mode, limit, format).await,
         command => dispatch_common::<H>(command, &environment, app_context).await,
     }
 }

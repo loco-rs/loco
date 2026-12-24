@@ -37,6 +37,8 @@
 //! - `inspect(value) -> String`: what the prompt prints (Rails `inspect`). A query loads its first
 //!   records.
 //! - `to_json(value) -> Dynamic`: a map, array or scalar, what `eval --json` prints.
+//! - `first_rows(value, limit) -> Map`, for a type that stands for rows: the first `limit` as
+//!   `rows`, and as `more` how many it left out.
 //!
 //! `new` is a reserved word in Rhai, so a model builds with `Post::create(#{ .. })`.
 
@@ -366,23 +368,66 @@ const fn int_to_float(v: i64) -> f64 {
     v as f64
 }
 
+/// Rows [`json_rows`] and [`inspect_rows`] print of an array or a query when they are given no
+/// limit.
+pub const DEFAULT_ROWS: usize = 100;
+
+/// Records of a query [`inspect_rows`] prints when it is given no limit, as Rails' `inspect` does.
+const DEFAULT_RECORDS: usize = 10;
+
+/// A value ready to print, and the rows it leaves out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Printed<T> {
+    pub value: T,
+    /// Rows beyond the limit, over all arrays and queries in the value.
+    pub more: u64,
+}
+
 /// `value` as JSON: a registered type through its `to_json`, arrays and maps element by element.
 ///
 /// # Errors
 /// When a type registers no `to_json`, or it fails.
 pub fn json(engine: &Engine, value: &Dynamic) -> ScriptResult<serde_json::Value> {
+    json_part(engine, value, usize::MAX, &mut 0)
+}
+
+/// [`json`] with at most `limit` rows ([`DEFAULT_ROWS`] when it is `None`) of each array and query.
+///
+/// # Errors
+/// As [`json`].
+pub fn json_rows(
+    engine: &Engine,
+    value: &Dynamic,
+    limit: Option<usize>,
+) -> ScriptResult<Printed<serde_json::Value>> {
+    let mut more = 0;
+    let value = json_part(engine, value, limit.unwrap_or(DEFAULT_ROWS), &mut more)?;
+    Ok(Printed { value, more })
+}
+
+fn json_part(
+    engine: &Engine,
+    value: &Dynamic,
+    limit: usize,
+    more: &mut u64,
+) -> ScriptResult<serde_json::Value> {
     use serde_json::Value;
     if value.is_unit() {
         return Ok(Value::Null);
     }
     if let Some(items) = value.read_lock::<rhai::Array>() {
-        let items: ScriptResult<Vec<_>> = items.iter().map(|v| json(engine, v)).collect();
+        *more += left_out(items.len(), limit);
+        let items: ScriptResult<Vec<_>> = items
+            .iter()
+            .take(limit)
+            .map(|v| json_part(engine, v, limit, more))
+            .collect();
         return items.map(Value::Array);
     }
     if let Some(map) = value.read_lock::<rhai::Map>() {
         return map
             .iter()
-            .map(|(k, v)| Ok((k.to_string(), json(engine, v)?)))
+            .map(|(k, v)| Ok((k.to_string(), json_part(engine, v, limit, more)?)))
             .collect::<ScriptResult<serde_json::Map<_, _>>>()
             .map(Value::Object);
     }
@@ -392,11 +437,42 @@ pub fn json(engine: &Engine, value: &Dynamic) -> ScriptResult<serde_json::Value>
     if let Ok(v) = rhai::serde::from_dynamic::<Value>(value) {
         return Ok(v);
     }
+    if limit < usize::MAX
+        && let Some(rows) = first_rows(engine, value, limit, more)?
+    {
+        return json(engine, &rows.into());
+    }
     let shown = method(engine, "to_json", value)?;
     if shown.type_id() == value.type_id() {
         return Ok(Value::String(shown.to_string()));
     }
+    // What is in a record is its value, not rows: whole.
     json(engine, &shown)
+}
+
+fn left_out(len: usize, limit: usize) -> u64 {
+    u64::try_from(len.saturating_sub(limit)).unwrap_or(u64::MAX)
+}
+
+/// The first `limit` rows of a type that stands for rows; `None` for any other.
+fn first_rows(
+    engine: &Engine,
+    value: &Dynamic,
+    limit: usize,
+    more: &mut u64,
+) -> ScriptResult<Option<rhai::Array>> {
+    let mut scope = rhai::Scope::new();
+    scope.push_dynamic("it", value.clone());
+    scope.push("limit", i64::try_from(limit).unwrap_or(i64::MAX));
+    let page = engine.eval_expression_with_scope::<rhai::Map>(&mut scope, "it.first_rows(limit)");
+    let mut page = match page {
+        Ok(page) => page,
+        Err(e) if matches!(*e, EvalAltResult::ErrorFunctionNotFound(..)) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let left = page.get("more").and_then(|more| more.as_int().ok());
+    *more += left.and_then(|n| u64::try_from(n).ok()).unwrap_or(0);
+    Ok(page.remove("rows").and_then(Dynamic::try_cast))
 }
 
 /// `value` as the prompt prints it (Rails `inspect`): strings quoted, `nil` for `()`, a registered
@@ -405,17 +481,61 @@ pub fn json(engine: &Engine, value: &Dynamic) -> ScriptResult<serde_json::Value>
 /// # Errors
 /// When a type's `inspect` fails (a query that does not run).
 pub fn inspect(engine: &Engine, value: &Dynamic) -> ScriptResult<String> {
+    inspect_part(engine, value, None, &mut 0)
+}
+
+/// [`inspect`] with at most `limit` rows of each array and query, and how many are left out. When
+/// it is `None`, that is [`DEFAULT_ROWS`] of an array, and of a query the 10 records Rails prints.
+///
+/// # Errors
+/// As [`inspect`].
+pub fn inspect_rows(
+    engine: &Engine,
+    value: &Dynamic,
+    limit: Option<usize>,
+) -> ScriptResult<Printed<String>> {
+    let limits = Limits {
+        items: limit.unwrap_or(DEFAULT_ROWS),
+        records: limit.unwrap_or(DEFAULT_RECORDS),
+    };
+    let mut more = 0;
+    let value = inspect_part(engine, value, Some(limits), &mut more)?;
+    Ok(Printed { value, more })
+}
+
+#[derive(Clone, Copy)]
+struct Limits {
+    items: usize,
+    records: usize,
+}
+
+fn inspect_part(
+    engine: &Engine,
+    value: &Dynamic,
+    limits: Option<Limits>,
+    more: &mut u64,
+) -> ScriptResult<String> {
     if value.is_unit() {
         return Ok("nil".to_owned());
     }
     if let Some(items) = value.read_lock::<rhai::Array>() {
-        let items: ScriptResult<Vec<_>> = items.iter().map(|v| inspect(engine, v)).collect();
-        return Ok(format!("[{}]", items?.join(", ")));
+        let limit = limits.map_or(usize::MAX, |limits| limits.items);
+        let left = left_out(items.len(), limit);
+        *more += left;
+        let mut shown = items
+            .iter()
+            .take(limit)
+            .map(|v| inspect_part(engine, v, limits, more))
+            .collect::<ScriptResult<Vec<_>>>()?;
+        if left > 0 {
+            shown.push("..".to_owned());
+        }
+        return Ok(format!("[{}]", shown.join(", ")));
     }
     if let Some(map) = value.read_lock::<rhai::Map>() {
         let items: ScriptResult<Vec<_>> = map
             .iter()
-            .map(|(k, v)| Ok(format!("{k}: {}", inspect(engine, v)?)))
+            .map(|(k, v)| Ok(format!("{k}: {}", inspect_part(engine, v, limits, more)?)))
             .collect();
         return Ok(format!("#{{{}}}", items?.join(", ")));
     }
@@ -429,6 +549,20 @@ pub fn inspect(engine: &Engine, value: &Dynamic) -> ScriptResult<String> {
         || value.is_decimal()
     {
         return Ok(value.to_string());
+    }
+    if let Some(limits) = limits {
+        let mut left = 0;
+        if let Some(rows) = first_rows(engine, value, limits.records, &mut left)? {
+            *more += left;
+            let mut shown = rows
+                .iter()
+                .map(|row| inspect(engine, row))
+                .collect::<ScriptResult<Vec<_>>>()?;
+            if left > 0 {
+                shown.push("..".to_owned());
+            }
+            return Ok(format!("[{}]", shown.join(", ")));
+        }
     }
     match method(engine, "inspect", value) {
         Ok(text) => Ok(text.to_string()),
