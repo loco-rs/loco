@@ -26,22 +26,26 @@ pub struct Models {
     #[cfg(loco_db)]
     entries: Vec<ModelInfo>,
     #[cfg(loco_db)]
-    schema: Vec<CheckSchema>,
+    schema: Vec<ModelTable>,
     #[cfg(all(feature = "console", loco_db))]
     console: Vec<fn(&mut loco_orm::console::rhai::Engine)>,
     #[cfg(loco_db)]
-    key_checks: Vec<KeyCheck>,
+    key_checks: Vec<ModelTable>,
 }
 
-/// Finds the encrypted columns of one model that hold a value the configured
-/// keys do not decrypt.
+/// What the checks and `describe` read of a model.
 #[cfg(loco_db)]
-struct KeyCheck {
+#[derive(Clone, Copy, Debug)]
+struct ModelTable {
+    path: &'static str,
+    name: &'static str,
     table: &'static str,
-    run: for<'a> fn(
-        &'a loco_orm::Db,
-    )
-        -> futures_util::future::BoxFuture<'a, loco_orm::Result<Vec<&'static str>>>,
+    columns: &'static [loco_orm::model::ColumnInfo],
+    created_at: &'static [&'static str],
+    updated_at: &'static [&'static str],
+    in_root: bool,
+    relations: fn() -> Vec<loco_orm::load::RelationInfo>,
+    scopes: fn() -> &'static [&'static str],
 }
 
 impl Models {
@@ -72,20 +76,33 @@ impl Models {
 
     #[cfg(loco_db)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
-        crate::doctor::record_model(std::any::type_name::<M>());
+        self.add_model(&ModelTable {
+            path: std::any::type_name::<M>(),
+            name: M::NAME,
+            table: M::TABLE,
+            columns: M::COLUMNS,
+            created_at: M::CREATED_AT,
+            updated_at: M::UPDATED_AT,
+            in_root: M::DATABASE == loco_orm::Base::ROOT,
+            relations: M::__relation_infos,
+            scopes: M::__scope_names,
+        })
+    }
+
+    /// [`add`](Self::add) of a model as plain data: a single copy serves every model.
+    #[cfg(loco_db)]
+    fn add_model(&mut self, model: &ModelTable) -> bool {
+        crate::doctor::record_model(model.path);
         let new = !self
             .entries
             .iter()
-            .any(|m| m.name == M::NAME && m.table == M::TABLE);
+            .any(|m| m.name == model.name && m.table == model.table);
         if new {
-            self.entries.push(ModelInfo::of::<M>());
-            if M::COLUMNS.iter().any(|column| column.encryption.is_some()) {
-                self.key_checks.push(KeyCheck {
-                    table: M::TABLE,
-                    run: |db| Box::pin(loco_orm::encryption::undecryptable_columns::<M, _>(db)),
-                });
+            self.entries.push(ModelInfo::of(model));
+            if model.columns.iter().any(|c| c.encryption.is_some()) {
+                self.key_checks.push(*model);
             }
-            self.schema.push(check_schema::<M>);
+            self.schema.push(*model);
         }
         new
     }
@@ -96,7 +113,9 @@ impl Models {
     #[cfg(loco_db)]
     pub(crate) async fn report_wrong_keys(&self, db: &loco_orm::Db) {
         for check in &self.key_checks {
-            match (check.run)(db).await {
+            match loco_orm::encryption::undecryptable_columns_of(check.table, check.columns, db)
+                .await
+            {
                 Ok(columns) => {
                     for column in columns {
                         tracing::error!(
@@ -138,7 +157,7 @@ impl Models {
     pub(crate) async fn schema_problems(&self, db: &loco_orm::Db) -> loco_orm::Result<Vec<String>> {
         let mut problems = Vec::new();
         for check in &self.schema {
-            problems.extend(check(db).await?);
+            problems.extend(check.schema_problems(db).await?);
         }
         Ok(problems)
     }
@@ -153,29 +172,23 @@ impl Models {
 }
 
 #[cfg(loco_db)]
-type CheckSchema = for<'a> fn(
-    &'a loco_orm::Db,
-) -> std::pin::Pin<
-    Box<dyn Future<Output = loco_orm::Result<Vec<String>>> + Send + 'a>,
->;
-
-/// The problems of `M` for [`Models::schema_problems`].
-#[cfg(loco_db)]
-fn check_schema<M: loco_orm::Model>(
-    db: &loco_orm::Db,
-) -> std::pin::Pin<Box<dyn Future<Output = loco_orm::Result<Vec<String>>> + Send + '_>> {
-    use loco_orm::migrate::DriftKind;
-    Box::pin(async move {
-        if M::DATABASE != loco_orm::Base::ROOT {
+impl ModelTable {
+    /// The problems of this model for [`Models::schema_problems`].
+    async fn schema_problems(&self, db: &loco_orm::Db) -> loco_orm::Result<Vec<String>> {
+        use loco_orm::migrate::DriftKind;
+        if !self.in_root {
             return Ok(vec![]);
         }
-        let (model, table) = (M::NAME, M::TABLE);
-        let drifts = db.check_schema::<M>().await?;
+        let (model, table) = (self.name, self.table);
+        let drifts = db
+            .check_table(self.table, self.columns, self.created_at, self.updated_at)
+            .await?;
         Ok(drifts
             .into_iter()
             .filter_map(|drift| {
                 let column = drift.column.unwrap_or_default();
-                let nullable = M::COLUMNS
+                let nullable = self
+                    .columns
                     .iter()
                     .any(|info| info.name == column && info.nullable);
                 match drift.kind {
@@ -196,7 +209,7 @@ fn check_schema<M: loco_orm::Model>(
                 }
             })
             .collect())
-    })
+    }
 }
 
 /// One model: its table, columns, associations and scopes.
@@ -253,11 +266,12 @@ pub struct AssociationInfo {
 
 #[cfg(loco_db)]
 impl ModelInfo {
-    fn of<M: loco_orm::Model>() -> Self {
+    fn of(model: &ModelTable) -> Self {
         Self {
-            name: M::NAME,
-            table: M::TABLE,
-            columns: M::COLUMNS
+            name: model.name,
+            table: model.table,
+            columns: model
+                .columns
                 .iter()
                 .map(|c| ColumnInfo {
                     name: c.name,
@@ -265,13 +279,13 @@ impl ModelInfo {
                     nullable: c.nullable,
                     // The app sets the timestamps, not the database.
                     default: c.has_default
-                        && !M::CREATED_AT.contains(&c.name)
-                        && !M::UPDATED_AT.contains(&c.name),
+                        && !model.created_at.contains(&c.name)
+                        && !model.updated_at.contains(&c.name),
                     primary_key: c.primary_key,
                     encrypted: c.encryption.is_some(),
                 })
                 .collect(),
-            associations: M::__relation_infos()
+            associations: (model.relations)()
                 .iter()
                 .map(|r| AssociationInfo {
                     name: r.name,
@@ -281,7 +295,7 @@ impl ModelInfo {
                     through: r.through,
                 })
                 .collect(),
-            scopes: M::__scope_names().to_vec(),
+            scopes: (model.scopes)().to_vec(),
         }
     }
 }

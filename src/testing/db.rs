@@ -2,13 +2,17 @@
 use crate::hash;
 use crate::{db, Error, Result};
 #[cfg(feature = "postgres")]
-use sqlx::{AssertSqlSafe, Pool, Postgres};
+use sqlx::AssertSqlSafe;
+#[cfg(all(feature = "postgres", not(loco_db)))]
+use sqlx::{Pool, Postgres};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 #[cfg(feature = "postgres")]
 use url::Url;
 
+#[cfg(loco_db)]
+pub(crate) mod prepare;
 mod stale;
 
 pub(crate) use stale::remove_stale;
@@ -127,8 +131,8 @@ impl TestSupport for PostgresTest {
     }
 
     fn cleanup_db(&self) {
-        let connection_string = self.root_connection_string.clone();
-        let table_name = self.schema_name.clone();
+        let root = self.root_connection_string.clone();
+        let name = self.schema_name.clone();
 
         // Run the drop on a dedicated OS thread with its own runtime (not
         // `tokio::task::spawn_blocking`, which schedules onto the ambient
@@ -136,28 +140,92 @@ impl TestSupport for PostgresTest {
         // it so cleanup fully completes before `cleanup_db` returns. This is
         // safe to call from `Drop::drop` since nothing here is `.await`ed on
         // the caller's runtime.
-        std::thread::spawn(move || {
-            let rt = tokio::runtime::Builder::new_current_thread()
+        let dropped = std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .expect("create cleanup runtime");
-
-            rt.block_on(async {
-                let pool = Pool::<Postgres>::connect(&connection_string)
-                    .await
-                    .expect("db connection should success");
-                // `WITH (FORCE)`: the booted app's pool may still hold
-                // connections while the wrapper is dropped.
-                let query = format!("drop database if exists \"{table_name}\" with (force);");
-                sqlx::query(AssertSqlSafe(query))
-                    .execute(&pool)
-                    .await
-                    .expect("Drop database");
-            });
+                .map_err(sqlx::Error::Io)?
+                .block_on(drop_database(&root, &name))
         })
-        .join()
-        .expect("db cleanup thread panicked");
+        .join();
+        // The test is over and passed or failed on its own: a database that is
+        // still in use is not its fault. The next run removes it.
+        let error = match dropped {
+            Ok(Ok(())) => return,
+            Ok(Err(error)) => error.to_string(),
+            Err(_) => "the cleanup thread panicked".to_string(),
+        };
+        tracing::warn!(
+            error,
+            database = self.schema_name,
+            "test database not dropped: the next test run removes it"
+        );
     }
+}
+
+/// How long [`drop_database`] goes on trying. The server itself waits 5 seconds
+/// for the sessions of a database, so one that stays in use costs about that.
+#[cfg(feature = "postgres")]
+const DROP_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Drop the database `name` on the server of `root`, with whatever is connected
+/// to it. A database in use is tried again a few times.
+#[cfg(feature = "postgres")]
+async fn drop_database(root: &str, name: &str) -> sqlx::Result<()> {
+    use sqlx::Connection as _;
+
+    let mut server = sqlx::PgConnection::connect(root).await?;
+    let started = std::time::Instant::now();
+    let dropped = loop {
+        let Err(error) = try_drop_database(&mut server, name).await else {
+            break Ok(());
+        };
+        // `insufficient_privilege`, `object_in_use`
+        let in_use = error
+            .as_database_error()
+            .and_then(sqlx::error::DatabaseError::code)
+            .is_some_and(|code| matches!(&*code, "42501" | "55006"));
+        if !in_use || started.elapsed() > DROP_PATIENCE {
+            break Err(error);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    };
+    server.close().await.ok();
+    dropped
+}
+
+#[cfg(feature = "postgres")]
+async fn try_drop_database(server: &mut sqlx::PgConnection, name: &str) -> sqlx::Result<()> {
+    // `WITH (FORCE)`: the booted app's pool may still hold connections while
+    // the wrapper is dropped.
+    let forced = format!("drop database if exists \"{name}\" with (force)");
+    let Err(error) = sqlx::query(AssertSqlSafe(forced))
+        .execute(&mut *server)
+        .await
+    else {
+        return Ok(());
+    };
+    let refused = error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .is_some_and(|code| code == "42501");
+    if !refused {
+        return Err(error);
+    }
+    // `FORCE` refuses as a whole when one of the sessions is not ours to end,
+    // and an autovacuum worker is a superuser's. The plain drop sends such
+    // workers away itself, so only our own sessions are ended here.
+    sqlx::query(
+        "select pg_terminate_backend(pid) from pg_stat_activity \
+         where datname = $1 and usename = current_user and pid <> pg_backend_pid()",
+    )
+    .bind(name)
+    .execute(&mut *server)
+    .await?;
+    sqlx::query(AssertSqlSafe(format!("drop database if exists \"{name}\"")))
+        .execute(&mut *server)
+        .await?;
+    Ok(())
 }
 
 pub struct SqliteTest {
@@ -245,7 +313,7 @@ mod tests {
 
     use super::*;
     #[cfg(feature = "postgres")]
-    use sqlx::Row;
+    use sqlx::{Pool, Postgres, Row};
 
     #[cfg(feature = "postgres")]
     async fn schema_exists(pool: &sqlx::PgPool, schema_name: &str) -> bool {
@@ -318,5 +386,100 @@ mod tests {
         assert_eq!(test_conn.password(), Some("pass"));
         assert_eq!(test_conn.host_str(), Some("loco-db.host"));
         assert_eq!(test_conn.port(), Some(5432));
+    }
+
+    /// A server login that may create databases and is not a superuser: the
+    /// connection string of `conn` as that role.
+    #[cfg(feature = "postgres")]
+    async fn plain_role(server: &sqlx::PgPool, conn: &str) -> (String, String) {
+        let role = format!("loco_plain_{}", hash::random_string(8).to_lowercase());
+        sqlx::query(AssertSqlSafe(format!(
+            "create role {role} login createdb nosuperuser password 'plain'"
+        )))
+        .execute(server)
+        .await
+        .expect("create the role");
+        let mut url = Url::parse(conn).expect("the connection string is a URL");
+        url.set_username(&role).expect("set the user");
+        url.set_password(Some("plain")).expect("set the password");
+        (role, url.to_string())
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn a_test_database_in_use_by_a_superuser_does_not_fail_the_test() {
+        use sqlx::Connection as _;
+
+        let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
+        let server = Pool::<Postgres>::connect(&conn).await.expect("connect");
+        let (role, plain) = plain_role(&server, &conn).await;
+        let of_superuser = |name: &str| {
+            let mut url = Url::parse(&conn).expect("the connection string is a URL");
+            url.set_path(&format!("/{name}"));
+            url.to_string()
+        };
+
+        // Gone shortly after, as an autovacuum worker is: the drop is tried again.
+        let pg = PostgresTest::new(&plain).expect("create Postgres test support");
+        pg.init_db().await;
+        let mut other = sqlx::PgConnection::connect(&of_superuser(&pg.schema_name))
+            .await
+            .expect("connect as a superuser");
+        let (closed, is_closed) = std::sync::mpsc::channel();
+        let leaves = std::thread::spawn({
+            let handle = tokio::runtime::Handle::current();
+            move || {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                handle.spawn(async move {
+                    sqlx::query("select 1").execute(&mut other).await.ok();
+                    other.close().await.ok();
+                    closed.send(()).ok();
+                });
+            }
+        });
+        // Off the runtime, which has to close the other connection meanwhile.
+        let pg = tokio::task::spawn_blocking(move || {
+            pg.cleanup_db();
+            pg
+        })
+        .await
+        .expect("the cleanup does not panic");
+        leaves.join().expect("the other session's thread");
+        is_closed.recv().expect("the other session is closed");
+        assert!(!schema_exists(&server, &pg.schema_name).await);
+
+        // There to stay: the database is left to the next run.
+        let pg = PostgresTest::new(&plain).expect("create Postgres test support");
+        pg.init_db().await;
+        let other = sqlx::PgConnection::connect(&of_superuser(&pg.schema_name))
+            .await
+            .expect("connect as a superuser");
+        let pg = tokio::task::spawn_blocking(move || {
+            pg.cleanup_db();
+            pg
+        })
+        .await
+        .expect("the cleanup does not panic");
+        assert!(schema_exists(&server, &pg.schema_name).await);
+        other.close().await.ok();
+        drop_database(&pg.root_connection_string, &pg.schema_name)
+            .await
+            .expect("drop the database once nobody uses it");
+        sqlx::query(AssertSqlSafe(format!("drop owned by {role}")))
+            .execute(&server)
+            .await
+            .ok();
+        sqlx::query(AssertSqlSafe(format!("drop role if exists {role}")))
+            .execute(&server)
+            .await
+            .ok();
+    }
+
+    #[cfg(feature = "postgres")]
+    #[test]
+    fn a_server_that_is_gone_does_not_fail_the_test() {
+        let pg = PostgresTest::new("postgres://loco:loco@127.0.0.1:1/loco")
+            .expect("create Postgres test support");
+        pg.cleanup_db();
     }
 }

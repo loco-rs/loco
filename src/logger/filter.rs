@@ -32,8 +32,8 @@ use tracing_subscriber::{
 pub const FILTERED: &str = "[FILTERED]";
 
 /// The parts of a name that filter its value when `logger.filter_parameters`
-/// is not set: the list a new Rails app has.
-pub const DEFAULT_PARAMETERS: [&str; 12] = [
+/// is not set: the list a new Rails app has, and `card_number`.
+pub const DEFAULT_PARAMETERS: [&str; 13] = [
     "passw",
     "email",
     "secret",
@@ -46,6 +46,7 @@ pub const DEFAULT_PARAMETERS: [&str; 12] = [
     "ssn",
     "cvv",
     "cvc",
+    "card_number",
 ];
 
 /// Which names have their values filtered.
@@ -571,8 +572,9 @@ impl<W: Write> Write for FilteredWriter<W> {
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
         let line = String::from_utf8_lossy(data);
-        self.writer
-            .write_all(current().scan(&line, self.listed).as_bytes())
+        let filter = current();
+        let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
+        self.writer.write_all(clean.as_bytes())
     }
 
     fn flush(&mut self) -> io::Result<()> {

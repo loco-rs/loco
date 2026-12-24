@@ -181,18 +181,23 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     stack.unshift(content_security_policy::Middleware::new(
         ctx.config.server.csp.clone(),
     ));
-    // Secure Headers middleware with a default if none
+    // Secure Headers middleware, with the headers Rails sends if none
     stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
         secure_headers::SecureHeader {
-            enable: false,
+            preset: "rails".to_string(),
             ..Default::default()
         }
     }));
-    // Forgery protection (CSRF), off unless configured
-    stack.unshift(forgery_protection::Middleware::new(
-        middlewares.forgery_protection.clone().unwrap_or_default(),
-        ctx,
-    ));
+    // Forgery protection (CSRF). Without a block, on for an app that signs in
+    // with a cookie: only a cookie is sent along by another site.
+    let forgery = middlewares.forgery_protection.clone().unwrap_or_else(|| {
+        let auth = ctx.config.auth.as_ref();
+        forgery_protection::ForgeryProtection {
+            enable: auth.is_some_and(|auth| auth.session.is_some()),
+            ..Default::default()
+        }
+    });
+    stack.unshift(forgery_protection::Middleware::new(forgery, ctx));
     // Logger middleware with default logger configuration
     stack.unshift(logger::new(
         &middlewares
@@ -309,6 +314,7 @@ pub struct Config {
 
     /// Refuses cross-site state-changing requests (CSRF), by `Sec-Fetch-Site`
     /// / `Origin` or by authenticity token.
+    #[serde(default, deserialize_with = "forgery_protection::written")]
     pub forgery_protection: Option<forgery_protection::ForgeryProtection>,
 }
 
@@ -359,6 +365,90 @@ mod default_stack_tests {
         assert_eq!(innermost_first, want);
         // and the listing is the reverse: powered_by is outermost.
         assert_eq!(default_stack(&ctx).names().first(), Some(&"powered_by"));
+    }
+
+    #[tokio::test]
+    async fn default_headers_are_on_in_every_environment() {
+        use axum::{body::Body, http::Request, routing::get};
+        use tower::ServiceExt;
+
+        async fn headers(ctx: &AppContext) -> axum::http::HeaderMap {
+            let layers = default_stack(ctx).into_layers();
+            let layer = layers
+                .iter()
+                .find(|layer| layer.name() == "secure_headers")
+                .unwrap();
+            let mut app = AXRouter::new().route("/", get(|| async { "ok" }));
+            if layer.is_enabled() {
+                app = layer.apply(app).unwrap();
+            }
+            let request = Request::builder().uri("/").body(Body::empty()).unwrap();
+            let response = app.with_state(ctx.clone()).oneshot(request).await.unwrap();
+            response.headers().clone()
+        }
+
+        let mut ctx = get_app_context().await;
+        for environment in [
+            Environment::Development,
+            Environment::Test,
+            Environment::Production,
+            Environment::Any("staging".to_string()),
+        ] {
+            ctx.environment = environment;
+            let headers = headers(&ctx).await;
+            for (name, value) in [
+                ("x-frame-options", "SAMEORIGIN"),
+                ("x-xss-protection", "0"),
+                ("x-content-type-options", "nosniff"),
+                ("x-permitted-cross-domain-policies", "none"),
+                ("referrer-policy", "strict-origin-when-cross-origin"),
+            ] {
+                assert_eq!(headers.get(name).unwrap(), value, "{name}");
+            }
+            // As in Rails, these two are the app's to choose.
+            assert!(!headers.contains_key("content-security-policy"));
+            assert!(!headers.contains_key("strict-transport-security"));
+        }
+
+        // A block that does not say `enable` does not turn them off.
+        ctx.config.server.middlewares =
+            serde_yaml::from_str("secure_headers: { overrides: { x-frame-options: DENY } }")
+                .unwrap();
+        let changed = headers(&ctx).await;
+        assert_eq!(changed["x-frame-options"], "DENY");
+        assert_eq!(changed["x-content-type-options"], "nosniff");
+
+        ctx.config.server.middlewares =
+            serde_yaml::from_str("secure_headers: { enable: false }").unwrap();
+        assert!(!headers(&ctx).await.contains_key("x-frame-options"));
+    }
+
+    #[tokio::test]
+    async fn forgery_protection_is_off_only_when_it_is_turned_off() {
+        let is_on = |ctx: &AppContext| {
+            let layers = default_stack(ctx).into_layers();
+            let mut found = layers.iter().filter(|l| l.name() == "forgery_protection");
+            found.next().unwrap().is_enabled()
+        };
+        let mut ctx = get_app_context().await;
+        for (block, on) in [
+            ("forgery_protection: { exempt: [/api/] }", true),
+            ("forgery_protection: {}", true),
+            ("forgery_protection:", true),
+            ("forgery_protection: { enable: true }", true),
+            ("forgery_protection: { enable: false }", false),
+        ] {
+            ctx.config.server.middlewares = serde_yaml::from_str(block).unwrap();
+            assert_eq!(is_on(&ctx), on, "{block}");
+        }
+
+        // Without a block, on for an app that signs in with a cookie.
+        ctx.config.server.middlewares = Config::default();
+        ctx.config.auth = None;
+        assert!(!is_on(&ctx));
+        ctx.config.auth =
+            serde_yaml::from_str("{ session: { secret: 0123456789abcdef } }").unwrap();
+        assert!(is_on(&ctx));
     }
 
     #[tokio::test]

@@ -52,9 +52,15 @@ pub fn new_with_prefix(prefix: impl AsRef<Path>) -> StorageResult<Box<dyn StoreD
     Ok(Box::new(LocalStore { root }))
 }
 
+/// Whether Windows reads `segment` as a path on a drive: `C:`, `c:x.txt`.
+fn names_a_drive(segment: &str) -> bool {
+    matches!(segment.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+}
+
 impl LocalStore {
     /// The key `path` names, refused unless every segment is a plain file
-    /// name. `..`, `.`, a drive prefix, a backslash or a NUL byte could point
+    /// name. `..`, `.`, a drive prefix (on every platform, so a key that works
+    /// on one works on all), a backslash or a NUL byte could point
     /// the key outside `root`, so none of them is accepted. The empty key
     /// (the root) and a trailing `/` (a directory) still are.
     fn key(path: &Path) -> StorageResult<String> {
@@ -65,7 +71,7 @@ impl LocalStore {
                 .all(|part| matches!(part, std::path::Component::Normal(_)))
             && key
                 .split('/')
-                .all(|segment| segment != "." && segment != "..");
+                .all(|segment| segment != "." && segment != ".." && !names_a_drive(segment));
         if plain {
             Ok(key)
         } else {
@@ -274,6 +280,10 @@ mod tests {
             "../",
             "a\\..\\..\\outside.txt",
             "a\0b",
+            "C:x.txt",
+            "C:/x.txt",
+            "c:",
+            "a/D:/x.txt",
         ] {
             let bad = Path::new(bad);
             assert!(store.upload(bad, &body).await.is_err(), "upload {bad:?}");
@@ -292,6 +302,10 @@ mod tests {
         );
 
         // Plain keys, the root and directory keys behave as before.
+        for name in ["10:30.txt", "ab:c.txt", "a :b"] {
+            store.upload(Path::new(name), &body).await.unwrap();
+            store.delete(Path::new(name)).await.unwrap();
+        }
         store.upload(Path::new("/a/b.txt"), &body).await.unwrap();
         assert!(tree.root.join("root/a/b.txt").exists());
         assert!(store.exists(Path::new("a/")).await.unwrap());

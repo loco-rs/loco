@@ -149,6 +149,7 @@ pub async fn show(
         ("Priority", job.priority.to_string()),
         ("Tags", job.tags.join(", ")),
         ("Run at", job.run_at.to_rfc3339()),
+        ("Request", job.request_id.clone().unwrap_or_default()),
     ] {
         let _ = write!(body, "<tr><th>{label}</th><td>{}</td></tr>", escape(&value));
     }

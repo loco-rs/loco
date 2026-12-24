@@ -247,7 +247,8 @@ pub struct DatabaseError {
     /// The dialect that produced it.
     pub dialect: Dialect,
     /// The statement that was running when it failed (Rails `StatementInvalid#sql`); `None`
-    /// for an error no statement caused (a connect, a pool).
+    /// for an error no statement caused (a connect, a pool). Its literals show as `[FILTERED]`
+    /// where the values of any column are hidden.
     pub statement: Option<std::sync::Arc<str>>,
     /// The pool the statement ran on (Rails `StatementInvalid#connection_pool`, compared with the
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
@@ -1486,7 +1487,11 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
-            Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
+            Self::ReadOnly { sql } => write!(
+                f,
+                "Write query attempted while in readonly mode: {}",
+                crate::driver::literals::loggable(sql, None)
+            ),
             Self::Refused(reason) => write!(f, "refused: {reason}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
@@ -1605,7 +1610,9 @@ impl fmt::Display for Error {
                 completed_operations,
             } => write!(
                 f,
-                "migration {version} stopped after {completed_operations} operations"
+                "migration {version} stopped half way, after {completed_operations} of its \
+                 operations, and no migration runs until that is settled. Run `cargo loco db \
+                 migrations repair`"
             ),
             Self::UnknownMigrationVersion { version } => {
                 write!(f, "no migration with version number {version}")

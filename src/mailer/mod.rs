@@ -1,6 +1,7 @@
-//! This module defines the email-related functionality, including the `Mailer`
-//! trait and its implementation, `Email` structure, and the `MailerWorker` for
-//! asynchronous email processing.
+//! Sending email: the `Mailer` trait, the `Email` structure and the jobs that
+//! send mail from a queue.
+//!
+//! `deliver_later` queues a [`DeliverMailJob`].
 
 mod email_sender;
 mod mail;
@@ -199,7 +200,10 @@ pub trait Mailer {
         email.from = Some(email.from.unwrap_or_else(|| opts.from.clone()));
         email.reply_to = email.reply_to.or_else(|| opts.reply_to.clone());
 
-        MultiMailerWorker::perform_later(ctx, &Json(email)).await?;
+        MultiMailerWorker::set()
+            .priority(opts.priority)
+            .perform_later(ctx, &Json(email))
+            .await?;
         Ok(())
     }
 
@@ -341,12 +345,6 @@ async fn send_multi_now(ctx: &AppContext, email: &MultiEmail) -> Result<()> {
     ctx.mailer.mail_multi(email).await.inspect_err(|err| {
         error!(err = err.to_string(), "mailer error");
     })
-}
-
-/// Queues a prepared multi-recipient email as a [`DeliverMailJob`].
-pub(crate) async fn enqueue_multi(ctx: &AppContext, email: MultiEmail) -> Result<()> {
-    DeliverMailJob::perform_later(ctx, &Json(email)).await?;
-    Ok(())
 }
 
 /// The job behind `deliver_later`: sends one rendered mail. The framework

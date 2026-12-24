@@ -149,8 +149,7 @@ impl Database {
     /// has converged (`crate::cache::converge`, after a `dangerously_recreate`
     /// reset has dropped every table); here it is the fallback for a driver
     /// built by hand and for a table dropped later. It runs again only after a
-    /// failed call; the statements are idempotent, so a race between two
-    /// first calls is harmless.
+    /// failed call; the statements are idempotent.
     ///
     /// `ready` is set only for a `CREATE` that committed: run in autocommit,
     /// outside every block. One that joined an app's transaction block may
@@ -163,6 +162,19 @@ impl Database {
         {
             return Ok(());
         }
+        // On PostgreSQL the second of two processes that create the table at the same moment
+        // gets a unique violation from the catalog. The table is there by then.
+        match self.create_table().await {
+            Err(loco_orm::Error::UniqueViolation(_)) => self.create_table().await?,
+            created => created?,
+        }
+        if !own::in_block_on(&self.db) {
+            self.ready.store(true, Ordering::Release);
+        }
+        Ok(())
+    }
+
+    async fn create_table(&self) -> loco_orm::Result<()> {
         let blob = if self.is_postgres() { "BYTEA" } else { "BLOB" };
         raw::execute(&format!(
             "CREATE TABLE IF NOT EXISTS {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \
@@ -177,9 +189,6 @@ impl Database {
         .run()
         .on(&self.db)
         .await?;
-        if !own::in_block_on(&self.db) {
-            self.ready.store(true, Ordering::Release);
-        }
         Ok(())
     }
 
@@ -890,6 +899,34 @@ mod tests {
     async fn sqlite_one_connection_pool_joins_the_block() {
         let (db, _tree) = sqlite_pool("pool_one", 1).await;
         one_connection_pool_joins_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_first_use_while_another_process_creates_the_table() {
+        let (db, _guard) = postgres_pool(5).await;
+        let (created, created_rx) = tokio::sync::oneshot::channel();
+        let other = {
+            let db = db.clone();
+            tokio::spawn(async move {
+                db.transaction(async |_tx| {
+                    raw::execute(&format!(
+                        "CREATE TABLE {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \
+                         value BYTEA NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
+                    ))
+                    .run()
+                    .await?;
+                    created.send(()).unwrap();
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    Ok::<_, loco_orm::Error>(())
+                })
+                .await
+            })
+        };
+        created_rx.await.unwrap();
+        let cache = Database::new(db, 0, 0);
+        cache.insert("k", "v").await.unwrap();
+        other.await.unwrap().unwrap();
+        assert_eq!(cache.get("k").await.unwrap().as_deref(), Some("v"));
     }
 
     #[tokio::test]

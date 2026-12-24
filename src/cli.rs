@@ -700,9 +700,8 @@ enum DbCommands {
     /// Roll back the last migration, or add a number to roll back several
     /// (i.e. `rollback 2`)
     Rollback {
-        /// The number of migrations to rollback
-        #[arg(default_value_t = 1)]
-        steps: u32,
+        /// The number of migrations to rollback [default: 1]
+        steps: Option<u32>,
     },
     /// Roll back the last migrations and apply them again
     Redo {
@@ -784,6 +783,16 @@ enum MigrationsCommands {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Clear a migration that stopped half way, dropping an invalid index it left. Without
+    /// a flag, only when nothing it did is in the database
+    Repair {
+        /// Record it as applied: you did the rest of it by hand
+        #[arg(long, conflicts_with = "reverted")]
+        applied: bool,
+        /// Record it as not applied: you undid what it did
+        #[arg(long)]
+        reverted: bool,
+    },
 }
 
 /// A migration's version, as Rails takes it: `2024_01_02_030405` too.
@@ -832,6 +841,14 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Migrations {
                 command: MigrationsCommands::Import { dry_run },
             } => Self::MigrationsImport { dry_run },
+            #[cfg(loco_db)]
+            DbCommands::Migrations {
+                command: MigrationsCommands::Repair { applied, reverted },
+            } => Self::MigrationsRepair(match (applied, reverted) {
+                (true, _) => Some(loco_orm::migrate::Mark::Applied),
+                (_, true) => Some(loco_orm::migrate::Mark::Reverted),
+                _ => None,
+            }),
         }
     }
 }
@@ -855,6 +872,11 @@ impl Commands {
             },
             Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
             Self::Scheduler { list: true, .. } => Effect::Reads,
+            // Runs the commands of any file, not only the deployed schedule.
+            Self::Scheduler {
+                config_path: Some(_),
+                ..
+            } => changes("scheduler --config"),
             Self::Scheduler { .. } => Effect::RunsApp,
             Self::Task { name: None, .. } => Effect::Reads,
             Self::Task {
@@ -918,6 +940,9 @@ impl Commands {
                         changes("db migrations import")
                     }
                 }
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Repair { .. },
+                } => changes("db migrations repair"),
             },
             Self::Jobs { command } => match command {
                 JobsCommands::List { .. } | JobsCommands::Show { .. } => Effect::Reads,
@@ -1513,18 +1538,13 @@ async fn database_before_boot<H: Hooks>(
         // To the others an empty database is no answer, and connecting would leave
         // one behind. PostgreSQL refuses the connection by itself.
         _ => {
-            let uri = &config.database.uri;
-            let exists = !uri.starts_with("sqlite:")
-                || loco_orm::Db::database_exists(uri)
-                    .await
-                    .map_err(Error::from)?;
-            if !exists {
-                return Err(
-                    CliError::new("database_unreachable", format!("{uri} does not exist")).hint(
-                        connect_hint(Some(loco_orm::error::ConnectReason::UnknownDatabase)),
-                    ),
-                );
-            }
+            db::refuse_missing_file(&config.database.uri)
+                .await
+                .map_err(|missing| {
+                    use loco_orm::error::ConnectReason::UnknownDatabase;
+                    CliError::new("database_unreachable", missing.to_string())
+                        .hint(connect_hint(Some(UnknownDatabase)))
+                })?;
             Ok(None)
         }
     }
@@ -2061,8 +2081,16 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
+            if list {
+                let scheduler =
+                    boot::scheduler::<H>(&app_context, config_path.as_ref(), name, tag)?;
+                return Ok(Reply {
+                    json: scheduler.to_json(),
+                    text: scheduler.to_string(),
+                });
+            }
             exit_after_shutdown(&app_context);
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
+            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, false).await?;
         }
         Commands::Doctor { .. } => {
             // Which checks apply follows from the environment, not from a
@@ -2293,11 +2321,19 @@ impl From<Error> for CliError {
             }
             #[cfg(loco_db)]
             Error::Orm(err) if matches!(*err, loco_orm::Error::MigrationDirty { .. }) => {
-                Self::new("migration_dirty", err.to_string()).hint(
-                    "finish or undo its work in the database by hand, then record which: \
-                     `loco_rs::db::migrator::<App>(&ctx.db).repair(version, Mark::Applied)`, or \
-                     `Mark::Reverted`, in a script for `cargo loco runner`",
-                )
+                Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+            }
+            #[cfg(loco_db)]
+            Error::Any(err) if err.is::<db::MigrationFailed>() => {
+                let stopped = err
+                    .downcast_ref::<db::MigrationFailed>()
+                    .is_some_and(|failed| failed.stopped);
+                if stopped {
+                    Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+                } else {
+                    Self::new("migration_failed", err.to_string())
+                        .hint("correct the migration and run the command again")
+                }
             }
             Error::IO(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
                 Self::new("address_in_use", e.to_string()).hint(
@@ -2316,6 +2352,11 @@ impl From<Error> for CliError {
         }
     }
 }
+
+/// What to do about a migration that stopped half way.
+#[cfg(loco_db)]
+const REPAIR_HINT: &str = "run `cargo loco db migrations repair`: it says what the migration did \
+                           and what is left";
 
 #[cfg(loco_db)]
 fn connect_failure(err: &loco_orm::Error) -> Option<&loco_orm::error::ConnectFailure> {
@@ -2409,7 +2450,7 @@ fn job_details(job: &JobView) -> String {
     };
     let mut out = format!(
         "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
-         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nrequest:  {}\nargs:     {}",
         job.id,
         job.name,
         job.queue,
@@ -2420,6 +2461,7 @@ fn job_details(job: &JobView) -> String {
         job.run_at.to_rfc3339(),
         time(job.created_at),
         time(job.updated_at),
+        job.request_id.as_deref().unwrap_or("-"),
         job.args
     );
     if let Some(error) = &job.last_error {
@@ -3008,11 +3050,11 @@ mod tests {
     fn db_commands_take_their_rails_names() {
         assert!(matches!(
             db_command(&["loco", "db", "rollback"]),
-            RunDbCommand::Down(1)
+            RunDbCommand::Down(None)
         ));
         assert!(matches!(
             db_command(&["loco", "db", "rollback", "3"]),
-            RunDbCommand::Down(3)
+            RunDbCommand::Down(Some(3))
         ));
         assert!(matches!(
             db_command(&["loco", "db", "prepare"]),
@@ -3264,6 +3306,8 @@ mod tests {
             app     watch
             app     scheduler
             reads   scheduler --list
+            writes  scheduler --config a.yaml
+            reads   scheduler --config a.yaml --list
             reads   task
             writes  task prune
             files   skills
@@ -3304,6 +3348,7 @@ mod tests {
             writes  db fixtures load
             writes  db migrations import
             reads   db migrations import --dry-run
+            writes  db migrations repair
             reads   jobs list
             reads   jobs show 1
             files   jobs dump

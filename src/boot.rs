@@ -94,14 +94,24 @@ pub async fn start<H: Hooks>(
     server_config: ServeParams,
     no_banner: bool,
 ) -> Result<()> {
-    if boot.run_scheduler {
+    let scheduler = if boot.run_scheduler {
         let scheduler = scheduler::<H>(&boot.app_context, None, None, None)?;
-        tokio::spawn(async move {
-            if let Err(err) = scheduler.run().await {
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let handle = tokio::spawn(async move {
+            let stop = async {
+                select! {
+                    () = shutdown_signal() => {}
+                    _ = stopped => {}
+                }
+            };
+            if let Err(err) = scheduler.run_until(stop).await {
                 error!(err = err.to_string(), "error while running scheduler");
             }
         });
-    }
+        Some((stop, handle))
+    } else {
+        None
+    };
 
     if !no_banner {
         print_banner(&boot, &server_config);
@@ -169,6 +179,12 @@ pub async fn start<H: Hooks>(
             tokio::try_join!(hook, work)?;
         }
         _ => {}
+    }
+    // An override of `Hooks::serve` may return without a signal, which the
+    // scheduler then has to be told. It stops its own jobs at the limit.
+    if let Some((stop, handle)) = scheduler {
+        let _ = stop.send(());
+        let _ = handle.await;
     }
     // The transactions of requests and jobs that were cut short.
     #[cfg(loco_db)]
@@ -296,7 +312,7 @@ fn has_schedule(app_context: &AppContext) -> bool {
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
-fn scheduler<H: Hooks>(
+pub(crate) fn scheduler<H: Hooks>(
     app_context: &AppContext,
     config: Option<&PathBuf>,
     name: Option<String>,
@@ -320,7 +336,19 @@ fn scheduler<H: Hooks>(
         }
     };
 
-    Ok(scheduler.by_spec(&scheduler::Spec { name, tag }))
+    let nothing = match (&name, &tag) {
+        (Some(name), _) => Some(format!("no scheduled job named `{name}`")),
+        (None, Some(tag)) => Some(format!("no scheduled job with the tag `{tag}`")),
+        (None, None) => None,
+    };
+    let scheduler = scheduler.by_spec(&scheduler::Spec { name, tag });
+    if let Some(nothing) = nothing.filter(|_| scheduler.jobs.is_empty()) {
+        return Err(Error::IO(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            nothing,
+        )));
+    }
+    Ok(scheduler.shutdown_timeout(shutdown_limit(app_context)))
 }
 
 /// Runs the scheduler with the given configuration and context. in case if list
@@ -346,18 +374,7 @@ pub async fn run_scheduler<H: Hooks>(
     let task_span = tracing::span!(tracing::Level::DEBUG, "scheduler_jobs");
     let _guard = task_span.enter();
 
-    let nothing = match (&name, &tag) {
-        (Some(name), _) => Some(format!("no scheduled job named `{name}`")),
-        (None, Some(tag)) => Some(format!("no scheduled job with the tag `{tag}`")),
-        (None, None) => None,
-    };
     let scheduler = scheduler::<H>(app_context, config, name, tag)?;
-    if let Some(nothing) = nothing.filter(|_| scheduler.jobs.is_empty()) {
-        return Err(Error::IO(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            nothing,
-        )));
-    }
     if list {
         say!("{scheduler}");
         Ok(())
@@ -385,8 +402,9 @@ pub enum RunDbCommand {
     Version,
     /// Fail when a migration is pending (Rails `db:abort_if_pending_migrations`).
     AbortIfPendingMigrations,
-    /// Run one or more down migrations.
-    Down(u32),
+    /// Roll back the last `n` migrations. `None` is one, and is refused right after a
+    /// migration failed and was undone: the last one applied is then another.
+    Down(Option<u32>),
     /// Roll back the last `n` migrations and apply them again.
     Redo(u32),
     /// Drop all tables, reapply all migrations and seed (Rails `db:reset`).
@@ -416,6 +434,10 @@ pub enum RunDbCommand {
     FixturesLoad(PathBuf),
     /// Record in `schema_migrations` the migrations Loco 1.x applied, or only print them.
     MigrationsImport { dry_run: bool },
+    /// Clear the migration that stopped half way. Without a mark, only when nothing it did is
+    /// in the database.
+    #[cfg(loco_db)]
+    MigrationsRepair(Option<loco_orm::migrate::Mark>),
 }
 
 /// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
@@ -513,8 +535,9 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
 /// `db prepare`: create or migrate the database, and seed a new one.
 #[cfg(loco_db)]
 async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
-    let prepared = db::cli_migrator::<H>(&app_context.db)
-        .prepare(H::schema(), db::IGNORED_TABLES)
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let prepared = runs
+        .finish(runs.migrator.prepare(H::schema(), db::IGNORED_TABLES))
         .await?;
     if prepared.loaded {
         say!("Loaded the schema from `Hooks::schema`");
@@ -542,12 +565,13 @@ async fn after_migrating<H: Hooks>(app_context: &AppContext) -> Result<()> {
 /// `db migrate --to`: down when the database is past `version`, else up.
 #[cfg(loco_db)]
 async fn migrate_to<H: Hooks>(app_context: &AppContext, version: i64) -> Result<()> {
-    let migrator = db::cli_migrator::<H>(&app_context.db);
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
     if migrator.current_version().await?.unwrap_or(0) > version {
-        migrator.down_to(version).await?;
+        runs.finish(migrator.down_to(version)).await?;
         return Ok(());
     }
-    migrator.up_to(version).await?;
+    runs.finish(migrator.up_to(version)).await?;
     after_migrating::<H>(app_context).await
 }
 
@@ -558,13 +582,17 @@ async fn migrate_one<H: Hooks>(
     version: i64,
     direction: Direction,
 ) -> Result<()> {
-    let migrator = db::cli_migrator::<H>(&app_context.db);
-    let ran = migrator.run(version, direction).await?.is_some();
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
+    let ran = runs
+        .finish(migrator.run(version, direction))
+        .await?
+        .is_some();
     match direction {
         Direction::Up if ran => after_migrating::<H>(app_context).await?,
-        Direction::Up => say!("nothing to do: migration {version} is already applied"),
+        Direction::Up => say!("Nothing to do: migration {version} is already applied"),
         Direction::Down if ran => {}
-        Direction::Down => say!("nothing to do: migration {version} is not applied"),
+        Direction::Down => say!("Nothing to do: migration {version} is not applied"),
     }
     Ok(())
 }
@@ -572,7 +600,8 @@ async fn migrate_one<H: Hooks>(
 /// `db forward`: to the version `steps` migrations after the current one.
 #[cfg(loco_db)]
 async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Result<()> {
-    let migrator = db::cli_migrator::<H>(&app_context.db);
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
     let current = migrator.current_version().await?.unwrap_or(0);
     let mut later: Vec<i64> = migrator
         .status()
@@ -584,27 +613,27 @@ async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Resu
     let left = later.len();
     later.truncate(steps as usize);
     if let Some(version) = later.last() {
-        migrator.up_to(*version).await?;
+        runs.finish(migrator.up_to(*version)).await?;
         after_migrating::<H>(app_context).await?;
     }
     if left == 0 {
-        say!("nothing to apply: the last migration is applied");
+        say!("Nothing to apply: the last migration is applied");
     } else if left < steps as usize {
-        say!("{left} of {steps} migrations applied: there is no later one");
+        say!("Applied {left} of the {steps} migrations asked for: there is no later one");
     }
     Ok(())
 }
 
-/// Says so when fewer migrations than asked for could be rolled back.
+/// Says so when fewer migrations than asked for could be run again.
 #[cfg(loco_db)]
-fn say_rolled_back(done: usize, asked: u32) {
+fn say_redone(done: usize, asked: u32) {
     if asked == 0 || done >= asked as usize {
         return;
     }
     if done == 0 {
-        say!("nothing to roll back: no migration is applied");
+        say!("Nothing to roll back: no migration is applied");
     } else {
-        say!("{done} of {asked} migrations rolled back: no other one is applied");
+        say!("Ran {done} of the {asked} migrations asked for again: no more are applied");
     }
 }
 
@@ -627,7 +656,8 @@ async fn run_seeds<H: Hooks>(
         H::dump(app_context, from).await?;
     } else {
         if reset {
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
         }
         H::seed(app_context, from).await?;
@@ -661,7 +691,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             crate::doctor::check_migrations::<H>()?;
-            db::cli_migrator::<H>(&app_context.db).up().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.up()).await?;
             after_migrating::<H>(app_context).await?;
         }
         RunDbCommand::MigrateTo(version) => {
@@ -681,7 +712,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::MigrateReset => {
             crate::doctor::check_migrations::<H>()?;
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
         }
         RunDbCommand::Version => {
@@ -696,19 +728,20 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                 .await?;
         }
         RunDbCommand::Down(steps) => {
-            let migrator = db::cli_migrator::<H>(&app_context.db);
-            say_rolled_back(migrator.down(steps).await?.len(), steps);
+            db::rollback::<H>(&app_context.db, steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            let migrator = db::cli_migrator::<H>(&app_context.db);
+            let runs = db::cli_runs::<H>(&app_context.db);
+            let done = runs.finish(runs.migrator.redo(steps)).await?.len();
             // Each one went down and up.
-            say_rolled_back(migrator.redo(steps).await?.len() / 2, steps);
+            say_redone(done / 2, steps);
         }
         RunDbCommand::Reset => {
             // Before the reset empties the database.
             let seeds = Path::new(SEED_DIR);
             refuse_old_seeds(Path::new(""), seeds)?;
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
             unless_no_seeds(H::seed(app_context, seeds).await, seeds)?;
             crate::attachments::finish_deletes().await;
@@ -716,9 +749,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Status => {
             tracing::warn!("status:");
             crate::doctor::check_migrations::<H>()?;
-            say!("{}", db::status_table::<H>(&app_context.db).await?);
-            db::say_unconverted_values(&app_context.db).await?;
-            db::refuse_dirty::<H>(&app_context.db).await?;
+            db::show_status::<H>(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -732,17 +763,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             write_schema(app_context).await?;
         }
         RunDbCommand::SchemaLoad => {
-            db::refuse_in_production(&app_context.environment, "db schema load")?;
-            let schema = H::schema().ok_or_else(|| {
-                Error::string(&format!(
-                    "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
-                     which also returns it from `Hooks::schema` in src/app.rs"
-                ))
-            })?;
-            db::cli_migrator::<H>(&app_context.db)
-                .load_schema(schema)
-                .await?;
-            set_up_queue(app_context).await?;
+            load_schema::<H>(app_context).await?;
         }
         RunDbCommand::Prepare => {
             prepare_database::<H>(app_context).await?;
@@ -756,8 +777,29 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::MigrationsImport { dry_run } => {
             db::import_migrations::<H>(&app_context.db, dry_run).await?;
         }
+        RunDbCommand::MigrationsRepair(mark) => {
+            db::repair::<H>(&app_context.db, mark).await?;
+        }
     }
     Ok(())
+}
+
+/// `db schema load`: empties the database and builds it from `Hooks::schema`.
+#[cfg(loco_db)]
+async fn load_schema<H: Hooks>(app_context: &AppContext) -> Result<()> {
+    db::refuse_in_production(&app_context.environment, "db schema load")?;
+    let schema = H::schema().ok_or_else(|| {
+        Error::string(&format!(
+            "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
+             which also returns it from `Hooks::schema` in src/app.rs"
+        ))
+    })?;
+    let runs = db::cli_runs::<H>(&app_context.db);
+    runs.finish(runs.migrator.load_schema(schema)).await?;
+    if let Some(message) = db::unapplied_migrations::<H>(&app_context.db).await? {
+        say!("Warning: the schema is older than the code. {message}");
+    }
+    set_up_queue(app_context).await
 }
 
 /// Initializes the application context by loading configuration and

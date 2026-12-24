@@ -159,10 +159,10 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 | `drop` | — | Drop the database |
 | `migrate` | `--to <VERSION>`, `--up <VERSION>`, `--down <VERSION>` | Apply all pending migrations. `--to` migrates up or down to a version (`0` rolls everything back), `--up` and `--down` run one migration. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
 | `forward` | `[steps]` (default `1`) | Apply the given number of migrations after the current version |
-| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
+| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
 | `reset` | `--no-seed` | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does. `--no-seed` is Rails' `db:migrate:reset` |
-| `status` | — | Show migration status. Ends with status 1 when a migration stopped half way |
+| `status` | — | Show migration status. Fails when a migration stopped half way or the database does not exist |
 | `version` | — | Print the version of the last applied migration |
 | `abort-if-pending-migrations` | — | End with status 1 when a migration is not applied, for a deploy script |
 | `truncate` | — | Truncate table data without dropping tables |
@@ -170,6 +170,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 | `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
+| `migrations repair` | `--applied` or `--reverted` | Clear a migration that stopped half way, after dropping an invalid index it left on PostgreSQL. Without a flag, only when nothing it did is in the database; the flags record it as applied or as not applied once you finished or undid it by hand |
 
 In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 

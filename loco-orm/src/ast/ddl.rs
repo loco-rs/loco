@@ -512,6 +512,9 @@ pub enum DdlOp {
     AddEnumValue {
         name: String,
         value: String,
+        before: Option<String>,
+        after: Option<String>,
+        if_not_exists: bool,
     },
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL only).
     EnableExtension {

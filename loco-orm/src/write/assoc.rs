@@ -373,23 +373,44 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
-/// `UPDATE table SET to = <new> WHERE to = <old>` for the link columns the owner's write
-/// changed (`Changes::cascade`).
-pub(super) async fn cascade_key<M: Model, E: Executor>(
-    before: &M,
-    after: &M,
+/// The values of the link's columns `before` and `after` the write that changed them
+/// (`Changes::cascade`).
+pub(super) fn cascade_keys(
+    model: &crate::facts::Facts,
     hop: &Hop,
-    db: &E,
+    before: &dyn Fn(usize) -> Option<Bind>,
+    after: &dyn Fn(usize) -> Option<Bind>,
+) -> Vec<(Option<Bind>, Option<Bind>)> {
+    hop.source_cols()
+        .iter()
+        .map(|column| {
+            let at = crate::model::column_index(model.columns, column);
+            (at.and_then(before), at.and_then(after))
+        })
+        .collect()
+}
+
+/// `UPDATE table SET to = <new> WHERE to = <old>` for the link columns the owner's write
+/// changed, from their [`cascade_keys`].
+pub(super) fn cascade_values<'a>(
+    keys: Vec<(Option<Bind>, Option<Bind>)>,
+    hop: &'a Hop,
+    db: &'a crate::exec::Erased<'_>,
+) -> super::TxFuture<'a> {
+    Box::pin(cascade(keys, hop, db))
+}
+
+async fn cascade(
+    keys: Vec<(Option<Bind>, Option<Bind>)>,
+    hop: &Hop,
+    db: &crate::exec::Erased<'_>,
 ) -> Result<()> {
-    let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
-    let value = |row: &M, column: &str| {
-        crate::model::column_index(M::COLUMNS, column).and_then(|at| row.__bind_at(at))
-    };
+    let (table, to) = (hop.to_table, hop.to_cols());
     let mut sets = Vec::new();
     let mut filter: Option<Node> = None;
     let mut moved = false;
-    for (f, t) in from.iter().zip(&to) {
-        let (Some(old), Some(new)) = (value(before, f), value(after, f)) else {
+    for (values, t) in keys.into_iter().zip(&to) {
+        let (Some(old), Some(new)) = values else {
             continue;
         };
         if matches!(old, Bind::Null(_)) {
@@ -434,7 +455,7 @@ pub fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     let mut sets: Vec<(&'static str, Bind)> = hop
         .to_cols()
         .into_iter()
-        .map(|column| (column, null_bind::<M>(column)))
+        .map(|column| (column, null_bind(crate::facts::facts::<M>(), column)))
         .collect();
     if let Some((table, column, _)) = hop.extra
         && table == hop.to_table
@@ -444,9 +465,9 @@ pub fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     sets
 }
 
-pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
+pub(super) fn null_bind(model: &crate::facts::Facts, column: &'static str) -> Bind {
     Bind::Null(
-        crate::model::column_info(M::COLUMNS, column).map_or(LogicalType::BigInt, |c| c.logical),
+        crate::model::column_info(model.columns, column).map_or(LogicalType::BigInt, |c| c.logical),
     )
 }
 
@@ -1902,7 +1923,7 @@ where
             .source_cols()
             .into_iter()
             .filter(|c| !hop.is_composite() || !<R::Source as Keyed>::KEY_COLUMNS.contains(c))
-            .map(|c| (c, null_bind::<R::Source>(c)))
+            .map(|c| (c, null_bind(crate::facts::facts::<R::Source>(), c)))
             .collect::<Vec<_>>();
         match db.__pool() {
             Some(pool) => {
@@ -2151,12 +2172,21 @@ where
     let ast = records_query::<R>(to_join, to_target, owner, targets);
     let mut sets: Vec<(&'static str, Node)> = nullified_link_columns(to_join, to_target, true)
         .into_iter()
-        .map(|column| (column, Node::Bind(null_bind::<R::Join>(column))))
+        .map(|column| {
+            (
+                column,
+                Node::Bind(null_bind(crate::facts::facts::<R::Join>(), column)),
+            )
+        })
         .collect();
     if let Some(column) = <R::Join as Model>::LOCK_VERSION {
         sets.push((
             column,
-            super::bumped::<R::Join>(column, &Bind::Null(LogicalType::Integer)),
+            super::bumped(
+                crate::facts::facts::<R::Join>(),
+                column,
+                &Bind::Null(LogicalType::Integer),
+            ),
         ));
     }
     let statement = crate::render::update(
@@ -2280,7 +2310,7 @@ pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
             Some(Dependent::Nullify) => {
                 let sets = columns
                     .iter()
-                    .map(|&column| (column, null_bind::<J>(column)))
+                    .map(|&column| (column, null_bind(crate::facts::facts::<J>(), column)))
                     .collect::<Vec<_>>();
                 if !sets.is_empty() {
                     write_columns::<J, E>(row, sets, true, db).await?;
@@ -4319,7 +4349,9 @@ pub(super) fn key_text(bind: &crate::types::Bind) -> String {
 
 /// The target's `after_build` callbacks, once the owner's key is set on its values.
 fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
-    if let Some(chain) = M::__chain() {
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
         chain.__built(values);
     }
 }

@@ -252,6 +252,10 @@ pub fn draw(routes: &mut RouteSet) {
   `on([Method::PUT, Method::PATCH], path, handler)`. Also `redirect(from, to, status)`
   and `mount(path, router)`.
 - A route takes `.name(..)`, `.constraint(..)`, `.defaults(..)` and `.layer(..)`.
+  A constraint is a regex the whole decoded value must match; `\d`, `\w` and
+  `\s` are ASCII only, as in Ruby. `.subdomain("admin")` answers that subdomain
+  only (also on a scope or a resource); `.constraint_fn(|parts| ..)` is any other
+  condition on the request.
 - Two routes that answer the same request, a repeated name or a malformed path
   stop the boot with one error that lists them all.
 - `cargo loco routes` prints the table (`-g posts` filters, `-c posts` picks a
@@ -261,11 +265,26 @@ Path parameters use Axum 0.8 brace syntax: `/{id}`, not `/:id`.
 
 Route problems are found at boot, all of them in one error, each with its
 `file:line`: the same verb and path drawn twice, two patterns that match the
-same requests, a name taken twice, an axum 0.7 segment (`/:id`, `/*rest`). A
-route that can never be reached, and a wildcard drawn before a narrower route,
-are logged as warnings. A trailing `/` is dropped from every path, so `/x` and
-`/x/` are one route. `cargo loco routes` and `cargo loco doctor` print the same
-report without booting.
+same requests, a name taken twice, an axum 0.7 segment (`/:id`, `/*rest`), a
+constraint on a parameter the path lacks, a handler whose `Path<i64>`,
+`Path<(i64, String)>` or `Record<Post>` the path cannot fill. The fields of a
+`Path<Struct>` are not checked: a wrong one is a 500 at the first request. So is
+`path(posts::show, ..)` with the wrong number of values. A route that can never
+be reached, and a wildcard drawn before a narrower route, are logged as
+warnings. `cargo loco routes` and `cargo loco doctor` print the same report
+without booting.
+
+How a request finds its route:
+
+- `/x` and `/x/` are one route, drawn and requested. `/x//` is not.
+- The most specific route wins, not the first one drawn as in Rails:
+  `/posts/new` is reached after `/posts/{id}`.
+- `/files/{*rest}` next to `/files/{id}` is refused at boot. The slash at the end
+  of a glob belongs to its value.
+- `Record<Post>` with an integer key reads `/posts/1-first-post` as post 1, so
+  links made with `to_param` work. `Path<i64>` does not: it answers 400.
+- An id that is not UTF-8 (`%FF`) answers 400.
+- `X-HTTP-Method-Override` is ignored; the `_method` form field works.
 
 ## Building URLs
 

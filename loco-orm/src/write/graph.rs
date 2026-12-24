@@ -1706,7 +1706,9 @@ where
                 let stored = record.__binds();
                 crate::model::column_index(M::COLUMNS, name)
                     .and_then(|at| stored.get(at))
-                    .is_some_and(|was| crate::write::same_value::<M>(name, was, bind))
+                    .is_some_and(|was| {
+                        crate::write::same_value(crate::facts::facts::<M>(), name, was, bind)
+                    })
             })
         {
             *changes = changes.clone().skip_validation();
@@ -2633,7 +2635,7 @@ where
                 values.extend(
                     hop.source_cols()
                         .into_iter()
-                        .map(|c| (c, null_bind::<M>(c))),
+                        .map(|c| (c, null_bind(crate::facts::facts::<M>(), c))),
                 );
             }
             self.destroy_after = Some(parent);

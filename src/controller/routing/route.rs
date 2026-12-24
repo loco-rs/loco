@@ -58,6 +58,7 @@ impl<H, T> RouteHandler<T> for H where H: axum::handler::Handler<T, AppContext> 
 pub struct HandlerTarget {
     id: TypeId,
     type_name: &'static str,
+    args: &'static str,
     make: MakeFn,
 }
 
@@ -70,6 +71,7 @@ impl HandlerTarget {
         Self {
             id: TypeId::of::<H>(),
             type_name: std::any::type_name::<H>(),
+            args: std::any::type_name::<T>(),
             make: Arc::new(move |verbs: Verbs| {
                 verbs.filter().map_or_else(
                     || axum::routing::any(handler.clone()),
@@ -89,6 +91,11 @@ impl HandlerTarget {
     #[must_use]
     pub fn type_name(&self) -> &'static str {
         self.type_name
+    }
+
+    /// The types of the handler's arguments, as one tuple.
+    pub(super) fn args(&self) -> &'static str {
+        self.args
     }
 
     /// The axum method router that serves `verbs` with this handler.
@@ -143,14 +150,23 @@ pub enum Constraint {
         /// The regex, anchored when the routes are compiled.
         regex: Cow<'static, str>,
     },
+    /// The request must be for this subdomain.
+    Subdomain(Cow<'static, str>),
     /// The request must pass the predicate (Rails' request lambda).
     Request(RequestPredicate),
+}
+
+impl Constraint {
+    pub(super) fn subdomain(name: impl Into<Cow<'static, str>>) -> Self {
+        Self::Subdomain(name.into().to_ascii_lowercase().into())
+    }
 }
 
 impl fmt::Debug for Constraint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Param { name, regex } => write!(f, "{name}: /{regex}/"),
+            Self::Subdomain(name) => write!(f, "subdomain: \"{name}\""),
             Self::Request(_) => f.write_str("<request>"),
         }
     }
@@ -411,6 +427,16 @@ impl Route {
             name: param.into(),
             regex: regex.into(),
         });
+        self
+    }
+
+    /// Requires the request to be for the subdomain `name`: Rails'
+    /// `constraints subdomain: "admin"`. It is all of the host but its last
+    /// two labels: `a.b` in `a.b.example.com`, and `""` in `example.com`. For
+    /// a domain such as `example.co.uk`, use
+    /// [`subdomain`](crate::controller::routing::subdomain) in a `constraint_fn`.
+    pub fn subdomain(&mut self, name: impl Into<Cow<'static, str>>) -> &mut Self {
+        self.constraints.push(Constraint::subdomain(name));
         self
     }
 

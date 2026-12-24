@@ -52,8 +52,8 @@ pub struct Logger {
     #[serde(default)]
     pub override_filter: Option<String>,
 
-    /// Enable the `process_action.controller`, `sql.orm`, `perform.job` and
-    /// `deliver.mailer` spans, for an exporter such as OpenTelemetry added with
+    /// Enable the `process_action.controller`, `sql.orm` and
+    /// `deliver.mailer` spans (`perform.job` is always on), for an exporter such as OpenTelemetry added with
     /// `Hooks::log_layers`. Off, they cost nothing and `compact` lines carry
     /// no span fields; `format: rails` always has them on.
     #[serde(default)]

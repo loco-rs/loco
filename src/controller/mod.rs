@@ -401,7 +401,7 @@ impl IntoResponse for Error {
                 },
             ),
             Self::WithBacktrace { inner, backtrace } => {
-                println!("\n{}", inner.to_string().red().underline());
+                println!("\n{}", scrub::text(&inner.to_string()).red().underline());
                 backtrace::print_backtrace(&backtrace).unwrap();
                 // Delegate to the wrapped error's own response so the real HTTP
                 // status is preserved (e.g. internal errors stay 500) instead of
@@ -413,12 +413,22 @@ impl IntoResponse for Error {
                 ErrorDetail::new("Bad Request", &err),
             ),
             Self::JsonRejection(err) => {
-                tracing::debug!(err = err.body_text(), "json rejection");
+                tracing::debug!(err = scrub::text(&err.body_text()), "json rejection");
                 (err.status(), ErrorDetail::with_reason("Bad Request"))
             }
             Self::AxumFormRejection(err) => {
-                tracing::debug!(err = err.body_text(), "form rejection");
+                tracing::debug!(err = scrub::text(&err.body_text()), "form rejection");
                 (err.status(), ErrorDetail::with_reason("Bad Request"))
+            }
+
+            Self::Multipart(err) => {
+                tracing::debug!(err = scrub::text(&err.body_text()), "multipart error");
+                let reason = if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
+                    "payload_too_large"
+                } else {
+                    "Bad Request"
+                };
+                (err.status(), ErrorDetail::with_reason(reason))
             }
 
             Self::Validation(ref errors) => validation_error_response(errors),

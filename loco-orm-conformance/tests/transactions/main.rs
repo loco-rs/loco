@@ -3,6 +3,7 @@
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/transactions/<module>.rs`) when porting its first test.
+#![recursion_limit = "512"]
 #![allow(
     clippy::items_after_statements,
     clippy::similar_names,
@@ -24,6 +25,9 @@ mod au_gaps;
 /// `transaction_instrumentation_test.rb`: 21 manifest rows, 0 `port`.
 mod dy;
 mod hc;
+/// Behaviour that no Rails test covers, with expected values written by hand.
+#[path = "../../../loco-orm/tests/own/transactions/mod.rs"]
+mod own;
 /// D620: R09 rows with a typed counterpart (state after rollback).
 mod r09;
 /// D3017: R17 rows observing state after a rollback.

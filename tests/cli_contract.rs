@@ -225,6 +225,29 @@ fn commands_follow_the_output_contract() {
     assert!(routes["routes"].is_array());
 }
 
+/// Looking at the migrations of a database that is not there yet says so and does not make it.
+#[test]
+fn db_status_does_not_create_a_sqlite_file() {
+    let dir = scratch().join("status");
+    let url = format!("sqlite://{}/new.sqlite?mode=rwc", dir.display());
+    let out = Command::new(binary())
+        .args(["db", "status", "--json"])
+        .current_dir(scratch())
+        .env("LOCO_ENV", "test")
+        .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env("ORM_PG_URL", url)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run the app");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !out.status.success() && stdout.contains("does not exist"),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!dir.exists());
+}
+
 #[test]
 fn failures_have_one_shape_and_documented_exit_codes() {
     // 4: not found.
@@ -750,6 +773,7 @@ const PRODUCTION_WRITES: &[&[&str]] = &[
     &["credentials", "edit", "--from-file", "in.yml"],
     &["task", "prune_drafts"],
     &["runner", "1"],
+    &["scheduler", "--config", "in.yml"],
     &["db", "create"],
     &["db", "prepare"],
     &["db", "drop"],
@@ -764,6 +788,7 @@ const PRODUCTION_WRITES: &[&[&str]] = &[
     &["db", "schema", "load"],
     &["db", "fixtures", "load"],
     &["db", "migrations", "import"],
+    &["db", "migrations", "repair"],
     &["jobs", "cancel", "--name", "a"],
     &["jobs", "tidy"],
     &["jobs", "purge"],
@@ -847,6 +872,110 @@ fn a_production_write_is_recorded_even_when_it_removes_the_data() {
                 assert_eq!(recorded, *command);
             }
         }
+    }
+}
+
+/// A schedule given on the command line needs the permission of a write, the
+/// deployed one does not. Either way every job is recorded before it runs.
+#[cfg(unix)]
+#[test]
+fn a_production_schedule_is_allowed_and_recorded() {
+    use std::time::{Duration, Instant};
+
+    let jobs = "
+jobs:
+  prune:
+    run: prune_drafts
+    schedule: 0 0 0 1 1 *
+    run_on_start: true
+  mark:
+    run: \"echo password=hunter2 >> shell-ran\"
+    shell: true
+    schedule: 0 0 0 1 1 *
+    run_on_start: true
+";
+    for app in Production::each("schedule") {
+        std::fs::write(app.dir.join("jobs.yaml"), jobs).unwrap();
+        let shell_ran = app.dir.join("shell-ran");
+        // Starts the scheduler, and stops it after `wait` says so.
+        let schedule = |command: &mut Command, wait: &dyn Fn() -> bool| {
+            let mut scheduler = command
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let started = Instant::now();
+            while !wait() {
+                assert!(started.elapsed() < Duration::from_secs(30), "no job ran");
+                assert_eq!(scheduler.try_wait().unwrap(), None, "it ended");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let stopped = Command::new("kill")
+                .args(["-TERM", &scheduler.id().to_string()])
+                .status()
+                .unwrap();
+            assert!(stopped.success());
+            assert_eq!(scheduler.wait().unwrap().code(), Some(0));
+        };
+        let commands_since = |start: usize| {
+            let mut commands: Vec<String> = app.records()[start..]
+                .iter()
+                .map(|record| format!("{}: {}", record["actor"], record["command"]))
+                .collect();
+            commands.sort();
+            commands
+        };
+
+        // The caller's own file, with the permission.
+        let start = app.records().len();
+        let args = ["scheduler", "--config", "jobs.yaml", "--write"];
+        schedule(&mut app.command(&args), &|| {
+            shell_ran.exists() && app.records().len() >= start + 3
+        });
+        assert_eq!(
+            commands_since(start),
+            [
+                r#""ada": "--write task prune_drafts""#,
+                r#""ada": "scheduler --config jobs.yaml --write""#,
+                r#""ada": "scheduler --name mark""#,
+            ]
+        );
+        let records = app.records();
+        let shell = records[start..]
+            .iter()
+            .find(|record| record["command"] == "scheduler --name mark")
+            .unwrap();
+        let code = shell["code"].as_str().unwrap();
+        assert!(code.starts_with("echo password="), "{code}");
+        assert!(!code.contains("hunter2"), "{code}");
+
+        // The deployed schedule runs as it is.
+        std::fs::remove_file(&shell_ran).unwrap();
+        let start = app.records().len();
+        let mut command = app.command(&["scheduler"]);
+        command
+            .env("SCHEDULER_CONFIG", "jobs.yaml")
+            .env_remove("LOCO_ACTOR");
+        schedule(&mut command, &|| {
+            shell_ran.exists() && app.records().len() >= start + 2
+        });
+        assert_eq!(
+            commands_since(start),
+            [
+                r#""scheduler": "--write task prune_drafts""#,
+                r#""scheduler": "scheduler --name mark""#,
+            ]
+        );
+
+        // A shell job that cannot be recorded does not run.
+        std::fs::remove_file(&shell_ran).unwrap();
+        let mut command = app.command(&["scheduler"]);
+        command
+            .env("SCHEDULER_CONFIG", "jobs.yaml")
+            .env("LOCO_AUDIT_LOG", &app.dir);
+        let started = Instant::now();
+        schedule(&mut command, &|| started.elapsed() > Duration::from_secs(3));
+        assert!(!shell_ran.exists(), "it ran without a record");
     }
 }
 
@@ -1426,6 +1555,8 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
         &["db", "migrations", "import", "--dry-run"],
         0,
     ),
+    // Nothing stopped half way.
+    ("db migrations repair", &["db", "migrations", "repair"], 0),
     ("db truncate", &["db", "truncate"], 0),
     ("db reset", &["db", "reset"], 0),
     // The app has no `Hooks::schema`.
@@ -1694,18 +1825,18 @@ fn rollback_and_status_say_what_is_wrong() {
 
         let (text, code) = said(&["db", "rollback", "2"]);
         assert_eq!((text.matches("reverted").count(), code), (2, 0), "{text}");
-        assert!(!text.contains("nothing"), "{text}");
+        assert!(!text.contains("Nothing"), "{text}");
         let (text, code) = said(&["db", "rollback", "50"]);
         assert_eq!(code, 0, "{text}");
         let reverted = text.matches("reverted").count();
         assert!(
-            text.contains(&format!("{reverted} of 50 migrations rolled back")),
+            text.contains(&format!("Rolled back {reverted} of the 50 migrations")),
             "{text}"
         );
         for command in ["rollback", "redo"] {
             let (text, code) = said(&["db", command]);
             assert_eq!(code, 0, "{text}");
-            assert!(text.contains("nothing to roll back"), "{command}: {text}");
+            assert!(text.contains("Nothing to roll back"), "{command}: {text}");
         }
 
         // As in Rails, a migration without a file is no failure.
@@ -1802,7 +1933,7 @@ fn migrations_run_to_a_version_and_one_at_a_time() {
         run(&["db:forward", "STEP=500"], 0);
         assert_eq!(applied(), all);
         let text = run(&["db:forward"], 0);
-        assert!(text.contains("nothing to apply"), "{text}");
+        assert!(text.contains("Nothing to apply"), "{text}");
 
         run(&["db:migrate", "VERSION=0"], 0);
         assert_eq!(applied(), Vec::<String>::new());

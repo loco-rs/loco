@@ -28,12 +28,18 @@ impl InMemory {
     /// order it was read, then offset and limit.
     #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub(crate) fn arrange<M: Model>(&self, rows: Vec<M>) -> Vec<M> {
+        self.arrange_by(rows, &|row, column| crate::model::bind_of(row, column))
+    }
+
+    /// [`arrange`](Self::arrange) for rows whose columns `bind` reads.
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
+    pub(crate) fn arrange_by<M>(
+        &self,
+        rows: Vec<M>,
+        bind: &dyn Fn(&M, &str) -> Option<Bind>,
+    ) -> Vec<M> {
         let key_of = |row: &M| -> Option<Bind> {
-            let mut parts: Vec<Bind> = self
-                .key_cols
-                .iter()
-                .filter_map(|c| crate::model::bind_of(row, c))
-                .collect();
+            let mut parts: Vec<Bind> = self.key_cols.iter().filter_map(|c| bind(row, c)).collect();
             if parts.len() == 1 {
                 parts.pop()
             } else {

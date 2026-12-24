@@ -33,6 +33,7 @@ pub use explain::{
 };
 mod instrument;
 mod log;
+mod opaque;
 #[doc(hidden)]
 pub use crate::error::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
@@ -1938,7 +1939,7 @@ pub(crate) struct Guards {
 
 /// A [`Registry`] a handle routes by (no `Debug` of its own).
 #[derive(Clone, Default)]
-pub(crate) struct Routes(Option<Registry>);
+pub(crate) struct Routes(Option<opaque::Opaque<Registry>>);
 
 impl std::fmt::Debug for Routes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -2315,10 +2316,9 @@ impl Db {
                     Err(Error::Database(error)) if error.code.as_deref() == Some("42P04") => {
                         Ok(false)
                     }
-                    // Another session created it while this one was at it: the server
-                    // waits for that one to commit, so the database is there.
-                    Err(Error::UniqueViolation(taken))
-                        if taken.constraint.as_deref() == Some("pg_database_datname_index") =>
+                    // Another session created it at the same moment.
+                    Err(Error::UniqueViolation(violation))
+                        if violation.constraint.as_deref() == Some("pg_database_datname_index") =>
                     {
                         Ok(false)
                     }
@@ -3015,7 +3015,7 @@ impl Db {
     #[must_use]
     pub fn routed_by(&self, registry: Registry) -> Self {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
-        guards.routes = Routes(Some(registry));
+        guards.routes = Routes(Some(opaque::Opaque::new(registry)));
         Self {
             guards: Some(Arc::new(guards)),
             scoped: None,

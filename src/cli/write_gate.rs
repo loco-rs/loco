@@ -79,6 +79,21 @@ impl Audit {
             .map_or_else(|| PathBuf::from(AUDIT_FILE), PathBuf::from)
     }
 
+    /// Record a shell job that the scheduler is about to run. A task it runs
+    /// is a command of its own, with its own record.
+    ///
+    /// # Errors
+    /// `audit_failed`, as in [`Self::record`]. The job must not run then.
+    pub(crate) fn record_shell_job(name: &str, run: &str, actor: String) -> Result<(), CliError> {
+        let audit = Self {
+            actor,
+            command: ["scheduler", "--name", name].map(String::from).to_vec(),
+        };
+        audit.record(Some(run))?;
+        audit.log();
+        Ok(())
+    }
+
     fn record_in(
         &self,
         path: &Path,

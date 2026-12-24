@@ -112,7 +112,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
         if !self.all_queries {
             return None;
         }
-        crate::write::scope_condition::<M>(self.scope.clone().into_ast())
+        crate::write::scope_condition(crate::facts::facts::<M>(), self.scope.clone().into_ast())
     }
 
     /// Rails `record.reload` inside the block: the scope is part of the read only when it applies to all queries.

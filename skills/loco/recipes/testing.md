@@ -77,6 +77,10 @@ app.request.get("/dashboard").await.assert_status_ok();
 app.request.clear_cookies(); // signed out
 ```
 
+`assert_response(&res, Expected::Success)` is Rails' `assert_response :success`
+(also `Redirect`, `Missing`, `Error`, or a number: `422`); a failure shows the
+body or the redirect's target.
+
 In an Inertia app, `inertia_page(&res)` is the page a response carries, HTML or
 JSON: `inertia_page(&res)["props"]["errors"]`. No frontend build is needed.
 

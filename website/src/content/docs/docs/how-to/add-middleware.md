@@ -41,7 +41,7 @@ remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
 compression            {"enable":true}
 timeout_request        (disabled)
 static                 (disabled)
-secure_headers         (disabled)
+secure_headers         {"enable":true,"preset":"rails","overrides":null}
 logger                 {"config":{"enable":true},"environment":"development"}
 request_id             {"enable":true}
 fallback               {"enable":true,"code":200,"file":null,"not_found":null}

@@ -25,7 +25,7 @@ use std::{
 use axum::{
     body::{Body, Bytes, HttpBody},
     extract::ConnectInfo,
-    http::{Method, Request, Response, Uri, Version},
+    http::{header, Method, Request, Response, Uri, Version},
     BoxError, Router,
 };
 use http_body::{Frame, SizeHint};
@@ -47,6 +47,11 @@ use crate::config::Timeouts;
 /// How long a request may wait for more of its body once the server is
 /// stopping. An upload that still makes progress has until the shutdown limit.
 const STALLED_AT_SHUTDOWN: Duration = Duration::from_secs(5);
+
+/// How long the rest of a body nobody wants may take to arrive, and how long
+/// it may pause: nginx' `lingering_time` and `lingering_timeout`.
+const DRAIN: Duration = Duration::from_secs(30);
+const DRAIN_STALLED: Duration = Duration::from_secs(5);
 
 /// How long an HTTP/2 client gets to leave after it was told to.
 const GOAWAY_GRACE: Duration = Duration::from_secs(5);
@@ -228,6 +233,16 @@ struct Connection {
 }
 
 impl Connection {
+    /// One request less in progress; returns when.
+    fn request_done(&self) -> u64 {
+        let now = self.server.now();
+        self.since.store(now, Relaxed);
+        self.in_headers.store(false, Relaxed);
+        self.body_since.store(0, Relaxed);
+        self.requests.fetch_sub(1, Relaxed);
+        now
+    }
+
     /// The wait that ends first and when, or `None` when only the app is
     /// being waited for.
     fn waiting(&self, stopping: bool) -> Option<(&'static str, Instant)> {
@@ -364,19 +379,30 @@ async fn handle(
     let in_progress = InProgress::start(&connection, &request);
     request.extensions_mut().insert(ConnectInfo(peer));
     let limit = connection.server.timeouts.body();
+    let version = request.version();
+    let asks_first = request.headers().contains_key(header::EXPECT);
     let mut app = connection.server.app.clone();
     let request = request.map(|inner| {
         // Most requests have no body: nothing to time.
         if inner.is_end_stream() {
             return Body::empty();
         }
-        Body::new(RequestBody {
+        // A client that waits for `100 Continue` has not sent the body, and
+        // over HTTP/2 a refused one does not end the connection.
+        let drain = version != Version::HTTP_2 && !asks_first;
+        let body = RequestBody {
             inner,
             limit,
             timer: None,
             waiting: false,
+            ended: false,
             connection,
-        })
+        };
+        if drain {
+            Body::new(Drained(Some(body)))
+        } else {
+            Body::new(body)
+        }
     });
     let response = app.call(request).await?;
     Ok(response.map(|inner| ResponseBody {
@@ -411,11 +437,7 @@ impl InProgress {
 impl Drop for InProgress {
     fn drop(&mut self) {
         let connection = &self.connection;
-        let now = connection.server.now();
-        connection.since.store(now, Relaxed);
-        connection.in_headers.store(false, Relaxed);
-        connection.body_since.store(0, Relaxed);
-        connection.requests.fetch_sub(1, Relaxed);
+        let now = connection.request_done();
         if connection.server.cutting.load(Relaxed) {
             // Without the query: it can hold a secret.
             tracing::warn!(
@@ -435,6 +457,8 @@ struct RequestBody {
     /// Made the first time the body has to be waited for.
     timer: Option<Pin<Box<Sleep>>>,
     waiting: bool,
+    /// Whether there is nothing more to read: the last frame or an error came.
+    ended: bool,
     connection: Arc<Connection>,
 }
 
@@ -452,6 +476,7 @@ impl HttpBody for RequestBody {
                 this.waiting = false;
                 this.connection.body_since.store(0, Relaxed);
             }
+            this.ended = !matches!(frame, Some(Ok(_)));
             return Poll::Ready(frame.map(|frame| frame.map_err(Into::into)));
         }
         let started = !this.waiting;
@@ -471,6 +496,7 @@ impl HttpBody for RequestBody {
             timer.as_mut().reset(Instant::now() + limit);
         }
         ready!(timer.as_mut().poll(cx));
+        this.ended = true;
         let message = format!("the client sent no data for {} ms", limit.as_millis());
         Poll::Ready(Some(Err(std::io::Error::new(
             std::io::ErrorKind::TimedOut,
@@ -485,6 +511,82 @@ impl HttpBody for RequestBody {
 
     fn size_hint(&self) -> SizeHint {
         self.inner.size_hint()
+    }
+}
+
+/// A request body whose rest is read and thrown away when the app is done with
+/// it early, because it is too large or the request is refused. Closing the
+/// connection on data that still arrives resets it, and a client that sends
+/// all of its body before it reads would never see the answer.
+struct Drained(Option<RequestBody>);
+
+impl HttpBody for Drained {
+    type Data = Bytes;
+    type Error = BoxError;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, BoxError>>> {
+        self.get_mut()
+            .0
+            .as_mut()
+            .map_or(Poll::Ready(None), |body| Pin::new(body).poll_frame(cx))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.0.as_ref().is_none_or(HttpBody::is_end_stream)
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.0
+            .as_ref()
+            .map_or_else(|| SizeHint::with_exact(0), HttpBody::size_hint)
+    }
+}
+
+impl Drop for Drained {
+    fn drop(&mut self) {
+        let Some(mut body) = self.0.take() else {
+            return;
+        };
+        if body.ended || body.is_end_stream() {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        body.limit = Some(body.limit.map_or(DRAIN_STALLED, |l| l.min(DRAIN_STALLED)));
+        body.timer = None;
+        body.waiting = false;
+        let draining = Draining::start(&body.connection);
+        runtime.spawn(async move {
+            let _draining = draining;
+            let rest = async {
+                while let Some(Ok(_)) =
+                    std::future::poll_fn(|cx| Pin::new(&mut body).poll_frame(cx)).await
+                {
+                }
+            };
+            let _ = tokio::time::timeout(DRAIN, rest).await;
+        });
+    }
+}
+
+/// Keeps the connection from counting as idle, or as in the headers of its
+/// next request, while the rest of a body arrives.
+struct Draining(Arc<Connection>);
+
+impl Draining {
+    fn start(connection: &Arc<Connection>) -> Self {
+        connection.requests.fetch_add(1, Relaxed);
+        Self(connection.clone())
+    }
+}
+
+impl Drop for Draining {
+    fn drop(&mut self) {
+        self.0.request_done();
     }
 }
 
@@ -718,6 +820,14 @@ pub(crate) mod tests {
                 }),
             )
             .route("/echo", get(echo))
+            .route(
+                "/limited",
+                post(|_: Bytes| async {}).layer(axum::extract::DefaultBodyLimit::max(1000)),
+            )
+            .route(
+                "/refused",
+                post(|| async { axum::http::StatusCode::UNAUTHORIZED }),
+            )
     }
 
     /// What a websocket is to the server: a connection the app took over.
@@ -827,6 +937,54 @@ pub(crate) mod tests {
             slow.write_all(b"a").await.unwrap();
         }
         until_received(&mut slow, "12 bytes").await;
+    }
+
+    /// A client that sends all of its body before it reads has to get to read
+    /// the answer, whoever refused the body and however much of it is left.
+    #[tokio::test]
+    async fn a_body_nobody_reads_does_not_cut_off_the_answer() {
+        const SIZE: usize = 20_000_000;
+        let server = TestServer::start(patient()).await;
+        for (path, status) in [("/limited", "413"), ("/refused", "401")] {
+            let mut client = server
+                .send(&format!(
+                    "POST {path} HTTP/1.1\r\nhost: a\r\ncontent-length: {SIZE}\r\n\r\n"
+                ))
+                .await;
+            client.write_all(&vec![b'x'; SIZE]).await.expect(path);
+            until_received(&mut client, status).await;
+            // The connection is as good as after any other request.
+            client.write_all(GET.as_bytes()).await.unwrap();
+            until_received(&mut client, "hello").await;
+
+            let mut client = server
+                .send(&format!(
+                    "POST {path} HTTP/1.1\r\nhost: a\r\nconnection: close\r\ncontent-length: \
+                     {SIZE}\r\n\r\n"
+                ))
+                .await;
+            client.write_all(&vec![b'x'; SIZE]).await.expect(path);
+            assert!(until_closed(&mut client).await.contains(status), "{path}");
+        }
+    }
+
+    /// The answer does not wait for the body, and a client that asked first
+    /// is not told to send it.
+    #[tokio::test]
+    async fn an_unread_body_does_not_delay_the_answer() {
+        let server = TestServer::start(patient()).await;
+        let mut client = server
+            .send("POST /refused HTTP/1.1\r\nhost: a\r\ncontent-length: 5000\r\n\r\nxx")
+            .await;
+        until_received(&mut client, "401").await;
+
+        let mut client = server
+            .send(
+                "POST /refused HTTP/1.1\r\nhost: a\r\nexpect: 100-continue\r\ncontent-length: \
+                 5000\r\n\r\n",
+            )
+            .await;
+        assert!(until_closed(&mut client).await.starts_with("HTTP/1.1 401"));
     }
 
     #[tokio::test]

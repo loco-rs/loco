@@ -8,15 +8,12 @@ use crate::error::Dialect;
 use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation};
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
-/// Hands the array getters to a getter macro.
+/// Hands the getters of arrays read only from their own type to a getter macro.
 macro_rules! arrays {
     ($m:ident) => {
         $m! {
             get_array_bool -> Vec<bool>;
             get_array_i16 -> Vec<i16>;
-            get_array_i32 -> Vec<i32>;
-            get_array_i64 -> Vec<i64>;
-            get_array_f32 -> Vec<f32>;
             get_array_f64 -> Vec<f64>;
             get_array_date -> Vec<Date>;
             get_array_time -> Vec<Time>;
@@ -24,14 +21,10 @@ macro_rules! arrays {
             get_array_string -> Vec<String>;
             get_array_uuid -> Vec<Uuid>;
             get_array_naive_datetime -> Vec<NaiveDateTime>;
-            get_array_timestamp -> Vec<Timestamp>;
             get_array_decimal -> Vec<Decimal>;
             get_array_json -> Vec<serde_json::Value>;
             get_array_opt_bool -> Vec<Option<bool>>;
             get_array_opt_i16 -> Vec<Option<i16>>;
-            get_array_opt_i32 -> Vec<Option<i32>>;
-            get_array_opt_i64 -> Vec<Option<i64>>;
-            get_array_opt_f32 -> Vec<Option<f32>>;
             get_array_opt_f64 -> Vec<Option<f64>>;
             get_array_opt_date -> Vec<Option<Date>>;
             get_array_opt_time -> Vec<Option<Time>>;
@@ -39,9 +32,22 @@ macro_rules! arrays {
             get_array_opt_string -> Vec<Option<String>>;
             get_array_opt_uuid -> Vec<Option<Uuid>>;
             get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
-            get_array_opt_timestamp -> Vec<Option<Timestamp>>;
             get_array_opt_decimal -> Vec<Option<Decimal>>;
             get_array_opt_json -> Vec<Option<serde_json::Value>>;
+        }
+    };
+}
+
+/// Hands the getters of arrays that a narrower or wider array converts to, to a getter macro.
+macro_rules! number_arrays {
+    ($m:ident) => {
+        $m! {
+            get_array_i32 -> Vec<i32>;
+            get_array_i64 -> Vec<i64>;
+            get_array_f32 -> Vec<f32>;
+            get_array_opt_i32 -> Vec<Option<i32>>;
+            get_array_opt_i64 -> Vec<Option<i64>>;
+            get_array_opt_f32 -> Vec<Option<f32>>;
         }
     };
 }
@@ -49,6 +55,7 @@ macro_rules! arrays {
 pub mod bind_names;
 #[cfg(feature = "postgres")]
 mod copy;
+pub mod literals;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
@@ -59,6 +66,8 @@ mod sqlite;
 mod sqlite_decimal;
 mod stored;
 pub mod warnings;
+#[cfg(feature = "sqlite")]
+mod write_queue;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
 /// A plain string check, so it builds without the `sqlite` feature (a postgres-only build calls it too).
@@ -380,6 +389,8 @@ pub struct RowCursor(Cursor);
 
 enum Cursor {
     Buffered(std::vec::IntoIter<Row>),
+    #[cfg(feature = "sqlite")]
+    Direct(Box<sqlite::DirectCursor>),
     Live {
         rows: tokio::sync::mpsc::Receiver<Result<Row>>,
         task: tokio::task::JoinHandle<()>,
@@ -395,6 +406,8 @@ impl RowCursor {
     pub(crate) async fn next(&mut self) -> Result<Option<Row>> {
         match &mut self.0 {
             Cursor::Buffered(rows) => Ok(rows.next()),
+            #[cfg(feature = "sqlite")]
+            Cursor::Direct(rows) => rows.next().await,
             Cursor::Live { rows, .. } => rows.recv().await.transpose(),
         }
     }
@@ -452,6 +465,10 @@ impl Pool {
             Self::Sqlite(pool) => {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
+                conn = match pool.stream_direct(&statement, conn) {
+                    Ok(rows) => return Ok(RowCursor(Cursor::Direct(Box::new(rows)))),
+                    Err(conn) => conn,
+                };
                 tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
@@ -567,7 +584,7 @@ async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
 /// One pooled connection.
 pub enum Conn {
     #[cfg(feature = "sqlite")]
-    Sqlite(SqliteLease),
+    Sqlite(SqliteLease, write_queue::Writer),
     #[cfg(feature = "postgres")]
     Postgres(Option<PgLease>, PgOpts),
 }
@@ -629,11 +646,12 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement) {
+                if let Some(rows) = pool.try_direct(&statement).await? {
                     return Ok(rows);
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
+                let _turn = pool.turn_for(&statement).await?;
                 sqlite::fetch(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -659,12 +677,13 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement) {
+                if let Some(rows) = pool.try_direct(&statement).await? {
                     return Ok((rows, started.elapsed()));
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
+                let _turn = pool.turn_for(&statement).await?;
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
             }
             #[cfg(feature = "postgres")]
@@ -689,11 +708,12 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement) {
+                if let Some(rows) = pool.try_direct(&statement).await? {
                     return Ok(rows.into_iter().next());
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
+                let _turn = pool.turn_for(&statement).await?;
                 sqlite::fetch_first(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -716,11 +736,12 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(changed) = pool.try_execute(&statement) {
+                if let Some(changed) = pool.try_execute(&statement).await? {
                     return Ok(changed);
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
+                let _turn = pool.turn_for(&statement).await?;
                 sqlite::execute(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -746,7 +767,7 @@ impl Pool {
     pub(crate) async fn acquire(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(sqlite_acquire(pool).await?)),
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(sqlite_acquire(pool).await?, pool.writer())),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pg_acquire(pool, copy_at).await?),
@@ -759,7 +780,7 @@ impl Pool {
     pub(crate) async fn acquire_once(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(pool.checkout_once().await?)),
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(pool.checkout_once().await?, pool.writer())),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pool.checkout_once().await?),
@@ -980,7 +1001,7 @@ impl Conn {
     pub(crate) fn slot_id(&self) -> u64 {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => slots::LeaseOps::id(conn),
+            Self::Sqlite(conn, _) => slots::LeaseOps::id(conn),
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, _) => conn.as_ref().map_or(0, slots::LeaseOps::id),
         }
@@ -992,7 +1013,7 @@ impl Conn {
     pub(crate) fn discard(&mut self) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.discard(),
+            Self::Sqlite(conn, _) => conn.discard(),
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, _) => {
                 if let Some(mut conn) = conn.take() {
@@ -1006,7 +1027,7 @@ impl Conn {
     #[cfg(feature = "sqlite")]
     pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
         match self {
-            Self::Sqlite(conn) => Some(conn.reopen().await),
+            Self::Sqlite(conn, _) => Some(conn.reopen().await),
             #[cfg(feature = "postgres")]
             Self::Postgres(..) => None,
         }
@@ -1018,7 +1039,7 @@ impl Conn {
     pub(crate) fn retire(&mut self, cancel: Option<i64>) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
+            Self::Sqlite(conn, _) => {
                 if let Some(token) = cancel {
                     // Whether the connection was still open does not matter: it is retired next.
                     let _ = loco_orm_sqlite_ffi::interrupt::interrupt(token);
@@ -1042,7 +1063,7 @@ impl Conn {
     pub(crate) async fn cancel_key(&mut self) -> Option<i64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
+            Self::Sqlite(conn, _) => {
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
                 key.fetch_one(&mut **conn).await.ok()
             }
@@ -1057,9 +1078,12 @@ impl Conn {
         stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
+            Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::fetch(&mut **conn, statement).await
+                let joined = writer.join(statement.sql.as_str()).await?;
+                let out = sqlite::fetch(&mut **conn, statement).await;
+                writer.ran(&joined, out.is_ok());
+                out
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, o) => {
@@ -1079,9 +1103,12 @@ impl Conn {
         stored::check(&statement, self.dialect())?;
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
+            Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::execute(&mut **conn, statement).await
+                let joined = writer.join(statement.sql.as_str()).await?;
+                let out = sqlite::execute(&mut **conn, statement).await;
+                writer.ran(&joined, out.is_ok());
+                out
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => {
@@ -1130,9 +1157,11 @@ impl Tx {
         };
         match conn {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(conn) => {
+            Conn::Sqlite(conn, mut writer) => {
                 let started = std::time::Instant::now();
-                let tx = opentx::SqliteTx::begin(conn, sql, None)
+                // A `BEGIN` that fails drops the writer, and its turn, with the connection.
+                let _ = writer.join(&sql).await?;
+                let tx = opentx::SqliteTx::begin(conn, sql, None, writer)
                     .await
                     .map_err(|e| {
                         locked_for(
@@ -1149,7 +1178,7 @@ impl Tx {
                 // transaction is dropped, and its drop rolls back or closes the connection.
                 let deadline = copy_at.timeout.map(|d| (d, copy_at.lost.clone()));
                 let tx = bounded(copy_at.timeout, Phase::InTransaction, async {
-                    opentx::PgTx::begin(conn, sql, deadline)
+                    opentx::PgTx::begin(conn, sql, deadline, ())
                         .await
                         .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
                 })
@@ -1237,7 +1266,10 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::fetch(&mut **tx, statement).await
+                let joined = tx.place().join(statement.sql.as_str()).await?;
+                let out = sqlite::fetch(&mut **tx, statement).await;
+                tx.place().ran(&joined, out.is_ok());
+                out
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
@@ -1267,7 +1299,10 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::execute(&mut **tx, statement).await
+                let joined = tx.place().join(statement.sql.as_str()).await?;
+                let out = sqlite::execute(&mut **tx, statement).await;
+                tx.place().ran(&joined, out.is_ok());
+                out
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => {
@@ -1412,7 +1447,10 @@ pub fn attach(
     };
     match error {
         Error::Database(mut e) => {
-            e.statement = Some(std::sync::Arc::clone(sql));
+            e.statement = Some(match literals::loggable(sql, Some(e.dialect)) {
+                std::borrow::Cow::Borrowed(_) => std::sync::Arc::clone(sql),
+                std::borrow::Cow::Owned(hidden) => hidden.into(),
+            });
             Error::Database(e)
         }
         other => other,
@@ -1700,6 +1738,28 @@ impl Row {
             RowInner::Postgres(row) => postgres::get_timestamp(row, index, self.1),
         }
     }
+
+    /// A `timestamptz[]`, or a `timestamp[]` read as [`Self::get_timestamp`] reads one.
+    #[doc(hidden)]
+    pub fn get_array_timestamp(&self, index: usize) -> Result<Option<Vec<Timestamp>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_timestamp(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_timestamp(row, index, self.1),
+        }
+    }
+
+    /// [`Self::get_array_timestamp`] with NULL elements.
+    #[doc(hidden)]
+    pub fn get_array_opt_timestamp(&self, index: usize) -> Result<Option<Vec<Option<Timestamp>>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_opt_timestamp(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_opt_timestamp(row, index, self.1),
+        }
+    }
 }
 
 macro_rules! getters {
@@ -1741,6 +1801,7 @@ getters! {
 }
 
 arrays!(getters);
+number_arrays!(getters);
 
 impl Row {
     /// An array of any dimension: each dimension's length and the elements row-major as raw
