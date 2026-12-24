@@ -18,28 +18,43 @@ We keep minimal version requirements for these. As a maintainer, you can update 
 
 ## Running Tests
 
-Before running tests make sure that:
-
-[ ] redis is running
-[ ] starters/saas frontend package is built:
-
-```
-$ cd starters/saas/frontend
-$ npm i -g pnpm
-$ pnpm i && pnpm build
-```
-
-Running all tests should be done with:
+`scripts/gate.sh` runs what CI runs, and more: every crate's tests on SQLite and on
+PostgreSQL, the lints, the docs, the feature combinations, the examples and generated apps.
+Run it before a merge.
 
 ```
-$ cargo xtask test
+$ scripts/gate.sh                # everything, hours from a cold build
+$ scripts/gate.sh tests clippy   # some of its stages
+```
+
+It keeps going after a failure and lists every failure at the end. A test that skips itself
+counts as a failure, because its stage says it ran. The head of the script lists the stages,
+the settings and the tools it needs.
+
+For one crate, `cargo test -p <crate> --all-features` is enough. Tests that need something
+outside the process say so with an environment variable, and skip themselves without it:
+
+| Variable | What it turns on |
+|---|---|
+| `ORM_PG_URL=postgres://orm:orm@localhost:5432/orm_test` | the PostgreSQL half of the loco-orm, seam and docs tests |
+| `ORM_PG18_URL=...` | the tests of what PostgreSQL 18 added; the server also needs `pg_hint_plan` |
+| `LOCO_TEST_POSTGRES_URL=postgres://orm:orm@localhost:5432` | the PostgreSQL queue tests on your own server; without it they start a container |
+| `LOCO_TEST_REDIS_SERVER=1` | the Redis tests on a `redis-server` they start themselves; without it they start a container |
+| `LOCO_UI_TESTS=1` | the compiler messages of `loco-rs`; they need the pinned toolchain and `--all-features` |
+
+The tests create databases of their own, and some replace the schema, change roles or turn
+triggers off, so the PostgreSQL role must be a **superuser**. PostgreSQL 16 is the version CI
+uses:
+
+```
+$ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm"
 ```
 
 ### Docker / testcontainers
 
-Database and Redis tests use [testcontainers](https://crates.io/crates/testcontainers),
-which spin up their own Postgres/Redis containers on demand — so you need a
-running Docker daemon, but you do **not** need to start Postgres/Redis yourself.
+Without the variables above, database and Redis tests use
+[testcontainers](https://crates.io/crates/testcontainers), which spin up their own
+Postgres/Redis containers on demand and need a running Docker daemon.
 
 If you use a non–Docker Desktop runtime (Colima, OrbStack, Podman, ...), the
 Docker socket is not at the default `/var/run/docker.sock` and testcontainers
