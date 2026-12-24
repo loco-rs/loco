@@ -11,7 +11,11 @@
 //! defect that predates it. Every test here states something that must be true
 //! of *any* future version of the template.
 
-use loco::{settings, wizard::AssetsOption};
+use loco::{
+    settings,
+    wizard::{self, AssetsOption, BackgroundOption, DBOption},
+    OS,
+};
 use rstest::rstest;
 
 use super::*;
@@ -137,4 +141,34 @@ fn an_inertia_app_ships_a_worked_page() {
         assert!(!generator.path("src/controllers/greetings.rs").exists());
         assert!(!generator.path("tests/requests/greetings.rs").exists());
     }
+}
+
+/// The signed-in user is a prop of every page, added in one place. An app
+/// without a database has no user, and its pages take `Inertia` itself.
+#[rstest]
+fn an_inertia_app_with_users_shares_the_signed_in_one(#[values(true, false)] auth: bool) {
+    let generator = TestGenerator::generate(settings::Settings::from_wizard(
+        "test-app",
+        &wizard::Selections {
+            db: if auth {
+                DBOption::Sqlite
+            } else {
+                DBOption::None
+            },
+            background: BackgroundOption::Async,
+            asset: AssetsOption::Inertia,
+        },
+        OS::Linux,
+    ));
+
+    let read = |path: &str| assertion::string::load(generator.path(path));
+    assert_eq!(generator.path("src/inertia.rs").exists(), auth);
+    assert_eq!(read("src/lib.rs").contains("pub mod inertia;"), auth);
+    assert_eq!(
+        read("src/controllers/greetings.rs").contains("AppInertia(inertia): AppInertia"),
+        auth
+    );
+    let types = read("frontend/src/types.ts");
+    assert!(types.contains("flashDataType"), "{types}");
+    assert_eq!(types.contains("sharedPageProps"), auth, "{types}");
 }

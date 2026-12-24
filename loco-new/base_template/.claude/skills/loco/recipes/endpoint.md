@@ -135,7 +135,11 @@ pub async fn create(
 - Errors of the model: `session.flash_errors(&errors.into())?` for an
   `orm::Error::Validation(errors)`. No `flash_input`: the form keeps its input.
 - Shared props: `InertiaConfig::share(key, value)` in `Hooks::after_context`,
-  `inertia.share(key, value)` when the value depends on the request.
+  or in one place for a value that depends on the request, such as the current
+  user: `AppInertia` in `src/inertia.rs`, which a handler takes in place of
+  `Inertia` (`AppInertia(inertia): AppInertia`). Declare both in
+  `sharedPageProps` in `frontend/src/types.ts`. `inertia.share(key, value)` in
+  the handler is for one page.
 - `router.reload({ only: ['posts'] })` gets fewer props; the handler runs in full.
 - `cargo test` writes the view types to `frontend/src/bindings/`; run it before
   `npm run build`.

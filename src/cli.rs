@@ -98,8 +98,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Show the development log
+    /// Show the development log, or another log of JSON lines
     Logs {
+        /// Read this file instead, or standard input for `-`: the log of an app
+        /// in production, `docker logs app 2>&1 | cargo loco logs --file -`
+        #[arg(long, value_name = "PATH")]
+        file: Option<PathBuf>,
         /// Only entries from the last 90s, 5m, 2h or 1d
         #[arg(long, value_parser = logs::parse_since)]
         since: Option<chrono::Duration>,
@@ -1021,9 +1025,10 @@ fn record(audit: Option<&Audit>, config: &Config, code: Option<&str>) -> Result<
 
 /// `cargo loco logs`, which reads a file and needs no app.
 fn show_logs(command: &Commands, environment: &Environment, output: output::OutputArgs) {
-    if let Commands::Logs { since, level } = command {
+    if let Commands::Logs { file, since, level } = command {
         let code = logs::run(
-            &logger::dev_log_path(environment),
+            environment,
+            file.as_deref(),
             *since,
             *level,
             output.format(),
@@ -1505,6 +1510,8 @@ async fn database_before_boot<H: Hooks>(
         DbCommands::Create => {
             logger::init::<H>(&config.logger)?;
             audit.into_iter().for_each(Audit::log);
+            // First: `create` refuses a database that is there.
+            db::create_queue_database(config).await?;
             db::create(&config.database.uri).await?;
             Ok(Some(Reply {
                 json: serde_json::json!({ "created": true }),
@@ -1525,6 +1532,9 @@ async fn database_before_boot<H: Hooks>(
         DbCommands::Prepare => {
             if let Some(created) = db::create_if_missing(&config.database.uri).await? {
                 say!("{created}");
+            }
+            if let Some(created) = db::create_queue_database(config).await? {
+                println!("{created}");
             }
             Ok(None)
         }
@@ -2679,7 +2689,14 @@ fn handle_generate_command<H: Hooks>(
 
 /// `cargo loco destroy`: takes back a recorded `generate`.
 #[cfg(debug_assertions)]
-#[cfg_attr(not(loco_db), allow(clippy::unused_async, unused_variables))]
+#[cfg_attr(
+    not(loco_db),
+    allow(
+        clippy::unused_async,
+        clippy::extra_unused_type_parameters,
+        unused_variables
+    )
+)]
 async fn destroy_generated<H: Hooks>(
     generator: &str,
     name: Option<&str>,
@@ -2802,18 +2819,29 @@ mod tests {
     }
 
     /// A generated app without a database has fewer commands; `loco new` gives it
-    /// its own copy of the reference.
-    #[cfg(all(feature = "cli", not(any(feature = "console", loco_db))))]
+    /// its own copy of the reference. With its queue in a database it has the
+    /// `db` commands, so the template has a branch for either.
+    #[cfg(all(feature = "cli", not(feature = "console")))]
     #[test]
     fn the_skill_of_an_app_without_a_database_describes_this_command_line() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("loco-new/base_template/skills/cli.md.t");
+        let template = std::fs::read_to_string(&path).expect("reads the template");
+        let (from, to) = if cfg!(loco_db) {
+            (" -%}\n", "{% else -%}\n")
+        } else {
+            ("{% else -%}\n", "{% endif -%}\n")
+        };
+        let start = template.find(from).expect("the branch starts") + from.len();
+        let end = start + template[start..].find(to).expect("the branch ends");
         let now = skills::cli_reference(Cli::command());
         if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
-            std::fs::write(&path, &now).expect("writes the reference");
+            let written = format!("{}{now}{}", &template[..start], &template[end..]);
+            std::fs::write(&path, written).expect("writes the reference");
+            return;
         }
         assert_eq!(
-            std::fs::read_to_string(&path).unwrap_or_default(),
+            &template[start..end],
             now,
             "{} is stale: run `cargo xtask agent-skill`",
             path.display()

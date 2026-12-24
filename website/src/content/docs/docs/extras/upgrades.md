@@ -1367,8 +1367,8 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    );
    ```
 
-3. Implement the new required hook in `src/app.rs`, and drop the `Migrator`
-   type parameter everywhere:
+3. Implement the new hook in `src/app.rs` (without it no migration runs), and
+   drop the `Migrator` type parameter everywhere:
 
    ```rust
    fn migrations() -> loco_rs::orm::migrate::Migrations {

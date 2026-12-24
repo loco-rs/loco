@@ -212,11 +212,15 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
 /// The parser is private to loco-rs, so its own tests write (or check) the
 /// files, each built with the features its reader has.
 fn cli_reference(project_dir: &Path, check: bool) -> eyre::Result<()> {
-    let references: [(&str, &[&str]); 2] = [
+    let references: [(&str, &[&str]); 3] = [
         ("the_skill_describes_this_command_line", &["--all-features"]),
         (
             "the_skill_of_an_app_without_a_database_describes_this_command_line",
             &["--no-default-features", "--features", "cli,testing"],
+        ),
+        (
+            "the_skill_of_an_app_without_a_database_describes_this_command_line",
+            &["--no-default-features", "--features", "cli,testing,sqlite"],
         ),
     ];
     for (name, features) in references {

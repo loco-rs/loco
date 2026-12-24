@@ -24,6 +24,15 @@ pub fn draw(routes: &mut RouteSet) {
     routes.post("/greetings", controllers::greetings::create);
     {%- endif %}
     {%- endif %}
+    {%- if not settings.asset %}
+    {%- if settings.auth %}
+    routes.allow_unauthenticated(|routes| {
+        routes.root(controllers::home::current);
+    });
+    {%- else %}
+    routes.root(controllers::home::current);
+    {%- endif %}
+    {%- endif %}
     {%- if not settings.auth %}
     routes.get("/api", controllers::home::current);
     {%- endif %}

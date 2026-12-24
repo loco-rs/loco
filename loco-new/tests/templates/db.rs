@@ -49,6 +49,21 @@ fn test_config_with_sqlite(
     );
 }
 
+/// With another setting in development, tests pass and the page fails there.
+#[rstest]
+fn development_and_test_agree_on_strict_loading(
+    #[values(DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
+) {
+    let generator = run_generator(db);
+    let strict = |env: &str| {
+        let content = assertion::yaml::load(generator.path(&format!("config/{env}.yaml")));
+        content["database"]
+            .get("strict_loading_by_default")
+            .cloned()
+    };
+    assert_eq!(strict("development"), strict("test"));
+}
+
 #[rstest]
 fn test_cargo_toml(#[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption) {
     let generator = run_generator(db.clone());

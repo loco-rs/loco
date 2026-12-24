@@ -311,8 +311,8 @@ fn gitignore_ignores_dotenv() {
     let gitignore =
         std::fs::read_to_string(generator.path(".gitignore")).expect("app has a .gitignore");
     let lines: Vec<&str> = gitignore.lines().map(str::trim).collect();
-    assert!(lines.contains(&".env"), "{gitignore}");
-    assert!(lines.contains(&".env.*.local"), "{gitignore}");
+    assert!(lines.contains(&".env*"), "{gitignore}");
+    assert!(lines.contains(&"!.env.example"), "{gitignore}");
 }
 
 /// Every starter declares `AppSettings`, has a `settings:` block for it in each

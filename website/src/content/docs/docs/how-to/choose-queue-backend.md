@@ -66,7 +66,7 @@ queue:
   num_workers: 2
 ```
 
-Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; `cargo loco db migrate` and `db prepare` create the table, and so does the first enqueue or the first worker, whichever comes first. Any number of processes can do so at the same time. Columns an older version lacks are added in the same way.
+Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; `cargo loco db migrate` and `db prepare` create the table, and so does the first enqueue or the first worker, whichever comes first. Any number of processes can do so at the same time. When `queue.uri` names another database than the app's, `db create` and `db prepare` create that database too. Columns an older version lacks are added in the same way.
 
 In the `status` column a waiting job is `ready` and a running one `running` (Loco 1.x wrote `queued` and `processing`, which are still read); `cargo loco jobs` calls them `queued` and `processing`. The SQLite queue stores the same.
 

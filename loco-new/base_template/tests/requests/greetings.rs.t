@@ -2,6 +2,10 @@ use {{settings.module_name}}::app::App;
 
 use loco_rs::testing::prelude::*;
 use serde_json::{json, Value};
+{%- if settings.auth %}
+
+use super::prepare_data;
+{%- endif %}
 
 /// Sends the form and returns the page the redirect leads to.
 async fn greet(app: &TestApp, name: &str) -> Value {
@@ -31,6 +35,22 @@ async fn shows_the_home_page() -> Result<()> {
     assert_eq!(page["props"]["errors"], json!({}));
     Ok(())
 }
+
+{%- if settings.auth %}
+
+#[tokio::test]
+async fn shares_the_signed_in_user() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+
+    let page = inertia_page(&app.request.get("/").await);
+    assert_eq!(page["props"]["user"], Value::Null);
+
+    let user = prepare_data::sign_in_ann(&mut app).await?;
+    let page = inertia_page(&app.request.get("/").await);
+    assert_eq!(page["props"]["user"], json!({ "email": user.email }));
+    Ok(())
+}
+{%- endif %}
 
 #[tokio::test]
 async fn greets_a_valid_name() -> Result<()> {

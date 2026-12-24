@@ -15,6 +15,13 @@ cargo loco logs --since 5m                # 90s, 5m, 2h, 1d
 cargo loco logs --level error --json
 ```
 
+Production writes no file: it logs to standard output, which Docker, Kamal or
+systemd keeps. Pipe that in, do not parse it by hand:
+
+```sh
+docker logs myapp 2>&1 | cargo loco logs --file - --since 5m --json
+```
+
 A server error in development answers with the raising line, the queries and
 the request (JSON clients: a `debug` member). `errors.debug_page: false` turns
 it off.
@@ -56,8 +63,9 @@ switched on by name in `errors.sinks` (`[log]` when unset).
 `#[model(strict_loading_by_default)]`, or `.strict_loading()` on a query) makes a
 lazy read of an association's rows an error, for a single record too. Load with
 `includes(..)`; `count`, `exists`, `find`, `sum` and a query built on the
-association (`.filter(..)`, `.order(..)`, `.limit(..)`) still run. Set it the same in
-`development.yaml` and `test.yaml`, or a green test hides a development 500.
+association (`.filter(..)`, `.order(..)`, `.limit(..)`) still run. Off by default; set
+it the same in `development.yaml` and `test.yaml`, or a green test hides a
+development 500.
 
 ## Production writes
 

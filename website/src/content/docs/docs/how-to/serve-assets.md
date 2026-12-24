@@ -148,6 +148,16 @@ This is a **compile-time swap**, not a separate API — the same `server.middlew
 - the `static` middleware's implementation swaps from reading `assets/static/` off disk to serving files baked into the binary at build time
 - the Tera view engine (`TeraView`) likewise swaps to an embedded variant that serves compiled-in templates instead of reading `assets/views/` off disk
 
+The build looks for `assets/` in the directory `LOCO_APP_DIR` names. `loco new` sets it for apps with server-rendered pages:
+
+```toml
+# .cargo/config.toml
+[env]
+LOCO_APP_DIR = { value = ".", relative = true }
+```
+
+Without it the build looks in the directory that holds `target/`, so an older app that sets `CARGO_TARGET_DIR`, or that is a member of a workspace, needs these lines.
+
 At build time you'll see log output confirming what got embedded:
 
 ```

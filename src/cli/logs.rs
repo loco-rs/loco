@@ -1,8 +1,10 @@
-//! `cargo loco logs`: the development log (`log/<environment>.jsonl`), filtered.
+//! `cargo loco logs`: a log of JSON lines, filtered. The development server
+//! writes `log/development.jsonl`; `--file` reads what another environment
+//! printed with `logger.format: json`.
 
 use std::{
     fmt::Write as _,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Read},
     path::Path,
 };
 
@@ -10,7 +12,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
 use super::output::{self, CliError, ExitCode, OutputFormat};
-use crate::instrumentation::RequestRecord;
+use crate::{environment::Environment, instrumentation::RequestRecord, logger};
 
 /// The least severity to show.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -46,14 +48,16 @@ pub fn parse_since(text: &str) -> Result<Duration, String> {
     Ok(Duration::seconds(i64::from(number) * seconds))
 }
 
-/// The entries of `lines` no older than `since` and at least `level`.
-fn select(
-    lines: impl Iterator<Item = String>,
-    since: Option<DateTime<Utc>>,
-    level: Option<Level>,
-) -> Vec<Value> {
-    lines
-        .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+/// The JSON object in `line`, which `docker logs --timestamps` and other tools
+/// put something in front of.
+fn entry(line: &str) -> Option<Value> {
+    serde_json::from_str(&line[line.find('{')?..]).ok()
+}
+
+/// The entries no older than `since` and at least `level`.
+fn select(entries: Vec<Value>, since: Option<DateTime<Utc>>, level: Option<Level>) -> Vec<Value> {
+    entries
+        .into_iter()
         .filter(|entry| {
             let recent = since.is_none_or(|since| {
                 entry["timestamp"]
@@ -99,31 +103,70 @@ fn text(entry: &Value) -> String {
     line
 }
 
-/// Print the log at `path`.
+/// Print the log in `file` (`-` is standard input), or the one the server of
+/// `environment` writes.
 pub fn run(
-    path: &Path,
+    environment: &Environment,
+    file: Option<&Path>,
     since: Option<Duration>,
     level: Option<Level>,
     format: OutputFormat,
 ) -> ExitCode {
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(err) => {
-            let err = CliError::not_found(
+    match read(environment, file) {
+        Ok(entries) => {
+            let entries = select(entries, since.map(|since| Utc::now() - since), level);
+            let shown = entries.iter().map(text).collect::<Vec<_>>().join("\n");
+            output::emit(format, &json!({ "logs": entries }), &shown)
+        }
+        Err(err) => output::emit_error(format, &err),
+    }
+}
+
+fn read(environment: &Environment, file: Option<&Path>) -> Result<Vec<Value>, CliError> {
+    let path = file.map_or_else(|| logger::dev_log_path(environment), Path::to_path_buf);
+    let source: Box<dyn Read> = if path.as_os_str() == "-" {
+        Box::new(std::io::stdin())
+    } else {
+        let file = std::fs::File::open(&path).map_err(|err| {
+            let hint = if file.is_some() {
+                "`--file` takes the path of a log, or `-` for standard input".to_string()
+            } else if *environment == Environment::Development {
+                "the development server (`cargo loco start`) writes it".to_string()
+            } else {
+                format!(
+                    "only the development server writes a file; in {environment} the app logs to \
+                     standard output. Read that where the app runs (`docker logs`, `kamal app \
+                     logs`, `journalctl -o cat`) and pipe it in: `docker logs <container> 2>&1 | \
+                     cargo loco logs --file -`"
+                )
+            };
+            CliError::not_found(
                 "log_not_found",
                 format!("cannot read {}: {err}", path.display()),
             )
-            .hint("the development server (`cargo loco start`) writes it");
-            return output::emit_error(format, &err);
-        }
+            .hint(&hint)
+        })?;
+        Box::new(file)
     };
-    let entries = select(
-        BufReader::new(file).lines().map_while(Result::ok),
-        since.map(|since| Utc::now() - since),
-        level,
-    );
-    let shown = entries.iter().map(text).collect::<Vec<_>>().join("\n");
-    output::emit(format, &json!({ "logs": entries }), &shown)
+    parse(BufReader::new(source).lines().map_while(Result::ok))
+}
+
+/// The entries of a log. One with text and no entry is an error: an empty
+/// answer would say that nothing happened.
+fn parse(lines: impl Iterator<Item = String>) -> Result<Vec<Value>, CliError> {
+    let mut entries = Vec::new();
+    let mut other = false;
+    for line in lines {
+        match entry(&line) {
+            Some(entry) => entries.push(entry),
+            None => other |= !line.trim().is_empty(),
+        }
+    }
+    if entries.is_empty() && other {
+        return Err(CliError::usage("log_not_json", "the log has no JSON lines")
+            .hint("set `logger.format: json` in the config of the environment that wrote it"));
+    }
+    Ok(entries)
 }
 
 #[cfg(test)]
@@ -146,11 +189,39 @@ mod tests {
             "not json".to_string(),
         ];
         let found = select(
-            lines.into_iter(),
+            parse(lines.into_iter()).unwrap(),
             Some(now - Duration::minutes(5)),
             Some(Level::Warn),
         );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0]["level"], "ERROR");
+    }
+
+    #[test]
+    fn reads_a_line_another_tool_put_something_in_front_of() {
+        let lines = [
+            "2026-01-01T00:00:00Z {\"level\":\"INFO\"}".to_string(),
+            "listening on port 5150".to_string(),
+        ];
+        assert_eq!(
+            parse(lines.into_iter()).unwrap(),
+            [json!({ "level": "INFO" })]
+        );
+        assert!(parse(std::iter::empty()).unwrap().is_empty());
+        let err = parse(["Started GET /".to_string()].into_iter()).unwrap_err();
+        assert!(err.hint.unwrap().contains("logger.format: json"));
+    }
+
+    #[test]
+    fn a_missing_log_says_where_the_environment_logs() {
+        let hint = |environment, file: Option<&str>| {
+            read(&environment, file.map(Path::new))
+                .unwrap_err()
+                .hint
+                .unwrap()
+        };
+        assert!(hint(Environment::Production, None).contains("--file -"));
+        assert!(hint(Environment::Test, None).contains("standard output"));
+        assert!(hint(Environment::Production, Some("no/such.log")).contains("path of a log"));
     }
 }

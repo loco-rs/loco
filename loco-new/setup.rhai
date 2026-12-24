@@ -20,7 +20,8 @@ gen.copy_dir_to(".claude/skills", ".agents/skills");
 for dir in [".claude/skills/loco", ".agents/skills/loco"] {
   gen.copy_template_to("skills/app.md.t", dir + "/app.md");
   if !db {
-    // Without a database there are no `db` and console commands.
+    // Without a database there are no console commands, and no `db` commands
+    // unless the queue is in one.
     gen.copy_template_to("skills/cli.md.t", dir + "/cli.md");
   }
 }
@@ -131,8 +132,10 @@ if settings.auth {
    // files above to find out what kind of app this is, so it runs last.
    run_authentication = true;
 } 
-else {
-   gen.copy_file("src/controllers/home.rs");        // Home controller if auth not enabled
+
+// The JSON home: `/api` without sign-in, and `/` without pages.
+if !settings.auth || settings.asset == () {
+   gen.copy_file("src/controllers/home.rs");        // Home controller
    gen.copy_file("src/views/home.rs");              // Home views
    gen.copy_template("tests/requests/home.rs.t");   // Home tests template
 }
@@ -184,7 +187,11 @@ if settings.asset?.is_client_side ?? false {
 // =====================
 if settings.asset?.is_inertia ?? false {
    gen.copy_dir_to("frontend_inertia", "frontend");    // React pages, one per `inertia.render(..)`
-   gen.copy_file("src/controllers/greetings.rs");      // Root page: an Inertia page with a form
+   gen.copy_template_to("inertia/types.ts.t", "frontend/src/types.ts"); // Types of the flash and the shared props
+   gen.copy_template("src/controllers/greetings.rs.t"); // Root page: an Inertia page with a form
+   if settings.auth {
+       gen.copy_template("src/inertia.rs.t");          // Props every page gets: the signed-in user
+   }
    gen.copy_template("tests/requests/greetings.rs.t"); // Request tests for the root page
 }
 
