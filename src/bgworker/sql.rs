@@ -24,27 +24,6 @@ use crate::{
     Error, Result,
 };
 
-/// Pings the job queue database by selecting a single row's `id` from the
-/// given `table`, shared between the Postgres and `SQLite` backends (which
-/// only differ in table name and pool/executor type).
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn ping<'e, E>(executor: E, table: &str) -> Result<()>
-where
-    E: sqlx::Executor<'e>,
-    <E::Database as sqlx::Database>::Arguments: sqlx::IntoArguments<E::Database>,
-{
-    trace!("Pinging job queue database");
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT id from {table} LIMIT 1"
-    )))
-    .execute(executor)
-    .await?;
-    Ok(())
-}
-
 /// A row's `task_data`.
 ///
 /// `SQLite` gives a `JSON` column numeric affinity, so arguments that are a

@@ -1352,7 +1352,11 @@ pub async fn apply_retention(pool: &SqlitePool, config: &RetentionConfig) -> Res
 ///
 /// This function will return an error if it fails
 pub async fn ping(pool: &SqlitePool) -> Result<()> {
-    super::sql::ping(pool, "sqlt_loco_queue").await
+    trace!("Pinging job queue database");
+    sqlx::query("SELECT id FROM sqlt_loco_queue LIMIT 1")
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Builds the [`SqliteQueue`] provider (pool, registry, run options, token)
