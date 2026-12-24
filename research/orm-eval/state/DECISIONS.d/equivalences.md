@@ -12,3 +12,4 @@
 | D3953 | equivalences | `check_sample.sh` accepts the 16 explained differences: `varies.tsv` lists the fields that may differ; fixture trigger lists, logged times and match positions in log lines are left out. No trace is marked. | decisions/D3953.md |
 | D3954 | equivalences | `dependent = destroy_async` works with `through` and on `belongs_to`; batch size is a model option; a job whose owner still exists fails with `Error::OwnerNotDestroyed`. | decisions/D3954.md |
 | D3955 | equivalences | `Query::merge` takes a `ReadonlyQuery` and gives one; the ports of `add_enum_value` and of the automatic inverse of a composite key use the ORM. | decisions/D3955.md |
+| D3956 | equivalences | `HasOneOf::build_replacing` is `build_x` on a stored owner; a touch leaves rows alone that the relation does not read; the read before a touch is not copied. | decisions/D3956.md |

@@ -647,6 +647,7 @@ impl Generator<'_> {
                     return quote! {
                         db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                         #p::touch_parent::<#target, _>(
+                            #p::touch_condition::<#module::#rname>(self),
                             #new,
                             __old.and_then(|old| #old),
                             db,
@@ -661,6 +662,7 @@ impl Generator<'_> {
                             db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                             #p::touch_parent_on::<#target, #fty, _>(
                                 #p::column_name(<#target>::#pk),
+                                #p::touch_condition::<#module::#rname>(self),
                                 #p::KeyField::<#fty>::key_option(&self.#fk),
                                 __old.and_then(|old| #p::KeyField::<#fty>::key_option(&old.#fk)),
                                 db,
@@ -677,6 +679,7 @@ impl Generator<'_> {
                     db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                     #p::touch_parent_cols::<#target, _>(
                         #named,
+                        #p::touch_condition::<#module::#rname>(self),
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
                             #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk)
@@ -723,6 +726,7 @@ impl Generator<'_> {
                             };
                             #p::touch_parent_cols::<#ty, _>(
                                 &[#(#p::column_name(<#ty>::#touch_columns)),*],
+                                ::core::option::Option::None,
                                 ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
                                 __was,
                                 db,
@@ -739,6 +743,7 @@ impl Generator<'_> {
                         {
                             #p::touch_parent_cols::<#ty, _>(
                                 &[#(#p::column_name(<#ty>::#touch_columns)),*],
+                                ::core::option::Option::None,
                                 ::core::option::Option::None,
                                 ::core::option::Option::Some(::core::clone::Clone::clone(__was)),
                                 db,

@@ -55,9 +55,6 @@ pub struct SpecialBulb {
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent(
 ) {
-    if gap("has-one-build-reads-the-stored-record") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let car = SpecialCar::new()
@@ -66,10 +63,15 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_n
         .on(&tx)
         .await
         .unwrap();
-    // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
+    // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car. The first
+    // build reads the stored bulb to take it out; Rails holds the built one then, so the second has
+    // no stored record to take out and is the plain `build`.
     let ((), sql) = capture(async {
         car.assoc(SpecialCar::special_bulb)
-            .build(SpecialBulb::new());
+            .build_replacing(SpecialBulb::new())
+            .on(&tx)
+            .await
+            .unwrap();
         car.assoc(SpecialCar::special_bulb)
             .build(SpecialBulb::new());
     })
