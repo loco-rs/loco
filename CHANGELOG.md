@@ -236,6 +236,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
+- SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

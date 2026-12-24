@@ -20,7 +20,7 @@ where
 }
 
 macro_rules! open_tx {
-    ($feature:literal, $name:ident, $lease:ty, $conn:ty) => {
+    ($feature:literal, $name:ident, $lease:ty, $conn:ty, $place:ty) => {
         #[cfg(feature = $feature)]
         pub struct $name {
             conn: Option<$lease>,
@@ -29,6 +29,8 @@ macro_rules! open_tx {
             /// rollback after a drop meets a dead path as the statements did, so it is bounded
             /// by the same deadline and closes the connection when it is missed.
             deadline: Option<super::Deadline>,
+            /// What the transaction holds until its `COMMIT` or `ROLLBACK` is through.
+            place: $place,
         }
 
         #[cfg(feature = $feature)]
@@ -39,6 +41,7 @@ macro_rules! open_tx {
                 conn: $lease,
                 sql: String,
                 deadline: Option<super::Deadline>,
+                place: $place,
             ) -> Result<Self, sqlx::Error> {
                 // Owned before the `BEGIN` goes out: a caller dropped while it is in flight
                 // still rolls back instead of handing the pool a connection that began.
@@ -46,6 +49,7 @@ macro_rules! open_tx {
                     conn: Some(conn),
                     ended: false,
                     deadline,
+                    place,
                 };
                 let Some(conn) = tx.conn.as_mut() else {
                     return Ok(tx);
@@ -105,12 +109,13 @@ macro_rules! open_tx {
                     if conn.is_adrift() && !conn.recover().await {
                         return;
                     }
-                    Self::undo(conn, self.deadline.take()).await;
+                    let place = std::mem::take(&mut self.place);
+                    Self::undo(conn, self.deadline.take(), place).await;
                 }
             }
 
             /// `ROLLBACK` on `conn`, whatever it was doing; a connection that does not answer is closed.
-            async fn undo(mut conn: $lease, deadline: Option<super::Deadline>) {
+            async fn undo(mut conn: $lease, deadline: Option<super::Deadline>, _place: $place) {
                 // The database answering "no transaction is open" is fine (the
                 // `BEGIN` never went out); a lost or silent connection is not kept.
                 //
@@ -186,7 +191,8 @@ macro_rules! open_tx {
                 }
                 match tokio::runtime::Handle::try_current() {
                     Ok(runtime) => {
-                        runtime.spawn(Self::undo(conn, deadline));
+                        let place = std::mem::take(&mut self.place);
+                        runtime.spawn(Self::undo(conn, deadline, place));
                     }
                     Err(_) => conn.discard(),
                 }
@@ -199,15 +205,21 @@ open_tx!(
     "sqlite",
     SqliteTx,
     super::SqliteLease,
-    sqlx::SqliteConnection
+    sqlx::SqliteConnection,
+    super::write_queue::Writer
 );
-open_tx!("postgres", PgTx, super::PgLease, super::PgLink);
+open_tx!("postgres", PgTx, super::PgLease, super::PgLink, ());
 
 #[cfg(feature = "sqlite")]
 impl SqliteTx {
     /// The driver bits of the pool this transaction's connection came from.
     pub(super) fn marks(&self) -> Option<&std::sync::atomic::AtomicU8> {
         self.conn.as_ref().map(super::SqliteLease::marks)
+    }
+
+    /// Its connection's place among the writers.
+    pub(super) const fn place(&mut self) -> &mut super::write_queue::Writer {
+        &mut self.place
     }
 }
 

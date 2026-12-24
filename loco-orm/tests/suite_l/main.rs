@@ -48,6 +48,7 @@ mod qr_pool_runtime;
 mod rr_features;
 mod runtime_attributes;
 mod scope_joins;
+mod sqlite_write_queue;
 mod sr_pool_preconnect;
 mod sr_role_pool_size;
 mod st_db_task_rows;

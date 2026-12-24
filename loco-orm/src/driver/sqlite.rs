@@ -7,6 +7,7 @@ use sqlx::Row as _;
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use super::write_queue::{self, Turn, WriteQueue, Writer};
 use super::{sqlite_decimal, translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -137,6 +138,20 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
     bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
 }
 
+/// How long a statement waits for the write lock: the `busy_timeout` the connections are opened with.
+fn lock_wait(config: &PoolConfig) -> std::time::Duration {
+    let pragma = config
+        .pragmas
+        .iter()
+        .rev()
+        .find(|(name, _)| name.eq_ignore_ascii_case("busy_timeout"))
+        .and_then(|(_, ms)| ms.parse().ok())
+        .map(std::time::Duration::from_millis);
+    pragma
+        .or(config.lock_timeout)
+        .unwrap_or(std::time::Duration::from_secs(5))
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let in_memory = super::is_in_memory(&config.url);
@@ -263,6 +278,8 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
     Ok(Handle {
+        queue: (!in_memory && !config.read_only)
+            .then(|| WriteQueue::of_file(&db_path, lock_wait(config))),
         slots: pool,
         readers,
         writers,
@@ -1387,8 +1404,8 @@ impl ReadPool {
             strict: config.strict_strings,
             writable,
             // WAL readers are rarely refused; when one is, sqlx (with the configured
-            // `lock_timeout`) takes the statement instead of this thread waiting. A writer
-            // never waits: a held write lock sends the statement to sqlx at once.
+            // `lock_timeout`) takes the statement instead of this thread waiting. A writer has its
+            // turn, so only another process can hold the write lock: sqlx waits for that one.
             busy_ms: if writable { 0 } else { 10 },
             cap: if writable {
                 2
@@ -1498,6 +1515,7 @@ pub struct Handle {
     pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
     readers: Option<Arc<ReadPool>>,
     writers: Option<Arc<ReadPool>>,
+    queue: Option<WriteQueue>,
 }
 
 impl std::ops::Deref for Handle {
@@ -1512,33 +1530,56 @@ impl Handle {
     /// INSERT/UPDATE/DELETE on a write connection. `None` means "use sqlx" (not eligible, no
     /// connection free, or any error: sqlx reruns the statement and reports the error; a failed
     /// statement changed nothing).
-    fn direct(&self, statement: &Statement) -> Option<Arc<Rows>> {
-        use std::sync::atomic::Ordering::Relaxed;
+    ///
+    /// # Errors
+    /// The turn to write did not come within the `lock_timeout`.
+    async fn direct(&self, statement: &Statement) -> Result<Option<Arc<Rows>>> {
         let sql = statement.sql.as_str();
-        let read = super::is_read(sql);
-        let pool = if read {
-            self.readers.as_ref()?
-        } else if is_plain_write(sql) {
-            self.writers.as_ref()?
-        } else {
-            return None;
+        if super::is_read(sql) {
+            return Ok(self
+                .readers
+                .as_ref()
+                .and_then(|pool| self.direct_on(pool, statement)));
+        }
+        let Some(pool) = self.writers.as_ref().filter(|_| is_plain_write(sql)) else {
+            return Ok(None);
         };
+        if !self.takes_direct() {
+            return Ok(None);
+        }
+        // No pooled connection is held while waiting here, and the turn is over before one is waited
+        // for: whoever has one may be waiting for the turn.
+        let _turn = match &self.queue {
+            Some(queue) => Some(queue.turn().await?),
+            None => None,
+        };
+        Ok(self.direct_on(pool, statement))
+    }
+
+    /// Whether statements may leave the slots now.
+    fn takes_direct(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
         let marks = self.slots.marks();
         if marks.load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) != 0 {
-            return None;
+            return false;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        if g.closed
+        !(g.closed
             || self.slots.is_sealed()
             || self.slots.is_tracked()
             || g.waiting > 0
             || g.connected == 0
-            || g.size.is_some_and(|max| g.busy >= max)
-        {
+            || g.size.is_some_and(|max| g.busy >= max))
+    }
+
+    fn direct_on(&self, pool: &ReadPool, statement: &Statement) -> Option<Arc<Rows>> {
+        use std::sync::atomic::Ordering::Relaxed;
+        if !self.takes_direct() {
             return None;
         }
+        let marks = self.slots.marks();
         let limited = inline_limit_shared(&pool.limits, statement);
         let (sql, binds): (&str, &[Bind]) = match &limited {
             Some((text, keep)) => (&**text, &statement.binds[..*keep]),
@@ -1560,25 +1601,47 @@ impl Handle {
         result.ok().map(Arc::new)
     }
 
-    pub(crate) fn try_execute(&self, statement: &Statement) -> Option<u64> {
-        self.direct(statement).map(|rows| rows.changed)
+    /// A turn to write, if `statement` writes; the caller holds the connection it runs on.
+    ///
+    /// # Errors
+    /// The turn did not come within the `lock_timeout`.
+    pub(crate) async fn turn_for(&self, statement: &Statement) -> Result<Option<Turn>> {
+        match &self.queue {
+            Some(queue) if write_queue::writes(statement.sql.as_str()) => {
+                queue.turn().await.map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 
-    pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
-        let rows = self.direct(statement)?;
+    /// The place among the writers of a connection leased from this pool.
+    pub(crate) fn writer(&self) -> Writer {
+        Writer::new(self.queue.clone())
+    }
+
+    pub(crate) async fn try_execute(&self, statement: &Statement) -> Result<Option<u64>> {
+        Ok(self.direct(statement).await?.map(|rows| rows.changed))
+    }
+
+    pub(crate) async fn try_direct(&self, statement: &Statement) -> Result<Option<Vec<Row>>> {
+        Ok(self
+            .direct(statement)
+            .await?
+            .map(|rows| Self::rows_of(&rows, statement)))
+    }
+
+    fn rows_of(rows: &Arc<Rows>, statement: &Statement) -> Vec<Row> {
         let width = rows.width();
         let count = rows.cells.len().checked_div(width).unwrap_or(0);
         let local = statement.local;
-        Some(
-            (0..count)
-                .map(|at| {
-                    Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
-                        rows: Arc::clone(&rows),
-                        at,
-                    })))
-                    .with_local(local)
-                })
-                .collect(),
-        )
+        (0..count)
+            .map(|at| {
+                Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
+                    rows: Arc::clone(rows),
+                    at,
+                })))
+                .with_local(local)
+            })
+            .collect()
     }
 }
