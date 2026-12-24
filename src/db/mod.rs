@@ -239,9 +239,11 @@ pub async fn create(db_uri: &str) -> Result<()> {
     Ok(())
 }
 
-/// Create the database unless it is there (`db prepare`): Rails' `Created database
-/// 'name'` when it was created, `None` when it already existed. A
-/// role that may not create databases can prepare one that is there.
+/// Create the database unless it is there (`db prepare`).
+///
+/// Returns Rails' `Created database 'name'` when it was created, `None` when it
+/// already existed. A role that may not create databases can prepare one that is
+/// there.
 ///
 /// # Errors
 ///
@@ -262,6 +264,7 @@ pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
 /// # Errors
 ///
 /// When the URI has no database name, or the server refuses.
+#[cfg(any(feature = "cli", feature = "testing", test))]
 pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Option<String>> {
     match config
         .queue
