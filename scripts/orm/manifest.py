@@ -7,7 +7,8 @@ manifest/ar/<path>.toml, Arel shards to manifest/arel/<path>.toml, ActiveModel
 shards to manifest/am/<path>.toml with ids prefixed `am__` (D3850).
 
 A `*_test.rb` file that defines no test gets no shard; files-without-tests.toml
-lists it with the reason. `lint` fails when a test file is in neither place.
+lists it with the reason. `lint` fails when a test file is in neither place,
+and when a row whose test is written has another status than `port`.
 
 Regenerating keeps every triage field of an existing row (status, decision,
 dialects, raw, tags, ...); only source-derived fields are rewritten. Rows whose
@@ -33,6 +34,8 @@ RAILS = os.path.join(os.environ.get("ORM_EXT", "/home/user/orm-ext"), "rails-8.1
 CASES = "activerecord/test/cases"
 AM_CASES = "activemodel/test/cases"
 NO_TESTS = "files-without-tests.toml"
+TESTS = os.path.join(O.L, "loco-orm-conformance/tests")
+TEST_FN = re.compile(r"^(?:async )?fn (\w+__test_\w+)", re.M)
 SOURCE_FIELDS = ("id", "src", "area", "ruby", "class", "kind")
 
 # Area rules, same prefixes as research/orm-eval/activerecord/testcount/classify.py
@@ -307,6 +310,21 @@ def lint(out):
     return errs
 
 
+def lint_ports(out, tests):
+    """A row whose test function exists is a `port` (D3948): nothing else in the manifest says that the test runs."""
+    ported = {}
+    for d, _, files in os.walk(tests):
+        if os.path.relpath(d, tests).split(os.sep)[0] == "ui":  # compile-fail probes, not tests
+            continue
+        for f in files:
+            if f.endswith(".rs"):
+                path = os.path.join(d, f)
+                with open(path, encoding="utf-8") as text:
+                    ported.update((i, os.path.relpath(path, tests)) for i in TEST_FN.findall(text.read()))
+    return [f"{r['shard']}: {r['id']}: status is {r.get('status')}, and tests/{ported[r['id']]} has a test for it"
+            for r in O.load_manifest(out) if r.get("status") != "port" and r["id"] in ported]
+
+
 def print_counts(out):
     c = O.load_toml(os.path.join(out, "counts.toml"))
     print(f"{'area':14} {'scope':5} {'files':>5} {'rows':>6} {'def':>5} {'test':>5} {'it':>4} {'dyn':>4} {'grep':>6} {'alpha':>6}")
@@ -360,6 +378,13 @@ def self_test():
         errs = lint_files(fx, tmp)
         assert any("not in the Rails checkout" in e for e in errs) and any("has manifest rows" in e for e in errs), errs
         assert any("no Rails checkout" in e for e in lint_files(os.path.join(tmp, "none"), tmp))
+        # a row with a test is a `port`; a compile-fail probe is not a test
+        tests, row = os.path.join(tmp, "tests"), "associations__sample__test_plain"
+        O.write_text(os.path.join(tests, "ui/x.rs"), f"fn {row}() {{}}\n")
+        assert not lint_ports(tmp, tests)
+        O.write_text(os.path.join(tests, "a/x.rs"), f"#[tokio::test]\nasync fn {row}() {{}}\n")
+        assert lint_ports(tmp, tests) == [
+            f"ar/associations/sample_test.toml: {row}: status is untriaged, and tests/a/x.rs has a test for it"]
         # triage survives regeneration; dropping a triaged row fails without --force
         shard = os.path.join(tmp, "ar/associations/sample_test.toml")
         txt = open(shard).read().replace('status = "untriaged"', 'status = "na(R05)"', 1)
@@ -397,7 +422,7 @@ def main():
         generate(a.rails, a.out, a.force)
         print_counts(a.out)
     elif a.cmd == "lint":
-        errs = lint(a.out) + lint_files(a.rails, a.out)
+        errs = lint(a.out) + lint_files(a.rails, a.out) + lint_ports(a.out, TESTS)
         print("\n".join(errs) or f"manifest lint: ok ({len(O.load_manifest(a.out))} rows)")
         sys.exit(1 if errs else 0)
     elif a.cmd == "counts":
