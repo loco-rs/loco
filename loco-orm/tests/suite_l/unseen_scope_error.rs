@@ -30,12 +30,26 @@ fn reports() -> &'static Mutex<Seen> {
     })
 }
 
+/// Whether `place` is in `function`: by its name, or by the line when the compiler inlined it
+/// and the backtrace has no name.
+fn is_in(place: &str, function: &str) -> bool {
+    let source = include_str!("unseen_scope_error.rs");
+    let start = source.find(&format!("async fn {function}(")).unwrap();
+    let end = start + source[start..].find("\n}").unwrap();
+    let line = |at: usize| source[..at].lines().count();
+    place.contains(function)
+        || place
+            .split_once("unseen_scope_error.rs:")
+            .and_then(|(_, n)| n.trim_end_matches(')').parse().ok())
+            .is_some_and(|n: usize| (line(start)..=line(end) + 1).contains(&n))
+}
+
 fn reported_in(function: &str) -> Vec<String> {
     reports()
         .lock()
         .unwrap()
         .iter()
-        .filter(|(_, place)| place.as_deref().is_some_and(|p| p.contains(function)))
+        .filter(|(_, place)| place.as_deref().is_some_and(|p| is_in(p, function)))
         .map(|(message, _)| message.clone())
         .collect()
 }

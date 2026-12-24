@@ -108,8 +108,15 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         "core::",
         "alloc::",
     ];
-    let own_source = file!().trim_end_matches("error/scope.rs");
-    let own_source = own_source.trim_end_matches("error\\scope.rs");
+    // Where the sources of the standard library and of an app's dependencies are.
+    const DEPENDENCIES: [&str; 4] = [
+        "/rustc/",
+        "/rustlib/src/",
+        "/registry/src/",
+        "/git/checkouts/",
+    ];
+    let own_source = file!().replace('\\', "/");
+    let own_source = own_source.trim_end_matches("error/scope.rs").to_string();
     let mut lines = trace.lines().map(str::trim).peekable();
     while let Some(line) = lines.next() {
         let Some((number, name)) = line.split_once(": ") else {
@@ -127,14 +134,6 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
             }
             _ => owner.to_string(),
         };
-        if !owner.contains("::")
-            || LIBRARIES
-                .iter()
-                .chain(libraries)
-                .any(|library| owner.starts_with(library))
-        {
-            continue;
-        }
         let at = lines
             .peek()
             .and_then(|next| next.strip_prefix("at "))
@@ -142,14 +141,37 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
                 // `path:line:column`, without the column.
                 at.rsplit_once(':').map_or(at, |(place, _)| place)
             });
-        // `<Post as Model>::count` is on the app's type, but a method the trait provides is
-        // this crate's code. A build without line tables only has the trait's name to go by.
-        if name.contains(" as loco_orm") && at.is_none_or(|at| absolute(at).contains(own_source)) {
+        if LIBRARIES
+            .iter()
+            .chain(libraries)
+            .any(|library| owner.starts_with(library))
+        {
+            continue;
+        }
+        // An inlined frame names no crate (`{async_fn#0}`, `count<app::Post>`): its file says
+        // whose it is. So it does for `<Post as Model>::count`, which is on the app's type but
+        // is this crate's code when the trait provides it; a build without line tables only has
+        // the trait's name to go by.
+        let names_a_crate = name.split('<').next().is_some_and(|n| n.contains("::"));
+        let foreign = match at {
+            Some(at) if !names_a_crate => {
+                let at = absolute(at).replace('\\', "/");
+                at.contains(&own_source) || DEPENDENCIES.iter().any(|dir| at.contains(dir))
+            }
+            Some(_) => false,
+            None => !owner.contains("::") || name.contains(" as loco_orm"),
+        };
+        if foreign {
             continue;
         }
         // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
         let name = name.split("::{").next().unwrap_or(name).to_string();
-        return Some(at.map_or_else(|| name.clone(), |at| format!("{name} ({at})")));
+        return Some(match at {
+            // `{async_fn#0}` says nothing.
+            Some(at) if name.starts_with('{') => at.to_string(),
+            Some(at) => format!("{name} ({at})"),
+            None => name,
+        });
     }
     None
 }
@@ -177,5 +199,40 @@ mod tests {
             None
         );
         assert_eq!(raised_in("disabled backtrace", &[]), None);
+    }
+
+    /// The names a build with line tables, and one without, print for this crate's own code.
+    #[test]
+    fn this_crates_code_on_the_apps_type_is_not_named() {
+        let source = file!();
+        let trace = format!(
+            "   0: {{async_block#0}}<app::models::Post>\n\
+             \x20            at {source}:109:9\n\
+             \x20  1: count<app::models::Post>\n\
+             \x20            at {source}:12:9\n\
+             \x20  2: <app::models::Post as loco_orm::model::Model>::count\n\
+             \x20            at {source}:14:9\n\
+             \x20  3: <app::models::Post as loco_orm::model::Model>::count\n\
+             \x20  4: <app::models::Post as loco_orm::callbacks::Callbacks>::after_save\n\
+             \x20            at /srv/app/src/models/post.rs:7:5\n"
+        );
+        let inlined = format!(
+            "   0: {{async_block#0}}<app::models::Post>\n\
+             \x20            at {source}:109:9\n\
+             \x20  1: poll<alloc::boxed::Box<app::models::Post>>\n\
+             \x20            at /rustc/88d9/library/core/src/future/future.rs:133:9\n\
+             \x20  2: with_mut<app::models::Post>\n\
+             \x20            at /root/.cargo/registry/src/index/tokio-1.55.0/src/loom.rs:16:9\n\
+             \x20  3: {{async_fn#0}}\n\
+             \x20            at /srv/app/src/jobs/tidy.rs:21:9\n"
+        );
+        assert_eq!(
+            raised_in(&inlined, &[]).as_deref(),
+            Some("/srv/app/src/jobs/tidy.rs:21")
+        );
+        assert_eq!(
+            raised_in(&trace, &[]).as_deref(),
+            Some("<app::models::Post as loco_orm::callbacks::Callbacks>::after_save (/srv/app/src/models/post.rs:7)")
+        );
     }
 }
