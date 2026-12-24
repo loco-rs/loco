@@ -310,7 +310,7 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 
 - **Config key:** `server.hosts` (not under `middlewares`)
 - **Default:** on in production, for the host in `server.host`; off elsewhere.
-- **Purpose:** Rails' `config.hosts`. A request for a host that is not allowed gets `403`; `X-Forwarded-Host`, when sent, is checked too. `/_ping`, `/_health` and `/_readiness` always answer. Outside production the answer names the refused host.
+- **Purpose:** Rails' `config.hosts`. A request for a host that is not allowed gets `403`; `X-Forwarded-Host`, when sent, is checked too. The health checks (`/up`, `/_ping`, `/_health` and `/_readiness`) always answer. Outside production the answer names the refused host.
 - **Values:** `example.com`, `example.com:8443`, `.example.com` (and subdomains), an address or a range (`10.0.0.0/8`), `*`. `["*"]` turns it off, and production logs a warning about it at start. Production does not start with an empty list, nor without a list when `server.host` names no public host (`localhost`, say).
 
 ### `content_security_policy`

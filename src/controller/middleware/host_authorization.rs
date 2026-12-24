@@ -15,9 +15,9 @@
 //! In production it is on without a list too, for the host in `server.host`.
 //! `hosts: ["*"]` accepts any host, and logs a warning in production. An empty
 //! list does not turn the check off: production does not start with one, nor
-//! without a list when `server.host` names no public host. The health checks (`/_ping`, `/_health`,
-//! `/_readiness`) answer whatever the host is, since a load balancer calls
-//! them by address.
+//! without a list when `server.host` names no public host. The health checks (`/up`, `/_ping`,
+//! `/_health`, `/_readiness`) answer whatever the host is, since a load
+//! balancer calls them by address.
 
 use std::{net::IpAddr, sync::Arc};
 
@@ -31,12 +31,12 @@ use axum::{
 use serde::Serialize;
 
 use crate::{
-    app::AppContext, config::Config, controller::middleware::MiddlewareLayer,
-    environment::Environment, Result,
+    app::AppContext,
+    config::Config,
+    controller::{middleware::MiddlewareLayer, monitoring},
+    environment::Environment,
+    Result,
 };
-
-/// Paths a load balancer calls, by address.
-const HEALTH_CHECKS: [&str; 3] = ["/_ping", "/_health", "/_readiness"];
 
 /// The `host_authorization` middleware.
 #[derive(Debug, Clone, Serialize)]
@@ -273,7 +273,7 @@ async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next
 
 /// The host this request may not be served for, if it names one.
 fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
-    if HEALTH_CHECKS.contains(&req.uri().path()) {
+    if monitoring::PATHS.contains(&req.uri().path()) {
         return None;
     }
     let header = |name| {

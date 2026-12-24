@@ -677,3 +677,43 @@ async fn respond_to_json_paths() {
 
     handle.abort();
 }
+
+/// A load balancer calls the health checks by address, so they answer whatever
+/// the `Host` header names.
+#[tokio::test]
+async fn health_checks_answer_any_host() {
+    let mut ctx: AppContext = tests_cfg::app::get_app_context().await;
+    ctx.config.server.hosts = Some(vec!["example.com".to_string()]);
+
+    let boot = loco_rs::boot::run_app::<tests_cfg::db::AppHook>(
+        &loco_rs::boot::StartMode::ServerOnly,
+        ctx,
+    )
+    .await
+    .expect("boot");
+    let port = get_available_port().await;
+    let handle = infra_cfg::server::start_from_boot(boot, Some(port)).await;
+    let base = get_base_url_port(port);
+    let client = reqwest::Client::new();
+    let status = async |path: &str, forwarded: Option<&str>| {
+        let mut req = client
+            .get(format!("{base}{path}"))
+            .header("host", "10.0.0.7:3000");
+        if let Some(host) = forwarded {
+            req = req.header("x-forwarded-host", host);
+        }
+        req.send().await.expect("response").status()
+    };
+
+    for path in ["_ping", "_health", "_readiness", "up"] {
+        for forwarded in [None, Some("evil.net")] {
+            let status = status(path, forwarded).await;
+            assert_eq!(status, StatusCode::OK, "{path} {forwarded:?}");
+        }
+    }
+    for path in ["", "upstream"] {
+        assert_eq!(status(path, None).await, StatusCode::FORBIDDEN, "{path}");
+    }
+
+    handle.abort();
+}

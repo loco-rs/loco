@@ -88,7 +88,7 @@ Prefix Verb URI Pattern        Controller#Action
    }
    ```
 
-There is a method for every verb (`get`, `post`, `put`, `patch`, `delete`, `head`, `options`), `any` for all of them, and `root` for `/`. The built-in `/_ping`, `/_health` and `/_readiness` endpoints are always there.
+There is a method for every verb (`get`, `post`, `put`, `patch`, `delete`, `head`, `options`), `any` for all of them, and `root` for `/`. The built-in `/up`, `/_ping`, `/_health` and `/_readiness` endpoints are always there.
 
 ### Do not block the thread
 
