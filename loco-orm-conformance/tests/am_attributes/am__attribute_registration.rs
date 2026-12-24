@@ -8,7 +8,7 @@ use std::sync::{Arc, LazyLock};
 use loco_orm::attributes::{AttributeRegistration, AttributeSet, Value as AnyValue, ValueType};
 use loco_orm::types::registry::{Options, TypeRegistry};
 use loco_orm::types::AttributeInput;
-use loco_orm_conformance::oracle::{check_held, check_passes};
+use loco_orm_conformance::oracle::{check_ivar_keys, check_passes};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -119,16 +119,22 @@ fn check_default_type(key: &str, ty: &Type) {
     check(key, &json!({ "__type": class }));
 }
 
+/// The names in `klass._default_attributes`, in the order of the class.
+fn check_names(key: &str, class: &AttributeRegistration) {
+    let defaults = class.default_attributes();
+    check_ivar_keys(key, "@attributes", &defaults.keys());
+}
+
 /// `assert_includes klass._default_attributes, name`.
 fn check_includes(key: &str, class: &AttributeRegistration, name: &str) {
-    let held = class.default_attributes().contains_key(name);
-    check_held(key, &["assert_includes"], held);
+    assert!(class.default_attributes().contains_key(name));
+    check_names(key, class);
 }
 
 /// `assert_not_includes klass._default_attributes, name`.
 fn check_not_includes(key: &str, class: &AttributeRegistration, name: &str) {
-    let held = !class.default_attributes().contains_key(name);
-    check_held(key, &["refute_includes"], held);
+    assert!(!class.default_attributes().contains_key(name));
+    check_names(key, class);
 }
 
 #[tokio::test]

@@ -61,9 +61,15 @@ async fn am__errors__test_include() {
     let mut errors = ValidationErrors::new();
     errors.add(Person::foo, "omg");
     assert!(errors.include(Person::foo));
-    check("L43", &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }));
+    check(
+        "L43",
+        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+    );
     assert!(errors.include(Person::foo));
-    check("L44", &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }));
+    check(
+        "L44",
+        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+    );
 }
 
 #[tokio::test]
@@ -654,7 +660,10 @@ async fn am__errors__test_messages_returns_empty_frozen_array_when_accessed_with
     let _cx = Cx::active_model().await;
     // The empty list is a borrowed view: there is no `<<` or `clear` to refuse (L462, L463).
     let errors = ValidationErrors::new();
-    check("L461", &errors.on(Person::foo).iter().collect::<Vec<_>>().to_vec());
+    check(
+        "L461",
+        &errors.on(Person::foo).iter().collect::<Vec<_>>().to_vec(),
+    );
 }
 
 #[tokio::test]

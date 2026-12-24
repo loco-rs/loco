@@ -466,3 +466,14 @@ macro_rules! ser_model {
         }
     )+};
 }
+
+/// A connection pool as the recorder writes it: the role and the shard that route to it.
+#[must_use]
+pub fn pool(routed: &loco_orm::Routed) -> Value {
+    let role = match routed.role() {
+        loco_orm::Role::Writing => "writing",
+        loco_orm::Role::Reading => "reading",
+        loco_orm::Role::Named(name) => name,
+    };
+    serde_json::json!({ "role": role, "shard": routed.shard().0 })
+}

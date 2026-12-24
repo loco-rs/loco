@@ -4,7 +4,6 @@
 //! ported: a pet assigned an owner reads back that owner.
 use loco_orm::{ByKey, Model as _};
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet};
-use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -28,10 +27,7 @@ async fn reload_models__test_has_one_with_reload() {
         .unwrap()
         .unwrap();
     let ashley = find_owner().await.unwrap().unwrap();
-    // `assert_equal pet.owner, Owner.find_by_name("ashley")`: Rails' record `==` (by key); the
-    // recorded record carries a volatile `updated_at`.
-    check_passes(
-        "L25",
-        ByKey(read.clone()) == ByKey(ashley) && read.name.as_deref() == Some("ashley"),
-    );
+    // `assert_equal pet.owner, Owner.find_by_name("ashley")`: Rails' record `==` (by key).
+    assert!(ByKey(read) == ByKey(ashley.clone()));
+    check("L25", &ashley);
 }

@@ -147,10 +147,7 @@ async fn renames_index(
         num_indices_named(m.db(), "before_rename_pkey").await,
         num_indices_named(m.db(), "after_rename_pkey").await,
     );
-    check(
-        "L50",
-        &json!({ "from": before.0, "to": after.0 }),
-    );
+    check("L50", &json!({ "from": before.0, "to": after.0 }));
     assert_eq!((before.1, after.1), (0, 1), "the new name");
     // The uuid-ossp extension, when a row installed it in `public`, would shadow other tests' own per-schema install.
     m.execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")

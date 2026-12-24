@@ -117,6 +117,28 @@ impl ValueType for CountsWrites {
     }
 }
 
+/// An attribute as Rails recorded it: its class, name, value and the class of its type.
+fn attribute_object(attribute: &Attribute) -> Value {
+    let shown = format!("{attribute:?}");
+    let word = |field: &str| -> String {
+        let (_, rest) = shown.split_once(field).expect("a field");
+        rest.chars()
+            .take_while(|c| c.is_alphanumeric() || *c == ':' || *c == '_')
+            .collect()
+    };
+    let class = word("type: ");
+    let class = class.rsplit("::").next().unwrap_or_default();
+    json!({
+        "__object": format!("ActiveModel::Attribute::{}", word("kind: ")),
+        "ivars": {
+            "@name": { "__sym": attribute.name() },
+            "@value_before_type_cast": json_of(attribute.value_before_type_cast()),
+            "@type": { "__type": format!("ActiveModel::Type::{}", class.trim_end_matches("Attr")) },
+            "@original_attribute": null,
+        },
+    })
+}
+
 /// `MyType`.
 #[derive(Debug)]
 struct MyType;
@@ -359,7 +381,8 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_n
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("bar", 1, Arc::new(Integer::new()));
-    check_held("L211", &["refute_equal"], first != second);
+    assert_ne!(first, second);
+    check("L211", &attribute_object(&second));
 }
 
 #[tokio::test]
@@ -367,7 +390,8 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_t
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("foo", 1, Arc::new(Float::new()));
-    check_held("L217", &["refute_equal"], first != second);
+    assert_ne!(first, second);
+    check("L217", &attribute_object(&second));
 }
 
 #[tokio::test]
@@ -375,7 +399,8 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_v
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("foo", 2, Arc::new(Integer::new()));
-    check_held("L223", &["refute_equal"], first != second);
+    assert_ne!(first, second);
+    check("L223", &attribute_object(&second));
 }
 
 #[tokio::test]
@@ -383,7 +408,8 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_of_other_classes
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_user("foo", 1, Arc::new(Integer::new()));
-    check_held("L229", &["refute_equal"], first != second);
+    assert_ne!(first, second);
+    check("L229", &attribute_object(&second));
 }
 
 #[tokio::test]

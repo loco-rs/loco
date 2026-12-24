@@ -4,7 +4,6 @@ use chrono::{Datelike, Timelike};
 use loco_orm::multiparameter::{self, Tz, Zone};
 use loco_orm::{DefaultTimezone, Error};
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use std::ops::Not;
 
@@ -79,6 +78,18 @@ fn address(values: Vec<Option<String>>) -> Address {
         city: it.next().flatten(),
         country: it.next().flatten(),
     }
+}
+
+/// The value object as Rails recorded it.
+fn address_object(address: &Address) -> serde_json::Value {
+    serde_json::json!({
+        "__object": "Address",
+        "ivars": {
+            "@street": address.street,
+            "@city": address.city,
+            "@country": address.country,
+        },
+    })
 }
 
 fn the_address() -> Address {
@@ -536,7 +547,9 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check_held("L346", &["assert_equal"], address(values) == the_address());
+    let address = address(values);
+    assert_eq!(address, the_address());
+    check("L346", &address_object(&address));
 }
 
 #[tokio::test]
@@ -553,7 +566,9 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check_held("L354", &["assert_equal"], address(values) == the_address());
+    let address = address(values);
+    assert_eq!(address, the_address());
+    check("L354", &address_object(&address));
 }
 
 #[tokio::test]
@@ -584,15 +599,7 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check_held(
-        "L372",
-        &["assert_equal"],
-        address(values)
-            == Address {
-                street: None,
-                ..the_address()
-            },
-    );
+    check("L372", &address_object(&address(values)));
 }
 
 #[tokio::test]

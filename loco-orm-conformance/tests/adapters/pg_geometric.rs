@@ -71,9 +71,10 @@ async fn points() -> Cx {
 
 /// `ActiveRecord::Point`, as the trace holds the struct.
 fn point(point: Option<Point>) -> serde_json::Value {
-    point.map_or(serde_json::Value::Null, |p| {
-        json!({ "__struct": "ActiveRecord::Point", "members": { "x": p.x, "y": p.y } })
-    })
+    point.map_or(
+        serde_json::Value::Null,
+        |p| json!({ "__struct": "ActiveRecord::Point", "members": { "x": p.x, "y": p.y } }),
+    )
 }
 
 /// An array of points.

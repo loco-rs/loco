@@ -88,13 +88,20 @@ async fn am__attribute_methods__test_method_missing_works_correctly_even_if_attr
 async fn am__attribute_methods__test_unrelated_classes_should_not_share_attribute_method_matchers()
 {
     let _cx = Cx::active_model().await;
-    let first = AttributeMethods::<ModelWithAttributes>::new();
     let second = ModelWithAttributes2::build().methods(&Attrs::default());
-    check_held(
-        "L109",
-        &["refute_equal"],
-        first.patterns() != second.patterns(),
+    // The class that declares none has only the plain attribute.
+    assert!(AttributeMethods::<ModelWithAttributes>::new()
+        .patterns()
+        .is_empty());
+    // Rails lists the plain attribute as a pattern with no affix.
+    let mut patterns = vec![json!(["", ""])];
+    patterns.extend(
+        second
+            .patterns()
+            .iter()
+            .map(|(prefix, suffix)| json!([prefix, suffix])),
     );
+    check("L109", &patterns);
 }
 
 #[tokio::test]

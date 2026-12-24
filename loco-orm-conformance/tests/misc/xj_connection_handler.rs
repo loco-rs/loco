@@ -80,6 +80,12 @@ async fn connection_adapters__standalone_connection__test_async_fallback() {
         .unwrap();
     check_held("L29", &["assert_instance_of"], !loading.is_background());
     // `SELECT 1` there; here the first post's id.
-    let rows: Vec<_> = loading.get().await.unwrap().iter().map(|id| vec![id.clone()]).collect();
+    let rows: Vec<_> = loading
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|id| vec![id.clone()])
+        .collect();
     check("L30", &rows);
 }

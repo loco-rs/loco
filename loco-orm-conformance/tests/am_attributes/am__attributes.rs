@@ -1,7 +1,9 @@
 //! `attributes_test.rb`: attributes declared at run time (`loco_orm::attributes`).
 use std::sync::Arc;
 
-use loco_orm::attributes::{AttributeRegistration, AttributeSet, Typed, UserDefault, Value as AnyValue, ValueType};
+use loco_orm::attributes::{
+    AttributeRegistration, AttributeSet, Typed, UserDefault, Value as AnyValue, ValueType,
+};
 use loco_orm::cast::{BooleanAttr, DateAttr, ExactDecimalAttr};
 use loco_orm::types::registry::TypeRegistry;
 use loco_orm::types::{AttributeInput, Date, IntegerAttr, StringAttr};

@@ -470,7 +470,10 @@ async fn associations__test_habtm_association_redefinition_reflections_should_di
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    let (base, own) = (&RelationInfo::describe(XiPeopleList::has_and_belongs_to_many), &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many));
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
+        &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
+    );
     assert!(reflections_differ(base, own));
     check("L768", &reflection(own));
 }
@@ -482,7 +485,10 @@ async fn associations__test_has_many_association_redefinition_reflections_should
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    let (base, own) = (&RelationInfo::describe(XiPeopleList::has_many), &RelationInfo::describe(XiDifferentPeopleList::has_many));
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_many),
+        &RelationInfo::describe(XiDifferentPeopleList::has_many),
+    );
     assert!(reflections_differ(base, own));
     check("L775", &reflection(own));
 }
@@ -494,7 +500,10 @@ async fn associations__test_belongs_to_association_redefinition_reflections_shou
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    let (base, own) = (&RelationInfo::describe(XiPeopleList::belongs_to), &RelationInfo::describe(XiDifferentPeopleList::belongs_to));
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::belongs_to),
+        &RelationInfo::describe(XiDifferentPeopleList::belongs_to),
+    );
     assert!(reflections_differ(base, own));
     check("L782", &reflection(own));
 }
@@ -506,7 +515,10 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    let (base, own) = (&RelationInfo::describe(XiPeopleList::has_one), &RelationInfo::describe(XiDifferentPeopleList::has_one));
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_one),
+        &RelationInfo::describe(XiDifferentPeopleList::has_one),
+    );
     assert!(reflections_differ(base, own));
     check("L789", &reflection(own));
 }

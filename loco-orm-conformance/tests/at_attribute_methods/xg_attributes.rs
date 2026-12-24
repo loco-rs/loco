@@ -1,6 +1,6 @@
 //! `attribute_methods_test.rb` `attributes_for_database` (D2622): the value a new record holds is the one the
 //! database form reads back (`Topic.instantiate(topic.attributes_for_database).attributes`).
-use loco_orm::{Coded, Codec, Yaml};
+use loco_orm::{Codec, Coded, Yaml};
 use loco_orm_conformance::ar::assoc::xq::YamlTopic;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;

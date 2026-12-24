@@ -79,7 +79,11 @@ async fn am__conversion__test_to_model_default_implementation_returns_self() {
     let contact = first();
     assert!(std::ptr::eq(contact.to_model(), &raw const contact));
     // `Contact.new` holds no attribute, so the attributes are those of the unsaved record.
-    let set: Vec<&str> = Contact::new().changes().iter().map(|change| change.column().name()).collect();
+    let set: Vec<&str> = Contact::new()
+        .changes()
+        .iter()
+        .map(|change| change.column().name())
+        .collect();
     let attributes: serde_json::Map<String, serde_json::Value> = set
         .into_iter()
         .map(|name| (name.to_owned(), serde_json::Value::Null))

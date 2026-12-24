@@ -18,19 +18,64 @@ fn pack_round(m: &Message) -> Message {
     MessagePackSerializer::load(&MessagePackSerializer::dump(m)).unwrap()
 }
 
+/// `Message.new(payload: "some payload", headers: { key_1: "1" })`, or with another message in its headers.
+fn message(nested: bool) -> Message {
+    let mut message = Message::new(Some(b"some payload".to_vec()));
+    message.add_header("key_1", "1").unwrap();
+    if nested {
+        let mut inner = Message::new(Some(b"some other secret payload".to_vec()));
+        inner.add_header("some_header", "some other value").unwrap();
+        message
+            .add_header("other_message", Header::Message(Box::new(inner)))
+            .unwrap();
+    }
+    message
+}
+
+/// A message as Rails recorded it.
+fn message_object(message: &Message) -> serde_json::Value {
+    let headers: serde_json::Map<String, serde_json::Value> = message
+        .headers
+        .keys()
+        .map(|name| {
+            let value = match message.headers.get(name) {
+                Some(Header::Str(text)) => json!(text),
+                Some(Header::Message(inner)) => message_object(inner),
+                other => panic!("header {other:?}"),
+            };
+            (format!(":{name}"), value)
+        })
+        .collect();
+    let payload = message.payload.as_deref().map(String::from_utf8_lossy);
+    json!({
+        "__object": "ActiveRecord::Encryption::Message",
+        "ivars": {
+            "@payload": payload,
+            "@headers": {
+                "__object": "ActiveRecord::Encryption::Properties",
+                "ivars": { "@data": headers },
+            },
+        },
+    })
+}
+
 #[tokio::test]
 async fn encryption__message_serializer__test_serializes_messages() {
     let _cx = Cx::new(&[]).await;
-    let m = built();
-    check_held("L14", &["assert_equal"], json_round(&m) == m);
+    let m = message(false);
+    let back = json_round(&m);
+    assert_eq!(back, m);
+    check("L14", &message_object(&back));
 }
 
 #[tokio::test]
 async fn encryption__message_serializer__test_serializes_messages_with_nested_messages_in_their_headers(
 ) {
     let _cx = Cx::new(&[]).await;
-    let m = built_nested();
-    check_held("L22", &["assert_equal"], json_round(&m) == m);
+    let m = message(true);
+    let back = json_round(&m);
+    assert_eq!(back, m);
+    check("L22", &message_object(&back));
 }
 
 #[tokio::test]
@@ -88,16 +133,20 @@ async fn encryption__message_serializer__test_raises_decryption_when_trying_to_p
 #[tokio::test]
 async fn encryption__message_pack_message_serializer__test_serializes_messages() {
     let _cx = Cx::new(&[]).await;
-    let m = built();
-    check_held("L15", &["assert_equal"], pack_round(&m) == m);
+    let m = message(false);
+    let back = pack_round(&m);
+    assert_eq!(back, m);
+    check("L15", &message_object(&back));
 }
 
 #[tokio::test]
 async fn encryption__message_pack_message_serializer__test_serializes_messages_with_nested_messages_in_their_headers(
 ) {
     let _cx = Cx::new(&[]).await;
-    let m = built_nested();
-    check_held("L23", &["assert_equal"], pack_round(&m) == m);
+    let m = message(true);
+    let back = pack_round(&m);
+    assert_eq!(back, m);
+    check("L23", &message_object(&back));
 }
 
 #[tokio::test]
