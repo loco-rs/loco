@@ -67,7 +67,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 | Path | What |
 |---|---|
 | `Gemfile`, `Gemfile.lock`, `RAILS_PIN` | the pin |
-| `inscope.tsv` | `area<TAB>test file`: the 336 in-scope AR test files (13 areas). The 71 files under `adapters/postgresql` and `adapters/sqlite3` have a trace for their own adapter only |
+| `inscope.tsv` | `area<TAB>test file`: the 340 in-scope AR test files (13 areas), with the 4 of `test/activejob/`. The 71 files under `adapters/postgresql` and `adapters/sqlite3` have a trace for their own adapter only |
 | `lib/oracle_common.rb` | test tracking, the fixed serializer, trace writing |
 | `lib/arel_recorder.rb` | Arel hook: SQL from the test's own visitor and from the PostgreSQL, MySQL and SQLite visitors |
 | `lib/assertion_recorder.rb` | Minitest assertion hook shared by the ActiveRecord and ActiveModel recorders |
@@ -91,7 +91,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 | `config/arconfig.yml.erb` | Rails test `config.yml` for the three adapters (rendered per worker) |
 | `traces/arel/**.json` | one per Arel test file |
 | `traces/am/**.json` | one per ActiveModel test file, path mirrors `activemodel/test/cases/` |
-| `traces/{sqlite,postgres,mysql}/**.json` | one per AR test file, path mirrors `test/cases/` |
+| `traces/{sqlite,postgres,mysql}/**.json` | one per AR test file, path mirrors `test/cases/`; `activejob/` holds those of `test/activejob/` |
 | `traces/sqlite-rev/**.json` | the traces the suite uses for these files when it runs with `ORM_REVERSE_UNORDERED_SELECTS=1`: the `reversed` tests of `modes.tsv` under that pragma, the rest as in `traces/sqlite` |
 | `schema/{sqlite,postgres,mysql}.sql` | DDL of the Rails test schema (`schema.rb` + the adapter's specific schema), read back from the DB |
 | `fixtures/<set>.json`, `fixtures/_index.json` | every fixture set loaded alone on SQLite; `/` in set names becomes `__` |

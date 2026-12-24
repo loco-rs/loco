@@ -16,13 +16,13 @@ report_alpha = 754
 
 [associations]
 scope = "in"
-files = 32
-rows = 2231
+files = 34
+rows = 2257
 def = 1917
-test = 310
+test = 336
 it = 0
 dynamic = 4
-grep = 2227
+grep = 2253
 report_alpha = 2461
 
 [querying]
@@ -115,13 +115,13 @@ report_alpha = 107
 
 [misc]
 scope = "in"
-files = 19
-rows = 436
+files = 21
+rows = 440
 def = 343
-test = 93
+test = 97
 it = 0
 dynamic = 0
-grep = 436
+grep = 440
 report_alpha = 545
 
 [adapters]
@@ -158,11 +158,11 @@ grep = 219
 report_alpha = 221
 
 [TOTAL]
-files = 427
-rows = 10200
-rows_in_scope = 10200
-rows_in_scope_ar = 9491
-grep = 9542
+files = 431
+rows = 10230
+rows_in_scope = 10230
+rows_in_scope_ar = 9521
+grep = 9572
 report_alpha = 11422
 
 # The ActiveModel suite (activemodel/test/cases), not part of [TOTAL].

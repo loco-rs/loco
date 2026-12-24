@@ -26,7 +26,7 @@ for adapter in ${ORACLE_ADAPTERS:-sqlite3 postgresql}; do
     files="$(ruby -rdigest -e '
       dir, count, number = ARGV[0], ARGV[1].to_i, ARGV[2].to_i
       all = File.readlines("inscope.tsv", chomp: true).map { |l| l.split("\t").last }
-        .select { |f| File.exist?("traces/#{dir}/#{f.delete_prefix("test/cases/").sub(/\.rb\z/, ".json")}") }
+        .select { |f| File.exist?("traces/#{dir}/#{f.delete_prefix("test/cases/").delete_prefix("test/").sub(/\.rb\z/, ".json")}") }
         .sort_by { |f| Digest::SHA256.hexdigest(f) }
       puts all.rotate(count * number).first(count)' "$dir" "$COUNT" "$NUMBER")"
   fi
@@ -34,7 +34,7 @@ for adapter in ${ORACLE_ADAPTERS:-sqlite3 postgresql}; do
   for file in $files; do
     # A trace that could not be recorded is missing from the new ones, which the comparison reports.
     bin/record_file.sh "$adapter" "$file" 0
-    rel="${file#test/cases/}"; rel="${rel%.rb}.json"
+    rel="${file#test/cases/}"; rel="${rel#test/}"; rel="${rel%.rb}.json"
     rels+=("$dir/$rel")
     [ "$dir" = sqlite ] && [ -f "traces/sqlite-rev/$rel" ] && rels+=("sqlite-rev/$rel")
   done
