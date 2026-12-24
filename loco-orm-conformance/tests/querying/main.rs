@@ -3,6 +3,7 @@
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/querying/<module>.rs`) when porting its first test.
+#![recursion_limit = "512"]
 #![allow(
     clippy::manual_assert,
     reason = "conformance tests fail by panic, not by assert"
@@ -30,6 +31,9 @@
 
 mod finder_zone;
 mod hb;
+/// Behaviour no ported test covers; it lives with loco-orm's own tests.
+#[path = "../../../loco-orm/tests/own/querying/mod.rs"]
+mod own;
 mod rr;
 mod s2_gaps;
 

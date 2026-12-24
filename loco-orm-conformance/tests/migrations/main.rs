@@ -3,6 +3,7 @@
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/migrations/<module>.rs`) when porting its first test.
+#![recursion_limit = "512"]
 #![allow(
     clippy::manual_assert,
     reason = "conformance tests fail by panic, not by assert"
@@ -28,6 +29,9 @@
     reason = "test code"
 )]
 
+/// Behaviour no ported test covers; it lives with loco-orm's own tests.
+#[path = "../../../loco-orm/tests/own/migrations/mod.rs"]
+mod own;
 mod s2_gaps;
 
 /// `active_record_schema_test.rb`: 15 manifest rows, 6 `port`.
