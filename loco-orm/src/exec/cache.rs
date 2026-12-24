@@ -19,6 +19,7 @@ use super::{
 use crate::ast::Statement;
 use crate::driver::{Row, RowInner};
 use crate::error::{Error, Result};
+use crate::hidden::Hidden;
 use crate::types::{Bind, Timestamp, Value};
 
 /// How many distinct statements a cache keeps before it drops the least recently used
@@ -97,7 +98,8 @@ type HitHook = Arc<dyn Fn(&CacheHit<'_>) + Send + Sync>;
 /// clears the query cache of every thread sharing a connection pool when a write goes through one).
 #[derive(Clone, Default)]
 pub struct CacheGroup {
-    members: Arc<Mutex<Vec<std::sync::Weak<State>>>>,
+    /// Hidden: a member holds the groups it is in.
+    members: Arc<Hidden<Mutex<Vec<std::sync::Weak<State>>>>>,
 }
 
 impl CacheGroup {

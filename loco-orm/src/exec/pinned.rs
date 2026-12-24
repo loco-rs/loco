@@ -29,6 +29,7 @@ use super::{Transaction, TransactionOutcome, TransactionState};
 use crate::ast::Statement;
 use crate::driver::{self, Row};
 use crate::error::{Dialect, Error, Result};
+use crate::hidden::Hidden;
 
 /// How long a statement waits for another task's transaction block to end (Rails'
 /// `checkout_timeout`).
@@ -39,7 +40,8 @@ type Boxed<'a, T> = Pinned<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 /// The transaction a pinned [`Db`] and its clones run on. Dropping the last one drops the
 /// transaction, which rolls back and hands the connection back to the pool.
 pub struct Pin {
-    tx: Transaction<'static>,
+    /// Hidden: the transaction holds the [`Db`] it came from, which holds this pin.
+    tx: Hidden<Transaction<'static>>,
     /// The savepoints open on the connection and the statements running on it, outermost first.
     open: StdMutex<Vec<Open>>,
     /// Woken when `open` shrinks or the pin ends.
@@ -126,7 +128,7 @@ impl Pin {
         self.tx.state() == TransactionState::Open
     }
 
-    const fn core(&self) -> &Arc<TxCore> {
+    fn core(&self) -> &Arc<TxCore> {
         &self.tx.core
     }
 
@@ -575,7 +577,7 @@ impl Db {
 
     /// The pinned transaction, while it is open.
     pub(crate) fn pin_tx(&self) -> Option<&Transaction<'static>> {
-        self.live_pin().map(|pin| &pin.tx)
+        self.live_pin().map(|pin| &*pin.tx)
     }
 
     /// `Err` on a pinned handle: `what` needs a connection of its own, which would not see the
@@ -795,7 +797,7 @@ impl Db {
         };
         drop(begun);
         let pin = Arc::new(Pin {
-            tx,
+            tx: Hidden::new(tx),
             open: StdMutex::default(),
             changed: Notify::new(),
             ids: AtomicU64::new(0),

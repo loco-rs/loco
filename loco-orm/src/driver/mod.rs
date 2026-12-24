@@ -95,7 +95,9 @@ pub fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
 #[cfg(feature = "sqlite")]
 pub type SqlitePool = sqlite::Handle;
 #[cfg(feature = "sqlite")]
-pub type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
+pub type SqliteLease = slots::Lease<SqliteLink>;
+#[cfg(feature = "sqlite")]
+pub type SqliteLink = crate::hidden::Hidden<sqlx::SqliteConnection>;
 #[cfg(feature = "postgres")]
 pub type PgPool = slots::SlotPool<PgLink>;
 #[cfg(feature = "postgres")]
@@ -105,7 +107,7 @@ pub type PgLease = slots::Lease<PgLink>;
 /// statements from outside.
 #[cfg(feature = "postgres")]
 pub struct PgLink {
-    conn: sqlx::PgConnection,
+    conn: crate::hidden::Hidden<sqlx::PgConnection>,
     pid: i64,
 }
 
@@ -133,9 +135,9 @@ pub trait Raw {
 }
 
 #[cfg(feature = "sqlite")]
-impl Raw for sqlx::SqliteConnection {
+impl Raw for SqliteLink {
     async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
-        let sent = sqlx::raw_sql(statement_text(sql)?).execute(self);
+        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut **self);
         sent.await.map(|_| ())
     }
 }
@@ -143,7 +145,7 @@ impl Raw for sqlx::SqliteConnection {
 #[cfg(feature = "postgres")]
 impl Raw for PgLink {
     async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
-        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut self.conn);
+        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut *self.conn);
         sent.await.map(|_| ())
     }
 }
@@ -176,11 +178,11 @@ macro_rules! slot_conn {
                 })
             }
             fn ping(&mut self) -> slots::Fut<'_, bool> {
-                Box::pin(async move { sqlx::Connection::ping(&mut (*self)$(.$link)?).await.is_ok() })
+                Box::pin(async move { sqlx::Connection::ping(&mut *(*self)$(.$link)?).await.is_ok() })
             }
             fn close(self) -> slots::Fut<'static, ()> {
                 Box::pin(async move {
-                    let _ = sqlx::Connection::close(self$(.$link)?).await;
+                    let _ = sqlx::Connection::close(self$(.$link)?.into_inner()).await;
                 })
             }
             $($extra)*
@@ -190,12 +192,12 @@ macro_rules! slot_conn {
 
 #[cfg(feature = "sqlite")]
 slot_conn!(
-    sqlx::SqliteConnection;
+    SqliteLink;
     Dialect::Sqlite,
     fn ask_cancel_key(&mut self) -> slots::Fut<'_, Option<i64>> {
         Box::pin(async move {
             sqlx::query_scalar("SELECT loco_orm_interrupt_token()")
-                .fetch_one(&mut *self)
+                .fetch_one(&mut **self)
                 .await
                 .ok()
         })
@@ -452,7 +454,7 @@ impl Pool {
             Self::Sqlite(pool) => {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
+                tokio::spawn(async move { sqlite::stream_into(&mut **conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -634,7 +636,7 @@ impl Pool {
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                sqlite::fetch(&mut *conn, statement).await
+                sqlite::fetch(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -665,7 +667,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
+                Ok((sqlite::fetch(&mut **conn, statement).await?, waited))
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -694,7 +696,7 @@ impl Pool {
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                sqlite::fetch_first(&mut *conn, statement).await
+                sqlite::fetch_first(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -721,7 +723,7 @@ impl Pool {
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                sqlite::execute(&mut *conn, statement).await
+                sqlite::execute(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => {
@@ -1044,7 +1046,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
-                key.fetch_one(&mut **conn).await.ok()
+                key.fetch_one(&mut ***conn).await.ok()
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, _) => conn
@@ -1059,7 +1061,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::fetch(&mut **conn, statement).await
+                sqlite::fetch(&mut ***conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, o) => {
@@ -1081,7 +1083,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::execute(&mut **conn, statement).await
+                sqlite::execute(&mut ***conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => {
@@ -1237,7 +1239,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::fetch(&mut **tx, statement).await
+                sqlite::fetch(&mut ***tx, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
@@ -1267,7 +1269,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::execute(&mut **tx, statement).await
+                sqlite::execute(&mut ***tx, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => {

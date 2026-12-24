@@ -218,7 +218,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     loco_orm_sqlite_ffi::interrupt::install_interrupt_hook()
         .map_err(|code| Error::Configuration(format!("sqlite3_auto_extension failed: {code}")))?;
     let configure = config.configure_connection.clone();
-    let connect: super::slots::Connector<sqlx::SqliteConnection> = {
+    let connect: super::slots::Connector<super::SqliteLink> = {
         let options = options.clone();
         std::sync::Arc::new(move || {
             let options = options.clone();
@@ -231,7 +231,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
-                Ok(conn)
+                Ok(super::SqliteLink::new(conn))
             })
         })
     };
@@ -1495,13 +1495,13 @@ fn is_plain_write(sql: &str) -> bool {
 /// The pool: sqlx-style slots for everything, plus read connections for multi-row reads.
 #[derive(Clone)]
 pub struct Handle {
-    pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
+    pub(super) slots: super::slots::SlotPool<super::SqliteLink>,
     readers: Option<Arc<ReadPool>>,
     writers: Option<Arc<ReadPool>>,
 }
 
 impl std::ops::Deref for Handle {
-    type Target = super::slots::SlotPool<sqlx::SqliteConnection>;
+    type Target = super::slots::SlotPool<super::SqliteLink>;
     fn deref(&self) -> &Self::Target {
         &self.slots
     }

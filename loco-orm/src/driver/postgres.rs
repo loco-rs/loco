@@ -305,7 +305,10 @@ pub(super) async fn connect(
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
-                Ok(super::PgLink { conn, pid })
+                Ok(super::PgLink {
+                    conn: crate::hidden::Hidden::new(conn),
+                    pid,
+                })
             })
         })
     };

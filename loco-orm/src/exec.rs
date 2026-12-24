@@ -1934,9 +1934,9 @@ pub(crate) struct Guards {
     routes: Routes,
 }
 
-/// A [`Registry`] a handle routes by (no `Debug` of its own).
+/// A [`Registry`] a handle routes by (no `Debug` of its own). Hidden: a registry holds handles.
 #[derive(Clone, Default)]
-pub(crate) struct Routes(Option<Registry>);
+pub(crate) struct Routes(Option<Arc<crate::hidden::Hidden<Registry>>>);
 
 impl std::fmt::Debug for Routes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -3006,7 +3006,7 @@ impl Db {
     #[must_use]
     pub fn routed_by(&self, registry: Registry) -> Self {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
-        guards.routes = Routes(Some(registry));
+        guards.routes = Routes(Some(Arc::new(crate::hidden::Hidden::new(registry))));
         Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
