@@ -46,7 +46,7 @@ use crate::{
     app::AppContext,
     bgworker::{
         execution::{self, Execution},
-        in_process, performing, Queue,
+        in_process, performing, NewJob, Queue,
     },
     config::WorkerMode,
     instrumentation::{self, scrub},
@@ -499,42 +499,32 @@ impl<J: Job> ConfiguredJob<J> {
         let own_id = uuid::Uuid::new_v4().to_string();
         match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
-                let provider = provider(ctx)?;
-                let name = J::job_name().to_string();
-                let queue = Some(self.queue_name().to_string());
-                let tags = tags_of::<J>();
-                let id = if let Some(key) = &self.unique {
-                    provider
-                        .enqueue_unique(name, queue, data, tags, priority, key.clone())
-                        .await?
-                } else if let Some(run_at) = run_at {
-                    provider
-                        .enqueue_at(name, queue, data, tags, priority, run_at)
-                        .await?
-                } else {
-                    provider.enqueue(name, queue, data, tags, priority).await?
-                };
+                let id = enqueue(
+                    provider(ctx)?,
+                    NewJob {
+                        queue: Some(self.queue_name().to_string()),
+                        tags: tags_of::<J>(),
+                        priority,
+                        run_at,
+                        unique_key: self.unique.clone(),
+                        ..NewJob::new(J::job_name(), data)
+                    },
+                )
+                .await?;
                 instrumentation::job_enqueued(described);
                 return Ok(id.unwrap_or(own_id));
             }
             WorkerMode::ForegroundBlocking => {
                 instrumentation::job_enqueued(described);
-                let arguments = arguments_of(&data);
-                let request_id = envelope_request_id(&data).map(Arc::<str>::from);
-                let execution = Execution {
-                    name: J::job_name(),
-                    id: &own_id,
-                    attempt: 1,
-                    request_id: request_id.as_deref(),
-                };
-                let run = || {
-                    let job = run_queued::<J>(ctx, data);
-                    performing(J::job_name(), &own_id, request_id.clone(), job)
-                };
-                let run = in_process::run_inline(execution, &ctx.errors, ctx.job_scope(run));
-                // Boxed: the caller's future would hold the wrappers too, and
-                // they are over 16 KB.
-                Box::pin(scrub::with_arguments(&arguments, run)).await?;
+                run_inline(
+                    ctx,
+                    J::job_name(),
+                    &own_id,
+                    envelope_request_id(&data).map(Arc::from),
+                    arguments_of(&data),
+                    run_queued::<J>(ctx, data),
+                )
+                .await?;
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
@@ -567,6 +557,56 @@ impl<J: Job> ConfiguredJob<J> {
         }
         Ok(own_id)
     }
+}
+
+type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+
+/// Queues `job` as its options say. Boxed, like [`run_inline`]: whoever queues
+/// a job would otherwise hold the queue's futures, or the job's, on its stack.
+fn enqueue(queue: &Queue, job: NewJob) -> Boxed<'_, Option<String>> {
+    Box::pin(async move {
+        let NewJob {
+            class,
+            queue: name,
+            args,
+            tags,
+            priority,
+            ..
+        } = job;
+        if let Some(key) = job.unique_key {
+            queue
+                .enqueue_unique(class, name, args, tags, priority, key)
+                .await
+        } else if let Some(run_at) = job.run_at {
+            queue
+                .enqueue_at(class, name, args, tags, priority, run_at)
+                .await
+        } else {
+            queue.enqueue(class, name, args, tags, priority).await
+        }
+    })
+}
+
+/// Runs a job where it was queued, in a scope of its own.
+fn run_inline<'a>(
+    ctx: &'a AppContext,
+    name: &'static str,
+    id: &'a str,
+    request_id: Option<Arc<str>>,
+    arguments: Value,
+    job: Boxed<'a, ()>,
+) -> Boxed<'a, ()> {
+    Box::pin(async move {
+        let execution = Execution {
+            name,
+            id,
+            attempt: 1,
+            request_id: request_id.as_deref(),
+        };
+        let run = || performing(name, id, request_id.clone(), job);
+        let run = in_process::run_inline(execution, &ctx.errors, ctx.job_scope(run));
+        scrub::with_arguments(&arguments, run).await
+    })
 }
 
 /// Runs `job` in the background; inside a transaction, once it has committed.
@@ -651,10 +691,7 @@ pub(crate) fn envelope_request_id(data: &Value) -> Option<&str> {
 ///
 /// Boxed here, inside every wrapper: a job's future can be over 100 KB in a
 /// debug build, and each layer around it would copy it on a 2 MB stack.
-pub(crate) fn run_queued<J: Job>(
-    ctx: &AppContext,
-    data: Value,
-) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
+pub(crate) fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Boxed<'_, ()> {
     Box::pin(async move {
         let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
         let args = J::Args::deserialize_args(arguments).await?;
@@ -993,6 +1030,63 @@ pub(crate) mod record_tests {
         let posts = [post.clone()];
         let all = LargeJob::perform_all_later(&ctx, &posts);
         assert!(size_of_val(&all) < 4096, "{} bytes", size_of_val(&all));
+    }
+
+    const DEPTH: u32 = 24;
+
+    struct NestedJob;
+
+    impl Job for NestedJob {
+        type Args = Json<u32>;
+
+        async fn perform(ctx: &AppContext, Json(left): Json<u32>) -> Result<()> {
+            if left > 0 {
+                Self::perform_later(ctx, &Json(left - 1)).await?;
+            }
+            Ok(())
+        }
+    }
+
+    /// Jobs that run in the foreground are polled on the request's stack, which
+    /// is a worker thread's 2 MB in an app.
+    #[test]
+    fn jobs_a_request_runs_inline_fit_a_worker_threads_stack() {
+        use axum::{body::Body, http::Request, routing::get, Router};
+        use tower::ServiceExt;
+
+        let run = || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let ctx = tests_cfg::app::get_app_context().await;
+                    let state = ctx.clone();
+                    let mut app =
+                        Router::new().route(
+                            "/",
+                            get(move || {
+                                let ctx = state.clone();
+                                async move {
+                                    NestedJob::perform_later(&ctx, &Json(DEPTH)).await.unwrap()
+                                }
+                            }),
+                        );
+                    // Boot applies it twice.
+                    for _ in 0..2 {
+                        app = crate::controller::scope_requests(app, &ctx);
+                    }
+                    let request = Request::get("/").body(Body::empty()).unwrap();
+                    app.oneshot(request).await.unwrap().status()
+                })
+        };
+        let status = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(run)
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(status, 200);
     }
 
     #[tokio::test]

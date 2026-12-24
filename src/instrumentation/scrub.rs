@@ -79,8 +79,11 @@ fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
 }
 
 /// Runs a job with the values of its filtered arguments known to [`text`].
-pub async fn with_arguments<F: Future>(arguments: &Value, job: F) -> F::Output {
-    ARGUMENTS.scope(secrets(arguments).into(), job).await
+pub fn with_arguments<F: Future>(
+    arguments: &Value,
+    job: F,
+) -> impl Future<Output = F::Output> + use<F> {
+    ARGUMENTS.scope(secrets(arguments).into(), job)
 }
 
 /// `text` without the values of filtered names.

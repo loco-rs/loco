@@ -75,8 +75,8 @@ impl Service {
         Arc::new(self)
     }
 
-    pub(crate) async fn scope<F: Future>(self: Arc<Self>, future: F) -> F::Output {
-        SCOPED.scope(self, future).await
+    pub(crate) fn scope<F: Future>(self: Arc<Self>, future: F) -> impl Future<Output = F::Output> {
+        SCOPED.scope(self, future)
     }
 
     fn verifier(&self) -> Result<&MessageVerifier> {

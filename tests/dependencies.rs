@@ -1,6 +1,9 @@
 //! What an application compiles of Loco's own tools.
 
-use std::process::Command;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    process::Command,
+};
 
 fn tree(args: &[&str]) -> Vec<String> {
     let out = Command::new(env!("CARGO"))
@@ -35,4 +38,49 @@ fn an_app_compiles_each_template_and_script_engine_once() {
     }
     let build = tree(&["-e", "build", "--depth", "1"]);
     assert_eq!(build.len(), 1, "build dependencies of loco-rs: {build:?}");
+}
+
+/// Every package of a generated app with the features it is built with.
+fn features(app: &str, edges: &str) -> BTreeMap<String, BTreeSet<String>> {
+    let out = Command::new(env!("CARGO"))
+        .current_dir(format!("{}/tests/golden/{app}", env!("CARGO_MANIFEST_DIR")))
+        .args(["tree", "--locked", "-e", edges, "--prefix", "none"])
+        .args(["-f", "{p}|{f}"])
+        .output()
+        .expect("run cargo tree");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut found: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let line = line.trim_end_matches(" (*)");
+        let Some((package, on)) = line.split_once('|') else {
+            continue;
+        };
+        found
+            .entry(package.to_string())
+            .or_default()
+            .insert(on.to_string());
+    }
+    found
+}
+
+/// A feature that only a test dependency turns on makes the first `cargo test` compile that
+/// crate again, and with it every crate above it: loco-orm, the script engine, the web server.
+/// Turn such a feature on in `loco-rs`, as its `hyper` and `bitflags` dependencies do.
+#[test]
+fn cargo_test_builds_the_crates_cargo_build_built() {
+    for app in ["rest_api", "saas", "lightweight"] {
+        let build = features(app, "normal,build");
+        let test = features(app, "normal,build,dev");
+        let changed: Vec<_> = build
+            .iter()
+            .filter(|(package, _)| !package.starts_with("loco-rs "))
+            .filter(|(package, on)| test.get(*package) != Some(on))
+            .map(|(package, on)| format!("{package}: {on:?}, in tests {:?}", test.get(package)))
+            .collect();
+        assert!(changed.is_empty(), "{app}: {changed:#?}");
+    }
 }

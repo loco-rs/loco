@@ -657,18 +657,29 @@ impl<'a> Generator<'a> {
     pub(crate) fn integration_items(&self) -> Tokens {
         let p = &self.krate;
         let x = &self.extras;
-        let versioning = x.cache_versioning;
-        let collection = x.collection_cache_versioning;
+        // Only what differs from the trait's default.
+        let versioning = x.cache_versioning.then(|| {
+            quote!(
+                const CACHE_VERSIONING: bool = true;
+            )
+        });
+        let collection = x.collection_cache_versioning.then(|| {
+            quote!(
+                const COLLECTION_CACHE_VERSIONING: bool = true;
+            )
+        });
         let format = x
             .cache_format
             .as_ref()
-            .map_or_else(|| format_ident!("usec"), Clone::clone);
-        let variant = match format.to_string().as_str() {
-            "number" => format_ident!("Number"),
-            "nsec" => format_ident!("Nsec"),
-            "db" => format_ident!("Db"),
-            _ => format_ident!("Usec"),
-        };
+            .and_then(|format| match format.to_string().as_str() {
+                "number" => Some(format_ident!("Number")),
+                "nsec" => Some(format_ident!("Nsec")),
+                "db" => Some(format_ident!("Db")),
+                _ => None,
+            })
+            .map(
+                |variant| quote!(const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;),
+            );
         let name = x
             .cache_key
             .clone()
@@ -690,8 +701,13 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let ignored = x.ignored_columns;
         let ignored_names = &x.ignored_names;
+        let ignored = x.ignored_columns.then(|| {
+            quote! {
+                const IGNORED_COLUMNS: bool = true;
+                const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
+            }
+        });
         let delimiter = x.param_delimiter.as_ref().map(|d| {
             quote! { const PARAM_DELIMITER: &'static str = #d; }
         });
@@ -710,12 +726,11 @@ impl<'a> Generator<'a> {
             }
         });
         quote! {
-            const CACHE_VERSIONING: bool = #versioning;
-            const COLLECTION_CACHE_VERSIONING: bool = #collection;
-            const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;
+            #versioning
+            #collection
+            #format
             const CACHE_KEY_NAME: &'static str = #name;
-            const IGNORED_COLUMNS: bool = #ignored;
-            const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
+            #ignored
             #delimiter
             #model_name
             #timestamp
