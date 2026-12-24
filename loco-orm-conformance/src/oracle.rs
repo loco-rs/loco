@@ -2727,7 +2727,12 @@ fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool,
                 same_binds(rb.as_deref(), sql.binds_of(i))?;
                 Ok(m)
             }) {
-                Ok(m) => modes.push(m),
+                Ok(m) => {
+                    if let Mode::Equivalent(reason) = &m {
+                        dump_equivalent(st, key, reason, r, rb.as_deref(), l, sql.binds_of(i));
+                    }
+                    modes.push(m);
+                }
                 Err(msg) => problems.push_str(&msg),
             }
         }
@@ -2786,6 +2791,73 @@ fn shown(rails: &[(String, Option<Vec<Value>>)], sql: &Sql) -> (Vec<String>, Vec
         })
         .collect();
     (r, l)
+}
+
+/// `ORACLE_EQUIV_DUMP=<file>`: one JSON line per accepted equivalence, with both texts and both
+/// lists of binds, for `tools/equiv_replay.py` to run them on real rows.
+fn dump_equivalent(
+    st: &State,
+    key: &str,
+    reason: &str,
+    rails: &str,
+    rails_binds: Option<&[Value]>,
+    loco: &str,
+    loco_binds: &[loco_orm::Value],
+) {
+    let Ok(path) = std::env::var("ORACLE_EQUIV_DUMP") else {
+        return;
+    };
+    let line = json!({
+        "test": st.id,
+        "key": key,
+        "dialect": st.dialect.trace_dir(),
+        "arel": st.arel,
+        "fragment": st.arel && sql::is_fragment(&sql::tokens(rails)),
+        "reason": reason,
+        "rails": rails,
+        "rails_binds": rails_binds,
+        "loco": loco,
+        "loco_binds": loco_binds.iter().map(tagged_bind).collect::<Vec<_>>(),
+        "rails_tokens": sql::render(&sql::tokens(rails)),
+        "loco_tokens": sql::render(&sql::tokens(loco)),
+    });
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(format!("{line}\n").as_bytes()));
+    assert!(
+        written.is_ok(),
+        "oracle: cannot write ORACLE_EQUIV_DUMP {path}: {written:?}"
+    );
+}
+
+/// A bind as `[variant, text]`, so a reader outside Rust can bind the same value again.
+fn tagged_bind(v: &loco_orm::Value) -> Value {
+    use loco_orm::Value as V;
+    match v {
+        V::Null => json!(["null", null]),
+        V::Bool(b) => json!(["bool", b]),
+        V::I16(n) => json!(["i16", n]),
+        V::I32(n) => json!(["i32", n]),
+        V::I64(n) => json!(["i64", n]),
+        V::F32(n) => json!(["f32", n]),
+        V::F64(n) => json!(["f64", n]),
+        V::Text(s) => json!(["text", s]),
+        V::Bytes(b) => json!(["bytes", b]),
+        V::Timestamp(t) => json!(["timestamp", t.to_rfc3339()]),
+        V::NaiveDateTime(t) => json!(["datetime", t.to_string()]),
+        V::Date(d) => json!(["date", d.to_string()]),
+        V::Time(t) => json!(["time", t.to_string()]),
+        V::Uuid(u) => json!(["uuid", u.to_string()]),
+        V::Decimal(d) => json!(["decimal", d.to_string()]),
+        V::Numeric(d) => json!(["decimal", d]),
+        V::Json(j) => json!(["json", j]),
+        V::Array(a) => json!(["array", a.iter().map(tagged_bind).collect::<Vec<_>>()]),
+        // `Value` is `#[non_exhaustive]`: a new variant must be added here before it is replayed.
+        #[allow(unreachable_patterns, reason = "non_exhaustive outside loco-orm")]
+        other => json!(["unknown", format!("{other:?}")]),
+    }
 }
 
 enum Mode {
