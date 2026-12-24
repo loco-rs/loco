@@ -240,6 +240,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- `loco new` writes `app::main()` in `src/app.rs`, and `src/bin/main.rs` only calls it: the command line is compiled with the app's library, so a rebuild links the binary instead of compiling it again. An existing app can do the same; `cli::main::<App>().await` in the binary keeps working.
 - `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
 - A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
 - `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.

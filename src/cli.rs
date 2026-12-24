@@ -1138,6 +1138,25 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
     Ok(app_context)
 }
 
+/// The future of [`main`], boxed: what an app's own `app::main` returns.
+///
+/// [`main`] is generic over the app, so it is compiled where it is named. Named in the app's
+/// library, a change to the app compiles no more than the library; the binary is only linked.
+///
+/// ```rust,ignore
+/// // src/app.rs
+/// pub fn main() -> cli::Main {
+///     Box::pin(cli::main::<App>())
+/// }
+///
+/// // src/bin/main.rs
+/// #[tokio::main]
+/// async fn main() -> loco_rs::Result<()> {
+///     myapp::app::main().await
+/// }
+/// ```
+pub type Main = std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result<()>>>>;
+
 /// # Main CLI Function
 ///
 /// The `main` function is the entry point for the command-line interface (CLI)

@@ -1333,6 +1333,22 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    - `create_app::<Self, Migrator>` → `create_app::<Self>`
    - `cli::main::<App, Migrator>()` → `cli::main::<App>()` in `src/bin/main.rs`
 
+   Optional, for faster rebuilds: name `cli::main` in the library, so that a change to
+   the app only links the binary. This is what `loco new` writes:
+
+   ```rust
+   // src/app.rs
+   pub fn main() -> loco_rs::cli::Main {
+       Box::pin(loco_rs::cli::main::<App>())
+   }
+
+   // src/bin/main.rs
+   #[tokio::main]
+   async fn main() -> loco_rs::Result<()> {
+       myapp::app::main().await
+   }
+   ```
+
 4. **Existing databases.** SeaORM recorded applied versions in
    `seaql_migrations`; loco-orm records them in `schema_migrations`. Run
    `cargo loco db migrations import` to carry them over
