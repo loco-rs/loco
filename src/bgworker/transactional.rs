@@ -675,7 +675,7 @@ mod tests {
                 for commit in [false, true] {
                     let _ = loco_orm::transaction(async |_tx| -> Result<()> {
                         write().await?;
-                        crate::mailer::enqueue_multi(ctx, mail()).await?;
+                        crate::mailer::DeliverMailJob::perform_later(ctx, &Json(mail())).await?;
                         assert_eq!(app.count().await, 0, "{}", app.name);
                         if commit {
                             Ok(())

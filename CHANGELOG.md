@@ -245,6 +245,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
 - The scheduler logs every job's next run at its start, and warns when it was late and passed over runs. Runs missed while no scheduler was running are still not made up, as the [guide](https://loco.rs/docs/how-to/schedule-jobs) now says.
 - `cargo loco scheduler --list --json` returns the jobs as `{"jobs":[..]}` rather than a table as text, and `scheduler --tag` leaves out jobs that have no tags.
+- Mails sent with `deliver_later` or `mail_multi` are queued with the priority from the mailer's `opts()`, 100 unless set, as the guide says. They were queued with priority 0.
 
 ### Changed
 

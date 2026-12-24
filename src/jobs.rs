@@ -1293,6 +1293,71 @@ pub(crate) mod record_tests {
         let _ = worker.await;
     }
 
+    #[cfg(feature = "mailer")]
+    #[tokio::test]
+    async fn mails_are_queued_with_their_mailers_priority() {
+        use crate::mailer::{Email, Mailer, MailerOpts, MultiEmail};
+
+        struct UrgentMailer;
+        impl Mailer for UrgentMailer {
+            fn opts() -> MailerOpts {
+                MailerOpts {
+                    priority: 200,
+                    ..Default::default()
+                }
+            }
+        }
+        struct PlainMailer;
+        impl Mailer for PlainMailer {}
+
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let queue = Arc::new(
+            crate::bgworker::sqlt::create_provider(
+                &queue_config(&tree.root),
+                std::time::Duration::from_secs(5),
+            )
+            .await
+            .unwrap(),
+        );
+        queue.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(queue.clone());
+
+        let to_many = MultiEmail::default();
+        UrgentMailer::mail("welcome", serde_json::json!({}))
+            .enqueue(&ctx, to_many.clone())
+            .await
+            .unwrap();
+        PlainMailer::mail("welcome", serde_json::json!({}))
+            .enqueue(&ctx, to_many.clone())
+            .await
+            .unwrap();
+        UrgentMailer::mail_multi(&ctx, &to_many).await.unwrap();
+        UrgentMailer::deliver_email(&ctx, &Email::default())
+            .await
+            .unwrap();
+
+        let mut queued: Vec<_> = queue
+            .get_jobs(None, None)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|job| (job.name, job.priority))
+            .collect();
+        queued.sort();
+        let expected = [
+            ("DeliverMailJob", 100),
+            ("DeliverMailJob", 200),
+            ("MailerWorker", 200),
+            ("MultiMailerWorker", 200),
+        ];
+        assert_eq!(
+            queued,
+            expected.map(|(name, priority)| (name.to_string(), priority))
+        );
+    }
+
     #[tokio::test]
     async fn set_chooses_the_delay_queue_priority_and_uniqueness_of_one_call() {
         let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
