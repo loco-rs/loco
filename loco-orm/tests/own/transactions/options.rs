@@ -102,7 +102,7 @@ async fn a_sqlite_database_is_created_and_dropped_once() {
 /// server refuses, and is dropped under open connections only when forced.
 #[tokio::test]
 async fn a_postgresql_database_is_created_and_dropped() {
-    let Some(url) = other_database("loco_own_created") else {
+    let Some(url) = other_database(&format!("loco_own_created_{}", std::process::id())) else {
         return;
     };
     Db::drop_database_forced(&url).await.unwrap();
@@ -147,7 +147,7 @@ async fn a_postgresql_database_is_created_and_dropped() {
 /// was there.
 #[tokio::test]
 async fn a_database_created_by_several_at_once_is_created_by_one() {
-    let Some(url) = other_database("loco_own_raced") else {
+    let Some(url) = other_database(&format!("loco_own_raced_{}", std::process::id())) else {
         return;
     };
     for _ in 0..3 {

@@ -258,12 +258,12 @@ async fn a_run_waits_for_the_lock_and_gives_up() {
                 .unwrap_err();
             assert!(matches!(given_up, Error::MigrationLocked), "{given_up}");
             assert!(started.elapsed() >= Duration::from_millis(400));
-            // The lock is given up by hand: now the run gets it.
+            // The lock is given up by hand: now the run gets it, once other tests are done with it.
             assert!(lock.release().await?);
             assert!(!lock.release().await?);
             let one = Migrations::new().add(1, "one", F(|_| {}));
             let ran = Migrator::new(&db, one)
-                .lock_timeout(Duration::from_millis(400))
+                .lock_timeout(Duration::from_secs(60))
                 .up()
                 .await?;
             assert_eq!(ran.len(), 1);
