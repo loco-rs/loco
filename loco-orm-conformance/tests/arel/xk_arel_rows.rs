@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use loco_orm_conformance::arel::User;
-use loco_orm_conformance::oracle::check_passes;
+use loco_orm_conformance::oracle::{check_node_sql, check_passes};
 use loco_orm_conformance::prelude::*;
 
 loco_orm::alias!(
@@ -72,18 +72,24 @@ async fn arel__select_manager__test_distinct_on_sets_the_quantifier() {
     check_passes("L1203", !plain.statements[0].contains("DISTINCT"));
 }
 
+/// The statement up to its select list: Rails' manager names no column and no table.
+fn head(mut sql: Sql) -> Sql {
+    for statement in &mut sql.statements {
+        let list = statement.find(" \"users\".\"id\" FROM").expect("a list");
+        statement.truncate(list);
+    }
+    sql
+}
+
 #[tokio::test]
 async fn arel__select_manager__test_distinct_on_chains() {
     let cx = Cx::arel().await;
     let dialect = cx.db().dialect();
     if dialect == loco_orm::Dialect::Postgres {
         let q = User::query().distinct_on(User::id).select(User::id);
-        check_passes(
-            "L1210",
-            Sql::of(&q, dialect).statements[0].contains("DISTINCT ON"),
-        );
+        check_node_sql("L1210", &head(Sql::of(&q, dialect)));
     }
     // `manager.distinct_on(false)` returns the manager, now a plain `SELECT`
     let plain = Sql::of(&User::query().select(User::id), dialect);
-    check_passes("L1211", !plain.statements[0].contains("DISTINCT"));
+    check_node_sql("L1211", &head(plain));
 }

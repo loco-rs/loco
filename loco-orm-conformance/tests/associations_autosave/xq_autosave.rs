@@ -246,12 +246,14 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
         .save()
         .on(&tx)
         .await;
-    check_held("L1792", &["assert_raises"], is_oh_noes(&outcome));
+    assert!(is_oh_noes(&outcome));
+    check_err("L1792", &outcome.map(|_| ()));
     let after = (
         XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
         XqShip::find(ship.id).on(&tx).await.unwrap().name,
     );
-    check_passes("L1793", after == before);
+    assert_eq!(after, before);
+    check("L1793", &after);
 }
 
 /// `@ship.pirate.catchphrase = "Arr"; @ship.name = ..` then the pirate's save raises (the pirate is saved first,
@@ -271,12 +273,14 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
         .save()
         .on(&tx)
         .await;
-    check_held("L1994", &["assert_raises"], is_oh_noes(&outcome));
+    assert!(is_oh_noes(&outcome));
+    check_err("L1994", &outcome.map(|_| ()));
     let after = (
         XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
         XqShip::find(ship.id).on(&tx).await.unwrap().name,
     );
-    check_passes("L1995", after == before);
+    assert_eq!(after, before);
+    check("L1995", &after);
 }
 
 /// The birds' names as stored.
@@ -302,7 +306,7 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
         .await
         .unwrap();
     let mut birds = Vec::new();
-    for name in ["Posideons Killer", "Killer bandana"] {
+    for name in ["Posideons Killer", "Killer bandita Dionne"] {
         birds.push(
             XqBird::new()
                 .set(XqBird::name, name)
@@ -329,12 +333,16 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
             ),
         );
     let outcome = graph.save().on(&tx).await;
-    check_held("L2152", &["assert_raises"], is_oh_noes(&outcome));
+    assert!(is_oh_noes(&outcome));
+    check_err("L2152", &outcome.map(|_| ()));
     let after = (
         XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
         bird_names(&birds, &tx).await,
     );
-    check_passes("L2153", after == before);
+    assert_eq!(after, before);
+    let mut names = vec![after.0];
+    names.extend(after.1);
+    check("L2153", &names);
 }
 
 /// `ShipWithoutNestedAttributes`: `has_many :prisoners, inverse_of: :ship`; `validates :name, presence: true`
@@ -390,7 +398,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     .save()
     .on(&tx)
     .await;
-    check_held("L1258", &["assert_raises"], is_oh_noes(&outcome));
+    assert!(is_oh_noes(&outcome));
+    check_err("L1258", &outcome.map(|_| ()));
     let found = XqShip::query()
         .filter(XqShip::id.eq(ship.id))
         .first()
@@ -420,7 +429,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
         .save()
         .on(&tx)
         .await;
-    check_held("L1332", &["assert_raises"], is_oh_noes(&outcome));
+    assert!(is_oh_noes(&outcome));
+    check_err("L1332", &outcome.map(|_| ()));
     let found = XqPirate::query()
         .filter(XqPirate::id.eq(pirate.id))
         .first()

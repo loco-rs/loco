@@ -10,6 +10,7 @@
 #![allow(missing_docs)]
 
 use crate::ar::assoc::t3::WhichTopic;
+use crate::ar::assoc::xg::round_trip::{default_approved, default_email, default_replies_count};
 use loco_orm::prelude::*;
 use loco_orm::{ColumnRef, Inspect};
 
@@ -152,6 +153,7 @@ pub struct YamlTopic {
     #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
+    #[column(default, initial = default_email)]
     pub author_email_address: Option<String>,
     pub written_on: Option<NaiveDateTime>,
     pub bonus_time: Option<Time>,
@@ -159,11 +161,11 @@ pub struct YamlTopic {
     pub content: Coded<Yaml<serde_json::Value>>,
     pub important: Option<String>,
     pub binary_content: Option<Vec<u8>>,
-    #[column(default)]
+    #[column(default, initial = default_approved)]
     pub approved: Option<bool>,
-    #[column(default)]
+    #[column(default, initial = default_replies_count)]
     pub replies_count: Option<i32>,
-    #[column(default)]
+    #[column(default, initial = default_replies_count)]
     pub unique_replies_count: Option<i32>,
     pub parent_id: Option<i64>,
     pub parent_title: Option<String>,

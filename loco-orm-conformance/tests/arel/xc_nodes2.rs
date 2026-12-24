@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm::sql::{case, count_of, raw_expr, sum, Bound, Frame};
 use loco_orm_conformance::arel::{Named, User, UserNick};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_node_sql;
+use loco_orm_conformance::oracle::{check_match, check_node_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
 
@@ -362,7 +362,8 @@ async fn arel__nodes__unary_operation__test_operation_ordering() {
 async fn arel__nodes__select_core__test_set_quantifier() {
     let _cx = Cx::arel().await;
     let sql = Sql::of(&User::query().select(User::id).distinct(), pg());
-    check_holds("L29", sql.only().starts_with("SELECT DISTINCT"));
+    let quantified = sql.only().split(" \"users\"").next().unwrap_or("");
+    check_match("L29", quantified, "DISTINCT");
 }
 
 /// The text a one-term `ORDER BY` holds, and whether it is written descending.
@@ -461,15 +462,15 @@ async fn arel__nodes__bound_sql_literal__test_equality_is_not_equal_with_differe
 async fn arel__nodes__grouping__test_should_create_equality_nodes() {
     let _cx = Cx::arel().await;
     let sql = Sql::of(
-        &User::filter(raw_expr::<String>("('foo')").eq("foo")).select(User::id),
+        &User::filter(raw_expr::<String>("'foo'").eq("foo")).select(User::id),
         pg(),
     );
-    check_holds(
-        "L10",
-        sql.only().contains("('foo')")
-            && sql.only().ends_with("= $1")
-            && sql.binds_of(0).len() == 1,
-    );
+    let condition = sql.only().rsplit(" WHERE ").next().unwrap_or("");
+    let [bind] = sql.binds_of(0) else {
+        panic!("one bind: {sql:?}");
+    };
+    let quoted = format!("'{}'", bind.as_str().unwrap_or_default());
+    check("L10", &condition.replace("$1", &quoted));
 }
 
 /// A custom attribute node: `COALESCE("users"."nickname", "users"."name") IN (?, ?)`.
@@ -477,17 +478,13 @@ async fn arel__nodes__grouping__test_should_create_equality_nodes() {
 async fn arel__nodes__homogeneous_in__test_custom_attribute_node() {
     let _cx = Cx::arel().await;
     let q = UserNick::filter(
-        raw_expr::<String>("COALESCE(\"users\".\"nickname\", \"users\".\"name\")")
+        loco_orm::expr::coalesce_of(UserNick::nickname, UserNick::name)
             .in_list(["Bobby", "Robert"]),
     )
     .select(UserNick::id);
     let sql = Sql::of(&q, pg());
-    check_holds(
-        "L26",
-        sql.only()
-            .contains("COALESCE(\"users\".\"nickname\", \"users\".\"name\")")
-            && sql.only().ends_with("IN ($1, $2)"),
-    );
+    let condition = sql.only().rsplit(" WHERE ").next().unwrap_or("");
+    check("L26", &condition.replace("$1", "?").replace("$2", "?"));
 }
 
 /// The middle token of a rendered `a <op> b` select term.

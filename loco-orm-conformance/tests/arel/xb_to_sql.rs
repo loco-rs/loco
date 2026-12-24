@@ -192,7 +192,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let q = User::query().select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
     let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
-    loco_orm_conformance::oracle::check_held("L79", &["assert_equal"], !retryable_once());
+    check("L79", &retryable_once());
 }
 
 #[tokio::test]
@@ -203,7 +203,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let q = User::query().select(raw_expr::<Id<User>>("1").as_(User::id));
     let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
-    loco_orm_conformance::oracle::check_held("L109", &["assert_equal"], !retryable_once());
+    check("L109", &retryable_once());
 }
 
 #[tokio::test]
@@ -214,7 +214,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
         .select(User::id);
     let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
-    loco_orm_conformance::oracle::check_held("L118", &["assert_equal"], !retryable_once());
+    check("L118", &retryable_once());
 }
 
 #[tokio::test]
@@ -223,7 +223,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let cx = Cx::arel().await;
     let (n, _sql) = capture(User::new().set(User::id, Id::new(1)).insert().on(cx.db())).await;
     n.expect("insert");
-    loco_orm_conformance::oracle::check_held("L127", &["assert_equal"], !retryable_once());
+    check("L127", &retryable_once());
 }
 
 #[tokio::test]
@@ -236,5 +236,5 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
         .set(User::name, Some("x".to_string()));
     let (n, _sql) = capture(update.update_all().on(cx.db())).await;
     n.expect("update");
-    loco_orm_conformance::oracle::check_held("L136", &["assert_equal"], !retryable_once());
+    check("L136", &retryable_once());
 }

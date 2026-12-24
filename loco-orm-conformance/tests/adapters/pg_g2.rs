@@ -6,6 +6,7 @@ use loco_orm::raw;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
+use serde_json::json;
 
 // ---- create_unlogged_tables_test.rb ----------------------------------------------------------------------------------------
 
@@ -146,11 +147,11 @@ async fn renames_index(
         num_indices_named(m.db(), "before_rename_pkey").await,
         num_indices_named(m.db(), "after_rename_pkey").await,
     );
-    check_held(
+    check(
         "L50",
-        &["assert_changes"],
-        before == (1, 0) && after == (0, 1),
+        &json!({ "from": before.0, "to": after.0 }),
     );
+    assert_eq!((before.1, after.1), (0, 1), "the new name");
     // The uuid-ossp extension, when a row installed it in `public`, would shadow other tests' own per-schema install.
     m.execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
         .await

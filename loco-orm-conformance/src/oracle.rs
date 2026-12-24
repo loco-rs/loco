@@ -1001,6 +1001,10 @@ fn expected_of(a: &Value) -> Expected {
         "assert_difference" => ("expected", arg(a, 1).unwrap_or_else(|| json!(1))),
         "assert_no_difference" | "assert_no_queries" => ("expected", json!(0)),
         "assert_queries_count" => ("expected", arg(a, 0).unwrap_or(Value::Null)),
+        // The recorder wrote the watched value itself.
+        "assert_changes" | "assert_no_changes" if a["typed"] == Value::Bool(true) => {
+            ("value", a["value"].clone())
+        }
         "assert_changes" | "assert_no_changes" => {
             let e = &a["expected"];
             let mut m = serde_json::Map::new();
@@ -2096,6 +2100,84 @@ fn leave_out(st: &mut State, key: &str, kinds: &[&str], why: &str) {
     st.tally
         .unchecked
         .push(json!({ "key": key, "kind": kind, "why": why }));
+}
+
+/// Check the keys of the Hash held in the instance variable `ivar` of the recorded object: Rails'
+/// other parts of it (the class of each type) are checked by the assertions made for them.
+///
+/// # Panics
+/// When the keys differ, or the recorded value has no such variable.
+#[track_caller]
+pub fn check_ivar_keys(key: &str, ivar: &str, actual: &[&str]) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let id = st.id.clone();
+    let held = rec["value"]["ivars"][ivar].as_object();
+    let held = held.unwrap_or_else(|| panic!("oracle: `{id}`: {key} records no {ivar}: {rec}"));
+    let mut names: Vec<&str> = held.keys().map(String::as_str).collect();
+    if perturb_on() {
+        names.push("perturbed");
+    }
+    names.sort_unstable();
+    let mut own = actual.to_vec();
+    own.sort_unstable();
+    if own == names {
+        st.tally.checks += 1;
+        return;
+    }
+    drop(guard);
+    panic!("oracle: value mismatch in `{id}` at {key}: Rails recorded {names:?}, loco-orm produced {own:?}");
+}
+
+/// `assert_includes collection, record`: the record Rails recorded must be one of `records` (each as
+/// [`crate::ser::record`] writes it). A port's model may declare fewer columns than the table has, so the
+/// columns compared are those of the port's record, and it must have at least one that Rails recorded.
+///
+/// # Panics
+/// When the recorded assertion is another kind or failed in Rails, or no record of `records` is it.
+#[track_caller]
+pub fn check_member(key: &str, records: &[Value]) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let mut rec = lookup(st, key, false);
+    let paths = rec["volatile_paths"].as_array().cloned();
+    for p in paths.iter().flatten().filter_map(Value::as_str) {
+        mask(&mut rec, p);
+    }
+    let recorded = &rec["expected"]["attributes"];
+    let id = st.id.clone();
+    let ok = rec["kind"] == "assert_includes" && rec["passed"] == true && recorded.is_object();
+    assert!(ok, "oracle: `{id}`: {key} records no member of a collection: {rec}");
+    let mut recorded = recorded.clone();
+    if perturb_on() {
+        for value in recorded.as_object_mut().into_iter().flat_map(|own| own.values_mut()) {
+            *value = perturb(value);
+        }
+    }
+    let is_it = |record: &Value| {
+        let Some(own) = record["attributes"].as_object() else {
+            return false;
+        };
+        let known = own.iter().filter(|(name, _)| recorded.get(name).is_some());
+        let mut known = known.peekable();
+        known.peek().is_some()
+            && known.all(|(name, value)| compare(&recorded[name], value, name).is_ok())
+    };
+    if records.iter().any(is_it) {
+        st.tally.checks += 1;
+        return;
+    }
+    drop(guard);
+    panic!(
+        "oracle: `{id}` at {key}: the recorded member is not in the collection\n--- Rails recorded\n{}\n+++ loco-orm holds\n{}",
+        pretty(&recorded),
+        pretty(&json!(records))
+    );
 }
 
 /// A passing Rails assertion whose compared values Rails could only record as opaque or volatile

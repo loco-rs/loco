@@ -10,7 +10,7 @@ use loco_orm::types::registry::{Options, TypeRegistry};
 use loco_orm::types::AttributeInput;
 use loco_orm_conformance::oracle::{check_held, check_passes};
 use loco_orm_conformance::prelude::*;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::am__attribute::json_of;
 
@@ -111,9 +111,12 @@ fn check_same(key: &str, expected: &Type, actual: &Type) {
 
 /// `assert_equal Type::Value.new, type`.
 fn check_default_type(key: &str, ty: &Type) {
-    let same = ty.downcast_ref::<AnyValue>() == Some(&AnyValue)
-        && (ty.precision(), ty.scale(), ty.limit()) == (None, None, None);
-    check_passes(key, same);
+    assert_eq!((ty.precision(), ty.scale(), ty.limit()), (None, None, None));
+    let class = match ty.downcast_ref::<AnyValue>() {
+        Some(_) => "ActiveModel::Type::Value",
+        None => &format!("{ty:?}"),
+    };
+    check(key, &json!({ "__type": class }));
 }
 
 /// `assert_includes klass._default_attributes, name`.

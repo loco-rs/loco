@@ -57,13 +57,10 @@ async fn associations__join_model__test_belongs_to_shared_parent() {
         .on(&tx)
         .await
         .unwrap();
-    let first = comments[0].post().cloned();
-    let second = comments[1].post().cloned();
-    check_held(
-        "L708",
-        &["assert_no_queries"],
-        first.is_some() && first == second,
-    );
+    let ((first, second), sql) =
+        capture(async { (comments[0].post().cloned(), comments[1].post().cloned()) }).await;
+    assert!(first.is_some() && first == second);
+    check("L708", &sql.statements.len());
 }
 
 #[tokio::test]

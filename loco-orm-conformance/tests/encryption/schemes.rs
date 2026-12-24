@@ -3,7 +3,9 @@ use loco_orm::crypto::{EncryptionError, ErrorKind};
 use loco_orm::encryption::{Previous, TextCodec};
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::record;
 use std::sync::OnceLock;
 
 use super::models::strict;
@@ -179,9 +181,20 @@ author!(Author1, Custom1);
 author!(Author2, Custom2);
 author!(StrictAuthor, GlobalStrict);
 author!(LenientAuthor, GlobalLenient);
-author!(FixedAuthor, Fixed);
 author!(MixedAuthor, Mixed);
 author!(FloatingAuthor, Floating);
+
+/// An author with every column of the table, so that the trace can be compared with the whole record.
+#[model(table_name = "authors")]
+pub struct FixedAuthor {
+    pub id: Id<FixedAuthor>,
+    pub name: Encrypted<Fixed>,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<String>,
+}
 
 #[model(table_name = "authors")]
 pub struct RawAuthor {
@@ -493,11 +506,14 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_p
                 .on(&tx)
                 .await
                 .unwrap();
-        check_held(
-            line,
-            &["assert_equal"],
-            found.map(|a| a.id) == Some(made.id),
-        );
+        assert_eq!(found.as_ref().map(|a| a.id), Some(made.id));
+        // `attributes` holds the clear text there; the row here holds what is stored.
+        let attributes = found.map(|author| {
+            let mut row = record(&author);
+            row["attributes"]["name"] = author.name.0.clone().into();
+            row
+        });
+        check_sequence_ids(line, &attributes, "id");
     }
 }
 

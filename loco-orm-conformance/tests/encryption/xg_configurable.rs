@@ -17,11 +17,7 @@ pub struct NamedPirate {
 async fn encryption__configurable__test_installing_autofiltered_parameters_will_add_the_encrypted_attribute_as_a_filter_parameter_using_the_dot_notation(
 ) {
     let _cx = Cx::new(&[]).await;
-    check_held(
-        "L54",
-        &["assert_includes"],
-        auto_filtered_parameters::<NamedPirate>(&[]) == ["named_pirate.catchphrase"],
-    );
+    check("L54", &auto_filtered_parameters::<NamedPirate>(&[]));
 }
 
 #[tokio::test]

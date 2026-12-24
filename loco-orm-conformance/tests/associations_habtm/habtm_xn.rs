@@ -363,14 +363,16 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
 async fn associations__has_and_belongs_to_many_associations__test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build(
 ) {
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     // `project = Project.new; developer = project.developers.build; project.developers.include?(developer)`
     let graph = Graph::create(Project::new()).habtm(Project::developers, Developer::new());
-    check_held(
-        "L842",
-        &["assert_includes"],
-        graph.targets(Project::developers).len() == 1,
-    );
+    let drafts = crate::common::drafts_of(
+        &graph.targets(Project::developers),
+        &Developer::query().build(Developer::new()),
+        &tx,
+    )
+    .await;
+    loco_orm_conformance::oracle::check_member("L842", &drafts);
 }
 
 #[tokio::test]
@@ -426,14 +428,10 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L600",
-        &["assert_includes"],
-        members.iter().any(|d| d.id == jamis.id),
-    );
-    check_held(
-        "L601",
-        &["assert_includes"],
-        members.iter().any(|d| d.id == david.id),
-    );
+    let members: Vec<_> = members
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L600", &members);
+    loco_orm_conformance::oracle::check_member("L601", &members);
 }

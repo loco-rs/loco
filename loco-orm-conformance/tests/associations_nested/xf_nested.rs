@@ -126,11 +126,8 @@ async fn nested_attributes__test_should_preserve_order_when_not_overwriting_unsa
         .targets(Pirate::birds)
         .first()
         .and_then(loco_orm::Attached::key_text);
-    check_held(
-        "L705",
-        &["assert_equal"],
-        first == Some(child_1.id.get().to_string()),
-    );
+    assert_eq!(first, Some(child_1.id.get().to_string()));
+    check("L705", &first.and_then(|key| key.parse::<i64>().ok()));
 }
 
 #[tokio::test]

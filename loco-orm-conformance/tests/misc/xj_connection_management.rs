@@ -133,12 +133,10 @@ async fn connection_management__test_connections_not_closed_if_exception_inside_
     let db = roomy(&cx).await;
     let pool = leased_on(&db).await;
     db.transaction(async |_tx| {
-        let result: Result<(), App> = db.with_executor(async || Err(App::Runtime)).await;
-        check_held(
-            "L85",
-            &["assert_raises"],
-            matches!(result, Err(App::Runtime)),
-        );
+        let result: Result<(), loco_orm::Error> = db
+            .with_executor(async || Err(loco_orm::Error::Configuration("RuntimeError".to_owned())))
+            .await;
+        check_err("L85", &result);
         check_held("L86", &["assert"], pool.active_connection());
         Ok::<_, loco_orm::Error>(())
     })

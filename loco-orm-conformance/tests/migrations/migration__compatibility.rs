@@ -1322,8 +1322,18 @@ async fn migration__compatibility__test_change_column_null_with_non_boolean_argu
         })
         .await;
     check_holds("L591", r.is_ok());
-    let inserted = m.execute("INSERT INTO testings (name) VALUES (NULL)").await;
-    check_held("L594", &["assert_difference"], inserted.is_ok());
+    let count = async || {
+        loco_orm::raw::execute("UPDATE testings SET id = id")
+            .run()
+            .on(m.db())
+            .await
+            .unwrap()
+    };
+    let before = count().await;
+    m.execute("INSERT INTO testings (name) VALUES (NULL)")
+        .await
+        .unwrap();
+    check("L594", &(count().await - before));
 }
 
 #[tokio::test]

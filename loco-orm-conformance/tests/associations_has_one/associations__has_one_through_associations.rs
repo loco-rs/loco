@@ -909,11 +909,13 @@ async fn built_club_then_saved(first: u32) {
         &["assert"],
         graph.attached(Na::club) == 1,
     );
-    check_held(
-        &format!("L{}", first + 1),
-        &["assert_equal"],
-        graph.attached(Na::club) == 1,
-    );
+    let drafts = crate::common::drafts_of(
+        &graph.targets(Na::club),
+        &NaClub::query().build(NaClub::new()),
+        &tx,
+    )
+    .await;
+    check(&format!("L{}", first + 1), &drafts.first());
     check_held(
         &format!("L{}", first + 2),
         &["assert_predicate"],

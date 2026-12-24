@@ -1,14 +1,14 @@
 //! `attributes_test.rb`: attributes declared at run time (`loco_orm::attributes`).
 use std::sync::Arc;
 
-use loco_orm::attributes::{AttributeRegistration, AttributeSet, Typed, UserDefault, ValueType};
+use loco_orm::attributes::{AttributeRegistration, AttributeSet, Typed, UserDefault, Value as AnyValue, ValueType};
 use loco_orm::cast::{BooleanAttr, DateAttr, ExactDecimalAttr};
 use loco_orm::types::registry::TypeRegistry;
 use loco_orm::types::{AttributeInput, Date, IntegerAttr, StringAttr};
 use loco_orm::write::tracked::AttributeMethods;
 use loco_orm_conformance::oracle::{check_holds, check_passes};
 use loco_orm_conformance::prelude::*;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::am__attribute::json_of;
 
@@ -214,5 +214,10 @@ async fn am__attributes__test_type_for_attribute_supports_attribute_aliases() {
     with_alias.alias_attribute("integer_field", "x");
     let of_integer_field = with_alias.type_for_attribute("integer_field");
     let of_x = with_alias.type_for_attribute("x");
-    check_passes("L184", of_integer_field.equals(&*of_x));
+    assert!(of_integer_field.equals(&*of_x));
+    let class = match of_x.downcast_ref::<AnyValue>() {
+        Some(_) => "ActiveModel::Type::Value",
+        None => &format!("{of_x:?}"),
+    };
+    check("L184", &json!({ "__type": class }));
 }

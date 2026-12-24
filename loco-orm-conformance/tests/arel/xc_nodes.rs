@@ -68,6 +68,13 @@ async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol() {
     );
 }
 
+/// The expression of the only `ORDER BY` term of `text`, without its direction.
+fn order_expr(text: &str) -> &str {
+    let term = text.rsplit(" ORDER BY ").next().unwrap_or("");
+    let term = term.strip_suffix(" DESC").unwrap_or(term);
+    term.strip_suffix(" ASC").unwrap_or(term)
+}
+
 /// `Ascending.new("zomg").reverse`: a `Descending` over the same expression.
 #[tokio::test]
 async fn arel__nodes__ascending__test_reverse() {
@@ -78,7 +85,7 @@ async fn arel__nodes__ascending__test_reverse() {
         .reverse_order();
     let sql = Sql::of(&q, pg());
     check_holds("L16", sql.only().ends_with("zomg DESC"));
-    check_holds("L17", sql.only().contains("zomg"));
+    check("L17", &order_expr(sql.only()));
 }
 
 /// `Descending.new("zomg").reverse`: an `Ascending` over the same expression.
@@ -94,7 +101,7 @@ async fn arel__nodes__descending__test_reverse() {
         "L16",
         !sql.only().contains("DESC") && sql.only().contains("zomg"),
     );
-    check_holds("L17", sql.only().contains("zomg"));
+    check("L17", &order_expr(sql.only()));
 }
 
 /// Two bind params of the same value are one node: the same placeholder, the same value.

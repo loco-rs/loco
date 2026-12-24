@@ -1512,11 +1512,7 @@ async fn serialization__test_include_root_in_json_is_false_by_default() {
         preferences: None,
     };
     let json = Serializable::new(&contact).to_json().unwrap();
-    check_held(
-        "L29",
-        &["assert_equal"],
-        !json.starts_with(r#"{"contact":"#) && json.starts_with(r#"{"id":"#),
-    );
+    check("L29", &json.starts_with(r#"{"contact":"#));
 }
 
 /// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document (L50 is the

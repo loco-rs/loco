@@ -5,8 +5,9 @@ use loco_orm::msgpack::wire::{
 };
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic;
 use loco_orm_conformance::ar::assoc::xg::WireBinary;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, check_sequence_ids};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::record;
 
 const FIXTURES: &[&str] = &["topics", "authors", "author_addresses", "posts"];
 
@@ -70,6 +71,14 @@ async fn yaml_serialization__test_deserializing_rails_4_2_0_yaml() {
     check("L131", &message);
 }
 
+/// The attributes of a record as the trace holds them. Rails packs a new record there; loco-orm packs a saved one,
+/// so its id is left out.
+fn unsaved_attributes<M: loco_orm::Model>(saved: &M) -> serde_json::Value {
+    let mut attributes = record(saved)["attributes"].take();
+    attributes["id"] = serde_json::Value::Null;
+    attributes
+}
+
 #[tokio::test]
 async fn message_pack__test_enshrines_type_ids() {
     let cx = Cx::new(FIXTURES).await;
@@ -88,11 +97,19 @@ async fn message_pack__test_enshrines_type_ids() {
     ));
     types.sort_unstable();
     types.dedup();
-    check_held(
-        "L28",
-        &["assert_equal"],
-        types == [EXT_TIME_OF_DAY, EXT_BINARY, EXT_RECORD],
-    );
+    let named: serde_json::Map<String, serde_json::Value> = types
+        .iter()
+        .map(|&kind| {
+            let class = match kind {
+                EXT_TIME_OF_DAY => "ActiveRecord::Type::Time::Value",
+                EXT_BINARY => "ActiveModel::Type::Binary::Data",
+                EXT_RECORD => "ActiveRecord::Base",
+                _ => "unknown",
+            };
+            (kind.to_string(), serde_json::json!({ "__class": class }))
+        })
+        .collect();
+    check("L28", &serde_json::Value::Object(named));
 }
 
 #[tokio::test]
@@ -107,7 +124,8 @@ async fn message_pack__test_roundtrips_binary_attribute() {
         .unwrap();
     let loaded =
         MessagePackRecord::load::<WireBinary>(&MessagePackRecord::dump(&binary).unwrap()).unwrap();
-    check_held("L68", &["assert_equal"], loaded == binary);
+    assert_eq!(loaded, binary);
+    check("L68", &unsaved_attributes(&loaded));
 }
 
 #[tokio::test]
@@ -126,7 +144,8 @@ async fn message_pack__test_roundtrips_time_attribute() {
         .unwrap();
     let loaded =
         MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap();
-    check_held("L73", &["assert_equal"], loaded == topic);
+    assert_eq!(loaded, topic);
+    check("L73", &unsaved_attributes(&loaded));
 }
 
 #[tokio::test]
@@ -190,7 +209,8 @@ async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attr
         .unwrap();
     let payload = RailsYaml::dump(&record).unwrap();
     let loaded = RailsYaml::load::<Topic>(&payload).unwrap();
-    check_held("L901", &["assert_equal"], loaded == record);
+    assert_eq!(loaded, record);
+    check_sequence_ids("L901", &loaded, "id");
 }
 
 #[tokio::test]

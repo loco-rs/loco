@@ -142,10 +142,11 @@ impl Scheme for NotCompressing {
 #[tokio::test]
 async fn encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given() {
     let _cx = Cx::new(&[]).await;
-    check_held(
+    let given = <Compressing as Scheme>::encryptor().compressor_id() == TypeId::of::<Prefixing>();
+    let class = if given { "MyCompressor" } else { "another" };
+    check(
         "L31",
-        &["assert_equal"],
-        <Compressing as Scheme>::encryptor().compressor_id() == TypeId::of::<Prefixing>(),
+        &serde_json::json!({ "__class": format!("ActiveRecord::Encryption::SchemeTest::{class}") }),
     );
 }
 

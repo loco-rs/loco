@@ -197,7 +197,7 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_h
     // without `validate: true` does not validate its record, so an invalid one is let through.
     let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
         .has_one(Firm::unautosaved_account, Account::new());
-    check_held("L2367", &["refute_respond_to"], graph.validate().is_ok());
+    check("L2367", &graph.validate().is_ok());
 }
 
 #[tokio::test]
@@ -207,7 +207,7 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_b
     // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_parrot`.
     let graph = Graph::create(Account::new().set(Account::credit_limit, 1))
         .belongs_to(Account::unautosaved_firm, Firm::new());
-    check_held("L2375", &["refute_respond_to"], graph.validate().is_ok());
+    check("L2375", &graph.validate().is_ok());
 }
 
 use loco_orm_conformance::ar::assoc::xf3::*;

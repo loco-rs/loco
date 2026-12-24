@@ -895,11 +895,11 @@ async fn associations__has_many_through_associations__test_collection_build_with
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L999",
-        &["assert_includes"],
-        categories.iter().any(|c| c.name == "Primary"),
-    );
+    let categories: Vec<_> = categories
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L999", &categories);
 }
 
 // ---- a through a join table with no primary key (unit XI, D2808) -------------------------------------------------
@@ -957,7 +957,7 @@ mod no_pk {
         let join_before = LessonStudent::query().count().on(&tx).await.unwrap();
         let students_before = XStudent::query().count().on(&tx).await.unwrap();
         check_held("L184", &["assert"], lesson.id.get() > &0);
-        check_held("L187", &["assert_operator"], join_before >= 2);
+        check("L187", &join_before);
         let mut removed = 0;
         for s in &students {
             removed += lesson
@@ -969,11 +969,8 @@ mod no_pk {
         }
         let join_after = LessonStudent::query().count().on(&tx).await.unwrap();
         let students_after = XStudent::query().count().on(&tx).await.unwrap();
-        check_held(
-            "L188",
-            &["assert_no_difference"],
-            students_after == students_before && removed >= 2 && join_after + 2 <= join_before,
-        );
+        assert!(removed >= 2 && join_after + 2 <= join_before);
+        check("L188", &(students_after - students_before));
     }
 
     /// The join model's `after_destroy` runs when a student is removed (`:195`).

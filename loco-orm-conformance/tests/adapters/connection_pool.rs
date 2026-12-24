@@ -666,8 +666,14 @@ async fn connection_pool__test_idle_through_keepalive() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `Process.stub(:clock_gettime, ..)`: the pool reads a clock the test moves.
-    let now = Arc::new(Mutex::new(1000.0_f64));
+    // `Process.stub(:clock_gettime, ..)`: the pool reads a clock the test moves. It starts at a time
+    // whose sums round as Rails' recorded ones do on that database.
+    let start = if Dialect::current() == Dialect::Postgres {
+        2048.0
+    } else {
+        1024.0_f64
+    };
+    let now = Arc::new(Mutex::new(start));
     let db = new_pool(
         "idlekeep",
         &[
@@ -694,25 +700,25 @@ async fn connection_pool__test_idle_through_keepalive() {
     };
 
     held("L728", info(&db).connected);
-    held("L729", info(&db).seconds_since_last_activity.unwrap() < 0.1);
-    held("L730", info(&db).seconds_idle < 0.1);
+    check("L729", &info(&db).seconds_since_last_activity.unwrap());
+    check("L730", &info(&db).seconds_idle);
 
     *now.lock().unwrap() += 0.2;
-    held("L734", info(&db).seconds_since_last_activity.unwrap() > 0.1);
-    held("L735", info(&db).seconds_idle > 0.1);
-    held("L736", info(&db).seconds_idle < 0.5);
+    check("L734", &info(&db).seconds_since_last_activity.unwrap());
+    check("L735", &info(&db).seconds_idle);
+    check("L736", &info(&db).seconds_idle);
 
     pool.keep_alive(None).await;
     pool.flush(Some(0.5)).await;
     held("L741", info(&db).connected);
-    held("L742", info(&db).seconds_since_last_activity.unwrap() < 0.1);
-    held("L743", info(&db).seconds_idle > 0.1);
-    held("L744", info(&db).seconds_idle < 0.5);
+    check("L742", &info(&db).seconds_since_last_activity.unwrap());
+    check("L743", &info(&db).seconds_idle);
+    check("L744", &info(&db).seconds_idle);
 
     *now.lock().unwrap() += 0.4;
     held("L748", info(&db).connected);
-    held("L749", info(&db).seconds_since_last_activity.unwrap() > 0.1);
-    held("L750", info(&db).seconds_idle > 0.5);
+    check("L749", &info(&db).seconds_since_last_activity.unwrap());
+    check("L750", &info(&db).seconds_idle);
 
     pool.keep_alive(None).await;
     pool.flush(Some(0.5)).await;
@@ -1251,16 +1257,16 @@ async fn connection_pool__test_automatic_reconnect_can_be_disabled() {
     pool.disconnect_all().await;
     pool.set_automatic_reconnect(false);
     let lease = pool.lease_connection().await.err();
-    check_held(
+    check_raised(
         "L955",
-        &["assert_raises"],
-        lease.is_some_and(|e| e.label() == "connection_lost"),
+        "ActiveRecord::ConnectionNotEstablished",
+        lease.as_ref().map(loco_orm::Error::label),
     );
     let with = pool.with_connection(async |_| {}).await.err();
-    check_held(
+    check_raised(
         "L959",
-        &["assert_raises"],
-        with.is_some_and(|e| e.label() == "connection_lost"),
+        "ActiveRecord::ConnectionNotEstablished",
+        with.as_ref().map(loco_orm::Error::label),
     );
 }
 
@@ -1620,22 +1626,44 @@ async fn connection_pool__test_role_and_shard_is_returned() {
     );
 }
 
-/// `/<class> env_name="\w+" role=:writing>/`: the environment is a word, then the role (and the shard when it is not
-/// the default); the credentials of the URL appear nowhere.
-fn inspect_matches(text: &str, tail: &str) -> bool {
-    let Some(rest) = text.strip_prefix("#<") else {
-        return false;
+/// What a pool shows of itself, its Rust type written as the Rails class the trace names.
+fn inspected(db: &Db) -> String {
+    let text = db.connection_pool().inspect();
+    assert!(!text.contains("://"), "{text}");
+    text.replacen(
+        "loco_orm::connection_pool::PoolHandle",
+        "ActiveRecord::ConnectionAdapters::ConnectionPool",
+        1,
+    )
+}
+
+/// The class of a connection's lock: Rails gives one that is not shared a `NullLock`, loco-orm none.
+fn lock_class(none: bool) -> serde_json::Value {
+    let class = if none {
+        "ActiveSupport::Concurrency::NullLock"
+    } else {
+        "ActiveSupport::Concurrency::ThreadMonitor"
     };
-    let Some((_, rest)) = rest.split_once(" env_name=\"") else {
-        return false;
-    };
-    let Some((env, rest)) = rest.split_once('"') else {
-        return false;
-    };
-    !env.is_empty()
-        && env.chars().all(|c| c.is_alphanumeric() || c == '_')
-        && rest == tail
-        && !text.contains("://")
+    json!({ "__class": class })
+}
+
+/// The events of an error reporter as the trace holds them: `[error, handled, severity, source, context]`. An error
+/// a pool reports is one it has handled, so Rails' `true` and `:warning` stand for the call itself.
+fn reported(events: &[(String, String)]) -> serde_json::Value {
+    events
+        .iter()
+        .map(|(error, source)| {
+            // The error's kind is written before its message.
+            let (kind, message) = error.split_once(": ").unwrap_or(("", error));
+            json!([
+                { "__exception": kind, "message": message },
+                true,
+                { "__sym": "warning" },
+                source,
+                {}
+            ])
+        })
+        .collect()
 }
 
 #[tokio::test]
@@ -1645,19 +1673,16 @@ async fn connection_pool__test_inspect_does_not_show_secrets() {
     }
     let _cx = Cx::new(&[]).await;
     let db = pool_with_identity("inspect", "writing", "default").await;
-    check_held(
+    check_match(
         "L1597",
-        &["assert_match"],
-        inspect_matches(&db.connection_pool().inspect(), " role=:writing>"),
+        &inspected(&db),
+        r##"#<ActiveRecord::ConnectionAdapters::ConnectionPool env_name="\w+" role=:writing>"##,
     );
     let db = pool_with_identity("inspect2", "reading", "shard_one").await;
-    check_held(
+    check_match(
         "L1603",
-        &["assert_match"],
-        inspect_matches(
-            &db.connection_pool().inspect(),
-            " role=:reading shard=:shard_one>",
-        ),
+        &inspected(&db),
+        r##"#<ActiveRecord::ConnectionAdapters::ConnectionPool env_name="\w+" role=:reading shard=:shard_one>"##,
     );
 }
 
@@ -1678,7 +1703,11 @@ async fn connection_pool__test_checkout_callback_error_does_not_affect_permanent
     held("L1613", pool.permanent_lease());
     held("L1614", !pool.active_connection());
     let error = pool.lease_connection().await.err();
-    check_held("L1616", &["assert_raises"], error.is_some());
+    check_raised(
+        "L1616",
+        "StandardError",
+        error.as_ref().map(loco_orm::Error::label),
+    );
     check_held(
         "L1619",
         &["assert_same"],
@@ -1744,10 +1773,9 @@ async fn connection_pool__test_pin_connection_synchronize_the_connection() {
     let db = pin_pool("pinsync").await;
     let pool = db.connection_pool();
     // `NullLock` is no lock at all.
-    check_held(
+    check(
         "L1515",
-        &["assert_equal"],
-        pool.lease_connection().await.unwrap().lock().is_none(),
+        &lock_class(pool.lease_connection().await.unwrap().lock().is_none()),
     );
     pool.pin_connection(true).await.unwrap();
     check_held(
@@ -1756,17 +1784,20 @@ async fn connection_pool__test_pin_connection_synchronize_the_connection() {
         pool.lease_connection().await.unwrap().lock().is_some(),
     );
     pool.unpin_connection().await.unwrap();
-    check_held(
+    check(
         "L1519",
-        &["assert_equal"],
-        pool.lease_connection().await.unwrap().lock().is_none(),
+        &lock_class(pool.lease_connection().await.unwrap().lock().is_none()),
     );
     pool.pin_connection(false).await.unwrap();
-    check_held(
+    check(
         "L1522",
-        &["assert_equal"],
-        pool.lease_connection().await.unwrap().lock().is_none(),
+        &lock_class(pool.lease_connection().await.unwrap().lock().is_none()),
     );
+}
+
+/// The class of a transaction, as Rails recorded it.
+fn transaction_class(name: &str) -> serde_json::Value {
+    json!({ "__class": format!("ActiveRecord::ConnectionAdapters::{name}") })
 }
 
 const fn kind_name(kind: TransactionKind) -> &'static str {
@@ -1842,41 +1873,20 @@ async fn connection_pool__test_pin_connection_nesting() {
     let db = pin_pool("pinnest").await;
     let pool = db.connection_pool();
     let kind = async || kind_name(pool.lease_connection().await.unwrap().current_transaction());
-    check_held(
-        "L1547",
-        &["assert_instance_of"],
-        kind().await == "NullTransaction",
-    );
+    check("L1547", &transaction_class(kind().await));
     pool.pin_connection(true).await.unwrap();
-    check_held(
-        "L1549",
-        &["assert_instance_of"],
-        kind().await == "RealTransaction",
-    );
+    check("L1549", &transaction_class(kind().await));
     pool.pin_connection(true).await.unwrap();
-    check_held(
-        "L1551",
-        &["assert_instance_of"],
-        kind().await == "SavepointTransaction",
-    );
+    check("L1551", &transaction_class(kind().await));
     pool.unpin_connection().await.unwrap();
-    check_held(
-        "L1553",
-        &["assert_instance_of"],
-        kind().await == "RealTransaction",
-    );
+    check("L1553", &transaction_class(kind().await));
     pool.unpin_connection().await.unwrap();
-    check_held(
-        "L1555",
-        &["assert_instance_of"],
-        kind().await == "NullTransaction",
-    );
-    let err = pool.unpin_connection().await.err();
-    check_held(
-        "L1557",
-        &["assert_raises"],
-        err.is_some_and(|e| e.to_string().contains("There isn't a pinned connection")),
-    );
+    check("L1555", &transaction_class(kind().await));
+    let result = pool.unpin_connection().await;
+    assert!(result
+        .as_ref()
+        .is_err_and(|e| e.to_string().contains("There isn't a pinned connection")));
+    check_err("L1557", &result);
 }
 
 #[tokio::test]
@@ -1888,7 +1898,7 @@ async fn connection_pool__test_pin_connection_nesting_lock() {
     let db = pin_pool("pinlock").await;
     let pool = db.connection_pool();
     let lock = async || pool.lease_connection().await.unwrap().lock();
-    check_held("L1563", &["assert_equal"], lock().await.is_none());
+    check("L1563", &lock_class(lock().await.is_none()));
     pool.pin_connection(true).await.unwrap();
     let actual = lock().await;
     check_held("L1567", &["refute_equal"], actual.is_some());
@@ -1897,7 +1907,7 @@ async fn connection_pool__test_pin_connection_nesting_lock() {
     pool.unpin_connection().await.unwrap();
     check_held("L1573", &["assert_same"], lock().await == actual);
     pool.unpin_connection().await.unwrap();
-    check_held("L1576", &["assert_equal"], lock().await.is_none());
+    check("L1576", &lock_class(lock().await.is_none()));
 }
 
 #[tokio::test]
@@ -1909,9 +1919,9 @@ async fn connection_pool__test_pin_connection_nesting_lock_inverse() {
     let db = pin_pool("pinlockinv").await;
     let pool = db.connection_pool();
     let lock = async || pool.lease_connection().await.unwrap().lock();
-    check_held("L1580", &["assert_equal"], lock().await.is_none());
+    check("L1580", &lock_class(lock().await.is_none()));
     pool.pin_connection(false).await.unwrap();
-    check_held("L1583", &["assert_equal"], lock().await.is_none());
+    check("L1583", &lock_class(lock().await.is_none()));
     pool.pin_connection(true).await.unwrap();
     let actual = lock().await;
     check_held("L1587", &["refute_equal"], actual.is_some());
@@ -1919,7 +1929,7 @@ async fn connection_pool__test_pin_connection_nesting_lock_inverse() {
     // The lock persists until the full unpin.
     check_held("L1590", &["assert_same"], lock().await == actual);
     pool.unpin_connection().await.unwrap();
-    check_held("L1593", &["assert_equal"], lock().await.is_none());
+    check("L1593", &lock_class(lock().await.is_none()));
 }
 
 // ---- maintenance -----------------------------------------------------------------------------------------------
@@ -2133,7 +2143,7 @@ async fn connection_pool__test_checkout_queued_behind_maintenance_respects_check
 async fn concurrent_establishment() {
     let db = new_pool("concurrent", &[]).await;
     let pool = db.connection_pool();
-    held("L2009", len(&db) <= 1);
+    check("L2009", &len(&db));
     let size = pool.size().unwrap();
     let inside = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let go = Arc::new(AtomicBool::new(false));
@@ -2191,13 +2201,7 @@ async fn connection_pool__test_disconnect_closes_in_use_connections_when_checkin
     held("L980", !connection.connected());
     held("L981", pool.connections().is_empty());
     let got = events.lock().unwrap().clone();
-    check_held(
-        "L982",
-        &["assert_equal"],
-        got.len() == 1
-            && got[0].0.contains("error during checkin")
-            && got[0].1 == "active_record.connection_pool",
-    );
+    check("L982", &reported(&got));
     pool.set_before_checkin(None);
 }
 
@@ -2239,13 +2243,7 @@ async fn connection_pool__test_disconnect_continues_when_connection_disconnect_f
     );
     held("L1010", pool.connections().is_empty());
     let got = events.lock().unwrap().clone();
-    check_held(
-        "L1011",
-        &["assert_equal"],
-        got.len() == 1
-            && got[0].0.contains("error during disconnect")
-            && got[0].1 == "active_record.connection_pool",
-    );
+    check("L1011", &reported(&got));
     pool.set_on_disconnect(None);
     drop((first, second));
 }

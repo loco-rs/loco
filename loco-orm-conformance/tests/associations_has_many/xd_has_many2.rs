@@ -343,12 +343,16 @@ async fn associations__has_many_associations__test_sending_new_to_association_pr
     let tx = cx.tx().await;
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     // `clients.new` and `clients.send(:new)` are one call: the shapes they build are equal.
-    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    let mut clients = firm.assoc(CFirm::clients).collection();
     clients.build(CClient::new());
     clients.build(CClient::new());
     let first = crate::common::new_record(&clients.built()[0], &tx).await;
     let second = crate::common::new_record(&clients.built()[1], &tx).await;
-    check_held("L2539", &["assert_equal"], first == second);
+    assert_eq!(first, second);
+    // `metadata` is an attribute of the Rails model that no column backs (nil here).
+    let mut attributes = first["attributes"].clone();
+    attributes["metadata"] = serde_json::Value::Null;
+    check("L2539", &attributes);
 }
 
 #[tokio::test]
