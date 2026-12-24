@@ -46,7 +46,9 @@ writes under another directory; `ruby bin/diff_traces.rb --list traces <dir>` th
 difference from the committed traces into `volatile`, `marks` (only the marks differ), `detail`
 (the same object, described further), `order` (the same members in another order, only in the tests
 that `unordered.tsv` names) and `answer` (anything else). Floats less than 1e-9 apart are equal: they
-are differences of the monotonic clock. Only
+are differences of the monotonic clock. `--list` prints all but the `volatile` and `order` ones.
+`ruby bin/copy_marks.rb traces <dir>` takes over the `schema_queries_volatile` marks that a fresh
+recording adds, and nothing else. Only
 `ruby -Itest` on Rails' test files is executed (D5); no Rails `bin/` or rake
 task is run. Scratch output (logs, per-run traces, SQLite files) goes to
 `scratch/` (git-ignored). Locale must be UTF-8; the scripts set `LANG=C.UTF-8`.
@@ -83,6 +85,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 | `lib/plain_epoll.c` | preloaded in the shifted PostgreSQL server: without it libfaketime stops the server's timeouts from firing |
 | `bin/record_isolated.sh`, `bin/replace_tests.rb` | record some tests of a file alone and swap them into its trace |
 | `bin/splice_traces.rb` | copies only the `typed` entries of a new recording into a trace |
+| `bin/copy_marks.rb` | copies only the `schema_queries_volatile` marks of a new recording into the traces |
 | `bin/diff_traces.rb`, `check_sample.sh` | compare a new recording with the committed traces |
 | `bin/fresh_db.rb` | drops/creates the per-worker databases |
 | `bin/merge_runs.rb`, `bin/merge_fixtures.rb` | stability pass (volatile marking) |
@@ -145,7 +148,8 @@ another seed and another clock: Ruby, SQLite and a second PostgreSQL server run 
 differs even when it is only a date, a year or a weekday. A date that a test itself names is the
 same in both passes and stays compared. No column is listed by name. An item whose value differs between the runs gets `volatile: true` and
 `volatile_paths` (every path that differs, e.g. `value.attributes.updated_on`). Differing statement logs set
-`statements_volatile`, a differing number of schema queries `schema_queries_volatile`. A test whose outcome differs is `flaky`; a test seen in only one
+`statements_volatile`, a differing number of schema queries `schema_queries_volatile`. That number depends on which
+tests ran before (a loaded schema stays loaded) and on threads that race for it, so a test without the mark can still get it in the next recording. A test whose outcome differs is `flaky`; a test seen in only one
 run is `unstable`. In fixtures, `volatile_columns` lists columns that differ between two
 loads (the timestamps Rails fills at load time).
 
