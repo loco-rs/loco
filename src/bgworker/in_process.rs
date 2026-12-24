@@ -3,7 +3,9 @@
 //! They live only as long as the process, so a process that ends gives them a
 //! moment to finish and names in the log every job it did not finish.
 
-use std::{collections::BTreeMap, future::Future, sync::Mutex, time::Duration};
+#[cfg(any(feature = "cli", test))]
+use std::time::Duration;
+use std::{collections::BTreeMap, future::Future, sync::Mutex};
 #[cfg(feature = "cli")]
 use std::{
     sync::{

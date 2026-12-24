@@ -1038,7 +1038,9 @@ Outside `config/`:
 1. Let the 1.x queue drain, or leave the jobs: they are kept, and run in 2.0 if
    step 10 kept their names.
 2. Stop every 1.x process, web and worker. The two versions must not work on
-   one queue or one SQLite file at the same time.
+   one SQLite file at the same time. On PostgreSQL and Redis a 1.x worker left
+   over by mistake does no harm to the queue: it does not see the jobs of 2.0,
+   and 2.0 runs the jobs of both.
 3. Back up the database.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
    `cargo loco db migrate --write`.
@@ -1051,9 +1053,26 @@ A queued job whose name no registered job has is marked failed, with
 ``no job named `X` is registered`` as its last error. Register a job with that
 name, then run it again with `cargo loco jobs retry --write`.
 
-To go back to 1.x, restore the backup. On PostgreSQL 1.x also runs on the
-upgraded database, as long as no new migration has run; on SQLite it does not
-after step 3.
+To go back to 1.x:
+
+1. Stop everything that queues jobs: the 2.0 web processes and the scheduler.
+2. Let the 2.0 workers empty the queue. 1.x cannot run the jobs 2.0 queued and
+   does not show them either; they would wait for 2.0. The queue is empty when
+   this prints no job, delayed ones included:
+
+   ```sh
+   cargo loco jobs list --status queued,processing
+   ```
+
+   Also deal with `--status failed`: `jobs retry` of 1.x would run a job of 2.0
+   without its arguments.
+3. Stop the 2.0 workers.
+4. Restore the backup, which drops what was written since, or, on PostgreSQL
+   and as long as no new migration has run, start 1.x on the upgraded database.
+   On SQLite 1.x needs the backup after step 3 of this guide.
+
+Tokens, session cookies and cache entries of one version are read by the other,
+as long as the secrets stay the same, so nobody has to sign in again.
 
 ### Extensions that do not work with 2.0
 
@@ -1132,7 +1151,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **`perform_later` inside `transaction(..)` waits for the commit**, and a rollback drops the job. Code that queued a job in a transaction and waited for its result before the commit now waits forever; queue it before or after the block. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
-**The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker keeps running next to a new one, but its jobs are not recovered if it is killed.
+**The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker does not touch the jobs of a new one: a waiting job is stored as `ready` and a running one as `running`, where 1.x wrote `queued` and `processing`, and on Redis under `ready:<queue>` and `running:<queue>`. 2.0 still runs the jobs 1.x left, and `cargo loco jobs` shows both as `queued` and `processing`. Change SQL or a dashboard of your own that reads these values. The jobs of an old worker are not recovered if it is killed; run `cargo loco jobs requeue` for them once no old worker is left.
 
 `PgQueue`, `SqliteQueue` and the queue config structs have new fields; build the queues with `create_provider`. A `QueueProvider` of your own needs no change: jobs queued in a transaction reach it after the commit. Implement `prepare` to give them their ids beforehand.
 

@@ -110,12 +110,13 @@ pub(super) async fn insert(
     let row = match tx.dialect() {
         Dialect::Postgres => {
             "(?, CAST(CAST(? AS text) AS jsonb), ?, CAST(CAST(? AS text) AS timestamptz), \
-             CAST(CAST(? AS text) AS jsonb), ?, ?)"
+             CAST(CAST(? AS text) AS jsonb), ?, ?, 'ready')"
         }
-        _ => "(?, ?, ?, ?, ?, ?, ?)",
+        _ => "(?, ?, ?, ?, ?, ?, ?, 'ready')",
     };
     let into = format!(
-        "INSERT INTO {table} (id, task_data, name, run_at, tags, priority, unique_key) VALUES "
+        "INSERT INTO {table} (id, task_data, name, run_at, tags, priority, unique_key, status) \
+         VALUES "
     );
     let mut ids = Vec::with_capacity(jobs.len());
     let (unique, plain): (Vec<_>, Vec<_>) = jobs.iter().partition(|job| job.unique_key.is_some());
@@ -158,21 +159,13 @@ async fn insert_unique(
     job: &NewJob,
 ) -> std::result::Result<JobId, loco_orm::Error> {
     let key = job.unique_key.clone().unwrap_or_default();
-    // A worker can take the existing job between the insert and the lookup,
-    // leaving nothing queued under the key; the second insert then succeeds.
-    for _ in 0..2 {
-        let id = job.id_or_new();
-        let insert = bind(
-            raw::execute(sql).portable().named("Enqueue"),
-            job,
-            &id,
-            timestamp,
-        );
-        if insert.run().on(tx).await? > 0 {
-            return Ok(id);
-        }
+    // The unique index covers the jobs this version queues; those of 1.x are
+    // found by the lookup alone. Another process can queue the job after the
+    // lookup, and a worker can take it before the next one.
+    for _ in 0..3 {
         let queued = raw::query::<(String,)>(&format!(
-            "SELECT id FROM {table} WHERE name = ? AND unique_key = ? AND status = 'queued'"
+            "SELECT id FROM {table} WHERE name = ? AND unique_key = ? AND status IN ('queued', \
+             'ready') LIMIT 1"
         ))
         .portable()
         .bind(job.class.clone())
@@ -181,6 +174,16 @@ async fn insert_unique(
         .on(tx)
         .await?;
         if let Some((id,)) = queued {
+            return Ok(id);
+        }
+        let id = job.id_or_new();
+        let insert = bind(
+            raw::execute(sql).portable().named("Enqueue"),
+            job,
+            &id,
+            timestamp,
+        );
+        if insert.run().on(tx).await? > 0 {
             return Ok(id);
         }
     }
@@ -504,6 +507,22 @@ mod tests {
                     }
                     let ids = done.unwrap();
                     assert_eq!(jobs.len(), ids.len(), "{}", app.name);
+                    if app.inside {
+                        // A worker of 1.x would take a `queued` row.
+                        let table = if app.name.starts_with("SQLite") {
+                            "sqlt_loco_queue"
+                        } else {
+                            "pg_loco_queue"
+                        };
+                        let (seen,) = raw::query::<(i64,)>(&format!(
+                            "SELECT COUNT(*) FROM {table} WHERE status = 'queued'"
+                        ))
+                        .first()
+                        .await
+                        .unwrap()
+                        .unwrap();
+                        assert_eq!(seen, 0, "{}", app.name);
+                    }
                     for id in &ids {
                         assert!(jobs.iter().any(|job| &job.id == id), "{}: {id}", app.name);
                     }

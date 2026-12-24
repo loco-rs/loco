@@ -12,6 +12,7 @@ use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, trace};
 
+use super::JobStatus;
 use super::{
     execution::Execution,
     process::{self, ProcessId},
@@ -69,6 +70,45 @@ where
     Err(error.into())
 }
 
+/// The value the `status` column has for `status`.
+///
+/// Workers of 1.x take every `queued` row and give back `processing` ones, and
+/// cannot read the arguments of a job queued by this version. So its rows have
+/// two values that 1.x does not look for. Rows with the 1.x values are read as
+/// before: see [`in_list`].
+pub(super) fn stored(status: &JobStatus) -> &'static str {
+    match status {
+        JobStatus::Queued => "ready",
+        JobStatus::Processing => "running",
+        JobStatus::Completed => "completed",
+        JobStatus::Failed => "failed",
+        JobStatus::Cancelled => "cancelled",
+    }
+}
+
+/// Reads the `status` column, whichever version wrote it.
+pub(super) fn parse_status(stored: &str) -> std::result::Result<JobStatus, String> {
+    match stored {
+        "ready" => Ok(JobStatus::Queued),
+        "running" => Ok(JobStatus::Processing),
+        other => other.parse(),
+    }
+}
+
+/// The list for `status IN (..)` that finds the rows in one of `statuses`,
+/// whichever version wrote them.
+pub(super) fn in_list(statuses: &[JobStatus]) -> String {
+    statuses
+        .iter()
+        .map(|status| match status {
+            JobStatus::Queued => "'queued', 'ready'".to_string(),
+            JobStatus::Processing => "'processing', 'running'".to_string(),
+            other => format!("'{}'", stored(other)),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Converts a database row into a [`Job`] object.
 ///
 /// This function manually extracts the necessary fields from a row to populate a
@@ -114,7 +154,7 @@ where
         id: row.get("id"),
         name: row.get("name"),
         data: task_data(row)?,
-        status: row.get::<String, _>("status").parse().map_err(|err| {
+        status: parse_status(&row.get::<String, _>("status")).map_err(|err| {
             let status: String = row.get("status");
             tracing::error!(status, err = %err, "Unsupported job status in database");
             Error::string("invalid job status")

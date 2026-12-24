@@ -69,7 +69,7 @@ pub enum Error {
     #[error("{0}")]
     BadRequest(String),
 
-    #[error("{}", custom_error_text(.0, .1))]
+    #[error("{}", custom_error_text(*.0, .1))]
     CustomError(StatusCode, ErrorDetail),
 
     /// An app error that knows its own status: anything implementing
@@ -423,7 +423,7 @@ pub fn canonical_code(status: StatusCode) -> &'static str {
 /// What the log and the error reports say of a [`Error::CustomError`]: its code
 /// and description, else its status. Its field errors stay out: they can hold
 /// what a client sent.
-fn custom_error_text(status: &StatusCode, detail: &ErrorDetail) -> String {
+fn custom_error_text(status: StatusCode, detail: &ErrorDetail) -> String {
     let parts: Vec<&str> = [&detail.error, &detail.description]
         .into_iter()
         .filter_map(Option::as_deref)

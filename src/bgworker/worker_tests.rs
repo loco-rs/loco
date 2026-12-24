@@ -140,6 +140,76 @@ impl Backend {
             Kind::Redis => super::redis::tests::age_heartbeats(&self.uri, seconds).await,
         }
     }
+
+    /// How many jobs a worker or `jobs requeue` of 1.x would touch, by the
+    /// values it looks for.
+    async fn seen_by_1_x(&self) -> usize {
+        let count = match self.kind {
+            #[cfg(feature = "sqlite")]
+            Kind::Sqlite => {
+                let pool = sqlx::SqlitePool::connect(&self.uri).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM sqlt_loco_queue WHERE status IN ('queued', \
+                     'processing')",
+                )
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+            }
+            #[cfg(feature = "postgres")]
+            Kind::Postgres => {
+                let pool = sqlx::PgPool::connect(&self.uri).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM pg_loco_queue WHERE status IN ('queued', 'processing')",
+                )
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+            }
+            #[cfg(feature = "redis")]
+            Kind::Redis => return super::redis::tests::seen_by_1_x(&self.uri).await,
+        };
+        usize::try_from(count).unwrap()
+    }
+
+    /// Adds a job as 1.x stores it, an hour old, held by a worker when `held`.
+    async fn add_as_1_x(&self, id: &str, held: bool, unique_key: Option<&str>) {
+        let status = if held { "processing" } else { "queued" };
+        match self.kind {
+            #[cfg(feature = "sqlite")]
+            Kind::Sqlite => {
+                let pool = sqlx::SqlitePool::connect(&self.uri).await.unwrap();
+                sqlx::query(
+                    "INSERT INTO sqlt_loco_queue (id, name, task_data, status, run_at, \
+                     updated_at, unique_key) VALUES ($1, 'Job', '{\"n\":1}', $2, DATETIME('now', \
+                     '-1 hour'), DATETIME('now', '-1 hour'), $3)",
+                )
+                .bind(id)
+                .bind(status)
+                .bind(unique_key)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+            #[cfg(feature = "postgres")]
+            Kind::Postgres => {
+                let pool = sqlx::PgPool::connect(&self.uri).await.unwrap();
+                sqlx::query(
+                    "INSERT INTO pg_loco_queue (id, name, task_data, status, run_at, updated_at, \
+                     unique_key) VALUES ($1, 'Job', '{\"n\":1}', $2, NOW() - INTERVAL '1 hour', \
+                     NOW() - INTERVAL '1 hour', $3)",
+                )
+                .bind(id)
+                .bind(status)
+                .bind(unique_key)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+            #[cfg(feature = "redis")]
+            Kind::Redis => super::redis::tests::add_as_1_x(&self.uri, id, held).await,
+        }
+    }
 }
 
 /// Settings under which a dead worker is noticed after two seconds.
@@ -507,6 +577,124 @@ fn a_job_can_be_queued_before_a_worker_ever_ran() {
             assert_eq!(queue.get_jobs(None, None).await.unwrap().len(), 1);
         });
     }
+}
+
+#[test]
+fn a_worker_of_1_x_finds_no_job_of_this_version() {
+    on_each(|backend| async move {
+        let none = serde_json::Value::Null;
+        let queue = backend.queue(&none).await;
+        let name = || "Job".to_string();
+        let first = enqueue(&queue, "Job").await;
+        assert_eq!(backend.seen_by_1_x().await, 0, "enqueue");
+
+        Victim::start(&backend, none.clone()).await.kill();
+        assert_eq!(job(&queue, &first).await.status, JobStatus::Processing);
+        assert_eq!(backend.seen_by_1_x().await, 0, "a running job");
+        queue.requeue(&0).await.unwrap();
+        assert_eq!(job(&queue, &first).await.status, JobStatus::Queued);
+        assert_eq!(backend.seen_by_1_x().await, 0, "requeue");
+
+        let later = Utc::now() + chrono::Duration::hours(1);
+        let queued = queue.enqueue_at(name(), None, json!({}), None, None, later);
+        queued.await.unwrap();
+        let jobs = vec![(json!({}), None), (json!({}), Some(1))];
+        queue.enqueue_batch(name(), None, jobs, None).await.unwrap();
+        let mut deferred = super::NewJob::new("Job", json!({}));
+        deferred.id = Some(deferred.id_or_new());
+        queue.0.enqueue_deferred(vec![deferred]).await.unwrap();
+        let mut expected = 5;
+        if queue.describe() != "redis queue" {
+            let key = "once".to_string();
+            let queued = queue.enqueue_unique(name(), None, json!({}), None, None, key);
+            queued.await.unwrap();
+            expected += 1;
+        }
+        let all = queue
+            .get_jobs(Some(&vec![JobStatus::Queued]), None)
+            .await
+            .unwrap();
+        assert_eq!(all.len(), expected);
+        assert_eq!(backend.seen_by_1_x().await, 0, "the other ways to queue");
+
+        // A failed job is retried, and a job is given back by a stopping worker.
+        let runs = Arc::new(AtomicUsize::new(0));
+        let fails = || async { Err(crate::Error::string("no")) };
+        let worker = Worker::start(&backend, &none, handler(&runs, fails)).await;
+        until("a job fails", async || {
+            let failed = queue.get_jobs(Some(&vec![JobStatus::Failed]), None).await;
+            !failed.unwrap().is_empty()
+        })
+        .await;
+        worker.stop().await;
+        assert!(queue.retry_failed(None).await.unwrap() > 0);
+        assert_eq!(backend.seen_by_1_x().await, 0, "retry");
+    });
+}
+
+#[test]
+fn jobs_of_1_x_run_and_are_listed_cancelled_and_cleared() {
+    on_each(|backend| async move {
+        let none = serde_json::Value::Null;
+        let queue = backend.queue(&none).await;
+        queue.setup().await.unwrap();
+        backend.add_as_1_x("waiting", false, None).await;
+        backend.add_as_1_x("held", true, None).await;
+        assert_eq!(backend.seen_by_1_x().await, 2);
+        assert_eq!(job(&queue, "waiting").await.status, JobStatus::Queued);
+        assert_eq!(job(&queue, "held").await.status, JobStatus::Processing);
+        let held = queue.get_job("held").await.unwrap().unwrap();
+        assert_eq!(held.status, JobStatus::Processing);
+
+        queue.requeue(&30).await.unwrap();
+        assert_eq!(job(&queue, "held").await.status, JobStatus::Queued);
+        let runs = Arc::new(AtomicUsize::new(0));
+        let worker = Worker::start(&backend, &none, handler(&runs, || async { Ok(()) })).await;
+        until("both jobs run", async || {
+            job(&queue, "waiting").await.status == JobStatus::Completed
+                && job(&queue, "held").await.status == JobStatus::Completed
+        })
+        .await;
+        worker.stop().await;
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+        assert_eq!(backend.seen_by_1_x().await, 0);
+
+        backend.add_as_1_x("cancelled", false, None).await;
+        queue.cancel_jobs("Job").await.unwrap();
+        assert_eq!(job(&queue, "cancelled").await.status, JobStatus::Cancelled);
+
+        backend.add_as_1_x("queued", false, None).await;
+        backend.add_as_1_x("processing", true, None).await;
+        let unfinished = vec![JobStatus::Queued, JobStatus::Processing];
+        queue.clear_by_status(unfinished.clone()).await.unwrap();
+        let left = queue.get_jobs(Some(&unfinished), None).await.unwrap();
+        assert!(left.is_empty(), "{left:?}");
+        assert_eq!(backend.seen_by_1_x().await, 0);
+    });
+}
+
+#[test]
+fn a_unique_job_that_1_x_queued_is_not_queued_again() {
+    on_each(|backend| async move {
+        let queue = backend.queue(&serde_json::Value::Null).await;
+        if queue.describe() == "redis queue" {
+            return;
+        }
+        queue.setup().await.unwrap();
+        backend.add_as_1_x("theirs", false, Some("once")).await;
+        let once = || Some("once".to_string());
+        let id = queue
+            .enqueue_unique("Job".into(), None, json!({}), None, None, once().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(id.as_deref(), Some("theirs"));
+
+        let mut deferred = super::NewJob::new("Job", json!({}));
+        deferred.id = Some(deferred.id_or_new());
+        deferred.unique_key = once();
+        queue.0.enqueue_deferred(vec![deferred]).await.unwrap();
+        assert_eq!(queue.get_jobs(None, None).await.unwrap().len(), 1);
+    });
 }
 
 /// Runs `test` on every backend at the same time, each on one thread, whose log
