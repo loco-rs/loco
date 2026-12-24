@@ -118,7 +118,11 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
             }
             _ => owner.to_string(),
         };
-        if !owner.contains("::")
+        // Only the path before the generic arguments says whose code it is: a frame that was inlined
+        // may be printed as `create<app::Post>` or `{async_block#0}<app::Post>`, without its crate.
+        let path = owner.split('<').next().unwrap_or_default();
+        if !path.contains("::")
+            || path.starts_with('{')
             || LIBRARIES
                 .iter()
                 .chain(libraries)
@@ -143,6 +147,28 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::raised_in;
+
+    #[test]
+    fn a_frame_without_its_crate_is_not_judged_by_its_generic_arguments() {
+        for library_frame in [
+            "{async_block#0}<app::models::Post>",
+            "{impl#4}::create<app::models::Post>",
+            "create<app::models::Post, app::models::Post>",
+            "{closure#0}<app::models::Post>",
+        ] {
+            let trace = format!(
+                "   0: {library_frame}\n\
+                 \x20            at ./src/write/build.rs:109:9\n\
+                 \x20  1: <app::Wrapper<framework::Page>>::load\n\
+                 \x20            at ./src/models/post.rs:7:5\n"
+            );
+            assert_eq!(
+                raised_in(&trace, &["framework::"]).as_deref(),
+                Some("<app::Wrapper<framework::Page>>::load (./src/models/post.rs:7)"),
+                "{library_frame}"
+            );
+        }
+    }
 
     #[test]
     fn the_first_frame_of_the_app_is_named() {
