@@ -50,7 +50,12 @@ fn deploy_files(
     assert!(entrypoint.contains("my_app-cli start --all"));
     assert_eq!(
         entrypoint.contains("db prepare --write"),
+        // A queue in a SQL database has tables to create too.
         db != DBOption::None
+            || matches!(
+                background,
+                BackgroundOption::QueuePostgres | BackgroundOption::QueueSqlite
+            )
     );
     assert!(read(&generator, ".dockerignore").contains("config/credentials/*.key"));
 

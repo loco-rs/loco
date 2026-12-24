@@ -1366,6 +1366,8 @@ async fn database_before_boot<H: Hooks>(
         DbCommands::Create => {
             logger::init::<H>(&config.logger)?;
             audit.into_iter().for_each(Audit::log);
+            // First: `create` refuses a database that is there.
+            db::create_queue_database(config).await?;
             db::create(&config.database.uri).await?;
             Ok(Some(Reply {
                 json: serde_json::json!({ "created": true }),
@@ -1385,6 +1387,9 @@ async fn database_before_boot<H: Hooks>(
         // `db prepare` creates the database first.
         DbCommands::Prepare => {
             if let Some(created) = db::create_if_missing(&config.database.uri).await? {
+                println!("{created}");
+            }
+            if let Some(created) = db::create_queue_database(config).await? {
                 println!("{created}");
             }
             Ok(None)

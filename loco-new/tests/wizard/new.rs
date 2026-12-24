@@ -19,22 +19,6 @@ use loco::{
     OS,
 };
 
-// #[rstest::rstest]
-// fn test_all_combinations(
-//     #[values(DBOption::None, DBOption::Sqlite)] db: DBOption,
-//     #[values(
-//         BackgroundOption::Async,
-//         BackgroundOption::Queue,
-//         BackgroundOption::Blocking,
-//         BackgroundOption::None
-//     )]
-//     background: BackgroundOption,
-//     #[values(AssetsOption::Serverside, AssetsOption::Clientside,
-// AssetsOption::None)]     asset: AssetsOption,
-// ) {
-//     test_combination(db, background, asset, true);
-// }
-
 // when running locally set LOCO_DEV_MODE_PATH=<to local loco path>
 #[rstest::rstest]
 // Serialized: every combo builds into one shared CARGO_TARGET_DIR (see
@@ -84,24 +68,6 @@ fn test_embedded_assets_serverside_builds() {
     );
 }
 
-/// Guarantees one combination at a time, whatever the attributes expand to.
-///
-/// Every combination builds an app named `test-loco-template` with a
-/// `migration v0.1.0` beside it into one shared `CARGO_TARGET_DIR`, so two
-/// combinations running at once write the same artifact filenames. `#[serial]`
-/// is supposed to prevent that, but it is propagated onto rstest's generated
-/// cases by attribute expansion — and it demonstrably did not hold: a matrix
-/// run caught app `E9B4V` running `Compiling migration v0.1.0` in the middle of
-/// app `MJHmN`'s doctest phase, and that doctest then died on
-/// `extern location for migration does not exist` because its rlib had been
-/// replaced underneath it. The case passes alone.
-///
-/// An explicit lock does not care how the attributes expanded. Poisoning is
-/// ignored on purpose: a panicking combination has already failed and reported,
-/// and turning that into a cascade of poisoned-lock failures in every later
-/// combination would bury the one real error.
-static ONE_COMBINATION_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 fn test_combination(
     db: DBOption,
     asset: AssetsOption,
@@ -109,9 +75,7 @@ fn test_combination(
     test_generator: bool,
     embedded_assets: bool,
 ) {
-    let _serialized = ONE_COMBINATION_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _serialized = super::one_at_a_time();
 
     let test_dir = tree_fs::TreeBuilder::default().drop(true);
 
@@ -153,31 +117,12 @@ fn test_combination(
     env_map.remove("RUST_MIN_STACK");
     env_map.insert("DB_CONNECT_TIMEOUT".into(), "2000".into());
     env_map.insert("DB_IDLE_TIMEOUT".into(), "2000".into());
-    // Build every generated app into ONE shared, persistent target dir instead
-    // of a fresh multi-GB `target/` inside each (ephemeral) tree_fs dir. This
-    // keeps the dependency build cache warm across combos (loco-rs is compiled
-    // once, not per-combo) and — crucially — means an aborted/killed run leaks
-    // only small source temp dirs, never gigabytes of build artifacts. The
-    // combos run sequentially, so the shared target dir sees no concurrent use.
-    //
-    // Exception: `embedded_assets` locates the application by walking up from
-    // `OUT_DIR` to a directory named `target`, so a relocated target dir makes
-    // it embed nothing. That combo builds in-tree instead — see
-    // `build/embedded_assets.rs::find_app_directory`.
-    if !embedded_assets {
-        let shared_target = std::env::temp_dir().join("loco-new-wizard-target");
-        env_map.insert(
-            "CARGO_TARGET_DIR".into(),
-            shared_target.to_string_lossy().into_owned(),
-        );
-    } else {
-        // Set, not just unset: a `target-dir` in the developer's own cargo
-        // config would relocate it too.
-        env_map.insert(
-            "CARGO_TARGET_DIR".into(),
-            test_dir.root.join("target").to_string_lossy().into_owned(),
-        );
-    }
+    env_map.insert("CARGO_INCREMENTAL".into(), "0".into());
+    env_map.insert("CARGO_PROFILE_DEV_DEBUG".into(), "0".into());
+    env_map.insert(
+        "CARGO_TARGET_DIR".into(),
+        super::shared_target().to_string_lossy().into_owned(),
+    );
 
     let test_dir_root = test_dir.root.clone();
     let tester = Tester {

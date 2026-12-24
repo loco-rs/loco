@@ -73,6 +73,15 @@ jobs:
         with:
           tool-cache: false
 
+      # A `services:` block fails on the Windows runner.
+      - name: Start PostgreSQL and Redis
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          docker run -d -p 6379:6379 redis:7
+          docker run -d -p 5432:5432 -e POSTGRES_USER=loco -e POSTGRES_PASSWORD=loco --name pg postgres:16
+          timeout 60 sh -c 'until docker exec pg pg_isready -h localhost -U loco; do sleep 1; done'
+          echo "LOCO_TEST_POSTGRES_URL=postgres://loco:loco@localhost:5432" >> $GITHUB_ENV
+
       - name: Run cargo test
         run: cargo test --all-features -- --test-threads 1
         working-directory: ./loco-new

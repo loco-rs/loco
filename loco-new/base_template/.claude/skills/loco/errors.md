@@ -337,7 +337,7 @@ order; most of these disappear a step at a time.
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
 | `cannot find type Routes` / `unresolved import loco_rs::controller::AppRoutes` | Draw the route in `src/routes.rs`; remove `routes()` from the controller and make its handlers `pub`. |
 | `lifetime parameters or bounds on associated function boot do not match the trait declaration` (E0195) | A leftover `#[async_trait]`. Remove it from `impl Hooks`, `impl Task` and `impl Job`. |
-| `not all trait items implemented, missing: migrations` (E0046) | `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
+| It compiles, but `no such table`, and `cargo loco db status` lists no migrations | `impl Hooks` has no `migrations`: `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
 | `method register_tasks is not a member of trait Hooks` (E0407) | It is `fn tasks(tasks: &mut Tasks)`. |
 | `struct takes 0 generic arguments` / `function takes 1 generic argument but 2 were supplied` on `create_app` or `cli::main` | Drop `Migrator`: `create_app::<Self>`, `cli::main::<App>()`. |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` (E0277) | `Id::new(params.user_id)`, or take `Id<User>` in the params. |

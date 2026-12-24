@@ -248,8 +248,8 @@ fn test_tests_mod_rs(
     assertion::string::assert_line_regex(&content, "(?m)^mod jobs;$");
 }
 
-/// The Postgres queue shares `DATABASE_URL` with the database, so its default
-/// must name the same database: `<app>_development` / `<app>_test`, not a
+/// The Postgres queue of a Postgres app shares `DATABASE_URL` with the database;
+/// any other app names it with `QUEUE_URL`. The default is the app's own name: `<app>_development` / `<app>_test`, not a
 /// hardcoded `loco_development` that a fresh app never creates.
 #[rstest]
 fn postgres_queue_uri_defaults_to_the_apps_database(
@@ -278,7 +278,18 @@ fn postgres_queue_uri_defaults_to_the_apps_database(
         "queue.uri default should be {expected}: {queue_uri}"
     );
 
-    if db == DBOption::Postgres {
+    let variable = if db == DBOption::Postgres {
+        "DATABASE_URL"
+    } else {
+        "QUEUE_URL"
+    };
+    assert!(
+        queue_uri.contains(&format!("name=\"{variable}\"")),
+        "queue.uri reads {variable}: {queue_uri}"
+    );
+
+    // An app whose only database is the queue's opens that one.
+    if db != DBOption::Sqlite {
         let db_uri = assertion::yaml::get_value_at_path(&content, &["database", "uri"])
             .and_then(serde_yaml::Value::as_str)
             .expect("database.uri");

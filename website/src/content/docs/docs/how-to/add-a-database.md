@@ -7,7 +7,7 @@ sidebar:
 
 **Goal:** add a database to an app you generated **without** one.
 
-Choosing no database at `loco new` is not a small switch — it leaves out the database features (`sqlite` and `postgres`), which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the required `Hooks::migrations` method. No generator reverses it, so this page is the procedure. Budget half an hour.
+Choosing no database at `loco new` is not a small switch — it leaves out the database features (`sqlite` and `postgres`), which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the `Hooks::migrations` method. No generator reverses it, so this page is the procedure. Budget half an hour.
 
 :::note
 If you are *starting* a new app, pick a database at the prompt instead. It is much cheaper than this page.
@@ -69,7 +69,7 @@ pub mod views;
 
 ## 4. Wire `Hooks`
 
-The database feature makes **one more `Hooks` method required** — it has no default body, so `impl Hooks for App` will not compile until it exists. In `src/app.rs`:
+The database feature adds the `Hooks::migrations` method. Its default is an empty list, so tell Loco about yours in `src/app.rs`:
 
 ```rust
 fn migrations() -> loco_rs::orm::migrate::Migrations {
@@ -79,7 +79,7 @@ fn migrations() -> loco_rs::orm::migrate::Migrations {
 
 `boot` (`create_app::<Self>(..)`) and the binary (`cli::main::<App>()`) stay exactly as they are — no extra type parameter.
 
-The feature also adds `truncate` and `seed` hooks. Both have defaults (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
+The feature also adds `truncate` and `seed` hooks. Both have defaults too (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
 
 And `tests/mod.rs` gains its models module once you have model tests:
 

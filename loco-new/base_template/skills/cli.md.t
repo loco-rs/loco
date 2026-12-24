@@ -33,6 +33,122 @@ Alias: `s`
 - `-b, --binding <BINDING>`: server bind address
 - `-p, --port <PORT>`: server port address
 - `-n, --no-banner`: disable the banner display
+{%- if settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
+
+## `cargo loco db`
+
+Perform DB operations
+
+- `-v, --verbose`: Also log every SQL statement (by default only one line per migration is printed, unless the log level is `trace`)
+
+## `cargo loco db create`
+
+Create the database
+
+With `--json`: `created` (boolean)
+
+## `cargo loco db prepare`
+
+Create the database if it is missing, then load the schema (or migrate) and seed an empty database, or migrate one that has recorded migrations. Drops nothing
+
+With `--json`: `output` (array)
+
+## `cargo loco db drop`
+
+Drop the database
+
+With `--json`: `output` (array)
+
+## `cargo loco db migrate`
+
+Migrate schema (up)
+
+With `--json`: `output` (array)
+
+## `cargo loco db rollback [STEPS]`
+
+Roll back the last migration, or add a number to roll back several (i.e. `rollback 2`)
+
+- `[STEPS]`: The number of migrations to rollback (default `1`)
+
+With `--json`: `output` (array)
+
+## `cargo loco db redo [STEPS]`
+
+Roll back the last migrations and apply them again
+
+- `[STEPS]`: The number of migrations to redo (default `1`)
+
+With `--json`: `output` (array)
+
+## `cargo loco db reset`
+
+Drop everything in the database, reapply all migrations and seed the database
+
+With `--json`: `output` (array)
+
+## `cargo loco db status`
+
+Migration status
+
+With `--json`: `output` (array)
+
+## `cargo loco db truncate`
+
+Truncate data in tables (without dropping)
+
+With `--json`: `output` (array)
+
+## `cargo loco db seed`
+
+Seed your database with initial data, or dump it with `Hooks::dump`
+
+- `-r, --reset`: Clears all data in the database before seeding
+- `-d, --dump`: Dumps the database through `Hooks::dump`
+- `--from <FROM>`: The folder of seed files (default `db/seeds`)
+
+With `--json`: `output` (array)
+
+## `cargo loco db schema`
+
+Dump the database schema to `db/schema.rs` (the default), or load it
+
+## `cargo loco db schema dump`
+
+Write the database schema to `db/schema.rs`
+
+With `--json`: `output` (array)
+
+## `cargo loco db schema load`
+
+Empty the database and build it from `Hooks::schema`, recording the migrations the schema holds as applied
+
+With `--json`: `output` (array)
+
+## `cargo loco db fixtures`
+
+Load the test fixtures into the database
+
+## `cargo loco db fixtures load`
+
+Replace the rows of every table that has a fixture file
+
+- `--from <FROM>`: The fixture folder (default `tests/fixtures`)
+
+With `--json`: `output` (array)
+
+## `cargo loco db migrations`
+
+Carry over the migration records of a database Loco 1.x migrated
+
+## `cargo loco db migrations import`
+
+Record in `schema_migrations` the migrations `seaql_migrations` lists as applied, once every one of them is in the app
+
+- `--dry-run`: Print what would be recorded and change nothing
+
+With `--json`: `output` (array)
+{%- endif %}
 
 ## `cargo loco app`
 
@@ -173,6 +289,39 @@ Run the scheduler
 code generation creates a set of files and code templates based on a predefined set of rules
 
 Alias: `g`
+{%- if settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
+
+## `cargo loco generate model <NAME> [FIELDS]...`
+
+Generates a new model file for defining the data structure of your application, and test file logic
+
+- `<NAME>`: Name of the thing to generate
+- `--without-tz`: Generate model without timestamps (`created_at`, `updated_at` columns)
+- `[FIELDS]...`: Model fields, eg. title:string hits:int
+
+With `--json`: `output` (array)
+
+## `cargo loco generate migration <NAME> [FIELDS]...`
+
+Generates a new migration file
+
+- `<NAME>`: Name of the migration to generate
+- `--without-tz`: Generate migration without timestamps (`created_at`, `updated_at` columns)
+- `[FIELDS]...`: Table fields, eg. title:string hits:int
+
+With `--json`: `output` (array)
+
+## `cargo loco generate scaffold <NAME> [FIELDS]...`
+
+Generates a CRUD scaffold, model and controller
+
+- `<NAME>`: Name of the thing to generate
+- `--without-tz`: Generate scaffold without timestamps (`created_at`, `updated_at` columns)
+- `--no-auth`: Let anyone reach the routes. By default they need a signed-in user, which takes an app with authentication
+- `[FIELDS]...`: Model fields, eg. title:string hits:int
+
+With `--json`: `output` (array)
+{%- endif %}
 
 ## `cargo loco generate controller <NAME> [ACTIONS]...`
 
@@ -197,6 +346,14 @@ With `--json`: `output` (array)
 Generate a scheduler jobs configuration template
 
 With `--json`: `output` (array)
+{%- if settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
+
+## `cargo loco generate attachments`
+
+Set up file attachments: the migration for their two tables and the route that serves them
+
+With `--json`: `output` (array)
+{%- endif %}
 
 ## `cargo loco generate job <NAME>`
 
@@ -230,6 +387,14 @@ Generate data loader
 - `<NAME>`: Name of the thing to generate
 
 With `--json`: `output` (array)
+{%- if settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
+
+## `cargo loco generate authentication`
+
+Generate sign-in with an email address and a password: the `User` and `Session` models, their migration, controllers and mailer
+
+With `--json`: `output` (array)
+{%- endif %}
 
 ## `cargo loco generate oauth <PROVIDER>`
 

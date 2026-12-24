@@ -11,7 +11,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
   | Before | After |
   |---|---|
   | `src/models/_entities/*.rs` from `cargo loco db entities`, plus an `ActiveModel` | one `#[model(crate = loco_rs::orm)]` struct per table in `src/models/<name>.rs`; `db entities` and `sea-orm-cli` are gone |
-  | the `migration/` crate and its `Migrator` | `src/migrations/` in the app crate, `loco_rs::orm::migrations!(..)`, and the required hook `Hooks::migrations` |
+  | the `migration/` crate and its `Migrator` | `src/migrations/` in the app crate, `loco_rs::orm::migrations!(..)`, and the hook `Hooks::migrations` |
   | `loco_rs::schema::*` helpers | the schema DSL, `loco_rs::orm::migrate::prelude::*` |
   | `create_app::<Self, Migrator>(..)`, `cli::main::<App, Migrator>()` | `create_app::<Self>(..)`, `cli::main::<App>()` |
   | `ctx.db: DatabaseConnection`, passed to every query | `ctx.db: loco_rs::orm::Db`; a query runs on the database in scope, or on the one given with `.on(&db)` |
@@ -219,6 +219,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- `db create`, `db prepare` and the test harness also create the queue's PostgreSQL database when it is not the app's.
+- Every combination `loco new` offers compiles and passes its tests. An app without a database whose queue is in PostgreSQL or SQLite did not. `Hooks::migrations` has a default for it, an empty list.
+- `embedded-assets` finds the app's `assets/` when the target directory is somewhere else: new apps set `LOCO_APP_DIR` in `.cargo/config.toml`.
+- `/` answers in a new app without pages, with the JSON `/api` had.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.

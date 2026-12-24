@@ -1,3 +1,4 @@
+{%- set sql_queue = settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] -%}
 # Loco configuration file documentation
 
 # Application logging configuration
@@ -98,8 +99,13 @@ queue:
   # Dangerously flush all data in Redis on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% elif settings.background.queue_kind == "Postgres" %}
-  # Postgres connection URI
+  {%- if settings.db and settings.db.kind == "pg" %}
+  # The queue lives in the app database.
   uri: <%= get_env(name="DATABASE_URL", default="postgres://loco:loco@localhost:5432/{{settings.package_name}}_development") %>
+  {%- else %}
+  # Postgres connection URI. `cargo loco db prepare` creates the database.
+  uri: <%= get_env(name="QUEUE_URL", default="postgres://loco:loco@localhost:5432/{{settings.package_name}}_development") %>
+  {%- endif %}
   # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% elif settings.background.queue_kind == "Sqlite" %}
@@ -162,12 +168,22 @@ errors:
 #      - client_identifier: google # Identifier for the OAuth2 provider. Replace 'google' with your provider's name if different, must be unique within the oauth2 config.
 #        ... other fields
 
-{%- if settings.db %}
+{%- if settings.db or sql_queue %}
 
 # Database Configuration
 database:
+{%- if settings.db %}
   # Database connection URI
   uri: <%= get_env(name="DATABASE_URL", default="{{settings.db.endpoint | replace(from='NAME', to=settings.package_name) | replace(from='ENV', to='development')}}") %>
+{%- else %}
+  # The app has no tables of its own: this is the database of the queue, which
+  # `cargo loco db prepare` creates.
+{%- if settings.background.queue_kind == "Postgres" %}
+  uri: <%= get_env(name="QUEUE_URL", default="postgres://loco:loco@localhost:5432/{{settings.package_name}}_development") %>
+{%- else %}
+  uri: <%= get_env(name="QUEUE_URL", default="sqlite://loco_development.sqlite?mode=rwc") %>
+{%- endif %}
+{%- endif %}
   # When enabled, the sql query will be logged.
   enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
   # Set the timeout duration when acquiring a connection.
@@ -176,7 +192,7 @@ database:
   idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="300000") %>
   # Minimum number of connections for a pool.
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
-{%- if settings.db.kind == "pg" %}
+{%- if (settings.db and settings.db.kind == "pg") or (not settings.db and settings.background.queue_kind == "Postgres") %}
   # Maximum number of connections for a pool. More than one, so code that holds
   # a transaction (or a lock) while another query or a background job needs a
   # connection does not stall until `connect_timeout` fails it.

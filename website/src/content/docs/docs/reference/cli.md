@@ -101,6 +101,7 @@ Source: `loco-new/src/settings.rs:58-89`.
 - DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, features = `["cli"]`.
 - A standalone queue adds the feature of its backend when it is not there yet: `redis`, `postgres` or `sqlite`.
 - `auth` and `mailer` scaffolding are enabled iff DB is enabled.
+- DB disabled with a SQL queue → `DATABASE_URL` is not read; the `database:` block of `config/*.yaml` names the queue's database (`QUEUE_URL`), and `db prepare` creates it. The app has no models or migrations of its own.
 - The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the database-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
 - Serverside assets → generated `Initializers { view_engine: true }`.
 - `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `2.0`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
@@ -150,8 +151,8 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 
 | Command | Flags | Purpose |
 |---|---|---|
-| `create` | — | Create the database |
-| `prepare` | — | Create the database if it is missing. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
+| `create` | — | Create the database, and the one of the queue when a SQL queue has its own |
+| `prepare` | — | Create the database if it is missing, and the one of the queue when a SQL queue has its own. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
 | `drop` | — | Drop the database |
 | `migrate` | — | Apply all pending migrations. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
 | `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |

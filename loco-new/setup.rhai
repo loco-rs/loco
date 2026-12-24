@@ -20,7 +20,8 @@ gen.copy_dir_to(".claude/skills", ".agents/skills");
 for dir in [".claude/skills/loco", ".agents/skills/loco"] {
   gen.copy_template_to("skills/app.md.t", dir + "/app.md");
   if !db {
-    // Without a database there are no `db` and console commands.
+    // Without a database there are no console commands, and no `db` commands
+    // unless the queue is in one.
     gen.copy_template_to("skills/cli.md.t", dir + "/cli.md");
   }
 }
@@ -131,8 +132,10 @@ if settings.auth {
    // files above to find out what kind of app this is, so it runs last.
    run_authentication = true;
 } 
-else {
-   gen.copy_file("src/controllers/home.rs");        // Home controller if auth not enabled
+
+// The JSON home: `/api` without sign-in, and `/` without pages.
+if !settings.auth || settings.asset == () {
+   gen.copy_file("src/controllers/home.rs");        // Home controller
    gen.copy_file("src/views/home.rs");              // Home views
    gen.copy_template("tests/requests/home.rs.t");   // Home tests template
 }

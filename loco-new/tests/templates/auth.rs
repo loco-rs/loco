@@ -111,7 +111,7 @@ fn the_generated_jwt_secrets_are_base64() {
         let content = assertion::yaml::load(generator.path(&format!("config/{env}.yaml")));
         let secret = content["auth"]["jwt"]["secret"].as_str().expect("a secret");
         assert!(
-            secret.len() % 4 == 0
+            secret.len().is_multiple_of(4)
                 && secret
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/')),
@@ -149,12 +149,18 @@ fn test_src_controllers_mod_rs(#[values(true, false)] auth: bool) {
 }
 
 #[rstest]
-fn test_src_views_mod_rs(#[values(true, false)] auth: bool) {
+fn the_root_answers_without_a_frontend(#[values(true, false)] auth: bool) {
     let generator = run_generator(auth, DBOption::Sqlite);
-    let content =
-        std::fs::read_to_string(generator.path("src/views/mod.rs")).expect("could not open file");
-
-    assert_eq!(content.contains("pub mod home;"), !auth, "{content}");
+    for file in ["src/views/mod.rs", "src/controllers/mod.rs"] {
+        let content = std::fs::read_to_string(generator.path(file)).expect("could not open file");
+        assert!(content.contains("pub mod home;"), "{file}: {content}");
+    }
+    let routes =
+        std::fs::read_to_string(generator.path("src/routes.rs")).expect("could not open file");
+    assert!(
+        routes.contains("routes.root(controllers::home::current);"),
+        "{routes}"
+    );
 }
 
 #[rstest]

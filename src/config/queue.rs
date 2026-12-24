@@ -29,6 +29,18 @@ impl QueueConfig {
             Self::Sqlite(config) => config.dangerously_flush,
         }
     }
+
+    /// The URI of the database that holds the jobs, when one does.
+    #[cfg(loco_db)]
+    pub(crate) fn database_uri(&self) -> Option<&str> {
+        match self {
+            #[cfg(feature = "postgres")]
+            Self::Postgres(config) => Some(&config.uri),
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(config) => Some(&config.uri),
+            Self::Redis(_) => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

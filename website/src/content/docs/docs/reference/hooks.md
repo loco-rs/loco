@@ -15,7 +15,6 @@ No default implementation. The trait will not compile without these. Methods sho
 |---|---|---|
 | `app_name` | `fn app_name() -> &'static str` | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
 | `routes` | `fn routes(routes: &mut RouteSet)` | Draws the application's routes. Starters call `routes::draw(routes)`, which lives in `src/routes.rs`. See [Add a controller](/docs/how-to/add-controller). |
-| `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever a database feature is on, so a missing list is a compile error rather than a database that silently never migrates. |
 
 ## Provided methods
 
@@ -38,6 +37,7 @@ Have a default implementation; override to change behavior.
 | `log_layers` | `fn log_layers(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` | Adds no layers to Loco's logger. |
 | `tasks` | `fn tasks(_tasks: &mut Tasks)` | Registers no tasks. Override to add `cargo loco task` entries. |
 | `jobs` | `fn jobs(_jobs: &mut Jobs)` | Registers no jobs. List every `Job` type here so a worker can run what `perform_later` queued. |
+| `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` | Returns an empty list, for an app whose only database is the one of its queue. Override with `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. `cargo loco doctor --wiring` reports a migration file that is not in the list. |
 | `schema` | `#[cfg(loco_db)] fn schema() -> Option<fn(&mut Schema)>` | Returns `None`, so `cargo loco db schema load` refuses. The first `cargo loco db schema dump` writes this method, returning the schema in `db/schema.rs`. |
 | `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Runs at boot when `database.dangerously_truncate` is `true`. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
 | `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` | Seeds nothing (logs that it is not overridden). Override to load the files in `path` (`db/seeds`) model by model: `db::seed::<User>(&ctx.db, &path.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |

@@ -601,6 +601,7 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
         if SqliteFile::parse(uri).is_none() && !loco_orm::Db::database_exists(uri).await? {
             loco_orm::Db::create_database(uri, None).await?;
         }
+        crate::db::create_queue_database(config).await?;
         let ctx = Box::pin(boot::create_context::<H>(
             &Environment::Test,
             config.clone(),

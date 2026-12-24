@@ -6,7 +6,7 @@ use loco_rs::testing::prelude::*;
 async fn can_get_home() -> Result<()> {
     let app = boot_test::<App>().await?;
 
-    let res = app.request.get("/api").await;
+    let res = app.request.get("{% if settings.auth %}/{% else %}/api{% endif %}").await;
 
     res.assert_status_ok();
     res.assert_json(&serde_json::json!({
@@ -15,3 +15,13 @@ async fn can_get_home() -> Result<()> {
     }));
     Ok(())
 }
+{%- if not settings.auth and not settings.asset %}
+
+#[tokio::test]
+async fn the_root_answers() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    app.request.get("/").await.assert_status_ok();
+    Ok(())
+}
+{%- endif %}

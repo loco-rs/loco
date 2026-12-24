@@ -61,4 +61,5 @@ rstest = { version = "0.26.1" }
 serial_test = "3"
 mockall = "0.13.0"
 toml = "0.8.19"
+serde_json = "1"
 regex = "1.11.1"

@@ -844,9 +844,13 @@ pub trait Hooks: Send + 'static {
     fn middleware(_stack: &mut crate::controller::middleware::MiddlewareStack) {}
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with
-    /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
+    /// `loco_orm::migrations!`). None by default, for an app whose only database
+    /// is the one of its queue. `cargo loco doctor --wiring` reports a migration
+    /// file that is not in the list.
     #[cfg(loco_db)]
-    fn migrations() -> loco_orm::migrate::Migrations;
+    fn migrations() -> loco_orm::migrate::Migrations {
+        loco_orm::migrate::Migrations::new()
+    }
 
     /// The schema `cargo loco db schema load` builds the database from (Rails'
     /// `db/schema.rb`): the `schema` function of the file `cargo loco db schema dump`
