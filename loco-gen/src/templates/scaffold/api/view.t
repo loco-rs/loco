@@ -28,11 +28,11 @@ injections:
 {%- endif %}
 ---
 {% if prelude_use %}{{ prelude_use }}
-{% endif %}use ts_rs::TS;
-
+{% endif %}{% if typescript %}use ts_rs::TS;
+{% endif %}
 use crate::models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %};
 
-{% for e in enums %}#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
+{% for e in enums %}#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize{% if typescript %}, TS{% endif %})]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}#[serde(rename_all = "snake_case")]
 pub enum {{ e.enum_type }} {
@@ -56,17 +56,17 @@ impl From<{{ e.enum_type }}> for {{ model_module }}::{{ e.enum_type }} {
 }
 
 {% endfor -%}
-#[derive(serde::Serialize, serde::Deserialize, TS)]
+#[derive(serde::Serialize, serde::Deserialize{% if typescript %}, TS{% endif %})]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}pub struct {{ pascal_singular }}View {
-    #[ts(type = "number")]
-    pub id: i64,
-{% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
+{% if typescript %}    #[ts(type = "number")]
+{% endif %}    pub id: i64,
+{% for f in fields %}{% if typescript and f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
 {% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
-{% endfor -%}{% if with_tz %}    #[ts(type = "string")]
-    pub created_at: Timestamp,
-    #[ts(type = "string")]
-    pub updated_at: Timestamp,
+{% endfor -%}{% if with_tz %}{% if typescript %}    #[ts(type = "string")]
+{% endif %}    pub created_at: Timestamp,
+{% if typescript %}    #[ts(type = "string")]
+{% endif %}    pub updated_at: Timestamp,
 {% endif %}}
 
 impl {{ pascal_singular }}View {

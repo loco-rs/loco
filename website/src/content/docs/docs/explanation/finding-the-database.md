@@ -125,7 +125,7 @@ In a test the task uses the test's connection, so it sees the test's rows and is
 
 ## 5. Tests
 
-A request a test sends runs in the request scope as usual, and so does a job or task the test runs. A test that calls model code directly names the database: wrap the call in `app.scope(..)`, or use `.on(&app.ctx.db)`:
+A request a test sends runs in the request scope as usual, and so does a job or task the test runs. A test that calls model code directly wraps the call in `app.scope(..)`:
 
 ```rust
 #[tokio::test]

@@ -2,7 +2,7 @@
 source: loco-gen/tests/templates/task.rs
 expression: "fs::read_to_string(task_path.join(\"cleanup.rs\")).expect(\"Failed to read generated task file: cleanup.rs\")"
 ---
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct Cleanup;
 impl Task for Cleanup {
@@ -21,7 +21,7 @@ impl Task for Cleanup {
         // `cargo loco task cleanup key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
-        println!("Task Cleanup generated");
+        say_args(format_args!("Task Cleanup generated"));
         std::future::ready(Ok(()))
     }
 }

@@ -20,7 +20,7 @@ loco-rs = { version = "*", features = ["testing"] }
 
 ## 2. Write fixtures
 
-One YAML file per table under `tests/fixtures`, each row under a label:
+One YAML file per table under `tests/fixtures`, each row under a label. `generate model` writes the first two rows.
 
 ```yaml
 # tests/fixtures/users.yml
@@ -49,7 +49,7 @@ async fn finds_a_user_by_email() -> Result<()> {
 }
 ```
 
-A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`, or name the database on a query: `User::find(id).on(&app.ctx.db)`. `scope` takes a future; wrap several statements in `app.scope(async { .. })`.
+A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`. `scope` takes a future; wrap a query, or several statements, in an `async` block: `app.scope(async { User::count().await }).await?`.
 
 ## 4. Options
 

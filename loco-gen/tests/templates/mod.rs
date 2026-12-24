@@ -14,6 +14,7 @@ mod mailer;
 mod migration;
 #[cfg(feature = "with-db")]
 mod model;
+mod names;
 mod notifier;
 #[cfg(feature = "with-db")]
 mod oauth;
@@ -22,3 +23,5 @@ mod scaffold;
 mod scheduler;
 mod task;
 mod utils;
+#[cfg(feature = "with-db")]
+mod wiring;

@@ -6,13 +6,13 @@
 //! `Cargo.toml`. Every edit is planned before any is written, so a failure
 //! leaves the app untouched.
 
-use std::{fs, path::Path};
+use std::path::{Path, PathBuf};
 
 use rand::{distr::Alphanumeric, Rng};
 use serde_json::json;
 
 use super::{AppInfo, Error, GenerateResults, Result};
-use crate::RRgen;
+use crate::{files, RRgen};
 
 /// The environments a generated app has, and how each gets its values.
 pub const ENVIRONMENTS: [&str; 3] = ["development", "test", "production"];
@@ -30,7 +30,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
     let mut writes = Vec::new();
     for env in ENVIRONMENTS {
         let path = root.join("config").join(format!("{env}.yaml"));
-        let Ok(content) = fs::read_to_string(&path) else {
+        let Ok(content) = files::read_to_string(&path) else {
             continue;
         };
         let updated = add_provider(&content, provider, env)
@@ -46,7 +46,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
 
     let cargo_toml = root.join("Cargo.toml");
     let mut messages = vec![];
-    match fs::read_to_string(&cargo_toml)
+    match files::read_to_string(&cargo_toml)
         .ok()
         .and_then(|c| enable_feature(&c, "oauth"))
     {
@@ -69,7 +69,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
         }),
     )?;
     for (path, content) in writes {
-        fs::write(path, content)?;
+        files::write(&path, content)?;
     }
 
     let env = provider.to_uppercase();
@@ -89,7 +89,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
 }
 
 fn validate_name(provider: &str) -> Result<()> {
-    let ok = !provider.is_empty()
+    let ok = provider.starts_with(|c: char| c.is_ascii_lowercase())
         && provider
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
@@ -98,8 +98,8 @@ fn validate_name(provider: &str) -> Result<()> {
         Ok(())
     } else {
         Err(Error::Message(format!(
-            "`{provider}` is not a usable provider name: use lowercase letters, digits and `_` \
-             (e.g. github, google, okta)"
+            "`{provider}` is not a usable provider name: start with a lowercase letter \
+             and use lowercase letters, digits and `_` (e.g. github, google, okta)"
         )))
     }
 }
@@ -323,6 +323,40 @@ pub fn ensure_session(
     finish(&lines, content)
 }
 
+/// `content` with an `auth.jwt` that signs tokens, or `None` when it has one.
+/// Call it after [`ensure_session`], which writes the `auth:` it goes in.
+pub fn ensure_jwt(content: &str, env: &str) -> Option<String> {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let auth = (0..lines.len()).find(|&i| lines[i] == "auth:" || lines[i].starts_with("auth: "))?;
+    let end = (auth + 1..lines.len())
+        .find(|&i| is_top_level(&lines[i]))
+        .unwrap_or(lines.len());
+    if find_key(&lines, auth + 1, end, 2, "jwt").is_some() {
+        return None;
+    }
+    // Base64, so the letters before the random part make whole groups of four.
+    let secret = match env {
+        "production" => "<%= get_env(name=\"JWT_SECRET\") %>".to_string(),
+        "test" => format!("TestOnly{}", random(48)),
+        _ => format!("DevelopmentOnly/{}", random(48)),
+    };
+    // Below the last line of the section, not below the blank ones after it.
+    let last = (auth..end).rev().find(|&i| !lines[i].trim().is_empty())?;
+    insert_after(
+        &mut lines,
+        last,
+        [
+            "  jwt:".to_string(),
+            "    # Signs the tokens, in base64. Production reads JWT_SECRET:".to_string(),
+            "    # `openssl rand -hex 64`.".to_string(),
+            format!("    secret: {secret}"),
+            "    # Token expiration time in seconds".to_string(),
+            "    expiration: 604800 # 7 days".to_string(),
+        ],
+    );
+    Some(finish(&lines, content))
+}
+
 /// Inserts `block` below line `at`.
 fn insert_after(lines: &mut Vec<String>, at: usize, block: impl IntoIterator<Item = String>) {
     let rest = lines.split_off(at + 1);
@@ -336,6 +370,64 @@ fn finish(lines: &[String], original: &str) -> String {
         out.push('\n');
     }
     out
+}
+
+/// Turns `features` of `loco-rs` on in the app's `Cargo.toml`, and adds `axum`
+/// when the generated code names it. Returns the new file, if it changed, and
+/// what the app has to add by hand.
+///
+/// `loco-rs` without `default-features = false` already has the default ones,
+/// so `defaults` are left alone there.
+pub fn plan_features(
+    root: &Path,
+    features: &[&str],
+    defaults: &[&str],
+    axum: bool,
+) -> (Option<(PathBuf, String)>, Vec<String>) {
+    let mut messages = Vec::new();
+    let path = root.join("Cargo.toml");
+    let Ok(before) = files::read_to_string(&path) else {
+        return (None, messages);
+    };
+    let mut content = before.clone();
+    let has_defaults = !before.lines().any(|line| {
+        line.trim_start().starts_with("loco-rs") && line.contains("default-features = false")
+    });
+    for feature in features {
+        if has_defaults && defaults.contains(feature) {
+            continue;
+        }
+        match enable_feature(&content, feature) {
+            Some(Edit::Changed(updated)) => content = updated,
+            Some(Edit::Unchanged) => {}
+            None => messages.push(format!(
+                "Enable the `{feature}` feature on `loco-rs` in Cargo.toml: \
+                 loco-rs = {{ ..., features = [\"{feature}\"] }}"
+            )),
+        }
+    }
+    if axum {
+        content = add_axum(&content);
+    }
+    ((content != before).then_some((path, content)), messages)
+}
+
+/// Adds `axum` to `[dependencies]`, unless the app depends on it.
+fn add_axum(cargo_toml: &str) -> String {
+    let named = |line: &str| {
+        line.split(['=', '.'])
+            .next()
+            .is_some_and(|key| key.trim() == "axum")
+            || line.trim() == "[dependencies.axum]"
+    };
+    let mut lines: Vec<String> = cargo_toml.lines().map(str::to_string).collect();
+    match lines.iter().position(|l| l.trim() == "[dependencies]") {
+        Some(deps) if !cargo_toml.lines().any(named) => {
+            lines.insert(deps + 1, "axum = { version = \"0.8\" }".to_string());
+            finish(&lines, cargo_toml)
+        }
+        _ => cargo_toml.to_string(),
+    }
 }
 
 /// Outcome of [`enable_feature`].
@@ -392,6 +484,33 @@ pub fn enable_feature(cargo_toml: &str, feature: &str) -> Option<Edit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_gets_what_the_generated_code_needs_and_no_more() {
+        let plan = |cargo_toml: &str| {
+            let tree = tree_fs::TreeBuilder::default()
+                .drop(true)
+                .add("Cargo.toml", cargo_toml)
+                .create()
+                .unwrap();
+            let (write, messages) = plan_features(&tree.root, &["mailer"], &["mailer"], true);
+            assert!(messages.is_empty());
+            write.map(|(_, content)| content)
+        };
+        assert_eq!(
+            plan("[dependencies]\nloco-rs = { path = \"l\", default-features = false, features = [\"cli\"] }\n").unwrap(),
+            "[dependencies]\naxum = { version = \"0.8\" }\nloco-rs = { path = \"l\", default-features = false, features = [\"mailer\", \"cli\"] }\n"
+        );
+        // The default features have the mailer.
+        assert_eq!(
+            plan("[dependencies]\nloco-rs = \"2\"\naxum = \"0.8\"\n"),
+            None
+        );
+        assert_eq!(
+            plan("[dependencies]\nloco-rs = \"2\"\naxum.workspace = true\naxum-extra = \"0.10\"\n"),
+            None
+        );
+    }
 
     #[test]
     fn feature_is_added_to_every_dependency_shape() {

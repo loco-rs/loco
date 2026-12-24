@@ -119,7 +119,9 @@ pub async fn reset(Json(params): Json<ResetParams>) -> Result<Response> {
 
         return format::json(());
     };
-    user.reset_password(&params.password).await?;
+    if user.reset_password(&params.password).await?.is_none() {
+        tracing::info!("reset token already used");
+    }
 
     format::json(())
 }
@@ -219,7 +221,9 @@ pub async fn magic_link_verify(
         return unauthorized("unauthorized!");
     };
 
-    let user = user.clear_magic_link().await?;
+    let Some(user) = user.clear_magic_link().await? else {
+        return unauthorized("unauthorized!");
+    };
 
     let token = Session::start(&user, ip, user_agent(&headers))
         .await?

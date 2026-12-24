@@ -23,6 +23,6 @@ use loco_rs::testing::prelude::*;
 async fn can_query_{{plural_snake}}() -> Result<()> {
     let app = boot_test::<App>().await?;
 
-    {{model}}::count().on(&app.ctx.db).await?;
+    app.scope(async { {{model}}::count().await }).await?;
     Ok(())
 }

@@ -8,10 +8,10 @@ pub async fn index(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
 
-pub async fn GET(State(_ctx): State<AppContext>) -> Result<Response> {
+pub async fn get(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
 
-pub async fn POST(State(_ctx): State<AppContext>) -> Result<Response> {
+pub async fn post(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }

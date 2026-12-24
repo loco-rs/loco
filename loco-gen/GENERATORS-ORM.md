@@ -5,9 +5,12 @@
 write source files and wire them in; **nothing regenerates entities and no
 subprocess is spawned** (no `sea-orm-cli`, no `cargo loco db entities`).
 
-Anchors the generators inject at: `// inject-above (do not remove this comment)`
-in `src/migrations/mod.rs`; the usual `mod`/route/worker/task registration
-points in `src/models/mod.rs`, `src/controllers/mod.rs`, `src/app.rs`, …
+The places generated code is added to (`fn draw` in `src/routes.rs`, `Hooks` in
+`src/app.rs`, the `migrations!(..)` list) are found by parsing the file, so its
+layout does not matter and no marker comment is needed. A `Hooks` method or a
+module folder the app does not have yet is added. Everything is worked out
+before the first write, and a changed file has to parse: a generator writes all
+of its files or none.
 
 ## What each generator writes
 

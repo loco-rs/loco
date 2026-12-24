@@ -291,3 +291,57 @@ fn lists_the_models_in_an_app_with_the_hook() {
         );
     }
 }
+
+/// A JSON API signs its tokens, so every environment gets a secret for them.
+#[test]
+fn an_api_without_jwt_settings_gets_them() {
+    let tree = app("api");
+    let config = "server:\n  port: 5150\n\nworkers:\n  mode: BackgroundAsync\n";
+    for env in ["development", "test", "production"] {
+        fs::write(tree.root.join(format!("config/{env}.yaml")), config).unwrap();
+    }
+    run(&tree).unwrap();
+    for env in ["development", "test"] {
+        let config: serde_json::Value =
+            serde_yaml::from_str(&read(&tree, &format!("config/{env}.yaml"))).unwrap();
+        let jwt = &config["auth"]["jwt"];
+        assert_eq!(jwt["expiration"], 604_800, "{config}");
+        let secret = jwt["secret"].as_str().expect("a secret");
+        assert!(
+            secret.len() >= 32 && secret.len().is_multiple_of(4),
+            "{secret}"
+        );
+        assert_eq!(config["workers"]["mode"], "BackgroundAsync");
+    }
+    let production = read(&tree, "config/production.yaml");
+    assert!(
+        production.contains("    secret: <%= get_env(name=\"JWT_SECRET\") %>\n"),
+        "{production}"
+    );
+
+    // Pages use the cookie, and need no token.
+    let tree = app("html");
+    run(&tree).unwrap();
+    assert!(!read(&tree, "config/production.yaml").contains("jwt:"));
+}
+
+/// Generated tests reach the database one way: inside `app.scope`.
+#[test]
+fn no_template_names_the_test_database() {
+    for file in loco_gen::template::collect_files() {
+        let text = file.contents_utf8().unwrap_or_default();
+        assert!(!text.contains("app.ctx.db"), "{}", file.path().display());
+    }
+}
+
+/// A body that does not parse goes back to the form, as a wrong password does.
+#[test]
+fn an_inertia_sign_in_answers_every_body_with_a_redirect() {
+    let tree = app("inertia");
+    run(&tree).unwrap();
+    for (file, forms) in [("sessions", 1), ("passwords", 2)] {
+        let controller = read(&tree, &format!("src/controllers/{file}.rs"));
+        assert_eq!(controller.matches("Err(invalid) =>").count(), forms);
+        assert!(!controller.contains("    Json(params)"), "{controller}");
+    }
+}

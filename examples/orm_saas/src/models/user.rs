@@ -232,13 +232,20 @@ impl User {
     }
 
     /// Resets the current user password with a new password and signs the user out everywhere.
+    /// `None` when the password has changed since this user was loaded, so one token sets one
+    /// password.
     ///
     /// # Errors
     ///
     /// when has DB query error or could not hashed the given password
-    pub async fn reset_password(self, password: &str) -> ModelResult<Self> {
+    pub async fn reset_password(self, password: &str) -> ModelResult<Option<Self>> {
         let password = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
         let user = orm::transaction(async |_| {
+            let unchanged = Self::filter(Self::id.eq(self.id))
+                .filter(Self::password.eq(self.password.as_str()));
+            if unchanged.lock().first().await?.is_none() {
+                return Ok(None);
+            }
             let user = self
                 .change()
                 .set(User::password, password)
@@ -247,7 +254,7 @@ impl User {
                 .update()
                 .await?;
             user.sign_out_everywhere().await?;
-            Ok::<_, orm::Error>(user)
+            Ok::<_, orm::Error>(Some(user))
         })
         .await?;
         Ok(user)
@@ -276,15 +283,28 @@ impl User {
             .await
     }
 
-    /// Verifies and invalidates the magic link after successful authentication.
+    /// Invalidates the magic link after successful authentication. `None` when it was
+    /// already used, so one link signs in once.
     ///
     /// # Errors
     /// - Returns an error if database update fails
-    pub async fn clear_magic_link(self) -> orm::Result<Self> {
-        self.change()
-            .set(User::magic_link_token, None)
-            .set(User::magic_link_expiration, None)
-            .update()
-            .await
+    pub async fn clear_magic_link(self) -> orm::Result<Option<Self>> {
+        let Some(token) = self.magic_link_token.as_deref() else {
+            return Ok(None);
+        };
+        orm::transaction(async |_| {
+            let unused =
+                Self::filter(Self::id.eq(self.id)).filter(Self::magic_link_token.eq(token));
+            if unused.lock().first().await?.is_none() {
+                return Ok(None);
+            }
+            self.change()
+                .set(User::magic_link_token, None)
+                .set(User::magic_link_expiration, None)
+                .update()
+                .await
+                .map(Some)
+        })
+        .await
     }
 }

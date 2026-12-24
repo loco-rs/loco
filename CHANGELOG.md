@@ -232,9 +232,25 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A scope error that nobody looks at is logged and sent to `ctx.errors`; `on_unseen_scope_error` changes what happens to it.
 - `assert_response(&res, Expected::Success)` in `loco_rs::testing::prelude`, Rails' `assert_response`: a kind of answer or a status, and a failure shows the body or the redirect's target.
 - New apps have a `clippy.toml` and deny `unused_must_use`.
+- `Vars::confirm` asks before a task does what cannot be undone. `--yes` answers it; under `--json` or without a terminal the task fails with exit status 3 instead of waiting.
+- `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
+- The message of `generate controller` lists the routes it drew and says where to change them.
 
 ### Fixed
 
+- Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
+- Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
+- A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
+- Generators keep digits with their word, as Rails does: `item00:references` pointed at `item_0_0s` while the table was `item00s`. Migration names read tables of several words: `CreateUserProfiles`, `AddAgeToUserProfiles`.
+- `cargo loco destroy` also removes the lists and mailer layouts the generator created, once nothing else uses them, and undoes `generate override`.
+- `generate scaffold` works in an app without `ts-rs` or `axum` in its `Cargo.toml`, and `generate mailer` turns on the `mailer` feature when the app has it off.
+- A password reset link sets one password. Two requests that used the same link at the same moment both succeeded. The generated `User::reset_password` now answers `Ok(None)` when the password changed after the link was read; in an app that already has it, copy the new `reset_password` and the `Ok(None)` arm in `src/controllers/passwords.rs` from a new app.
+- `cargo loco task user:delete` honours `--yes`, never asks under `--json`, and fails when it deletes nothing. It answered `"ok": true` with the user still there. An existing app has the old task in `src/tasks/user_delete.rs`: replace its question with `vars.confirm(..).await?`.
+- `cleanup_user_model()` masks a `password_digest` as `"PASSWORD"` whatever its value. A digest that held something shaped like another filter, which about a quarter of bcrypt digests do, came out partly masked, so a snapshot of it changed from run to run. Accept the snapshots that hold a digest again.
+- `generate authentication` in a JSON API without `auth.jwt` in its `config/` adds it. Signing in answered 500, and the generated tests failed.
+- The React pages of a scaffold with a nullable column pass `npm run build`, and the view of a nullable reference compiles. `New` and `Edit` share a new `Form.tsx`.
+- A request body that a generated Inertia action cannot read redirects back to the form with the error. It answered plain JSON, which the Inertia client cannot show.
+- Generated request tests check every key of the JSON, and every generated test reaches the database through `app.scope(..)`.
 - PostgreSQL array columns convert as single values do: `Vec<f32>` reads a `double precision[]` column, `Vec<i32>` and `Vec<i64>` read narrower integer arrays, and `Vec<Timestamp>` reads `timestamp[]`.
 - A client that sends a body over the limit, or to a request that is refused, can read the answer. The connection was reset while it was still sending. The rest of the body is now read and thrown away for up to 30 seconds.
 - A multipart form over the body limit answers `413`, not `400`: `Error::Multipart` takes the error of `next_field()` and `bytes()` with `?`, and `Upload::from_field` returns it.
@@ -258,6 +274,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - An isolated test (`request`, `boot_test` and the test macros) keeps all its database work on one rolled-back connection. Work it spawns runs there too, `begin()` opens a savepoint and runs `after_commit` and `after_rollback`, and a failed write no longer aborts the test on PostgreSQL. Named databases and read replicas roll back as well, and SQLite files are copied. An isolation level is checked, then ignored. Checking a connection out of the pool is refused, and so is a query after the test ended.
 - Isolated tests with a `postgresql://` URL no longer run in the shared database, and the databases of killed test runs are removed.
 - A fixture that refers to an unknown label fails with the file, row and label. Folder fixtures check foreign keys.
+- Fixture files take a list for a PostgreSQL array column.
 - A response that cannot be serialized is answered like any other error, and the log names its type.
 - An empty webhook URL or OAuth client means "not configured" and no longer breaks the whole configuration.
 - `db schema` stays fast on PostgreSQL databases with thousands of types.

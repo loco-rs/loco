@@ -2,13 +2,13 @@
 {% set module_name = file_name | pascal_case -%}
 to: src/controllers/{{ file_name }}.rs
 skip_exists: true
-message: "Controller `{{module_name}}` was added successfully.{% if closed %} Its routes require a signed-in user.{% endif %}"
+message: "Controller `{{module_name}}` was added successfully. It answers GET /api/{{ file_name | plural }}{% for action in actions %}, {{ action.verb | upper }} /api/{{ file_name | plural }}{% if action.path != "/" %}{{ action.path }}{% endif %}{% endfor %}. Change a verb or a path in `src/routes.rs`.{% if closed %} Its routes require a signed-in user.{% endif %}"
 injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ file_name }};"
 - into: src/routes.rs
-  after: "fn draw\\("
+  at: routes
   content: |2-
 {% if open %}        // Open to anyone: drop `allow_unauthenticated` to require a signed-in user.
         routes.allow_unauthenticated(|open| open.scope({% else %}        routes.scope({% endif %}"/api/{{ file_name | plural }}", |api| {

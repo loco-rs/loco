@@ -1,4 +1,4 @@
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 use crate::models::user::User;
 
@@ -22,7 +22,7 @@ impl Task for UserCreate {
         let user = User::register(email, password)
             .await
             .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
-        println!("User {} created (id {})", user.email, user.id);
+        say_args(format_args!("User {} created (id {})", user.email, user.id));
         Ok(())
     }
 }

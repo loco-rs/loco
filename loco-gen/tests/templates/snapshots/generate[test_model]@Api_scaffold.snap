@@ -16,6 +16,6 @@ use loco_rs::testing::prelude::*;
 async fn can_query_posts() -> Result<()> {
     let app = boot_test::<App>().await?;
 
-    Post::count().on(&app.ctx.db).await?;
+    app.scope(async { Post::count().await }).await?;
     Ok(())
 }
