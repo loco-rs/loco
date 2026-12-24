@@ -24,8 +24,9 @@ use std::cell::RefCell;
 use std::sync::{Mutex, PoisonError};
 
 use crate::error::Op;
-use crate::exec::{Db, Executor};
-use crate::model::Model;
+use crate::exec::{Db, Erased, Executor};
+
+use super::row::Kind;
 
 /// A `Callbacks` method whose default body reports to [`ran`].
 #[derive(Clone, Copy)]
@@ -89,9 +90,8 @@ pub fn ran<M: 'static>(hook: Hook) {
     learn(id, all);
 }
 
-/// Every executor-taking hook of a write has run its default for `M`.
-fn defaults<M: 'static>() -> bool {
-    let id = TypeId::of::<M>();
+/// Every executor-taking hook of a write has run its default for the model `id`.
+fn defaults(id: TypeId) -> bool {
     if KNOWN.with_borrow(|known| bits(known, id) & WRITE == WRITE) {
         return true;
     }
@@ -124,9 +124,9 @@ pub(super) struct Bare<'a> {
     pub carried: bool,
 }
 
-/// The pool a write of `M`, a model with no hooks of its own, runs on when a runtime callback
+/// The pool a write of a model with no hooks of its own runs on when a runtime callback
 /// (`Db::set_callback`) waits for its commit.
-pub(super) fn listened<M: Model, E: Executor>(db: &E) -> Option<&Db> {
+pub(super) fn listened<'a>(kind: &Kind, db: &'a Erased<'_>) -> Option<&'a Db> {
     let hooks = db.__hooks().filter(|h| h.dynamic.any())?;
     let pool = db.__pool()?;
     if db.__in_transaction() || pool.is_pinned() {
@@ -135,21 +135,21 @@ pub(super) fn listened<M: Model, E: Executor>(db: &E) -> Option<&Db> {
     let commit = crate::exec::CallbackPhase::AfterCommit;
     let waiting = !hooks
         .dynamic
-        .resolve(TypeId::of::<M>(), commit, true)
+        .resolve(kind.facts.type_id, commit, true)
         .is_empty();
     waiting.then_some(pool)
 }
 
-/// The pool a hooked create or update (`op`) of `M` on `db` may write on without a
+/// The pool a hooked create or update (`op`) of the model on `db` may write on without a
 /// transaction, or `None` when it keeps one.
-pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<Bare<'_>> {
-    if !M::HOOKED
-        || M::QUERY_RULES
-        || M::COUNTS
-        || M::TOUCHES
-        || M::DEPENDENTS
-        || M::DEPENDENTS_AFTER
-        || M::LOCK_VERSION.is_some()
+pub(super) fn bare<'a>(kind: &Kind, db: &'a Erased<'_>, op: Op) -> Option<Bare<'a>> {
+    if !kind.hooked
+        || kind.query_rules
+        || kind.counts
+        || kind.touches
+        || kind.dependents
+        || kind.dependents_after
+        || kind.facts.lock_version.is_some()
     {
         return None;
     }
@@ -157,25 +157,23 @@ pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<Bare<'_>> {
     if db.__in_transaction() || pool.is_pinned() || db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return None;
     }
-    let id = TypeId::of::<M>();
+    let id = kind.facts.type_id;
     let update = op == Op::Update;
     let (skip, carried) = match decided(id, update) {
         Some(known) => known,
-        None if !M::__chain().is_none_or(|chain| chain.only_before(op)) => {
-            decide(id, update, false)
-        }
-        None if defaults::<M>() => decide(id, update, true),
+        None if !(kind.only_before)(op) => decide(id, update, false),
+        None if defaults(id) => decide(id, update, true),
         None => return None,
     };
     skip.then_some(Bare { pool, carried })
 }
 
-/// A create or update (`op`) of `M` went through its transaction and succeeded: every
+/// A create or update (`op`) of the model went through its transaction and succeeded: every
 /// executor-taking hook it calls ran. One that did not report its default is overridden.
-pub(super) fn probed<M: Model>(op: Op) {
-    let id = TypeId::of::<M>();
+pub(super) fn probed(kind: &Kind, op: Op) {
+    let id = kind.facts.type_id;
     let update = op == Op::Update;
-    if M::HOOKED && decided(id, update).is_none() && !defaults::<M>() {
+    if kind.hooked && decided(id, update).is_none() && !defaults(id) {
         decide(id, update, false);
     }
 }

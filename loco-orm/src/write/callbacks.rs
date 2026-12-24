@@ -314,6 +314,17 @@ impl<M: Model> Interleaved<M> for NoKids {
     }
 }
 
+impl<M: Model, K: Interleaved<M>> Interleaved<M> for &mut K {
+    async fn __at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        db: &E,
+    ) -> Result<()> {
+        (**self).__at(relation, record, db).await
+    }
+}
+
 macro_rules! register {
     ($($(#[$doc:meta])* $name:ident: $field:ident, $ty:ty;)+) => {$(
         $(#[$doc])*

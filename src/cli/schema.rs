@@ -78,7 +78,7 @@ pub const SPECS: &[Spec] = &[
     spec("db abort-if-pending-migrations", OUTPUT),
     #[cfg(loco_db)]
     mutating("db *", OUTPUT),
-    spec("routes", &[("routes", "array"), ("unlisted", "array")]),
+    spec("routes", &[("routes", "array")]),
     spec("middleware", &[("middleware", "array")]),
     // A task's own `println!` goes to stderr under `--json`.
     mutating("task", OUTPUT),

@@ -1222,6 +1222,25 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
     Ok(app_context)
 }
 
+/// The future of [`main`], boxed: what an app's own `app::main` returns.
+///
+/// [`main`] is generic over the app, so it is compiled where it is named. Named in the app's
+/// library, a change to the app compiles no more than the library; the binary is only linked.
+///
+/// ```rust,ignore
+/// // src/app.rs
+/// pub fn main() -> cli::Main {
+///     Box::pin(cli::main::<App>())
+/// }
+///
+/// // src/bin/main.rs
+/// #[tokio::main]
+/// async fn main() -> loco_rs::Result<()> {
+///     myapp::app::main().await
+/// }
+/// ```
+pub type Main = std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result<()>>>>;
+
 /// # Main CLI Function
 ///
 /// The `main` function is the entry point for the command-line interface (CLI)
@@ -2299,7 +2318,16 @@ impl From<loco_gen::Error> for CliError {
 
 impl From<Error> for CliError {
     fn from(err: Error) -> Self {
+        #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+        if let Some(failure) = crate::bgworker::unreachable::QueueUnreachable::of(&err) {
+            return Self::new("queue_unreachable", failure.to_string()).hint(failure.hint());
+        }
         match err {
+            #[cfg(feature = "redis")]
+            Error::Cache(err) if cache_unreachable(&err) => {
+                Self::new("cache_unreachable", format!("the Redis cache: {err}"))
+                    .hint("start the Redis server, or correct `cache.uri` in config/<env>.yaml")
+            }
             Error::TaskNotFound(name) => {
                 Self::not_found("task_not_found", format!("no task named `{name}`"))
                     .hint("run `cargo loco task` to list the tasks")
@@ -2367,6 +2395,21 @@ impl From<Error> for CliError {
             }
             other => Self::new("error", other.to_string()),
         }
+    }
+}
+
+/// Whether the cache's Redis did not take the connection, or dropped it.
+#[cfg(feature = "redis")]
+fn cache_unreachable(err: &crate::cache::CacheError) -> bool {
+    use crate::cache::CacheError;
+    match err {
+        CacheError::RedisConnectionError(_) => true,
+        CacheError::Redis(err) => {
+            err.is_io_error()
+                || err.is_connection_dropped()
+                || err.kind() == redis::ErrorKind::InvalidClientConfig
+        }
+        _ => false,
     }
 }
 
@@ -2498,7 +2541,10 @@ async fn handle_job_command(
         return Err(CliError::new("not_configured", "queue not configured")
             .hint("set `queue:` in the environment's config file"));
     };
-    let failed = |err: Error| CliError::new("queue_error", err.to_string());
+    let failed = |err: Error| match CliError::from(err) {
+        err if err.code == "error" => CliError::new("queue_error", err.message),
+        err => err,
+    };
 
     match &command {
         JobsCommands::List {
@@ -2800,6 +2846,43 @@ mod tests {
     use super::*;
     use clap::Parser;
     use rstest::rstest;
+
+    /// Redis is reached at the first use, so its errors come from there.
+    #[cfg(feature = "redis")]
+    #[tokio::test]
+    async fn a_redis_that_is_down_has_a_hint() {
+        let queue = |uri: &str| crate::config::RedisQueueConfig {
+            uri: uri.to_string(),
+            dangerously_flush: false,
+            queues: None,
+            num_workers: 1,
+            reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
+        };
+        let wait = std::time::Duration::from_secs(1);
+        let down = queue("redis://me:s3cret@127.0.0.1:9");
+        let down = crate::bgworker::redis::create_provider(&down, wait)
+            .await
+            .unwrap();
+        let err = CliError::from(down.ping().await.unwrap_err());
+        assert_eq!(err.code, "queue_unreachable");
+        assert!(err.message.contains("redis://127.0.0.1:9"), "{err}");
+        assert!(!err.message.contains("s3cret"), "{err}");
+        assert!(err.hint.unwrap().starts_with("start the queue's server"));
+
+        let Err(err) = crate::bgworker::redis::create_provider(&queue("s3cret"), wait).await else {
+            panic!("`s3cret` is no URI");
+        };
+        let err = CliError::from(err);
+        assert_eq!(err.code, "queue_unreachable");
+        assert!(!err.message.contains("s3cret"), "{err}");
+        assert!(err.hint.unwrap().starts_with("correct `queue.uri`"));
+
+        let cache = crate::cache::CacheError::RedisConnectionError(bb8::RunError::TimedOut);
+        let err = CliError::from(Error::from(cache));
+        assert_eq!(err.code, "cache_unreachable");
+        assert!(err.hint.unwrap().contains("`cache.uri`"));
+    }
 
     /// The command reference in the agent skill is this parser's. Set
     /// `LOCO_UPDATE_SKILLS=1` (as `cargo xtask agent-skill` does) to rewrite it.

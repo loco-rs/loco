@@ -9,10 +9,10 @@ use crate::exec::{AsPrimary, Erased, Executor};
 use crate::model::Model;
 use crate::prelude::Draft;
 
-type DynFuture<'a, T> =
+pub(super) type DynFuture<'a, T> =
     std::pin::Pin<Box<dyn std::future::Future<Output = crate::error::Result<T>> + Send + 'a>>;
 
-fn nothing<'a>() -> DynFuture<'a, ()> {
+pub(super) fn nothing<'a>() -> DynFuture<'a, ()> {
     Box::pin(std::future::ready(Ok(())))
 }
 

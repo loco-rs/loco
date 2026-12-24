@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use crate::col::Virtual;
 use crate::error::{ErrorKind, Result, ValidationErrors};
-use crate::exec::{Executor, Suits};
+use crate::exec::{Erased, Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
@@ -14,6 +14,7 @@ use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
+use crate::write::row::Creating;
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 
 /// A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the
@@ -213,7 +214,9 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert::<M, E>(self.finished(), db).await
+        let given = M::__generated(self.into_values());
+        let new = Creating::<M, _>::owned(true);
+        Creating::taken(super::insert_boxed(new, given, Erased::new(db)).await?)
     }
 
     /// Like `create`, and the result also holds what the insert changed (`saved_changes`
