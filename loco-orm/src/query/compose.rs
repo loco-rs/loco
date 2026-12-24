@@ -191,7 +191,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `Error::IrreversibleOrder` (Rails `IrreversibleOrderError`).
     pub fn reverse_order(mut self) -> Self {
         self.ast.reverse_fallback = Some((M::NAME, Vec::new()));
-        reverse_terms(&mut self.ast, default_order::<M>);
+        reverse_terms(&mut self.ast, |ast| {
+            default_order(crate::facts::facts::<M>(), ast);
+        });
         self
     }
 
@@ -265,7 +267,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         let extra = loads.eager_columns();
         if !extra.is_empty() {
-            let mut columns = model_columns::<M>();
+            let mut columns = model_columns(crate::facts::facts::<M>());
             columns.extend(extra);
             ast.columns = columns;
             ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -293,7 +295,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let star = format!("{table}.{}", crate::render::quote::ident("\u{0}"));
         if !M::ENUMERATE_COLUMNS
             && !M::IGNORED_COLUMNS
-            && ast.columns == super::model_columns::<M>()
+            && ast.columns == super::model_columns(crate::facts::facts::<M>())
         {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
@@ -340,7 +342,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     fn set_op<N, S2, L2>(self, op: SetOp, other: Query<N, S2, L2>) -> Query<M, M, L> {
         let combined = combine(self.ast, op, other.ast);
         Query {
-            ast: combined.wrapped(M::TABLE, model_columns::<M>()),
+            ast: combined.wrapped(M::TABLE, model_columns(crate::facts::facts::<M>())),
             loads: self.loads,
             create_with: self.create_with,
             _marker: PhantomData,

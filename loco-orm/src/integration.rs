@@ -406,7 +406,9 @@ fn inline_sql<M: Model>(ast: &SelectAst, dialect: crate::exec::Dialect) -> Resul
     let mut ast = ast.clone();
     let table = crate::render::quote::ident(M::TABLE);
     let star = format!("{table}.{}", crate::render::quote::ident("\u{0}"));
-    if !M::IGNORED_COLUMNS && ast.columns == crate::query::model_columns_of::<M>() {
+    if !M::IGNORED_COLUMNS
+        && ast.columns == crate::query::model_columns_of(crate::facts::facts::<M>())
+    {
         ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
     }
     Ok(crate::render::select_inline(&ast, dialect)?.replace(&star, &format!("{table}.*")))
@@ -436,7 +438,7 @@ fn stats_select<M: Model>(mut ast: SelectAst, column: &'static str) -> SelectAst
     if windowed {
         let alias = "subquery_for_cache_key";
         ast.columns = if ast.distinct {
-            crate::query::model_columns_of::<M>()
+            crate::query::model_columns_of(crate::facts::facts::<M>())
         } else {
             vec![Node::column(M::TABLE, column)]
         };

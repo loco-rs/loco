@@ -24,12 +24,13 @@ use rhai::{Dynamic, Engine, EvalAltResult, ImmutableString, Map, Module};
 use super::{error, from_dynamic, to_dynamic, wait, ScriptResult};
 use crate::ast::{BinOp, Node, OrderAst, SelectAst};
 use crate::driver::Row;
+use crate::exec::Erased;
 use crate::exec::{Current, Executor, Suits};
 use crate::load::{Cardinality, Relation};
 use crate::model::{ColumnInfo, Model, Record, Writable};
 use crate::query::Query;
 use crate::types::Bind;
-use crate::write::{Build, Changes};
+use crate::write::Changes;
 
 /// The records a query shows before `..` in the prompt (Rails shows ten).
 const SHOWN: usize = 10;
@@ -103,9 +104,6 @@ fn not_callable(name: &str) -> String {
 /// The columns to write, by name.
 type Sets = Vec<(&'static str, Bind)>;
 
-/// A statement on the executor in scope, whatever model it is for.
-type Work<T> = Pin<Box<dyn Future<Output = crate::Result<T>>>>;
-
 /// What the console knows of a model: everything it does with one goes through this table.
 struct Kind {
     name: &'static str,
@@ -150,9 +148,9 @@ impl<M: Model> Kinded for M {
         wrap: |ast| Dynamic::from(ConsoleQuery::<M>(Query::from_ast(ast))),
         found: |row| Ok(Dynamic::from(ConsoleRecord::new(M::__found(row, 0)?))),
         end: |mut ast, last| {
-            crate::query::default_order::<M>(&mut ast);
+            crate::query::default_order(crate::facts::facts::<M>(), &mut ast);
             if last {
-                return crate::query::reversed_window::<M>(ast, 1, 0);
+                return crate::query::reversed_window(crate::facts::facts::<M>(), ast, 1, 0);
             }
             ast.cap(1);
             ast
@@ -182,8 +180,12 @@ trait AnyRecord {
     /// The column as it is stored.
     fn was(&self, at: usize) -> Option<Bind>;
     /// Sets the columns, when `keep` agrees with what the one at `at` then holds.
-    fn set(&mut self, sets: &[(&'static str, Bind)], at: usize, keep: &dyn Fn(Option<&Bind>) -> bool)
-        -> bool;
+    fn set(
+        &mut self,
+        sets: &[(&'static str, Bind)],
+        at: usize,
+        keep: &dyn Fn(Option<&Bind>) -> bool,
+    ) -> bool;
     /// Moves what `save` compares with.
     fn rebase(&mut self, sets: &[(&'static str, Bind)]);
     fn inspect(&self) -> String;
@@ -309,7 +311,11 @@ impl Kind {
         self.with(it, f).ok_or_else(|| self.not_one(it))
     }
 
-    fn change<T>(&self, it: &mut Dynamic, f: impl FnOnce(&mut dyn AnyRecord) -> T) -> ScriptResult<T> {
+    fn change<T>(
+        &self,
+        it: &mut Dynamic,
+        f: impl FnOnce(&mut dyn AnyRecord) -> T,
+    ) -> ScriptResult<T> {
         let (mut f, mut out) = (Some(f), None);
         (self.edit)(it, &mut |record| out = f.take().map(|f| f(record)));
         out.ok_or_else(|| self.not_one(it))
@@ -360,7 +366,13 @@ impl Kind {
     /// The name a script uses for a column: its field, or the column name when one field has
     /// several (a polymorphic reference's kind and key).
     fn property(&self, info: &ColumnInfo) -> &'static str {
-        if self.columns.iter().filter(|c| c.field == info.field).count() > 1 {
+        if self
+            .columns
+            .iter()
+            .filter(|c| c.field == info.field)
+            .count()
+            > 1
+        {
             info.name
         } else {
             info.field
@@ -377,10 +389,7 @@ impl Kind {
 
     /// Whether a script may not assign the column.
     fn is_fixed(&self, info: &ColumnInfo) -> bool {
-        info.primary_key
-            || info.readonly
-            || info.generated
-            || self.lock_version == Some(info.name)
+        info.primary_key || info.readonly || info.generated || self.lock_version == Some(info.name)
     }
 }
 
@@ -835,16 +844,21 @@ struct Registering<'e> {
     parents: Parents,
 }
 
+/// The record a `create` stored.
+type Creating<'t, T> = Pin<Box<dyn Future<Output = crate::Result<T>> + 't>>;
+
+type Tx<'t> = crate::exec::Transaction<'t>;
+
 /// What a `writable` model does with its rows.
 struct Writes {
     defaults: fn() -> Sets,
     /// Writes the columns to the row of the record, and gives the record as it then is.
-    save: fn(&Dynamic, Sets) -> Option<Work<Dynamic>>,
+    save: fn(&Dynamic, Sets) -> Option<Creating<'static, Dynamic>>,
     /// Puts a record in the place of another.
     put: fn(&mut Dynamic, Dynamic),
-    destroy: fn(&Dynamic) -> Option<Work<()>>,
-    delete: fn(&Dynamic) -> Option<Work<()>>,
-    create: fn(crate::exec::Db, Sets) -> Work<Dynamic>,
+    destroy: fn(&Dynamic) -> Option<Creating<'static, ()>>,
+    delete: fn(&Dynamic) -> Option<Creating<'static, ()>>,
+    create: for<'t> fn(&'t Tx<'t>, Sets) -> Creating<'t, Dynamic>,
 }
 
 impl<'e, M: Model> Registration<'e, M> {
@@ -1010,7 +1024,8 @@ where
                     changes = changes.set_named(column, bind);
                 }
                 Some(Box::pin(async move {
-                    Ok(Dynamic::from(ConsoleRecord::new(changes.update().await?)))
+                    let saved = changes.update().await?;
+                    Ok(Dynamic::from(ConsoleRecord::new(saved)))
                 }))
             },
             put: |it, record| {
@@ -1022,19 +1037,17 @@ where
             },
             destroy: |it| {
                 let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
-                Some(Box::pin(async move { record.destroy().await.map(drop) }))
+                Some(Box::pin(async move { record.destroy().await }))
             },
             delete: |it| {
                 let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
-                Some(Box::pin(async move { record.delete().await.map(drop) }))
+                Some(Box::pin(async move { record.delete().await }))
             },
             // In a transaction: a value the model cannot read back (an unknown enum label)
             // fails the insert's `RETURNING`, and no row is left behind.
-            create: |db, values| {
+            create: |tx, values| {
                 Box::pin(async move {
-                    let record = db
-                        .transaction(async |tx| Build::<M>::__start(values).create().on(tx).await)
-                        .await?;
+                    let record = crate::write::create_within::<M>(values, Erased::new(tx)).await?;
                     Ok(Dynamic::from(ConsoleRecord::new(record)))
                 })
             },
@@ -1104,7 +1117,13 @@ impl<'e> Registering<'e> {
         takes: &[TypeId],
         does: impl Fn(&mut Dynamic, &mut [&mut Dynamic]) -> ScriptResult<Dynamic> + 'static,
     ) {
-        method(self.engine, name, (self.kind.record)(), takes, Box::new(does));
+        method(
+            self.engine,
+            name,
+            (self.kind.record)(),
+            takes,
+            Box::new(does),
+        );
     }
 
     /// Adds a method of the model's queries, given the query.
@@ -1228,7 +1247,8 @@ impl<'e> Registering<'e> {
         let query = move |ast| -> ScriptResult<Dynamic> { Ok((kind.wrap)(ast)) };
         self.module.set_native_fn("query", move || query(all()));
         self.module.set_native_fn("all", move || kind.load(all()));
-        self.module.set_native_fn("count", move || kind.count(all()));
+        self.module
+            .set_native_fn("count", move || kind.count(all()));
         let limit = move |mut ast: SelectAst, n: i64| {
             ast.limit = Some(rows(n)?);
             query(ast)
@@ -1331,11 +1351,6 @@ impl<'e> Registering<'e> {
     fn writable(&mut self, writes: Writes) {
         let kind = self.kind;
         let writes = Rc::new(writes);
-        let done = |work: Option<Work<()>>, it: &Dynamic| -> ScriptResult<Dynamic> {
-            wait(work.ok_or_else(|| kind.not_one(it))?)?;
-            Ok(true.into())
-        };
-
         let with = writes.clone();
         self.on_record("save", &[], move |it, _| {
             save(kind, &with, it)?;
@@ -1358,9 +1373,15 @@ impl<'e> Registering<'e> {
             Ok(true.into())
         });
         let with = writes.clone();
-        self.on_record("destroy", &[], move |it, _| done((with.destroy)(it), it));
+        self.on_record("destroy", &[], move |it, _| {
+            wait((with.destroy)(it).ok_or_else(|| kind.not_one(it))?)?;
+            Ok(true.into())
+        });
         let with = writes.clone();
-        self.on_record("delete", &[], move |it, _| done((with.delete)(it), it));
+        self.on_record("delete", &[], move |it, _| {
+            wait((with.delete)(it).ok_or_else(|| kind.not_one(it))?)?;
+            Ok(true.into())
+        });
 
         let parents = self.parents.clone();
         self.module.set_native_fn("create", move |map: Map| {
@@ -1378,7 +1399,8 @@ impl<'e> Registering<'e> {
                     Given::Any(name, _) => return Err(one_value(name)),
                 }
             }
-            wait((writes.create)(database()?, values))
+            let (db, create) = (database()?, writes.create);
+            wait(async move { db.transaction(async |tx| create(tx, values).await).await })
         });
     }
 }

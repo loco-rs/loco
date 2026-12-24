@@ -181,7 +181,9 @@ impl<M: Model + Clone> Tracked<M> {
         let sets = values(&self.record)
             .into_iter()
             .zip(&self.assigned)
-            .filter(|((name, now), (_, was))| !super::same_value::<M>(name, now, was))
+            .filter(|((name, now), (_, was))| {
+                !super::same_value(crate::facts::facts::<M>(), name, now, was)
+            })
             .map(|(value, _)| value)
             .collect();
         self.assign(sets);
@@ -248,7 +250,8 @@ impl<M: Model + Clone> Tracked<M> {
             .into_iter()
             .zip(&self.original)
             .filter(|((name, now), (_, was))| {
-                self.forced.contains(name) || !super::same_value::<M>(name, now, was)
+                self.forced.contains(name)
+                    || !super::same_value(crate::facts::facts::<M>(), name, now, was)
             })
             .map(|((name, now), (_, was))| (name, was.clone(), now))
             .collect()

@@ -39,11 +39,7 @@ impl InMemory {
         bind: &dyn Fn(&M, &str) -> Option<Bind>,
     ) -> Vec<M> {
         let key_of = |row: &M| -> Option<Bind> {
-            let mut parts: Vec<Bind> = self
-                .key_cols
-                .iter()
-                .filter_map(|c| bind(row, c))
-                .collect();
+            let mut parts: Vec<Bind> = self.key_cols.iter().filter_map(|c| bind(row, c)).collect();
             if parts.len() == 1 {
                 parts.pop()
             } else {

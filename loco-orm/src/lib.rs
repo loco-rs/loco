@@ -82,6 +82,7 @@ pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
+mod facts;
 pub mod filter;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
