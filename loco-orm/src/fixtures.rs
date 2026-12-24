@@ -416,6 +416,7 @@ impl Fixtures {
     /// Load every table inside one transaction (its own, or the open one it joins), then fire
     /// the [`after_commit`](Self::after_commit) hooks once when that transaction commits. A
     /// failed load rolls back everything and fires nothing.
+    #[track_caller]
     pub fn load_atomic(
         &self,
     ) -> crate::exec::Run<

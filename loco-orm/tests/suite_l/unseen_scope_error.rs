@@ -92,3 +92,17 @@ async fn a_dropped_miss_of_an_open_guard_is_reported() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains(".on(&tx)"), "{found:?}");
 }
+
+async fn dropped_provided_method() -> loco_orm::Result<()> {
+    UseMark::count().await?;
+    Ok(())
+}
+
+/// `count` is a method of the `Model` trait on the app's own type: the place is its caller.
+#[tokio::test]
+async fn the_place_is_the_caller_of_a_provided_method() {
+    reports();
+    let _ = tokio::spawn(dropped_provided_method()).await;
+    let found = reported_in("dropped_provided_method");
+    assert_eq!(found.len(), 1, "{:?}", reports().lock().unwrap());
+}

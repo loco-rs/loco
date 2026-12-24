@@ -886,7 +886,9 @@ db.transaction_with(TxOptions::new().immediate(), async |tx| {
 A statement that waits to be awaited is a `Run<F, K>`. The marker `K` says which executors may run it
 through `.on(&e)`: `AnyExec` for a read (a `Db`, a transaction or a `Replica`), `PrimaryOnly` for a write
 (a primary, or a transaction; a `Replica` is a compile error) and `Locking` for a row-locking read
-(`lock()` above). You rarely write the marker; name it to accept only one kind of statement in a helper:
+(`lock()` above). The compiler warns about a statement that is never awaited; for a write that was
+silenced with `let _ =`, a debug build also logs a warning (target `loco_orm::unawaited`) with the
+place that built it. You rarely write the marker; name it to accept only one kind of statement in a helper:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

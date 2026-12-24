@@ -249,6 +249,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
 - A relation with no `inverse_of` has the inverse Rails finds, by the other model's name and the same foreign key, composite keys included; `inverse_of = false` turns it off. `has_inverse`, nested children and `Graph` use it. Filling the loaded parent still takes a written `inverse_of`.
 - `#[model(lock_optimistically = false)]` makes the `#[lock_version]` column a plain one, as in Rails.
+- A debug build warns in the log, with the place, when a write is built and dropped without `.await` (`let _ = post.destroy();`), and the compiler's message says to add `.await`.
+- The place an error names is the app's own call when the ORM ran it through a trait method such as `post.reload()`.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

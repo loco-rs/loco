@@ -89,6 +89,13 @@ impl Drop for Unseen {
     }
 }
 
+/// A backtrace prints a file below the working directory as `./src/posts.rs`.
+fn absolute(at: &str) -> String {
+    at.strip_prefix("./")
+        .and_then(|rest| Some(std::env::current_dir().ok()?.join(rest)))
+        .map_or_else(|| at.to_string(), |path| path.display().to_string())
+}
+
 /// The first function of a printed backtrace that is neither this crate's, a runtime's, the
 /// standard library's nor in `libraries`, with its line when the build has one: `app::posts::create (src/posts.rs:12)`.
 fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
@@ -101,6 +108,8 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         "core::",
         "alloc::",
     ];
+    let own_source = file!().trim_end_matches("error/scope.rs");
+    let own_source = own_source.trim_end_matches("error\\scope.rs");
     let mut lines = trace.lines().map(str::trim).peekable();
     while let Some(line) = lines.next() {
         let Some((number, name)) = line.split_once(": ") else {
@@ -126,8 +135,6 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         {
             continue;
         }
-        // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
-        let name = name.split("::{").next().unwrap_or(name).to_string();
         let at = lines
             .peek()
             .and_then(|next| next.strip_prefix("at "))
@@ -135,6 +142,16 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
                 // `path:line:column`, without the column.
                 at.rsplit_once(':').map_or(at, |(place, _)| place)
             });
+        // `<Post as Model>::count` is on the app's type, but a method the trait provides is
+        // this crate's code. A build without line tables only has the trait's name to go by.
+        if at.map_or_else(
+            || name.contains(" as loco_orm"),
+            |at| absolute(at).contains(own_source),
+        ) {
+            continue;
+        }
+        // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
+        let name = name.split("::{").next().unwrap_or(name).to_string();
         return Some(at.map_or_else(|| name.clone(), |at| format!("{name} ({at})")));
     }
     None

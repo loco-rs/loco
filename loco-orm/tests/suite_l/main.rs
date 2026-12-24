@@ -60,6 +60,7 @@ mod st_stress_pg;
 mod strict_aggregates;
 mod tracked_dirty;
 mod tracked_normalize;
+mod unawaited_write;
 mod unseen_scope_error;
 mod validation_messages;
 mod value_round_trip;
