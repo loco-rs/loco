@@ -89,21 +89,31 @@ jobs:
           tool: cargo-hack
       # Every feature compiles on its own, the compatibility names included:
       # the database layer follows the `sqlite`/`postgres` driver features
-      # (the `loco_db` cfg from build.rs).
-      - run: cargo hack check --each-feature
-      # Combinations apps actually use, beyond the single features above.
-      - run: |
-          for f in sqlite,redis postgres,testing auth,redis; do
-            cargo check --lib --no-default-features --features "$f"
-          done
-      # Loco embedded as a library, without the `cli` feature: it compiles,
-      # and nothing only the command line uses is left behind.
-      - name: Check and clippy without the cli feature
-        run: |
-          for f in "" sqlite postgres,auth,mailer sqlite,postgres,auth,mailer,oauth,redis,notifications,testing; do
-            cargo check -p loco-rs --no-default-features --features "$f"
-            cargo clippy -p loco-rs --lib --no-default-features --features "$f" -- -D warnings
-          done
+      # (the `loco_db` cfg from build.rs), and `console` needs one of them.
+      - run: cargo hack check --each-feature --exclude-features console
+
+  # The combinations an app can ask for, without a warning: the list is in the
+  # script. Not a gate for the jobs below, because it takes a while.
+  features:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hack
+      - name: Check and clippy every feature combination
+        run: scripts/gate.sh hack || { cat target/gate/*/hack.log; exit 1; }
 
   # loco-rs on loco-orm (features `sqlite`/`postgres`): the seam compiles on its own, and
   # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.

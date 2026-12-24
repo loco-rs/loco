@@ -2261,7 +2261,14 @@ fn handle_generate_command<H: Hooks>(
 
 /// `cargo loco destroy`: takes back a recorded `generate`.
 #[cfg(debug_assertions)]
-#[cfg_attr(not(loco_db), allow(clippy::unused_async, unused_variables))]
+#[cfg_attr(
+    not(loco_db),
+    allow(
+        clippy::extra_unused_type_parameters,
+        clippy::unused_async,
+        unused_variables
+    )
+)]
 async fn destroy_generated<H: Hooks>(
     generator: &str,
     name: Option<&str>,

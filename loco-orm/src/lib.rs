@@ -66,9 +66,26 @@ mod encryption {
     pub(crate) fn declare_encrypted_attributes<M: crate::model::Model>() {}
 }
 
-/// See `encryption` above: writes are never refused for an encrypted column when none can exist.
+/// See `encryption` above: writes are never refused for an encrypted column when none can exist, and
+/// a task has no context to take along.
 #[cfg(not(feature = "encryption"))]
 mod encryption_context {
+    /// No mode and no key provider to choose.
+    pub(crate) struct EncryptionContext;
+
+    /// Rails `ActiveRecord::Encryption.context`.
+    pub(crate) const fn current() -> EncryptionContext {
+        EncryptionContext
+    }
+
+    /// Rails `ActiveRecord::Encryption.with_encryption_context`.
+    pub(crate) async fn with_encryption_context<F: IntoFuture>(
+        _: EncryptionContext,
+        future: F,
+    ) -> F::Output {
+        future.await
+    }
+
     /// Rails `ActiveRecord::Encryption.context.check_writable`: always writable here.
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())

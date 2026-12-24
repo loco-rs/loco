@@ -214,9 +214,38 @@ stage_docs() {
     run cargo doc --no-deps --all-features --workspace "${UNPUBLISHED[@]}"
 }
 
+# The feature combinations an app can ask for, each free of warnings. A driver
+# is a choice of its own, so loco-orm is built with every set of its options on
+# each driver and on both; loco-rs with every pair of the features that change
+# its code, and the sets apps use. The former names only switch on a new one.
+FORMER_NAMES=db-sqlite,db-postgres,with-db,orm,multi-tenancy,worker,cache_inmem,compression,macros,generators,auth_session,auth_session_encrypted,auth_oauth,worker_redis,cache_redis,redis_tls,storage_opendal,storage_aws_s3,storage_azure,storage_gcp,all_storage,embedded_assets,testing-core
+# These add code and take none away, so they have no pair of interest.
+ALONE=http2,compression-full,testing-html,storage-azure,storage-gcs
+RS_COMBINATIONS=(
+  console,sqlite
+  console,postgres
+  auth,mailer,cli
+  auth,cli,mailer,redis
+  postgres,auth,mailer
+  auth,cli,mailer,redis,postgres
+  sqlite,postgres,auth,mailer,oauth,redis,notifications,testing
+)
+
 stage_hack() {
+  local features
   run need_tool cargo-hack cargo-hack
-  run cargo hack check --each-feature
+  # One at a time: the names the pairs below leave out. `console` needs a driver
+  # and says so.
+  run cargo hack clippy -p loco-rs --lib --each-feature --keep-going \
+    --include-features "$ALONE,$FORMER_NAMES" -- -D warnings
+  run cargo hack clippy -p loco-rs --lib --feature-powerset --depth 2 --keep-going \
+    --exclude-features "default,console,$ALONE,$FORMER_NAMES" -- -D warnings
+  for features in "${RS_COMBINATIONS[@]}"; do
+    run cargo clippy -p loco-rs --lib --no-default-features --features "$features" -- -D warnings
+  done
+  run cargo hack clippy -p loco-orm --lib --feature-powerset --depth 3 --keep-going \
+    --at-least-one-of sqlite,postgres --exclude-features default,guide -- -D warnings
+  run cargo hack clippy -p loco-gen -p loco-orm-macros --each-feature --keep-going -- -D warnings
 }
 
 stage_lib-tests() {

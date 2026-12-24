@@ -8,6 +8,11 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(loco_db)");
     if feature("SQLITE") || feature("POSTGRES") {
         println!("cargo::rustc-cfg=loco_db");
+    } else if feature("CONSOLE") {
+        println!(
+            "cargo::error=the `console` feature of loco-rs is a prompt over the app's models: it \
+             needs `sqlite` or `postgres` too"
+        );
     }
     // `loco_opendal`: OpenDAL is compiled in, for a cloud storage backend or
     // the `storage_opendal` compatibility name.
