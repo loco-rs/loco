@@ -69,6 +69,8 @@ pub const SPECS: &[Spec] = &[
     mutating("db create", &[("created", "boolean")]),
     mutating("db drop", &[("dropped", "boolean")]),
     spec("db status", OUTPUT),
+    spec("db version", OUTPUT),
+    spec("db abort-if-pending-migrations", OUTPUT),
     mutating("db *", OUTPUT),
     spec("routes", &[("routes", "array"), ("unlisted", "array")]),
     spec("middleware", &[("middleware", "array")]),
@@ -149,6 +151,14 @@ pub const SPECS: &[Spec] = &[
     spec(
         "credentials show",
         &[("environment", "string"), ("credentials", "object")],
+    ),
+    spec(
+        "credentials fetch",
+        &[
+            ("environment", "string"),
+            ("name", "string"),
+            ("value", "any"),
+        ],
     ),
     spec(
         "config show",

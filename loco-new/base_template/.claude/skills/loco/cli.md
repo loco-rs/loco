@@ -60,7 +60,19 @@ With `--json`: `dropped` (boolean)
 
 ## `cargo loco db migrate`
 
-Migrate schema (up)
+Apply the pending migrations, or go to the version you give
+
+- `--to <VERSION>`: Migrate up or down to this version; `0` rolls everything back
+- `--up <VERSION>`: Apply this one migration
+- `--down <VERSION>`: Roll back this one migration
+
+With `--json`: `output` (array)
+
+## `cargo loco db forward [STEPS]`
+
+Apply the next pending migration, or add a number to apply several
+
+- `[STEPS]`: The number of migrations to apply (default `1`)
 
 With `--json`: `output` (array)
 
@@ -84,11 +96,25 @@ With `--json`: `output` (array)
 
 Drop everything in the database, reapply all migrations and seed the database
 
+- `--no-seed`: Leave the database without seeds
+
 With `--json`: `output` (array)
 
 ## `cargo loco db status`
 
 Migration status
+
+With `--json`: `output` (array)
+
+## `cargo loco db version`
+
+Print the version of the last applied migration
+
+With `--json`: `output` (array)
+
+## `cargo loco db abort-if-pending-migrations`
+
+End with status 1 when a migration is not applied, and name it
 
 With `--json`: `output` (array)
 
@@ -457,6 +483,14 @@ With `--json`: `environment` (string), `file` (string), `changed` (boolean), `ke
 Print the decrypted credentials
 
 With `--json`: `environment` (string), `credentials` (object)
+
+## `cargo loco credentials fetch <NAME>`
+
+Print one decrypted credential
+
+- `<NAME>`: Its name, with a dot between the levels (`smtp.password`)
+
+With `--json`: `environment` (string), `name` (string), `value` (any)
 
 ## `cargo loco help [COMMAND]...`
 

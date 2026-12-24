@@ -128,7 +128,7 @@ Without either one the command exits with status 3 and changes nothing. Only the
 
 | Command | In production |
 |---|---|
-| `db create`, `prepare`, `drop`, `migrate`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import` | needs `--write` |
+| `db create`, `prepare`, `drop`, `migrate`, `forward`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import` | needs `--write` |
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner` | needs `--write` |
 | `console`, `eval` | read-only without `--write` |

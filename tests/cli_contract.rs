@@ -394,6 +394,13 @@ fn credentials_round_trip_and_config_masks_them() {
     assert_eq!(value["changed"], true);
     let (value, _) = run_in_copy(&["credentials", "show"]);
     assert_eq!(value["credentials"]["smtp"]["password"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp.password"]);
+    assert_eq!(value["value"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp"]);
+    assert_eq!(value["value"]["password"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp.user"]);
+    let message = value["error"]["message"].as_str().unwrap();
+    assert!(message.contains("smtp.user"), "{message}");
     // It is made to be committed and read by the server's user; the key is not.
     #[cfg(unix)]
     {
@@ -747,6 +754,8 @@ const PRODUCTION_WRITES: &[&[&str]] = &[
     &["db", "prepare"],
     &["db", "drop"],
     &["db", "migrate"],
+    &["db", "migrate", "--to", "0"],
+    &["db", "forward"],
     &["db", "rollback"],
     &["db", "redo"],
     &["db", "reset"],
@@ -1137,7 +1146,11 @@ fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
 fn every_credentials_command_removes_a_leftover() {
     let name = "leftover_any";
     let dir = scratch().join(name);
-    for args in [&["show"][..], &["edit", "--from-file", "in.yml"]] {
+    for args in [
+        &["show"][..],
+        &["fetch", "a"],
+        &["edit", "--from-file", "in.yml"],
+    ] {
         let mut killed = Editing::start(name);
         killed.stop("KILL");
         let left = killed.folders();
@@ -1376,6 +1389,7 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     ("skills", &["skills"], 0),
     ("skills", &["skills", "--check"], 0),
     ("credentials show", &["credentials", "show"], 4),
+    ("credentials fetch", &["credentials", "fetch", "a.b"], 4),
     ("credentials edit", &["credentials", "edit"], 3),
     (
         "credentials edit",
@@ -1388,7 +1402,14 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     ("db prepare", &["db", "prepare"], 0),
     ("db status", &["db", "status"], 0),
     ("db migrate", &["db", "migrate"], 0),
+    ("db version", &["db", "version"], 0),
     ("db rollback", &["db", "rollback"], 0),
+    (
+        "db abort-if-pending-migrations",
+        &["db", "abort-if-pending-migrations"],
+        1,
+    ),
+    ("db forward", &["db", "forward"], 0),
     ("db redo", &["db", "redo"], 0),
     ("db migrate", &["db", "migrate"], 0),
     ("db schema dump", &["db", "schema", "dump"], 0),
@@ -1708,6 +1729,91 @@ fn rollback_and_status_say_what_is_wrong() {
         assert_eq!(value["error"]["code"], "migration_dirty", "{value}");
         let hint = value["error"]["hint"].as_str().unwrap();
         assert!(hint.contains("repair"), "{hint}");
+    }
+}
+
+/// Rails' `db:migrate VERSION=x`, `db:migrate:up`, `:down` and `:reset`,
+/// `db:forward`, `db:version` and `db:abort_if_pending_migrations`.
+#[test]
+fn migrations_run_to_a_version_and_one_at_a_time() {
+    for app in AppCopy::each("versions") {
+        // The versions that are applied, from `db status`.
+        let applied = || -> Vec<String> {
+            let (value, code) = app.json(&["db", "status"]);
+            assert_eq!(code, 0, "{value}");
+            let table = value["output"].as_array().unwrap().iter();
+            table
+                .flat_map(|text| text.as_str().unwrap().lines())
+                .filter_map(|line| {
+                    let mut words = line.split_whitespace();
+                    (words.next() == Some("up")).then(|| words.next().unwrap().to_string())
+                })
+                .collect()
+        };
+        let run = |args: &[&str], status: i32| {
+            let (value, code) = app.json(args);
+            assert_eq!(code, status, "{args:?}: {value}");
+            value.to_string()
+        };
+        let current = || {
+            let text = run(&["db:version"], 0);
+            let digits = text.split("Current version: ").nth(1).unwrap();
+            digits
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        };
+        run(&["db", "prepare"], 0);
+        let all = applied();
+        assert!(all.len() >= 3, "{all:?}");
+        let last = all.len() - 1;
+        assert_eq!(current(), all[last]);
+        run(&["db:abort_if_pending_migrations"], 0);
+
+        // Down to a version, and up to one.
+        let version = |i: usize| format!("VERSION={}", all[i]);
+        run(&["db:migrate", &version(0)], 0);
+        assert_eq!(applied(), all[..1]);
+        assert_eq!(current(), all[0]);
+        let text = run(&["db:abort_if_pending_migrations"], 1);
+        assert!(
+            text.contains(&all[1]) && text.contains("db migrate"),
+            "{text}"
+        );
+        run(&["db:migrate", &version(1)], 0);
+        assert_eq!(applied(), all[..2]);
+
+        // One migration, whatever else is pending.
+        run(&["db:migrate:up", &version(last)], 0);
+        run(&["db:migrate:down", &version(last)], 0);
+        assert_eq!(applied(), all[..2]);
+        let text = run(&["db:migrate:down", &version(last)], 0);
+        assert!(text.contains("is not applied"), "{text}");
+        let text = run(&["db:migrate:up", &version(0)], 0);
+        assert!(text.contains("already applied"), "{text}");
+        for command in ["db:migrate", "db:migrate:up", "db:migrate:down"] {
+            let text = run(&[command, "VERSION=77"], 4);
+            assert!(text.contains("db status"), "{text}");
+        }
+        run(&["db:migrate:up"], 2);
+
+        run(&["db:forward"], 0);
+        assert_eq!(applied(), all[..3]);
+        run(&["db:forward", "STEP=500"], 0);
+        assert_eq!(applied(), all);
+        let text = run(&["db:forward"], 0);
+        assert!(text.contains("nothing to apply"), "{text}");
+
+        run(&["db:migrate", "VERSION=0"], 0);
+        assert_eq!(applied(), Vec::<String>::new());
+        assert_eq!(current(), "0");
+        run(&["db:migrate:reset"], 0);
+        assert_eq!(applied(), all);
+        let (value, _) = app.json(&["eval", "User::count()"]);
+        assert_eq!(
+            value["value"], 0,
+            "`db:migrate:reset` does not seed: {value}"
+        );
     }
 }
 

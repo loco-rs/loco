@@ -358,6 +358,11 @@ enum CredentialsCommands {
     },
     /// Print the decrypted credentials.
     Show,
+    /// Print one decrypted credential.
+    Fetch {
+        /// Its name, with a dot between the levels (`smtp.password`)
+        name: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -672,8 +677,28 @@ enum DbCommands {
     /// Drop the database
     #[cfg(loco_db)]
     Drop,
-    /// Migrate schema (up)
-    Migrate,
+    /// Apply the pending migrations, or go to the version you give
+    Migrate {
+        /// Migrate up or down to this version; `0` rolls everything back
+        #[cfg(loco_db)]
+        #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with_all = ["up", "down"])]
+        to: Option<i64>,
+        /// Apply this one migration
+        #[cfg(loco_db)]
+        #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with = "down")]
+        up: Option<i64>,
+        /// Roll back this one migration
+        #[cfg(loco_db)]
+        #[arg(long, value_name = "VERSION", value_parser = migration_version)]
+        down: Option<i64>,
+    },
+    /// Apply the next pending migration, or add a number to apply several
+    #[cfg(loco_db)]
+    Forward {
+        /// The number of migrations to apply
+        #[arg(default_value_t = 1)]
+        steps: u32,
+    },
     /// Roll back the last migration, or add a number to roll back several
     /// (i.e. `rollback 2`)
     Rollback {
@@ -689,9 +714,20 @@ enum DbCommands {
         steps: u32,
     },
     /// Drop everything in the database, reapply all migrations and seed the database
-    Reset,
+    Reset {
+        /// Leave the database without seeds
+        #[cfg(loco_db)]
+        #[arg(long)]
+        no_seed: bool,
+    },
     /// Migration status
     Status,
+    /// Print the version of the last applied migration
+    #[cfg(loco_db)]
+    Version,
+    /// End with status 1 when a migration is not applied, and name it
+    #[cfg(loco_db)]
+    AbortIfPendingMigrations,
     /// Truncate data in tables (without dropping)
     Truncate,
     /// Seed your database with initial data, or dump it with `Hooks::dump`.
@@ -759,14 +795,34 @@ enum MigrationsCommands {
     },
 }
 
+/// A migration's version, as Rails takes it: `2024_01_02_030405` too.
+#[cfg(loco_db)]
+fn migration_version(typed: &str) -> Result<i64, String> {
+    typed
+        .replace('_', "")
+        .parse()
+        .ok()
+        .filter(|version| *version >= 0)
+        .ok_or_else(|| "a version is the number a migration's name starts with".to_string())
+}
+
 impl From<DbCommands> for RunDbCommand {
     fn from(value: DbCommands) -> Self {
         match value {
-            DbCommands::Migrate => Self::Migrate,
+            DbCommands::Migrate { to, up, down } => match (to, up, down) {
+                (Some(version), ..) => Self::MigrateTo(version),
+                (_, Some(version), _) => Self::MigrateUp(version),
+                (.., Some(version)) => Self::MigrateDown(version),
+                _ => Self::Migrate,
+            },
+            DbCommands::Forward { steps } => Self::Forward(steps),
+            DbCommands::Version => Self::Version,
+            DbCommands::AbortIfPendingMigrations => Self::AbortIfPendingMigrations,
             DbCommands::Rollback { steps } => Self::Down(steps),
             #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
-            DbCommands::Reset => Self::Reset,
+            DbCommands::Reset { no_seed: true } => Self::MigrateReset,
+            DbCommands::Reset { no_seed: false } => Self::Reset,
             DbCommands::Status => Self::Status,
             DbCommands::Truncate => Self::Truncate,
             DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
@@ -828,7 +884,7 @@ impl Commands {
             Self::Generate { .. } | Self::Destroy { .. } => Effect::WritesFiles,
             Self::Credentials { command } => match command {
                 CredentialsCommands::Edit { .. } => changes("credentials edit"),
-                CredentialsCommands::Show => Effect::Reads,
+                CredentialsCommands::Show | CredentialsCommands::Fetch { .. } => Effect::Reads,
             },
             // Read-only, or rolled back, unless `--write` is given.
             #[cfg(all(feature = "console", loco_db))]
@@ -845,10 +901,11 @@ impl Commands {
                 DbCommands::Create => changes("db create"),
                 DbCommands::Prepare => changes("db prepare"),
                 DbCommands::Drop => changes("db drop"),
-                DbCommands::Migrate => changes("db migrate"),
+                DbCommands::Migrate { .. } => changes("db migrate"),
+                DbCommands::Forward { .. } => changes("db forward"),
                 DbCommands::Rollback { .. } => changes("db rollback"),
                 DbCommands::Redo { .. } => changes("db redo"),
-                DbCommands::Reset => changes("db reset"),
+                DbCommands::Reset { .. } => changes("db reset"),
                 DbCommands::Truncate => changes("db truncate"),
                 DbCommands::Seed {
                     reset: false,
@@ -856,7 +913,9 @@ impl Commands {
                     ..
                 } => Effect::WritesFiles,
                 DbCommands::Seed { .. } => changes("db seed"),
-                DbCommands::Status => Effect::Reads,
+                DbCommands::Status | DbCommands::Version | DbCommands::AbortIfPendingMigrations => {
+                    Effect::Reads
+                }
                 DbCommands::Schema { command } => match command {
                     None | Some(SchemaCommands::Dump) => Effect::WritesFiles,
                     Some(SchemaCommands::Load) => changes("db schema load"),
@@ -1383,6 +1442,7 @@ async fn before_boot<H: Hooks>(
                 credentials::edit(environment, from_file.as_deref(), output.yes)?
             }
             CredentialsCommands::Show => credentials::show(environment)?,
+            CredentialsCommands::Fetch { name } => credentials::fetch(environment, name)?,
         })),
         Commands::Config {
             command: ConfigCommands::Show,
@@ -1458,7 +1518,7 @@ async fn database_before_boot<H: Hooks>(
             Ok(None)
         }
         // These build a schema; SQLite makes the file they need.
-        DbCommands::Migrate | DbCommands::Reset | DbCommands::Seed { .. } => Ok(None),
+        DbCommands::Migrate { .. } | DbCommands::Reset { .. } | DbCommands::Seed { .. } => Ok(None),
         DbCommands::Schema {
             command: Some(SchemaCommands::Load),
         } => Ok(None),
@@ -2239,6 +2299,15 @@ impl From<Error> for CliError {
                     .hint(connect_hint(Some(UnknownDatabase)))
             }
             #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::PendingMigrations { .. }) => {
+                Self::new("pending_migrations", err.to_string()).hint("run `cargo loco db migrate`")
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::UnknownMigrationVersion { .. }) => {
+                Self::not_found("unknown_migration", err.to_string())
+                    .hint("`cargo loco db status` lists the versions")
+            }
+            #[cfg(loco_db)]
             Error::Orm(err) if matches!(*err, loco_orm::Error::MigrationDirty { .. }) => {
                 Self::new("migration_dirty", err.to_string()).hint(
                     "finish or undo its work in the database by hand, then record which: \
@@ -2904,6 +2973,24 @@ mod tests {
             ("loco db:migrate:redo STEP=3", "loco db redo 3"),
             ("loco db:seed:replant", "loco db seed --reset"),
             ("loco db:setup", "loco db prepare"),
+            ("loco db:migrate VERSION=1", "loco db migrate --to=1"),
+            (
+                "loco db:migrate:up VERSION=2024_01_01_000001",
+                "loco db migrate --up 2024_01_01_000001",
+            ),
+            ("loco db:migrate:down VERSION=1", "loco db migrate --down 1"),
+            ("loco db:migrate:reset", "loco db reset --no-seed"),
+            ("loco db:forward STEP=2", "loco db forward 2"),
+            ("loco db:truncate_all", "loco db truncate"),
+            ("loco db:version", "loco db version"),
+            (
+                "loco db:abort_if_pending_migrations",
+                "loco db abort-if-pending-migrations",
+            ),
+            (
+                "loco credentials:fetch smtp.password",
+                "loco credentials fetch smtp.password",
+            ),
             ("loco generate:model post", "loco generate model post"),
         ] {
             assert_eq!(split(typed), ours);
@@ -3187,6 +3274,7 @@ mod tests {
             reads   logs
             reads   config show
             reads   credentials show
+            reads   credentials fetch smtp.password
             writes  credentials edit
             app     start
             app     watch
@@ -3210,10 +3298,17 @@ mod tests {
             writes  db create
             writes  db prepare
             writes  db drop
+            reads   db version
+            reads   db abort-if-pending-migrations
             writes  db migrate
+            writes  db migrate --to 0
+            writes  db migrate --up 1
+            writes  db migrate --down 1
+            writes  db forward
             writes  db rollback
             writes  db redo
             writes  db reset
+            writes  db reset --no-seed
             writes  db truncate
             writes  db seed
             writes  db seed --reset

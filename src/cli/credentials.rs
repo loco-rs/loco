@@ -25,11 +25,11 @@ fn fail(e: &crate::Error) -> CliError {
     CliError::new("credentials_error", e.to_string())
 }
 
-/// `credentials show`: the decrypted YAML.
-pub fn show(env: &Environment) -> Result<Reply, CliError> {
+/// The decrypted YAML of a file that must be there.
+fn decrypted(env: &Environment) -> Result<String, CliError> {
     remove_leftovers(None);
     let files = files_for(env);
-    let yaml = files.decrypt().map_err(|e| fail(&e))?.ok_or_else(|| {
+    files.decrypt().map_err(|e| fail(&e))?.ok_or_else(|| {
         CliError::not_found(
             "credentials_not_found",
             format!("{} does not exist", files.encrypted.display()),
@@ -37,11 +37,45 @@ pub fn show(env: &Environment) -> Result<Reply, CliError> {
         .hint(format!(
             "run `cargo loco credentials edit --environment {env}`"
         ))
-    })?;
+    })
+}
+
+/// `credentials show`: the decrypted YAML.
+pub fn show(env: &Environment) -> Result<Reply, CliError> {
+    let yaml = decrypted(env)?;
     let tree: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap_or(serde_yaml::Value::Null);
     Ok(Reply {
         json: json!({ "environment": env.to_string(), "credentials": tree }),
         text: yaml.trim_end().to_string(),
+    })
+}
+
+/// `credentials fetch`: one credential, for a script. A value that is no
+/// scalar prints as YAML.
+pub fn fetch(env: &Environment, name: &str) -> Result<Reply, CliError> {
+    let credentials = Credentials::from_yaml(&decrypted(env)?).map_err(|e| fail(&e))?;
+    let value = credentials
+        .node(name)
+        .filter(|value| !value.is_null())
+        .ok_or_else(|| {
+            CliError::not_found(
+                "credential_not_found",
+                format!("the {env} credentials have no `{name}`"),
+            )
+            .hint(format!(
+                "`cargo loco credentials show --environment {env}` prints them all"
+            ))
+        })?;
+    let text = match credentials.get(name) {
+        Some(text) => text,
+        None => serde_yaml::to_string(value)
+            .map_err(|e| CliError::new("credentials_error", e.to_string()))?
+            .trim_end()
+            .to_string(),
+    };
+    Ok(Reply {
+        json: json!({ "environment": env.to_string(), "name": name, "value": value }),
+        text,
     })
 }
 

@@ -18,6 +18,7 @@ the mode of any new file, so a server that runs as another user can open it.
 cargo loco credentials edit --environment production   # opens $VISUAL / $EDITOR
 cargo loco credentials edit --from-file secrets.yml    # no terminal needed (`-` = stdin)
 cargo loco credentials show --environment production
+cargo loco credentials fetch smtp.password             # one value, for a script
 ```
 
 `edit` creates the file and key the first time, validates the YAML, and

@@ -202,7 +202,8 @@ possible and Loco took another one.
 | instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
 | **Commands** | | |
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
-| `db:setup`, `db:version` | `db prepare` (`db:setup` runs it); the version is in `db status` | Choice |
+| `db:setup` | `db prepare` (`db:setup` runs it) | Choice |
+| `db:migrate VERSION=x`, `db:migrate:up`, `:down`, `:reset` | `db migrate --to x`, `--up x`, `--down x`, `db reset --no-seed`; the Rails spellings are accepted | Choice |
 | `rails destroy` works the file names out again and deletes edited files too | `destroy` reads the record `generate` left in `.loco/generated/` and stops at a file you edited | Choice |
 | `string`, `integer`, `boolean`, `datetime`, .. | the same names, or Loco's `int`, `bool`, `tstz`, ..; `!` marks a column required, as in Rails 8 | Choice: Loco has more types to name |
 | `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |

@@ -342,6 +342,7 @@ yourself. Until you do, the column exists but `Post` cannot read or write it.
 ```sh
 cargo loco db migrate      # apply pending migrations
 cargo loco db rollback     # roll back the last migration
+cargo loco db migrate --to 20240101000001   # up or down to a version; --up/--down run one
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status

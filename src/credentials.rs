@@ -93,7 +93,7 @@ impl Credentials {
         self.node(name).and_then(scalar)
     }
 
-    fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
+    pub(crate) fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
         name.split('.')
             .try_fold(&self.tree, |node, part| node.as_mapping()?.get(part))
     }

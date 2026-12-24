@@ -30,6 +30,8 @@ use crate::{
 };
 #[cfg(feature = "mailer")]
 use crate::{config, mailer::EmailSender};
+#[cfg(loco_db)]
+use loco_orm::migrate::Direction;
 
 /// Represents the application startup mode.
 #[derive(Debug, PartialEq, Eq)]
@@ -369,6 +371,20 @@ pub async fn run_scheduler<H: Hooks>(
 pub enum RunDbCommand {
     /// Apply pending migrations.
     Migrate,
+    /// Migrate up or down to a version (Rails `db:migrate VERSION=x`).
+    MigrateTo(i64),
+    /// Apply one migration (Rails `db:migrate:up VERSION=x`).
+    MigrateUp(i64),
+    /// Roll back one migration (Rails `db:migrate:down VERSION=x`).
+    MigrateDown(i64),
+    /// Drop all tables and reapply all migrations, without seeds (Rails `db:migrate:reset`).
+    MigrateReset,
+    /// Apply the next `n` migrations (Rails `db:forward`).
+    Forward(u32),
+    /// Print the version of the last applied migration (Rails `db:version`).
+    Version,
+    /// Fail when a migration is pending (Rails `db:abort_if_pending_migrations`).
+    AbortIfPendingMigrations,
     /// Run one or more down migrations.
     Down(u32),
     /// Roll back the last `n` migrations and apply them again.
@@ -514,6 +530,71 @@ async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
     Ok(())
 }
 
+/// What every command that applies migrations does after them.
+#[cfg(loco_db)]
+async fn after_migrating<H: Hooks>(app_context: &AppContext) -> Result<()> {
+    db::say_unconverted_values(&app_context.db).await?;
+    set_up_queue(app_context).await?;
+    crate::doctor::warn_of_schema::<H>(&app_context.db).await;
+    Ok(())
+}
+
+/// `db migrate --to`: down when the database is past `version`, else up.
+#[cfg(loco_db)]
+async fn migrate_to<H: Hooks>(app_context: &AppContext, version: i64) -> Result<()> {
+    let migrator = db::cli_migrator::<H>(&app_context.db);
+    if migrator.current_version().await?.unwrap_or(0) > version {
+        migrator.down_to(version).await?;
+        return Ok(());
+    }
+    migrator.up_to(version).await?;
+    after_migrating::<H>(app_context).await
+}
+
+/// `db migrate --up` and `--down`.
+#[cfg(loco_db)]
+async fn migrate_one<H: Hooks>(
+    app_context: &AppContext,
+    version: i64,
+    direction: Direction,
+) -> Result<()> {
+    let migrator = db::cli_migrator::<H>(&app_context.db);
+    let ran = migrator.run(version, direction).await?.is_some();
+    match direction {
+        Direction::Up if ran => after_migrating::<H>(app_context).await?,
+        Direction::Up => say!("nothing to do: migration {version} is already applied"),
+        Direction::Down if ran => {}
+        Direction::Down => say!("nothing to do: migration {version} is not applied"),
+    }
+    Ok(())
+}
+
+/// `db forward`: to the version `steps` migrations after the current one.
+#[cfg(loco_db)]
+async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Result<()> {
+    let migrator = db::cli_migrator::<H>(&app_context.db);
+    let current = migrator.current_version().await?.unwrap_or(0);
+    let mut later: Vec<i64> = migrator
+        .status()
+        .await?
+        .into_iter()
+        .map(|migration| migration.version)
+        .filter(|version| *version > current)
+        .collect();
+    let left = later.len();
+    later.truncate(steps as usize);
+    if let Some(version) = later.last() {
+        migrator.up_to(*version).await?;
+        after_migrating::<H>(app_context).await?;
+    }
+    if left == 0 {
+        say!("nothing to apply: the last migration is applied");
+    } else if left < steps as usize {
+        say!("{left} of {steps} migrations applied: there is no later one");
+    }
+    Ok(())
+}
+
 /// Says so when fewer migrations than asked for could be rolled back.
 #[cfg(loco_db)]
 fn say_rolled_back(done: usize, asked: u32) {
@@ -535,9 +616,38 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Migrate => {
             crate::doctor::check_migrations::<H>()?;
             db::cli_migrator::<H>(&app_context.db).up().await?;
-            db::say_unconverted_values(&app_context.db).await?;
+            after_migrating::<H>(app_context).await?;
+        }
+        RunDbCommand::MigrateTo(version) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_to::<H>(app_context, version).await?;
+        }
+        RunDbCommand::MigrateUp(version) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_one::<H>(app_context, version, Direction::Up).await?;
+        }
+        RunDbCommand::MigrateDown(version) => {
+            migrate_one::<H>(app_context, version, Direction::Down).await?;
+        }
+        RunDbCommand::Forward(steps) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_forward::<H>(app_context, steps).await?;
+        }
+        RunDbCommand::MigrateReset => {
+            crate::doctor::check_migrations::<H>()?;
+            db::cli_migrator::<H>(&app_context.db).reset().await?;
             set_up_queue(app_context).await?;
-            crate::doctor::warn_of_schema::<H>(&app_context.db).await;
+        }
+        RunDbCommand::Version => {
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            let version = migrator.current_version().await?;
+            say!("Current version: {}", version.unwrap_or(0));
+        }
+        RunDbCommand::AbortIfPendingMigrations => {
+            crate::doctor::check_migrations::<H>()?;
+            db::cli_migrator::<H>(&app_context.db)
+                .check_pending()
+                .await?;
         }
         RunDbCommand::Down(steps) => {
             let migrator = db::cli_migrator::<H>(&app_context.db);
