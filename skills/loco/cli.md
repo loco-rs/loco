@@ -13,8 +13,9 @@ Every command also takes:
 
 ## `cargo loco logs`
 
-Show the development log
+Show the development log, or another log of JSON lines
 
+- `--file <PATH>`: Read this file instead, or standard input for `-`: the log of an app in production, `docker logs app 2>&1 | cargo loco logs --file -`
 - `--since <SINCE>`: Only entries from the last 90s, 5m, 2h or 1d
 - `--level <LEVEL>`: Only entries at least this severe (one of `trace`, `debug`, `info`, `warn`, `error`)
 

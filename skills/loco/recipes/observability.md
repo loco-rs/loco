@@ -15,6 +15,13 @@ cargo loco logs --since 5m                # 90s, 5m, 2h, 1d
 cargo loco logs --level error --json
 ```
 
+Production writes no file: it logs to standard output, which Docker, Kamal or
+systemd keeps. Pipe that in, do not parse it by hand:
+
+```sh
+docker logs myapp 2>&1 | cargo loco logs --file - --since 5m --json
+```
+
 A server error in development answers with the raising line, the queries and
 the request (JSON clients: a `debug` member). `errors.debug_page: false` turns
 it off.

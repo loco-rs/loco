@@ -93,8 +93,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Show the development log
+    /// Show the development log, or another log of JSON lines
     Logs {
+        /// Read this file instead, or standard input for `-`: the log of an app
+        /// in production, `docker logs app 2>&1 | cargo loco logs --file -`
+        #[arg(long, value_name = "PATH")]
+        file: Option<PathBuf>,
         /// Only entries from the last 90s, 5m, 2h or 1d
         #[arg(long, value_parser = logs::parse_since)]
         since: Option<chrono::Duration>,
@@ -942,9 +946,10 @@ fn record(audit: Option<&Audit>, config: &Config, code: Option<&str>) -> Result<
 
 /// `cargo loco logs`, which reads a file and needs no app.
 fn show_logs(command: &Commands, environment: &Environment, output: output::OutputArgs) {
-    if let Commands::Logs { since, level } = command {
+    if let Commands::Logs { file, since, level } = command {
         let code = logs::run(
-            &logger::dev_log_path(environment),
+            environment,
+            file.as_deref(),
             *since,
             *level,
             output.format(),

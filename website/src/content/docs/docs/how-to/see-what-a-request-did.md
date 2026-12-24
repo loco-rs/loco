@@ -57,7 +57,7 @@ errors:
   debug_page: false
 ```
 
-## 5. Search the development log
+## 5. Search the log
 
 `cargo loco start` in development also writes `log/development.jsonl`:
 
@@ -67,6 +67,15 @@ cargo loco logs --level error --json
 ```
 
 `--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show.
+
+No other environment writes a file. In production the app logs to standard output, as JSON lines (`logger.format: json`), and whatever runs the app keeps them. Pipe them in to search them the same way:
+
+```sh
+docker logs myapp 2>&1 | cargo loco logs --file - --since 5m
+journalctl -u myapp -o cat | cargo loco logs --file - --level error
+```
+
+`--file` also takes the path of a saved log.
 
 ## 6. Report errors
 
