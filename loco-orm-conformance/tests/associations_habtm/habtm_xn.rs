@@ -391,8 +391,8 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         (all.len(), count)
     }))
     .await;
-    check("L857", &sql.statements.len());
-    assert_eq!(rows, (0, 0));
+    let sent = sql.statements.len();
+    check("L857", &(rows == (0, 0)).then_some(sent));
 }
 
 #[tokio::test]

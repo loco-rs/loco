@@ -1,9 +1,9 @@
 //! The merge rows of `relation_test.rb` (D118), over the `ar::assoc::r1` chain
 //! `Author -> Post -> Comment -> Rating`.
 //!
-//! The hash forms (`merge where: {..}`), `merge(nil)` and `merge(true)` have no typed
-//! spelling: `merge` takes a `Query`, so the hash rows are `na(R03)` and the nil/false/true
-//! rows are compile-fail (`tests/ui/relation__test_merge*.rs`).
+//! `merge` takes a `Query`, not a hash of clauses: the hash rows merge a query with the same
+//! clauses (`tests/querying/where_clause_xp.rs`), and the rows about a wrong argument (`nil`,
+//! `false`, `true`, an unknown key) are compile-fail (`tests/ui/relation__test_merg*.rs`).
 
 use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
 use loco_orm_conformance::ar::cd::{CdAuthor, CdCategorization, CdPost, CdSpecialComment};

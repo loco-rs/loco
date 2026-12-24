@@ -3,6 +3,7 @@
 //! primary key. Every row asserts against the PostgreSQL trace.
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::types::cast::Casted;
 use loco_orm::types::{Attr, AttributeInput, UuidAttr};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_err;
@@ -142,22 +143,10 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_modify_before_type_c
         return;
     }
     let _cx = Cx::isolated(&[]).await;
-    // The cast never consumes the raw input: the text assigned is still the caller's.
-    let input = AttributeInput::from("foobar");
-    let before_type_cast = match &input {
-        AttributeInput::Text(t) => t.clone(),
-        other => panic!("not text: {other:?}"),
-    };
-    // The cast of it is nil, and the text assigned is untouched.
-    let cast_is_nil = Guid::cast(input).unwrap().is_none();
-    check(
-        "L115",
-        &if cast_is_nil {
-            before_type_cast
-        } else {
-            String::new()
-        },
-    );
+    // `uuid.guid = "foobar"`: the value is nil and `guid_before_type_cast` is the text assigned.
+    let assigned = Casted::from_user("foobar", |text| guid(text));
+    let text = assigned.before_type_cast();
+    check("L115", &assigned.value().is_none().then_some(text));
 }
 
 #[tokio::test]

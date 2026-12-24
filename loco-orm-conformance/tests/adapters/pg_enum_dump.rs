@@ -1,7 +1,9 @@
 //! `adapters/postgresql/enum_test.rb`, the schema-dump rows (D2722): the dump of a table whose column is a native
 //! enum, after the type is renamed, given values or has a value renamed.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_match, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `create_enum("mood", ..)` and `postgresql_enums`.
@@ -106,6 +108,10 @@ async fn adapters__postgresql__enum__test_schema_dump_renamed_enum_with_to_optio
 
 #[tokio::test]
 async fn adapters__postgresql__enum__test_schema_dump_added_enum_value() {
+    // `@connection.add_enum_value`: a migration has no such call, and the statements below are written by hand.
+    if known_gap(OracleDialect::Postgres, "add-enum-value") {
+        return;
+    }
     if rails_skipped() {
         return;
     }

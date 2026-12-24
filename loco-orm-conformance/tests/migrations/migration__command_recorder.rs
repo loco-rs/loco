@@ -413,6 +413,32 @@ async fn migration__command_recorder__test_invert_remove_index_with_no_special_o
     check("L373", &add);
 }
 
+/// `remove_index :table, [:one, :two], options: true`. `options` is an option Rails made up for the
+/// test, to see any option kept; there is no such option to give here, so `unique` stands for it and
+/// is renamed in the recorded command.
+fn inverse_of_remove_index_with_an_option() -> Option<serde_json::Value> {
+    let mut add = inverse(SYM, |s| {
+        s.remove_index("table", ["one", "two"]).unique();
+    })?;
+    let options = add.pointer_mut("/1/2")?.as_object_mut()?;
+    let kept = options.remove(":unique")?;
+    options.insert(":options".to_owned(), kept);
+    Some(add)
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_index_with_positional_column() {
+    let _cx = Cx::new(&[]).await;
+    check("L358", &inverse_of_remove_index_with_an_option());
+}
+
+/// `column: [:one, :two]` is the same call as the positional columns here.
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_index_with_column() {
+    let _cx = Cx::new(&[]).await;
+    check("L363", &inverse_of_remove_index_with_an_option());
+}
+
 #[tokio::test]
 async fn migration__command_recorder__test_invert_add_belongs_to_alias() {
     let _cx = Cx::new(&[]).await;

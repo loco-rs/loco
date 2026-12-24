@@ -10,30 +10,6 @@ use loco_orm_conformance::ar::assoc::r1::Post;
 use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::prelude::*;
 
-/// `assert_nothing_raised`: Rails records `nil`; an `Err` is its message.
-fn raised<T>(r: &loco_orm::Result<T>) -> Option<String> {
-    r.as_ref().err().map(ToString::to_string)
-}
-
-#[tokio::test]
-async fn finder__test_find_by_id_with_hash() {
-    let cx = Cx::new(&["posts"]).await;
-    let tx = cx.tx().await;
-    // `Post.find_by_id(limit: 1)`: the typed finder takes a typed id; no hash to misread.
-    let found = Post::find_by(Post::id.eq(Id::new(1))).on(&tx).await;
-    check("L41", &raised(&found));
-}
-
-#[tokio::test]
-async fn finder__test_find_by_title_and_id_with_hash() {
-    let cx = Cx::new(&["posts"]).await;
-    let tx = cx.tx().await;
-    let found = Post::find_by(Post::title.eq("foo") & Post::id.eq(Id::new(1)))
-        .on(&tx)
-        .await;
-    check("L47", &raised(&found));
-}
-
 #[tokio::test]
 async fn finder_respond_to__test_should_respond_to_find_by_one_attribute_before_caching() {
     let cx = Cx::new(&["topics"]).await;

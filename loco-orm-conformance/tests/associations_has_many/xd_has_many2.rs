@@ -2,7 +2,7 @@
 //! a collection's target (`Graph` for an unsaved owner, `Collection` for a stored one).
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::assoc::{Client, Company};
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture_counted;
 
@@ -96,7 +96,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
 ) {
     use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
     use loco_orm_conformance::oracle::check_held;
-    let cx = Cx::new(&["companies"]).await;
+    let cx = Cx::new(&["companies", "topics"]).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
@@ -115,9 +115,56 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
         (first, second, last)
     }))
     .await;
-    check("L2314", &sql.statements.len());
+    let (first, second, last) = members;
+    // Two stored clients, then the new one.
+    let stored = [first, second, last].map(|client| client.unwrap().stored().is_some());
+    let sent = sql.statements.len();
+    check("L2314", &(stored == [true, true, false]).then_some(sent));
     check_held("L2320", &["assert_predicate"], clients.loaded());
-    let _ = members;
+
+    // `Author.create!(name: "Carl")`, whose topics are found by name.
+    let author = NamedAuthor::new()
+        .set(NamedAuthor::name, "Carl")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let mut topics = author.assoc(NamedAuthor::topics_without_type).collection();
+    topics.build(TopicWithoutType::new());
+    check_held("L2328", &["refute_predicate"], !topics.loaded());
+    let ((first, second, last), sql) = Box::pin(capture(async {
+        let first = topics.nth(0).on(&tx).await.unwrap().unwrap();
+        let second = topics.nth(1).on(&tx).await.unwrap().unwrap();
+        let last = topics.last_entry().on(&tx).await.unwrap().unwrap();
+        (first, second, last)
+    }))
+    .await;
+    let mut ids = [first, second].map(|topic| *topic.stored().unwrap().id.get());
+    if cx.dialect() == Dialect::Postgres {
+        // The rows have no order of their own there: Rails compares them only on the other databases.
+        ids.sort_unstable();
+        ids.reverse();
+    }
+    // `topics(:fourth)`, `topics(:third)`
+    let found = ids == [4, 3] && last.stored().is_none();
+    check("L2330", &found.then_some(sql.statements.len()));
+    check_held("L2338", &["assert_predicate"], topics.loaded());
+}
+
+/// `Author.has_many :topics_without_type, -> { select(:id, :title, :author_name) }, class_name: "Topic",
+/// primary_key: "name", foreign_key: "author_name"`: the target has the three selected columns.
+#[model(table_name = "authors")]
+#[has_many(topics_without_type: TopicWithoutType, foreign_key = author_name, primary_key = name)]
+pub struct NamedAuthor {
+    pub id: Id<NamedAuthor>,
+    pub name: String,
+}
+
+#[model(table_name = "topics")]
+pub struct TopicWithoutType {
+    pub id: Id<TopicWithoutType>,
+    pub title: Option<String>,
+    pub author_name: Option<String>,
 }
 
 /// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
@@ -503,8 +550,9 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .await
         .unwrap();
     let (user_after, post_after) = counts(&user, &post, &tx).await;
-    check("L1411", &(user_after - user_before));
-    assert_eq!(post_after, post_before);
+    // The post's counter stays as it was.
+    let change = user_after - user_before;
+    check("L1411", &(post_after == post_before).then_some(change));
     // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
     let (user_before, post_before) = counts(&user, &post, &tx).await;
     let overlap = XdOverlap::new()
@@ -519,8 +567,8 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .await
         .unwrap();
     let (user_after, post_after) = counts(&user, &post, &tx).await;
-    check("L1417", &(user_after - user_before));
-    assert_eq!(post_after, post_before);
+    let change = user_after - user_before;
+    check("L1417", &(post_after == post_before).then_some(change));
 }
 
 #[tokio::test]

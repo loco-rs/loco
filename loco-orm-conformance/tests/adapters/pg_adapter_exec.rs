@@ -82,13 +82,8 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals
         .on(cx.db())
         .await
         .unwrap();
-    // `QueryAttribute.new("id", "1-fuu", Type::Integer.new)` casts the string to 1 (Ruby's
-    // `"1-fuu".to_i`) before it is bound: the cast is the caller's here.
-    let id: i64 = "1-fuu"
-        .split(|c: char| !c.is_ascii_digit())
-        .next()
-        .and_then(|d| d.parse().ok())
-        .unwrap_or(0);
+    // `QueryAttribute.new("id", "1-fuu", Type::Integer.new)` casts the string before it is bound.
+    let id = loco_orm::types::cast::integer("1-fuu").unwrap();
     let result = raw::select_all("SELECT id, data FROM ex WHERE id = $1")
         .bind(id)
         .run()
