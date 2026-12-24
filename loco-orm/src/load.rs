@@ -990,6 +990,25 @@ pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
         .retain(|join| !scope.unscopable_joins.contains(join));
 }
 
+/// The scope of a link to a model with a `default_scope`: `scoped` is its query with the scope,
+/// `base` the bare one (its STI and soft-delete terms are the model's, not the scope's).
+fn declared_scope(scoped: SelectAst, base: SelectAst) -> HopScope {
+    let mut scope = hop_scope_of(scoped);
+    let base = base.filter.map(Node::terms).unwrap_or_default();
+    let added: Vec<Node> = scope
+        .filter
+        .clone()
+        .map(Node::terms)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|term| !base.contains(term))
+        .collect();
+    scope.lead = Node::from_terms(added.clone());
+    scope.unscopable = added;
+    scope.unscopable_joins.clone_from(&scope.joins);
+    scope
+}
+
 /// The default scope of `M` as the scope of the link that reaches it: every
 /// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
 #[doc(hidden)]
@@ -998,47 +1017,16 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
     // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
     // reads the same condition in a preload, a join and a through hop.
     let mut scope = if M::SCOPED {
-        let mut scope = hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast());
-        let base = Query::<M>::raw()
-            .into_ast()
-            .filter
-            .map(Node::terms)
-            .unwrap_or_default();
-        scope.unscopable = scope
-            .filter
-            .clone()
-            .map(Node::terms)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|term| !base.contains(term))
-            .collect();
-        scope.unscopable_joins.clone_from(&scope.joins);
-        scope
-    } else if M::STI || M::SOFT_DELETE.is_some() {
+        declared_scope(
+            M::__default_scope(Query::<M>::raw()).into_ast(),
+            Query::<M>::raw().into_ast(),
+        )
+    } else if const { M::STI || M::SOFT_DELETE.is_some() } {
         hop_scope_of(Query::<M>::raw().into_ast())
     } else {
         HopScope::default()
     };
     scope.soft = M::SOFT_DELETE;
-    if M::SCOPED {
-        // The terms the scope function added over the bare model (its STI and soft-delete terms
-        // are the model's, not the scope's).
-        let base = Query::<M>::raw()
-            .into_ast()
-            .filter
-            .map(Node::terms)
-            .unwrap_or_default();
-        scope.lead = Node::from_terms(
-            scope
-                .filter
-                .clone()
-                .map(Node::terms)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|term| !base.contains(term))
-                .collect(),
-        );
-    }
     scope
 }
 
@@ -3169,6 +3157,72 @@ pub struct RelationInfo {
     pub rest: &'static [(&'static str, &'static str)],
 }
 
+/// What [`RelationInfo::of`] reads of a relation, as plain data: one copy of the code serves
+/// every relation.
+struct RelationFacts {
+    kind: &'static str,
+    name: &'static str,
+    deprecated: bool,
+    through: bool,
+    source: &'static crate::facts::Facts,
+    target: &'static crate::facts::Facts,
+    target_path: fn() -> &'static str,
+    counter_active: bool,
+    autosave: Option<bool>,
+    invertible: bool,
+    hops: fn() -> Vec<Hop>,
+    source_primary_key: fn() -> Option<RelColumn>,
+    association_primary_key: fn() -> Option<RelColumn>,
+    counter_cache: fn() -> Option<RelColumn>,
+    validates: fn() -> bool,
+}
+
+impl RelationFacts {
+    fn info(&self) -> RelationInfo {
+        let hops = (self.hops)();
+        let first = hops.first();
+        let habtm = self.kind == "has_and_belongs_to_many";
+        let direct = !self.through;
+        RelationInfo {
+            kind: self.kind,
+            name: self.name,
+            model: self.source.name,
+            model_table: self.source.table,
+            source_primary_key: (self.source_primary_key)(),
+            deprecated: self.deprecated,
+            target: self.target.name,
+            target_table: self.target.table,
+            target_path: (self.target_path)(),
+            through: self.through,
+            collection: self.kind == "has_many" || habtm,
+            chain: hops.len(),
+            nested: self.through && hops.len() > 2,
+            foreign_key: first.filter(|_| direct).map(|h| {
+                if self.kind == "belongs_to" {
+                    RelColumn::new(h.from_table, h.from_col)
+                } else {
+                    RelColumn::new(h.to_table, h.to_col)
+                }
+            }),
+            association_primary_key: (self.association_primary_key)(),
+            active_record_primary_key: first
+                .filter(|_| self.kind != "belongs_to")
+                .map(|h| RelColumn::new(h.from_table, h.from_col)),
+            type_column: first
+                .and_then(|h| h.extra.map(|(table, col, _)| RelColumn::new(table, col)))
+                .filter(|_| direct),
+            join_table: first.filter(|_| habtm).map(|h| h.to_table),
+            counter_cache: (self.counter_cache)(),
+            counter_cache_active: self.counter_active,
+            autosave: self.autosave,
+            validates: (self.validates)(),
+            scoped: hops.iter().any(|h| !h.scope.is_empty()),
+            invertible: self.invertible,
+            rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
+        }
+    }
+}
+
 impl RelationInfo {
     /// The columns of a composite foreign key after the first.
     fn foreign_key_rest(&self) -> impl Iterator<Item = &'static str> + use<> {
@@ -3181,47 +3235,26 @@ impl RelationInfo {
     #[doc(hidden)]
     #[must_use]
     pub fn of<R: Relation>() -> Self {
-        let hops = R::hops();
-        let first = hops.first();
-        let habtm = R::KIND == "has_and_belongs_to_many";
-        let direct = !R::THROUGH;
-        Self {
-            kind: R::KIND,
-            name: R::NAME,
-            model: <R::Source as Model>::NAME,
-            model_table: <R::Source as Model>::TABLE,
-            source_primary_key: R::source_primary_key(),
-            deprecated: R::DEPRECATED,
-            target: <R::Target as Model>::NAME,
-            target_table: <R::Target as Model>::TABLE,
-            target_path: std::any::type_name::<R::Target>(),
-            through: R::THROUGH,
-            collection: R::KIND == "has_many" || habtm,
-            chain: hops.len(),
-            nested: R::THROUGH && hops.len() > 2,
-            foreign_key: first.filter(|_| direct).map(|h| {
-                if R::KIND == "belongs_to" {
-                    RelColumn::new(h.from_table, h.from_col)
-                } else {
-                    RelColumn::new(h.to_table, h.to_col)
-                }
-            }),
-            association_primary_key: R::association_primary_key(),
-            active_record_primary_key: first
-                .filter(|_| R::KIND != "belongs_to")
-                .map(|h| RelColumn::new(h.from_table, h.from_col)),
-            type_column: first
-                .and_then(|h| h.extra.map(|(table, col, _)| RelColumn::new(table, col)))
-                .filter(|_| direct),
-            join_table: first.filter(|_| habtm).map(|h| h.to_table),
-            counter_cache: R::counter_cache(),
-            counter_cache_active: R::COUNTER_ACTIVE,
-            autosave: R::AUTOSAVE,
-            validates: crate::write::graph::validates::<R>(),
-            scoped: hops.iter().any(|h| !h.scope.is_empty()),
-            invertible: R::INVERTIBLE,
-            rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
+        const {
+            &RelationFacts {
+                kind: R::KIND,
+                name: R::NAME,
+                deprecated: R::DEPRECATED,
+                through: R::THROUGH,
+                source: crate::facts::facts::<R::Source>(),
+                target: crate::facts::facts::<R::Target>(),
+                target_path: std::any::type_name::<R::Target>,
+                counter_active: R::COUNTER_ACTIVE,
+                autosave: R::AUTOSAVE,
+                invertible: R::INVERTIBLE,
+                hops: R::hops,
+                source_primary_key: R::source_primary_key,
+                association_primary_key: R::association_primary_key,
+                counter_cache: R::counter_cache,
+                validates: crate::write::graph::validates::<R>,
+            }
         }
+        .info()
     }
 
     /// Rails `reflection.association_primary_key`, which raises when the target has no
@@ -4431,7 +4464,7 @@ where
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect()
         } else {
-            model_columns::<R::Target>()
+            model_columns(crate::facts::facts::<R::Target>())
         };
         columns.extend(self.nested.eager_columns());
         columns

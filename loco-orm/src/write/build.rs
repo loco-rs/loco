@@ -191,7 +191,7 @@ impl<M: Model> Build<M> {
     }
 
     /// The values the write starts from, marked as a row that needs its required columns.
-    fn finished(self) -> Vec<(&'static str, Bind)> {
+    pub(crate) fn finished(self) -> Vec<(&'static str, Bind)> {
         let mut values = M::__generated(self.into_values());
         values.push((crate::write::REQUIRED, Bind::Bool(true)));
         values
@@ -388,29 +388,33 @@ fn unset(values: &[(&'static str, Bind)], column: &str) -> bool {
     !values.iter().any(|(name, _)| *name == column)
 }
 
-/// The columns of `M::REQUIRED` the values of a new row leave unset: a `belongs_to` whose key is unset
+/// The model's required columns (`Model::REQUIRED`) the values of a new row leave unset: a `belongs_to` whose key is unset
 /// `must exist`, any other column is `Blank`.
-pub fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors> {
-    if M::REQUIRED.iter().all(|column| !unset(values, column)) {
+pub(crate) fn missing(
+    model: &crate::facts::Facts,
+    values: &[(&'static str, Bind)],
+) -> Option<ValidationErrors> {
+    if model.required.iter().all(|column| !unset(values, column)) {
         return None;
     }
-    Some(add_missing::<M>(values, ValidationErrors::new()))
+    Some(add_missing(model, values, ValidationErrors::new()))
 }
 
 /// `failed`, and the columns [`missing`] reports that no failed rule names yet. The parents come first, as
 /// Rails lists a `belongs_to` declared above the `validates` lines.
-pub fn add_missing<M: Model>(
+pub(crate) fn add_missing(
+    model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
     failed: ValidationErrors,
 ) -> ValidationErrors {
     let named = |name: &str| failed.details().any(|(on, _, _)| on == name);
     let mut parents = ValidationErrors::new();
     let mut blank = ValidationErrors::new();
-    for column in M::REQUIRED {
+    for column in model.required {
         if !unset(values, column) || named(column) {
             continue;
         }
-        match M::REQUIRED_AS.iter().find(|(key, _, _)| key == column) {
+        match model.required_as.iter().find(|(key, _, _)| key == column) {
             Some((_, name, _)) if named(name) => {}
             Some((_, name, true)) => {
                 if parents.details().all(|(on, _, _)| on != *name) {

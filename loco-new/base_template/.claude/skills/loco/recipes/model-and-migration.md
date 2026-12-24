@@ -342,11 +342,15 @@ cargo loco db migrate
 `generate migration` writes only the migration: add `pub views: i64` to `Post`
 yourself. Until you do, the column exists but `Post` cannot read or write it.
 
+Several columns at once: `s.remove_columns_with("posts", ["likes", "shares"], |c| { c.integer().default(0); })`.
+Progress lines: `s.say("..")`, `s.say_with_time("..", |s| ..)`. A native enum grows
+with `s.add_enum_value_with("status", "review", |v| { v.before("published"); })`.
+
 ## Commands
 
 ```sh
 cargo loco db migrate      # apply pending migrations
-cargo loco db rollback     # roll back the last migration
+cargo loco db rollback     # roll back the last migration (`rollback 3` for three)
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
@@ -357,6 +361,12 @@ cargo loco db schema       # write db/schema.rs
 `db prepare` drops nothing. A database that has tables but no recorded migration stops
 it with an error that says what to do. `db migrate` and `db prepare` print a warning
 that names each migration the database has and the code does not.
+
+A migration that fails is undone and named in the error. Correct it and run `db migrate`
+again; do not run `db rollback`, there is nothing of it to roll back. One that is not in a
+transaction (`.concurrently()` on PostgreSQL, `transactional() = false`) can stop half way:
+`db status` shows it, no migration runs until `cargo loco db migrations repair` clears it,
+and that command also drops the invalid index a failed `.concurrently()` left.
 
 `db/schema.rs` is Rails' `schema.rb`: return it from `Hooks::schema` and `db prepare`
 builds a new database from it, then runs the migrations it does not hold. Objects made with

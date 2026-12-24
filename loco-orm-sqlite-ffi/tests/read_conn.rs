@@ -187,3 +187,72 @@ async fn real_text_is_sqlites() {
         assert_eq!(real_text(v), text, "{v:e}");
     }
 }
+
+#[tokio::test]
+async fn a_reader_hands_its_rows_over_in_chunks() {
+    let (mut c, path) = setup("reader").await;
+    for i in 0..10_i64 {
+        sqlx::query("INSERT INTO t(v, b) VALUES(?, x'00ff')")
+            .bind(format!("v{i}"))
+            .execute(&mut c)
+            .await
+            .unwrap();
+    }
+    let r = ReadConn::open(&path, 50, &[]).unwrap();
+    // The parameter is copied: it is gone before the first row is read.
+    let sql = "SELECT id, v, b FROM t WHERE v <> ? ORDER BY id";
+    let gone = String::from("v3");
+    let mut reader = r
+        .read(sql, &[Param::Text(gone.as_str().into())])
+        .unwrap_or_else(|_| panic!("a plain read"));
+    drop(gone);
+    let mut ids = Vec::new();
+    while !reader.is_done() {
+        let (rows, failure) = reader.chunk(4);
+        assert!(failure.is_none() && rows.cells.len() <= 12);
+        for row in rows.cells.chunks(3) {
+            let Cell::Int(id) = row[0] else {
+                panic!("an id")
+            };
+            ids.push(id);
+        }
+    }
+    assert_eq!(ids, [1, 2, 3, 5, 6, 7, 8, 9, 10]);
+
+    // Given back half-way, the read is over: the writer can empty the WAL.
+    let mut reader = reader
+        .into_conn()
+        .read("SELECT id FROM t", &[])
+        .unwrap_or_else(|_| panic!("a plain read"));
+    assert_eq!(reader.chunk(2).0.cells.len(), 2);
+    let mut r = reader.into_conn();
+    let (busy, _, _): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
+        .fetch_one(&mut c)
+        .await
+        .unwrap();
+    assert_eq!(busy, 0);
+    let rows = r.query("SELECT count(*) FROM t", &[]).unwrap();
+    assert!(matches!(rows.cells[0], Cell::Int(10)));
+    assert!(r.read("DELETE FROM t", &[]).is_err());
+}
+
+#[tokio::test]
+async fn a_reader_keeps_text_that_is_not_utf8_as_bytes() {
+    let (mut c, path) = setup("reader-utf8").await;
+    sqlx::query("INSERT INTO t(v) VALUES('ok'), (CAST(x'ff41' AS TEXT)), (NULL)")
+        .execute(&mut c)
+        .await
+        .unwrap();
+    let r = ReadConn::open(&path, 50, &[]).unwrap();
+    let mut reader = r
+        .read("SELECT v FROM t ORDER BY id", &[])
+        .unwrap_or_else(|_| panic!("a plain read"));
+    let (rows, failure) = reader.chunk(10);
+    assert!(failure.is_none() && reader.is_done());
+    assert!(matches!(
+        rows.cells[..],
+        [Cell::Text(_), Cell::Blob(_), Cell::Null]
+    ));
+    assert!(matches!(rows.get(0), CellRef::Text("ok")));
+    assert!(matches!(rows.get(1), CellRef::Blob(&[0xff, 0x41])));
+}

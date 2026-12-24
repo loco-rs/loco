@@ -1173,6 +1173,17 @@ impl SelectAst {
             && self.columns.iter().all(Node::is_aggregate)
     }
 
+    /// Match nothing. Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows
+    /// the whole statement and the query still sends nothing.
+    pub fn match_nothing(&mut self) {
+        self.none = true;
+        self.filter = Some(match self.filter.take() {
+            Some(existing) if existing.matches_nothing() => existing,
+            Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),
+            None => Node::NoRows,
+        });
+    }
+
     /// Keep at most `n` rows without widening a limit the caller already set.
     pub fn cap(&mut self, n: u64) {
         self.limit = Some(self.limit.map_or(n, |own| own.min(n)));

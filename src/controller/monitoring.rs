@@ -12,6 +12,10 @@ use axum::{
 };
 use serde::Serialize;
 
+/// Every path [`draw`] draws. They answer whatever the `Host` header is: a load
+/// balancer calls them by address.
+pub(crate) const PATHS: [&str; 4] = ["/_readiness", "/_ping", "/_health", "/up"];
+
 /// Represents the health status of the application.
 #[derive(Serialize)]
 pub struct Health {
@@ -116,10 +120,11 @@ pub async fn up(State(ctx): State<AppContext>) -> (StatusCode, Response) {
 /// Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
 /// ahead of the app's routes, unless the app has a route at the same path.
 pub fn draw(routes: &mut RouteSet) {
-    routes.get("/_readiness", readiness).name("loco_readiness");
-    routes.get("/_ping", ping).name("loco_ping");
-    routes.get("/_health", health).name("loco_health");
-    routes.get("/up", up).name("loco_up");
+    let [readiness_path, ping_path, health_path, up_path] = PATHS;
+    routes.get(readiness_path, readiness).name("loco_readiness");
+    routes.get(ping_path, ping).name("loco_ping");
+    routes.get(health_path, health).name("loco_health");
+    routes.get(up_path, up).name("loco_up");
 }
 
 #[cfg(test)]

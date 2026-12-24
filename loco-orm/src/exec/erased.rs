@@ -45,10 +45,6 @@ impl<'a> Erased<'a> {
     fn exec(&self) -> &dyn DynExec {
         self.inner
     }
-
-    fn direct(&self) -> Option<&Db> {
-        self.inner.dyn_as_db()
-    }
 }
 
 impl sealed::Sealed for Erased<'_> {}
@@ -66,12 +62,6 @@ pub enum Slot {
 }
 
 impl Current {
-    /// A bare database (not a wrapper around one) answers the async calls unboxed.
-    fn direct(&self) -> Option<&Db> {
-        let Slot::Shared(inner) = &self.0;
-        inner.dyn_as_db()
-    }
-
     fn exec(&self) -> &dyn DynExec {
         let Slot::Shared(inner) = &self.0;
         &**inner
@@ -143,14 +133,11 @@ macro_rules! dyn_exec {
             self.exec().$dyn($($arg),*)
         }
     };
+    // Boxed for a bare database as well: a caller's future ends here, instead of holding (and
+    // proving `Send` for) the pool, the transaction and the driver.
     (@to_dyn async $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $name(&self, $($arg: $t),*) -> impl Future<Output = Result<$ret>> + Send {
-            async move {
-                match self.direct() {
-                    Some(db) => db.$name($($arg),*).await,
-                    None => self.exec().$dyn($($arg),*).await,
-                }
-            }
+            self.exec().$dyn($($arg),*)
         }
     };
 }

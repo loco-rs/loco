@@ -1067,7 +1067,7 @@ where
                     values.extend(
                         hop.source_cols()
                             .into_iter()
-                            .map(|c| (c, null_bind::<M>(c))),
+                            .map(|c| (c, null_bind(crate::facts::facts::<M>(), c))),
                     );
                     self.doomed = Some(record);
                 }

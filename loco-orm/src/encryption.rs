@@ -691,6 +691,7 @@ macro_rules! filtered_impls {
         }
     };
 }
+#[cfg(feature = "msgpack")]
 pub(crate) use filtered_impls;
 
 impl<S: Scheme> Clone for Encrypted<S> {
@@ -749,7 +750,11 @@ pub fn on_encrypted_attribute_declared(listener: fn(&'static str, &'static str))
 
 /// Register `M`'s encrypted columns: each one not seen before is announced to the listeners.
 pub fn declare_encrypted_attributes<M: crate::model::Model>() {
-    if M::COLUMNS.iter().all(|c| c.encryption.is_none()) {
+    declare_columns(M::TABLE, M::COLUMNS);
+}
+
+fn declare_columns(table: &'static str, columns: &'static [crate::model::ColumnInfo]) {
+    if columns.iter().all(|c| c.encryption.is_none()) {
         return;
     }
     if !LISTENING.load(std::sync::atomic::Ordering::Acquire) {
@@ -758,14 +763,14 @@ pub fn declare_encrypted_attributes<M: crate::model::Model>() {
     let (Ok(listeners), Ok(mut seen)) = (LISTENERS.lock(), DECLARED.lock()) else {
         return;
     };
-    for column in M::COLUMNS.iter().filter(|c| c.encryption.is_some()) {
-        let key = (M::TABLE, column.name);
+    for column in columns.iter().filter(|c| c.encryption.is_some()) {
+        let key = (table, column.name);
         if seen.contains(&key) {
             continue;
         }
         seen.push(key);
         for listener in listeners.iter() {
-            listener(M::TABLE, column.name);
+            listener(table, column.name);
         }
     }
 }
@@ -781,12 +786,22 @@ const SAMPLE: usize = 20;
 pub async fn undecryptable_columns<M: crate::model::Model, E: crate::exec::Executor>(
     db: &E,
 ) -> Result<Vec<&'static str>> {
-    let columns: Vec<_> = M::COLUMNS
+    undecryptable_columns_of(M::TABLE, M::COLUMNS, &crate::exec::Erased::new(db)).await
+}
+
+/// [`undecryptable_columns`] of one table: a single copy serves every model.
+#[doc(hidden)]
+pub async fn undecryptable_columns_of<E: crate::exec::Executor>(
+    table: &'static str,
+    all: &'static [crate::model::ColumnInfo],
+    db: &E,
+) -> Result<Vec<&'static str>> {
+    let columns: Vec<_> = all
         .iter()
         .filter(|c| c.logical == LogicalType::Text)
         .filter_map(|c| c.encryption.as_ref().map(|e| (c.name, e.open)))
         .collect();
-    let keys: Vec<_> = M::COLUMNS.iter().filter(|c| c.primary_key).collect();
+    let keys: Vec<_> = all.iter().filter(|c| c.primary_key).collect();
     if columns.is_empty() || keys.is_empty() {
         return Ok(Vec::new());
     }
@@ -802,7 +817,7 @@ pub async fn undecryptable_columns<M: crate::model::Model, E: crate::exec::Execu
     for direction in [" ASC", " DESC"] {
         let sql = format!(
             "SELECT {selected} FROM {} ORDER BY {} LIMIT {SAMPLE}",
-            crate::raw::quoting::quote_table_name(M::TABLE),
+            crate::raw::quoting::quote_table_name(table),
             list(keys.iter().map(|c| c.name).collect(), direction),
         );
         let rows = crate::raw::select_all(&sql).run().on(db).await?;

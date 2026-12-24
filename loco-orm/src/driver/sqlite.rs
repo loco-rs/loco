@@ -3,10 +3,11 @@
 use std::str::FromStr;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
-use sqlx::Row as _;
+use sqlx::{ConnectOptions as _, Row as _};
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use super::write_queue::{self, Turn, WriteQueue, Writer};
 use super::{sqlite_decimal, translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -137,6 +138,55 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
     bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
 }
 
+/// How long a statement waits for the write lock: the `busy_timeout` the connections are opened with.
+fn lock_wait(config: &PoolConfig) -> std::time::Duration {
+    let pragma = config
+        .pragmas
+        .iter()
+        .rev()
+        .find(|(name, _)| name.eq_ignore_ascii_case("busy_timeout"))
+        .and_then(|(_, ms)| ms.parse().ok())
+        .map(std::time::Duration::from_millis);
+    pragma
+        .or(config.lock_timeout)
+        .unwrap_or(std::time::Duration::from_secs(5))
+}
+
+/// Open a connection and set its pragmas. The switch to WAL needs the file to itself and SQLite answers
+/// "locked" at once, without the `busy_timeout`, while another process creates or switches the same
+/// file: it is tried again until `wait` is over.
+async fn open_file(
+    options: &SqliteConnectOptions,
+    wait: std::time::Duration,
+) -> Result<sqlx::SqliteConnection> {
+    use sqlx::Connection as _;
+    let started = std::time::Instant::now();
+    let mut pause = std::time::Duration::from_millis(1);
+    loop {
+        let error = match sqlx::SqliteConnection::connect_with(options).await {
+            Ok(conn) => return Ok(conn),
+            Err(e) => super::locked_for(translate(e, Dialect::Sqlite), started.elapsed()),
+        };
+        let locked = matches!(
+            error,
+            Error::StatementTimeout {
+                by: crate::error::TimeoutSource::DatabaseLocked { .. }
+            }
+        );
+        if !locked || started.elapsed() >= wait {
+            return Err(error);
+        }
+        tokio::time::sleep(pause).await;
+        pause = (pause * 2).min(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Whether the URL says the file must be there already (`?mode=rw`, as SQLite's own URIs have it).
+fn must_exist(url: &str) -> bool {
+    url.split_once('?')
+        .is_some_and(|(_, query)| query.split('&').any(|pair| pair == "mode=rw"))
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let in_memory = super::is_in_memory(&config.url);
@@ -144,7 +194,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
         .statement_cache_capacity(config.statement_cache_capacity)
-        .row_buffer_size(config.row_buffer_size);
+        .row_buffer_size(config.row_buffer_size)
+        // The driver would log every statement with its literals; `loco_orm::sql` logs them.
+        .disable_statement_logging();
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
@@ -155,14 +207,22 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         options = options.shared_cache(true);
     }
     if !in_memory {
+        let create = !config.read_only && !must_exist(&config.url);
+        if must_exist(&config.url) && !options.get_filename().exists() {
+            let name = options.get_filename().display().to_string();
+            return Err(Error::NoDatabase {
+                name,
+                server: "SQLite".to_owned(),
+            });
+        }
         // Rails creates the missing parent directories of the database file.
         if let Some(parent) = options.get_filename().parent()
             && !parent.as_os_str().is_empty()
-            && !config.read_only
+            && create
         {
             std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
         }
-        options = options.create_if_missing(!config.read_only);
+        options = options.create_if_missing(create);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
         if !config.read_only {
@@ -220,14 +280,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let configure = config.configure_connection.clone();
     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
         let options = options.clone();
+        let wait = lock_wait(config);
         std::sync::Arc::new(move || {
             let options = options.clone();
             let configure = configure.clone();
             Box::pin(async move {
-                use sqlx::Connection as _;
-                let conn = sqlx::SqliteConnection::connect_with(&options)
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let conn = open_file(&options, wait).await?;
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
@@ -263,6 +321,8 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
     Ok(Handle {
+        queue: (!in_memory && !config.read_only)
+            .then(|| WriteQueue::of_file(&db_path, lock_wait(config))),
         slots: pool,
         readers,
         writers,
@@ -800,6 +860,11 @@ macro_rules! no_arrays {
 }
 
 arrays!(no_arrays);
+number_arrays!(no_arrays);
+no_arrays! {
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
+}
 
 pub(super) const fn get_array_dims(
     _row: &SRow,
@@ -1036,7 +1101,9 @@ mod fast_timestamp_tests {
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
-use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
+use loco_orm_sqlite_ffi::direct::{
+    CellRef, Failure, Param, ReadConn, RowReader, Rows, SEEN_CONNECTION, SEEN_SESSION,
+};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
 pub enum SRow {
@@ -1396,8 +1463,8 @@ impl ReadPool {
             strict: config.strict_strings,
             writable,
             // WAL readers are rarely refused; when one is, sqlx (with the configured
-            // `lock_timeout`) takes the statement instead of this thread waiting. A writer
-            // never waits: a held write lock sends the statement to sqlx at once.
+            // `lock_timeout`) takes the statement instead of this thread waiting. A writer has its
+            // turn, so only another process can hold the write lock: sqlx waits for that one.
             busy_ms: if writable { 0 } else { 10 },
             cap: if writable {
                 2
@@ -1507,6 +1574,7 @@ pub struct Handle {
     pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
     readers: Option<Arc<ReadPool>>,
     writers: Option<Arc<ReadPool>>,
+    queue: Option<WriteQueue>,
 }
 
 impl std::ops::Deref for Handle {
@@ -1521,31 +1589,122 @@ impl Handle {
     /// INSERT/UPDATE/DELETE on a write connection. `None` means "use sqlx" (not eligible, no
     /// connection free, or any error: sqlx reruns the statement and reports the error; a failed
     /// statement changed nothing).
-    fn direct(&self, statement: &Statement) -> Option<Arc<Rows>> {
-        use std::sync::atomic::Ordering::Relaxed;
+    ///
+    /// # Errors
+    /// The turn to write did not come within the `lock_timeout`.
+    async fn direct(&self, statement: &Statement) -> Result<Option<Arc<Rows>>> {
         let sql = statement.sql.as_str();
-        let read = super::is_read(sql);
-        let pool = if read {
-            self.readers.as_ref()?
-        } else if is_plain_write(sql) {
-            self.writers.as_ref()?
-        } else {
-            return None;
+        if super::is_read(sql) {
+            return Ok(self
+                .readers
+                .as_ref()
+                .and_then(|pool| self.direct_on(pool, statement)));
+        }
+        let Some(pool) = self.writers.as_ref().filter(|_| is_plain_write(sql)) else {
+            return Ok(None);
         };
-        let marks = self.slots.marks();
-        if marks.load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) != 0 {
-            return None;
+        if !self.takes_direct() {
+            return Ok(None);
+        }
+        // No pooled connection is held while waiting here, and the turn is over before one is waited
+        // for: whoever has one may be waiting for the turn.
+        let _turn = match &self.queue {
+            Some(queue) => Some(queue.turn().await?),
+            None => None,
+        };
+        Ok(self.direct_on(pool, statement))
+    }
+
+    /// Whether statements may leave the slots now.
+    fn takes_direct(&self) -> bool {
+        if !self.may_leave_slots() {
+            return false;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        if g.closed
-            || self.slots.is_sealed()
-            || self.slots.is_tracked()
-            || g.waiting > 0
-            || g.connected == 0
-            || g.size.is_some_and(|max| g.busy >= max)
+        !(g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max))
+    }
+
+    /// Whether nothing ties the statements to the pool's own connections.
+    fn may_leave_slots(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.slots.marks().load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) == 0
+            && !self.slots.is_sealed()
+            && !self.slots.is_tracked()
+    }
+
+    /// Stream a read from a read connection, stepped as its rows are asked for. `lease` is the pool
+    /// connection the stream counts for; it comes back when sqlx is to run the statement (not
+    /// eligible, no read connection free, or it failed before its first row).
+    ///
+    /// # Errors
+    /// The lease, unused.
+    pub(super) fn stream_direct(
+        &self,
+        statement: &Statement,
+        lease: super::SqliteLease,
+    ) -> Result<DirectCursor, super::SqliteLease> {
+        let Some(pool) = self
+            .readers
+            .as_ref()
+            .filter(|_| super::is_read(statement.sql.as_str()) && self.may_leave_slots())
+        else {
+            return Err(lease);
+        };
+        let limited = inline_limit_shared(&pool.limits, statement);
+        let (sql, binds): (&str, &[Bind]) = match &limited {
+            Some((text, keep)) => (&**text, &statement.binds[..*keep]),
+            None => (statement.sql.as_str(), statement.binds.as_slice()),
+        };
+        let Some((params, conn)) =
+            direct_params(binds).and_then(|params| Some((params, pool.take()?)))
+        else {
+            return Err(lease);
+        };
+        let reader = match conn.read(sql, &params) {
+            Ok(reader) => reader,
+            Err(mut conn) => {
+                self.note_seen(conn.take_seen());
+                pool.give_back(conn);
+                return Err(lease);
+            }
+        };
+        let mut cursor = DirectCursor {
+            reader: std::sync::Mutex::new(Some(reader)),
+            pool: Arc::clone(pool),
+            lease: Some(lease),
+            rows: Vec::new().into_iter(),
+            failed: None,
+            sql: statement.sql.shared(),
+            local: statement.local,
+            size: FIRST_CHUNK,
+        };
+        cursor.read_on();
+        if cursor.rows.len() == 0
+            && cursor.failed.is_some()
+            && let Some(lease) = cursor.lease.take()
         {
+            return Err(lease);
+        }
+        Ok(cursor)
+    }
+
+    /// A statement that names connection state is refused before it runs; from then on
+    /// `last_insert_rowid()` and friends (or TEMP / ATTACH) keep the statements on sqlx.
+    fn note_seen(&self, seen: u8) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let marks = self.slots.marks();
+        if seen & SEEN_CONNECTION != 0 {
+            marks.fetch_or(CONNECTION_STATE, Relaxed);
+        }
+        if seen & SEEN_SESSION != 0 {
+            marks.fetch_or(SESSION_STATE, Relaxed);
+        }
+    }
+
+    fn direct_on(&self, pool: &ReadPool, statement: &Statement) -> Option<Arc<Rows>> {
+        if !self.takes_direct() {
             return None;
         }
         let limited = inline_limit_shared(&pool.limits, statement);
@@ -1556,38 +1715,128 @@ impl Handle {
         let params = direct_params(binds)?;
         let mut conn = pool.take()?;
         let result = conn.query(sql, &params);
-        // A statement that names connection state is refused before it runs; from then on
-        // `last_insert_rowid()` and friends (or TEMP / ATTACH) keep the statements on sqlx.
         let seen = conn.take_seen();
         pool.give_back(conn);
-        if seen & SEEN_CONNECTION != 0 {
-            marks.fetch_or(CONNECTION_STATE, Relaxed);
-        }
-        if seen & SEEN_SESSION != 0 {
-            marks.fetch_or(SESSION_STATE, Relaxed);
-        }
+        self.note_seen(seen);
         result.ok().map(Arc::new)
     }
 
-    pub(crate) fn try_execute(&self, statement: &Statement) -> Option<u64> {
-        self.direct(statement).map(|rows| rows.changed)
+    /// A turn to write, if `statement` writes; the caller holds the connection it runs on.
+    ///
+    /// # Errors
+    /// The turn did not come within the `lock_timeout`.
+    pub(crate) async fn turn_for(&self, statement: &Statement) -> Result<Option<Turn>> {
+        match &self.queue {
+            Some(queue) if write_queue::writes(statement.sql.as_str()) => {
+                queue.turn().await.map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 
-    pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
-        let rows = self.direct(statement)?;
-        let width = rows.width();
-        let count = rows.cells.len().checked_div(width).unwrap_or(0);
-        let local = statement.local;
-        Some(
-            (0..count)
-                .map(|at| {
-                    Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
-                        rows: Arc::clone(&rows),
-                        at,
-                    })))
-                    .with_local(local)
-                })
-                .collect(),
-        )
+    /// The place among the writers of a connection leased from this pool.
+    pub(crate) fn writer(&self) -> Writer {
+        Writer::new(self.queue.clone())
+    }
+
+    pub(crate) async fn try_execute(&self, statement: &Statement) -> Result<Option<u64>> {
+        Ok(self.direct(statement).await?.map(|rows| rows.changed))
+    }
+
+    pub(crate) async fn try_direct(&self, statement: &Statement) -> Result<Option<Vec<Row>>> {
+        Ok(self
+            .direct(statement)
+            .await?
+            .map(|rows| rows_of(&rows, statement.local)))
+    }
+}
+
+fn rows_of(rows: &Arc<Rows>, local: bool) -> Vec<Row> {
+    let width = rows.width();
+    let count = rows.cells.len().checked_div(width).unwrap_or(0);
+    (0..count)
+        .map(|at| {
+            Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
+                rows: Arc::clone(rows),
+                at,
+            })))
+            .with_local(local)
+        })
+        .collect()
+}
+
+/// Rows of the first chunk of a stream; each chunk after it is twice as long, up to [`FULL_CHUNK`].
+const FIRST_CHUNK: usize = 32;
+const FULL_CHUNK: usize = 512;
+
+/// An open stream on a read connection.
+pub struct DirectCursor {
+    /// `None` once the last row is read. In a mutex only to be `Sync`: every use has `&mut self`.
+    reader: std::sync::Mutex<Option<RowReader>>,
+    pool: Arc<ReadPool>,
+    /// The pool connection the stream counts for; `None` once given back.
+    lease: Option<super::SqliteLease>,
+    rows: std::vec::IntoIter<Row>,
+    /// What stopped the read after `rows`.
+    failed: Option<Error>,
+    sql: Arc<str>,
+    local: bool,
+    size: usize,
+}
+
+impl DirectCursor {
+    pub(super) async fn next(&mut self) -> Result<Option<Row>> {
+        loop {
+            if let Some(row) = self.rows.next() {
+                return Ok(Some(row));
+            }
+            if let Some(error) = self.failed.take() {
+                return Err(error);
+            }
+            if self.reader().is_none() {
+                return Ok(None);
+            }
+            // The rows are read on this thread: other tasks get their turn between two chunks.
+            tokio::task::yield_now().await;
+            self.read_on();
+        }
+    }
+
+    fn reader(&mut self) -> &mut Option<RowReader> {
+        self.reader
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Read the next chunk.
+    fn read_on(&mut self) {
+        let size = self.size;
+        let Some(reader) = self.reader() else {
+            return;
+        };
+        let started = std::time::Instant::now();
+        let (rows, failure) = reader.chunk(size);
+        if reader.is_done() {
+            self.close();
+        }
+        self.size = (size * 2).min(FULL_CHUNK);
+        self.rows = rows_of(&Arc::new(rows), self.local).into_iter();
+        self.failed = failure.map(|Failure { code, message }| {
+            let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
+            super::attach(super::locked_for(error, started.elapsed()), &self.sql, None)
+        });
+    }
+
+    /// Hand the read connection back.
+    fn close(&mut self) {
+        if let Some(reader) = self.reader().take() {
+            self.pool.give_back(reader.into_conn());
+        }
+    }
+}
+
+impl Drop for DirectCursor {
+    fn drop(&mut self) {
+        self.close();
     }
 }

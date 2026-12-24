@@ -7,10 +7,11 @@ use std::{borrow::Cow, collections::BTreeMap};
 
 use serde::Serialize;
 
-use super::{render, MultiEmail, DEFAULT_FROM_SENDER};
+use super::{render, DeliverMailJob, MultiEmail, DEFAULT_FROM_SENDER};
 use crate::{
     app::AppContext,
     config::{MailerDefaults, MailerLayout},
+    jobs::{Job, Json},
     Error, Result,
 };
 
@@ -283,6 +284,8 @@ pub struct Mail<T> {
     defaults: MailDefaults,
     to: Vec<String>,
     subject: Option<String>,
+    /// Of the job that `deliver_later` queues.
+    priority: i32,
 }
 
 impl<T: Serialize + Send + Sync> Mail<T> {
@@ -296,6 +299,7 @@ impl<T: Serialize + Send + Sync> Mail<T> {
             defaults: M::defaults(),
             to: Vec::new(),
             subject: None,
+            priority: M::opts().priority,
         }
     }
 
@@ -439,7 +443,15 @@ impl<T: Serialize + Send + Sync> Mail<T> {
     /// Fails if rendering or queueing fails, or the mail has no recipient.
     pub async fn deliver_later(self, ctx: &AppContext) -> Result<()> {
         let email = self.checked(ctx)?;
-        super::enqueue_multi(ctx, email).await
+        self.enqueue(ctx, email).await
+    }
+
+    pub(crate) async fn enqueue(&self, ctx: &AppContext, email: MultiEmail) -> Result<()> {
+        DeliverMailJob::set()
+            .priority(self.priority)
+            .perform_later(ctx, &Json(email))
+            .await?;
+        Ok(())
     }
 
     /// Renders the mail and sends it before returning.
@@ -630,7 +642,8 @@ mod tests {
             text: Some("hello".into()),
             html: None,
         };
-        crate::mailer::enqueue_multi(&ctx, rendered.into_email())
+        Mail::new::<PostMailer>("updated", serde_json::json!({}))
+            .enqueue(&ctx, rendered.into_email())
             .await
             .unwrap();
         assert_eq!(ctx.mailer.deliveries().count, 1);

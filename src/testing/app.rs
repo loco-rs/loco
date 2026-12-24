@@ -31,6 +31,8 @@ use tokio::sync::OnceCell;
 use loco_orm::fixtures::FixtureFolder;
 
 #[cfg(loco_db)]
+use super::db::prepare::{Kind, Turn};
+#[cfg(loco_db)]
 use super::db::TestSupport;
 use super::{
     jobs::{EnqueuedJob, TestQueue},
@@ -513,7 +515,10 @@ async fn test_database<H: Hooks>(
         let support = super::db::SqliteTest::new(&uri)?;
         let copy = SqliteFile::parse(support.get_connection_str())
             .ok_or_else(|| Error::string("the SQLite test database has no file"))?;
-        sqlite.copy_to(&uri, &copy.path).await?;
+        {
+            let _turn = Turn::on_file(&sqlite.path, Kind::Copy).await;
+            sqlite.copy_to(&uri, &copy.path).await?;
+        }
         config.database.uri = support.get_connection_str().to_string();
         return Ok(Database {
             made: Some(TestDb {
@@ -599,6 +604,15 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
     };
     once.get_or_try_init(|| async {
         let uri = &config.database.uri;
+        // Until the database is ready: other test processes may want it too.
+        let _turn = match SqliteFile::parse(uri) {
+            Some(file) if file.in_memory() => Turn::None,
+            Some(file) => Turn::on_file(&file.path, Kind::Prepare).await,
+            #[cfg(feature = "postgres")]
+            None => Turn::on_server(uri).await,
+            #[cfg(not(feature = "postgres"))]
+            None => Turn::None,
+        };
         if SqliteFile::parse(uri).is_none() && !loco_orm::Db::database_exists(uri).await? {
             loco_orm::Db::create_database(uri, None).await?;
         }

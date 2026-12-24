@@ -76,18 +76,15 @@ mod encryption_context {
         Ok(())
     }
 
-    /// The context a dropped transaction's callbacks run in: there is none to carry.
+    /// The context a transaction's remaining callbacks run in: nothing to carry here.
     pub(crate) struct EncryptionContext;
 
     pub(crate) const fn current() -> EncryptionContext {
         EncryptionContext
     }
 
-    pub(crate) async fn with_encryption_context<T>(
-        _context: EncryptionContext,
-        work: impl Future<Output = T>,
-    ) -> T {
-        work.await
+    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
+        future
     }
 }
 
@@ -96,6 +93,7 @@ pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
+mod facts;
 pub mod filter;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;

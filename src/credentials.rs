@@ -31,6 +31,7 @@
 use std::{
     fmt,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 use aes_gcm::{
@@ -188,7 +189,9 @@ pub const MASKED: &str = "[secret]";
 ///   `authorization`, `webhook_url`, `dsn`, `.._key`, `salt`, ...) or under
 ///   `headers`;
 /// - the password in a URI's userinfo (`postgres://user:pw@host/db` becomes
-///   `postgres://user:[secret]@host/db`) and secret-named query parameters.
+///   `postgres://user:[secret]@host/db`) and secret-named query parameters;
+/// - the password in a connection string (`host=db password=pw`) or in SQL
+///   (`ALTER ROLE app PASSWORD 'pw'`).
 pub fn mask(
     value: &mut serde_json::Value,
     credentials: &Credentials,
@@ -213,7 +216,7 @@ fn mask_sourced(
         let app_owned = path
             .first()
             .is_some_and(|section| section == "settings" || section == "initializers")
-            || path.iter().any(|key| key == "headers");
+            || path.iter().rev().skip(1).any(|key| key == "headers");
         let secret = source.variables.iter().any(|variable| match variable {
             crate::tera::Variable::Env(name) => secret_key(name),
             crate::tera::Variable::Credential(_) => true,
@@ -302,11 +305,15 @@ const SUBSTRING_MIN: usize = 8;
 
 fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, known: &[String]) {
     use serde_json::Value;
-    let secret = secret_parent || key.is_some_and(|k| secret_key(k) || k == "headers");
+    // `server.timeouts.headers` is a number of milliseconds, not headers.
+    let holds_headers = |k: &str| k == "headers" && (value.is_object() || value.is_array());
+    let secret = secret_parent || key.is_some_and(|k| secret_key(k) || holds_headers(k));
     match value {
         Value::Object(map) => {
+            // Whoever has a webhook's URL can post to it.
+            let webhook = key.is_some_and(|k| k.contains("webhook"));
             for (k, v) in map.iter_mut() {
-                walk(v, secret, Some(k), known);
+                walk(v, secret || (webhook && k == "url"), Some(k), known);
             }
         }
         Value::Array(items) => items.iter_mut().for_each(|v| walk(v, secret, key, known)),
@@ -318,7 +325,7 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
                 *s = MASKED.to_string();
                 return;
             }
-            let mut out = mask_uri(s).unwrap_or_else(|| s.clone());
+            let mut out = mask_passwords(s);
             for k in known.iter().filter(|k| k.len() >= SUBSTRING_MIN) {
                 out = out.replace(k.as_str(), MASKED);
             }
@@ -334,34 +341,122 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
     }
 }
 
+/// Masks the passwords written inside `s`: in a URI, a connection string or
+/// SQL.
+fn mask_passwords(s: &str) -> String {
+    let masked = mask_uri(s).unwrap_or_else(|| s.to_string());
+    let is_uri = s.split_once("://").is_some_and(|(scheme, _)| {
+        scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    });
+    if is_uri {
+        masked
+    } else {
+        mask_keyword(&masked)
+    }
+}
+
+/// `password=pw` as in a libpq connection string, and `PASSWORD 'pw'` as in
+/// `ALTER ROLE`.
+fn mask_keyword(s: &str) -> String {
+    static KEYWORD: OnceLock<regex::Regex> = OnceLock::new();
+    let keyword = KEYWORD.get_or_init(|| {
+        regex::Regex::new(r"(?i)(?:^|[^a-z0-9_])(?:ssl)?password(?:\s*(=)\s*|\s+)")
+            .expect("a valid pattern")
+    });
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(found) = keyword.captures(rest) {
+        let (before, value) = rest.split_at(found.get_match().end());
+        out.push_str(before);
+        let len = password_len(value, found.get(1).is_some());
+        if len > 0 {
+            out.push_str(MASKED);
+        }
+        rest = &value[len..];
+    }
+    out + rest
+}
+
+/// How many bytes of `s` the password at its start takes. Without `assigned`,
+/// an SQL literal; otherwise a bare word counts too.
+fn password_len(s: &str, assigned: bool) -> usize {
+    // `$tag$ .. $tag$`
+    if let Some(tag) = s
+        .strip_prefix('$')
+        .and_then(|after| after.split_once('$'))
+        .map(|(tag, _)| tag)
+        .filter(|tag| tag.chars().all(|c| c.is_alphanumeric() || c == '_'))
+    {
+        let quote = format!("${tag}$");
+        return s[quote.len()..]
+            .find(&quote)
+            .map_or(s.len(), |end| end + 2 * quote.len());
+    }
+    let escape = s.starts_with(['e', 'E']);
+    let prefix = ["U&", "u&", "E", "e", ""]
+        .into_iter()
+        .find(|p| s.strip_prefix(p).is_some_and(|s| s.starts_with('\'')));
+    if let Some(prefix) = prefix {
+        // A quote inside is doubled, or behind a backslash where that escapes.
+        let start = prefix.len() + 1;
+        let mut chars = s[start..].char_indices().peekable();
+        while let Some((at, c)) = chars.next() {
+            match c {
+                '\\' if assigned || escape => {
+                    chars.next();
+                }
+                '\'' if chars.peek().is_some_and(|(_, next)| *next == '\'') => {
+                    chars.next();
+                }
+                '\'' => return start + at + 1,
+                _ => {}
+            }
+        }
+        return s.len();
+    }
+    if assigned {
+        s.find(char::is_whitespace).unwrap_or(s.len())
+    } else {
+        0
+    }
+}
+
+/// Where the userinfo of `rest`, a URI after its `scheme://`, ends: the index
+/// of its `@`. A password that should have been percent-encoded may hold any
+/// character, so when in doubt the longer reading wins.
+fn userinfo_end(scheme: &str, rest: &str) -> Option<usize> {
+    let last = rest.rfind('@')?;
+    let web = ["http", "https", "ws", "wss"].contains(&scheme);
+    let authority = rest.split('/').next().unwrap_or_default();
+    if let Some(at) = authority.rfind('@') {
+        // An `@` in a path or a query is common on the web, and nowhere else.
+        return Some(if web { at } else { last });
+    }
+    // No `@` before the first `/`: a path that holds one (`h/@scope`), unless
+    // what follows the `:` is no port and so the start of a password.
+    let head = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let (_, after) = head.split_once(':').filter(|_| !head.starts_with('['))?;
+    let port = !after.is_empty() && after.bytes().all(|b| b.is_ascii_digit());
+    (!web || !port).then_some(last)
+}
+
 /// `scheme://user:pw@host/..` → `scheme://user:[secret]@host/..`,
 /// `https://TOKEN@host` → `https://[secret]@host`, and secret-named query
 /// parameters (`?password=..`).
 fn mask_uri(s: &str) -> Option<String> {
-    use std::fmt::Write as _;
     let (scheme, rest) = s.split_once("://")?;
-    // The authority ends at the first `/`; a password may hold `?` and `#`,
-    // so the userinfo is found before the query is split off.
-    let authority_end = rest.find('/').unwrap_or(rest.len());
-    let (authority, tail) = rest.split_at(authority_end);
-    let mut changed = false;
-    let mut out = String::new();
-    let host = if let Some((userinfo, host)) = authority.rsplit_once('@') {
-        match userinfo.split_once(':') {
-            Some((user, _)) => {
-                let _ = write!(out, "{user}:{MASKED}@");
-            }
-            None => {
-                let _ = write!(out, "{MASKED}@");
-            }
-        }
-        changed = true;
-        host
-    } else {
-        authority
-    };
-    out.push_str(host);
-    out.push_str(tail);
+    let userinfo = userinfo_end(scheme, rest);
+    let mut changed = userinfo.is_some();
+    let mut out = userinfo.map_or_else(
+        || rest.to_string(),
+        |at| {
+            let (userinfo, host) = (&rest[..at], &rest[at + 1..]);
+            let user = userinfo.split_once(':').map(|(user, _)| format!("{user}:"));
+            format!("{}{MASKED}@{host}", user.unwrap_or_default())
+        },
+    );
     if let Some((base, query)) = out.clone().split_once('?') {
         let query = query
             .split('&')
@@ -405,14 +500,15 @@ impl CredentialFiles {
     /// neither exists.
     ///
     /// # Errors
-    /// When a key is found but is not 64 hex characters.
+    /// When a key is found but is not 64 hex characters, or its file cannot be
+    /// read.
     pub fn read_key(&self) -> Result<Option<[u8; KEY_LEN]>> {
         let raw = match env_vars::var(MASTER_KEY_VAR) {
             Some(v) if !v.trim().is_empty() => v,
             _ => match std::fs::read_to_string(&self.key) {
                 Ok(v) => v,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(unreadable(&self.key, &e)),
             },
         };
         parse_key(raw.trim()).map(Some)
@@ -426,7 +522,7 @@ impl CredentialFiles {
         let text = match std::fs::read_to_string(&self.encrypted) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(unreadable(&self.encrypted, &e)),
         };
         let key = self.read_key()?.ok_or_else(|| {
             Error::string(&format!(
@@ -471,7 +567,9 @@ impl CredentialFiles {
         // Write beside it, then rename: a crash leaves the old file intact.
         let tmp = self.encrypted.with_extension("enc.tmp");
         let _ = std::fs::remove_file(&tmp);
-        write_private(&tmp, &format!("{text}\n"), true)?;
+        // The file is encrypted and committed: like any other file, whoever
+        // runs the app may read it.
+        write_file(&tmp, &format!("{text}\n"), true, false)?;
         std::fs::rename(&tmp, &self.encrypted)?;
         Ok(())
     }
@@ -503,6 +601,15 @@ impl CredentialFiles {
 /// Writes `content` to `path` readable by the owner only, creating parent
 /// folders. `exclusive` refuses to replace an existing file.
 pub(crate) fn write_private(path: &Path, content: &str, exclusive: bool) -> Result<()> {
+    write_file(path, content, exclusive, true)
+}
+
+fn unreadable(path: &Path, err: &std::io::Error) -> Error {
+    Error::string(&format!("could not read {}: {err}", path.display()))
+}
+
+#[cfg_attr(not(unix), allow(unused_variables))]
+fn write_file(path: &Path, content: &str, exclusive: bool, private: bool) -> Result<()> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -515,7 +622,7 @@ pub(crate) fn write_private(path: &Path, content: &str, exclusive: bool) -> Resu
         opts.create(true).truncate(true);
     }
     #[cfg(unix)]
-    {
+    if private {
         use std::os::unix::fs::OpenOptionsExt;
         opts.mode(0o600);
     }
@@ -743,6 +850,83 @@ mod tests {
     }
 
     #[test]
+    fn a_password_is_masked_whatever_it_holds_and_however_it_is_written() {
+        for uri in [
+            "postgres://app:Zq/9vXsecret@db:5432/app",
+            "postgres://app:Zq/9v@Xsecret@db:5432/app",
+            "postgres://app:9vX?a=b/secret@db:5432/app",
+            "postgres://app:9vX#a/secret@db:5432/app",
+        ] {
+            assert_eq!(shown(uri), "postgres://app:[secret]@db:5432/app", "{uri}");
+        }
+        assert_eq!(
+            shown("redis://:Zq/9vXsecret@localhost:6379/0"),
+            "redis://:[secret]@localhost:6379/0"
+        );
+        for (text, masked) in [
+            (
+                "host=localhost user=loco password=9vXsecret dbname=app",
+                "host=localhost user=loco password=[secret] dbname=app",
+            ),
+            (
+                r"host=localhost password = '9v X\'secret' user=loco",
+                "host=localhost password = [secret] user=loco",
+            ),
+            (
+                "ALTER ROLE app PASSWORD '9v''Xsecret'; SET search_path = 'app'",
+                "ALTER ROLE app PASSWORD [secret]; SET search_path = 'app'",
+            ),
+            (
+                "create user app with password E'9v\\'Xsecret' login",
+                "create user app with password [secret] login",
+            ),
+            (
+                "ALTER ROLE app PASSWORD $x$9vXsecret$x$",
+                "ALTER ROLE app PASSWORD [secret]",
+            ),
+        ] {
+            assert_eq!(shown(text), masked);
+        }
+        for plain in [
+            "ALTER ROLE app PASSWORD NULL",
+            "SET password_encryption = 'scram-sha-256'",
+            "PRAGMA foreign_keys = ON",
+            "Set a password for the app",
+            "https://example.com/@scope/a",
+            "https://example.com/a?mail=a@b.example",
+        ] {
+            assert_eq!(shown(plain), plain);
+        }
+    }
+
+    /// `text` as `config show` prints it, under a key that tells nothing.
+    fn shown(text: &str) -> String {
+        let mut v = serde_json::json!({ "x": text });
+        let sources = crate::config::Sources::default();
+        mask(&mut v, &Credentials::default(), &sources);
+        v["x"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_webhook_url_is_a_secret_and_a_timeout_is_not() {
+        let mut v = serde_json::json!({
+            "notifications": {
+                "webhook": {"url": "https://hooks.example.com/services/9vXsecret"},
+                "slack": {"webhook_url": "https://hooks.example.com/services/9vXsecret"},
+            },
+            "server": {"host": "https://example.com", "timeouts": {"headers": 30000}},
+            "mailer": {"defaults": {"headers": {"X-Any": 1}}},
+        });
+        let sources = crate::config::Sources::default();
+        mask(&mut v, &Credentials::default(), &sources);
+        assert_eq!(v["notifications"]["webhook"]["url"], MASKED);
+        assert_eq!(v["notifications"]["slack"]["webhook_url"], MASKED);
+        assert_eq!(v["server"]["host"], "https://example.com");
+        assert_eq!(v["server"]["timeouts"]["headers"], 30000);
+        assert_eq!(v["mailer"]["defaults"]["headers"]["X-Any"], MASKED);
+    }
+
+    #[test]
     fn overlapping_numeric_and_block_credentials_are_masked_whole() {
         let creds = Credentials::from_yaml(
             "a: hunter2abc\nb: hunter2abc-LONGTAIL\npin: 4242\nblock: |\n  line-one-secret\n",
@@ -770,6 +954,20 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_cannot_be_read_is_named() {
+        let dir = std::env::temp_dir().join(format!("loco-cred-named-{}", std::process::id()));
+        let files = CredentialFiles::new(&dir, "credtest_env_93");
+        // A folder in its place: unreadable for every user, root too.
+        std::fs::create_dir_all(&files.key).unwrap();
+        let err = files.read_key().unwrap_err().to_string();
+        assert!(err.contains("credtest_env_93.key"), "{err}");
+        std::fs::create_dir_all(&files.encrypted).unwrap();
+        let err = files.load().unwrap_err().to_string();
+        assert!(err.contains("credtest_env_93.yml.enc"), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn files_round_trip_with_a_key_file() {
         let dir = std::env::temp_dir().join(format!("loco-cred-{}", std::process::id()));
         let files = CredentialFiles::new(&dir, "credtest_env_91");
@@ -783,6 +981,13 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let mode = std::fs::metadata(&files.key).unwrap().permissions().mode();
             assert_eq!(mode & 0o077, 0, "key file must be owner-only");
+
+            // Whoever deploys and whoever runs the app may differ: the
+            // encrypted file has the permissions of any other file.
+            let plain = dir.join("plain");
+            std::fs::write(&plain, "").unwrap();
+            let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&files.encrypted), mode(&plain));
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -453,7 +453,7 @@ pub fn is_server_side(ctx: &AppContext) -> bool {
 ///
 /// # Errors
 ///
-/// When `ttl` is zero; `return_to_param` is not a plain parameter name
+/// When this build lacks the store; `ttl` is zero; `return_to_param` is not a plain parameter name
 /// (letters, digits, `_`, `-`, `.`); remember-me is configured with the `cookie` store, or
 /// would expire before the session it is meant to outlive (when set
 /// explicitly), or outlast what browsers
@@ -463,6 +463,18 @@ pub fn validate(config: &Config) -> Result<()> {
         return Ok(());
     };
     let bad = |msg: String| Err(Error::Message(msg));
+    let missing = match session.store {
+        SessionStoreKind::Redis if !cfg!(feature = "redis") => Some(("redis", "`redis` feature")),
+        SessionStoreKind::Database if !cfg!(loco_db) => {
+            Some(("database", "`sqlite` or `postgres` feature"))
+        }
+        _ => None,
+    };
+    if let Some((store, feature)) = missing {
+        return bad(format!(
+            "auth.session.store is `{store}`, but loco-rs was built without the {feature}"
+        ));
+    }
     if session.ttl == Some(0) {
         return bad("auth.session.ttl must be at least 1 second".to_string());
     }

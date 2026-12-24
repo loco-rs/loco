@@ -11,7 +11,7 @@ use std::any::TypeId;
 use std::fmt::{self, Debug};
 use std::sync::{Arc, RwLock};
 
-use crate::model::{Column, Model};
+use crate::model::{Column, ColumnInfo, Model};
 use crate::write::dirty::ColumnRef;
 
 /// What a filtered value shows as.
@@ -209,29 +209,7 @@ impl<M: Model> Active<M> {
         if filters.is_empty() {
             return None;
         }
-        let model = TypeId::of::<M>();
-        let columns: Vec<&'static str> = M::COLUMNS
-            .iter()
-            .filter(|c| c.field == field)
-            .map(|c| c.name)
-            .collect();
-        if filters
-            .iter()
-            .any(|f| columns.iter().any(|c| f.masks(model, c)))
-        {
-            return Some(MASK.to_owned());
-        }
-        let mut text: Option<String> = None;
-        for filter in filters {
-            if let Rule::Rewrite { model: m, with } = &filter.0
-                && *m == model
-                && let Some(column) = columns.first()
-            {
-                let current = text.take().unwrap_or_else(|| format!("{value:?}"));
-                text = Some(with(column, current));
-            }
-        }
-        text
+        shown_of(TypeId::of::<M>(), M::COLUMNS, filters, field, value)
     }
 
     /// [`shown`](Self::shown) of a nullable field: NULL is never filtered.
@@ -239,6 +217,38 @@ impl<M: Model> Active<M> {
     pub fn shown_opt<T: Debug>(&self, field: &str, value: &Option<T>) -> Option<String> {
         value.as_ref().and_then(|v| self.shown(field, v))
     }
+}
+
+/// [`Active::shown`] once some filter is set.
+fn shown_of(
+    model: TypeId,
+    all: &'static [ColumnInfo],
+    filters: &[AttrFilter],
+    field: &str,
+    value: &dyn Debug,
+) -> Option<String> {
+    let columns: Vec<&'static str> = all
+        .iter()
+        .filter(|c| c.field == field)
+        .map(|c| c.name)
+        .collect();
+    if filters
+        .iter()
+        .any(|f| columns.iter().any(|c| f.masks(model, c)))
+    {
+        return Some(MASK.to_owned());
+    }
+    let mut text: Option<String> = None;
+    for filter in filters {
+        if let Rule::Rewrite { model: m, with } = &filter.0
+            && *m == model
+            && let Some(column) = columns.first()
+        {
+            let current = text.take().unwrap_or_else(|| format!("{value:?}"));
+            text = Some(with(column, current));
+        }
+    }
+    text
 }
 
 /// A struct field as the generated `Debug` shows it: filtered text when a filter applies, else the value.

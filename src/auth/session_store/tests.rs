@@ -1026,3 +1026,15 @@ mod in_a_transaction_block {
         one_connection_pool_joins_the_block(db).await;
     }
 }
+
+#[cfg(not(feature = "redis"))]
+#[tokio::test]
+async fn a_store_this_build_lacks_is_refused_at_boot() {
+    let mut config = crate::tests_cfg::config::test_config();
+    config.auth = serde_yaml::from_str(
+        "{ session: { store: redis, redis_uri: 'redis://localhost', secret: s } }",
+    )
+    .unwrap();
+    let err = validate(&config).unwrap_err().to_string();
+    assert!(err.contains("`redis` feature"), "{err}");
+}

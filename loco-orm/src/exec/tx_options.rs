@@ -2,6 +2,8 @@
 //! timeouts, laziness and retry. A [`TxOptions`] turns into the `BEGIN` text and the `SET
 //! LOCAL` statements that follow it; nothing here talks to a driver.
 
+use std::collections::hash_map::RandomState;
+use std::hash::BuildHasher as _;
 use std::time::Duration;
 
 use crate::error::{Dialect, Error, Result};
@@ -88,12 +90,11 @@ impl Retry {
             .base
             .saturating_mul(1u32.checked_shl(attempt.min(20)).unwrap_or(u32::MAX))
             .min(self.max);
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| u64::from(d.subsec_nanos()))
-            ^ u64::from(attempt).wrapping_mul(0x9E37_79B9);
         let ceiling_nanos = u64::try_from(ceiling.as_nanos()).unwrap_or(u64::MAX).max(1);
-        Duration::from_nanos(nanos % ceiling_nanos)
+        // Randomly keyed, not read from the clock: transactions that failed together would draw
+        // nearly the same pause and meet again.
+        let random = RandomState::new().hash_one(attempt);
+        Duration::from_nanos(random % ceiling_nanos)
     }
 }
 
@@ -358,4 +359,22 @@ pub struct BeginPlan {
     pub teardown: Vec<String>,
     pub isolation: Option<Isolation>,
     pub lazy: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pauses drawn at the same moment differ, or transactions that deadlocked together meet again.
+    #[test]
+    fn pauses_drawn_together_are_spread_over_the_whole_range() {
+        let retry = Retry::times(10);
+        let mut quarters = [0; 4];
+        for _ in 0..64 {
+            let pause = retry.pause(1);
+            assert!(pause < Duration::from_millis(20));
+            quarters[usize::try_from(pause.as_millis() / 5).unwrap()] += 1;
+        }
+        assert!(quarters.iter().all(|n| *n > 0), "{quarters:?}");
+    }
 }

@@ -2,6 +2,7 @@
 //! model's metadata; values are always binds.
 
 mod build;
+mod steps;
 pub use build::{put_morph, Build, BuildValue, SetKey};
 mod changeset;
 pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
@@ -98,12 +99,13 @@ use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::validate::{DecimalInput, Number};
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
-pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
-    if M::SELECT_STAR {
+pub(crate) fn column_names(model: &crate::facts::Facts) -> Vec<&'static str> {
+    if model.select_star {
         // Every column the table has now (a removed column reads as NULL).
         return vec!["*"];
     }
-    M::COLUMNS
+    model
+        .columns
         .iter()
         .map(|c| crate::pg_value::returning_name(c.name, c.logical))
         .collect()
@@ -112,8 +114,8 @@ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
 /// The clock reading as the bind a managed timestamp column stores: a `Timestamp`
 /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
 /// (Rails' `updated_on` on a date column) its UTC date.
-pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
-    crate::model::column_info(M::COLUMNS, column)
+pub(crate) fn stamp_bind(model: &crate::facts::Facts, column: &str, now: Timestamp) -> Bind {
+    crate::model::column_info(model.columns, column)
         .map_or_else(|| now.to_bind(), |c| stamp_of(c.logical, now))
 }
 
@@ -128,12 +130,12 @@ fn stamp_of(logical: LogicalType, now: Timestamp) -> Bind {
 
 /// `column = column + 1` for a lock version or a counter. A nullable lock column holding
 /// NULL counts as 0 (Rails' lock type reads NULL as 0): `COALESCE(column, 0) + 1`.
-fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
+fn bumped(model: &crate::facts::Facts, column: &'static str, current: &Bind) -> Node {
     let (one, zero) = match current {
         Bind::I64(_) | Bind::Null(LogicalType::BigInt) => (Bind::I64(1), Bind::I64(0)),
         _ => (Bind::I32(1), Bind::I32(0)),
     };
-    let base = Node::column(M::TABLE, column);
+    let base = Node::column(model.table, column);
     let base = if matches!(current, Bind::Null(_)) {
         Node::Func(Func::Coalesce, vec![base, Node::Bind(zero)])
     } else {
@@ -145,16 +147,16 @@ fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
 /// The `SET` a write of rows it has not read adds for a locked model, as Rails' `update_all` does
 /// (`COALESCE(lock, 0) + 1`; the `COALESCE` only when the column can hold NULL). `None` for a
 /// model without `#[lock_version]`.
-fn lock_moved<M: Model>() -> Option<(&'static str, Node)> {
-    let column = M::LOCK_VERSION?;
-    let info = crate::model::column_info(M::COLUMNS, column);
+fn lock_moved(model: &crate::facts::Facts) -> Option<(&'static str, Node)> {
+    let column = model.lock_version?;
+    let info = crate::model::column_info(model.columns, column);
     let logical = info.map_or(LogicalType::Integer, |c| c.logical);
     let current = match (info.is_some_and(|c| c.nullable), logical) {
         (true, logical) => Bind::Null(logical),
         (false, LogicalType::BigInt) => Bind::I64(0),
         _ => Bind::I32(0),
     };
-    Some((column, bumped::<M>(column, &current)))
+    Some((column, bumped(model, column, &current)))
 }
 
 /// The value [`bumped`] leaves in a lock column that held `current` (NULL counts as 0); `None`
@@ -178,6 +180,22 @@ fn updated_in_memory<M: Model>(
     sets: &[(&'static str, Node)],
     bump: Option<(&'static str, Bind)>,
 ) -> Option<M> {
+    let binds = memory_binds(sets, bump)?;
+    let row = record.__with_binds(&binds);
+    held_as_written(
+        crate::facts::facts::<M>(),
+        &binds,
+        &|at| row.__bind_at(at),
+        M::NORMALIZES.then_some(M::__normalize),
+    )
+    .then_some(row)
+}
+
+/// The binds [`updated_in_memory`] applies, `None` when a set is not a plain value.
+fn memory_binds(
+    sets: &[(&'static str, Node)],
+    bump: Option<(&'static str, Bind)>,
+) -> Option<Vec<(&'static str, Bind)>> {
     let mut binds: Vec<(&'static str, Bind)> = Vec::with_capacity(sets.len());
     for (name, node) in sets {
         match node {
@@ -188,18 +206,100 @@ fn updated_in_memory<M: Model>(
         }
     }
     binds.extend(bump);
-    let row = record.__with_binds(&binds);
-    binds
-        .iter()
-        .all(|(name, bind)| {
-            crate::model::column_index(M::COLUMNS, name)
-                .and_then(|at| row.__bind_at(at))
-                .is_some_and(|held| {
-                    same_value::<M>(name, &held, bind)
-                        || (M::NORMALIZES && M::__normalize(name, held) == *bind)
-                })
+    Some(binds)
+}
+
+/// Whether a record reads every bind back as it was written.
+fn held_as_written(
+    model: &crate::facts::Facts,
+    binds: &[(&'static str, Bind)],
+    held: &dyn Fn(usize) -> Option<Bind>,
+    normalize: Option<fn(&str, Bind) -> Bind>,
+) -> bool {
+    binds.iter().all(|(name, bind)| {
+        crate::model::column_index(model.columns, name)
+            .and_then(held)
+            .is_some_and(|held| {
+                same_value(model, name, &held, bind)
+                    || normalize.is_some_and(|normalize| normalize(name, held) == *bind)
+            })
+    })
+}
+
+/// The sets that differ from what the record holds (`held`, by column position), a `forced`
+/// column always among them.
+fn differing_sets(
+    model: &crate::facts::Facts,
+    sets: Vec<(&'static str, Node)>,
+    forced: &[(&'static str, Bind)],
+    held: &dyn Fn(usize) -> Option<Bind>,
+) -> Vec<(&'static str, Node)> {
+    sets.into_iter()
+        .map(|(name, mut node)| {
+            // The record holds what is stored: a time without what is finer than a microsecond.
+            match &mut node {
+                Node::Bind(Bind::Time(v)) => *v = crate::types::whole_micros(*v),
+                Node::Bind(Bind::NaiveDateTime(v)) => *v = crate::types::whole_micros(*v),
+                _ => {}
+            }
+            (name, node)
         })
-        .then_some(row)
+        .filter(|(name, node)| match node {
+            Node::Bind(bind) => {
+                let at = crate::model::column_index(model.columns, name);
+                match at.and_then(held) {
+                    Some(existing) => {
+                        !same_value(model, name, &existing, bind)
+                            || forced.iter().any(|(forced, _)| forced == name)
+                    }
+                    None => true,
+                }
+            }
+            _ => true,
+        })
+        .collect()
+}
+
+/// `updated_at = now` for the managed columns the write does not set itself. Rails assigns
+/// `updated_at` like any attribute: the same reading as the stored one (a frozen clock) is not a
+/// change, so it is not in the `SET`.
+fn stamp_sets(
+    model: &crate::facts::Facts,
+    sets: &mut Vec<(&'static str, Node)>,
+    now: Timestamp,
+    held: &dyn Fn(usize) -> Option<Bind>,
+) {
+    for updated_at in model.updated_at.iter().copied() {
+        if !sets.iter().any(|(name, _)| *name == updated_at) {
+            let stamp = stamp_bind(model, updated_at, now);
+            let held = crate::model::column_index(model.columns, updated_at).and_then(held);
+            if held.is_some_and(|held| same_value(model, updated_at, &held, &stamp)) {
+                continue;
+            }
+            sets.push((updated_at, Node::Bind(stamp)));
+        }
+    }
+}
+
+/// Rails writes the changed columns in the table's attribute order, not in the order they were
+/// assigned (`_update_record` over `attribute_names_for_partial_updates`).
+fn order_sets(model: &crate::facts::Facts, sets: &mut Vec<(&'static str, Node)>) {
+    sets.sort_by_key(|(name, _)| {
+        crate::model::column_index(model.columns, name).unwrap_or(usize::MAX)
+    });
+    crate::ast::narrow(sets, model.columns);
+}
+
+/// Whether the table has a generated column.
+const fn generates(columns: &[crate::model::ColumnInfo]) -> bool {
+    let mut at = 0;
+    while at < columns.len() {
+        if columns[at].generated {
+            return true;
+        }
+        at += 1;
+    }
+    false
 }
 
 /// A value the database may store as another one, by what the column declares and the field does not
@@ -207,18 +307,22 @@ fn updated_in_memory<M: Model>(
 /// past its limit, `char(4)` pads. The update reads its row back, so the record holds what is
 /// stored. A field that casts for itself (`#[column(decimal(P, S))]`) already holds that. A JSON
 /// column of SQLite keeps the document `1.0` as the number 1.
-fn recast_by_the_column<M: Model>(sets: &[(&'static str, Node)], dialect: Dialect) -> bool {
+fn recast_by_the_column(
+    sets: &[(&'static str, Node)],
+    dialect: Dialect,
+    normalize: Option<fn(&str, Bind) -> Bind>,
+) -> bool {
     let postgres = dialect == Dialect::Postgres;
     sets.iter().any(|(name, node)| match node {
         Node::Bind(Bind::Json(serde_json::Value::Number(v))) => !postgres && v.is_f64(),
         Node::Bind(Bind::Decimal(value)) if postgres && value.scale() > 0 => {
             let fine = Bind::Decimal(rust_decimal::Decimal::new(1, 28));
-            !M::NORMALIZES || M::__normalize(name, fine.clone()) == fine
+            normalize.is_none_or(|normalize| normalize(name, fine.clone()) == fine)
         }
         // A field that pads (`#[column(char = N)]`) knows what the column does.
         Node::Bind(Bind::Text(text)) if postgres && text.ends_with(' ') => {
             let empty = Bind::Text(String::new());
-            !M::NORMALIZES || M::__normalize(name, empty.clone()) == empty
+            normalize.is_none_or(|normalize| normalize(name, empty.clone()) == empty)
         }
         _ => false,
     })
@@ -261,11 +365,17 @@ fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
 
 /// The lock version a write expects: `expect` (as the column's integer width) when the caller
 /// named one, else the version the record holds.
-fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>) -> Bind {
+fn lock_expected(
+    model: &crate::facts::Facts,
+    column: &'static str,
+    held: Bind,
+    expect: Option<i64>,
+) -> Bind {
     let Some(value) = expect else {
         return held;
     };
-    let wide = M::COLUMNS
+    let wide = model
+        .columns
         .iter()
         .any(|c| c.name == column && c.logical == LogicalType::BigInt);
     if wide {
@@ -294,14 +404,15 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
 /// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
 /// and `delete_all` use for a joined query.
-pub(crate) fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+pub(crate) fn scope_condition(model: &crate::facts::Facts, mut scope: SelectAst) -> Option<Node> {
     if scope.joins.is_empty() && scope.raw_joins.is_empty() {
         return scope.filter;
     }
-    let keys: Vec<Node> = M::COLUMNS
+    let keys: Vec<Node> = model
+        .columns
         .iter()
         .filter(|column| column.primary_key)
-        .map(|column| Node::column(M::TABLE, column.name))
+        .map(|column| Node::column(model.table, column.name))
         .collect();
     if keys.is_empty() {
         return scope.filter;
@@ -332,15 +443,21 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
     let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes.
     if M::ALL_QUERIES
-        && let Some(scope) =
-            scope_condition::<M>(M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast())
+        && let Some(scope) = scope_condition(
+            crate::facts::facts::<M>(),
+            M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast(),
+        )
     {
         key = key.and(scope);
     }
     match lock_value(record)
         .filter(|_| with_lock)
-        .map(|(column, held)| (column, lock_expected::<M>(column, held, expect)))
-    {
+        .map(|(column, held)| {
+            (
+                column,
+                lock_expected(crate::facts::facts::<M>(), column, held, expect),
+            )
+        }) {
         // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
         Some((column, Bind::Null(_))) => {
             key.and(Node::IsNull(Box::new(Node::column(M::TABLE, column))))
@@ -578,10 +695,13 @@ pub(crate) fn apply_scope<M: Model>(
         match given.iter().position(|(name, _)| name == column) {
             None => given.push((column, bind.clone())),
             Some(at) => {
-                let untouched = initial
-                    .iter()
-                    .find(|(name, _)| name == column)
-                    .is_some_and(|(_, was)| same_value::<M>(column, was, &given[at].1));
+                let untouched =
+                    initial
+                        .iter()
+                        .find(|(name, _)| name == column)
+                        .is_some_and(|(_, was)| {
+                            same_value(crate::facts::facts::<M>(), column, was, &given[at].1)
+                        });
                 if untouched {
                     given[at].1 = bind.clone();
                 }
@@ -989,30 +1109,35 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
     Ok(())
 }
 
-/// Whether [`validation_phase`] would do nothing for this draft: no callbacks, defaults or rules,
-/// and no encrypted column written outside a writable context. A plain model's write skips the
-/// phase's future then, so that future (boxed when it runs) does not size every write's own.
-fn validation_idle<M: Model>(draft: &Draft<'_, M>) -> bool {
-    if M::HOOKED || M::DEFAULTS || M::VALIDATED || M::QUERY_RULES {
-        return false;
-    }
+/// The one rule of a model that declares none ([`steps::validates`]): an encrypted column is not
+/// written outside a writable context.
+fn plain_validation<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     let mut errors = crate::error::ValidationErrors::new();
     protected_encryption_rule::<M>(draft, &mut errors);
-    errors.is_empty()
-}
-
-/// [`validation_phase`], boxed and only when it has work ([`validation_idle`]).
-async fn validate_write<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
-    if validation_idle::<M>(draft) {
+    if errors.is_empty() {
         return Ok(());
     }
-    // Cold: built once per model over the erased executor.
-    Box::pin(validation_phase::<M, _>(draft, &Erased::new(db))).await
+    missing_relations(draft, &mut errors);
+    validation_result(errors)
 }
 
 /// Whether a write has after-the-statement callbacks to run ([`settle_with`]'s own early return).
 fn settles<M: Model, E: Executor>(db: &E) -> bool {
     M::HOOKED || db.__hooks().is_some_and(|h| h.dynamic.any())
+}
+
+/// The relations a new record must have.
+fn missing_relations<M: Model>(draft: &Draft<'_, M>, errors: &mut crate::error::ValidationErrors) {
+    // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
+    // `Team.create(name: ..)` fails `validates :players, presence: true`); a graph attaches them first.
+    if draft.record().is_none() && !draft.__attached() {
+        for name in M::PRESENT_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Blank);
+        }
+        for name in M::REQUIRED_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Required);
+        }
+    }
 }
 
 /// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
@@ -1027,16 +1152,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         chain.validate_all(draft, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
-    // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
-    // `Team.create(name: ..)` fails `validates :players, presence: true`); a graph attaches them first.
-    if draft.record().is_none() && !draft.__attached() {
-        for name in M::PRESENT_RELATIONS {
-            errors.push_named(name, crate::error::ErrorKind::Blank);
-        }
-        for name in M::REQUIRED_RELATIONS {
-            errors.push_named(name, crate::error::ErrorKind::Required);
-        }
-    }
+    missing_relations(draft, &mut errors);
     validation_result(errors)
 }
 
@@ -1270,27 +1386,38 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
 }
 
 /// The outcome of a create's rules, with the required columns it leaves unset among the failures, so that one
-/// answer names everything to fix. Not when a callback that runs after the rules may still set them.
-fn with_missing<M: Model>(given: &[(&'static str, Bind)], checked: Result<()>) -> Result<()> {
-    let may_fill = M::HOOKED && M::__chain().is_some_and(callbacks::Chain::fills_after_validation);
+/// answer names everything to fix. Not when a callback that runs after the rules may still set them
+/// ([`may_fill`], asked only when a rule failed).
+fn with_missing(
+    model: &crate::facts::Facts,
+    given: &[(&'static str, Bind)],
+    checked: Result<()>,
+    may_fill: fn() -> bool,
+) -> Result<()> {
     match checked {
-        Err(Error::Validation(errors)) if !may_fill && !errors.is_empty() => {
-            Err(Error::Validation(build::add_missing::<M>(given, errors)))
+        Err(Error::Validation(errors)) if !errors.is_empty() && !may_fill() => {
+            Err(Error::Validation(build::add_missing(model, given, errors)))
         }
         other => other,
     }
 }
 
+/// Whether a callback that runs after the rules may set a column.
+fn may_fill<M: Model>() -> bool {
+    M::HOOKED && M::__chain().is_some_and(callbacks::Chain::fills_after_validation)
+}
+
 /// The last look at a new row, after every callback that may set a column (Rails runs `before_save` and
 /// `before_create` before the `INSERT` that a NOT NULL column refuses).
-fn check_filled<M: Model>(given: &mut Vec<(&'static str, Bind)>, required: bool) -> Result<()> {
-    if required && let Some(errors) = build::missing::<M>(given) {
-        return Err(Error::Validation(errors));
+fn check_filled(
+    model: &crate::facts::Facts,
+    given: &[(&'static str, Bind)],
+    required: bool,
+) -> Result<()> {
+    match build::missing(model, given) {
+        Some(errors) if required => Err(Error::Validation(errors)),
+        _ => Ok(()),
     }
-    if M::GENERATED {
-        M::__check_generated(&Draft::creating(given))?;
-    }
-    Ok(())
 }
 
 async fn insert_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
@@ -1318,6 +1445,7 @@ where
     K: callbacks::Interleaved<M>,
 {
     // For a row that reaches a transaction unhashed; the others are settled already.
+    let model = crate::facts::facts::<M>();
     let mut given = crate::password::settled::<M, _>(given).await?;
     let Marks {
         skip,
@@ -1327,39 +1455,49 @@ where
     if M::HOOKED {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
         // reads them (`self.born_at = created_at`).
-        prestamp::<M>(&mut given, db.now());
+        prestamp(crate::facts::facts::<M>(), &mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
-        Box::pin(M::__before_write_in(
+        steps::before_write_in::<M>(
             &mut Draft::creating(&mut given),
             Op::Create,
-            &AsPrimary::over(&Erased::new(db)),
-        ))
+            Erased::new(db),
+        )
         .await?;
     }
     if !skip {
-        let checked =
-            validate_write::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
-                .await;
+        let checked = {
+            let mut draft = Draft::<M>::creating(&mut given).in_contexts(contexts);
+            if const { steps::validates::<M>() } {
+                steps::validation(&mut draft, Erased::new(db)).await
+            } else {
+                plain_validation(&draft)
+            }
+        };
         if required {
-            with_missing::<M>(&given, checked)?;
+            with_missing(model, &given, checked, may_fill::<M>)?;
         } else {
             checked?;
         }
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
-    if pending.skipped().is_some() {
+    if M::HOOKED && pending.skipped().is_some() {
         // An `around_*` that did not yield: Rails' record is unsaved, in memory, and still gets its after halves and
         // `after_*` callbacks. A create has no stored row to hand them (the key is not assigned), so it ends as a
         // halt, after halves only.
-        if let Some(chain) = M::__chain() {
+        if M::HOOKED
+            && let Some(chain) = M::__chain()
+        {
             chain.unwind_skipped(pending);
         }
         return Err(Error::aborted::<M>(Op::Create));
     }
-    check_filled::<M>(&mut given, required)?;
-    let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
+    check_filled(model, &given, required)?;
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
+    }
+    let (columns, binds) = stored_row(model, given, db.now(), M::RECORD_TIMESTAMPS);
     let kept = kept_decimals(&columns, &binds, db.dialect());
-    let statement = create_statement::<M>(columns, binds, db.dialect())?;
+    let statement = create_statement(crate::facts::facts::<M>(), columns, binds, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
     let record = if kept.is_empty() {
@@ -1369,62 +1507,78 @@ where
     };
     // Rails' SQLite adapter does not read a generated column back after an insert (its value is
     // nil until the record is reloaded); PostgreSQL returns it.
-    let record =
-        if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
-            let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
-                .iter()
-                .filter(|c| c.generated)
-                .map(|c| (c.name, Bind::Null(c.logical)))
-                .collect();
-            record.__with_binds(&nulls)
-        } else {
-            record
-        };
+    let record = if const { generates(M::COLUMNS) } && db.dialect() == crate::exec::Dialect::Sqlite
+    {
+        let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+            .iter()
+            .filter(|c| c.generated)
+            .map(|c| (c.name, Bind::Null(c.logical)))
+            .collect();
+        record.__with_binds(&nulls)
+    } else {
+        record
+    };
     if M::COUNTS {
-        Box::pin(record.__count_parents(None, 1, true, &Erased::new(db))).await?;
+        steps::count_parents(&record, None, 1, true, Erased::new(db)).await?;
     }
     if settles::<M, E>(db) {
-        Box::pin(settle_with::<M, _, K>(
-            &record,
-            Op::Create,
-            &Erased::new(db),
-            pending,
-            kids,
-        ))
-        .await?;
+        steps::settle(&record, Op::Create, Erased::new(db), pending, kids).await?;
     }
     // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
     // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
     if M::TOUCHES {
-        Box::pin(record.__touch_parents(None, M::COUNTS, &Erased::new(db))).await?;
+        steps::touch_parents(&record, None, M::COUNTS, Erased::new(db)).await?;
     }
     Ok(record)
 }
 
+/// `create` inside a transaction the caller opened: one copy per model, on any executor.
+#[cfg(feature = "console")]
+pub(crate) async fn create_within<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    db: Erased<'_>,
+) -> Result<M> {
+    let mut given = Build::<M>::__start(given).finished();
+    crate::encryption::declare_encrypted_attributes::<M>();
+    scope_defaults::<M>(&mut given);
+    if db.__suppressed(M::TABLE) {
+        return Err(Error::Suppressed { model: M::NAME });
+    }
+    insert_in_with::<M, _, callbacks::NoKids>(given, &db, &mut callbacks::NoKids).await
+}
+
 /// `statement` named `kind` on `M`. A statement from a cached text already carries that label, so
 /// the interned-label lookup (a global lock and a hash) is skipped for it.
-fn labelled<M: Model>(statement: Statement, kind: crate::ast::StatementKind) -> Statement {
+fn labelled(
+    model: &crate::facts::Facts,
+    statement: Statement,
+    kind: crate::ast::StatementKind,
+) -> Statement {
     match statement.label {
-        Some(label) if label.model == M::NAME && label.kind == kind && label.retryable => statement,
-        _ => statement.labelled(M::NAME, kind),
+        Some(label) if label.model == model.name && label.kind == kind && label.retryable => {
+            statement
+        }
+        _ => statement.labelled(model.name, kind),
     }
 }
 
 /// The `INSERT` of a create, labelled: the model's compile-time text when the row sets every
 /// column the text names and each value is a plain bind, else the rendered statement.
 /// The label goes on before a text is cached, so a cached text carries it.
-fn create_statement<M: Model>(
+fn create_statement(
+    model: &crate::facts::Facts,
     columns: Vec<&'static str>,
     binds: Vec<Bind>,
     dialect: Dialect,
 ) -> Result<Statement> {
-    let sql = M::__static_sql().filter(|sql| {
+    let sql = (model.static_sql)().filter(|sql| {
         columns.as_slice() == sql.columns(StaticKind::Insert)
             && binds.iter().all(crate::model::plain_bind)
     });
     let prepared = sql.map(|sql| sql.prepared(StaticKind::Insert, dialect));
     if let Some(Prepared::Ready(checked)) = &prepared {
-        return Ok(labelled::<M>(
+        return Ok(labelled(
+            model,
             checked.statement(binds),
             crate::ast::StatementKind::Create,
         ));
@@ -1432,25 +1586,33 @@ fn create_statement<M: Model>(
     // A partial insert (defaulted columns left out): the text of this column set, once seen
     // equal to the renderer's.
     let shape = (sql.is_none() && binds.iter().all(crate::model::plain_bind))
-        .then(|| shapes::shape::<M>(shapes::Write::Insert, dialect, columns.iter().copied()))
+        .then(|| {
+            shapes::shape(
+                model,
+                shapes::Write::Insert,
+                dialect,
+                columns.iter().copied(),
+            )
+        })
         .flatten();
     let lookup = shape.as_ref().map(shapes::Shape::lookup);
     if let Some(shapes::Lookup::Hit(text)) = &lookup {
-        return Ok(labelled::<M>(
+        return Ok(labelled(
+            model,
             text.statement(binds),
             crate::ast::StatementKind::Create,
         ));
     }
     let ast = InsertAst {
-        table: M::TABLE,
+        table: model.table,
         columns,
         rows: vec![binds],
         conflict: None,
-        returning: column_names::<M>(),
+        returning: column_names(model),
         returning_exprs: Vec::new(),
     };
-    let statement =
-        crate::render::insert(&ast, dialect)?.labelled(M::NAME, crate::ast::StatementKind::Create);
+    let statement = crate::render::insert(&ast, dialect)?
+        .labelled(model.name, crate::ast::StatementKind::Create);
     if let (Some(sql), Some(Prepared::Unchecked), Some(row)) = (sql, &prepared, ast.rows.first()) {
         sql.check(StaticKind::Insert, dialect, &statement, row);
     }
@@ -1464,49 +1626,112 @@ fn create_statement<M: Model>(
 /// The model's compile-time `UPDATE` text, when `sets` writes every column the text names, in its
 /// order, each to a plain bind, and the row is addressed by a plain key alone: no lock version, no
 /// `query_constraints`, no `all_queries` scope.
-fn static_update<M: Keyed>(
-    record: &M,
+fn static_update(
+    model: &crate::facts::Facts,
     sets: &[(&'static str, Node)],
 ) -> Option<&'static crate::model::StaticSql> {
-    if M::LOCK_VERSION.is_some() || M::ALL_QUERIES {
-        return None;
-    }
-    let sql = M::__static_sql()?;
+    let sql = (model.static_sql)()?;
     let columns = sql.columns(StaticKind::Update);
-    let shaped = sets.len() == columns.len()
+    (sets.len() == columns.len()
         && sets.iter().zip(columns).all(|((name, node), column)| {
             name == column && matches!(node, Node::Bind(bind) if crate::model::plain_bind(bind))
-        });
-    (shaped
-        && record.__address().is_none()
-        && crate::model::plain_bind(&crate::model::normalize_key_bind::<M>(
-            record.key().to_bind(),
-        )))
+        }))
     .then_some(sql)
+}
+
+/// The key bind a cached `UPDATE` text sends, or `None` for a row such a text cannot address: a
+/// lock version, `query_constraints`, an `all_queries` scope, a key that is no plain value.
+fn cached_key<M: Keyed>(record: &M) -> Option<Bind> {
+    if M::LOCK_VERSION.is_some() || M::ALL_QUERIES || record.__address().is_some() {
+        return None;
+    }
+    Some(crate::model::normalize_key_bind::<M>(
+        record.key().to_bind(),
+    ))
+    .filter(crate::model::plain_bind)
+}
+
+/// The labelled `UPDATE` of one record: a cached text when `key` allows one (see
+/// [`cached_key`]), else rendered. Labelled as rendered, so a text cached from it carries the
+/// label (see [`labelled`]).
+fn update_statement(
+    model: &crate::facts::Facts,
+    sets: Vec<(&'static str, Node)>,
+    key: Option<Bind>,
+    returning: bool,
+    filter: &dyn Fn() -> Node,
+    dialect: Dialect,
+) -> Result<Statement> {
+    const KIND: crate::ast::StatementKind = crate::ast::StatementKind::Update;
+    let render = |sets: Vec<(&'static str, Node)>| {
+        let ast = UpdateAst {
+            table: model.table,
+            sets,
+            filter: Some(filter()),
+            returning: if returning {
+                column_names(model)
+            } else {
+                Vec::new()
+            },
+        };
+        crate::render::update(&ast, dialect).map(|s| s.labelled(model.name, KIND))
+    };
+    let Some(key) = key else {
+        return render(sets);
+    };
+    if let Some(sql) = static_update(model, &sets) {
+        return match sql.prepared(StaticKind::Update, dialect) {
+            Prepared::Ready(checked) => Ok(labelled(
+                model,
+                checked.statement(update_binds(sets, key)),
+                KIND,
+            )),
+            Prepared::Unchecked => {
+                let binds = update_binds(sets.clone(), key);
+                let statement = render(sets)?;
+                sql.check(StaticKind::Update, dialect, &statement, &binds);
+                Ok(statement)
+            }
+            Prepared::Refused => render(sets),
+        };
+    }
+    let Some(shape) = partial_update(model, &key, &sets, dialect) else {
+        return render(sets);
+    };
+    match shape.lookup() {
+        shapes::Lookup::Hit(text) => Ok(labelled(
+            model,
+            text.statement(update_binds(sets, key)),
+            KIND,
+        )),
+        shapes::Lookup::Refused => render(sets),
+        shapes::Lookup::Miss => {
+            let binds = update_binds(sets.clone(), key);
+            let statement = render(sets)?;
+            shape.check(&statement, &binds);
+            Ok(statement)
+        }
+    }
 }
 
 /// The cached-text shape of an update that writes only some of the columns: each set a
 /// plain bind, in table order, and the row addressed by a plain, non-NULL key alone, as for
 /// [`static_update`].
-fn partial_update<M: Keyed>(
-    record: &M,
+fn partial_update(
+    model: &crate::facts::Facts,
+    key: &Bind,
     sets: &[(&'static str, Node)],
     dialect: Dialect,
 ) -> Option<shapes::Shape> {
-    if M::LOCK_VERSION.is_some()
-        || M::ALL_QUERIES
-        || record.__address().is_some()
+    if matches!(key, Bind::Null(_))
         || !sets
             .iter()
             .all(|(_, node)| matches!(node, Node::Bind(bind) if crate::model::plain_bind(bind)))
     {
         return None;
     }
-    let key = crate::model::normalize_key_bind::<M>(record.key().to_bind());
-    if matches!(key, Bind::Null(_)) || !crate::model::plain_bind(&key) {
-        return None;
-    }
-    shapes::shape::<M>(
+    shapes::shape(
+        model,
         shapes::Write::Update,
         dialect,
         sets.iter().map(|(name, _)| *name),
@@ -1514,15 +1739,13 @@ fn partial_update<M: Keyed>(
 }
 
 /// The binds of a [`static_update`] statement: the set values in order, then the key.
-fn update_binds<M: Keyed>(sets: Vec<(&'static str, Node)>, record: &M) -> Vec<Bind> {
+fn update_binds(sets: Vec<(&'static str, Node)>, key: Bind) -> Vec<Bind> {
     let mut binds: Vec<Bind> = Vec::with_capacity(sets.len() + 1);
     binds.extend(sets.into_iter().filter_map(|(_, node)| match node {
         Node::Bind(bind) => Some(bind),
         _ => None,
     }));
-    binds.push(crate::model::normalize_key_bind::<M>(
-        record.key().to_bind(),
-    ));
+    binds.push(key);
     binds
 }
 
@@ -1667,17 +1890,20 @@ where
     let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
-            sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+            sets.push((
+                *c,
+                Node::Bind(stamp_bind(crate::facts::facts::<P>(), c, now)),
+            ));
         }
     }
-    sets.extend(lock_moved::<P>());
+    sets.extend(lock_moved(crate::facts::facts::<P>()));
     let listens = P::HOOKED || P::TOUCHES;
     let ast = UpdateAst {
         table: P::TABLE,
         sets,
         filter: Some(filter),
         returning: if listens {
-            column_names::<P>()
+            column_names(crate::facts::facts::<P>())
         } else {
             Vec::new()
         },
@@ -1703,7 +1929,9 @@ where
     for row in db.__fetch(statement).await? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
-            if let Some(chain) = P::__chain() {
+            if P::HOOKED
+                && let Some(chain) = P::__chain()
+            {
                 chain.__touched(&touched)?;
             }
             defer_settled::<P, E>(&touched, Op::Update, db)?;
@@ -1872,7 +2100,7 @@ where
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
-    if let Some(moved) = lock_moved::<P>()
+    if let Some(moved) = lock_moved(crate::facts::facts::<P>())
         && moved.0 != column
     {
         sets.push(moved);
@@ -1881,7 +2109,10 @@ where
         let now = db.now();
         for c in P::UPDATED_AT.iter().chain(stamps) {
             if !sets.iter().any(|(name, _)| name == c) {
-                sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+                sets.push((
+                    *c,
+                    Node::Bind(stamp_bind(crate::facts::facts::<P>(), c, now)),
+                ));
             }
         }
     }
@@ -2024,7 +2255,10 @@ where
             let mut filter = hop.to_eq(hop.to_table, key.to_bind());
             scope_writable(&hop.scope, db.dialect())?;
             let scope = if really {
-                crate::query::lift_soft_node::<R::Target>(hop.scope.filter.clone())
+                crate::query::lift_soft_node(
+                    crate::facts::facts::<R::Target>(),
+                    hop.scope.filter.clone(),
+                )
             } else {
                 hop.scope.filter.clone()
             };
@@ -2042,7 +2276,9 @@ where
                 hop.to_table,
                 filter,
                 how,
-                soft.map(|marker| soft_all_sets::<R::Target>(marker, db.now())),
+                soft.map(|marker| {
+                    soft_all_sets(crate::facts::facts::<R::Target>(), marker, db.now())
+                }),
                 || {
                     let mut sets: Vec<(&'static str, Node)> = hop
                         .to_cols()
@@ -2063,7 +2299,7 @@ where
                     // A `has_many` is `update_all`, which moves the version; a `has_one` is
                     // `update_columns`, which does not.
                     if R::KIND != "has_one" {
-                        sets.extend(lock_moved::<R::Target>());
+                        sets.extend(lock_moved(crate::facts::facts::<R::Target>()));
                     }
                     sets
                 },
@@ -2192,14 +2428,14 @@ where
             how,
             soft_join
                 .filter(|_| softly)
-                .map(|marker| soft_all_sets::<T::Target>(marker, db.now())),
+                .map(|marker| soft_all_sets(crate::facts::facts::<T::Target>(), marker, db.now())),
             || {
                 let logical = <T::Target as Model>::COLUMNS
                     .iter()
                     .find(|c| c.name == first.from_col)
                     .map_or(LogicalType::BigInt, |c| c.logical);
                 let mut sets = vec![(first.from_col, Node::Bind(Bind::Null(logical)))];
-                sets.extend(lock_moved::<T::Target>());
+                sets.extend(lock_moved(crate::facts::facts::<T::Target>()));
                 sets
             },
             db.dialect(),
@@ -2262,7 +2498,9 @@ async fn settle_deleted<M: Model, E: Executor>(
     {
         record.__after_commit_in(Op::Delete, pool).await?;
     }
-    if let Some(chain) = M::__chain() {
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
         chain.finish_destroy(record, pending)?;
     }
     record.__after_write(Op::Delete, db).await?;
@@ -2292,7 +2530,9 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     {
         record.__after_commit_in(op, pool).await?;
     }
-    if let Some(chain) = M::__chain() {
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
             _ => chain.finish_with(record, op, pending, kids, db).await?,
@@ -2303,12 +2543,61 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
 }
 
 /// Run the runtime callbacks that apply to this write (`on:` filter), after the static ones.
-fn run_dynamic<M: Model>(list: &[crate::exec::DynamicRun], record: &M, op: Op) {
+fn run_dynamic(list: &[crate::exec::DynamicRun], record: &dyn std::any::Any, op: Op) {
     for (on, run) in list {
         if on.is_none_or(|wanted| wanted == op) {
             run(record, op);
         }
     }
+}
+
+/// A record whose write waits for its transaction, without its type.
+trait Written: Send + Sync + 'static {
+    fn record(&self) -> &dyn std::any::Any;
+    fn committed(&self, op: Op, in_order: bool) -> Result<()>;
+    fn undone(&self, op: Op, in_order: bool) -> Result<()>;
+    fn before_commit(&self, op: Op) -> Result<()>;
+    fn before_commit_in<'a>(
+        self: std::sync::Arc<Self>,
+        op: Op,
+        tx: &'a crate::exec::Transaction<'_>,
+    ) -> TxFuture<'a>;
+    fn after_commit_in(self: std::sync::Arc<Self>, op: Op, pool: &crate::exec::Db) -> TxFuture<'_>;
+}
+
+impl<M: Model> Written for M {
+    fn record(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn committed(&self, op: Op, in_order: bool) -> Result<()> {
+        self.__after_commit(op, in_order)
+    }
+    fn undone(&self, op: Op, in_order: bool) -> Result<()> {
+        self.__after_rollback(op, in_order)
+    }
+    fn before_commit(&self, op: Op) -> Result<()> {
+        self.__before_commit(op)
+    }
+    fn before_commit_in<'a>(
+        self: std::sync::Arc<Self>,
+        op: Op,
+        tx: &'a crate::exec::Transaction<'_>,
+    ) -> TxFuture<'a> {
+        if M::HOOKED {
+            return Box::pin(async move { self.__before_commit_in(op, tx).await });
+        }
+        no_callback()
+    }
+    fn after_commit_in(self: std::sync::Arc<Self>, op: Op, pool: &crate::exec::Db) -> TxFuture<'_> {
+        if M::HOOKED {
+            return Box::pin(async move { self.__after_commit_in(op, pool).await });
+        }
+        no_callback()
+    }
+}
+
+fn no_callback<'a>() -> TxFuture<'a> {
+    Box::pin(std::future::ready(Ok(())))
 }
 
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
@@ -2324,57 +2613,69 @@ fn defer_write<M: Model, E: Executor>(
     written: Option<crate::exec::Written>,
     db: &E,
 ) -> Result<()> {
-    let shared = std::sync::Arc::new(record.clone());
+    defer_written(
+        std::sync::Arc::new(record.clone()),
+        std::any::TypeId::of::<M>(),
+        record.__key_bind().map(|(_, key)| key),
+        M::HOOKED && M::__chain().is_some_and(callbacks::Chain::has_before_commit),
+        op,
+        written,
+        &Erased::new(db),
+    )
+}
+
+/// [`defer_write`] for the record as [`Written`]: one copy for every model.
+fn defer_written(
+    shared: std::sync::Arc<dyn Written>,
+    model: std::any::TypeId,
+    key: Option<Bind>,
+    before_commit: bool,
+    op: Op,
+    written: Option<crate::exec::Written>,
+    db: &Erased<'_>,
+) -> Result<()> {
     let (committed, undone) = (shared.clone(), shared.clone());
-    let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
+    let identity = key.map(|key| format!("{key:?}"));
     let in_order = db.__hooks().is_none_or(|h| h.commit_in_order());
     // Runtime callbacks (`set_callback`): asked once per write, and only when any was ever set.
     let (on_commit_dyn, on_rollback_dyn) = match db.__hooks() {
         Some(h) if h.dynamic.any() => (
-            h.dynamic.resolve(
-                std::any::TypeId::of::<M>(),
-                crate::exec::CallbackPhase::AfterCommit,
-                in_order,
-            ),
-            h.dynamic.resolve(
-                std::any::TypeId::of::<M>(),
-                crate::exec::CallbackPhase::AfterRollback,
-                in_order,
-            ),
+            h.dynamic
+                .resolve(model, crate::exec::CallbackPhase::AfterCommit, in_order),
+            h.dynamic
+                .resolve(model, crate::exec::CallbackPhase::AfterRollback, in_order),
         ),
         _ => (Vec::new(), Vec::new()),
     };
     let mut deferred = Deferred::new(
         op,
         move |op| {
-            committed.__after_commit(op, in_order)?;
-            run_dynamic(&on_commit_dyn, &*committed, op);
+            committed.committed(op, in_order)?;
+            run_dynamic(&on_commit_dyn, committed.record(), op);
             Ok(())
         },
         move |op| {
-            let result = undone.__after_rollback(op, in_order);
-            run_dynamic(&on_rollback_dyn, &*undone, op);
+            let result = undone.undone(op, in_order);
+            run_dynamic(&on_rollback_dyn, undone.record(), op);
             result
         },
     );
     if let Some(key) = identity {
-        deferred = deferred.of(std::any::TypeId::of::<M>(), key);
+        deferred = deferred.of(model, key);
     }
     if let Some(written) = written {
         deferred = deferred.once(written);
     }
     deferred = deferred.first(db.__hooks().is_some_and(|h| h.commit_first()));
     let (writing_before, writing_after) = (shared.clone(), shared.clone());
-    if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
-        deferred = deferred.before(move |op| shared.__before_commit(op));
+    if before_commit {
+        deferred = deferred.before(move |op| shared.before_commit(op));
     }
     // `before_commit_in` / `after_commit_in`: only a transaction can hold them.
     if db.__in_transaction() {
         deferred = deferred.writing(
-            move |op, tx| Box::pin(async move { writing_before.__before_commit_in(op, tx).await }),
-            move |op, pool| {
-                Box::pin(async move { writing_after.__after_commit_in(op, pool).await })
-            },
+            move |op, tx| writing_before.before_commit_in(op, tx),
+            move |op, pool| writing_after.after_commit_in(op, pool),
         );
     }
     db.__defer(deferred)
@@ -2385,10 +2686,12 @@ fn begin_write<M: Model>(
     given: &mut Vec<(&'static str, Bind)>,
     op: Op,
 ) -> Result<callbacks::Staged<M>> {
-    match if M::HOOKED { M::__chain() } else { None } {
-        Some(chain) => chain.begin(&mut Draft::creating(given), op),
-        None => Ok(callbacks::Staged::none()),
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
+        return chain.begin(&mut Draft::creating(given), op);
     }
+    Ok(callbacks::Staged::none())
 }
 
 /// `INSERT` one row without `RETURNING`: the number of rows inserted.
@@ -2403,6 +2706,7 @@ where
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
     crate::encryption::declare_encrypted_attributes::<M>();
+    let model = crate::facts::facts::<M>();
     let mut given = crate::password::settled::<M, _>(given).await?;
     let Marks {
         skip,
@@ -2412,13 +2716,16 @@ where
     if !skip {
         let checked = check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts));
         if required {
-            with_missing::<M>(&given, checked)?;
+            with_missing(model, &given, checked, may_fill::<M>)?;
         } else {
             checked?;
         }
     }
-    check_filled::<M>(&mut given, required)?;
-    let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
+    check_filled(model, &given, required)?;
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
+    }
+    let (columns, binds) = stored_row(model, given, db.now(), M::RECORD_TIMESTAMPS);
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -2433,10 +2740,10 @@ where
 
 /// Give the managed timestamps the clock's value unless the write set them, so that hooks
 /// that run before the insert see them.
-fn prestamp<M: Model>(given: &mut Vec<(&'static str, Bind)>, now: Timestamp) {
-    for managed in M::CREATED_AT.iter().chain(M::UPDATED_AT).copied() {
+fn prestamp(model: &crate::facts::Facts, given: &mut Vec<(&'static str, Bind)>, now: Timestamp) {
+    for managed in model.created_at.iter().chain(model.updated_at).copied() {
         if !given.iter().any(|(name, _)| *name == managed) {
-            given.push((managed, stamp_bind::<M>(managed, now)));
+            given.push((managed, stamp_bind(model, managed, now)));
         }
     }
 }
@@ -2444,13 +2751,14 @@ fn prestamp<M: Model>(given: &mut Vec<(&'static str, Bind)>, now: Timestamp) {
 /// What one create shape stores: a setter called twice keeps its last value, the
 /// managed timestamps are filled in, and the columns are in the model's order, so
 /// that two rows setting the same columns have the same column list.
-pub(crate) fn stored_row<M: Model>(
+pub(crate) fn stored_row(
+    model: &crate::facts::Facts,
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
     record: bool,
 ) -> (Vec<&'static str>, Vec<Bind>) {
     let mut columns = Vec::new();
-    let binds = stored_row_into::<M>(given, now, record, &mut columns);
+    let binds = stored_row_into(model, given, now, record, &mut columns);
     (columns, binds)
 }
 
@@ -2460,13 +2768,14 @@ const TAKEN: &str = "\0taken";
 /// [`stored_row`] writing the column list into `columns` (cleared first), so a bulk insert
 /// reuses one list for every row. The row's values are moved once, column by column in the
 /// model's order, into a vector sized for them: no sort, no second pair of vectors.
-pub(crate) fn stored_row_into<M: Model>(
+pub(crate) fn stored_row_into(
+    model: &crate::facts::Facts,
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
     record: bool,
     columns: &mut Vec<&'static str>,
 ) -> Vec<Bind> {
-    stored_row_hinted::<M>(given, now, record, columns, &mut RowHint::default())
+    stored_row_hinted(model, given, now, record, columns, &mut RowHint::default())
 }
 
 /// The last fast-path row's names and slots: a bulk insert's rows nearly always repeat them.
@@ -2478,7 +2787,8 @@ pub(crate) struct RowHint {
 }
 
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-pub(crate) fn stored_row_hinted<M: Model>(
+pub(crate) fn stored_row_hinted(
+    model: &crate::facts::Facts,
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
     record: bool,
@@ -2486,8 +2796,8 @@ pub(crate) fn stored_row_hinted<M: Model>(
     hint: &mut RowHint,
 ) -> Vec<Bind> {
     let mut values = given;
-    let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
-    let updated: &[&str] = if record { M::UPDATED_AT } else { &[] };
+    let stamps: &[&str] = if record { model.created_at } else { &[] };
+    let updated: &[&str] = if record { model.updated_at } else { &[] };
     let stamped = |name: &str| stamps.iter().chain(updated).any(|s| same(s, name));
     let again = hint.at.filter(|_| {
         values.len() == hint.names.len()
@@ -2498,13 +2808,14 @@ pub(crate) fn stored_row_hinted<M: Model>(
         values.retain(|(name, _)| !name.starts_with('~'));
         hint.explicit.clear();
         hint.explicit.extend(
-            M::UPDATED_AT
+            model
+                .updated_at
                 .iter()
-                .chain(M::CREATED_AT)
+                .chain(model.created_at)
                 .copied()
                 .filter(|c| values.iter().any(|(name, _)| same(name, c))),
         );
-        let at = column_slots::<M>(&values, stamps, updated);
+        let at = column_slots(model, &values, stamps, updated);
         hint.at = at;
         if at.is_some() {
             hint.names.clear();
@@ -2514,18 +2825,18 @@ pub(crate) fn stored_row_hinted<M: Model>(
     });
     if let Some(at) = slots {
         // Every name is a column set once: each value moves straight to its column.
-        let width = again.map_or(M::COLUMNS.len(), |_| columns.len()); // a repeat shape: its width
+        let width = again.map_or(model.columns.len(), |_| columns.len()); // a repeat shape: its width
         columns.clear();
         columns.reserve(width);
         let mut binds = Vec::with_capacity(width);
-        for (info, &slot) in M::COLUMNS.iter().zip(&at) {
+        for (info, &slot) in model.columns.iter().zip(&at) {
             if let Some(slot) = values.get_mut(usize::from(slot)) {
                 columns.push(slot.0);
                 binds.push(std::mem::replace(&mut slot.1, Bind::Null(info.logical)));
             } else if stamped(info.name) {
                 columns.push(info.name);
                 binds.push(stamp_of(info.logical, now));
-            } else if M::LOCK_VERSION == Some(info.name) && info.nullable {
+            } else if model.lock_version == Some(info.name) && info.nullable {
                 columns.push(info.name);
                 binds.push(lock_start(info.logical));
             }
@@ -2558,7 +2869,7 @@ pub(crate) fn stored_row_hinted<M: Model>(
     columns.reserve(values.len() + missing + 1);
     let mut binds = Vec::with_capacity(values.len() + missing + 1);
     let (mut taken, mut filled) = (0, 0);
-    for info in M::COLUMNS {
+    for info in model.columns {
         if let Some(slot) = values.iter_mut().find(|(name, _)| *name == info.name) {
             columns.push(slot.0);
             binds.push(std::mem::replace(&mut slot.1, Bind::Null(info.logical)));
@@ -2568,7 +2879,7 @@ pub(crate) fn stored_row_hinted<M: Model>(
             columns.push(info.name);
             binds.push(stamp_of(info.logical, now));
             filled += 1;
-        } else if M::LOCK_VERSION == Some(info.name) && info.nullable {
+        } else if model.lock_version == Some(info.name) && info.nullable {
             columns.push(info.name);
             binds.push(lock_start(info.logical));
         }
@@ -2581,10 +2892,10 @@ pub(crate) fn stored_row_hinted<M: Model>(
             .filter(|(name, _)| *name != TAKEN)
             .collect();
         for managed in stamps.iter().chain(updated).copied() {
-            if crate::model::column_index(M::COLUMNS, managed).is_none()
+            if crate::model::column_index(model.columns, managed).is_none()
                 && !front.iter().any(|(name, _)| *name == managed)
             {
-                front.push((managed, stamp_bind::<M>(managed, now)));
+                front.push((managed, stamp_bind(model, managed, now)));
             }
         }
         let (names, front_binds): (Vec<_>, Vec<_>) = front.into_iter().unzip();
@@ -2618,18 +2929,19 @@ const fn lock_start(logical: LogicalType) -> Bind {
 /// Where each of `M`'s columns is in `values` (`u8::MAX`: not set), when every name is a
 /// column set once and every managed timestamp is a column: the shape of nearly every row.
 /// `None` sends the row down [`stored_row_into`]'s general path.
-fn column_slots<M: Model>(
+fn column_slots(
+    model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
     stamps: &[&str],
     updated: &[&str],
 ) -> Option<[u8; 64]> {
     const NONE: u8 = u8::MAX;
-    if M::COLUMNS.len() > 64 || values.len() >= usize::from(NONE) {
+    if model.columns.len() > 64 || values.len() >= usize::from(NONE) {
         return None;
     }
     let mut at = [NONE; 64];
     for (i, (name, _)) in values.iter().enumerate() {
-        let column = M::COLUMNS.iter().position(|c| same(c.name, name))?;
+        let column = model.columns.iter().position(|c| same(c.name, name))?;
         if at[column] != NONE {
             return None;
         }
@@ -2638,7 +2950,7 @@ fn column_slots<M: Model>(
     let all_columns = stamps
         .iter()
         .chain(updated)
-        .all(|s| M::COLUMNS.iter().any(|c| same(c.name, s)));
+        .all(|s| model.columns.iter().any(|c| same(c.name, s)));
     all_columns.then_some(at)
 }
 
@@ -2733,7 +3045,14 @@ pub(crate) fn plan_statements<M: Model>(
     let mut columns = Vec::new();
     let mut hint = RowHint::default();
     for given in rows {
-        let binds = stored_row_hinted::<M>(given, now, record, &mut columns, &mut hint);
+        let binds = stored_row_hinted(
+            crate::facts::facts::<M>(),
+            given,
+            now,
+            record,
+            &mut columns,
+            &mut hint,
+        );
         let explicit = &hint.explicit;
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
         let room = if columns.is_empty() {
@@ -2892,7 +3211,7 @@ impl<M: Writable> InsertMany<M> {
         E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let columns = column_names::<M>();
+        let columns = column_names(crate::facts::facts::<M>());
         let label = self.label();
         let asts = self
             .hashed()
@@ -3410,7 +3729,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             returning: if M::SELECT_STAR {
                 vec!["*"]
             } else {
-                column_names::<M>()
+                column_names(crate::facts::facts::<M>())
             },
         };
         let statement = crate::render::update(&ast, db.dialect())?
@@ -3855,34 +4174,41 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
-            Box::pin(M::__before_write_in(
+            steps::before_write_in(
                 &mut Draft::updating(&record, &mut sets),
                 Op::Update,
-                &AsPrimary::over(&Erased::new(db)),
-            ))
+                Erased::new(db),
+            )
             .await?;
         }
         if !skip_validation {
             // Rails validates the whole record on every save: the stored values and what this write
             // sets, `on: :update` rules over untouched columns included.
-            validate_write::<M, E>(
-                &mut Draft::updating(&record, &mut sets)
-                    .in_contexts(contexts)
-                    .in_full(),
-                db,
-            )
-            .await?;
+            let mut draft = Draft::updating(&record, &mut sets)
+                .in_contexts(contexts)
+                .in_full();
+            if const { steps::validates::<M>() } {
+                steps::validation(&mut draft, Erased::new(db)).await?;
+            } else {
+                plain_validation(&draft)?;
+            }
         }
         sets.retain(|(name, _)| !name.starts_with('~'));
-        let pending = match if M::HOOKED { M::__chain() } else { None } {
-            Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
-            None => callbacks::Staged::none(),
-        };
-        if let Some(skipped) = pending.skipped() {
+        let mut pending = callbacks::Staged::none();
+        if M::HOOKED
+            && let Some(chain) = M::__chain()
+        {
+            pending = chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?;
+        }
+        if M::HOOKED
+            && let Some(skipped) = pending.skipped()
+        {
             // An `around_*` that did not yield: nothing is written, the record is as it was, and the after halves
             // and `after_*` callbacks still run. An `around_save` makes the update `false`, an `around_update` leaves it
             // a success (`create_or_update` returns `result != false`).
-            if let Some(chain) = M::__chain() {
+            if M::HOOKED
+                && let Some(chain) = M::__chain()
+            {
                 chain.finish_skipped(&record, Op::Update, pending)?;
             }
             return match skipped {
@@ -3897,71 +4223,24 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             Some(row) => row.get(at).cloned(),
             None => record.__bind_at(at),
         };
-        let mut sets: Vec<(&'static str, Node)> = sets
-            .into_iter()
-            .map(|(name, mut node)| {
-                // The record holds what is stored: a time without what is finer than a microsecond.
-                match &mut node {
-                    Node::Bind(Bind::Time(v)) => *v = crate::types::whole_micros(*v),
-                    Node::Bind(Bind::NaiveDateTime(v)) => *v = crate::types::whole_micros(*v),
-                    _ => {}
-                }
-                (name, node)
-            })
-            .filter(|(name, node)| match node {
-                Node::Bind(bind) => {
-                    let at = crate::model::column_index(M::COLUMNS, name);
-                    match at.and_then(held) {
-                        Some(existing) => {
-                            !same_value::<M>(name, &existing, bind)
-                                || forced.iter().any(|(forced, _)| forced == name)
-                        }
-                        None => true,
-                    }
-                }
-                _ => true,
-            })
-            .collect();
+        let mut sets = differing_sets(crate::facts::facts::<M>(), sets, &forced, &held);
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
             if settles::<M, E>(db) {
-                Box::pin(settle_with::<M, _, K>(
-                    &record,
-                    Op::Update,
-                    &Erased::new(db),
-                    pending,
-                    kids,
-                ))
-                .await?;
+                steps::settle(&record, Op::Update, Erased::new(db), pending, kids).await?;
             }
             return Ok((record, Vec::new()));
         }
         if !no_touch && M::RECORD_TIMESTAMPS {
-            for updated_at in M::UPDATED_AT.iter().copied() {
-                if !sets.iter().any(|(name, _)| *name == updated_at) {
-                    let stamp = stamp_bind::<M>(updated_at, db.now());
-                    // Rails assigns `updated_at` like any attribute: the same reading as the stored
-                    // one (a frozen clock) is not a change, so it is not in the `SET`.
-                    let held = crate::model::column_index(M::COLUMNS, updated_at).and_then(held);
-                    if held.is_some_and(|held| same_value::<M>(updated_at, &held, &stamp)) {
-                        continue;
-                    }
-                    sets.push((updated_at, Node::Bind(stamp)));
-                }
-            }
+            stamp_sets(crate::facts::facts::<M>(), &mut sets, db.now(), &held);
         }
-        // Rails writes the changed columns in the table's attribute order, not in the order they were assigned
-        // (`_update_record` over `attribute_names_for_partial_updates`).
-        sets.sort_by_key(|(name, _)| {
-            crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
-        });
-        crate::ast::narrow(&mut sets, M::COLUMNS);
+        order_sets(crate::facts::facts::<M>(), &mut sets);
         // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
         let bump = if let Some((column, held)) = lock_value(&record) {
-            let current = lock_expected::<M>(column, held, expect_lock);
+            let current = lock_expected(crate::facts::facts::<M>(), column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
-            sets.push((column, bumped::<M>(column, &current)));
+            sets.push((column, bumped(crate::facts::facts::<M>(), column, &current)));
             Some(bumped_value(&current).map(|bind| (column, bind)))
         } else {
             None
@@ -3970,68 +4249,34 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         // affected-row count tells a stale row (the same reasoning holds for every column). Only a set
         // the record cannot work out (a counter's expression) reads the row back.
         let applied = match bump {
-            _ if recast_by_the_column::<M>(&sets, db.dialect()) => None,
+            _ if recast_by_the_column(
+                &sets,
+                db.dialect(),
+                M::NORMALIZES.then_some(M::__normalize),
+            ) =>
+            {
+                None
+            }
             Some(None) => None,
             Some(Some(bump)) => updated_in_memory::<M>(&record, &sets, Some(bump)),
             None => updated_in_memory::<M>(&record, &sets, None),
         };
         let dialect = db.dialect();
         let unscoped = scope.is_none();
-        let fast = (unscoped && applied.is_some())
-            .then(|| static_update::<M>(&record, &sets))
-            .flatten();
-        let returning = if applied.is_some() {
-            Vec::new()
-        } else {
-            column_names::<M>()
-        };
-        // Labelled as rendered, so a text cached from it carries the label (see `labelled`).
-        let render = |sets: Vec<(&'static str, Node)>| {
-            let ast = UpdateAst {
-                table: M::TABLE,
-                sets,
-                filter: Some(match scope {
-                    Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
-                    None => record_filter_expecting(&record, expect_lock),
-                }),
-                returning: returning.clone(),
-            };
-            crate::render::update(&ast, dialect)
-                .map(|s| s.labelled(M::NAME, crate::ast::StatementKind::Update))
-        };
-        let statement = labelled::<M>(
-            match fast.map(|sql| (sql, sql.prepared(StaticKind::Update, dialect))) {
-                Some((_, Prepared::Ready(checked))) => {
-                    checked.statement(update_binds::<M>(sets, &record))
-                }
-                Some((sql, Prepared::Unchecked)) => {
-                    let binds = update_binds::<M>(sets.clone(), &record);
-                    let statement = render(sets)?;
-                    sql.check(StaticKind::Update, dialect, &statement, &binds);
-                    statement
-                }
-                Some((_, Prepared::Refused)) => render(sets)?,
-                None => match (unscoped && applied.is_some())
-                    .then(|| partial_update::<M>(&record, &sets, dialect))
-                    .flatten()
-                {
-                    Some(shape) => match shape.lookup() {
-                        shapes::Lookup::Hit(text) => {
-                            text.statement(update_binds::<M>(sets, &record))
-                        }
-                        shapes::Lookup::Refused => render(sets)?,
-                        shapes::Lookup::Miss => {
-                            let binds = update_binds::<M>(sets.clone(), &record);
-                            let statement = render(sets)?;
-                            shape.check(&statement, &binds);
-                            statement
-                        }
-                    },
-                    None => render(sets)?,
-                },
+        let statement = update_statement(
+            crate::facts::facts::<M>(),
+            sets,
+            // The row is addressed by its key alone, and nothing is read back.
+            (unscoped && applied.is_some())
+                .then(|| cached_key(&record))
+                .flatten(),
+            applied.is_none(),
+            &|| match &scope {
+                Some(scope) => record_filter_expecting(&record, expect_lock).and(scope.clone()),
+                None => record_filter_expecting(&record, expect_lock),
             },
-            crate::ast::StatementKind::Update,
-        );
+            dialect,
+        )?;
         let stored = if let Some(applied) = applied {
             match db.__execute(statement).await? {
                 0 if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
@@ -4048,7 +4293,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
         // `reload`): the record keeps the value it was loaded with.
-        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+        let stored = if const { generates(M::COLUMNS) } {
             let held: Vec<(&'static str, Bind)> = M::COLUMNS
                 .iter()
                 .zip(record.__binds())
@@ -4060,30 +4305,23 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored
         };
         if M::COUNTS {
-            Box::pin(stored.__count_parents(Some(&record), 0, !no_touch, &Erased::new(db))).await?;
+            steps::count_parents(&stored, Some(&record), 0, !no_touch, Erased::new(db)).await?;
         }
         for cascade in &cascades {
-            Box::pin(assoc::cascade_key::<M, _>(
-                &record,
-                &stored,
+            let keys = assoc::cascade_keys(
+                crate::facts::facts::<M>(),
                 cascade,
-                &Erased::new(db),
-            ))
-            .await?;
+                &|at| record.__bind_at(at),
+                &|at| stored.__bind_at(at),
+            );
+            assoc::cascade_values(keys, cascade, &Erased::new(db)).await?;
         }
         if settles::<M, E>(db) {
-            Box::pin(settle_with::<M, _, K>(
-                &stored,
-                Op::Update,
-                &Erased::new(db),
-                pending,
-                kids,
-            ))
-            .await?;
+            steps::settle(&stored, Op::Update, Erased::new(db), pending, kids).await?;
         }
         // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
         if M::TOUCHES && !no_touch {
-            Box::pin(stored.__touch_parents(Some(&record), false, &Erased::new(db))).await?;
+            steps::touch_parents(&stored, Some(&record), false, Erased::new(db)).await?;
         }
         // `current` is the record as it was read: nothing wrote to it since, so it is the "was" side.
         if !track {
@@ -4113,9 +4351,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 /// Two binds of column `name` hold the same value. An encrypted column is compared by plaintext:
 /// its binds are sealed texts, and a non-deterministic seal differs every time (Rails compares
 /// the deserialized values, so `name_previously_changed?` stays false for an unchanged name).
-pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
+pub(crate) fn same_value(model: &crate::facts::Facts, name: &str, a: &Bind, b: &Bind) -> bool {
     if let (Some(open), Bind::Text(x), Bind::Text(y)) = (
-        crate::model::column_info(M::COLUMNS, name).and_then(|c| c.encryption),
+        crate::model::column_info(model.columns, name).and_then(|c| c.encryption),
         a,
         b,
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
@@ -4123,7 +4361,7 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
         return x == y;
     }
     // An `Attr<T>` column: the type decides what a change is (`changed?`).
-    if let Some(changed) = crate::model::column_info(M::COLUMNS, name).and_then(|c| c.changed)
+    if let Some(changed) = crate::model::column_info(model.columns, name).and_then(|c| c.changed)
         && !matches!(a, Bind::Null(_))
         && !matches!(b, Bind::Null(_))
     {
@@ -4295,11 +4533,19 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         crate::ast::narrow(&mut sets, M::COLUMNS);
-        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
+        let filter = bulk_filter(
+            crate::facts::facts::<M>(),
+            *query,
+            "update_all",
+            db.dialect(),
+        )?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
-                sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
+                sets.push((
+                    column,
+                    Node::Bind(stamp_bind(crate::facts::facts::<M>(), column, moment)),
+                ));
             }
         }
         // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
@@ -4308,7 +4554,8 @@ impl<M: Writable> Changes<M, ManyRows> {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
-                        Node::Bind(stamp_bind::<M>(
+                        Node::Bind(stamp_bind(
+                            crate::facts::facts::<M>(),
                             updated_at,
                             time.unwrap_or_else(|| db.now()),
                         )),
@@ -4320,7 +4567,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        if let Some(moved) = lock_moved::<M>()
+        if let Some(moved) = lock_moved(crate::facts::facts::<M>())
             && !keep_lock
             && !sets.iter().any(|(name, _)| *name == moved.0)
         {
@@ -4390,7 +4637,8 @@ fn annotated(mut statement: Statement, notes: &[&'static str]) -> Statement {
 /// query with a limit, an offset or joins cannot be written as `UPDATE`/`DELETE …
 /// WHERE` on either dialect, so its rows are named by key instead:
 /// `key IN (SELECT key FROM … WHERE … ORDER BY … LIMIT n)`.
-fn bulk_filter<M: Model>(
+fn bulk_filter(
+    model: &crate::facts::Facts,
     mut query: SelectAst,
     operation: &'static str,
     dialect: Dialect,
@@ -4416,7 +4664,7 @@ fn bulk_filter<M: Model>(
     if !limited {
         // The soft-delete term is on every query: it does not say which rows are meant.
         let mut asked = query.clone();
-        crate::query::lift_soft_delete::<M>(&mut asked);
+        crate::query::lift_soft_delete(model, &mut asked);
         filtered(&asked, operation)?;
     }
     // An order says which row goes first: Rails keeps it in the key subselect.
@@ -4430,10 +4678,11 @@ fn bulk_filter<M: Model>(
     }
     // The key as one expression: the column, or the row value `(a, b)` of a composite key
     // (`(shop_id, id) IN (SELECT shop_id, id FROM ..)`).
-    let keys: Vec<Node> = M::COLUMNS
+    let keys: Vec<Node> = model
+        .columns
         .iter()
         .filter(|column| column.primary_key)
-        .map(|column| Node::column(M::TABLE, column.name))
+        .map(|column| Node::column(model.table, column.name))
         .collect();
     if keys.is_empty() {
         let feature = if update {
@@ -4651,10 +4900,70 @@ async fn delete_in<M: Keyed>(
 /// A destroy an `around_destroy` did not yield to: the row stays, the after halves and `after_destroy` still run
 /// (Rails' `run_callbacks` does not count a skipped block as a halt), and the destroy is `false`.
 fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Result<()> {
-    if let Some(chain) = M::__chain() {
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
         chain.finish_destroy(record, pending)?;
     }
     Err(Error::aborted::<M>(Op::Delete))
+}
+
+/// The error of a destroy its `before_destroy` halted.
+fn destroy_refused(
+    error: Error,
+    model: &'static str,
+    key_columns: &[&str],
+    key: &dyn Fn() -> Bind,
+) -> Error {
+    match error {
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        } => Error::NotDestroyed {
+            model,
+            key: format!("{}={}", key_columns.join(", "), assoc::key_text(&key())),
+        },
+        other => other,
+    }
+}
+
+/// The labelled statement that destroys the row `filter` names: a `DELETE`, or the `UPDATE`
+/// setting `soft`, the marker of a soft delete. A soft delete is one lock-checked `UPDATE`: the
+/// marker and `updated_at` take the clock. A row already marked is not stamped again.
+fn destroy_statement(
+    model: &crate::facts::Facts,
+    soft: Option<&'static str>,
+    lock: Option<(&'static str, Bind)>,
+    filter: Node,
+    now: Timestamp,
+    dialect: Dialect,
+) -> Result<Statement> {
+    let statement = match soft {
+        Some(marker) => {
+            let mut sets = soft_sets(model, marker, now);
+            if let Some((column, held)) = lock {
+                sets.push((column, bumped(model, column, &held)));
+            }
+            let alive = Node::IsNull(Box::new(Node::column(model.table, marker)));
+            crate::render::update(
+                &UpdateAst {
+                    table: model.table,
+                    sets,
+                    filter: Some(filter.and(alive)),
+                    returning: Vec::new(),
+                },
+                dialect,
+            )?
+        }
+        None => crate::render::delete(
+            &DeleteAst {
+                table: model.table,
+                filter: Some(filter),
+            },
+            dialect,
+        )?,
+    };
+    Ok(statement.labelled(model.name, crate::ast::StatementKind::Destroy))
 }
 
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
@@ -4670,20 +4979,8 @@ async fn delete_body<M: Keyed>(
     let soft = M::SOFT_DELETE.filter(|_| !force);
     // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
     // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
-    let not_destroyed = |error: Error| match error {
-        Error::Aborted {
-            operation: Op::Delete,
-            ..
-        } => Error::NotDestroyed {
-            model: M::NAME,
-            key: format!(
-                "{}={}",
-                M::KEY_COLUMNS.join(", "),
-                assoc::key_text(&record.key().to_bind())
-            ),
-        },
-        other => other,
-    };
+    let not_destroyed =
+        |error: Error| destroy_refused(error, M::NAME, M::KEY_COLUMNS, &|| record.key().to_bind());
     let mut pending = callbacks::Staged::none();
     // Rails adds the record to the transaction when its destroy starts, before its dependents
     // are destroyed: its commit and rollback callbacks come before theirs. A halted
@@ -4691,8 +4988,7 @@ async fn delete_body<M: Keyed>(
     let mut deferred: Option<crate::exec::Written> = None;
     if M::HOOKED {
         record.__before_delete().map_err(not_destroyed)?;
-        record
-            .__before_delete_in(&AsPrimary::over(db))
+        steps::before_delete_in(record, *db)
             .await
             .map_err(not_destroyed)?;
     }
@@ -4701,7 +4997,8 @@ async fn delete_body<M: Keyed>(
     // the dependents already gone (a halt then takes them back with the savepoint). A chain
     // that wants its hooks first says so with `destroy_hooks_before_dependents`, and one that
     // places the cascade among its callbacks says so with `dependents()`.
-    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    let hooks_first =
+        M::HOOKED && M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
     // Rails skips the count for a parent being destroyed; here the parent's own version is
     // checked first, and its `DELETE` no longer names it, because its dependents' counts
     // down move it.
@@ -4744,7 +5041,9 @@ async fn delete_body<M: Keyed>(
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
         if !crate::query::exists_rows::<Erased<'_>>(ast, false, db).await? {
-            if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
+            if M::HOOKED
+                && let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut())
+            {
                 chain.unwind_destroy(staged);
             }
             return Err(stale(record, "destroy"));
@@ -4753,8 +5052,10 @@ async fn delete_body<M: Keyed>(
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        if let Err(error) = Box::pin(record.__dependents(db, force)).await {
-            if let Some(chain) = M::__chain() {
+        if let Err(error) = steps::dependents(record, *db, force).await {
+            if M::HOOKED
+                && let Some(chain) = M::__chain()
+            {
                 chain.unwind_destroy(&mut pending);
                 if let Some((_, staged)) = marker.as_mut() {
                     chain.unwind_destroy(staged);
@@ -4780,35 +5081,14 @@ async fn delete_body<M: Keyed>(
         }
     }
 
-    let statement = match soft {
-        // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the
-        // clock. A row already marked is not stamped again.
-        Some(marker) => {
-            let now = db.now();
-            let mut sets = soft_sets::<M>(marker, now);
-            if let Some((column, held)) = lock_value(record) {
-                sets.push((column, bumped::<M>(column, &held)));
-            }
-            let alive = Node::IsNull(Box::new(Node::column(M::TABLE, marker)));
-            crate::render::update(
-                &UpdateAst {
-                    table: M::TABLE,
-                    sets,
-                    filter: Some(filter_of(record, None, !checked).and(alive)),
-                    returning: Vec::new(),
-                },
-                db.dialect(),
-            )?
-        }
-        None => crate::render::delete(
-            &DeleteAst {
-                table: M::TABLE,
-                filter: Some(filter_of(record, None, !checked)),
-            },
-            db.dialect(),
-        )?,
-    };
-    let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
+    let statement = destroy_statement(
+        crate::facts::facts::<M>(),
+        soft,
+        soft.and_then(|_| lock_value(record)),
+        filter_of(record, None, !checked),
+        db.now(),
+        db.dialect(),
+    )?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(crate::model::record_gone(record)),
@@ -4826,16 +5106,16 @@ async fn delete_body<M: Keyed>(
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
             if counted {
-                record.__count_parents(None, -1, true, db).await?;
+                steps::count_parents(record, None, -1, true, *db).await?;
             }
             if M::DEPENDENTS_AFTER {
-                Box::pin(record.__dependents_after(db)).await?;
+                steps::dependents_after(record, *db).await?;
             }
-            settle_deleted::<M, _>(record, db, pending, deferred.is_some()).await?;
+            steps::settle_deleted(record, *db, pending, deferred.is_some()).await?;
             // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
             // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
             if M::TOUCHES {
-                record.__touch_parents(None, counted, db).await?;
+                steps::touch_parents(record, None, counted, *db).await?;
             }
             Ok(())
         }
@@ -4935,7 +5215,7 @@ where
         table: M::TABLE,
         sets,
         filter: Some(record_filter(record)),
-        returning: column_names::<M>(),
+        returning: column_names(crate::facts::facts::<M>()),
     };
     let rows = db
         .__fetch(crate::render::update(&ast, db.dialect())?)
@@ -4957,7 +5237,10 @@ fn touch_sets<M: Model, E: Executor>(
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
-            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+            sets.push((
+                column,
+                Node::Bind(stamp_bind(crate::facts::facts::<M>(), column, now)),
+            ));
         }
     }
     sets
@@ -5010,13 +5293,13 @@ where
         return Ok(record.clone());
     }
     if let Some((column, current)) = lock_value(record) {
-        sets.push((column, bumped::<M>(column, &current)));
+        sets.push((column, bumped(crate::facts::facts::<M>(), column, &current)));
     }
     let ast = UpdateAst {
         table: M::TABLE,
         sets,
         filter: Some(record_filter(record)),
-        returning: column_names::<M>(),
+        returning: column_names(crate::facts::facts::<M>()),
     };
     let rows = db
         .__fetch(crate::render::update(&ast, db.dialect())?)
@@ -5027,7 +5310,9 @@ where
     };
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
-        if let Some(chain) = M::__chain() {
+        if M::HOOKED
+            && let Some(chain) = M::__chain()
+        {
             chain.__touched(&stored)?;
         }
         defer_settled::<M, E>(&stored, Op::Update, db)?;
@@ -5073,7 +5358,7 @@ where
         })
         .collect();
     if let Some((column, current)) = lock_value(record) {
-        sets.push((column, bumped::<M>(column, &current)));
+        sets.push((column, bumped(crate::facts::facts::<M>(), column, &current)));
     }
     let columns: Vec<&'static str> = stamped.iter().map(|(name, _)| *name).collect();
     let ast = UpdateAst {
@@ -5106,20 +5391,28 @@ fn already_marked<M: Model>(record: &M) -> bool {
 }
 
 /// The `SET` of a soft delete: the marker and `updated_at` take `now`.
-fn soft_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static str, Node)> {
-    let mut sets = vec![(marker, Node::Bind(stamp_bind::<M>(marker, now)))];
-    if M::RECORD_TIMESTAMPS {
-        for updated_at in M::UPDATED_AT.iter().copied() {
-            sets.push((updated_at, Node::Bind(stamp_bind::<M>(updated_at, now))));
+fn soft_sets(
+    model: &crate::facts::Facts,
+    marker: &'static str,
+    now: Timestamp,
+) -> Vec<(&'static str, Node)> {
+    let mut sets = vec![(marker, Node::Bind(stamp_bind(model, marker, now)))];
+    if model.record_timestamps {
+        for updated_at in model.updated_at.iter().copied() {
+            sets.push((updated_at, Node::Bind(stamp_bind(model, updated_at, now))));
         }
     }
     sets
 }
 
 /// [`soft_sets`] for rows the write has not read: a lock version moves too.
-fn soft_all_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static str, Node)> {
-    let mut sets = soft_sets::<M>(marker, now);
-    sets.extend(lock_moved::<M>());
+fn soft_all_sets(
+    model: &crate::facts::Facts,
+    marker: &'static str,
+    now: Timestamp,
+) -> Vec<(&'static str, Node)> {
+    let mut sets = soft_sets(model, marker, now);
+    sets.extend(lock_moved(model));
     sets
 }
 
@@ -5157,6 +5450,16 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     db: &E,
     force: bool,
 ) -> Result<u64> {
+    delete_rows(crate::facts::facts::<M>(), query, &Erased::new(db), force).await
+}
+
+/// [`delete_matching_mode`], for the table `model` names.
+async fn delete_rows(
+    model: &'static crate::facts::Facts,
+    query: SelectAst,
+    db: &Erased<'_>,
+    force: bool,
+) -> Result<u64> {
     db.__report(&query.reports)?;
     let notes = query.annotations.clone();
     let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
@@ -5165,13 +5468,13 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     }
     // Rails refuses `delete_all` on a relation with a CTE ("delete_all doesn't support with"):
     // `bulk_filter` answers `Error::Unsupported` for it, as it does for DISTINCT.
-    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
-    let statement = match M::SOFT_DELETE.filter(|_| !force) {
+    let filter = bulk_filter(model, query, "delete_all", db.dialect())?;
+    let statement = match model.soft_delete.filter(|_| !force) {
         Some(marker) => {
-            let sets = soft_all_sets::<M>(marker, db.now());
+            let sets = soft_all_sets(model, marker, db.now());
             crate::render::update(
                 &UpdateAst {
-                    table: M::TABLE,
+                    table: model.table,
                     sets,
                     filter,
                     returning: Vec::new(),
@@ -5181,14 +5484,14 @@ async fn delete_matching_mode<M: Model, E: Executor>(
         }
         None => crate::render::delete(
             &DeleteAst {
-                table: M::TABLE,
+                table: model.table,
                 filter,
             },
             db.dialect(),
         )?,
     };
     db.__execute(annotated(
-        statement.labelled(M::NAME, crate::ast::StatementKind::DeleteAll),
+        statement.labelled(model.name, crate::ast::StatementKind::DeleteAll),
         &notes,
     ))
     .await
@@ -5396,20 +5699,56 @@ mod tests {
             .collect()
     }
 
+    /// The cached update text a write of `sets` to `record` would take.
+    fn static_update<M: Keyed>(
+        record: &M,
+        sets: &[(&'static str, Node)],
+    ) -> Option<&'static crate::model::StaticSql> {
+        super::cached_key(record)
+            .and_then(|_| super::static_update(crate::facts::facts::<M>(), sets))
+    }
+
+    /// The shape a partial write of `sets` to `record` would take.
+    fn partial_update<M: Keyed>(
+        record: &M,
+        sets: &[(&'static str, Node)],
+        dialect: Dialect,
+    ) -> Option<shapes::Shape> {
+        super::cached_key(record)
+            .and_then(|key| super::partial_update(crate::facts::facts::<M>(), &key, sets, dialect))
+    }
+
+    fn update_binds<M: Keyed>(sets: Vec<(&'static str, Node)>, record: &M) -> Vec<Bind> {
+        let key = crate::model::normalize_key_bind::<M>(record.key().to_bind());
+        super::update_binds(sets, key)
+    }
+
     #[test]
     fn bumped_matches_the_lock_column_width() {
         let col = || Node::column(Ledger::TABLE, "lock_version");
         assert_eq!(
-            bumped::<Ledger>("lock_version", &Bind::I64(4)),
+            bumped(
+                crate::facts::facts::<Ledger>(),
+                "lock_version",
+                &Bind::I64(4)
+            ),
             col().binary(BinOp::Add, Node::Bind(Bind::I64(1)))
         );
         assert_eq!(
-            bumped::<Ledger>("lock_version", &Bind::Null(LogicalType::BigInt)),
+            bumped(
+                crate::facts::facts::<Ledger>(),
+                "lock_version",
+                &Bind::Null(LogicalType::BigInt)
+            ),
             Node::Func(Func::Coalesce, vec![col(), Node::Bind(Bind::I64(0))])
                 .binary(BinOp::Add, Node::Bind(Bind::I64(1)))
         );
         assert_eq!(
-            bumped::<Ledger>("lock_version", &Bind::Null(LogicalType::Integer)),
+            bumped(
+                crate::facts::facts::<Ledger>(),
+                "lock_version",
+                &Bind::Null(LogicalType::Integer)
+            ),
             Node::Func(Func::Coalesce, vec![col(), Node::Bind(Bind::I32(0))])
                 .binary(BinOp::Add, Node::Bind(Bind::I32(1)))
         );
@@ -5507,11 +5846,21 @@ mod tests {
     #[test]
     fn lock_expected_binds_the_lock_column_width() {
         assert_eq!(
-            lock_expected::<Ledger>("lock_version", Bind::Null(LogicalType::Integer), Some(5)),
+            lock_expected(
+                crate::facts::facts::<Ledger>(),
+                "lock_version",
+                Bind::Null(LogicalType::Integer),
+                Some(5)
+            ),
             Bind::I32(5)
         );
         assert_eq!(
-            lock_expected::<Ledger>("id", Bind::Null(LogicalType::Integer), Some(5)),
+            lock_expected(
+                crate::facts::facts::<Ledger>(),
+                "id",
+                Bind::Null(LogicalType::Integer),
+                Some(5)
+            ),
             Bind::I64(5)
         );
     }
@@ -5522,7 +5871,9 @@ mod tests {
         scope
             .raw_joins
             .push("JOIN other ON other.id = ledgers.id".to_owned());
-        let Some(Node::InQuery { expr, .. }) = scope_condition::<Ledger>(scope) else {
+        let Some(Node::InQuery { expr, .. }) =
+            scope_condition(crate::facts::facts::<Ledger>(), scope)
+        else {
             panic!("a joined scope becomes `key IN (SELECT ..)`");
         };
         assert_eq!(*expr, Node::column(Ledger::TABLE, "id"));
@@ -5594,10 +5945,11 @@ mod tests {
     #[test]
     fn a_plain_write_has_no_validation_to_run() {
         let mut note = vec![("note", Bind::Text("n".into()))];
-        assert!(validation_idle::<Vault>(&Draft::creating(&mut note)));
+        assert!(!steps::validates::<Vault>());
+        assert!(plain_validation::<Vault>(&Draft::creating(&mut note)).is_ok());
         let mut secret = vec![("secret", Bind::Text("s".into()))];
         assert!(crate::encryption_context::protecting_encrypted_data_sync(
-            || { !validation_idle::<Vault>(&Draft::creating(&mut secret)) }
+            || plain_validation::<Vault>(&Draft::creating(&mut secret)).is_err()
         ));
     }
 
@@ -6180,13 +6532,20 @@ mod tests {
             (KillCat::NAME, Create, false),
         ] {
             assert_eq!(
-                of(labelled::<KillCat>(kill_label(model, kind, retry), Create)),
+                of(labelled(
+                    crate::facts::facts::<KillCat>(),
+                    kill_label(model, kind, retry),
+                    Create
+                )),
                 want,
                 "{model} {kind:?} {retry}"
             );
         }
         let bare = Statement::new("SELECT 1", Vec::new());
-        assert_eq!(of(labelled::<KillCat>(bare, Create)), want);
+        assert_eq!(
+            of(labelled(crate::facts::facts::<KillCat>(), bare, Create)),
+            want
+        );
     }
 
     #[tokio::test]
@@ -6351,8 +6710,12 @@ mod tests {
             "ready"
         );
         // the full text covers the insert: no cached shape is kept beside it
-        let insert =
-            shapes::shape::<KillPlain>(shapes::Write::Insert, Dialect::Sqlite, ["note", "visits"]);
+        let insert = shapes::shape(
+            crate::facts::facts::<KillPlain>(),
+            shapes::Write::Insert,
+            Dialect::Sqlite,
+            ["note", "visits"],
+        );
         assert!(matches!(
             insert.map(|s| s.lookup()),
             Some(shapes::Lookup::Miss)
@@ -6368,7 +6731,12 @@ mod tests {
             kill_text_state(StaticKind::Update, Dialect::Sqlite),
             "unchecked"
         );
-        let shape = shapes::shape::<KillPlain>(shapes::Write::Update, Dialect::Sqlite, ["note"]);
+        let shape = shapes::shape(
+            crate::facts::facts::<KillPlain>(),
+            shapes::Write::Update,
+            Dialect::Sqlite,
+            ["note"],
+        );
         assert!(matches!(
             shape.map(|s| s.lookup()),
             Some(shapes::Lookup::Hit(_))

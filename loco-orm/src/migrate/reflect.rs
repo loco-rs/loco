@@ -2218,7 +2218,7 @@ fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
 }
 
 /// `name` without its double quotes (`"a b"` is `a b`).
-fn unquote(name: &str) -> String {
+pub(super) fn unquote(name: &str) -> String {
     name.strip_prefix('"')
         .and_then(|n| n.strip_suffix('"'))
         .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
@@ -2396,15 +2396,37 @@ fn first_word(text: &str) -> (&str, &str) {
     let end = match text.chars().next() {
         Some(q @ ('"' | '`' | '[')) => {
             let close = if q == '[' { ']' } else { q };
-            text[1..].find(close).map_or(text.len(), |i| i + 2)
+            quoted_end(text, close).unwrap_or(text.len())
         }
         _ => text.find(char::is_whitespace).unwrap_or(text.len()),
     };
     (&text[..end], &text[end..])
 }
 
+/// The length of the quoted name `text` starts with; a doubled `close` is part of the name.
+fn quoted_end(text: &str, close: char) -> Option<usize> {
+    let mut at = 1;
+    loop {
+        at += text[at..].find(close)? + 1;
+        if close == ']' || !text[at..].starts_with(close) {
+            return Some(at);
+        }
+        at += 1;
+    }
+}
+
+/// A name out of a SQLite statement, without its quotes.
 fn bare(name: &str) -> String {
-    name.trim_matches(['"', '`', '[', ']']).to_owned()
+    for (open, close) in [('"', '"'), ('`', '`'), ('\'', '\''), ('[', ']')] {
+        if let Some(inner) = name.strip_prefix(open).and_then(|n| n.strip_suffix(close)) {
+            return if open == '[' {
+                inner.to_owned()
+            } else {
+                inner.replace(&format!("{close}{close}"), &close.to_string())
+            };
+        }
+    }
+    name.to_owned()
 }
 
 /// A balanced `( … )` at the start of `text`: the inside and what follows.
@@ -2824,7 +2846,7 @@ fn part_collation(part: &str, column: &str) -> ControlFlow<Option<String>> {
     let Some(name_end) = part_name_end(def) else {
         return ControlFlow::Break(None);
     };
-    let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
+    let name = bare(&def[..name_end]);
     if !name.eq_ignore_ascii_case(column) {
         return ControlFlow::Continue(());
     }
@@ -2834,7 +2856,7 @@ fn part_collation(part: &str, column: &str) -> ControlFlow<Option<String>> {
 /// The byte length of the (possibly quoted) column name a column-list entry starts with.
 fn part_name_end(def: &str) -> Option<usize> {
     Some(match def.chars().next()? {
-        q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
+        q @ ('"' | '`' | '\'') => quoted_end(def, q)?,
         '[' => def.find(']')? + 1,
         _ => def.find(char::is_whitespace).unwrap_or(def.len()),
     })

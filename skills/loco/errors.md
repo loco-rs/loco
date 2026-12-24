@@ -350,6 +350,8 @@ At run time:
 | Message | Fix |
 |---|---|
 | `this database was migrated by Loco 1.x .. Nothing was changed` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
+| `migration .. stopped half way` | It does not run in a transaction and failed. Read the cause above the message, correct it, run `cargo loco db migrations repair`, then `cargo loco db migrate`. If parts of the migration are in the database, undo them by hand and add `--reverted`, or finish them by hand and add `--applied`. |
+| `migration .. failed and was undone` from `db rollback` | Nothing of the failed migration is left. Correct it and run `cargo loco db migrate`. `cargo loco db rollback 1` reverts the migration before it. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |

@@ -96,6 +96,11 @@ jobs:
           for f in sqlite,redis postgres,testing auth,redis; do
             cargo check --lib --no-default-features --features "$f"
           done
+      # loco-orm with one driver and none of its optional parts.
+      - run: |
+          for f in sqlite postgres; do
+            cargo check -p loco-orm --lib --no-default-features --features "$f"
+          done
       # Loco embedded as a library, without the `cli` feature: it compiles,
       # and nothing only the command line uses is left behind.
       - name: Check and clippy without the cli feature

@@ -211,13 +211,21 @@ impl ConsoleRuntime {
 pub fn wait<T, E: Display>(
     fut: impl IntoFuture<Output = std::result::Result<T, E>>,
 ) -> ScriptResult<T> {
+    let mut done = None;
+    let fut = fut.into_future();
+    run(Box::pin(async { done = Some(fut.await) }))?;
+    done.ok_or_else(|| error("the statement did not end"))?
+        .map_err(error)
+}
+
+/// The part of [`wait`] that is the same for every future, so that it is compiled once.
+fn run(fut: std::pin::Pin<Box<dyn Future<Output = ()> + '_>>) -> ScriptResult<()> {
     let runtime = HERE
         .with(|here| here.borrow().clone())
         .ok_or_else(|| error("no console is running on this thread"))?;
-    let done = runtime.block_on(runtime.interrupted(fut.into_future()));
+    let done = runtime.block_on(runtime.interrupted(fut));
     // Scripts cannot catch this one.
-    done.ok_or_else(|| EvalAltResult::ErrorTerminated("interrupted".into(), Position::NONE))?
-        .map_err(error)
+    done.ok_or_else(|| EvalAltResult::ErrorTerminated("interrupted".into(), Position::NONE).into())
 }
 
 /// Makes `engine` stop between two operations once `interrupt` is set.

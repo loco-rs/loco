@@ -337,10 +337,28 @@ impl Config {
             let bare = |kind: &str| matches!(kind, "Null" | "Bearer");
             unknown.extend(strict::extra_keys(merged, &path, tag, bare));
         }
+        unknown.extend(config.misspelled_names());
         if !unknown.is_empty() {
             return Err(strict::Problem(strict::unknown_keys_message(
                 &unknown, sources,
             )));
+        }
+
+        let providers = config.auth.iter().filter_map(|auth| auth.oauth.as_ref());
+        for (name, provider) in providers.flat_map(|oauth| &oauth.providers) {
+            if provider.strategy.is_none() && !matches!(name.as_str(), "github" | "google") {
+                let path = ["auth", "oauth", "providers", name];
+                let near =
+                    strict::misspelled(&path[..3], [name].into_iter(), &["github", "google"]);
+                let hint = near.first().map_or_else(String::new, |near| {
+                    format!("did you mean `{}`? Otherwise ", near.valid[0])
+                });
+                return Err(strict::Problem(format!(
+                    "`{}` is not a provider Loco knows: {hint}set its `strategy: generic`, with \
+                     `authorize_url`, `token_url` and `userinfo_url`",
+                    path.join(".")
+                )));
+            }
         }
 
         config
@@ -369,12 +387,58 @@ impl Config {
         Ok(config)
     }
 
+    /// Names the app chooses that are a slip away from one that has a meaning:
+    /// they would do nothing, silently.
+    fn misspelled_names(&self) -> Vec<strict::UnknownKey> {
+        const PARAMS: &[&str] = &[
+            "access_type",
+            "acr_values",
+            "allow_signup",
+            "audience",
+            "connection",
+            "display",
+            "domain_hint",
+            "id_token_hint",
+            "include_granted_scopes",
+            "login",
+            "login_hint",
+            "max_age",
+            "nonce",
+            "organization",
+            "prompt",
+            "resource",
+            "response_mode",
+            "screen_hint",
+            "ui_locales",
+        ];
+        let mut found = Vec::new();
+        let headers = self.server.middlewares.secure_headers.as_ref();
+        if let Some(overrides) = headers.and_then(|headers| headers.overrides.as_ref()) {
+            found.extend(strict::misspelled(
+                &["server", "middlewares", "secure_headers", "overrides"],
+                overrides.keys(),
+                crate::controller::middleware::secure_headers::KNOWN,
+            ));
+        }
+        let providers = self.auth.iter().filter_map(|auth| auth.oauth.as_ref());
+        for (name, provider) in providers.flat_map(|oauth| &oauth.providers) {
+            found.extend(strict::misspelled(
+                &["auth", "oauth", "providers", name, "authorize_params"],
+                provider.authorize_params.keys(),
+                PARAMS,
+            ));
+        }
+        found
+    }
+
     /// The credential at a dotted name (`smtp.password`) from the
     /// environment's encrypted credentials (`config/credentials/<env>.yml.enc`),
     /// or `None`.
     #[must_use]
     pub fn credential(&self, name: &str) -> Option<String> {
-        self.credentials.get(name)
+        let value = self.credentials.get(name)?;
+        crate::instrumentation::scrub::credential_read(&value);
+        Some(value)
     }
 
     /// Reads a single YAML config file, renders its template tags, and parses

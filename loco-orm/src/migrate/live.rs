@@ -13,20 +13,101 @@ use crate::ast::ddl::{
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Executor;
-use crate::render::ddl::{short_name, type_sql};
+use crate::render::ddl::{short_name, split_table_name, type_sql, STORED_DEFAULT};
+use crate::render::quote::ident;
 use crate::types::Bind;
 
-use super::catalog::index_name;
+use super::catalog::{index_name, mentions};
 use super::reflect::{DbAction, DbColumn, DbColumnType, DbDefault, DbForeignKey, DbIndex, DbTable};
 
 /// What the live database says about a rebuilt table.
 pub(super) struct Live {
     pub def: TableDef,
     pub indexes: Vec<IndexDef>,
-    /// Views that read the table, with their `SELECT`.
-    pub views: Vec<(String, String)>,
-    /// `CREATE TRIGGER` statements on the table, as `sqlite_master` has them.
-    pub triggers: Vec<String>,
+}
+
+/// The views and triggers that go with a SQLite table, or that name it: a rebuild drops them
+/// first and creates them again after (steps 3 and 8 of SQLite's `ALTER TABLE` procedure).
+/// `DROP TABLE` would take the table's own triggers along, and `RENAME TO` fails while another
+/// view or trigger names a table that is not there.
+#[derive(Debug, Default)]
+pub(super) struct Dependents {
+    /// Names, with their `CREATE VIEW`, oldest first.
+    views: Vec<(String, String)>,
+    /// Names, with their `CREATE TRIGGER`, oldest first.
+    triggers: Vec<(String, String)>,
+}
+
+impl Dependents {
+    /// What depends on `table` in the database now, through other views too.
+    pub(super) async fn of<E: Executor>(exec: &E, table: &str) -> Result<Self> {
+        let (schema, table) = split_table_name(table);
+        let master = schema.map_or_else(
+            || "sqlite_master".to_owned(),
+            |s| format!("{}.sqlite_master", ident(&s)),
+        );
+        let mut views = Vec::new();
+        let mut triggers = Vec::new();
+        for row in exec
+            .__fetch(text_stmt(
+                &format!(
+                    "SELECT type, name, tbl_name, sql FROM {master} \
+                     WHERE type IN ('view', 'trigger') AND sql IS NOT NULL ORDER BY rowid"
+                ),
+                Vec::new(),
+            ))
+            .await?
+        {
+            let text = |i| Ok::<_, Error>(row.get_string(i)?.unwrap_or_default());
+            let (kind, name, on, sql) = (text(0)?, text(1)?, text(2)?, text(3)?);
+            if kind == "view" {
+                views.push((name, sql));
+            } else {
+                triggers.push((name, on, sql));
+            }
+        }
+        let mut names = vec![table.to_lowercase()];
+        let reads = |sql: &str, names: &[String]| {
+            let sql = sql.to_lowercase();
+            names.iter().any(|name| mentions(&sql, name))
+        };
+        // A view on a view that goes: until no more are found.
+        loop {
+            let more: Vec<String> = views
+                .iter()
+                .filter(|(name, sql)| !names.contains(&name.to_lowercase()) && reads(sql, &names))
+                .map(|(name, _)| name.to_lowercase())
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            names.extend(more);
+        }
+        views.retain(|(name, _)| names[1..].contains(&name.to_lowercase()));
+        let triggers = triggers
+            .into_iter()
+            .filter(|(_, on, sql)| names.contains(&on.to_lowercase()) || reads(sql, &names))
+            .map(|(name, _, sql)| (name, sql))
+            .collect();
+        Ok(Self { views, triggers })
+    }
+
+    pub(super) fn drops(&self) -> Vec<String> {
+        let drop = |kind: &str, name: &str| format!("DROP {kind} {}", ident(name));
+        self.triggers
+            .iter()
+            .map(|(name, _)| drop("TRIGGER", name))
+            .chain(self.views.iter().map(|(name, _)| drop("VIEW", name)))
+            .collect()
+    }
+
+    pub(super) fn creates(&self) -> Vec<String> {
+        self.views
+            .iter()
+            .chain(&self.triggers)
+            .map(|(_, sql)| sql.clone())
+            .collect()
+    }
 }
 
 const fn unsupported(feature: &'static str) -> Error {
@@ -46,15 +127,6 @@ pub(super) fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
 
 /// `table` as the live database has it; `None` when there is no such table.
 pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Live>> {
-    read_with(exec, table, false).await
-}
-
-/// [`read`] for a copy (`copy_table`): a generated column is kept with its expression.
-pub(super) async fn read_for_copy<E: Executor>(exec: &E, table: &str) -> Result<Option<Live>> {
-    read_with(exec, table, true).await
-}
-
-async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?
@@ -81,7 +153,7 @@ async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Resul
         .into_iter()
         .filter(|i| i.name.starts_with("sqlite_autoindex"))
         .collect::<Vec<_>>();
-    let def = table_def(&db, &sql, &automatic, generated)?;
+    let def = table_def(&db, &sql, &automatic)?;
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
@@ -94,49 +166,7 @@ async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Resul
             indexes.push(index_def(table, u, true)?);
         }
     }
-    let views = views_reading(exec, table).await?;
-    // SQLite drops a table's triggers with it: the rebuild replays them (the 12-step ALTER).
-    let triggers = exec
-        .__fetch(text_stmt(
-            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?1 \
-             AND sql IS NOT NULL ORDER BY rowid",
-            vec![Bind::Text(table.to_owned())],
-        ))
-        .await?
-        .iter()
-        .filter_map(|r| r.get_string(0).transpose())
-        .collect::<Result<Vec<_>>>()?;
-    Ok(Some(Live {
-        def,
-        indexes,
-        views,
-        triggers,
-    }))
-}
-
-/// The views that read `table`, with their `SELECT`.
-async fn views_reading<E: Executor>(exec: &E, table: &str) -> Result<Vec<(String, String)>> {
-    let mut views = Vec::new();
-    for row in exec
-        .__fetch(text_stmt(
-            "SELECT name, sql FROM sqlite_master WHERE type = 'view'",
-            Vec::new(),
-        ))
-        .await?
-    {
-        let (Some(name), Some(create)) = (row.get_string(0)?, row.get_string(1)?) else {
-            continue;
-        };
-        let upper = create.to_ascii_uppercase();
-        let Some(at) = upper.find(" AS ") else {
-            continue;
-        };
-        let select = create[at + 4..].trim().to_owned();
-        if select.contains(table) {
-            views.push((name, select));
-        }
-    }
-    Ok(views)
+    Ok(Some(Live { def, indexes }))
 }
 
 fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
@@ -172,18 +202,11 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
     })
 }
 
-fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], generated: bool) -> Result<TableDef> {
+fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef> {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {
-        columns.push(column_def(
-            &db.name,
-            c,
-            sql,
-            key.len() == 1,
-            automatic,
-            generated,
-        )?);
+        columns.push(column_def(&db.name, c, sql, key.len() == 1, automatic)?);
     }
     Ok(TableDef {
         name: db.name.clone(),
@@ -215,8 +238,26 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], generated: bool) ->
             .collect(),
         temporary: false,
         unlogged: false,
-        options: None,
+        options: table_options(sql),
     })
+}
+
+/// `WITHOUT ROWID`, `STRICT`: what follows the column list in the table's own SQL.
+fn table_options(sql: &str) -> Option<String> {
+    let options = sql[sql.rfind(')')? + 1..].trim();
+    (!options.is_empty()).then(|| options.to_owned())
+}
+
+/// A default as the table's own SQL writes it. `PRAGMA table_xinfo` gives an expression without
+/// its parentheses; a literal has none, and is copied as it is.
+fn stored_default(text: String, sql: &str) -> DefaultDef {
+    let sql = sql.to_ascii_lowercase();
+    let bare = format!("default {}", text.to_ascii_lowercase());
+    if !text.starts_with('(') && mentions(&sql, &bare) {
+        DefaultDef::Sql(format!("{STORED_DEFAULT}{text}"))
+    } else {
+        DefaultDef::Sql(text)
+    }
 }
 
 const fn action(a: DbAction) -> Option<FkAction> {
@@ -265,12 +306,7 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
     let Some(candidate) = candidate_type(c) else {
         return ColType::Raw(c.sql_type.clone());
     };
-    let precision = match (&candidate, c.precision) {
-        (ColType::Time | ColType::DateTime | ColType::Timestamp, Some(n)) => Precision::Digits(n),
-        (ColType::Time | ColType::DateTime | ColType::Timestamp, None) => Precision::Unset,
-        _ => Precision::Default,
-    };
-    let same = type_sql(&candidate, precision, Dialect::Sqlite)
+    let same = type_sql(&candidate, precision_of(&candidate, c), Dialect::Sqlite)
         .is_ok_and(|t| normal(&t) == normal(&c.sql_type));
     let derived = matches!(
         candidate,
@@ -281,6 +317,16 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
         candidate
     } else {
         ColType::Raw(c.sql_type.clone())
+    }
+}
+
+/// The fractional digits the declared type of a time column gives: `datetime` has none, where a
+/// migration's default is `datetime(6)`.
+fn precision_of(ty: &ColType, c: &DbColumn) -> Precision {
+    match (ty, c.precision) {
+        (ColType::Time | ColType::DateTime | ColType::Timestamp, Some(n)) => Precision::Digits(n),
+        (ColType::Time | ColType::DateTime | ColType::Timestamp, None) => Precision::Unset,
+        _ => Precision::Default,
     }
 }
 
@@ -337,15 +383,11 @@ fn column_def(
     sql: &str,
     single_key: bool,
     automatic: &[DbIndex],
-    generated: bool,
 ) -> Result<ColumnDef> {
-    if c.generated.is_some() && !generated {
-        return Err(unsupported(
-            "rebuilding a SQLite table with a generated column no migration created",
-        ));
-    }
     let ty = column_type(table, c, sql);
+    let precision = precision_of(&ty, c);
     let mut def = ColumnDef::new(&c.name, ty);
+    def.precision = precision;
     def.null = c.null;
     def.primary_key = c.primary_key && single_key;
     def.identity = c.identity && def.primary_key;
@@ -362,7 +404,7 @@ fn column_def(
                 Some(DbDefault::Literal(s) | DbDefault::Expression(s)) => Some(s.clone()),
                 None => None,
             })
-            .map(DefaultDef::Sql);
+            .map(|text| stored_default(text, sql));
     }
     def.collation = c.collation.as_ref().map(|name| {
         if name.eq_ignore_ascii_case("BINARY") {

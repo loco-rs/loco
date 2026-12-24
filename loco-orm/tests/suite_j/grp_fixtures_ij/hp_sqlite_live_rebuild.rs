@@ -169,15 +169,18 @@ async fn executed_table_is_adopted_live() {
 }
 
 #[tokio::test]
-async fn generated_column_is_unsupported() {
+async fn a_generated_column_is_rebuilt() {
     let db = common::sqlite().await;
     sql(
         &db,
         "CREATE TABLE g (a integer, b integer GENERATED ALWAYS AS (a * 2) VIRTUAL, c text)",
     )
     .await;
-    let e = migrate(&db, |s| s.remove_column("g", "c"))
-        .await
-        .unwrap_err();
-    assert!(e.to_string().to_lowercase().contains("generated"), "{e}");
+    sql(&db, "INSERT INTO g (a, c) VALUES (4, 'x')").await;
+    migrate(&db, |s| s.remove_column("g", "c")).await.unwrap();
+    let t = table_sql(&db, "g").await;
+    assert!(t.contains("AS (a * 2) VIRTUAL"), "{t}");
+    assert!(!t.contains("\"c\""), "{t}");
+    let row = raw::query::<(i64,)>("SELECT b FROM g").one().on(&db).await;
+    assert_eq!(row.unwrap().0, 8);
 }

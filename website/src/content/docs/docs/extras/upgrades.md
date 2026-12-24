@@ -242,8 +242,9 @@ JSON and text are the same in both.
 
 **The app tells you which columns are left.** Once the migration records are
 carried over (step 13), it prints a warning that names every column with such
-values: at start, after `cargo loco db migrate`, `db status` and `db migrations
-import`, and in `cargo loco doctor`:
+values: at start (as an error in the log; users whose `pid` is one of these
+values cannot sign in), after `cargo loco db migrate`, `db status` and `db
+migrations import`, and in `cargo loco doctor`:
 
 ```text
 Warning: posts.published_at, users.pid hold values written by Loco 1.x. ..
@@ -964,7 +965,10 @@ SeaORM recorded applied migrations in `seaql_migrations`; loco-orm uses
 `schema_migrations`. Until the records are carried over, `cargo loco db
 migrate`, the other `db` commands that change the schema or empty tables, and
 `auto_migrate` at boot stop with an error that names this command, before they
-change anything. `cargo loco db status` stops with it too.
+change anything. `cargo loco db status` stops with it too, and so does the
+start of the app, with or without `auto_migrate`. Do not drop
+`seaql_migrations` first: the import reads it, and without it `db migrate`
+fails with `relation "users" already exists`.
 
 ```sh
 cargo loco db migrations import --dry-run   # shows what it would record
@@ -1038,7 +1042,9 @@ Outside `config/`:
 1. Let the 1.x queue drain, or leave the jobs: they are kept, and run in 2.0 if
    step 10 kept their names.
 2. Stop every 1.x process, web and worker. The two versions must not work on
-   one queue or one SQLite file at the same time.
+   one SQLite file at the same time. On PostgreSQL and Redis a 1.x worker left
+   over by mistake does no harm to the queue: it does not see the jobs of 2.0,
+   and 2.0 runs the jobs of both.
 3. Back up the database.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
    `cargo loco db migrate --write`.
@@ -1051,9 +1057,26 @@ A queued job whose name no registered job has is marked failed, with
 ``no job named `X` is registered`` as its last error. Register a job with that
 name, then run it again with `cargo loco jobs retry --write`.
 
-To go back to 1.x, restore the backup. On PostgreSQL 1.x also runs on the
-upgraded database, as long as no new migration has run; on SQLite it does not
-after step 3.
+To go back to 1.x:
+
+1. Stop everything that queues jobs: the 2.0 web processes and the scheduler.
+2. Let the 2.0 workers empty the queue. 1.x cannot run the jobs 2.0 queued and
+   does not show them either; they would wait for 2.0. The queue is empty when
+   this prints no job, delayed ones included:
+
+   ```sh
+   cargo loco jobs list --status queued,processing
+   ```
+
+   Also deal with `--status failed`: `jobs retry` of 1.x would run a job of 2.0
+   without its arguments.
+3. Stop the 2.0 workers.
+4. Restore the backup, which drops what was written since, or, on PostgreSQL
+   and as long as no new migration has run, start 1.x on the upgraded database.
+   On SQLite 1.x needs the backup after step 3 of this guide.
+
+Tokens, session cookies and cache entries of one version are read by the other,
+as long as the secrets stay the same, so nobody has to sign in again.
 
 ### Extensions that do not work with 2.0
 
@@ -1108,11 +1131,11 @@ The starters are part of `loco new`, which writes 2.0 apps.
 
 ## Production writes need `--write`
 
-In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>` and `runner`. Change your deploy scripts, cron entries and CI:
+In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>`, `runner` and `scheduler --config <file>`. Change your deploy scripts, cron entries and CI:
 
 - Add `--write`, including in `bin/docker-entrypoint` (`db prepare --write`).
 - Set `LOCO_ACTOR` to the name of whoever or whatever runs the command. Without it the command exits with status 3 too. The scheduler and the generated entrypoint set their own.
-- Let the command write `log/audit.jsonl`, or name another file in `LOCO_AUDIT_LOG`: a command that cannot be recorded does not run. This includes tasks the scheduler runs. In a `Dockerfile` whose app does not run as root, create the folder:
+- Let the command write `log/audit.jsonl`, or name another file in `LOCO_AUDIT_LOG`: a command that cannot be recorded does not run. This includes tasks and shell jobs the scheduler runs. To run a schedule from a file of its own without `--write`, name it in `SCHEDULER_CONFIG`. In a `Dockerfile` whose app does not run as root, create the folder:
 
 ```dockerfile
 RUN mkdir -p storage log && chown app:app storage log
@@ -1132,7 +1155,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **`perform_later` inside `transaction(..)` waits for the commit**, and a rollback drops the job. Code that queued a job in a transaction and waited for its result before the commit now waits forever; queue it before or after the block. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
-**The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker keeps running next to a new one, but its jobs are not recovered if it is killed.
+**The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker does not touch the jobs of a new one: a waiting job is stored as `ready` and a running one as `running`, where 1.x wrote `queued` and `processing`, and on Redis under `ready:<queue>` and `running:<queue>`. 2.0 still runs the jobs 1.x left, and `cargo loco jobs` shows both as `queued` and `processing`. Change SQL or a dashboard of your own that reads these values. The jobs of an old worker are not recovered if it is killed; run `cargo loco jobs requeue` for them once no old worker is left.
 
 `PgQueue`, `SqliteQueue` and the queue config structs have new fields; build the queues with `create_provider`. A `QueueProvider` of your own needs no change: jobs queued in a transaction reach it after the commit. Implement `prepare` to give them their ids beforehand.
 
@@ -1151,6 +1174,29 @@ server:
 
 `hosts: ["*"]` turns the check off, and the app logs a warning at start. Without a list, `server.host` has to be a public host: production does not start with `hosts: []`, nor with no list (or a blank `hosts:`) and a `server.host` such as `http://localhost`.
 
+**Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. If other sites embed your pages in a frame, change that one header:
+
+```yaml
+server:
+  middlewares:
+    secure_headers:
+      preset: rails
+      overrides:
+        X-Frame-Options: ALLOWALL
+```
+
+`secure_headers: { enable: false }` sends none. A block without `enable` used to be off and is now on, with the `github` preset unless it names another.
+
+**Cross-site posts are refused in an app with `auth.session`.** `forgery_protection` is on there without being configured, and a `forgery_protection` block is on unless it says `enable: false`. Webhooks and scripts are not affected, as they send no browser headers. If a front end on another origin posts to the app, list it in [`trusted_origins`](/docs/how-to/forgery-protection#2-exempt-what-is-not-a-browser-form).
+
+**Route mistakes stop the boot.** A `.constraint(..)` on a parameter the path does not have, and a handler whose `Path<..>` or `Record<..>` the path cannot fill, were a warning or a `500` per request.
+
+**`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
+
+**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`. A `match` on `loco_rs::Error` without a `_` arm needs one for `Error::Multipart`.
+
+**A missing static file is a `404`.** The `static` middleware sent its `fallback` page with `200`. An `index.html` fallback still answers `200` for paths without a file extension.
+
 ## Unknown keys and unsafe secrets stop the app
 
 **An unknown configuration key is an error.** Before, a typo such as `forgery_protecton:` was ignored and left the protection off. Now the config does not load, in any environment:
@@ -1159,7 +1205,7 @@ server:
 unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protection`? Valid keys: ...
 ```
 
-Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature.
+Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature; so is `auth.session.store: redis` without the `redis` feature. Among the names you choose, a misspelling of a known security header (`X-Frame-Option`) or OAuth parameter (`promt`) is refused, and an OAuth provider that is not `github` or `google` needs a `strategy`.
 
 **Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
 
@@ -1177,7 +1223,7 @@ auth:
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
-**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`; see [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
+**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`. Strings and numbers written into raw SQL are `[FILTERED]` too, and the `sqlx::query` target logs nothing any more, slow statements included; the `loco_orm::sql` lines take its place. See [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
 
 **A reset link is not queued.** A mail sent with `deliver_later` is queued as rendered text, link included. The generated authentication now queues `PasswordResetJob` with the address, and the token is made when the job runs. An app generated earlier keeps its code; to change it, copy the job from [Send an email](/docs/how-to/send-email#a-mail-with-a-secret-in-it).
 

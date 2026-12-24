@@ -2,14 +2,16 @@
 //!
 //! `cargo loco app update` compares an app with what `loco new` would write. It
 //! cannot run the script inside the app (`rhai` would become part of it, and
-//! breaks `string + &other` there), so `loco-rs`'s build script records it here
-//! and `loco-gen` replays the record.
+//! breaks `string + &other` there), so it is recorded here into
+//! `operations.json`, which `loco-gen` replays.
 
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
+use serde::Serialize;
 
 use crate::{
     generator::{
@@ -24,10 +26,12 @@ use crate::{
 /// One operation: its name and arguments.
 pub type Operation = Vec<String>;
 
-/// The distinct lists of operations, and which one each [`key`] takes.
-#[derive(Debug, Default)]
+/// The distinct operations, the distinct lists of them (by index), and which
+/// list each [`key`] takes.
+#[derive(Debug, Default, Serialize)]
 pub struct Operations {
-    pub lists: Vec<Vec<Operation>>,
+    pub operations: Vec<Operation>,
+    pub lists: Vec<Vec<usize>>,
     pub keys: BTreeMap<String, usize>,
 }
 
@@ -106,6 +110,14 @@ impl Executer for Handle {
     }
 }
 
+/// Where `item` is in `all`, added when it is new.
+fn index_of<T: PartialEq>(all: &mut Vec<T>, item: T) -> usize {
+    all.iter().position(|it| *it == item).unwrap_or_else(|| {
+        all.push(item);
+        all.len() - 1
+    })
+}
+
 /// Runs the script once for every choice.
 ///
 /// # Errors
@@ -150,14 +162,11 @@ pub fn record() -> crate::Result<Operations> {
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .clone();
-                    let at = found
-                        .lists
-                        .iter()
-                        .position(|list| *list == ops)
-                        .unwrap_or_else(|| {
-                            found.lists.push(ops);
-                            found.lists.len() - 1
-                        });
+                    let ops: Vec<usize> = ops
+                        .into_iter()
+                        .map(|op| index_of(&mut found.operations, op))
+                        .collect();
+                    let at = index_of(&mut found.lists, ops);
                     if found
                         .keys
                         .insert(key.clone(), at)

@@ -17,7 +17,10 @@ use super::{compose::Correlated, plain_join, Query};
 /// ones `Post::id`, so the two never share a name.
 #[must_use]
 pub fn correlate_alias<A: TableAlias, O: Model>() -> Correlated<O, (A, O)> {
-    let mut ast = crate::ast::SelectAst::new(A::NAME, super::model_columns::<A::Model>());
+    let mut ast = crate::ast::SelectAst::new(
+        A::NAME,
+        super::model_columns(crate::facts::facts::<A::Model>()),
+    );
     ast.model = Some(<A::Model as Model>::NAME);
     ast.from_table = Some(<A::Model as Model>::TABLE);
     if let Some(column) = <A::Model as Model>::SOFT_DELETE {
@@ -266,7 +269,7 @@ fn aliased_on<A: TableAlias>(on: Node) -> JoinAst {
         alias: Some(A::NAME),
         ..plain_join(
             <A::Model as Model>::TABLE,
-            crate::query::with_soft_term::<A::Model>(on, A::NAME),
+            crate::query::with_soft_term(crate::facts::facts::<A::Model>(), on, A::NAME),
         )
     }
 }

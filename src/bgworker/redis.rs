@@ -6,12 +6,14 @@ use std::{
 };
 
 use super::{
+    execution::Execution,
     process::{self, ProcessId, Processes},
     JobHandler, JobStatus, NewJob, Queue, QueueProvider,
 };
 pub use super::{Job, JobData, JobId};
 use crate::{
     config::{ReaperConfig, RedisQueueConfig, WorkerProcessConfig},
+    error_reporter::ErrorReporter,
     Error, Result,
 };
 use async_trait::async_trait;
@@ -27,9 +29,19 @@ use ulid::Ulid;
 
 pub type RedisPool = Client;
 
-const QUEUE_KEY_PREFIX: &str = "queue:";
+/// The jobs this version queues. Workers of 1.x take every job under
+/// [`V1_QUEUE_KEY_PREFIX`] and cannot read the arguments of these, so they are
+/// kept where 1.x does not look.
+const QUEUE_KEY_PREFIX: &str = "ready:";
 const JOB_KEY_PREFIX: &str = "job:";
-const PROCESSING_KEY_PREFIX: &str = "processing:";
+/// The jobs that workers of this version hold.
+const PROCESSING_KEY_PREFIX: &str = "running:";
+/// The jobs 1.x queued. This version runs them too.
+const V1_QUEUE_KEY_PREFIX: &str = "queue:";
+/// The jobs that workers of 1.x hold.
+const V1_PROCESSING_KEY_PREFIX: &str = "processing:";
+const QUEUE_KEY_PREFIXES: [&str; 2] = [QUEUE_KEY_PREFIX, V1_QUEUE_KEY_PREFIX];
+const PROCESSING_KEY_PREFIXES: [&str; 2] = [PROCESSING_KEY_PREFIX, V1_PROCESSING_KEY_PREFIX];
 /// ZSET of worker processes, scored by their last heartbeat in milliseconds.
 const PROCESSES_KEY: &str = "worker:processes";
 /// HASH from a job in progress to the process and queue it was claimed by and from
@@ -72,6 +84,7 @@ impl Job {
 
 pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
 }
 
 impl JobRegistry {
@@ -80,6 +93,7 @@ impl JobRegistry {
     pub fn new() -> Self {
         Self {
             handlers: Arc::new(HashMap::new()),
+            errors: None,
         }
     }
 
@@ -94,6 +108,11 @@ impl JobRegistry {
             .ok_or_else(|| Error::string("cannot register worker"))?
             .insert(name, handler);
         Ok(())
+    }
+
+    /// Sets where failed jobs are reported.
+    pub fn report_failures_to(&mut self, errors: ErrorReporter) {
+        self.errors = Some(errors);
     }
 
     /// Returns a reference to the job handlers.
@@ -118,6 +137,7 @@ impl JobRegistry {
                     idx,
                     client: client.clone(),
                     handlers: self.handlers.clone(),
+                    errors: self.errors.clone(),
                     token: token.clone(),
                     queues: get_queues(&opts.queues),
                     tags: tags.to_owned(),
@@ -136,6 +156,7 @@ struct Worker {
     idx: u32,
     client: RedisPool,
     handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
     token: CancellationToken,
     queues: Vec<String>,
     tags: Vec<String>,
@@ -227,10 +248,18 @@ impl Worker {
             };
             result
         } else {
-            let err = super::unregistered(&job.name);
-            error!(job_id = job.id, name = job.name, err = %err, "job failed");
-            Err(err)
+            Err(super::unregistered(&job.name))
         };
+        if let Err(err) = &result {
+            Execution {
+                name: &job.name,
+                id: &job.id,
+                // This queue runs a job once.
+                attempt: 1,
+                request_id: crate::jobs::envelope_request_id(&job.data),
+            }
+            .failed(self.errors.as_ref(), err);
+        }
 
         let first = std::sync::atomic::AtomicBool::new(true);
         let recorded = process::persist(&self.token, is_transient, || async {
@@ -372,6 +401,27 @@ async fn get_connection(client: &RedisPool) -> Result<Connection> {
         .get_multiplexed_async_connection_with_config(&config)
         .await?;
     Ok(conn)
+}
+
+/// The keys that start with one of `prefixes`.
+async fn keys_under(conn: &mut Connection, prefixes: [&str; 2]) -> Result<Vec<String>> {
+    let mut keys = Vec::new();
+    for prefix in prefixes {
+        let found: Vec<String> = redis::cmd("KEYS")
+            .arg(format!("{prefix}*"))
+            .query_async(conn)
+            .await?;
+        keys.extend(found);
+    }
+    Ok(keys)
+}
+
+/// The name of the queue `key` belongs to.
+fn queue_of<'k>(key: &'k str, prefixes: [&str; 2]) -> &'k str {
+    prefixes
+        .iter()
+        .find_map(|prefix| key.strip_prefix(prefix))
+        .unwrap_or(key)
 }
 
 /// Clear tasks
@@ -537,6 +587,7 @@ if claim ~= '' and redis.call('HGET', KEYS[2], job_id) ~= claim then
     return 0
 end
 redis.call('SREM', KEYS[1], job_id)
+redis.call('SREM', KEYS[6], job_id)
 redis.call('HDEL', KEYS[2], job_id)
 if recoveries == 'count' then
     redis.call('HINCRBY', KEYS[3], job_id, 1)
@@ -602,6 +653,7 @@ async fn release_with_conn(
         .key(RECOVERIES_KEY)
         .key(format!("{JOB_KEY_PREFIX}{id}"))
         .key(format!("{QUEUE_KEY_PREFIX}{queue_name}"))
+        .key(format!("{V1_PROCESSING_KEY_PREFIX}{queue_name}"))
         .arg(id)
         .arg(claim.unwrap_or_default())
         .arg(job.map(Job::to_json).transpose()?.unwrap_or_default())
@@ -732,9 +784,10 @@ impl Processes for RedisProcesses {
 fn mark_given_up(job: &mut Job, recoveries: u32) {
     let message = process::gave_up_message(recoveries);
     error!(
+        job = job.name,
         job_id = job.id,
-        name = job.name,
-        err = message,
+        request_id = crate::jobs::envelope_request_id(&job.data),
+        error = message,
         "Job failed"
     );
     mark_failed(job, message, None);
@@ -771,84 +824,87 @@ async fn dequeue_with_conn(
     let script = Script::new(ACQUIRE_JOB_SCRIPT);
 
     for queue_name in queues {
-        let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
         let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue_name}");
 
         // Page through the queue (ordered by ZSET score = priority) collecting
         // jobs whose tags match the worker's tag filter.
-        let mut offset = 0;
-        let mut candidates: Vec<(String, Job)> = Vec::new();
-        while offset < MAX_SEARCH {
-            let job_ids: Vec<String> = conn
-                .zrange(&queue_key, offset, offset + BATCH_SIZE - 1)
-                .await?;
-            if job_ids.is_empty() {
-                break;
-            }
+        let mut candidates: Vec<(String, String, Job)> = Vec::new();
+        for prefix in QUEUE_KEY_PREFIXES {
+            let queue_key = format!("{prefix}{queue_name}");
+            let mut offset = 0;
+            while offset < MAX_SEARCH {
+                let job_ids: Vec<String> = conn
+                    .zrange(&queue_key, offset, offset + BATCH_SIZE - 1)
+                    .await?;
+                if job_ids.is_empty() {
+                    break;
+                }
 
-            // Batch-fetch job data to minimize round trips.
-            let mut pipe = redis::pipe();
-            for job_id in &job_ids {
-                pipe.get(format!("{JOB_KEY_PREFIX}{job_id}"));
-            }
-            let job_jsons: Vec<Option<String>> = pipe.query_async(conn).await?;
+                // Batch-fetch job data to minimize round trips.
+                let mut pipe = redis::pipe();
+                for job_id in &job_ids {
+                    pipe.get(format!("{JOB_KEY_PREFIX}{job_id}"));
+                }
+                let job_jsons: Vec<Option<String>> = pipe.query_async(conn).await?;
 
-            for (job_id, job_json_opt) in job_ids.iter().zip(job_jsons) {
-                if let Some(json) = job_json_opt {
-                    match Job::from_json(&json) {
-                        Ok(job) => {
-                            let should_process = if tags.is_empty() {
-                                job.tags.is_none() || job.tags.as_ref().is_none_or(Vec::is_empty)
-                            } else {
-                                job.tags.as_ref().is_some_and(|job_tags| {
-                                    job_tags.iter().any(|tag| tags.contains(tag))
-                                })
-                            };
+                for (job_id, job_json_opt) in job_ids.iter().zip(job_jsons) {
+                    if let Some(json) = job_json_opt {
+                        match Job::from_json(&json) {
+                            Ok(job) => {
+                                let should_process = if tags.is_empty() {
+                                    job.tags.is_none()
+                                        || job.tags.as_ref().is_none_or(Vec::is_empty)
+                                } else {
+                                    job.tags.as_ref().is_some_and(|job_tags| {
+                                        job_tags.iter().any(|tag| tags.contains(tag))
+                                    })
+                                };
 
-                            if !should_process {
-                                trace!(
+                                if !should_process {
+                                    trace!(
+                                        job_id = job_id,
+                                        job_tags = ?job.tags,
+                                        worker_tags = ?tags,
+                                        "Job doesn't match tag criteria, skipping"
+                                    );
+                                } else if job.run_at > Utc::now() {
+                                    // Not yet due (e.g. an interval-rescheduled job):
+                                    // mirror the SQL backends' `run_at <= NOW()` filter
+                                    // so it isn't re-run before its scheduled time.
+                                    trace!(
+                                        job_id = job_id,
+                                        run_at = ?job.run_at,
+                                        "Job not due yet, skipping"
+                                    );
+                                } else {
+                                    candidates.push((queue_key.clone(), job_id.clone(), job));
+                                }
+                            }
+                            Err(err) => {
+                                error!(
+                                    err = err.to_string(),
                                     job_id = job_id,
-                                    job_tags = ?job.tags,
-                                    worker_tags = ?tags,
-                                    "Job doesn't match tag criteria, skipping"
+                                    "Failed to parse job JSON"
                                 );
-                            } else if job.run_at > Utc::now() {
-                                // Not yet due (e.g. an interval-rescheduled job):
-                                // mirror the SQL backends' `run_at <= NOW()` filter
-                                // so it isn't re-run before its scheduled time.
-                                trace!(
-                                    job_id = job_id,
-                                    run_at = ?job.run_at,
-                                    "Job not due yet, skipping"
-                                );
-                            } else {
-                                candidates.push((job_id.clone(), job));
+                                // Skip corrupted jobs during the scan; don't remove
+                                // them here, to avoid data loss on transient issues.
                             }
                         }
-                        Err(err) => {
-                            error!(
-                                err = err.to_string(),
-                                job_id = job_id,
-                                "Failed to parse job JSON"
-                            );
-                            // Skip corrupted jobs during the scan; don't remove
-                            // them here, to avoid data loss on transient issues.
-                        }
+                    } else {
+                        error!(job_id = job_id, queue = queue_name, "Job data not found.");
+                        // Job ID exists in the queue but its data is gone: clean up.
+                        let _: () = conn.zrem(&queue_key, job_id).await?;
                     }
-                } else {
-                    error!(job_id = job_id, queue = queue_name, "Job data not found.");
-                    // Job ID exists in the queue but its data is gone: clean up.
-                    let _: () = conn.zrem(&queue_key, job_id).await?;
                 }
+                offset += BATCH_SIZE;
             }
-            offset += BATCH_SIZE;
         }
 
         // Deterministic ordering:
         // 1. Higher priority first.
         // 2. Earlier `run_at` first for equal priority.
         // 3. Smaller id first as a final deterministic tiebreaker.
-        candidates.sort_by(|(id_a, job_a), (id_b, job_b)| {
+        candidates.sort_by(|(_, id_a, job_a), (_, id_b, job_b)| {
             job_b
                 .priority
                 .cmp(&job_a.priority)
@@ -856,7 +912,7 @@ async fn dequeue_with_conn(
                 .then_with(|| id_a.cmp(id_b))
         });
 
-        for (job_id, job) in candidates {
+        for (queue_key, job_id, job) in candidates {
             // Atomically claim the job: move it from the queue ZSET to the
             // processing set. Returns None if another worker took it first.
             let result: Option<f64> = script
@@ -968,11 +1024,7 @@ pub async fn get_jobs(
 ) -> Result<Vec<Job>> {
     let mut conn = get_connection(client).await?;
 
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     let mut in_progress: HashSet<String> = HashSet::new();
     for processing_key in processing_keys {
@@ -1018,11 +1070,7 @@ async fn find_job(client: &RedisPool, id: &str) -> Result<Option<Job>> {
     };
     if job.status == JobStatus::Queued {
         // The processing set is named after the queue the job was taken from.
-        let processing: Vec<String> = redis::cmd("KEYS")
-            .arg(format!("{PROCESSING_KEY_PREFIX}*"))
-            .query_async(&mut conn)
-            .await?;
-        for key in processing {
+        for key in keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await? {
             if conn.sismember(&key, id).await? {
                 job.status = JobStatus::Processing;
             }
@@ -1062,18 +1110,10 @@ pub async fn clear_by_status(client: &RedisPool, status: Vec<JobStatus>) -> Resu
     let mut conn = get_connection(client).await?;
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Get all processing keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     // Get all job keys
     let job_pattern = format!("{JOB_KEY_PREFIX}*");
@@ -1151,18 +1191,10 @@ pub async fn clear_jobs_older_than(
     let cutoff_date = Utc::now() - chrono::Duration::days(age_days);
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Get all processing keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     // Get all job keys
     let job_pattern = format!("{JOB_KEY_PREFIX}*");
@@ -1298,18 +1330,12 @@ async fn requeue_stale(
     let mut requeued_counts: HashMap<String, usize> = HashMap::new();
 
     // Get all processing set keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     // Process each processing set
     for processing_key in processing_keys {
         // Extract queue name from processing key
-        let queue_name = processing_key
-            .trim_start_matches(PROCESSING_KEY_PREFIX)
-            .to_string();
+        let queue_name = queue_of(&processing_key, PROCESSING_KEY_PREFIXES).to_string();
 
         // Get all jobs in the processing set
         let job_ids: Vec<String> = conn.smembers(&processing_key).await?;
@@ -1407,11 +1433,7 @@ pub async fn cancel_jobs_by_name(client: &RedisPool, job_name: &str) -> Result<(
     let mut conn = get_connection(client).await?;
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Process each queue
     for queue_key in queue_keys {
@@ -1430,10 +1452,8 @@ pub async fn cancel_jobs_by_name(client: &RedisPool, job_name: &str) -> Result<(
                 let updated_json = job.to_json()?;
                 let _: () = conn.zrem(&queue_key, &job_id).await?;
                 let _: () = conn.set(&job_key, &updated_json).await?;
-                let cancelled_key = format!(
-                    "cancelled:{}",
-                    queue_key.trim_start_matches(QUEUE_KEY_PREFIX)
-                );
+                let cancelled_key =
+                    format!("cancelled:{}", queue_of(&queue_key, QUEUE_KEY_PREFIXES));
                 let _: () = conn.sadd(&cancelled_key, &job_id).await?;
             }
         }
@@ -1564,6 +1584,10 @@ impl QueueProvider for RedisQueue {
         }
         pipe.query_async::<()>(&mut conn).await?;
         Ok(())
+    }
+
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
@@ -1789,6 +1813,45 @@ pub(super) mod tests {
                 .zincr(PROCESSES_KEY, id, -seconds * 1000)
                 .await
                 .unwrap();
+        }
+    }
+
+    /// The jobs a worker or `jobs requeue` of 1.x would touch: those under the
+    /// key prefixes it reads.
+    pub(in crate::bgworker) async fn seen_by_1_x(url: &str) -> usize {
+        let client = connect(url).expect("connect to redis");
+        let mut conn = get_connection(&client).await.unwrap();
+        let mut seen = 0;
+        for pattern in ["queue:*", "processing:*"] {
+            let keys: Vec<String> = redis::cmd("KEYS")
+                .arg(pattern)
+                .query_async(&mut conn)
+                .await
+                .unwrap();
+            seen += keys.len();
+        }
+        seen
+    }
+
+    /// Adds a job as 1.x stores it, held by a worker when `held`.
+    pub(in crate::bgworker) async fn add_as_1_x(url: &str, id: &str, held: bool) {
+        let client = connect(url).expect("connect to redis");
+        let mut conn = get_connection(&client).await.unwrap();
+        let mut job = Job::new(
+            id.to_string(),
+            "Job".to_string(),
+            serde_json::json!({"n": 1}),
+        );
+        job.created_at = Some(Utc::now() - chrono::Duration::hours(1));
+        job.updated_at = job.created_at;
+        let _: () = conn
+            .set(format!("job:{id}"), job.to_json().unwrap())
+            .await
+            .unwrap();
+        if held {
+            let _: () = conn.sadd("processing:default", id).await.unwrap();
+        } else {
+            let _: () = conn.zadd("queue:default", id, 0).await.unwrap();
         }
     }
 

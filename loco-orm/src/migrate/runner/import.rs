@@ -220,6 +220,22 @@ impl Session {
         Ok(!self.fetch(sql, vec![Bind::Text(name)]).await?.is_empty())
     }
 
+    /// Whether the ledger table is where it would be created: on PostgreSQL the first schema of
+    /// the search path, not one after it (a schema per tenant has a ledger each).
+    pub(super) async fn has_ledger(&self) -> Result<bool> {
+        if self.dialect == Dialect::Sqlite {
+            return self.has_table(&self.table).await;
+        }
+        let rows = self
+            .fetch(
+                "SELECT 1::bigint \
+                 WHERE to_regclass(quote_ident(current_schema()) || '.' || $1) IS NOT NULL",
+                vec![Bind::Text(quote(&self.table))],
+            )
+            .await?;
+        Ok(!rows.is_empty())
+    }
+
     /// The rows of `seaql_migrations`, by name; none when there is no such table.
     async fn seaorm_rows(&self) -> Result<Vec<Source>> {
         if !self.has_table(SEAORM_LEDGER).await? {
@@ -245,8 +261,8 @@ impl Session {
     }
 
     /// The ledger's rows; none when the ledger does not exist yet.
-    async fn rows_if_any(&self) -> Result<BTreeMap<i64, Recorded>> {
-        if self.has_table(&self.table).await? {
+    pub(super) async fn rows_if_any(&self) -> Result<BTreeMap<i64, Recorded>> {
+        if self.has_ledger().await? {
             self.rows().await
         } else {
             Ok(BTreeMap::new())
@@ -324,8 +340,7 @@ impl Migrator<'_> {
     /// `schema_migrations` records none of what it applied. Every other method that opens the
     /// database checks this first, before it changes anything; this one changes nothing at all.
     pub async fn check_imported(&self) -> Result<()> {
-        self.with_unchecked_session(async |s| s.refuse_unimported().await)
-            .await
+        Self::finish(self.reader().await?, async |s| s.refuse_unimported().await).await
     }
 
     /// The `SQLite` columns, as `table.column`, that still hold dates, times or UUIDs in the form
@@ -335,8 +350,7 @@ impl Migrator<'_> {
     /// Looks at columns declared with a date, time or UUID type, so not at one declared `TEXT`.
     /// Always empty on `PostgreSQL`, and on a database without a `seaql_migrations` table.
     pub async fn unconverted_columns(&self) -> Result<Vec<String>> {
-        self.with_unchecked_session(async |s| s.old_values().await)
-            .await
+        Self::finish(self.reader().await?, async |s| s.old_values().await).await
     }
 
     /// What [`import`](Self::import) would do. Changes nothing.

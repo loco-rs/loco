@@ -7,6 +7,7 @@ use std::{borrow::Cow, collections::HashMap, fmt, sync::Arc};
 use axum::{
     extract::{FromRequestParts, RawPathParams, Request},
     http::{header, request::Parts, HeaderValue, Method, StatusCode},
+    middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     routing::MethodRouter,
     Router,
@@ -15,6 +16,8 @@ use regex::Regex;
 use tower::ServiceExt;
 
 use super::{
+    args::{needs, Needs},
+    host::subdomain,
     pattern::{Pattern, Segment},
     route::{Constraint, Endpoint, RequestPredicate, Route},
     verbs::Verbs,
@@ -121,9 +124,80 @@ fn at(route: &Route) -> String {
 }
 
 /// The regex a param constraint compiles to: anchored, so it must match the
-/// whole value, as in Rails.
+/// whole value, as in Rails, and with `\d`, `\w` and `\s` for ASCII only, as
+/// in Ruby. `\d+` then admits what an integer parses from.
 pub(super) fn anchored(regex: &str) -> std::result::Result<Regex, regex::Error> {
-    Regex::new(&format!("^(?:{regex})$"))
+    let mut ascii = String::with_capacity(regex.len());
+    let mut chars = regex.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            ascii.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('d') => ascii.push_str("[0-9]"),
+            Some('D') => ascii.push_str("[^0-9]"),
+            Some('w') => ascii.push_str("[0-9A-Za-z_]"),
+            Some('W') => ascii.push_str("[^0-9A-Za-z_]"),
+            Some('s') => ascii.push_str(r"[\t\n\x0B\x0C\r\x20]"),
+            Some('S') => ascii.push_str(r"[^\t\n\x0B\x0C\r\x20]"),
+            other => {
+                ascii.push('\\');
+                ascii.extend(other);
+            }
+        }
+    }
+    Regex::new(&format!("^(?:{ascii})$"))
+}
+
+/// The arguments of the route's handler that its path cannot fill. They
+/// would answer every request with a 500.
+fn unfilled(route: &Route) -> Vec<String> {
+    let Endpoint::Handler(handler) = route.endpoint() else {
+        return Vec::new();
+    };
+    let params: Vec<&str> = route.path().params().collect();
+    let count = |n: usize| format!("{n} path parameter{}", if n == 1 { "" } else { "s" });
+    needs(handler.args())
+        .into_iter()
+        .filter_map(|needs| match needs {
+            Needs::Params(n) if n != params.len() => Some(format!(
+                "the handler takes {}, and the path has {}",
+                count(n),
+                if params.is_empty() {
+                    "none".to_string()
+                } else {
+                    format!("{} ({})", params.len(), params.join(", "))
+                }
+            )),
+            #[cfg(loco_db)]
+            Needs::Key if !params.contains(&route.param_name()) => Some(format!(
+                "`Record` reads `{{{}}}`, which the path does not have",
+                route.param_name()
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether `path/` is served as `path`, as Rails does. The root has no other
+/// spelling, a glob takes the slash as part of its value, and a mount
+/// routes its own paths.
+fn takes_slash(route: &Route) -> bool {
+    !matches!(route.endpoint(), Endpoint::Mount(_))
+        && matches!(
+            route.path().segments().last(),
+            Some(Segment::Static(_) | Segment::Param(_))
+        )
+}
+
+/// The router lets the last parameter of `/posts/{id}/` be empty; `/posts//`
+/// names no post.
+async fn refuse_empty_last(request: Request, next: Next) -> Response {
+    if request.uri().path().ends_with("//") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    next.run(request).await
 }
 
 /// Whether `general` matches every path `specific` matches.
@@ -186,6 +260,11 @@ pub fn check(routes: &[Route]) -> RouteCheck {
                     .push(format!("{}: target: {problem}", describe(route)));
             }
         }
+        for problem in unfilled(route) {
+            report
+                .errors
+                .push(format!("{}: {problem}", describe(route)));
+        }
         for constraint in route.constraints() {
             if let Constraint::Param { name, regex } = constraint {
                 if let Err(err) = anchored(regex) {
@@ -195,7 +274,7 @@ pub fn check(routes: &[Route]) -> RouteCheck {
                     ));
                 }
                 if !route.path().has_param(name) {
-                    report.warnings.push(format!(
+                    report.errors.push(format!(
                         "{}: the constraint on `{name}` names no parameter of the path",
                         describe(route)
                     ));
@@ -258,7 +337,7 @@ pub fn check(routes: &[Route]) -> RouteCheck {
             continue;
         }
         let mut insert = |p: String| match matcher.insert(p, route) {
-            Ok(()) => {}
+            Ok(()) => true,
             Err(matchit::InsertError::Conflict { with }) => {
                 let other = matcher
                     .at(&with)
@@ -267,8 +346,12 @@ pub fn check(routes: &[Route]) -> RouteCheck {
                     "{} and {other} match the same requests",
                     describe(route)
                 ));
+                false
             }
-            Err(err) => report.errors.push(format!("{}: {err}", describe(route))),
+            Err(err) => {
+                report.errors.push(format!("{}: {err}", describe(route)));
+                false
+            }
         };
         if matches!(route.endpoint(), Endpoint::Mount(_)) {
             if route.path().as_str() == "/" {
@@ -285,7 +368,11 @@ pub fn check(routes: &[Route]) -> RouteCheck {
             insert((*path).to_string());
             insert(format!("{path}/{{*__mount_tail}}"));
         } else {
-            insert((*path).to_string());
+            // One mistake, one error.
+            let inserted = insert((*path).to_string());
+            if inserted && takes_slash(route) {
+                insert(format!("{path}/"));
+            }
         }
     }
 
@@ -376,6 +463,15 @@ pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>>
         } else {
             dispatcher(&members, ctx)?
         };
+        if takes_slash(members[0]) {
+            let slashed = if matches!(members[0].path().segments().last(), Some(Segment::Param(_)))
+            {
+                method.clone().layer(from_fn(refuse_empty_last))
+            } else {
+                method.clone()
+            };
+            app = app.route(&format!("{path}/"), slashed);
+        }
         app = app.route(path, method);
     }
     Ok(app)
@@ -464,7 +560,7 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
     let mut candidates = Vec::with_capacity(members.len());
     for route in members {
         let mut params = Vec::new();
-        let mut requests = Vec::new();
+        let mut requests: Vec<RequestPredicate> = Vec::new();
         for constraint in route.constraints() {
             match constraint {
                 Constraint::Param { name, regex } => {
@@ -472,6 +568,10 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
                         name.clone(),
                         anchored(regex).map_err(|err| Error::Message(err.to_string()))?,
                     ));
+                }
+                Constraint::Subdomain(name) => {
+                    let name = name.clone();
+                    requests.push(Arc::new(move |parts: &Parts| subdomain(parts, 1) == name));
                 }
                 Constraint::Request(check) => requests.push(check.clone()),
             }
@@ -540,6 +640,7 @@ async fn dispatch(candidates: &[Candidate], request: Request) -> Response {
 mod tests {
     use axum::{
         body::Body,
+        extract::Path,
         http::{HeaderName, Request as HttpRequest},
         Router,
     };
@@ -771,15 +872,12 @@ mod tests {
     }
 
     #[test]
-    fn warnings_cover_order_and_unknown_params() {
+    fn warnings_cover_order() {
         let mut routes = RouteSet::new();
         routes.get("/posts/{id}", posts::show);
         routes.get("/posts/new", posts::new);
         routes.get("/files/{*path}", posts::index);
         routes.get("/files/readme", posts::index);
-        routes
-            .get("/x/{id}", posts::show)
-            .constraint("slug", "[a-z]+");
         routes.get("/y/{id}", posts::index);
         routes.get("/y/{id}", posts::show).constraint("id", r"\d+");
         routes.get("/posts", posts::index);
@@ -792,12 +890,256 @@ mod tests {
             "{warnings}"
         );
         assert!(warnings.contains("GET /files/readme"), "{warnings}");
-        assert!(
-            warnings.contains("the constraint on `slug` names no parameter"),
-            "{warnings}"
-        );
         assert!(warnings.contains("is never reached"), "{warnings}");
-        assert_eq!(check.warnings().len(), 4, "{warnings}");
+        assert_eq!(check.warnings().len(), 3, "{warnings}");
+    }
+
+    #[test]
+    fn a_constraint_on_a_parameter_the_path_lacks_is_an_error() {
+        let mut routes = RouteSet::new();
+        routes
+            .get("/x/{id}", posts::show)
+            .constraint("slug", "[a-z]+");
+        routes.resources(
+            crate::resources!(posts, only: [index, show])
+                .constraint("id", r"\d+")
+                .constraint("ident", r"\d+"),
+        );
+        // Rails leaves `id` alone on a resource drawn without members.
+        routes.namespace("other", |routes| {
+            routes.resources(crate::resources!(posts, only: [index]).constraint("id", r"\d+"));
+        });
+        let check = routes.check();
+        let errors = check.errors().join("\n");
+        assert!(errors.contains("GET /x/{id} (posts#show at"), "{errors}");
+        assert!(
+            errors.contains("the constraint on `slug` names no parameter"),
+            "{errors}"
+        );
+        assert!(
+            errors.contains("the constraint on `ident` names no parameter"),
+            "{errors}"
+        );
+        assert_eq!(check.errors().len(), 2, "{errors}");
+    }
+
+    #[test]
+    fn a_handler_whose_path_arguments_do_not_fit_the_route_is_an_error() {
+        use serde::Deserialize;
+
+        #[derive(Deserialize)]
+        struct Fields {
+            #[allow(dead_code)]
+            id: i64,
+        }
+        async fn none() {}
+        async fn one(Path(_): Path<i64>) {}
+        async fn text(_: Method, Path(_): Path<String>) {}
+        async fn uuid(Path(_): Path<uuid::Uuid>) {}
+        async fn single(Path(_): Path<(i64,)>) {}
+        async fn two(Path(_): Path<(i64, String)>) {}
+        async fn fields(Path(_): Path<Fields>) {}
+        async fn map(Path(_): Path<HashMap<String, String>>) {}
+        async fn list(Path(_): Path<Vec<String>>) {}
+        async fn maybe(_: Option<Path<i64>>) {}
+
+        let mut fits = RouteSet::new();
+        fits.get("/a", none);
+        // A parameter nobody reads is fine, as in Rails.
+        fits.get("/b/{id}", none);
+        fits.get("/c/{id}", one);
+        fits.get("/d/{*rest}", text);
+        fits.get("/e/{id}", uuid);
+        fits.get("/f/{id}", single);
+        fits.get("/g/{id}/{slug}", two);
+        fits.get("/h/{id}/{slug}", fields);
+        fits.get("/i/{id}/{slug}", map);
+        fits.get("/j/{id}/{slug}", list);
+        fits.get("/k", maybe);
+        assert_eq!(fits.check().errors(), &[] as &[String]);
+
+        let mut wrong = RouteSet::new();
+        wrong.get("/a", one);
+        wrong.get("/b/{id}/{slug}", one);
+        wrong.get("/c", text);
+        wrong.get("/d/{id}", two);
+        wrong.get("/e/{id}/{slug}", uuid);
+        wrong.get("/f/{id}/{slug}", single);
+        let check = wrong.check();
+        let errors = check.errors();
+        assert_eq!(errors.len(), 6, "{errors:#?}");
+        assert!(
+            errors[0].contains("takes 1 path parameter, and the path has none"),
+            "{errors:#?}"
+        );
+        assert!(
+            errors[3].contains("takes 2 path parameters, and the path has 1 (id)"),
+            "{errors:#?}"
+        );
+    }
+
+    #[cfg(loco_db)]
+    #[loco_orm::model(crate = loco_orm)]
+    pub struct Page {
+        pub id: loco_orm::Id<Page>,
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn typed_ids_and_records_are_checked_against_the_path() {
+        use loco_orm::Id;
+
+        use crate::controller::extractor::record::Record;
+
+        async fn by_id(Path(_): Path<Id<Page>>) {}
+        async fn two(Path(_): Path<(Id<Page>, Id<Page, String>)>) {}
+        async fn record(Record(_): Record<Page>) {}
+
+        let mut routes = RouteSet::new();
+        routes.get("/a/{id}", by_id);
+        routes.get("/b/{x}/{y}", two);
+        routes.get("/c/{page_id}/{id}", record);
+        routes.get("/d/{page_id}", record).param("page_id");
+        assert_eq!(routes.check().errors(), &[] as &[String]);
+
+        let mut routes = RouteSet::new();
+        routes.get("/a", by_id);
+        routes.get("/b/{id}", two);
+        routes.get("/c/{slug}", record);
+        let check = routes.check();
+        let errors = check.errors();
+        assert_eq!(errors.len(), 3, "{errors:#?}");
+        assert!(
+            errors[2].contains("`Record` reads `{id}`, which the path does not have"),
+            "{errors:#?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_trailing_slash_is_the_same_route() {
+        let mut routes = RouteSet::new();
+        routes.root(posts::new);
+        routes.get("/posts", posts::index);
+        routes.post("/posts", posts::create);
+        routes.get("/posts/{id}", posts::show);
+        routes.get("/posts/{id}/edit", posts::new);
+        routes
+            .get("/tags/{id}", posts::show)
+            .constraint("id", r"\d+");
+        routes.get(
+            "/files/{*path}",
+            |Path(path): Path<String>| async move { path },
+        );
+        routes.redirect("/old/{id}", "/posts/{id}", 301);
+        let app = serve(routes).await;
+
+        for (path, body) in [
+            ("/", "new"),
+            ("/posts/", "index"),
+            ("/posts/1/edit/", "new"),
+            ("/files/a/b", "a/b"),
+            ("/files/a/b/", "a/b/"),
+        ] {
+            assert_eq!(call(&app, "GET", path).await.1, body, "{path}");
+        }
+        assert_eq!(call(&app, "POST", "/posts/").await.1, "create");
+        assert!(call(&app, "GET", "/posts/1/")
+            .await
+            .1
+            .ends_with("#show - id"));
+        assert_eq!(call(&app, "GET", "/tags/1/").await.0, StatusCode::OK);
+        assert_eq!(call(&app, "GET", "/tags/a/").await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            call(&app, "DELETE", "/posts/").await.0,
+            StatusCode::METHOD_NOT_ALLOWED
+        );
+        let (_, _, response) = call(&app, "GET", "/old/7/").await;
+        assert_eq!(response.headers()[header::LOCATION], "/posts/7");
+        // An empty segment is not a parameter.
+        for path in ["/posts//", "/tags//", "/old//", "/posts/1//"] {
+            assert_eq!(
+                call(&app, "GET", path).await.0,
+                StatusCode::NOT_FOUND,
+                "{path}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_subdomain_picks_the_route() {
+        let mut routes = RouteSet::new();
+        routes.scope("/", |admin| {
+            admin.subdomain("Admin");
+            admin.get("/", || async { "admin" });
+        });
+        routes.resources(crate::resources!(posts, only: [index]).subdomain("blog"));
+        routes.get("/stats", || async { "stats" }).subdomain("");
+        routes.get("/", || async { "home" });
+        let check = routes.check();
+        assert!(check.errors().is_empty(), "{:?}", check.errors());
+        assert!(check.warnings().is_empty(), "{:?}", check.warnings());
+        let app = serve(routes).await;
+
+        for (host, path, status, text) in [
+            ("admin.example.com", "/", 200, "admin"),
+            ("ADMIN.example.com:80", "/", 200, "admin"),
+            ("example.com", "/", 200, "home"),
+            ("x.admin.example.com", "/", 200, "home"),
+            ("blog.example.com", "/posts", 200, "index"),
+            ("example.com", "/posts", 404, ""),
+            ("example.com", "/stats", 200, "stats"),
+            ("admin.example.com", "/stats", 404, ""),
+        ] {
+            let request = HttpRequest::builder().uri(path).header("host", host);
+            let (answered, body, _) = call_with(&app, request).await;
+            assert_eq!(answered, status, "{host}{path}");
+            if status == 200 {
+                assert_eq!(body, text, "{host}{path}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn constraint_classes_are_ascii_as_in_ruby() {
+        let mut routes = RouteSet::new();
+        for (path, regex) in [
+            ("/d/{v}", r"\d+"),
+            ("/not_d/{v}", r"\D+"),
+            ("/w/{v}", r"\w+"),
+            ("/not_w/{v}", r"\W+"),
+            ("/set/{v}", r"[\w.-]+"),
+            ("/not_set/{v}", r"[^\d]+"),
+            ("/s/{v}", r"a\sb"),
+            ("/escaped/{v}", r"\\d"),
+            ("/letters/{v}", r"\p{L}+"),
+        ] {
+            routes.get(path, posts::index).constraint("v", regex);
+        }
+        let app = serve(routes).await;
+        // `%D9%A3` is the Arabic digit three, `%C3%A9` is `é`, `%C2%A0` a
+        // no-break space, `%5C` a backslash.
+        for (path, matches) in [
+            ("/d/42", true),
+            ("/d/%D9%A3", false),
+            ("/not_d/%D9%A3", true),
+            ("/not_d/4", false),
+            ("/w/a_1", true),
+            ("/w/%C3%A9", false),
+            ("/not_w/%C3%A9", true),
+            ("/not_w/a", false),
+            ("/set/a-1.b", true),
+            ("/set/%C3%A9", false),
+            ("/not_set/%D9%A3", true),
+            ("/not_set/4", false),
+            ("/s/a%20b", true),
+            ("/s/a%C2%A0b", false),
+            ("/escaped/%5Cd", true),
+            ("/escaped/4", false),
+            ("/letters/%C3%A9", true),
+        ] {
+            let status = call(&app, "GET", path).await.0;
+            assert_eq!(status == StatusCode::OK, matches, "{path} is {status}");
+        }
     }
 
     #[test]

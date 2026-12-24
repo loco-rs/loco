@@ -598,11 +598,17 @@ pub fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static st
     Ok(match b {
         Bind::Array(..) | Bind::Null(LogicalType::Array(_)) => array_normalised(b, dialect)?,
         Bind::Enum(ty, label) => match dialect {
-            Dialect::Postgres => (Bind::Text(label.clone()), Some(*ty)),
+            Dialect::Postgres => (
+                Bind::Text(label.clone()),
+                Some(crate::pg_value::type_cast(ty)),
+            ),
             _ => (Bind::Text(label.clone()), None),
         },
         Bind::Null(LogicalType::Enum(ty)) => match dialect {
-            Dialect::Postgres => (Bind::Null(LogicalType::Text), Some(*ty)),
+            Dialect::Postgres => (
+                Bind::Null(LogicalType::Text),
+                Some(crate::pg_value::type_cast(ty)),
+            ),
             _ => (Bind::Null(LogicalType::Text), None),
         },
         Bind::Pg(kind, held) => pg_normalised(*kind, Some(held), dialect)?,
@@ -634,7 +640,7 @@ const fn pg_unsupported(kind: crate::pg_value::PgKind, dialect: Dialect) -> Erro
     }
 }
 
-const fn array_type(element: Element) -> &'static str {
+fn array_type(element: Element) -> &'static str {
     match element {
         Element::Bool => "boolean[]",
         Element::SmallInt => "smallint[]",
@@ -651,7 +657,7 @@ const fn array_type(element: Element) -> &'static str {
         Element::Timestamp => "timestamptz[]",
         Element::Decimal => "numeric[]",
         Element::Json => "jsonb[]",
-        Element::Enum(_, array) => array,
+        Element::Enum(ty, _) => crate::pg_value::array_of(ty),
     }
 }
 
