@@ -5,7 +5,7 @@ skip_exists: true
 import type { FormEvent } from 'react'
 
 export default function New() {
-  const { flash } = usePage()
+  const { flash, props: { errors } } = usePage()
   const form = useForm({ email: '' })
 
   function submit(event: FormEvent) {
@@ -18,6 +18,7 @@ export default function New() {
       <Head title="Forgot your password?" />
       <h1>Forgot your password?</h1>
       {flash.alert && <p role="alert">{flash.alert}</p>}
+      {errors.base && <p role="alert">{errors.base}</p>}
       <form onSubmit={submit}>
         <p>
           <label>

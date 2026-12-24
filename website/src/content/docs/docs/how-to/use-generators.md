@@ -42,7 +42,7 @@ Every generator writes files relative to your project root and prints what it cr
 
 | Kind | Needs a database | What you get |
 |---|---|---|
-| `model` | yes | `#[model]` struct in `src/models/<singular>.rs` + a `create_<plural>` migration in `src/migrations/` + a starter test in `tests/models/` |
+| `model` | yes | `#[model]` struct in `src/models/<singular>.rs` + a `create_<plural>` migration in `src/migrations/` + a starter test in `tests/models/` + two rows in `tests/fixtures/` |
 | `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |
 | `scaffold` | yes | Full CRUD: model, migration, controller, routes, tests, and HTML pages, Inertia pages or JSON, whichever the app uses — plus typed React hooks/pages when it has a `frontend/` |
 | `controller` | no | Controller + routes + tests, no model |

@@ -3,7 +3,7 @@
 //!
 //! Renders the `User` and `Session` models, their migration, the `sessions`
 //! and `passwords` controllers, the mailer and its job, and request tests, then edits the
-//! config (`auth.session`, `auth.strategies`) and the `loco-rs` features. An
+//! config (`auth.session`, `auth.strategies`, `auth.jwt` for an API) and the `loco-rs` features. An
 //! app that renders views or Inertia pages gets forms and a cookie; any other
 //! app a JSON API that answers a token.
 
@@ -14,7 +14,7 @@ use serde_json::json;
 use super::{AppInfo, Error, GenerateResults, Result};
 use crate::{
     files,
-    oauth::{ensure_session, plan_features, ENVIRONMENTS},
+    oauth::{ensure_jwt, ensure_session, plan_features, ENVIRONMENTS},
     RRgen,
 };
 
@@ -97,6 +97,12 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     for (path, content) in writes {
         files::write(&path, content)?;
     }
+    messages.push(if html {
+        "Production reads SESSION_SECRET; make one with `openssl rand -hex 64`.".to_string()
+    } else {
+        "Production reads SESSION_SECRET and JWT_SECRET; make each with `openssl rand -hex 64`."
+            .to_string()
+    });
     messages.push(
         "Every route now needs a signed-in user. Open the public ones with \
          `.allow_unauthenticated(|routes| ..)`."
@@ -112,7 +118,8 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     Ok(results)
 }
 
-/// The config files with `auth.session` and the strategies in them.
+/// The config files with `auth.session`, the strategies and, for an API, the
+/// `auth.jwt` that signs its tokens.
 fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
     let (strategies, sign_in_path) = if html {
         ("session", Some("/session/new"))
@@ -123,7 +130,10 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
     for env in ENVIRONMENTS {
         let path = root.join("config").join(format!("{env}.yaml"));
         if let Ok(content) = files::read_to_string(&path) {
-            let updated = ensure_session(&content, env, strategies, sign_in_path);
+            let mut updated = ensure_session(&content, env, strategies, sign_in_path);
+            if !html {
+                updated = ensure_jwt(&updated, env).unwrap_or(updated);
+            }
             writes.push((path, updated));
         }
     }

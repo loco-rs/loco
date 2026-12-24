@@ -323,6 +323,40 @@ pub fn ensure_session(
     finish(&lines, content)
 }
 
+/// `content` with an `auth.jwt` that signs tokens, or `None` when it has one.
+/// Call it after [`ensure_session`], which writes the `auth:` it goes in.
+pub fn ensure_jwt(content: &str, env: &str) -> Option<String> {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let auth = (0..lines.len()).find(|&i| lines[i] == "auth:" || lines[i].starts_with("auth: "))?;
+    let end = (auth + 1..lines.len())
+        .find(|&i| is_top_level(&lines[i]))
+        .unwrap_or(lines.len());
+    if find_key(&lines, auth + 1, end, 2, "jwt").is_some() {
+        return None;
+    }
+    // Base64, so the letters before the random part make whole groups of four.
+    let secret = match env {
+        "production" => "<%= get_env(name=\"JWT_SECRET\") %>".to_string(),
+        "test" => format!("TestOnly{}", random(48)),
+        _ => format!("DevelopmentOnly/{}", random(48)),
+    };
+    // Below the last line of the section, not below the blank ones after it.
+    let last = (auth..end).rev().find(|&i| !lines[i].trim().is_empty())?;
+    insert_after(
+        &mut lines,
+        last,
+        [
+            "  jwt:".to_string(),
+            "    # Signs the tokens, in base64. Production reads JWT_SECRET:".to_string(),
+            "    # `openssl rand -hex 64`.".to_string(),
+            format!("    secret: {secret}"),
+            "    # Token expiration time in seconds".to_string(),
+            "    expiration: 604800 # 7 days".to_string(),
+        ],
+    );
+    Some(finish(&lines, content))
+}
+
 /// Inserts `block` below line `at`.
 fn insert_after(lines: &mut Vec<String>, at: usize, block: impl IntoIterator<Item = String>) {
     let rest = lines.split_off(at + 1);

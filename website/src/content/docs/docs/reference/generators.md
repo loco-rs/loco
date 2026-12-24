@@ -15,12 +15,12 @@ This page is the exhaustive dictionary of generator kinds and the field-type min
 
 | Kind | CLI syntax | Feature gate | Notes |
 |---|---|---|---|
-| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a test in `tests/models/<singular>.rs` |
+| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), a test in `tests/models/<singular>.rs`, and the fixtures `one` and `two` in `tests/fixtures/<plural>.yml` |
 | **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference) |
 | **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `sqlite` or `postgres` | Full CRUD: model, migration, controller, routes, tests, and what the app renders: JSON, HTML pages, or Inertia pages, plus typed React hooks/pages when the app has a `frontend/`. No kind flag |
 | **authentication** | `cargo loco generate authentication` | `sqlite` or `postgres` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer` and the job that sends its mail, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
 | **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
-| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration |
+| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration. An action it does not know is drawn as a `GET`; the message lists every route, to change in `src/routes.rs` |
 | **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. |
 | **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
@@ -62,11 +62,19 @@ After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco
 
 `cargo loco generate authentication` needs a database, and stops without writing anything when a `User` or `Session` model exists. A new app with a database already has its output.
 
-The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
+The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]` and, where a config file has none, the `auth.jwt` settings. Set `JWT_SECRET` in production.
+
+A reset link lasts 15 minutes and sets one password: a second request with it, even at the same moment, gets the answer for an invalid link.
 
 It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`sign_in_ann`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
 The routes `scaffold` and `controller` draw are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth`, on either generator, draws the routes in `routes.allow_unauthenticated(..)`.
+
+### Fixtures
+
+`model` and `scaffold` write `tests/fixtures/<plural>.yml`, as Rails does, with two rows: `one` and `two`. Every test starts with them. A reference takes the first row of the other table's fixtures.
+
+When a required column has no value to invent, such as a reference to a table without fixtures, the file has no rows and names the column in a comment.
 
 ### What a scaffold writes
 
@@ -74,7 +82,7 @@ There is no kind flag: `scaffold` looks at the app.
 
 | The app | `scaffold` writes |
 |---|---|
-| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form in `assets/views/<plural>/` |
+| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form and a partial for one record (`_post.html`) in `assets/views/<plural>/` |
 | is an [Inertia app](/docs/how-to/build-an-inertia-app) | a controller that renders Inertia pages, and the pages |
 | has a React SPA in `frontend/` | a JSON API under `/api`, typed React Query hooks and pages. See [Build a typed React SPA](/docs/how-to/build-a-spa) |
 | anything else | a JSON API under `/api`: `index`, `show`, `create`, `update` and `destroy` |
@@ -228,7 +236,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. `array:float` is `real[]` (`e.real()`), which `Vec<f32>` can read. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 

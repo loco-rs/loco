@@ -216,6 +216,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
 - A scope error that nobody looks at is logged and sent to `ctx.errors`; `on_unseen_scope_error` changes what happens to it.
 - New apps have a `clippy.toml` and deny `unused_must_use`.
+- `Vars::confirm` asks before a task does what cannot be undone. `--yes` answers it; under `--json` or without a terminal the task fails with exit status 3 instead of waiting.
+- `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
+- The message of `generate controller` lists the routes it drew and says where to change them.
 
 ### Fixed
 
@@ -225,6 +228,13 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Generators keep digits with their word, as Rails does: `item00:references` pointed at `item_0_0s` while the table was `item00s`. Migration names read tables of several words: `CreateUserProfiles`, `AddAgeToUserProfiles`.
 - `cargo loco destroy` also removes the lists and mailer layouts the generator created, once nothing else uses them, and undoes `generate override`.
 - `generate scaffold` works in an app without `ts-rs` or `axum` in its `Cargo.toml`, and `generate mailer` turns on the `mailer` feature when the app has it off.
+- A password reset link sets one password. Two requests that used the same link at the same moment both succeeded. The generated `User::reset_password` now answers `Ok(None)` when the password changed after the link was read; in an app that already has it, copy the new `reset_password` and the `Ok(None)` arm in `src/controllers/passwords.rs` from a new app.
+- `cargo loco task user:delete` honours `--yes`, never asks under `--json`, and fails when it deletes nothing. It answered `"ok": true` with the user still there. An existing app has the old task in `src/tasks/user_delete.rs`: replace its question with `vars.confirm(..).await?`.
+- `cleanup_user_model()` masks a `password_digest` as `"PASSWORD"` whatever its value. A digest that held something shaped like another filter, which about a quarter of bcrypt digests do, came out partly masked, so a snapshot of it changed from run to run. Accept the snapshots that hold a digest again.
+- `generate authentication` in a JSON API without `auth.jwt` in its `config/` adds it. Signing in answered 500, and the generated tests failed.
+- The React pages of a scaffold with a nullable column pass `npm run build`, and the view of a nullable reference compiles. `New` and `Edit` share a new `Form.tsx`.
+- A request body that a generated Inertia action cannot read redirects back to the form with the error. It answered plain JSON, which the Inertia client cannot show.
+- Generated request tests check every key of the JSON, and every generated test reaches the database through `app.scope(..)`.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
@@ -237,6 +247,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - An isolated test (`request`, `boot_test` and the test macros) keeps all its database work on one rolled-back connection. Work it spawns runs there too, `begin()` opens a savepoint and runs `after_commit` and `after_rollback`, and a failed write no longer aborts the test on PostgreSQL. Named databases and read replicas roll back as well, and SQLite files are copied. An isolation level is checked, then ignored. Checking a connection out of the pool is refused, and so is a query after the test ended.
 - Isolated tests with a `postgresql://` URL no longer run in the shared database, and the databases of killed test runs are removed.
 - A fixture that refers to an unknown label fails with the file, row and label. Folder fixtures check foreign keys.
+- Fixture files take a list for a PostgreSQL array column.
+- `generate model` with `array:float` makes a `real[]` column. It made a `double precision[]`, which the model's `Vec<f32>` could not read.
 - A response that cannot be serialized is answered like any other error, and the log names its type.
 - An empty webhook URL or OAuth client means "not configured" and no longer breaks the whole configuration.
 - `db schema` stays fast on PostgreSQL databases with thousands of types.

@@ -9,7 +9,7 @@ interface Props {
 }
 
 export default function New({ return_to }: Props) {
-  const { flash } = usePage()
+  const { flash, props: { errors } } = usePage()
   const form = useForm({ email: '', password: '', return_to })
 
   function submit(event: FormEvent) {
@@ -23,6 +23,7 @@ export default function New({ return_to }: Props) {
       <h1>Sign in</h1>
       {flash.notice && <p role="status">{flash.notice}</p>}
       {flash.alert && <p role="alert">{flash.alert}</p>}
+      {errors.base && <p role="alert">{errors.base}</p>}
       <form onSubmit={submit}>
         <p>
           <label>
