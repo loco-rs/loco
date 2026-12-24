@@ -11471,7 +11471,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/join_model_test.rb::AssociationsJoinModelTest#test_polymorphic_has_many_create_model_with_inheritance",
@@ -14858,7 +14859,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 53
+      "schema_queries": 53,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/join_model_test.rb::AssociationsJoinModelTest#test_proper_error_message_for_eager_load_and_includes_association_errors",

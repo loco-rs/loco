@@ -977,7 +977,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/uniqueness_validation_test.rb::UniquenessValidationTest#test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer",
@@ -4199,7 +4200,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/uniqueness_validation_test.rb::UniquenessValidationTest#test_validate_uniqueness_with_object_arg",
@@ -6362,7 +6364,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/uniqueness_validation_test.rb::UniquenessValidationWithIndexTest#test_changing_unique_attribute",
@@ -6538,7 +6541,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/uniqueness_validation_test.rb::UniquenessValidationWithIndexTest#test_index_of_columns_list_and_extra_columns",

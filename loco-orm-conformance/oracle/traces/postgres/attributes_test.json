@@ -40,7 +40,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_array_types_can_be_specified",
@@ -160,7 +161,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_do_not_require_a_connection_is_established",
@@ -361,7 +363,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_are_not_dirty_when_unchanged",
@@ -600,7 +603,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_return_the_default_on_models_loaded_from_database",
@@ -1410,7 +1414,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_default_but_keeping_its_own_type",
@@ -1489,7 +1494,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_properties_save",
@@ -1625,7 +1631,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_properties_with_limit",
@@ -1732,7 +1739,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloading_types",
@@ -1911,7 +1919,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_procs_for_default_values_are_evaluated_even_after_column_defaults_is_called",
@@ -1996,7 +2005,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_range_types_can_be_specified",

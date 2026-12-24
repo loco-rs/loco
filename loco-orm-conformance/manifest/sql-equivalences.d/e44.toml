@@ -15,4 +15,3 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , 0 ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"
 loco = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , ? ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"
-

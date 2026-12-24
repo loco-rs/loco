@@ -1136,7 +1136,7 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
         let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
     })
     .await;
-    check_held("L37", &["assert_no_queries"], sql.statements.is_empty());
+    check("L37", &sql.statements.len());
 }
 
 #[tokio::test]

@@ -143,7 +143,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 26
+      "schema_queries": 26,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_delete_record",
@@ -250,7 +251,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 32
+      "schema_queries": 32,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_does_not_have_a_primary_key",
@@ -408,7 +410,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 30
+      "schema_queries": 30,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_foreign_tables",

@@ -210,8 +210,8 @@ area = "adapters"
 ruby = "test_remove_connection_should_not_remove_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "compile-fail"
-decision = "D2537"
+status = "port"
+decision = "D3948"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_default_handlers_are_writing_and_reading"

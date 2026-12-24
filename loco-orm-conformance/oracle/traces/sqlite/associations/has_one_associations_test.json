@@ -1089,7 +1089,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::DeprecatedHasOneAssociationsTest#test_parent_destroy_(deprecated)",
@@ -1481,7 +1482,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::DeprecatedHasOneAssociationsTest#test_reload_<association>",
@@ -1779,7 +1781,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_assignment_before_child_saved",
@@ -2485,7 +2488,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_association_keys_bypass_attribute_protection",
@@ -4006,7 +4010,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_composite_primary_key_malformed_association_class",
@@ -4124,7 +4129,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_create",
@@ -4762,7 +4768,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_create_before_save",
@@ -5132,7 +5139,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_create_with_inexistent_foreign_key_failing",
@@ -5707,7 +5715,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_dangerous_association_name_raises_ArgumentError",
@@ -6500,7 +6509,8 @@
         }
       ],
       "trailing_statements": 7,
-      "schema_queries": 42
+      "schema_queries": 42,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_dependence_with_nil_associate",
@@ -6970,7 +6980,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_exclusive_dependence",
@@ -8645,7 +8656,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_has_one_for_new_record_owner_with_composite_primary_key_present",
@@ -11047,7 +11059,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed",
@@ -11165,7 +11178,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_proxy_assignment",
@@ -13554,7 +13568,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_associations_test.rb::HasOneAssociationsTest#test_with_select",

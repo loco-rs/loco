@@ -138,7 +138,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 31
+      "schema_queries": 31,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_cleans_up_after_prepared_statement_failure_in_nested_transactions",
@@ -275,7 +276,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 32
+      "schema_queries": 32,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_insert_after_remove_column",

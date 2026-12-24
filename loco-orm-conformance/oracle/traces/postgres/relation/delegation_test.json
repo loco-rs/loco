@@ -841,7 +841,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/delegation_test.rb::ActiveRecord::DelegationAssociationTest#test_delegates_none?_to_Array",
@@ -876,7 +877,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/delegation_test.rb::ActiveRecord::DelegationAssociationTest#test_delegates_one?_to_Array",

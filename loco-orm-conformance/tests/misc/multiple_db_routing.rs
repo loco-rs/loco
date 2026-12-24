@@ -253,9 +253,6 @@ async fn associations__test_multi_database_polymorphic_preload_with_same_table_n
         .on(&routed)
         .await
         .unwrap();
-    check_held(
-        "L1282",
-        &["assert_queries_count"],
-        comments.len() == 2 && sent.load(std::sync::atomic::Ordering::Relaxed) == 2,
-    );
+    let sent = sent.load(std::sync::atomic::Ordering::Relaxed);
+    check("L1282", &(comments.len() == 2).then_some(sent));
 }

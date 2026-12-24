@@ -14,7 +14,7 @@ case "$ADAPTER:$FILE" in
   *:test/cases/adapters/"$ADAPTER"/*) ;;
   *:test/cases/adapters/*/*) echo "$FILE: not a file of $ADAPTER"; exit 0;;
 esac
-REL="${FILE#test/cases/}"; REL="${REL%.rb}.json"
+REL="${FILE#test/cases/}"; REL="${REL#test/}"; REL="${REL%.rb}.json"   # test/activejob/x_test.rb -> activejob/x_test.json
 TRACES="${ORACLE_TRACES:-$HERE/traces}"
 WORK="${ORACLE_WORK:-$HERE/scratch}/ar-$TDIR-w$WORKER"
 mkdir -p "$WORK" "$TRACES"

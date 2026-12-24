@@ -1,4 +1,6 @@
 {
- "ok": true,
- "failures": []
+ "ok": false,
+ "failures": [
+  "round.toml changed after it was frozen"
+ ]
 }

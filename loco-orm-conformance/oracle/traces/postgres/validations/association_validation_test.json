@@ -339,7 +339,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/association_validation_test.rb::AssociationValidationTest#test_validates_associated_one",
@@ -546,7 +547,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/association_validation_test.rb::AssociationValidationTest#test_validates_associated_with_custom_context",

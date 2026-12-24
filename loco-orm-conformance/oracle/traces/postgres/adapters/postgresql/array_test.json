@@ -537,7 +537,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 40
+      "schema_queries": 40,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_attribute_for_inspect_for_array_field",
@@ -1718,7 +1719,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 41
+      "schema_queries": 41,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_encoding_arrays_of_utf8_strings",

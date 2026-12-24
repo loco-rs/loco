@@ -409,7 +409,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 36
+      "schema_queries": 36,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_write",
@@ -518,7 +519,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 38
+      "schema_queries": 38,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

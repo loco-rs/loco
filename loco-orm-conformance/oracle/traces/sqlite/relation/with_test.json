@@ -304,7 +304,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/with_test.rb::ActiveRecord::WithTest#test_relation_with_raises_when_using_block",
@@ -863,7 +864,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/with_test.rb::ActiveRecord::WithTest#test_with_when_invalid_params_are_passed",

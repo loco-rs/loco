@@ -568,7 +568,8 @@ area = "adapters"
 ruby = "test_reload_type_map_for_newly_defined_types"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D3948"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_reload_type_map_once_for_every_unrecognized_type"
@@ -577,7 +578,8 @@ area = "adapters"
 ruby = "test_only_reload_type_map_once_for_every_unrecognized_type"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D3948"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_warn_on_first_encounter_of_unrecognized_oid"

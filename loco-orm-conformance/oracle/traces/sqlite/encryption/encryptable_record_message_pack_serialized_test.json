@@ -480,7 +480,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_message_pack_serialized_test.rb::ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest#test_binary_data_can_be_serialized_with_message_pack",
@@ -768,7 +769,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

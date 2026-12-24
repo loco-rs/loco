@@ -1889,7 +1889,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

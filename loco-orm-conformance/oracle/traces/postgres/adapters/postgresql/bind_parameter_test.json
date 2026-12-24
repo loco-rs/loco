@@ -219,7 +219,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/bind_parameter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::BindParameterTest#test_where_with_integer_for_string_column_using_bind_parameters",
@@ -346,7 +347,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/bind_parameter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::BindParameterTest#test_where_with_string_for_string_column_using_bind_parameters",

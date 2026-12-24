@@ -873,7 +873,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/unsafe_raw_sql_test.rb::UnsafeRawSqlTest#test_order:_allows_valid_Array_arguments",
@@ -2178,7 +2179,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/unsafe_raw_sql_test.rb::UnsafeRawSqlTest#test_pluck:_always_allows_Arel",

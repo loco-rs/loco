@@ -584,7 +584,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_transactional_tests_per_db_explicitly_disabled",
@@ -926,7 +927,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_use_transactional_tests_can_be_overridden",

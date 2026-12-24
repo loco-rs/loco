@@ -482,7 +482,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type_cast_from_invalid_string",
@@ -710,7 +711,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type_cast_string_and_numeric_from_user",
@@ -967,7 +969,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

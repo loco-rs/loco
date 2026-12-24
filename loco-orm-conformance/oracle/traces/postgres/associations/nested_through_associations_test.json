@@ -4208,7 +4208,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 126
+      "schema_queries": 126,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_through_associations_test.rb::NestedThroughAssociationsTest#test_has_many_through_has_one_through_with_has_many_source_reflection_preload_via_joins",
@@ -5987,7 +5988,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_through_associations_test.rb::NestedThroughAssociationsTest#test_has_many_through_with_foreign_key_option_on_source_reflection",
@@ -9954,7 +9956,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_through_associations_test.rb::NestedThroughAssociationsTest#test_polymorphic_has_many_through_when_through_association_has_already_loaded",
@@ -10395,7 +10398,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_through_associations_test.rb::NestedThroughAssociationsTest#test_through_association_preload_doesnt_reset_source_association_if_already_preloaded",

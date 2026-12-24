@@ -309,7 +309,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/habtm_destroy_order_test.rb::HabtmDestroyOrderTest#test_should_not_raise_error_if_have_foreign_key_in_the_join_table",
@@ -406,7 +407,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

@@ -261,7 +261,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialization_test.rb::SerializationTest#test_read_attribute_for_serialization_with_format_without_method_missing",
@@ -495,7 +496,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

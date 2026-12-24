@@ -545,7 +545,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::AutomaticInverseFindingTests#test_has_many_and_belongs_to_should_find_inverse_automatically",
@@ -1055,7 +1056,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::AutomaticInverseFindingTests#test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically",
@@ -6960,7 +6962,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InverseHasManyTests#test_parent_instance_should_be_shared_within_build_block_of_new_child",
@@ -7525,7 +7528,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InverseHasManyTests#test_trying_to_use_inverses_that_dont_exist_should_raise_an_error",
@@ -8190,7 +8194,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InverseHasOneTests#test_parent_instance_should_be_shared_with_newly_created_child_via_bang_method",
@@ -8621,7 +8626,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InverseMultipleHasManyInversesForSameModel#test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models",
@@ -8725,7 +8731,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InverseMultipleHasManyInversesForSameModel#test_that_we_can_load_associations_that_have_the_same_reciprocal_name_from_different_models",
@@ -8793,7 +8800,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InversePolymorphicBelongsToTests#test_child_instance_should_be_shared_with_parent_on_find",
@@ -9152,7 +9160,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inverse_associations_test.rb::InversePolymorphicBelongsToTests#test_inversed_instance_should_load_after_autosave_if_it_is_not_already_loaded",

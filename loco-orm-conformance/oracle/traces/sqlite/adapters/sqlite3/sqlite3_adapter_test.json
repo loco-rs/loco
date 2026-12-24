@@ -125,7 +125,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_add_column_with_not_null",
@@ -1675,7 +1676,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_custom_primary_key_in_change_table",
@@ -6536,7 +6538,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_writes_are_not_permitted_to_readonly_databases",

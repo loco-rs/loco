@@ -244,6 +244,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
 - `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
+- Raw SQL given to a SQL function is written as it is, without parentheses, as in Rails: `omg(*)`, `LOWER(a || b)`. A raw subquery there must bring its own.
+- Text with an offset written apart and with a colon (`2000-07-01 00:00:00 +04:30`) casts to a time and a datetime, as in Rails. It cast to nothing.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.

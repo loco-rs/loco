@@ -123,6 +123,13 @@ async fn unsafe_raw_sql__test_order_allows_nulls_first_and_nulls_last_too() {
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // Most posts share a type, and the server returns those in the order they lie on disk. Rails'
+    // answer has them by id; rows that earlier tests wrote and rolled back can move them.
+    raw::execute("CLUSTER posts USING posts_pkey")
+        .run()
+        .on(&tx)
+        .await
+        .expect("rows in id order");
     raw::execute("UPDATE posts SET type = NULL WHERE id = (SELECT MIN(id) FROM posts)")
         .run()
         .on(&tx)

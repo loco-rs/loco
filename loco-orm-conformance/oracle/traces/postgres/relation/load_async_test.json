@@ -197,7 +197,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 38
+      "schema_queries": 38,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest#test_simple_query",
@@ -502,7 +503,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_async_query_executor_and_configuration",
@@ -978,7 +980,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 32
+      "schema_queries": 32,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_empty?",
@@ -2491,7 +2494,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_reset",
@@ -3003,7 +3007,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_contradiction",
@@ -3787,7 +3792,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_has_many_association",
@@ -4024,7 +4030,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_pluck_with_query_cache",

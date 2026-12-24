@@ -214,8 +214,8 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2526"
+status = "port"
+decision = "D3948"
 tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
@@ -225,8 +225,8 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2526"
+status = "port"
+decision = "D3948"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -278,8 +278,8 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2526"
+status = "port"
+decision = "D3948"
 tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
@@ -534,7 +534,8 @@ area = "querying"
 ruby = "test_skip_preloading_after_arel_has_been_generated"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3948"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_in"

@@ -504,7 +504,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 33
+      "schema_queries": 33,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_uses_association_name",
@@ -907,7 +908,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_allow_except_option_for_list_of_authors",

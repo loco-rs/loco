@@ -1123,7 +1123,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 88
+      "schema_queries": 88,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_condition_interpolation",
@@ -3157,7 +3158,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_exists_with_empty_hash_arg",
@@ -3926,7 +3928,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_exists_with_loaded_relation",
@@ -5601,7 +5604,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_exists_with_strong_parameters",
@@ -5707,7 +5711,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_fifth",
@@ -15132,7 +15137,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_find_with_nil_inside_set_passed_for_one_attribute",
@@ -18367,7 +18373,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_first_without_order_columns",
@@ -23807,7 +23814,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_test.rb::FinderTest#test_last_with_integer_and_order_should_keep_the_order",

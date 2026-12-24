@@ -98,7 +98,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/structural_compatibility_test.rb::ActiveRecord::StructuralCompatibilityTest#test_incompatible_unscope",
@@ -169,7 +170,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

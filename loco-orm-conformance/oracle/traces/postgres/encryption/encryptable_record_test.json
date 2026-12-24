@@ -3648,7 +3648,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_test.rb::ActiveRecord::Encryption::EncryptableRecordTest#test_encrypts_serialized_attributes_where_encrypts_is_declared_first",
@@ -3884,7 +3885,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_test.rb::ActiveRecord::Encryption::EncryptableRecordTest#test_encrypts_store_attributes_with_accessors",
@@ -4957,7 +4959,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_test.rb::ActiveRecord::Encryption::EncryptableRecordTest#test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters",
@@ -8155,7 +8158,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_test.rb::ActiveRecord::Encryption::EncryptableRecordTest#test_support_encrypted_attributes_defined_on_columns_with_default_values",

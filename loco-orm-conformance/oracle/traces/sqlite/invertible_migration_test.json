@@ -1172,7 +1172,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 49
+      "schema_queries": 49,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_change_table",
@@ -2267,7 +2268,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 25
+      "schema_queries": 25,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

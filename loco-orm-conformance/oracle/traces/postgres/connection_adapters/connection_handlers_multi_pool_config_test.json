@@ -72,7 +72,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_pool_config_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiPoolConfigTest#test_establish_connection_with_pool_configs",
@@ -254,7 +255,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

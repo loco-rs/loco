@@ -682,7 +682,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_.find_in_batches_bypasses_the_query_cache_for_its_own_queries",
@@ -1315,7 +1316,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_.in_batches_should_start_from_the_start_option_when_using_composite_primary_key",
@@ -1610,7 +1612,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_.in_batches_with_scope_and_using_composite_primary_key",
@@ -2809,7 +2812,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_find_in_batches_should_end_at_the_finish_option",
@@ -3280,7 +3284,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_find_in_batches_should_not_error_by_default",
@@ -3332,7 +3337,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_find_in_batches_should_not_error_if_config_overridden",
@@ -5849,7 +5855,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_in_batches_destroy_all_returns_zero_when_no_batches",
@@ -15323,7 +15330,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/batches_test.rb::EachTest#test_in_batches_shouldnt_execute_query_unless_needed",

@@ -1,0 +1,4757 @@
+{
+  "file": "test/activejob/destroy_association_async_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_Don't_enqueue_with_no_relations",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_Don't_enqueue_with_no_relations",
+      "line": 417,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 421,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_Rollback_prevents_jobs_from_being_enqueued",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_Rollback_prevents_jobs_from_being_enqueued",
+      "line": 426,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 436,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "2026-12-24 10:34:55.867937",
+                "2026-12-24 10:34:55.867937",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                1,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                2,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" IN ($1, $2)",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_belongs_to",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_belongs_to",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 163
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "EssayDestroyAsync Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "Arr, matey!",
+                "2026-12-24 10:34:55.701532",
+                "2026-12-24 10:34:55.701532",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"essays\" SET \"book_id\" = $1 WHERE \"essays\".\"id\" = $2",
+              "name": "EssayDestroyAsync Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "EssayDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "BookDestroyAsync Count"
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"id\" = $1 LIMIT $2",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 ORDER BY \"books\".\"id\" ASC LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "BookDestroyAsync Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_belongs_to_associated_by_composite_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_belongs_to_associated_by_composite_primary_key",
+      "line": 171,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__record": "Sharded::CommentDestroyAsync",
+            "attributes": {
+              "id": 1,
+              "body": "Great post! :clap:",
+              "blog_post_id": 1,
+              "blog_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blogs\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Sharded::Blog Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blog_posts\" (\"blog_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "Sharded::BlogPostDestroyAsync Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_comments\" (\"body\") VALUES ($1) RETURNING \"id\"",
+              "name": "Sharded::CommentDestroyAsync Create",
+              "binds": [
+                "Great post! :clap:"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"sharded_comments\" SET \"blog_post_id\" = $1, \"blog_id\" = $2 WHERE \"sharded_comments\".\"blog_id\" IS NULL AND \"sharded_comments\".\"id\" = $3",
+              "name": "Sharded::CommentDestroyAsync Update",
+              "binds": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"sharded_comments\" WHERE \"sharded_comments\".\"blog_id\" = $1 AND \"sharded_comments\".\"id\" = $2",
+              "name": "Sharded::CommentDestroyAsync Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 179,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "at": 183,
+          "expected": {
+            "args": [
+              {
+                "__proc": 184
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"sharded_blog_posts\"",
+              "name": "Sharded::BlogPostDestroyAsync Count"
+            },
+            {
+              "sql": "SELECT \"sharded_comments\".* FROM \"sharded_comments\" WHERE \"sharded_comments\".\"id\" = $1 LIMIT $2",
+              "name": "Sharded::CommentDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"sharded_blog_posts\".* FROM \"sharded_blog_posts\" WHERE \"sharded_blog_posts\".\"blog_id\" = $1 AND \"sharded_blog_posts\".\"id\" = $2 ORDER BY \"sharded_blog_posts\".\"id\" ASC LIMIT $3",
+              "name": "Sharded::BlogPostDestroyAsync Load",
+              "binds": [
+                1,
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"sharded_comments\".* FROM \"sharded_comments\" WHERE \"sharded_comments\".\"blog_id\" = $1 AND \"sharded_comments\".\"blog_post_id\" = $2",
+              "name": "Sharded::CommentDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"sharded_tags\".* FROM \"sharded_tags\" INNER JOIN \"sharded_blog_posts_tags\" ON \"sharded_tags\".\"blog_id\" = \"sharded_blog_posts_tags\".\"blog_id\" AND \"sharded_tags\".\"id\" = \"sharded_blog_posts_tags\".\"tag_id\" WHERE \"sharded_blog_posts_tags\".\"blog_id\" = $1 AND \"sharded_blog_posts_tags\".\"blog_post_id\" = $2",
+              "name": "Sharded::Tag Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"sharded_blog_posts\" WHERE \"sharded_blog_posts\".\"blog_id\" = $1 AND \"sharded_blog_posts\".\"id\" = $2",
+              "name": "Sharded::BlogPostDestroyAsync Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"sharded_blog_posts\"",
+              "name": "Sharded::BlogPostDestroyAsync Count"
+            }
+          ]
+        },
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"sharded_blog_posts\"\\.\"blog_id\" ="
+          },
+          "value": "DELETE FROM \"sharded_blog_posts\" WHERE \"sharded_blog_posts\".\"blog_id\" = $1 AND \"sharded_blog_posts\".\"id\" = $2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 39
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_destroying_a_record_destroys_has_many_:through_associated_by_composite_primary_key_using_a_job",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_destroying_a_record_destroys_has_many_:through_associated_by_composite_primary_key_using_a_job",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__record": "Sharded::BlogPostDestroyAsync",
+            "attributes": {
+              "id": 1,
+              "title": null,
+              "parent_type": null,
+              "parent_id": null,
+              "blog_id": 1,
+              "revision": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blogs\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Sharded::Blog Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blog_posts\" (\"blog_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "Sharded::BlogPostDestroyAsync Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_tags\" (\"name\", \"blog_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Sharded::Tag Create",
+              "binds": [
+                "Short Read",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_tags\" (\"name\", \"blog_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Sharded::Tag Create",
+              "binds": [
+                "Science",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blog_posts_tags\" (\"blog_id\", \"blog_post_id\", \"tag_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Sharded::BlogPostTag Create",
+              "binds": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"sharded_blog_posts_tags\" (\"blog_id\", \"blog_post_id\", \"tag_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Sharded::BlogPostTag Create",
+              "binds": [
+                1,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"sharded_comments\".* FROM \"sharded_comments\" WHERE \"sharded_comments\".\"blog_id\" = $1 AND \"sharded_comments\".\"blog_post_id\" = $2",
+              "name": "Sharded::CommentDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"sharded_tags\".* FROM \"sharded_tags\" INNER JOIN \"sharded_blog_posts_tags\" ON \"sharded_tags\".\"blog_id\" = \"sharded_blog_posts_tags\".\"blog_id\" AND \"sharded_tags\".\"id\" = \"sharded_blog_posts_tags\".\"tag_id\" WHERE \"sharded_blog_posts_tags\".\"blog_id\" = $1 AND \"sharded_blog_posts_tags\".\"blog_post_id\" = $2",
+              "name": "Sharded::Tag Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"sharded_blog_posts\" WHERE \"sharded_blog_posts\".\"blog_id\" = $1 AND \"sharded_blog_posts\".\"id\" = $2",
+              "name": "Sharded::BlogPostDestroyAsync Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "at": 68,
+          "expected": {
+            "args": [
+              {
+                "__proc": 69
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"sharded_tags\"",
+              "name": "Sharded::Tag Count"
+            },
+            {
+              "sql": "SELECT \"sharded_blog_posts\".* FROM \"sharded_blog_posts\" WHERE \"sharded_blog_posts\".\"id\" = $1 LIMIT $2",
+              "name": "Sharded::BlogPostDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"sharded_tags\".* FROM \"sharded_tags\" WHERE (\"sharded_tags\".\"blog_id\" = $1 AND \"sharded_tags\".\"id\" = $2 OR \"sharded_tags\".\"blog_id\" = $3 AND \"sharded_tags\".\"id\" = $4) ORDER BY \"sharded_tags\".\"id\" ASC LIMIT $5",
+              "name": "Sharded::Tag Load",
+              "binds": [
+                1,
+                1,
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"sharded_tags\" WHERE \"sharded_tags\".\"blog_id\" = $1 AND \"sharded_tags\".\"id\" = $2",
+              "name": "Sharded::Tag Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"sharded_tags\" WHERE \"sharded_tags\".\"blog_id\" = $1 AND \"sharded_tags\".\"id\" = $2",
+              "name": "Sharded::Tag Destroy",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"sharded_tags\"",
+              "name": "Sharded::Tag Count"
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 77,
+          "expected": {
+            "__regexp": "\"sharded_tags\"\\.\"blog_id\" ="
+          },
+          "value": "DELETE FROM \"sharded_tags\" WHERE \"sharded_tags\".\"blog_id\" = $1 AND \"sharded_tags\".\"id\" = $2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 33
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 77,
+          "expected": {
+            "__regexp": "\"sharded_tags\"\\.\"blog_id\" ="
+          },
+          "value": "DELETE FROM \"sharded_tags\" WHERE \"sharded_tags\".\"blog_id\" = $1 AND \"sharded_tags\".\"id\" = $2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 33
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_destroying_a_record_destroys_the_has_many_:through_records_using_a_job",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_destroying_a_record_destroys_the_has_many_:through_records_using_a_job",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__record": "BookDestroyAsync",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "format_record_id": null,
+              "format_record_type": null,
+              "name": null,
+              "status": "proposed",
+              "last_read": 0,
+              "nullable_status": null,
+              "language": 0,
+              "author_visibility": 0,
+              "illustrator_visibility": 0,
+              "font_size": 0,
+              "difficulty": 0,
+              "rating": null,
+              "cover": "hard",
+              "symbol_status": "proposed",
+              "isbn": null,
+              "external_id": null,
+              "original_name": null,
+              "published_on": null,
+              "boolean_status": null,
+              "tags_count": 2,
+              "created_at": "2026-12-24T10:34:56.307441Z",
+              "updated_at": "2026-12-24T10:34:56.307441Z",
+              "updated_on": "2026-12-24"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "2026-12-24 10:34:56.307441",
+                "2026-12-24 10:34:56.307441",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                1,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                2,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" IN ($1, $2)",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at",
+            "value.attributes.updated_on"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 41,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 45
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" IN ($1, $2) ORDER BY \"tags\".\"id\" ASC LIMIT $3",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_destroying_a_scoped_has_many_through_only_deletes_within_the_scope_deleted",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_destroying_a_scoped_has_many_through_only_deletes_within_the_scope_deleted",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 97
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "BookDestroyAsyncWithScopedTags Create",
+              "binds": [
+                "2026-12-24 10:34:55.749309",
+                "2026-12-24 10:34:55.749309",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                1,
+                "BookDestroyAsyncWithScopedTags",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsyncWithScopedTags Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                2,
+                "BookDestroyAsyncWithScopedTags",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsyncWithScopedTags Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsyncWithScopedTags Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 AND \"tags\".\"name\" = $3",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsyncWithScopedTags",
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" = $1",
+              "name": "Tagging Load",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsyncWithScopedTags Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsyncWithScopedTags Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 ORDER BY \"tags\".\"id\" ASC LIMIT $2",
+              "name": "Tag Load",
+              "binds": [
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find Tag with [WHERE \"tags\".\"id\" = $1]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
+              "name": "Tag Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "Tag",
+            "attributes": {
+              "id": 1,
+              "name": "Der be treasure",
+              "taggings_count": 0
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_belongs_to_to_be_deleted_with_custom_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_belongs_to_to_be_deleted_with_custom_primary_key",
+      "line": 198,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 205
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_belongs_tos\" DEFAULT VALUES RETURNING \"belongs_key\"",
+              "name": "DlKeyedBelongsTo Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"dl_keyed_belongs_tos\" SET \"destroy_async_parent_id\" = $1 WHERE \"dl_keyed_belongs_tos\".\"belongs_key\" = $2",
+              "name": "DlKeyedBelongsTo Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_belongs_tos\" WHERE \"dl_keyed_belongs_tos\".\"belongs_key\" = $1",
+              "name": "DlKeyedBelongsTo Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"destroy_async_parents\"",
+              "name": "DestroyAsyncParent Count"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_belongs_tos\".* FROM \"dl_keyed_belongs_tos\" WHERE \"dl_keyed_belongs_tos\".\"belongs_key\" = $1 LIMIT $2",
+              "name": "DlKeyedBelongsTo Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"destroy_async_parents\".* FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1 ORDER BY \"destroy_async_parents\".\"parent_id\" ASC LIMIT $2",
+              "name": "DestroyAsyncParent Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"destroy_async_parents\"",
+              "name": "DestroyAsyncParent Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_belongs_to_to_be_deleted_with_ensuring_function",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_belongs_to_to_be_deleted_with_ensuring_function",
+      "line": 394,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DestroyAssociationAsyncError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DestroyAssociationAsyncError",
+            "message": "owner record not destroyed"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_belongs_to_soft_deletes\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "DlKeyedBelongsToSoftDelete Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parent_soft_deletes\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "DestroyAsyncParentSoftDelete Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"dl_keyed_belongs_to_soft_deletes\" SET \"destroy_async_parent_soft_delete_id\" = $1 WHERE \"dl_keyed_belongs_to_soft_deletes\".\"id\" = $2",
+              "name": "DlKeyedBelongsToSoftDelete Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_belongs_to_soft_deletes\".* FROM \"dl_keyed_belongs_to_soft_deletes\" WHERE \"dl_keyed_belongs_to_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DlKeyedBelongsToSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 407,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 411,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "deleted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"dl_keyed_belongs_to_soft_deletes\" SET \"deleted\" = $1 WHERE \"dl_keyed_belongs_to_soft_deletes\".\"id\" = $2",
+              "name": "DlKeyedBelongsToSoftDelete Update",
+              "binds": [
+                true,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_belongs_to_soft_deletes\".* FROM \"dl_keyed_belongs_to_soft_deletes\" WHERE \"dl_keyed_belongs_to_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DlKeyedBelongsToSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 ORDER BY \"destroy_async_parent_soft_deletes\".\"id\" ASC LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"destroy_async_parent_soft_deletes\" SET \"deleted\" = $1 WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $2",
+              "name": "DestroyAsyncParentSoftDelete Update",
+              "binds": [
+                true,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "DestroyAsyncParentSoftDelete"
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_soft_delete_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_has_one_to_be_deleted_with_custom_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_has_one_to_be_deleted_with_custom_primary_key",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 250
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_ones\" DEFAULT VALUES RETURNING \"has_one_key\"",
+              "name": "DlKeyedHasOne Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                4,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"dl_keyed_has_ones\" SET \"destroy_async_parent_id\" = $1 WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $2",
+              "name": "DlKeyedHasOne Update",
+              "binds": [
+                4,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parents\".* FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParent Load",
+              "binds": [
+                4,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $1 ORDER BY \"dl_keyed_has_ones\".\"has_one_key\" ASC LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $1",
+              "name": "DlKeyedHasOne Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_multiple_jobs_if_count_of_dependent_records_to_destroy_is_greater_than_batch_size",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_multiple_jobs_if_count_of_dependent_records_to_destroy_is_greater_than_batch_size",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "ActiveRecord::DestroyAssociationAsyncJob"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "job_class": "ActiveRecord::DestroyAssociationAsyncJob",
+                "job_id": "748e4409-79aa-47bf-8d91-97e60e6599e2",
+                "provider_job_id": null,
+                "queue_name": "default",
+                "priority": null,
+                "arguments": [
+                  {
+                    "owner_model_name": "BookDestroyAsync",
+                    "owner_id": 1,
+                    "association_class": "Tag",
+                    "association_ids": [
+                      2
+                    ],
+                    "association_primary_key_column": "id",
+                    "ensuring_owner_was_method": null,
+                    "_aj_ruby2_keywords": [
+                      "owner_model_name",
+                      "owner_id",
+                      "association_class",
+                      "association_ids",
+                      "association_primary_key_column",
+                      "ensuring_owner_was_method"
+                    ]
+                  }
+                ],
+                "executions": 0,
+                "exception_executions": {
+                },
+                "locale": "en",
+                "timezone": null,
+                "enqueued_at": "2026-12-24T10:34:55.325846339Z",
+                "scheduled_at": null,
+                ":job": {
+                  "__class": "ActiveRecord::DestroyAssociationAsyncJob"
+                },
+                ":args": [
+                  {
+                    "owner_model_name": "BookDestroyAsync",
+                    "owner_id": 1,
+                    "association_class": "Tag",
+                    "association_ids": [
+                      2
+                    ],
+                    "association_primary_key_column": "id",
+                    "ensuring_owner_was_method": null,
+                    "_aj_ruby2_keywords": [
+                      "owner_model_name",
+                      "owner_id",
+                      "association_class",
+                      "association_ids",
+                      "association_primary_key_column",
+                      "ensuring_owner_was_method"
+                    ]
+                  }
+                ],
+                ":queue": "default",
+                ":priority": null
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "2026-12-24 10:34:55.313483",
+                "2026-12-24 10:34:55.313483",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                1,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                2,
+                "BookDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"tags_count\" = COALESCE(\"books\".\"tags_count\", 0) + $1 WHERE \"books\".\"id\" = $2",
+              "name": "BookDestroyAsync Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" IN ($1, $2)",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "inner[1].value.job_id",
+            "inner[1].value.enqueued_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 141,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": {
+            "job_class": "ActiveRecord::DestroyAssociationAsyncJob",
+            "job_id": "74682599-ad4f-4f68-836f-8a1b57d7ebf9",
+            "provider_job_id": null,
+            "queue_name": "default",
+            "priority": null,
+            "arguments": [
+              {
+                "owner_model_name": "BookDestroyAsync",
+                "owner_id": 1,
+                "association_class": "Tag",
+                "association_ids": [
+                  1
+                ],
+                "association_primary_key_column": "id",
+                "ensuring_owner_was_method": null,
+                "_aj_ruby2_keywords": [
+                  "owner_model_name",
+                  "owner_id",
+                  "association_class",
+                  "association_ids",
+                  "association_primary_key_column",
+                  "ensuring_owner_was_method"
+                ]
+              }
+            ],
+            "executions": 0,
+            "exception_executions": {
+            },
+            "locale": "en",
+            "timezone": null,
+            "enqueued_at": "2026-12-24T10:34:55.325782160Z",
+            "scheduled_at": null,
+            ":job": {
+              "__class": "ActiveRecord::DestroyAssociationAsyncJob"
+            },
+            ":args": [
+              {
+                "owner_model_name": "BookDestroyAsync",
+                "owner_id": 1,
+                "association_class": "Tag",
+                "association_ids": [
+                  1
+                ],
+                "association_primary_key_column": "id",
+                "ensuring_owner_was_method": null,
+                "_aj_ruby2_keywords": [
+                  "owner_model_name",
+                  "owner_id",
+                  "association_class",
+                  "association_ids",
+                  "association_primary_key_column",
+                  "ensuring_owner_was_method"
+                ]
+              }
+            ],
+            ":queue": "default",
+            ":priority": null
+          },
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.job_id",
+            "value.enqueued_at"
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 147
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 ORDER BY \"tags\".\"id\" ASC LIMIT $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 ORDER BY \"tags\".\"id\" ASC LIMIT $2",
+              "name": "Tag Load",
+              "binds": [
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 6,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_the_has_many_through_to_be_deleted_with_custom_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_the_has_many_through_to_be_deleted_with_custom_primary_key",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 118
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_many_throughs\" DEFAULT VALUES RETURNING \"through_key\"",
+              "name": "DlKeyedHasManyThrough Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_many_throughs\" DEFAULT VALUES RETURNING \"through_key\"",
+              "name": "DlKeyedHasManyThrough Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_joins\" (\"destroy_async_parent_id\", \"dl_keyed_has_many_through_id\") VALUES ($1, $2) RETURNING \"joins_key\"",
+              "name": "DlKeyedJoin Create",
+              "binds": [
+                6,
+                2
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_joins\" (\"destroy_async_parent_id\", \"dl_keyed_has_many_through_id\") VALUES ($1, $2) RETURNING \"joins_key\"",
+              "name": "DlKeyedJoin Create",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                6
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                6
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                6
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                6
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_joins\"",
+              "name": "DlKeyedJoin Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_many_throughs\"",
+              "name": "DlKeyedHasManyThrough Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parents\".* FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParent Load",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"joins_key\" IN ($1, $2) ORDER BY \"dl_keyed_joins\".\"joins_key\" ASC LIMIT $3",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"joins_key\" = $1",
+              "name": "DlKeyedJoin Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"joins_key\" = $1",
+              "name": "DlKeyedJoin Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parents\".* FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParent Load",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" WHERE \"dl_keyed_has_many_throughs\".\"through_key\" IN ($1, $2) ORDER BY \"dl_keyed_has_many_throughs\".\"through_key\" ASC LIMIT $3",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                2,
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_has_many_throughs\" WHERE \"dl_keyed_has_many_throughs\".\"through_key\" = $1",
+              "name": "DlKeyedHasManyThrough Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_has_many_throughs\" WHERE \"dl_keyed_has_many_throughs\".\"through_key\" = $1",
+              "name": "DlKeyedHasManyThrough Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_many_throughs\"",
+              "name": "DlKeyedHasManyThrough Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_joins\"",
+              "name": "DlKeyedJoin Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_enqueues_the_has_many_to_be_deleted_with_custom_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_enqueues_the_has_many_to_be_deleted_with_custom_primary_key",
+      "line": 286,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 294
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_manies\" (\"many_key\") VALUES ($1) RETURNING \"many_key\"",
+              "name": "DlKeyedHasMany Create",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_manies\"",
+              "name": "DlKeyedHasMany Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parents\".* FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParent Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1 ORDER BY \"dl_keyed_has_manies\".\"many_key\" ASC LIMIT $2",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                5,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_manies\"",
+              "name": "DlKeyedHasMany Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_many",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_many",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 267
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "EssayDestroyAsync Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "EssayDestroyAsync Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "Arr, matey!",
+                "2026-12-24 10:34:55.917649",
+                "2026-12-24 10:34:55.917649",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"essays\" SET \"book_id\" = $1 WHERE \"essays\".\"id\" = $2",
+              "name": "EssayDestroyAsync Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"essays\" SET \"book_id\" = $1 WHERE \"essays\".\"id\" = $2",
+              "name": "EssayDestroyAsync Update",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"essays\"",
+              "name": "EssayDestroyAsync Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"id\" IN ($1, $2) ORDER BY \"essays\".\"id\" ASC LIMIT $3",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "EssayDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "EssayDestroyAsync Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"essays\"",
+              "name": "EssayDestroyAsync Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_many_associated_with_composite_primary_key",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_many_associated_with_composite_primary_key",
+      "line": 302,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__record": "Cpk::BookDestroyAsync",
+            "attributes": {
+              "author_id": 1,
+              "id": 1,
+              "title": null,
+              "revision": null,
+              "order_id": null,
+              "shop_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\") VALUES ($1, $2) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::BookDestroyAsync Create",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_chapters\" (\"author_id\", \"id\", \"book_id\", \"title\") VALUES ($1, $2, $3, $4) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::ChapterDestroyAsync Create",
+              "binds": [
+                1,
+                1,
+                1,
+                "Chapter 1"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_chapters\" (\"author_id\", \"id\", \"book_id\", \"title\") VALUES ($1, $2, $3, $4) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::ChapterDestroyAsync Create",
+              "binds": [
+                1,
+                2,
+                1,
+                "Chapter 2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_chapters\".* FROM \"cpk_chapters\" WHERE \"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"book_id\" = $2",
+              "name": "Cpk::ChapterDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"cpk_books\" WHERE \"cpk_books\".\"author_id\" = $1 AND \"cpk_books\".\"id\" = $2",
+              "name": "Cpk::BookDestroyAsync Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 307,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "at": 311,
+          "expected": {
+            "args": [
+              {
+                "__proc": 312
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"cpk_chapters\"",
+              "name": "Cpk::ChapterDestroyAsync Count"
+            },
+            {
+              "sql": "SELECT \"cpk_books\".* FROM \"cpk_books\" WHERE \"cpk_books\".\"author_id\" = $1 AND \"cpk_books\".\"id\" = $2 LIMIT $3",
+              "name": "Cpk::BookDestroyAsync Load",
+              "binds": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_chapters\".* FROM \"cpk_chapters\" WHERE (\"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"id\" IN ($2, $3) OR \"cpk_chapters\".\"author_id\" = $4 AND \"cpk_chapters\".\"id\" IN ($5, $6)) ORDER BY \"cpk_chapters\".\"author_id\" ASC, \"cpk_chapters\".\"id\" ASC LIMIT $7",
+              "name": "Cpk::ChapterDestroyAsync Load",
+              "binds": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"cpk_chapters\" WHERE \"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"id\" = $2",
+              "name": "Cpk::ChapterDestroyAsync Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"cpk_chapters\" WHERE \"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"id\" = $2",
+              "name": "Cpk::ChapterDestroyAsync Destroy",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"cpk_chapters\"",
+              "name": "Cpk::ChapterDestroyAsync Count"
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 321,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 320,
+          "expected": {
+            "__regexp": "\"cpk_chapters\"\\.\"author_id\" ="
+          },
+          "value": "DELETE FROM \"cpk_chapters\" WHERE \"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"id\" = $2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 33
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 321,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 320,
+          "expected": {
+            "__regexp": "\"cpk_chapters\"\\.\"author_id\" ="
+          },
+          "value": "DELETE FROM \"cpk_chapters\" WHERE \"cpk_chapters\".\"author_id\" = $1 AND \"cpk_chapters\".\"id\" = $2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 33
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_many_ensures_function_for_parent",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_many_ensures_function_for_parent",
+      "line": 345,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 355,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 355
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be treasure"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tags\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Tag Create",
+              "binds": [
+                "Der be rum"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parent_soft_deletes\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "DestroyAsyncParentSoftDelete Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                1,
+                "DestroyAsyncParentSoftDelete",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"destroy_async_parent_soft_deletes\" SET \"tags_count\" = COALESCE(\"destroy_async_parent_soft_deletes\".\"tags_count\", 0) + $1 WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $2",
+              "name": "DestroyAsyncParentSoftDelete Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"tag_id\", \"taggable_type\", \"taggable_id\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                2,
+                "DestroyAsyncParentSoftDelete",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"destroy_async_parent_soft_deletes\" SET \"tags_count\" = COALESCE(\"destroy_async_parent_soft_deletes\".\"tags_count\", 0) + $1 WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $2",
+              "name": "DestroyAsyncParentSoftDelete Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "DestroyAsyncParentSoftDelete"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" IN ($1, $2)",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_soft_delete_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            }
+          ]
+        },
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 362
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"destroy_async_parent_soft_deletes\" SET \"deleted\" = $1 WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $2",
+              "name": "DestroyAsyncParentSoftDelete Update",
+              "binds": [
+                true,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" IN ($1, $2) ORDER BY \"tags\".\"id\" ASC LIMIT $3",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
+              "name": "Tag Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"tags\"",
+              "name": "Tag Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 8,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_many_with_STI_parent_class_destroys_all_children_class_records",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_many_with_STI_parent_class_destroys_all_children_class_records",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 281
+              },
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "2026-12-24 10:34:55.589995",
+                "2026-12-24 10:34:55.589995",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"type\", \"book_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "LongEssayDestroyAsync Create",
+              "binds": [
+                "LongEssayDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"type\", \"book_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ShortEssayDestroyAsync Create",
+              "binds": [
+                "ShortEssayDestroyAsync",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"essays\"",
+              "name": "EssayDestroyAsync Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"id\" IN ($1, $2) ORDER BY \"essays\".\"id\" ASC LIMIT $3",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1,
+                2,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "LongEssayDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "ShortEssayDestroyAsync Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"essays\"",
+              "name": "EssayDestroyAsync Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_one",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_one",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 234
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"content\" (\"title\") VALUES ($1) RETURNING \"id\"",
+              "name": "Content Create",
+              "binds": [
+                "hello"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "BookDestroyAsync Create",
+              "binds": [
+                "Arr, matey!",
+                "2026-12-24 10:34:55.491522",
+                "2026-12-24 10:34:55.491522",
+                "2026-12-24"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"book_destroy_async_id\" = $1 LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"content\" SET \"book_destroy_async_id\" = $1 WHERE \"content\".\"id\" = $2",
+              "name": "Content Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "BookDestroyAsync"
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"book_id\" = $1",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "BookDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"content\"",
+              "name": "Content Count"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1 LIMIT $2",
+              "name": "BookDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"id\" = $1 ORDER BY \"content\".\"id\" ASC LIMIT $2",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content_positions\".* FROM \"content_positions\" WHERE \"content_positions\".\"content_id\" = $1 LIMIT $2",
+              "name": "ContentPosition Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"content\" WHERE \"content\".\"id\" = $1",
+              "name": "Content Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"content\"",
+              "name": "Content Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_has_one_ensures_function_for_parent",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_has_one_ensures_function_for_parent",
+      "line": 370,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 379
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_ones\" DEFAULT VALUES RETURNING \"has_one_key\"",
+              "name": "DlKeyedHasOne Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parent_soft_deletes\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "DestroyAsyncParentSoftDelete Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_soft_delete_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"dl_keyed_has_ones\" SET \"destroy_async_parent_soft_delete_id\" = $1 WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $2",
+              "name": "DlKeyedHasOne Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" INNER JOIN \"taggings\" ON \"tags\".\"id\" = \"taggings\".\"tag_id\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                "DestroyAsyncParentSoftDelete"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 386
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"destroy_async_parent_soft_deletes\" SET \"deleted\" = $1 WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $2",
+              "name": "DestroyAsyncParentSoftDelete Update",
+              "binds": [
+                true,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            },
+            {
+              "sql": "SELECT \"destroy_async_parent_soft_deletes\".* FROM \"destroy_async_parent_soft_deletes\" WHERE \"destroy_async_parent_soft_deletes\".\"id\" = $1 LIMIT $2",
+              "name": "DestroyAsyncParentSoftDelete Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $1 ORDER BY \"dl_keyed_has_ones\".\"has_one_key\" ASC LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"has_one_key\" = $1",
+              "name": "DlKeyedHasOne Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"dl_keyed_has_ones\"",
+              "name": "DlKeyedHasOne Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_not_enqueue_the_job_if_transaction_is_not_committed",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_not_enqueue_the_job_if_transaction_is_not_committed",
+      "line": 328,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 334,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"destroy_async_parents\" DEFAULT VALUES RETURNING \"parent_id\"",
+              "name": "DestroyAsyncParent Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dl_keyed_has_manies\" (\"many_key\") VALUES ($1) RETURNING \"many_key\"",
+              "name": "DlKeyedHasMany Create",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_ones\".* FROM \"dl_keyed_has_ones\" WHERE \"dl_keyed_has_ones\".\"destroy_async_parent_id\" = $1 LIMIT $2",
+              "name": "DlKeyedHasOne Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_manies\".* FROM \"dl_keyed_has_manies\" WHERE \"dl_keyed_has_manies\".\"many_key\" = $1",
+              "name": "DlKeyedHasMany Load",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_joins\".* FROM \"dl_keyed_joins\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedJoin Load",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "SELECT \"dl_keyed_has_many_throughs\".* FROM \"dl_keyed_has_many_throughs\" INNER JOIN \"dl_keyed_joins\" ON \"dl_keyed_has_many_throughs\".\"through_key\" = \"dl_keyed_joins\".\"dl_keyed_has_many_through_id\" WHERE \"dl_keyed_joins\".\"destroy_async_parent_id\" = $1",
+              "name": "DlKeyedHasManyThrough Load",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"destroy_async_parents\" WHERE \"destroy_async_parents\".\"parent_id\" = $1",
+              "name": "DestroyAsyncParent Destroy",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 334,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_test.rb::DestroyAssociationAsyncTest#test_polymorphic_belongs_to",
+      "class": "DestroyAssociationAsyncTest",
+      "name": "test_polymorphic_belongs_to",
+      "line": 213,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 219
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"essays\" (\"name\", \"writer_id\", \"writer_type\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EssayDestroyAsync Create",
+              "binds": [
+                "Der be treasure",
+                "1",
+                "Author"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"essays\" WHERE \"essays\".\"id\" = $1",
+              "name": "EssayDestroyAsync Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\"",
+              "name": "Author Count"
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"id\" = $1 LIMIT $2",
+              "name": "EssayDestroyAsync Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 ORDER BY \"authors\".\"id\" ASC LIMIT $2",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1000
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"posts\" WHERE \"posts\".\"author_id\" = $1 AND \"posts\".\"title\" = $2",
+              "name": "Post Delete All",
+              "binds": [
+                1,
+                "So I was thinking"
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"authors\" WHERE \"authors\".\"id\" = $1",
+              "name": "Author Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\"",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

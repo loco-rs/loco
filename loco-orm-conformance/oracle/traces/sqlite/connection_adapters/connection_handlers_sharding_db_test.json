@@ -142,7 +142,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_calling_connected_to_on_a_non_existent_role_for_shard_raises",
@@ -283,7 +284,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_calling_connected_to_on_a_non_existent_shard_raises",
@@ -424,7 +426,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_can_swap_roles_while_shard_swapping_is_prohibited",
@@ -490,7 +493,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_cannot_swap_shards_while_prohibited",
@@ -1560,7 +1564,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard",
@@ -1773,7 +1778,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_retrieves_proper_connection_with_nested_connected_to",
@@ -1886,7 +1892,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_same_shards_across_clusters",
@@ -2200,7 +2207,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_granular_shards_and_roles_in_a_multi_threaded_environment",
@@ -2435,7 +2443,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_shards_and_roles_in_a_multi_threaded_environment",
@@ -2556,7 +2565,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_shards_globally_in_a_multi_threaded_environment",
