@@ -151,6 +151,13 @@ fn ct_eq_compares() {
     assert!(!ct_eq("abc", "ab"));
 }
 
+/// A server-side store this build has.
+const SERVER_SIDE: SessionStoreKind = if cfg!(loco_db) {
+    SessionStoreKind::Database
+} else {
+    SessionStoreKind::Redis
+};
+
 #[test]
 fn remember_needs_a_server_side_store() {
     let mut config = crate::tests_cfg::config::test_config();
@@ -165,7 +172,7 @@ fn remember_needs_a_server_side_store() {
     assert!(err.contains("server-side session store"), "{err}");
 
     let session = config.auth.as_mut().unwrap().session.as_mut().unwrap();
-    session.store = SessionStoreKind::Database;
+    session.store = SERVER_SIDE;
     // remember-me that expires with the session never restores anything
     let err = validate(&config).unwrap_err().to_string();
     assert!(err.contains("longer than auth.session.ttl"), "{err}");
@@ -719,7 +726,7 @@ fn logs_name_a_series_by_its_hash_never_its_value() {
 
 fn configured(f: impl FnOnce(&mut SessionConfig)) -> Config {
     let mut session = SessionConfig {
-        store: SessionStoreKind::Database,
+        store: SERVER_SIDE,
         ..Default::default()
     };
     f(&mut session);

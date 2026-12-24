@@ -5,10 +5,12 @@ use std::{
     env,
     ffi::OsString,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
 use crate::{Error, Result};
+
+const NOT_COMPILED: &str = "the app did not compile";
 
 /// The running binary, read at start: after a rebuild the path the system
 /// reports is the replaced file's.
@@ -43,14 +45,18 @@ impl Binary {
         run_cargo(cargo)
     }
 
-    /// Builds `examples/<name>.rs` and returns the program.
+    /// Builds `examples/<name>.rs` and returns the program. Cargo says where it
+    /// is: not beside this binary when that was built into another folder.
     pub(super) fn build_example(&self, name: &str) -> Result<PathBuf> {
         let mut cargo = self.cargo_build();
         cargo.args(["--quiet", "--example", name]);
-        run_cargo(cargo)?;
-        let mut file = OsString::from(name);
-        file.push(env::consts::EXE_SUFFIX);
-        Ok(self.dir().join("examples").join(file))
+        cargo.arg("--message-format=json-render-diagnostics");
+        let out = cargo.stderr(Stdio::inherit()).output()?;
+        if !out.status.success() {
+            return Err(Error::string(NOT_COMPILED));
+        }
+        built_example(&out.stdout, name)
+            .ok_or_else(|| Error::string("cargo did not say where it put the program"))
     }
 
     /// Replaces this process with the rebuilt binary, same arguments. Returns
@@ -79,8 +85,17 @@ fn run_cargo(mut cargo: Command) -> Result<()> {
     if status.success() {
         Ok(())
     } else {
-        Err(Error::string("the app did not compile"))
+        Err(Error::string(NOT_COMPILED))
     }
+}
+
+/// The program of the example `name` in cargo's JSON messages.
+fn built_example(messages: &[u8], name: &str) -> Option<PathBuf> {
+    String::from_utf8_lossy(messages)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|message| message["target"]["name"] == name)
+        .find_map(|message| message["executable"].as_str().map(PathBuf::from))
 }
 
 /// The flags for the profile whose output directory is `dir`
@@ -96,6 +111,23 @@ fn profile_args(dir: &Path) -> Vec<OsString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cargo_names_the_folder_of_the_program() {
+        let messages = concat!(
+            r#"{"reason":"compiler-artifact","target":{"name":"app"},"executable":null}"#,
+            "\n",
+            r#"{"reason":"compiler-artifact","target":{"name":"script"},"executable":"/elsewhere/debug/examples/script"}"#,
+            "\n",
+            r#"{"reason":"build-finished","success":true}"#,
+            "\n",
+        );
+        assert_eq!(
+            built_example(messages.as_bytes(), "script"),
+            Some(PathBuf::from("/elsewhere/debug/examples/script"))
+        );
+        assert_eq!(built_example(messages.as_bytes(), "app"), None);
+    }
 
     #[test]
     fn the_profile_follows_the_output_directory() {
