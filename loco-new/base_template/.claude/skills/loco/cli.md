@@ -80,7 +80,7 @@ With `--json`: `output` (array)
 
 Roll back the last migration, or add a number to roll back several (i.e. `rollback 2`)
 
-- `[STEPS]`: The number of migrations to rollback (default `1`)
+- `[STEPS]`: The number of migrations to rollback [default: 1]
 
 With `--json`: `output` (array)
 
@@ -171,6 +171,15 @@ Carry over the migration records of a database Loco 1.x migrated
 Record in `schema_migrations` the migrations `seaql_migrations` lists as applied, once every one of them is in the app
 
 - `--dry-run`: Print what would be recorded and change nothing
+
+With `--json`: `output` (array)
+
+## `cargo loco db migrations repair`
+
+Clear a migration that stopped half way, dropping an invalid index it left. Without a flag, only when nothing it did is in the database
+
+- `--applied`: Record it as applied: you did the rest of it by hand
+- `--reverted`: Record it as not applied: you undid what it did
 
 With `--json`: `output` (array)
 
