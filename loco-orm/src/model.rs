@@ -1615,9 +1615,9 @@ impl<'a, M: Model> Draft<'a, M> {
                 Some((_, Node::Bind(bind))) => {
                     let stored = crate::model::column_index(M::COLUMNS, name)
                         .and_then(|at| self.record.and_then(|r| r.__bind_at(at)));
-                    !stored
-                        .as_ref()
-                        .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
+                    !stored.as_ref().is_some_and(|s| {
+                        crate::write::same_value(crate::facts::facts::<M>(), name, s, bind)
+                    })
                 }
                 Some(_) => true,
             },
@@ -3064,7 +3064,7 @@ pub trait Record: Keyed {
                 Query::<Self>::raw().into_ast()
             };
             // A reload is by key: it reads a soft-deleted row too.
-            crate::query::lift_soft_delete::<Self>(&mut ast);
+            crate::query::lift_soft_delete(crate::facts::facts::<Self>(), &mut ast);
             ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -3081,7 +3081,7 @@ pub trait Record: Keyed {
         let row = row_filter::<Self>(self);
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
-            crate::query::lift_soft_delete::<Self>(&mut ast);
+            crate::query::lift_soft_delete(crate::facts::facts::<Self>(), &mut ast);
             ast.and_filter(row);
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)

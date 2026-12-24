@@ -1,9 +1,3 @@
-{%- set_global feature_list = [] -%}
-{%- if settings.features.names | length > 0 -%}
-    {%- for name in settings.features.names -%}
-        {%- set_global feature_list = feature_list | concat(with=['"' ~ name ~ '"']) -%}
-    {%- endfor -%}
-{%- endif -%}
 [workspace]
 
 [package]
@@ -32,7 +26,7 @@ unused_must_use = "deny"
 loco-rs = { {{settings.loco_version_text}} {%- if not settings.features.default_features  %}, default-features = false {%- endif %} }
 
 [dependencies]
-loco-rs = { workspace = true {% if feature_list | length > 0 %}, features = {{feature_list}}{% endif %} }
+loco-rs = { workspace = true {% if settings.features.names | length > 0 %}, features = [{% for name in settings.features.names %}"{{ name }}"{% if not loop.last %}, {% endif %}{% endfor %}]{% endif %} }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = [

@@ -519,6 +519,9 @@ fn digest_column<M: Model>(password: &str) -> Option<&'static str> {
 
 /// Whether `column` is where a virtual password's digest goes.
 pub(crate) fn is_digest<M: Model>(column: &str) -> bool {
+    if const { M::PASSWORDS.is_empty() } {
+        return false;
+    }
     column.strip_suffix("_digest").is_some_and(|attribute| {
         M::PASSWORDS
             .iter()
@@ -529,6 +532,9 @@ pub(crate) fn is_digest<M: Model>(column: &str) -> bool {
 /// Whether a password is among `values` whose digest is not made yet. It is made when something
 /// reads it, and else by [`settled`].
 pub(crate) fn unsettled<M: Model, V: AssignedValues>(values: &V) -> bool {
+    if const { M::PASSWORDS.is_empty() } {
+        return false;
+    }
     M::PASSWORDS.iter().any(|password| {
         matches!(values.value(password), Some(Bind::Text(plain)) if !plain.is_empty())
             && digest_column::<M>(password)
@@ -538,6 +544,9 @@ pub(crate) fn unsettled<M: Model, V: AssignedValues>(values: &V) -> bool {
 
 /// `password = nil` clears the digest whatever was assigned before.
 pub(crate) fn cleared<M: Model, V: AssignedValues>(values: &mut V, password: &str) {
+    if const { M::PASSWORDS.is_empty() } {
+        return;
+    }
     if M::PASSWORDS.contains(&password)
         && let Some(Bind::Null(logical)) = values.value(password)
         && let Some(digest) = digest_column::<M>(password)
@@ -569,41 +578,71 @@ where
     M: Model,
     V: AssignedValues + Send + 'static,
 {
+    // `const`: a model without a password compiles none of the hashing.
+    if const { M::PASSWORDS.is_empty() } {
+        return Ok(values);
+    }
     if !unsettled::<M, V>(&values) {
         M::__assigned(&mut values, false);
         return Ok(values);
     }
+    settled_off(values, settle_here::<M, V>).await
+}
+
+/// `settle` run on `values` away from the workers. It knows no model: an async body keeps what
+/// follows an `await` even when a constant says it is never reached, so a body per model would
+/// compile the hashing task for each of them.
+fn settled_off<V: Send + 'static>(
+    mut values: V,
+    settle: fn(&mut V),
+) -> std::pin::Pin<Box<dyn Future<Output = Result<V>> + Send>> {
     Box::pin(hashing::off_the_workers(move || {
-        settle_here::<M, V>(&mut values);
+        settle(&mut values);
         values
     }))
-    .await
+}
+
+/// `settle` run on `values` once `challenges` are checked, away from the workers.
+fn settled_after<V: AssignedValues + Send + 'static>(
+    mut values: V,
+    challenges: Vec<(&'static str, String, String)>,
+    settle: fn(&mut V),
+) -> std::pin::Pin<Box<dyn Future<Output = Result<V>> + Send>> {
+    Box::pin(hashing::off_the_workers(move || {
+        let mut passed = String::from(" ");
+        for (attribute, stored, challenge) in challenges {
+            if verify(&stored, &challenge) {
+                passed.push_str(attribute);
+                passed.push(' ');
+            }
+        }
+        values.put(PASSED, Bind::Text(passed));
+        settle(&mut values);
+        values
+    }))
 }
 
 /// [`settled`] for every row of a bulk write, all in one turn.
 ///
 /// # Errors
 /// As [`hashing::off_the_workers`].
-pub(crate) async fn settled_rows<M, V>(mut rows: Vec<V>) -> Result<Vec<V>>
+pub(crate) async fn settled_rows<M, V>(rows: Vec<V>) -> Result<Vec<V>>
 where
     M: Model,
     V: AssignedValues + Send + 'static,
 {
+    if const { M::PASSWORDS.is_empty() } {
+        return Ok(rows);
+    }
     if !rows.iter().any(unsettled::<M, V>) {
         return Ok(rows);
     }
-    Box::pin(hashing::off_the_workers(move || {
-        for row in &mut rows {
-            settle_here::<M, V>(row);
-        }
-        rows
-    }))
-    .await
+    settled_off(rows, |rows| rows.iter_mut().for_each(settle_here::<M, V>)).await
 }
 
 /// [`settled`] on the calling thread, for the code that is not async.
 pub(crate) fn settle_here<M: Model, V: AssignedValues>(values: &mut V) {
-    if unsettled::<M, V>(values) {
+    if const { !M::PASSWORDS.is_empty() } && unsettled::<M, V>(values) {
         M::__assigned(values, true);
     }
 }
@@ -617,7 +656,7 @@ where
     M: Model,
     V: AssignedValues + Send + 'static,
 {
-    if M::PASSWORDS.is_empty() {
+    if const { M::PASSWORDS.is_empty() } {
         return Ok(values);
     }
     M::__assigned(&mut values, false);
@@ -631,19 +670,7 @@ where
     if challenges.is_empty() {
         return settled::<M, V>(values).await;
     }
-    Box::pin(hashing::off_the_workers(move || {
-        let mut passed = String::from(" ");
-        for (attribute, stored, challenge) in challenges {
-            if verify(&stored, &challenge) {
-                passed.push_str(attribute);
-                passed.push(' ');
-            }
-        }
-        values.put(PASSED, Bind::Text(passed));
-        settle_here::<M, V>(&mut values);
-        values
-    }))
-    .await
+    settled_after(values, challenges, settle_here::<M, V>).await
 }
 
 /// `(attribute, the stored digest, the challenge)` of each challenge among `values`.

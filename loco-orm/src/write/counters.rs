@@ -263,12 +263,22 @@ fn statement<M: Writable>(
         return Ok(None);
     }
     if let Some(lock) = M::LOCK_VERSION {
-        sets.push((lock, bumped::<M>(lock, &Bind::Null(LogicalType::Integer))));
+        sets.push((
+            lock,
+            bumped(
+                crate::facts::facts::<M>(),
+                lock,
+                &Bind::Null(LogicalType::Integer),
+            ),
+        ));
     }
     if let Some(named) = touch {
         for column in M::UPDATED_AT.iter().copied().chain(named.iter().copied()) {
             if !sets.iter().any(|(name, _)| *name == column) {
-                sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+                sets.push((
+                    column,
+                    Node::Bind(stamp_bind(crate::facts::facts::<M>(), column, now)),
+                ));
             }
         }
     }
@@ -298,7 +308,7 @@ where
     ast.returning = if M::SELECT_STAR {
         vec!["*"]
     } else {
-        super::column_names::<M>()
+        super::column_names(crate::facts::facts::<M>())
     };
     let statement = crate::render::update(&ast, db.dialect())?
         .labelled(M::NAME, crate::ast::StatementKind::Update);
