@@ -123,6 +123,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `console` and `eval` without `--write` also refuse requests other than `GET`, `HEAD` and `OPTIONS`, SQL functions that act outside the transaction, enqueues, and storage and cache writes.
 - In `console` and `eval`, the transactions, sessions, cache writes and in-process jobs of a handler called with `app.` stay inside the sandbox, and read-only mode refuses them. `ctx.db.acquire()` is refused there. Both show why a request was refused.
 - Ctrl-C in `cargo loco console` stops the running line and keeps the session. `Post::pluck("title")` and `delete()` are callable.
+- `loco_rs::orm::console::rhai` holds the parts of Rhai that a console extension is written with, no longer the whole crate; add `rhai` to your `Cargo.toml` for the rest. The `console` feature without `sqlite` or `postgres` is a build error that says so.
 - loco-orm: `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running.
 - A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
 - `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them.
