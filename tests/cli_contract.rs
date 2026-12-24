@@ -55,6 +55,10 @@ fn scratch() -> &'static Path {
     })
 }
 
+/// The database of a command that is not about one, a file where it runs. The
+/// example's own setting is the server's shared schema, which it would migrate.
+const SQLITE: &str = "sqlite://contract.sqlite?mode=rwc";
+
 fn run(args: &[&str]) -> Output {
     run_with_input(args, "")
 }
@@ -67,6 +71,7 @@ fn run_with_input(args: &[&str], input: &str) -> Output {
         .current_dir(scratch())
         .env("LOCO_ENV", "test")
         .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env("ORM_PG_URL", SQLITE)
         .env_remove("LOCO_MASTER_KEY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -338,6 +343,7 @@ fn sigterm_stops_the_server_with_status_0() {
         .current_dir(&dir)
         .env("LOCO_ENV", "test")
         .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env("ORM_PG_URL", SQLITE)
         .env_remove("LOCO_MASTER_KEY")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -404,6 +410,7 @@ fn credentials_round_trip_and_config_masks_them() {
             .current_dir(&dir)
             .env("LOCO_ENV", "test")
             .env("LOCO_CONFIG_FOLDER", &config)
+            .env("ORM_PG_URL", SQLITE)
             .env_remove("LOCO_MASTER_KEY")
             .stdin(Stdio::null())
             .output()
@@ -669,6 +676,12 @@ impl Production {
                 dir: scratch().join(format!("{test}_setup")),
             };
             app.prepare();
+            // It only makes the schema: its own is the one other tests share.
+            let config = app.dir.join("config/production.yaml");
+            let yaml = std::fs::read_to_string(&config).unwrap();
+            let left = yaml.replace("auto_migrate: true", "auto_migrate: false");
+            assert_ne!(yaml, left);
+            std::fs::write(&config, left).unwrap();
             let sql = format!("DROP SCHEMA IF EXISTS {schema} CASCADE; CREATE SCHEMA {schema}");
             for sql in sql.split(';') {
                 let ran = app.run(&["eval", &format!("sql(\"{sql}\")"), "--write"]);
