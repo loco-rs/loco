@@ -10,7 +10,7 @@ sidebar:
 - Create a clean branch in your code repo.
 - Update the Loco version in your main `Cargo.toml`
 - Consult with the [CHANGELOG](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md) to find breaking changes and refactorings you should do (if any).
-- Run `cargo loco app update` to bring the files Loco wrote for you up to date, as Rails' `app:update`. It asks `(y)es (n)o (d)iff (m)erge` for each file that differs; `--pretend` only reports, `--yes` takes every change, `--all` covers every file of the template, and `--fix` applies code changes (the `src/workers/` to `src/jobs/` rename; the code in it you [turn into jobs](#background-work-is-a-job)).
+- Run `cargo loco app update` to bring the files Loco wrote for you up to date, as Rails' `app:update`. It asks `(y)es (n)o (d)iff (m)erge` for each file that differs, and shows the difference before it asks to replace a file you have; answering `a` takes the rest of the new files and still asks about those. `--pretend` only reports. `--yes` takes every change, prints what it replaced, and refuses while one of those files has changes git does not have, so commit first. A file with unresolved conflict markers stops the command. `--all` covers every file of the template, and `--fix` applies code changes (the `src/workers/` to `src/jobs/` rename; the code in it you [turn into jobs](#background-work-is-a-job)).
 - Run `cargo loco doctor` inside your project to verify that your app and environment is compatible with the new version
 
 As always, if anything turns wrong, [open an issue](https://github.com/loco-rs/loco/issues) and ask for help.
@@ -1122,7 +1122,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 `console` and `eval` without `--write` now also refuse requests other than `GET`, `HEAD` and `OPTIONS`, and SQL functions that act outside the transaction. See [Use the console](/docs/how-to/use-the-console#what-a-read-only-session-does).
 
-`cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference. `--pretend` only reports.
+`cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference, which it shows first. `--pretend` only reports.
 
 ## Jobs of dead workers come back, and jobs follow transactions
 

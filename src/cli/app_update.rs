@@ -24,7 +24,7 @@ pub(super) enum AppCommands {
     #[command(after_help = "Examples:
  $ cargo loco app update            ask about each changed file
  $ cargo loco app update --pretend  show the differences, change nothing
- $ cargo loco app update --yes      take every change
+ $ cargo loco app update --yes      take every change; stops at uncommitted files
  $ cargo loco app update --fix      apply code changes, such as renames")]
     Update {
         /// Compare every file of the template, not only the framework's own
@@ -95,7 +95,16 @@ pub(super) fn run(command: &AppCommands, flags: OutputArgs) -> Result<Reply, Cli
         run_fixes(&root, mode, &mut prompt)
     } else {
         let plan = app_update::plan(&root, *all, &templates()?).map_err(failed)?;
-        run_files(&root, &plan, mode, &mut prompt)
+        run_files(&root, &plan, mode, &mut prompt).map_err(|e| unanswered(e, *all))
+    }
+}
+
+/// `--all` does not take `--yes`: do not name it as the way out.
+fn unanswered(error: CliError, all: bool) -> CliError {
+    if all && error.code == "needs_confirmation" {
+        error.hint("run it in a terminal, or with --all --pretend to see the differences")
+    } else {
+        error
     }
 }
 
@@ -126,19 +135,25 @@ enum Answer {
 struct Prompt<R, W> {
     input: R,
     out: W,
-    /// `a`: yes to everything left.
+    /// `a`: yes to everything left that replaces nothing of the app's.
     all: bool,
 }
 
 impl<R: BufRead, W: Write> Prompt<R, W> {
-    /// Rails' `(y)es (n)o (d)iff (m)erge`, plus `a`ll and `q`uit.
+    /// Rails' `(y)es (n)o (d)iff (m)erge`, plus `a`ll and `q`uit. A change that
+    /// `replaces` a file of the app shows its diff first and is asked about
+    /// after `a` too: nothing records what `loco new` wrote, so any difference
+    /// may be an edit.
     fn ask(
         &mut self,
         question: &str,
         shown_diff: impl Fn() -> String,
         mergeable: bool,
+        replaces: bool,
     ) -> std::io::Result<Answer> {
-        if self.all {
+        if replaces {
+            writeln!(self.out, "{}", shown_diff().trim_end())?;
+        } else if self.all {
             return Ok(Answer::Yes);
         }
         let merge = if mergeable { "m" } else { "" };
@@ -163,7 +178,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
                 _ => writeln!(
                     self.out,
                     "  y - yes, take this change\n  n - no, keep yours\n  a - all, take this \
-                     and every later change\n  q - quit, change nothing more\n  d - diff, show \
+                     and every later one that replaces no file of yours\n  q - quit, change nothing more\n  d - diff, show \
                      what differs{}\n  h - help",
                     if mergeable {
                         "\n  m - merge, keep both (LOCO_MERGE names a merge tool)"
@@ -209,6 +224,104 @@ fn merge(root: &Path, file: &FileUpdate) -> Result<&'static str, CliError> {
     }
 }
 
+/// A file `merge` left for a person to finish. The template's own text may
+/// hold such lines.
+fn has_conflict_markers(file: &FileUpdate) -> bool {
+    let marked = |text: &[u8]| {
+        let starts = |marker: &[u8]| text.split(|b| *b == b'\n').any(|l| l.starts_with(marker));
+        starts(b"<<<<<<< ") && starts(b">>>>>>> ")
+    };
+    file.current.as_deref().is_some_and(marked) && !marked(&file.updated)
+}
+
+/// Those of `paths` whose content git does not have: edited, untracked or
+/// ignored. `None` when the app is not in a git repository.
+fn uncommitted<'a>(root: &Path, paths: &[&'a str]) -> Option<Vec<&'a str>> {
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(root)
+            .arg("--literal-pathspecs")
+            .args(args)
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let prefix = git(&["rev-parse", "--show-prefix"])?;
+    let prefix = prefix.trim_end_matches('\n');
+    let mut args = vec![
+        "status",
+        "--porcelain",
+        "-z",
+        "--no-renames",
+        "--untracked-files=all",
+        "--ignored=matching",
+        "--",
+    ];
+    args.extend(paths);
+    let status = git(&args)?;
+    // `XY path`, from the repository's root; an ignored folder ends in `/`.
+    let dirty: Vec<&str> = status
+        .split('\0')
+        .filter_map(|entry| entry.get(3..))
+        .collect();
+    Some(
+        paths
+            .iter()
+            .copied()
+            .filter(|path| {
+                let path = format!("{prefix}{path}");
+                dirty
+                    .iter()
+                    .any(|d| *d == path || (d.ends_with('/') && path.starts_with(d)))
+            })
+            .collect(),
+    )
+}
+
+/// Stops before the first write when a file must not be replaced.
+fn check_replaced(root: &Path, plan: &[FileUpdate], mode: Mode) -> Result<(), CliError> {
+    let replaced = || {
+        plan.iter()
+            .filter(|f| f.current.is_some() && !f.identical())
+    };
+    let marked: Vec<&str> = replaced()
+        .filter(|f| has_conflict_markers(f))
+        .map(|f| f.path.as_str())
+        .collect();
+    if !marked.is_empty() {
+        return Err(CliError::new(
+            "conflict_markers",
+            format!("unresolved conflict markers in: {}", marked.join(", ")),
+        )
+        .hint("nothing was changed; resolve them, then run `cargo loco app update` again"));
+    }
+    if mode == Mode::Yes {
+        let paths: Vec<&str> = replaced().map(|f| f.path.as_str()).collect();
+        let lost = if paths.is_empty() {
+            Vec::new()
+        } else {
+            uncommitted(root, &paths).unwrap_or_default()
+        };
+        if !lost.is_empty() {
+            return Err(CliError::new(
+                "uncommitted_changes",
+                format!(
+                    "--yes would overwrite changes git does not have, in: {}",
+                    lost.join(", ")
+                ),
+            )
+            .exit(output::ExitCode::NeedsConfirmation)
+            .hint(
+                "nothing was changed; commit these files first, or run without --yes in a \
+                 terminal to be asked about each",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn run_files<R: BufRead, W: Write>(
     root: &Path,
     plan: &[FileUpdate],
@@ -221,6 +334,9 @@ fn run_files<R: BufRead, W: Write>(
             "{changed} files differ from the templates"
         ))
         .hint("rerun with --pretend to see them, or --yes to take every change"));
+    }
+    if matches!(mode, Mode::Yes | Mode::Ask) {
+        check_replaced(root, plan, mode)?;
     }
 
     let mut files = Vec::new();
@@ -252,7 +368,7 @@ fn run_files<R: BufRead, W: Write>(
                     };
                     let mergeable = file.merged().is_some();
                     match prompt
-                        .ask(&question, || file.diff(), mergeable)
+                        .ask(&question, || file.diff(), mergeable, !new)
                         .map_err(failed)?
                     {
                         Answer::Yes => {
@@ -275,7 +391,8 @@ fn run_files<R: BufRead, W: Write>(
         };
         let mut entry = json!({ "path": file.path, "status": status });
         text.push(format!("{status:>12}  {}", file.path));
-        if mode == Mode::Pretend && !file.identical() {
+        // What `--yes` replaced was not shown before.
+        if !file.identical() && (mode == Mode::Pretend || (mode == Mode::Yes && !new)) {
             let shown = file.diff();
             text.push(shown.trim_end().to_string());
             entry["diff"] = Value::String(shown);
@@ -341,7 +458,7 @@ fn run_fixes<R: BufRead, W: Write>(
             Mode::Ask | Mode::CannotAsk => {
                 let question = format!("{}?", change.description);
                 match prompt
-                    .ask(&question, || fix_diff(change), false)
+                    .ask(&question, || fix_diff(change), false, false)
                     .map_err(failed)?
                 {
                     Answer::Yes => {
@@ -453,14 +570,130 @@ mod tests {
     }
 
     #[test]
-    fn all_takes_the_rest_and_quit_stops() {
+    fn an_overwrite_shows_what_it_replaces_before_it_asks() {
         let tree = app();
-        let report = run_files(&tree.root, &plan(), Mode::Ask, &mut prompt("a\n")).unwrap();
+        let mut asked = prompt("y\nn\nn\n");
+        run_files(&tree.root, &plan(), Mode::Ask, &mut asked).unwrap();
+        let shown = String::from_utf8(asked.out).unwrap();
+        let diff = shown.find("-old\n+new\n").expect("the diff is shown");
+        assert!(diff < shown.find("Overwrite a?").unwrap(), "{shown}");
+        let (_, second) = shown.split_once("Overwrite a?").unwrap();
+        assert!(
+            second.find("-old\n+new\n") < second.find("Overwrite b?"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn all_takes_new_files_and_stops_at_changed_ones() {
+        let tree = app();
+        let mut plan = plan();
+        plan.insert(0, update("0", None, "made\n"));
+        plan.push(update("f", None, "made\n"));
+        // `a` at a new file, no to `a`, `a` again at `b`: the end of the input
+        // is not reached because the new files after it are not asked about.
+        let mut asked = prompt("a\nn\na\n");
+        let report = run_files(&tree.root, &plan, Mode::Ask, &mut asked).unwrap();
         assert_eq!(
             statuses(&report, "files"),
-            ["updated", "updated", "identical", "created"]
+            [
+                "created",
+                "skipped",
+                "updated",
+                "identical",
+                "created",
+                "created"
+            ]
         );
+        assert_eq!(fs::read_to_string(tree.root.join("a")).unwrap(), "old\n");
+    }
 
+    #[test]
+    fn a_file_with_conflict_markers_is_refused() {
+        for mode in [Mode::Ask, Mode::Yes] {
+            let tree = app();
+            let left = "<<<<<<< yours\nold\n=======\nnew\n>>>>>>> loco\n";
+            fs::write(tree.root.join("b"), left).unwrap();
+            let mut plan = plan();
+            plan[1].current = Some(left.into());
+            let error = run_files(&tree.root, &plan, mode, &mut prompt("m\nm\nm\n"))
+                .err()
+                .expect("refused");
+            assert_eq!(error.code, "conflict_markers");
+            assert!(error.message.contains(" b"), "{error}");
+            assert_eq!(fs::read_to_string(tree.root.join("a")).unwrap(), "old\n");
+            assert_eq!(fs::read_to_string(tree.root.join("b")).unwrap(), left);
+            assert!(!tree.root.join("d/e").exists());
+            // Looking is allowed.
+            run_files(&tree.root, &plan, Mode::Pretend, &mut prompt("")).unwrap();
+        }
+    }
+
+    fn git(root: &Path, args: &[&str]) {
+        let done = Command::new("git")
+            .current_dir(root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+
+    #[test]
+    fn yes_refuses_files_with_changes_git_does_not_have() {
+        // The app is a folder of the repository, as in a monorepo.
+        let tree = app();
+        let root = tree.root.join("app");
+        fs::create_dir(&root).unwrap();
+        for file in ["a", "b"] {
+            fs::write(root.join(file), "old\n").unwrap();
+        }
+        git(&tree.root, &["init", "-q"]);
+        git(&tree.root, &["add", "app/a"]);
+        git(&tree.root, &["commit", "-qm", "a"]);
+        let two = &plan()[..2];
+
+        // `b` is untracked.
+        let error = run_files(&root, two, Mode::Yes, &mut prompt(""))
+            .err()
+            .expect("refused");
+        assert_eq!(error.code, "uncommitted_changes");
+        assert_eq!(error.exit, output::ExitCode::NeedsConfirmation);
+        assert!(error.message.ends_with(": b"), "{error}");
+        assert_eq!(fs::read_to_string(root.join("a")).unwrap(), "old\n");
+
+        // Ignored: git does not have it either.
+        fs::write(root.join(".gitignore"), "b\n").unwrap();
+        let error = run_files(&root, two, Mode::Yes, &mut prompt(""))
+            .err()
+            .expect("refused");
+        assert!(error.message.ends_with(": b"), "{error}");
+
+        // Edited since the commit.
+        git(&tree.root, &["add", "-f", "app/b"]);
+        git(&tree.root, &["commit", "-qm", "b"]);
+        fs::write(root.join("a"), "edited\n").unwrap();
+        let error = run_files(&root, two, Mode::Yes, &mut prompt(""))
+            .err()
+            .expect("refused");
+        assert!(error.message.ends_with(": a"), "{error}");
+
+        fs::write(root.join("a"), "old\n").unwrap();
+        let report = run_files(&root, two, Mode::Yes, &mut prompt("")).unwrap();
+        assert_eq!(statuses(&report, "files"), ["updated", "updated"]);
+    }
+
+    #[test]
+    fn yes_reports_what_it_replaced() {
+        let tree = app();
+        let report = run_files(&tree.root, &plan(), Mode::Yes, &mut prompt("")).unwrap();
+        assert!(report.text.contains("-old\n+new\n"), "{}", report.text);
+        assert!(report.json["files"][0]["diff"].is_string());
+        assert!(report.json["files"][3].get("diff").is_none());
+    }
+
+    #[test]
+    fn quit_stops() {
         let tree = app();
         let report = run_files(&tree.root, &plan(), Mode::Ask, &mut prompt("q\n")).unwrap();
         assert_eq!(
@@ -512,5 +745,8 @@ mod tests {
             .expect("needs an answer");
         assert_eq!(error.exit, output::ExitCode::NeedsConfirmation);
         assert_eq!(fs::read_to_string(tree.root.join("a")).unwrap(), "old\n");
+        // `--all` refuses `--yes`.
+        assert!(error.hint.as_deref().unwrap().contains("--yes"));
+        assert!(!unanswered(error, true).hint.unwrap().contains("--yes"));
     }
 }
