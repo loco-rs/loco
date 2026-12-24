@@ -140,11 +140,17 @@ impl Redis {
             .build(manager)
             .await
             .map_err(err)?;
-        let mut conn = pool.get().await.map_err(err)?;
+        let unreachable = |e: &dyn std::fmt::Display| {
+            err(format!(
+                "{e}. Start the Redis server, or correct `auth.session.redis_uri` (without it, \
+                 `cache.uri`) in config/<env>.yaml"
+            ))
+        };
+        let mut conn = pool.get().await.map_err(|e| unreachable(&e))?;
         redis::cmd("PING")
             .query_async::<()>(&mut *conn)
             .await
-            .map_err(err)?;
+            .map_err(|e| unreachable(&e))?;
         drop(conn);
         Ok(Self { pool })
     }

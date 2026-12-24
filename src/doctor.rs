@@ -706,6 +706,15 @@ fn queue_advice(err: &str) -> String {
     }
 }
 
+/// [`queue_advice`], or what to do about a queue that takes no connection.
+fn queue_connect_advice(err: &crate::Error) -> String {
+    #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+    if let Some(failure) = bgworker::unreachable::QueueUnreachable::of(err) {
+        return format!("{failure}\n   {}", failure.hint());
+    }
+    queue_advice(&err.to_string())
+}
+
 /// Checks the queue's connection.
 pub async fn check_queue(config: &Config) -> Check {
     match bgworker::create_queue_provider(config).await {
@@ -718,10 +727,15 @@ pub async fn check_queue(config: &Config) -> Check {
             Err(err) => Check {
                 status: CheckStatus::NotOk,
                 message: format!("{}: {}", queue.describe(), QUEUE_CONN_FAILED),
-                description: Some(queue_advice(&err.to_string())),
+                description: Some(queue_connect_advice(&err)),
             },
         },
-        _ => Check {
+        Err(err) => Check {
+            status: CheckStatus::NotOk,
+            message: QUEUE_CONN_FAILED.to_string(),
+            description: Some(queue_connect_advice(&err)),
+        },
+        Ok(None) => Check {
             status: CheckStatus::NotConfigure,
             message: QUEUE_NOT_CONFIGURED.to_string(),
             description: None,
@@ -759,6 +773,24 @@ pub fn check_published_loco_version() -> Result<Check> {
 mod tests {
     use super::{check_production_safety, CheckStatus};
     use crate::config::Config;
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_queue_that_takes_no_connection_is_a_failure() {
+        let mut config = crate::tests_cfg::config::test_config();
+        config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        config.queue = Some(
+            serde_json::from_value(serde_json::json!({
+                "kind": "Sqlite", "uri": "sqlite://no/such/folder/queue.sqlite?mode=rwc",
+            }))
+            .unwrap(),
+        );
+        let check = super::check_queue(&config).await;
+        assert_eq!(check.status, CheckStatus::NotOk, "{check:?}");
+        let advice = check.description.unwrap();
+        assert!(advice.contains("sqlite://no/such/folder/queue.sqlite"));
+        assert!(advice.contains("folder of the file"), "{advice}");
+    }
 
     /// A production config with nothing wrong with it.
     fn config(overrides: &str) -> Config {

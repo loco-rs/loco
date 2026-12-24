@@ -4,6 +4,7 @@ use std::time::Duration;
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 #[cfg(loco_db)]
 use super::transactional::{self, SameDatabase};
+use super::unreachable::QueueUnreachable;
 use super::{
     process::{self, Processes},
     sql::{in_list, stored, to_job, Claim, Driver},
@@ -479,7 +480,8 @@ async fn checkout(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
 }
 
 async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
-    let mut conn_opts: PgConnectOptions = cfg.uri.parse()?;
+    let failed = |err: sqlx::Error| QueueUnreachable::wrap(&cfg.uri, err);
+    let mut conn_opts: PgConnectOptions = cfg.uri.parse().map_err(failed)?;
     if !cfg.enable_logging {
         conn_opts = conn_opts.disable_statement_logging();
     }
@@ -489,10 +491,11 @@ async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
         .idle_timeout(Duration::from_millis(cfg.idle_timeout))
         .acquire_timeout(Duration::from_millis(cfg.connect_timeout));
     // The pool also opens its `min_connections` on the runtime it is made on.
-    Ok(logins()
+    logins()
         .spawn(options.connect_with(conn_opts))
         .await
-        .unwrap_or(Err(sqlx::Error::PoolClosed))?)
+        .unwrap_or(Err(sqlx::Error::PoolClosed))
+        .map_err(failed)
 }
 
 /// Initialize job tables
@@ -1450,7 +1453,7 @@ async fn build_provider(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) 
         "Creating job queue provider"
     );
     process::check(&qcfg.process)?;
-    let pool = connect(qcfg).await.map_err(Box::from)?;
+    let pool = connect(qcfg).await?;
     let registry = JobRegistry::new();
     let token = CancellationToken::new(); // Create the token
     Ok(PgQueue {

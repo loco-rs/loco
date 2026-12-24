@@ -5,6 +5,7 @@ use std::{
     time::Duration,
 };
 
+use super::unreachable::QueueUnreachable;
 use super::{
     execution::Execution,
     process::{self, ProcessId, Processes},
@@ -286,6 +287,7 @@ impl Worker {
 
 /// Whether a failed command may well succeed when it is repeated.
 fn is_transient(err: &Error) -> bool {
+    let err = QueueUnreachable::of(err).map_or(err, QueueUnreachable::cause);
     let Error::Redis(err) = err else {
         return false;
     };
@@ -305,7 +307,7 @@ impl Default for JobRegistry {
 }
 
 fn connect(url: &str) -> Result<RedisPool> {
-    let client = Client::open(url.to_string())?;
+    let client = Client::open(url.to_string()).map_err(|err| QueueUnreachable::wrap(url, err))?;
     Ok(client)
 }
 
@@ -399,7 +401,11 @@ async fn get_connection(client: &RedisPool) -> Result<Connection> {
         .set_response_timeout(Some(CLIENT_RESPONSE_TIMEOUT));
     let conn = client
         .get_multiplexed_async_connection_with_config(&config)
-        .await?;
+        .await
+        .map_err(|err| {
+            let at = client.get_connection_info().addr().to_string();
+            QueueUnreachable::wrap(&format!("redis://{at}"), err)
+        })?;
     Ok(conn)
 }
 
@@ -1739,6 +1745,16 @@ pub(super) mod tests {
         tests_cfg::redis::{setup_redis_container, TestRedis},
     };
     use chrono::Utc;
+
+    /// A worker keeps trying to record a job's result while Redis is away.
+    #[tokio::test]
+    async fn a_refused_connection_is_transient() {
+        let client = connect("redis://127.0.0.1:9").unwrap();
+        let Err(err) = get_connection(&client).await else {
+            panic!("nothing listens on port 9");
+        };
+        assert!(is_transient(&err), "{err}");
+    }
 
     /// Every queue the built-in workers enqueue on is polled without being
     /// listed in `queue.queues`, or its jobs would sit unread.

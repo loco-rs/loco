@@ -1478,6 +1478,11 @@ impl AppCopy {
             .env("LOCO_ENV", "test")
             .env("LOCO_CONFIG_FOLDER", self.dir.join("config"))
             .env("ORM_PG_URL", &self.uri)
+            // `runner` builds the script next to the program that runs it.
+            .env(
+                "CARGO_TARGET_DIR",
+                binary().ancestors().nth(2).expect("target/debug/<name>"),
+            )
             .env("EDITOR", "true")
             .env_remove("LOCO_MASTER_KEY")
             .stdin(Stdio::null());
@@ -1803,6 +1808,59 @@ fn a_database_that_is_down_has_a_hint() {
         let (value, code) = app.json(args);
         assert_eq!(code, 0, "{args:?}: {value}");
     }
+}
+
+/// The same for the queue, and `doctor` does not call it "not configured".
+#[test]
+fn a_queue_that_is_down_has_a_hint() {
+    let app = AppCopy::new("queue_down", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let ours = "kind: Sqlite\n  uri: sqlite://queue.sqlite?mode=rwc";
+    assert!(yaml.contains(ours), "{yaml}");
+    let mut queues = vec![
+        (
+            "kind: Postgres\n  uri: postgres://loco:s3cret@127.0.0.1:9/jobs\n  connect_timeout: 300"
+                .to_string(),
+            "postgres://127.0.0.1:9/jobs",
+            "start the queue's server",
+        ),
+        (
+            "kind: Sqlite\n  uri: sqlite://no/folder/queue.sqlite?mode=rwc".to_string(),
+            "sqlite://no/folder/queue.sqlite",
+            "check that the folder of the file exists",
+        ),
+    ];
+    if let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") {
+        let server = server.trim_end_matches('/');
+        queues.push((
+            format!("kind: Postgres\n  uri: {server}/loco_cli_no_such_database"),
+            "/loco_cli_no_such_database",
+            "create the queue's database",
+        ));
+    }
+    for (queue, at, hint) in queues {
+        std::fs::write(&config, yaml.replace(ours, &queue)).unwrap();
+        for args in [&["jobs", "list"][..], &["jobs", "tidy"], &["eval", "1"]] {
+            let (value, code) = app.json(args);
+            assert_eq!(code, 1, "{args:?}: {value}");
+            let error = &value["error"];
+            assert_eq!(error["code"], "queue_unreachable", "{args:?}: {value}");
+            assert!(error["message"].as_str().unwrap().contains(at), "{value}");
+            assert!(error["hint"].as_str().unwrap().starts_with(hint), "{value}");
+            assert!(!value.to_string().contains("s3cret"), "{value}");
+        }
+    }
+}
+
+#[test]
+fn an_import_names_the_file_it_cannot_find() {
+    let app = AppCopy::new("import_missing", None);
+    let (value, code) = app.json(&["jobs", "import", "--file", "no.yaml"]);
+    assert_eq!(code, 4, "{value}");
+    assert_eq!(value["error"]["code"], "not_found", "{value}");
+    let message = value["error"]["message"].as_str().unwrap();
+    assert!(message.contains("`no.yaml`"), "{value}");
 }
 
 /// What is left undone is said, and `db status` fails on a migration that
