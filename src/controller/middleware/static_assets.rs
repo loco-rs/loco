@@ -9,15 +9,22 @@
 //! if either is missing, it returns an error. If the files exist, the
 //! middleware is added to the router to serve static files.
 
-use std::path::PathBuf;
+use std::{convert::Infallible, path::PathBuf};
 
-use axum::http::header::{HeaderValue, CACHE_CONTROL};
+use axum::extract::Request;
+use axum::http::header::{
+    HeaderValue, CACHE_CONTROL, IF_MATCH, IF_MODIFIED_SINCE, IF_NONE_MATCH, IF_UNMODIFIED_SINCE,
+    RANGE,
+};
+use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
+use tower::{service_fn, ServiceExt};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
+use super::spa;
 use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
 
 /// Static asset middleware configuration
@@ -31,8 +38,9 @@ pub struct StaticAssets {
     /// Assets location
     #[serde(default = "default_folder_config")]
     pub folder: FolderConfig,
-    /// Fallback page for a case when no asset exists. Useful for SPA
-    /// (single page app) where routes are virtual.
+    /// Page for a file that does not exist, sent with `404`. When it is an
+    /// `index.html`, a path without a file extension gets it with `200`: a
+    /// single-page app's route.
     #[serde(default = "default_fallback")]
     pub fallback: PathBuf,
     /// Enable `precompressed_gzip`
@@ -109,7 +117,32 @@ impl MiddlewareLayer for StaticAssets {
             )));
         }
 
-        let serve_dir = ServeDir::new(&self.folder.path).fallback(ServeFile::new(&self.fallback));
+        // The page for a missing file is a 404, except an app shell
+        // (`index.html`) standing in for a client-side route.
+        let shell = self.fallback.file_name().is_some_and(|f| f == "index.html");
+        let page = ServeFile::new(&self.fallback);
+        let missing = service_fn(move |mut req: Request| {
+            let page = page.clone();
+            async move {
+                // Those are about the file that was asked for.
+                for name in [
+                    IF_MODIFIED_SINCE,
+                    IF_UNMODIFIED_SINCE,
+                    IF_NONE_MATCH,
+                    IF_MATCH,
+                    RANGE,
+                ] {
+                    req.headers_mut().remove(name);
+                }
+                let is_route = shell && spa::is_client_route(req.uri().path());
+                let mut res = page.oneshot(req).await?;
+                if !is_route && res.status() == StatusCode::OK {
+                    *res.status_mut() = StatusCode::NOT_FOUND;
+                }
+                Ok::<_, Infallible>(res)
+            }
+        });
+        let serve_dir = ServeDir::new(&self.folder.path).fallback(missing);
 
         // Create static service with cache control if configured
         let static_service = if let Some(cache_control) = &self.cache_control {

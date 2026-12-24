@@ -839,33 +839,51 @@ array_item! {
 /// An element of a multi-dimensional array, read from PostgreSQL's binary element encoding.
 #[doc(hidden)]
 pub trait BinaryElement: ArrayItem {
-    /// The value in `bytes`; `None` when they are not of this type.
-    fn from_pg_binary(bytes: &[u8]) -> Option<Self>;
+    /// The value in `bytes`, of the type `oid`; `None` when they are not of this type.
+    fn from_pg_binary(oid: u32, bytes: &[u8]) -> Option<Self>;
 }
 
+/// PostgreSQL's type numbers of the elements that are converted.
+const OID_INT2: u32 = 21;
+const OID_INT4: u32 = 23;
+const OID_FLOAT8: u32 = 701;
+
 macro_rules! binary_be {
-    ($($t:ty),+) => {$(
+    ($($t:ty $(, $oid:ident as $from:ty => $convert:expr)*;)+) => {$(
         impl BinaryElement for $t {
-            fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
-                Some(Self::from_be_bytes(bytes.try_into().ok()?))
+            fn from_pg_binary(oid: u32, bytes: &[u8]) -> Option<Self> {
+                match oid {
+                    $($oid => Some($convert(<$from>::from_be_bytes(bytes.try_into().ok()?))),)*
+                    _ => Some(Self::from_be_bytes(bytes.try_into().ok()?)),
+                }
             }
         }
     )+};
 }
-binary_be!(i16, i32, i64, f32, f64);
+#[allow(clippy::cast_possible_truncation, reason = "as a single `f32` is read")]
+const fn narrowed(wide: f64) -> f32 {
+    wide as f32
+}
+binary_be! {
+    i16;
+    i32, OID_INT2 as i16 => Self::from;
+    i64, OID_INT2 as i16 => Self::from, OID_INT4 as i32 => Self::from;
+    f32, OID_FLOAT8 as f64 => narrowed;
+    f64;
+}
 
 impl BinaryElement for bool {
-    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+    fn from_pg_binary(_: u32, bytes: &[u8]) -> Option<Self> {
         <[u8; 1]>::try_from(bytes).ok().map(|[b]| b != 0)
     }
 }
 impl BinaryElement for String {
-    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+    fn from_pg_binary(_: u32, bytes: &[u8]) -> Option<Self> {
         Self::from_utf8(bytes.to_vec()).ok()
     }
 }
 impl BinaryElement for Uuid {
-    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+    fn from_pg_binary(_: u32, bytes: &[u8]) -> Option<Self> {
         Self::from_slice(bytes).ok()
     }
 }
@@ -905,9 +923,16 @@ pub fn parse_pg_binary_array(bytes: &[u8]) -> Option<(Vec<usize>, Vec<Option<&[u
     Some((dims, items))
 }
 
+/// The type number of a binary array's elements; 0 when it is cut short.
+fn element_oid(bytes: &[u8]) -> u32 {
+    let oid = bytes.get(8..12).and_then(|b| b.try_into().ok());
+    oid.map_or(0, u32::from_be_bytes)
+}
+
 /// The elements of a binary array cut into rows of `width` (a 2-D array, or one plane of a 3-D
 /// one); a NULL or unreadable element is `bad`.
 fn grid<T: BinaryElement>(
+    oid: u32,
     items: &[Option<&[u8]>],
     width: usize,
     bad: impl Fn() -> Error + Copy,
@@ -916,7 +941,7 @@ fn grid<T: BinaryElement>(
         .chunks(width.max(1))
         .map(|line| {
             line.iter()
-                .map(|item| T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad))
+                .map(|item| T::from_pg_binary(oid, (*item).ok_or_else(bad)?).ok_or_else(bad))
                 .collect()
         })
         .collect()
@@ -940,7 +965,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
             [_, width] => *width,
             _ => return Err(bad()),
         };
-        grid(&items, width, bad).map(Some)
+        grid(element_oid(&bytes), &items, width, bad).map(Some)
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
@@ -971,7 +996,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
         };
         items
             .chunks((rows * width).max(1))
-            .map(|plane| grid(plane, width, bad))
+            .map(|plane| grid(element_oid(&bytes), plane, width, bad))
             .collect::<Result<_>>()
             .map(Some)
     }
@@ -998,7 +1023,7 @@ impl<T: ArrayItem> SqlType for Vec<Option<T>> {
         )
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        nullable_array(row, index)
+        T::decode_array_nullable(row, index)
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {

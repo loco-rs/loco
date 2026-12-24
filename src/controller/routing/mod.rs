@@ -2,7 +2,9 @@
 //! [`Route`] knows its verbs, [`Pattern`], name, controller and action, and
 //! what it runs ([`Endpoint`]).
 
+mod args;
 mod compile;
+mod host;
 pub(crate) mod params;
 mod pattern;
 mod report;
@@ -13,6 +15,7 @@ mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
+pub use host::subdomain;
 pub use params::{path, PathArgs, PathParams};
 pub use pattern::{Pattern, Segment};
 pub use report::{RouteFilter, RouteReport, RouteRow};

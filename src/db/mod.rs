@@ -11,7 +11,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use loco_orm::{
-    migrate::{DatabaseTasks, DbConfig, Migrator, Status},
+    migrate::{DatabaseTasks, DbConfig, MigrationState, Migrator, Status},
     Db, Writable,
 };
 
@@ -19,9 +19,15 @@ mod clock;
 pub mod encryption;
 pub(crate) mod own;
 #[cfg(test)]
+mod run_tests;
+mod runs;
+#[cfg(test)]
 mod scope_tests;
 
 pub use clock::OrmClock;
+
+pub use runs::MigrationFailed;
+pub(crate) use runs::{repair, rollback, show_status, Runs};
 
 use crate::{
     app::{AppContext, Hooks},
@@ -179,6 +185,11 @@ pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock)
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
         .clock(OrmClock(clock.clone()));
+    if config.query_log_tags {
+        // As Rails: a comment with the request's id makes each statement a new
+        // one, which a cache of prepared statements would fill up with.
+        options = options.prepared_statements(false);
+    }
     if let Some(replica) = &config.replica_uri {
         options = options.replica_url(replica.clone());
     }
@@ -189,7 +200,7 @@ pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock)
         options = options.on_statement(|event| {
             tracing::debug!(
                 target: "loco_rs::db",
-                sql = event.sql(),
+                sql = %event.loggable_sql(),
                 elapsed_ms = u64::try_from(event.elapsed().as_millis()).unwrap_or(u64::MAX),
                 "statement"
             );
@@ -242,15 +253,39 @@ pub async fn create(db_uri: &str) -> Result<()> {
 /// Create the database unless it is there (`db prepare`): Rails' `Created database
 /// 'name'` when it was created, `None` when it already existed.
 ///
+/// It connects to the database first, so a role that may not create databases is only refused
+/// when there is one to create.
+///
 /// # Errors
 ///
 /// When the URI has no database name, or the server refuses.
 pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
+    if !db_uri.starts_with("sqlite:") {
+        match Db::connect(db_uri).await {
+            Ok(db) => {
+                db.close().await;
+                return Ok(None);
+            }
+            Err(loco_orm::Error::NoDatabase { .. }) => {}
+            Err(err) => return Err(err.into()),
+        }
+    }
     let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
     let created = Db::create_database(db_uri, options.as_deref()).await?;
     Ok(created.then(|| {
         loco_orm::migrate::TaskMessage::Created(DbConfig::primary(db_uri).database()).to_string()
     }))
+}
+
+/// An error when the URI names a SQLite file that is not there: connecting would create it.
+pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
+    if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
+        return Err(Error::string(&format!(
+            "the database '{}' does not exist. Run `cargo loco db prepare` to create it",
+            DbConfig::primary(db_uri).database()
+        )));
+    }
+    Ok(())
 }
 
 /// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
@@ -327,6 +362,7 @@ pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
             elapsed_ms = u64::try_from(applied.elapsed.as_millis()).unwrap_or(u64::MAX),
             "migration finished"
         ),
+        Event::Message { version, line } => tracing::info!(version, "{line}"),
         Event::MigrationUnknown { version, name } => tracing::warn!(
             version,
             name = name.as_str(),
@@ -367,8 +403,8 @@ fn unknown_line(version: i64, name: &str) -> String {
     )
 }
 
-/// `migrator` hands [`progress_line`] of each finished migration and [`unknown_line`] of each
-/// one the code does not have to `report`, and nothing else: the CLI's migrator, which prints the
+/// `migrator` hands [`progress_line`] of each finished migration, the messages migrations write
+/// and [`unknown_line`] of each one the code does not have to `report`, and nothing else: the CLI's migrator, which prints the
 /// lines instead of logging them.
 pub(crate) fn with_progress<F>(migrator: Migrator<'_>, report: F) -> Migrator<'_>
 where
@@ -376,6 +412,7 @@ where
 {
     migrator.on_event(move |event| match event {
         loco_orm::migrate::Event::MigrationFinished(applied) => report(&progress_line(applied)),
+        loco_orm::migrate::Event::Message { line, .. } => report(line),
         loco_orm::migrate::Event::MigrationUnknown { version, name } => {
             report(&unknown_line(*version, name));
         }
@@ -391,13 +428,19 @@ pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     })
 }
 
+/// [`cli_migrator`], with failures that name the migration.
+pub(crate) fn cli_runs<H: Hooks>(db: &Db) -> Runs<'_> {
+    Runs::new(db, cli_migrator::<H>(db))
+}
+
 /// Apply every pending migration.
 ///
 /// # Errors
 ///
 /// When a migration fails or another process holds the migration lock.
 pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
-    migrator::<H>(db).up().await?;
+    let runs = Runs::new(db, migrator::<H>(db));
+    runs.finish(runs.migrator.up()).await?;
     Ok(())
 }
 
@@ -407,7 +450,8 @@ pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
 ///
 /// When a migration cannot be reversed or fails.
 pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
-    migrator::<H>(db).down(steps).await?;
+    let runs = Runs::new(db, migrator::<H>(db));
+    runs.finish(runs.migrator.down(steps)).await?;
     Ok(())
 }
 
@@ -417,7 +461,8 @@ pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
 ///
 /// When a migration cannot be reversed or fails.
 pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
-    migrator::<H>(db).redo(steps).await?;
+    let runs = Runs::new(db, migrator::<H>(db));
+    runs.finish(runs.migrator.redo(steps)).await?;
     Ok(())
 }
 
@@ -427,7 +472,8 @@ pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
 ///
 /// When dropping or a migration fails.
 pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
-    migrator::<H>(db).reset().await?;
+    let runs = Runs::new(db, migrator::<H>(db));
+    runs.finish(runs.migrator.reset()).await?;
     Ok(())
 }
 
@@ -480,7 +526,8 @@ pub async fn unconverted_values(db: &Db) -> Result<Option<String>> {
     }
     Ok(Some(format!(
         "{} hold{} values written by Loco 1.x. Reading them fails, or they compare and sort \
-         wrongly without an error. Convert them with a migration: \
+         wrongly without an error: users whose `pid` is one of them cannot sign in. Convert them \
+         with the migration of step 3 of the upgrade guide, then run `cargo loco db migrate`: \
          https://loco.rs/docs/extras/upgrades/#step-3-values-stored-by-1x-on-sqlite",
         columns.join(", "),
         if columns.len() == 1 { "s" } else { "" },
@@ -523,12 +570,85 @@ pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Resul
     say_unconverted_values(db).await
 }
 
+/// The migrations of the code that `db` does not have, or has half of: one sentence that names
+/// them and the command to run. `None` when there are none.
+///
+/// # Errors
+///
+/// [`loco_orm::Error::UnimportedMigrations`], or when the database cannot be read.
+pub async fn unapplied_migrations<H: Hooks>(db: &Db) -> Result<Option<String>> {
+    Ok(unapplied_line(&migrator::<H>(db).status().await?))
+}
+
+fn unapplied_line(status: &[Status]) -> Option<String> {
+    let named = |state: MigrationState| -> Vec<String> {
+        status
+            .iter()
+            .filter(|s| s.state == state)
+            .map(|s| format!("{} {}", s.version, s.name))
+            .collect()
+    };
+    if let Some(stopped) = named(MigrationState::Dirty).first() {
+        return Some(format!(
+            "migration {stopped} stopped half way: no migration runs until `cargo loco db \
+             migrations repair` clears it"
+        ));
+    }
+    let pending = named(MigrationState::Pending);
+    (!pending.is_empty()).then(|| {
+        format!(
+            "{} not applied to the database: {}. Run `cargo loco db migrate`",
+            if pending.len() == 1 {
+                "1 migration is".to_string()
+            } else {
+                format!("{} migrations are", pending.len())
+            },
+            pending.join(", ")
+        )
+    })
+}
+
+/// Boot without `auto_migrate`: refuse a database of Loco 1.x, and log what is not applied. A
+/// database that cannot be read is left to whoever needs it.
+async fn warn_of_unapplied<H: Hooks>(db: &Db) -> Result<()> {
+    match unapplied_migrations::<H>(db).await {
+        Ok(Some(message)) => tracing::warn!("{message}"),
+        Ok(None) => {}
+        Err(Error::Orm(err)) if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) => {
+            return Err(Error::Orm(err));
+        }
+        Err(err) => tracing::warn!(error = %err, "could not read which migrations are applied"),
+    }
+    Ok(())
+}
+
+/// `cargo loco doctor`: whether every migration of the code is applied.
+pub(crate) async fn check_unapplied<H: Hooks>(db: &Db) -> crate::doctor::Check {
+    use crate::doctor::{Check, CheckStatus};
+    let (status, message, description) = match unapplied_migrations::<H>(db).await {
+        Ok(None) => (CheckStatus::Ok, "migrations: all applied", None),
+        Ok(problem) => (CheckStatus::NotOk, "migrations: not all applied", problem),
+        Err(err) => (
+            CheckStatus::NotOk,
+            "migrations: not read",
+            Some(err.to_string()),
+        ),
+    };
+    Check {
+        status,
+        message: message.to_string(),
+        description,
+    }
+}
+
 /// Boot-time convergence, with the config switches Loco has always had.
 ///
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
 /// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
-/// Loco 1.x migrated whose records were not carried over ([`check_imported`]). At the end, a
-/// warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
+/// Loco 1.x migrated whose records were not carried over ([`check_imported`]).
+///
+/// With `auto_migrate` off, such a database is refused too, and a warning names the migrations
+/// that are not applied. At the end, a warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
 ///
 /// # Errors
 ///
@@ -544,6 +664,8 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
         tracing::info!("auto migrating");
         crate::doctor::check_migrations::<H>()?;
         migrate::<H>(&ctx.db).await?;
+    } else {
+        warn_of_unapplied::<H>(&ctx.db).await?;
     }
 
     if config.dangerously_truncate {
@@ -554,7 +676,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 
     // Reads only, so a database that cannot be read is left to whoever needs it.
     match unconverted_values(&ctx.db).await {
-        Ok(Some(message)) => tracing::warn!("{message}"),
+        Ok(Some(message)) => tracing::error!("{message}"),
         Ok(None) => {}
         Err(err) => tracing::debug!(error = %err, "did not look for values of Loco 1.x"),
     }
@@ -755,6 +877,37 @@ mod progress_tests {
         assert_eq!(redo.len(), 2, "{redo:?}");
         assert_progress_line(&redo[0], 20_240_101_000_001, "create_posts", "reverted");
         assert_progress_line(&redo[1], 20_240_101_000_001, "create_posts", "migrated");
+        db.close().await;
+    }
+
+    struct Talkative;
+    impl Change for Talkative {
+        fn change(&self, s: &mut Schema) {
+            s.say("Making drafts");
+            s.say_subitem("empty");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_cli_migrator_prints_what_a_migration_says() {
+        let db = connect(
+            &crate::tests_cfg::config::test_config().database,
+            &crate::clock::Clock::system(),
+        )
+        .await
+        .unwrap();
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let heard = lines.clone();
+        let migrations = Migrations::new().add(20_240_101_000_001, "talkative", Talkative);
+        with_progress(Migrator::new(&db, migrations), move |line| {
+            heard.lock().unwrap().push(line.to_string());
+        })
+        .up()
+        .await
+        .unwrap();
+        let lines = lines.lock().unwrap().clone();
+        assert_eq!(lines[..2], ["-- Making drafts", "   -> empty"]);
+        assert_progress_line(&lines[2], 20_240_101_000_001, "talkative", "migrated");
         db.close().await;
     }
 

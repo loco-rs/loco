@@ -539,11 +539,11 @@ rename_index concurrently_schema [lite] DROP INDEX "old" ; CREATE INDEX "s"."ix_
 rename_index concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "ix_a"
 rename_index_to concurrently_schema [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
 rename_index_to concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "new"
-rebuild [lite] CREATE TABLE "tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "tags__new" ("tag") SELECT "tag" FROM "tags" ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+rebuild [lite] CREATE TABLE "tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "tags__new" (_rowid_, "tag") SELECT _rowid_, "tag" FROM "tags" ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
 rebuild [pg] CREATE TABLE "tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; INSERT INTO "tags__new" ("tag") SELECT "tag" FROM "tags" ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
 rebuild no copy [lite] CREATE TABLE "tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags"
 rebuild no copy [pg] CREATE TABLE "tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags"
-rebuild schema [lite] CREATE TABLE "s"."tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "s"."tags__new" ("tag") SELECT "tag" FROM "s"."tags" ; DROP TABLE "s"."tags" ; ALTER TABLE "s"."tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+rebuild schema [lite] CREATE TABLE "s"."tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "s"."tags__new" (_rowid_, "tag") SELECT _rowid_, "tag" FROM "s"."tags" ; DROP TABLE "s"."tags" ; ALTER TABLE "s"."tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
 rebuild schema [pg] CREATE TABLE "s"."tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; INSERT INTO "s"."tags__new" ("tag") SELECT "tag" FROM "s"."tags" ; DROP TABLE "s"."tags" ; ALTER TABLE "s"."tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
 add_fk valid [lite] ERR add_foreign_key without a rebuild is not supported on Sqlite
 add_fk valid [pg] ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT

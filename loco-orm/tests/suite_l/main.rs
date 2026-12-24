@@ -24,6 +24,7 @@ mod scratch;
 #[path = "../faultproxy/mod.rs"]
 mod faultproxy;
 
+mod array_widths;
 mod at_features_b;
 mod be_pool_stat;
 mod begin_guard;
@@ -47,7 +48,11 @@ mod qr_pg_unlogged;
 mod qr_pool_runtime;
 mod rr_features;
 mod runtime_attributes;
+mod runtime_ended;
 mod scope_joins;
+mod sqlite_open_race;
+mod sqlite_stream;
+mod sqlite_write_queue;
 mod sr_pool_preconnect;
 mod sr_role_pool_size;
 mod st_db_task_rows;

@@ -17,7 +17,6 @@ use std::collections::HashMap;
 
 use crate::ast::{Label, SqlText, Statement};
 use crate::error::Dialect;
-use crate::model::Model;
 use crate::types::Bind;
 
 /// Which write a shape is the text of.
@@ -50,7 +49,8 @@ thread_local! {
 
 /// The shape of a write of `columns` (in the order the statement writes them), or `None` when
 /// it cannot be cached: a column not in `M::COLUMNS`, past the 64th, or out of table order.
-pub(super) fn shape<M: Model>(
+pub(super) fn shape(
+    model: &crate::facts::Facts,
     write: Write,
     dialect: Dialect,
     columns: impl IntoIterator<Item = &'static str>,
@@ -58,7 +58,7 @@ pub(super) fn shape<M: Model>(
     let mut mask = 0u64;
     let mut last: Option<usize> = None;
     for name in columns {
-        let at = crate::model::column_index(M::COLUMNS, name)?;
+        let at = crate::model::column_index(model.columns, name)?;
         if at >= 64 || last.is_some_and(|last| at <= last) {
             return None;
         }
@@ -66,7 +66,7 @@ pub(super) fn shape<M: Model>(
         mask |= 1 << at;
     }
     Some(Shape(Key {
-        model: TypeId::of::<M>(),
+        model: model.type_id,
         write,
         dialect,
         columns: mask,

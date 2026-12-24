@@ -101,6 +101,8 @@ pub enum Resource {
     /// Settings that are safe in development and dangerous in production.
     ProductionSafety,
     Database,
+    /// Migrations of the code that the database does not have.
+    Migrations,
     Queue,
     Deps,
     PublishedLocoVersion,
@@ -287,6 +289,11 @@ pub async fn run_all<H: crate::app::Hooks>(
         [],
     );
 
+    #[cfg(loco_db)]
+    checks.insert(
+        Resource::Migrations,
+        crate::db::check_unapplied::<H>(&app_context.db).await,
+    );
     #[cfg(loco_db)]
     checks.insert(Resource::Schema, check_schema::<H>(&app_context.db).await);
 

@@ -506,8 +506,8 @@ async fn sqlite_lock_times_out() {
 
 #[tokio::test]
 async fn postgres_lock_times_out() {
-    let _turn = ADVISORY.lock().await;
-    let Some(db) = common::pg("w4_run_lock").await else {
+    // The migrator's lock is the database's: migrations of other tests would hold it too.
+    let Some((db, _)) = common::pg_database("w4_run_lock").await else {
         return;
     };
     let holder = db.acquire().await.unwrap();

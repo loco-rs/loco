@@ -3055,10 +3055,12 @@ SQLite cannot add or drop a constraint, change a column's type or nullability, o
 add a foreign key in place (`render` never writes it). For these operations `migrate`
 performs the documented rebuild inside the migration's transaction: create
 `<table>__new` with the new definition, copy rows, drop the old table, rename, and
-recreate indexes and every view whose SQL names the table. Foreign keys are switched
+recreate indexes and every view and trigger whose SQL names the table. The copy carries
+`rowid` and the `sqlite_sequence` counter over. Foreign keys are switched
 off with `PRAGMA foreign_keys = OFF` **before** the transaction begins (SQLite ignores
 the pragma inside one; `defer_foreign_keys` would still fire `ON DELETE` actions
-while the old table is dropped), only for a migration that contains a rebuild, and
+while the old table is dropped), only for a migration that contains a rebuild, at any
+depth of `change_table`, and
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back. The new definition
 comes from **replaying the recorded operations of all earlier migrations**
@@ -3075,8 +3077,8 @@ needs no catalog, and neither does a migration without statements, so nothing el
 recorded there. A reflected column keeps its declared
 type as `ColType::Raw`, so the rebuild adds no `loco_range_*`/`loco_len_*` check that
 existing rows could break; an anonymous foreign key or check gets a generated name, and
-a multi-column `UNIQUE` constraint becomes a unique index. A generated column, or an
-index mixing columns and expressions, fails with `Error::Unsupported` before any
+a multi-column `UNIQUE` constraint becomes a unique index. A generated column keeps its
+expression. An index mixing columns and expressions fails with `Error::Unsupported` before any
 statement. Adding a value to an enum used by an `enum_native` column rebuilds those
 tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
 (`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited

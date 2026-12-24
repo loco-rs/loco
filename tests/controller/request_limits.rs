@@ -80,3 +80,44 @@ async fn an_endpoint_can_have_its_own_largest_page() {
     assert_eq!(get(&app, "/export?page_size=500").await, "1 500");
     assert_eq!(get(&app, "/export?page=3&page_size=5000").await, "3 1000");
 }
+
+async fn upload(mut form: Multipart) -> Result<Response> {
+    let mut files = 0;
+    while let Some(field) = form.next_field().await? {
+        if field.name() == Some("file") {
+            loco_rs::attachments::Upload::from_field(field).await?;
+            files += 1;
+        }
+    }
+    format::text(&files.to_string())
+}
+
+/// One field of `size` bytes, posted to an app that takes 2 MB.
+async fn post_multipart(name: &str, size: usize) -> u16 {
+    let ctx = tests_cfg::app::get_app_context().await;
+    let mut routes = RouteSet::new();
+    routes.post("/upload", upload);
+    let app = boot::build_router::<tests_cfg::db::AppHook>(routes, ctx, axum::Router::new());
+    let body = format!(
+        "--b\r\ncontent-disposition: form-data; name=\"{name}\"; filename=\"a\"\r\n\r\n{}\r\n--b--\r\n",
+        "x".repeat(size)
+    );
+    let request = Request::post("/upload")
+        .header("content-type", "multipart/form-data; boundary=b")
+        .body(Body::from(body))
+        .unwrap();
+    app.unwrap()
+        .oneshot(request)
+        .await
+        .unwrap()
+        .status()
+        .as_u16()
+}
+
+#[tokio::test]
+async fn a_multipart_form_over_the_limit_is_too_large() {
+    assert_eq!(post_multipart("file", 1000).await, 200);
+    // The field is read, and the field is skipped.
+    assert_eq!(post_multipart("file", 3_000_000).await, 413);
+    assert_eq!(post_multipart("other", 3_000_000).await, 413);
+}

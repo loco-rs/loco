@@ -170,7 +170,7 @@ impl ErrorReporter {
                 // Logged here: the `log` sink leaves an unhandled error to its
                 // request, and there is none.
                 tracing::error!(
-                    error.msg = %message,
+                    error.msg = %instrumentation::scrub::text(message),
                     place = place.unwrap_or("unknown"),
                     "a statement did not run, and its error was dropped"
                 );

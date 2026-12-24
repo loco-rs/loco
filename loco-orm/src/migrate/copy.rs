@@ -8,7 +8,7 @@ use crate::error::{Dialect, Error, Result};
 use crate::exec::Executor;
 use crate::render::ddl::{quote, quote_table, render};
 
-use super::live::{read_for_copy, text_stmt};
+use super::live::{read, text_stmt};
 
 /// The options of `copy_table`.
 #[derive(Clone, Debug, Default)]
@@ -69,7 +69,7 @@ pub(super) async fn copy_table<E: Executor>(
             dialect: exec.dialect(),
         });
     }
-    let Some(live) = read_for_copy(exec, from).await? else {
+    let Some(live) = read(exec, from).await? else {
         return Err(Error::Configuration(format!(
             "copy_table: no table `{from}`"
         )));

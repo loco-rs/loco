@@ -82,8 +82,9 @@ pub enum Mode {
 /// `server.middlewares.forgery_protection` configuration.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ForgeryProtection {
-    /// Off unless set.
-    #[serde(default)]
+    /// On unless set to `false`. Without a `forgery_protection` block the
+    /// check is on when `auth.session` is configured.
+    #[serde(default = "default_enable")]
     pub enable: bool,
     /// `header` (default) or `token`.
     #[serde(default = "default_mode")]
@@ -112,6 +113,17 @@ impl Default for ForgeryProtection {
     fn default() -> Self {
         super::defaults()
     }
+}
+
+const fn default_enable() -> bool {
+    true
+}
+
+/// A block that is written but empty is on, not absent.
+pub(super) fn written<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<ForgeryProtection>, D::Error> {
+    Option::deserialize(deserializer).map(|block| Some(block.unwrap_or_default()))
 }
 
 const fn default_mode() -> Mode {
@@ -709,7 +721,7 @@ mod tests {
     #[test]
     fn defaults() {
         let config = ForgeryProtection::default();
-        assert!(!config.enable);
+        assert!(config.enable);
         assert_eq!(config.mode, Mode::Header);
         assert_eq!(config.field, DEFAULT_FIELD);
         assert_eq!(config.header, DEFAULT_HEADER);
