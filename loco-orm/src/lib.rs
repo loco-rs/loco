@@ -382,7 +382,7 @@ pub mod __private {
     pub use crate::load::{
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, database_of, decode_key,
-        default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of,
+        default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of, keyed_hops,
         link_scope_ast, load_by_column, load_by_keys, load_by_keys_scoped, morph_hop,
         morph_id_column, morph_source_hop, morph_take, morph_type_column, owner_only_last,
         same_str, scope_last, scope_link, through_owner_scope, uses_inside, uses_of_type, Adopt,

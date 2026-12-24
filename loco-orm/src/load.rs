@@ -936,6 +936,16 @@ pub fn link_scope_ast<L: Relation>(owner: &L::Source) -> LinkScope {
     Some(crate::query::owner_scope_ast::<L>(owner))
 }
 
+/// `hops` with the relation's own key decoder on each link that names none.
+#[doc(hidden)]
+#[must_use]
+pub fn keyed_hops(mut hops: Vec<Hop>, key: KeyFn) -> Vec<Hop> {
+    for hop in &mut hops {
+        hop.key.get_or_insert(key);
+    }
+    hops
+}
+
 /// Mark the last link of `hops` as readable from one owner only (an instance scope).
 #[doc(hidden)]
 pub fn owner_only_last(hops: &mut [Hop]) {

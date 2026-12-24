@@ -895,11 +895,7 @@ impl Generator<'_> {
             }
         };
         // The same relation joined into a parent's `eager_load` reads like an include.
-        let nested_impls = is_include.then(|| {
-            let ser = ser_include(quote!(#p::JoinedNested<#head>));
-            let here = has_here(quote!(#p::JoinedNested<#head>));
-            quote!(#ser #here)
-        });
+        let nested_impls = is_include.then(|| has_here(quote!(#p::JoinedNested<#head>)));
         let head_here = has_here(quote!(#head));
         quote! {
             #ser_head

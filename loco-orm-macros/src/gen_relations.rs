@@ -971,13 +971,7 @@ impl Generator<'_> {
                     #chain_fn
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
-                        for __hop in &mut __hops {
-                            if __hop.key.is_none() {
-                                __hop.key = ::core::option::Option::Some(#p::decode_key::<Self::Key>);
-                            }
-                        }
-                        __hops
+                        #p::keyed_hops({ #hops }, #p::decode_key::<Self::Key>)
                     }
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key

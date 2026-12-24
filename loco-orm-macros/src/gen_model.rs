@@ -72,19 +72,15 @@ impl Generator<'_> {
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
-                        #p::ColumnInfo {
-                            name: #column,
-                            field: #field_name,
-                            logical: <#ty as #p::SqlType>::LOGICAL,
-                            nullable: #nullable,
-                            has_default: #has_default,
-                            primary_key: #is_key,
-                            readonly: #readonly_col,
-                            generated: #generated_col,
-                            encryption: <#ty as #p::SqlType>::ENCRYPTION,
-                            changed: <#ty as #p::SqlType>::CHANGED,
-                            inspect: <#ty as #p::SqlType>::INSPECT,
-                        }
+                        #p::ColumnInfo::__of(
+                            #column,
+                            #field_name,
+                            [#nullable, #has_default, #is_key, #readonly_col, #generated_col],
+                            <#ty as #p::SqlType>::LOGICAL,
+                            <#ty as #p::SqlType>::ENCRYPTION,
+                            <#ty as #p::SqlType>::CHANGED,
+                            <#ty as #p::SqlType>::INSPECT,
+                        )
                     });
                     let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
                         Some(quote!(#krate::types::trim_char))
@@ -419,21 +415,21 @@ impl Generator<'_> {
         };
         let created_at = managed(Stamp::Created);
         let updated_at = managed(Stamp::Updated);
-        let lock_version = self.fields.iter().find(|f| f.lock_version).map_or_else(
-            || quote!(::core::option::Option::None),
-            |field| {
+        // A constant is written only where it differs from the trait's default: every model of an
+        // app is expanded again on every rebuild.
+        let some_column = |name: &str, field: Option<&FieldInfo>| {
+            let name = quote::format_ident!("{name}");
+            field.map(|field| {
                 let column = &field.column;
-                quote!(::core::option::Option::Some(#column))
-            },
-        );
-
-        let soft_delete = self.fields.iter().find(|f| f.soft_delete).map_or_else(
-            || quote!(::core::option::Option::None),
-            |field| {
-                let column = &field.column;
-                quote!(::core::option::Option::Some(#column))
-            },
-        );
+                quote! {
+                    const #name: ::core::option::Option<&'static str> =
+                        ::core::option::Option::Some(#column);
+                }
+            })
+        };
+        let lock_version = some_column("LOCK_VERSION", self.fields.iter().find(|f| f.lock_version));
+        let soft_delete = some_column("SOFT_DELETE", self.fields.iter().find(|f| f.soft_delete));
+        let single_key = some_column("SINGLE_KEY", self.key);
 
         let composite_keyed = (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
@@ -461,17 +457,13 @@ impl Generator<'_> {
                 }
             }
         });
-        let composite_columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
+        let composite_order = (!self.composite.is_empty()).then(|| {
+            let columns = self.composite.iter().map(|f| &f.column);
+            quote!(const COMPOSITE_ORDER: &'static [&'static str] = &[#(#columns),*];)
+        });
         let ordered =
             (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
                 .then(|| quote!(impl #p::Ordered for #model {}));
-        let single_key = self.key.map_or_else(
-            || quote!(::core::option::Option::None),
-            |key| {
-                let column = &key.column;
-                quote!(::core::option::Option::Some(#column))
-            },
-        );
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -1013,9 +1005,44 @@ impl Generator<'_> {
             Ok(cols) => cols,
             Err(e) => return e.to_compile_error(),
         };
-        let implicit_only = self.implicit_only;
-        let enumerate_columns = self.enumerate_columns;
-        let select_star = self.select_star;
+        let implicit_order = (!implicit_names.is_empty()).then(
+            || quote!(const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];),
+        );
+        let switches: Tokens = [
+            (
+                self.implicit_only,
+                quote!(
+                    const IMPLICIT_ORDER_ONLY: bool = true;
+                ),
+            ),
+            (
+                self.enumerate_columns,
+                quote!(
+                    const ENUMERATE_COLUMNS: bool = true;
+                ),
+            ),
+            (
+                self.select_star,
+                quote!(
+                    const SELECT_STAR: bool = true;
+                ),
+            ),
+            (
+                self.no_record_timestamps,
+                quote!(
+                    const RECORD_TIMESTAMPS: bool = false;
+                ),
+            ),
+            (
+                self.strict_by_default,
+                quote!(
+                    const STRICT_BY_DEFAULT: bool = true;
+                ),
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(on, item)| on.then_some(item))
+        .collect();
         // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
         // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
         let id_value_alias = self.fields.iter().any(|f| f.column == "id")
@@ -1063,7 +1090,6 @@ impl Generator<'_> {
                 }
             }
         });
-        let record_ts = !self.no_record_timestamps;
         let database = self.database.as_deref().map(|name| quote!(#p::Base(#name)));
         let database_const = database.map(|b| quote!(const DATABASE: #p::Base = #b;));
         // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
@@ -1140,7 +1166,6 @@ impl Generator<'_> {
         } else {
             quote!(#model)
         };
-        let strict_default_const = self.strict_by_default;
         let (by_default_ty, by_default_val) = if self.strict_by_default {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
@@ -1309,15 +1334,12 @@ impl Generator<'_> {
                     &[#((#alias_names, #alias_targets)),*];
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
-                const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
-                const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
-                const SINGLE_KEY: ::core::option::Option<&'static str> = #single_key;
-                const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
-                const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
-                const ENUMERATE_COLUMNS: bool = #enumerate_columns;
-                const SELECT_STAR: bool = #select_star;
-                const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
-                const RECORD_TIMESTAMPS: bool = #record_ts;
+                #lock_version
+                #soft_delete
+                #single_key
+                #implicit_order
+                #switches
+                #composite_order
                 #database_const
                 #initial_values
                 #integration
@@ -1351,7 +1373,6 @@ impl Generator<'_> {
                 #counted_fn
                 #kept_fn
                 #depends
-                const STRICT_BY_DEFAULT: bool = #strict_default_const;
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
