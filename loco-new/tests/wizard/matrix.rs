@@ -519,13 +519,13 @@ fn a_scaffold_builds_on_every_frontend() {
     check_generated(true, &[&SCAFFOLD]);
 }
 
-/// The same with the sign-in added later: a new app with a database has it, so
-/// these leave it out first.
+/// The same in an app that adds the sign-in itself: a new app with a database
+/// has it, so these leave it out first.
 #[test]
 #[ignore = "runs every night"]
 #[serial_test::serial]
-fn a_sign_in_added_to_a_scaffold_builds_on_every_frontend() {
-    check_generated(false, &[&SCAFFOLD, &["generate", "authentication"]]);
+fn a_sign_in_added_later_builds_on_every_frontend() {
+    check_generated(false, &[&["generate", "authentication"], &SCAFFOLD]);
 }
 
 const SCAFFOLD: [&str; 9] = [
@@ -539,6 +539,19 @@ const SCAFFOLD: [&str; 9] = [
     "summary:text",
     "rating:int",
 ];
+
+/// Does what `generate authentication` asks for, as it closes every route: the
+/// pages the app has stay public.
+fn open_every_route(app: &Path) {
+    let path = app.join("src/routes.rs");
+    let routes = std::fs::read_to_string(&path).unwrap();
+    let (start, body) = routes.split_once("RouteSet) {").unwrap();
+    let body = body.trim_end().strip_suffix('}').unwrap();
+    let routes = format!(
+        "{start}RouteSet) {{\n    routes.allow_unauthenticated(|routes| {{{body}    }});\n}}\n"
+    );
+    std::fs::write(path, routes).unwrap();
+}
 
 /// Runs `generators` in an app with each kind of frontend, new `with_sign_in`
 /// or without.
@@ -554,6 +567,11 @@ fn check_generated(with_sign_in: bool, generators: &[&[&str]]) {
         })
         .collect();
     let mut workspace = Workspace::generate(apps);
+    if !with_sign_in {
+        for app in &workspace.apps {
+            open_every_route(&workspace.dir(app));
+        }
+    }
     if workspace.build() {
         for index in 0..workspace.apps.len() {
             for args in generators {
