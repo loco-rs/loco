@@ -234,7 +234,8 @@ from storing the same value, and the second one is then a **409**. Always add bo
 `find_or_create_by` needs the index too. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
 (called on create when the field is not set) or, for logic, `#[model(callbacks)]`
-plus `impl Callbacks for Post`.
+plus `impl Callbacks for Post`. A callback that queues a job or sends mail gets its
+`ctx` from `AppContext::current()` (`background-job.md`).
 
 A failed validation becomes a validation error, which the framework already
 renders as a **422** carrying the per-field messages (`400` with

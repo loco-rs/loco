@@ -2516,9 +2516,10 @@ impl Db {
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
     /// A `transaction(..)` block inside scopes its own transaction.
+    /// It takes a call as it is too: `db.scope(Post::count())`.
     #[inline(always)]
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        enter_scope(Some(self.__share().0), fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        enter_scope(Some(self.__share().0), fut.into_future())
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
@@ -5637,8 +5638,8 @@ impl Transaction<'_> {
     /// Run `fut` with this transaction as the one statements use when none is named
     /// ([`Current`]), as inside a `transaction(..)` block. A guard taken with [`Db::begin`]
     /// is not in scope by itself: `tx.scope(async { Post::create(..).await }).await`.
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        scoped(self, fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut.into_future())
     }
 
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
@@ -6095,8 +6096,8 @@ impl Savepoint<'_> {
 
     /// [`Transaction::scope`]: run `fut` with this savepoint as the executor statements use
     /// when none is named.
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        scoped(self, fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut.into_future())
     }
 
     /// Make the savepoint block roll back while still returning its `Ok` value.

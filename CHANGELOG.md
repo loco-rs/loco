@@ -166,6 +166,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
+- `app.scope(..)`, `db.scope(..)` and `tx.scope(..)` take a model call without `async` around it: `app.scope(Post::count()).await`.
 - `cargo loco destroy scaffold post` undoes a `generate`, and stops when a file was edited since, unless `--force` is given.
 - Rails' spellings: `cargo loco s`, `g` and `d`, `generate migration AddSlugToPosts slug:string:uniq`, and Rails' names for field types.
 - `transaction(async |tx| { .. })` in the prelude runs on the database in scope, and `tx.transaction(..)` inside it is a savepoint.

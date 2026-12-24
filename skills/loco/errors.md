@@ -331,7 +331,7 @@ order; most of these disappear a step at a time.
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
 | ``unknown `#[validate]` rule`` with a `message` | The message goes inside the rule: `email(message = "..")`, `length(minimum = 2, message = "..")`. An E0599 on `!` beside it goes with it. |
 | `cannot find trait Authenticable` (E0405) | `impl SessionUser for User`: `find_by_claims` and `find_by_api_key` take the context, and `CurrentUser<User>` replaces the extractors (`recipes/auth.md`). |
-| `Run<..> is not a future` at `app.scope(..)` (E0277) | Await inside it: `app.scope(async { Post::count().await }).await`. |
+| `async closure does not implement FnMut because it captures state` or `captured variable cannot escape FnMut closure body` at `find_in_batches(..)`, `find_each(..)` | The closure changes a variable outside it. Do that before the `async` part: `\|rows\| { out.extend(rows); async { Ok(()) } }`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |

@@ -6,6 +6,7 @@
 #![cfg(loco_db)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod callback_context;
 mod convert_sqlite_values;
 mod cut_short;
 mod isolation;

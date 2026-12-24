@@ -117,9 +117,34 @@ The hooks and when they run:
 | `before_create`, `before_update`, `before_destroy` | before the statement; synchronous | yes: return `Err` (`orm::Error::aborted::<Self>(op)` is the typed "halted" error) |
 | `after_write` | async, after the statement, inside the same transaction | yes: an error rolls the transaction back |
 | `after_commit` | after the outermost transaction commits | no |
+| `after_commit_in` | async, at the same point; for jobs, mail and queries | no: the row stays, and the caller gets the error |
 | `after_rollback` | when the write was undone: an error, a panic, a request cut off, or the savepoint around it rolled back | no |
 
-Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) and `touch` skip callbacks; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
+Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit_in`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) and `touch` skip callbacks; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
+
+### Queue a job from a callback
+
+A callback gets no `ctx`. `AppContext::current()` is the app of the request, job or task that runs it:
+
+```rust
+#[model(crate = loco_rs::orm, callbacks)]
+pub struct Comment { /* .. */ }
+
+impl Callbacks for Comment {
+    // after the commit, so a rolled-back comment tells nobody
+    async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
+        if matches!(op, Op::Create) {
+            let ctx = AppContext::current().map_err(orm::Error::other)?;
+            NotifyCommentersJob::perform_later(&ctx, self)
+                .await
+                .map_err(orm::Error::other)?;
+        }
+        Ok(())
+    }
+}
+```
+
+It also works in `app.scope(..)` of a test and in what `loco_rs::spawn` starts. Anywhere else it is an error, not a panic. In a handler, job or task, pass the `ctx` you have.
 
 ## Verify
 

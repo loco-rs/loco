@@ -4,7 +4,7 @@
 //! produces the response. A streaming body (`Body::from_stream`, SSE) is
 //! polled after that future returns, by hyper, so without help its ORM calls
 //! would find no database in scope and [`crate::clock::now`]
-//! would read the wall clock. [`ScopedBody`] re-enters the request's clock,
+//! would read the wall clock. [`ScopedBody`] re-enters the request's clock, app,
 //! route table and database around every poll of the body it wraps.
 
 use std::{
@@ -30,6 +30,7 @@ struct Scoped;
 pub struct BodyScope {
     pub clock: Clock,
     pub routes: RouteTable,
+    pub ctx: std::sync::Arc<crate::app::AppContext>,
     #[cfg(loco_db)]
     pub db: loco_orm::Db,
     #[cfg(loco_db)]
@@ -95,7 +96,9 @@ impl HttpBody for ScopedBody {
         let mut poll = |cx: &mut Context<'_>| {
             scope.clock.sync_scope(|| {
                 crate::controller::scope::sync_with_routes(scope.routes.clone(), || {
-                    Pin::new(&mut *inner).poll_frame(cx)
+                    crate::controller::scope::sync_with_context(scope.ctx.clone(), || {
+                        Pin::new(&mut *inner).poll_frame(cx)
+                    })
                 })
             })
         };
