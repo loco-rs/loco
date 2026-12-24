@@ -249,7 +249,7 @@ fn generate_component(
             name,
             with_tz,
             fields,
-        } => model::generate(rrgen, &name, with_tz, &fields, appinfo)?,
+        } => model::generate(rrgen, &inflect::spelled(&name), with_tz, &fields, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Scaffold {
             name,
@@ -257,7 +257,15 @@ fn generate_component(
             fields,
             frontend,
             auth,
-        } => scaffold::generate(rrgen, &name, with_tz, &fields, frontend, auth, appinfo)?,
+        } => scaffold::generate(
+            rrgen,
+            &inflect::spelled(&name),
+            with_tz,
+            &fields,
+            frontend,
+            auth,
+            appinfo,
+        )?,
         #[cfg(feature = "with-db")]
         Component::Migration {
             name,

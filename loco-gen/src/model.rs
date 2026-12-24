@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::inflect::Inflect;
+use crate::inflect::{model_name, table_name, Inflect};
 use crate::RRgen;
-use cruet::case::snake::to_snake_case;
+use heck::ToSnakeCase;
 use heck::ToUpperCamelCase;
 use serde_json::{json, Value};
 
@@ -43,16 +43,15 @@ fn column_vars(col: &column::Column) -> Value {
 fn reference_vars(col: &column::Column, target: &str, fk_field: Option<&str>) -> Value {
     let fk = fk_field.map_or_else(|| format!("{}_id", col.name), ToString::to_string);
     let relation = fk_field.map_or_else(
-        || heck::ToSnakeCase::to_snake_case(col.name.as_str()),
+        || col.name.to_snake_case(),
         |f| f.strip_suffix("_id").unwrap_or(f).to_string(),
     );
-    let renamed = heck::ToSnakeCase::to_snake_case(col.name.as_str())
-        != heck::ToSnakeCase::to_snake_case(target);
+    let renamed = col.name.to_snake_case() != target.to_snake_case();
     json!({
         "relation": relation,
         "fk": fk,
         "custom_fk": fk_field.is_some() || renamed,
-        "table": to_snake_case(&target.to_plural()),
+        "table": table_name(target),
         "module": default_module(target),
         "model": target.to_singular().to_upper_camel_case(),
         "nullable": col.nullable,
@@ -153,9 +152,9 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
 
 /// The module a model is written to: `post` for `Post`, as in Rails.
 fn default_module(name: &str) -> String {
-    let singular = to_snake_case(&name.to_singular());
+    let singular = model_name(name);
     if crate::names::is_keyword(&singular) {
-        to_snake_case(&name.to_plural())
+        table_name(name)
     } else {
         singular
     }
@@ -166,7 +165,7 @@ fn default_module(name: &str) -> String {
 /// (`src/models/posts.rs`); that file is found and kept.
 pub fn model_module(rrgen: &RRgen, name: &str) -> String {
     let module = default_module(name);
-    let plural = to_snake_case(&name.to_plural());
+    let plural = table_name(name);
     let exists = |module: &str| rrgen.exists(&format!("src/models/{module}.rs"));
     if !exists(&module) && exists(&plural) {
         return plural;

@@ -17,7 +17,7 @@ use regex::Regex;
 use crate::{
     column::{self, ColumnKind, ScalarType},
     files,
-    inflect::Inflect,
+    inflect::{table_name, Inflect},
     model,
 };
 use crate::{AppInfo, Component, Error, RRgen, Result};
@@ -250,7 +250,7 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
     {
         return refuse(taken_type("model", name, &type_name, "post"));
     }
-    let table = name.to_plural().to_snake_case();
+    let table = table_name(name);
     if table.len() > LONGEST_IDENTIFIER {
         return refuse(format!(
             "`{name}` cannot be the name of a model: its table `{table}` is {} characters long \

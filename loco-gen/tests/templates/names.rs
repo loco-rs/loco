@@ -398,3 +398,34 @@ fn an_app_without_ts_rs_gets_a_plain_view() {
     assert!(error.contains("ts-rs"), "{error}");
     assert_eq!(files(&app.root), before);
 }
+
+/// The migration, the reference and the model take a name with digits the way
+/// `#[model]` does, so they mean the same table.
+#[rstest]
+#[case("item00", "item01")]
+#[case("Item00", "item_01")]
+#[case("item00s", "Item01s")]
+fn digits_stay_with_their_word(#[case] parent: &str, #[case] child: &str) {
+    let app = app("postgres");
+    run(&app.root, &format!("model {parent} title:string")).unwrap();
+    run(&app.root, &format!("scaffold {child} item00:references")).unwrap();
+    run(&app.root, "migration AddLine2ToItem01s line2:string").unwrap();
+
+    let files = files(&app.root);
+    let migrations: String = files
+        .iter()
+        .filter(|(path, _)| path.starts_with("src/migrations/m2") && !path.contains("000001"))
+        .map(|(_, source)| source.as_str())
+        .collect();
+    for call in [
+        r#"create_table("item00s""#,
+        r#"create_table("item01s""#,
+        r#"references("item00_id", "item00s")"#,
+        r#"add_column("item01s", "line2""#,
+    ] {
+        assert!(migrations.contains(call), "{call}\n{migrations}");
+    }
+    assert!(files["src/models/item00.rs"].contains("pub struct Item00 "));
+    assert!(files["src/models/item01.rs"].contains("item00: Item00"));
+    assert!(files["src/routes.rs"].contains("controllers::item01s"));
+}

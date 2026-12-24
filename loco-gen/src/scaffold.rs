@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use crate::inflect::Inflect;
 use crate::RRgen;
-use heck::{ToLowerCamelCase, ToUpperCamelCase};
+use heck::{ToLowerCamelCase, ToSnakeCase, ToUpperCamelCase};
 use serde_json::{json, Value};
 
 use crate::{
@@ -542,8 +542,7 @@ fn build_enum_field(
 }
 
 /// Builds the full Tera context for the API scaffold's `view.t`/`controller.t`
-/// templates: resource name forms (`cruet` for plural/singular, `heck` for
-/// case -- see `infer.rs`'s inflection note), per-column field data, enum
+/// templates: resource name forms, per-column field data, enum
 /// definitions, and the `loco_rs::prelude` import line.
 #[allow(clippy::too_many_lines)]
 fn build_api_context(
@@ -557,12 +556,8 @@ fn build_api_context(
     let singular_raw = name.to_singular();
     let plural_raw = name.to_plural();
     let pascal_singular = singular_raw.to_upper_camel_case();
-    // `cruet::Inflector` also has a `to_snake_case`, which would otherwise
-    // shadow this call via method resolution -- fully-qualify to guarantee
-    // `heck`'s casing (see `infer.rs`'s inflection note: heck owns casing,
-    // cruet owns plural/singular only).
-    let snake_plural = heck::ToSnakeCase::to_snake_case(plural_raw.as_str());
-    let snake_singular = heck::ToSnakeCase::to_snake_case(singular_raw.as_str());
+    let snake_plural = plural_raw.to_snake_case();
+    let snake_singular = singular_raw.to_snake_case();
     // Frontend-only resource-name forms: `pascal_plural` for
     // `ListPostsParams`/`useListPosts`/the `List.tsx` `<h1>`, `camel_singular`
     // for the `postKeys` query-key object and the `List.tsx` row-lambda

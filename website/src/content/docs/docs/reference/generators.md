@@ -262,15 +262,15 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 cargo loco generate migration RenameTitleToNameOnMovies
 ```
 
-Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words.
+Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words. So do `CreateUserProfiles`, `AddAgeToUserProfiles` (the table follows the last `To`) and `RemoveAgeFromUserProfiles` (the first `From`).
 
 :::caution
 `Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 
-## Inflection conventions (`cruet` vs `heck`)
+## How a name is spelled
 
-Documented at `loco-gen/src/infer.rs:1-14`: **`cruet`** is used *only* for pluralization/singularization (`to_plural`/`to_singular` — table names); **`heck`** is used for *all* case conversion (snake_case columns, PascalCase model/struct names). The two crates disagree on acronym/digit casing (e.g. `i32`→`i_32` under `cruet` vs `i32` under `heck`; `HTTPServer`→`Httpserver` under `cruet` vs `HttpServer` under `heck`), so mixing them corrupts generated identifiers. The one deliberate exception: `guess_migration_type` normalizes the raw migration command name with `cruet`'s snake-casing before splitting it into keyword parts, because the parser is tuned to that specific behavior.
+A model has one name, whichever way you type it. `Post`, `post` and `posts` all give the struct `Post` in `src/models/post.rs` and the table `posts`. Plurals are Active Support's, the same rules `#[model]` uses for the table name. Digits stay with the word before them, as in Rails: `item01`, `item_01` and `Item01` all give `Item01`, `item01.rs` and `item01s`, and `item01:references` points at `item01s`.
 
 ## Related reference pages
 
