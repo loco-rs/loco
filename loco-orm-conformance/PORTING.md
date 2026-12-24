@@ -72,6 +72,11 @@ reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
 `result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, (D89) `count-derived-table`, or (D92) `outer-join-spelling`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
 
+The reason compares texts. `tools/equiv_replay.py` runs them (D3946): both sides of every entry, on rows with
+duplicates, NULLs and near misses, on both databases, and they must return the same rows and values. Its head
+comment has the two commands. Run it when you add an entry. If the two results differ, it is not an equivalence:
+fix loco-orm, or make the port a `known_gap`.
+
 - `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
   only the full column list of that table, in schema order (`arel_schema.sql`
   for arel, `schema/columns.tsv` otherwise).

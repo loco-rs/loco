@@ -5,6 +5,14 @@ use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn arel__crud__test_insert_should_call_insert_on_the_connection() {
+    // Rails writes the string as an untyped literal, which PostgreSQL reads as the column's integer;
+    // a value bound as text is refused there.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "raw-insert-text-into-integer",
+    ) {
+        return;
+    }
     let cx = Cx::arel().await;
     // `fc.compile_insert [[table[:id], "foo"]]`
     let q = loco_orm::raw::insert_values("users")

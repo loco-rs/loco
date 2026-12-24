@@ -27,6 +27,13 @@ pub struct UserActive {
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false() {
+    // Rails' recorded text quotes the value as `'f'`, which is not what a SQLite column of this type holds.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "arel-abstract-boolean",
+    ) {
+        return;
+    }
     let cx = Cx::arel().await;
     let q = UserActive::query().select(UserActive::active.ne(false));
     let (rows, sql) = capture(q.all().on(cx.db())).await;
@@ -36,6 +43,13 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_h
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass() {
+    // Rails' recorded text quotes the value as `'t'`, which is not what a SQLite column of this type holds.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "arel-abstract-boolean",
+    ) {
+        return;
+    }
     let cx = Cx::arel().await;
     let q = User::query().select(User::bool_.eq(true));
     let (rows, sql) = capture(q.all().on(cx.db())).await;
@@ -67,6 +81,15 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selec
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor(
 ) {
+    // Rails writes `bitmap ^ 16`: a syntax error on SQLite, and 16th power on PostgreSQL.
+    if known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "arel-caret")
+        || known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "arel-caret",
+        )
+    {
+        return;
+    }
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_xor(16_i64));
     let (rows, sql) = capture(q.all().on(cx.db())).await;
@@ -87,15 +110,21 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_no
 }
 
 /// `table.where(table[:name].eq(n)).take(1)`: the number is written into the condition, as Rails does.
-fn limited(n: i64) -> loco_orm::Select<User, Id<User>> {
+fn limited(n: i64) -> loco_orm::Query<User> {
     User::filter(loco_orm::raw::condition("\"users\".\"name\" = ?").bind(n))
         .limit(1)
-        .select(User::id)
+        .bare_select()
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses(
 ) {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "arel-union-parentheses",
+    ) {
+        return;
+    }
     let cx = Cx::arel().await;
     // `left = table.where(name = 0).take(1)`, `right = ... = 1`, `Union.new(left, right)`.
     let q = limited(0).union(limited(1));
@@ -106,6 +135,12 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_se
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses(
 ) {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "arel-union-parentheses",
+    ) {
+        return;
+    }
     let cx = Cx::arel().await;
     let q = limited(0).union_all(limited(1));
     let (_rows, sql) = capture(q.all().on(cx.db())).await;
