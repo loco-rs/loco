@@ -1,5 +1,8 @@
 pub mod app;
 pub mod controllers;
+{%- if settings.auth and settings.asset and settings.asset.kind == "inertia" %}
+pub mod inertia;
+{%- endif %}
 pub mod initializers;
 pub mod data;
 {%- if settings.mailer %}

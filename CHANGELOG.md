@@ -215,6 +215,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Routes are drawn in `src/routes.rs`, like Rails' `config/routes.rb`: `Hooks::routes(routes: &mut RouteSet)` with `get`/`post`/.., `resources!` and `resource!`, `namespace`, `scope`, `member`, `collection`, `nest`, constraints, defaults, redirects, mounts and per-scope layers. Every mistake in them (a verb and path drawn twice, a name taken twice, an axum 0.7 `/:id` segment) is one boot error with file and line. `cargo loco routes` prints Rails' table (Prefix, Verb, URI Pattern, Controller#Action) with `-c`, `-g`, `--expanded` and `--format json`; `cargo loco doctor` runs the check. New dependency: `matchit` (pinned to the version axum uses).
 - URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
 - A scope error that nobody looks at is logged and sent to `ctx.errors`; `on_unseen_scope_error` changes what happens to it.
+- New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
 
 ### Fixed
@@ -225,6 +226,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `/` answers in a new app without pages, with the JSON `/api` had.
 - A new app ignores every `.env` file, in Git and in its image: `.env.production` was committed, and one in a subdirectory was copied into the image. `generate deployment docker` writes the same patterns.
 - `loco new --kamal` gives the container 30 seconds to stop. Docker's 10 are less than the app's own 25.
+- The CI workflow of a new app builds the frontend after the tests, which write the TypeScript types it imports, with a fixed Node version. It starts PostgreSQL for a queue that needs it.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.

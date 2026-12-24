@@ -372,6 +372,11 @@ impl Workspace {
             steps.extend(self.tests(app));
             let frontend = self.dir(app).join("frontend");
             if frontend.is_dir() {
+                // Git ignores it, so a fresh clone runs its tests without it.
+                let dist = frontend.join("dist");
+                if dist.is_dir() {
+                    std::fs::remove_dir_all(dist).expect("removes the placeholder");
+                }
                 let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
                 steps.push(("npm install", cmd!(npm, "install").dir(&frontend)));
                 steps.push(("npm run build", cmd!(npm, "run", "build").dir(&frontend)));

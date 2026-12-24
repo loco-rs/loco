@@ -50,7 +50,8 @@ server:
     # always revalidated.
     spa:
       enable: true
-      must_exist: true
+      # The tests run before the build, which imports the types they write.
+      must_exist: false
       uri: "/"
       path: "frontend/dist"
   {%- elif settings.asset.kind == "inertia" %}

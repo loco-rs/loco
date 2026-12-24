@@ -76,24 +76,26 @@ fallback: assets/static/404.html
 
 #[rstest]
 fn test_config_file_middleware_asset_client(
-    #[values("config/development.yaml", "config/test.yaml")] config_file: &str,
+    #[values(("config/development.yaml", true), ("config/test.yaml", false))] config: (&str, bool),
 ) {
+    // The tests run before the frontend is built: they write the types it uses.
+    let (config_file, must_exist) = config;
     let generator: TestGenerator = run_generator(AssetsOption::Clientside);
     let content = assertion::yaml::load(generator.path(config_file));
 
     assertion::yaml::assert_path_is_object(&content, &["server", "middlewares"]);
 
-    let expected: serde_yaml::Value = serde_yaml::from_str(
-        r"
+    let expected: serde_yaml::Value = serde_yaml::from_str(&format!(
+        "
 fallback:
     enable: false
 spa:
     enable: true
-    must_exist: true
+    must_exist: {must_exist}
     uri: /
     path: frontend/dist
-",
-    )
+"
+    ))
     .unwrap();
     assertion::yaml::assert_path_value_eq(&content, &["server", "middlewares"], &expected);
 }
@@ -151,24 +153,26 @@ fn test_github_ci_yaml(
     let content =
         assertion::string::load(generator.path(".github").join("workflows").join("ci.yaml"));
 
-    let frontend_section = r"      - name: Setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{matrix.node-version}}
-      - name: Build frontend
-        run: npm install && npm run build
-        working-directory: ./frontend
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2";
+    assert!(
+        !content.contains("matrix."),
+        "no job has a matrix: {content}"
+    );
 
+    let position = |step: &str| content.find(&format!("- name: {step}\n"));
     match asset {
         AssetsOption::Serverside | AssetsOption::None => {
-            assertion::string::assert_not_contains(&content, frontend_section);
+            assert_eq!(position("Build frontend"), None, "{content}");
         }
         AssetsOption::Clientside | AssetsOption::Inertia => {
-            assertion::string::assert_contains(&content, frontend_section);
+            // `cargo test` writes the TypeScript types the frontend imports.
+            let tests = position("Run cargo test").expect("a test step");
+            let node = position("Setup node").expect("a node step");
+            let build = position("Build frontend").expect("a frontend step");
+            assert!(tests < node && node < build, "{content}");
         }
     }
+    let workflow: serde_yaml::Value = serde_yaml::from_str(&content).expect("valid YAML");
+    assert!(workflow["jobs"]["test"]["steps"].is_sequence());
 }
 
 /// The asset tree itself, not the config that points at it.

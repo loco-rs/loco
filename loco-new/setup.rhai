@@ -187,7 +187,11 @@ if settings.asset?.is_client_side ?? false {
 // =====================
 if settings.asset?.is_inertia ?? false {
    gen.copy_dir_to("frontend_inertia", "frontend");    // React pages, one per `inertia.render(..)`
-   gen.copy_file("src/controllers/greetings.rs");      // Root page: an Inertia page with a form
+   gen.copy_template_to("inertia/types.ts.t", "frontend/src/types.ts"); // Types of the flash and the shared props
+   gen.copy_template("src/controllers/greetings.rs.t"); // Root page: an Inertia page with a form
+   if settings.auth {
+       gen.copy_template("src/inertia.rs.t");          // Props every page gets: the signed-in user
+   }
    gen.copy_template("tests/requests/greetings.rs.t"); // Request tests for the root page
 }
 
