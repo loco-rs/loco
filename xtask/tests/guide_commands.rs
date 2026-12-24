@@ -186,10 +186,11 @@ fn every_test_command_names_tests_that_exist() {
                     )),
                 }
             }
-            if let (Some(filter), false) = (&command.filter, texts.is_empty()) {
-                if !filter.split("::").all(|part| texts.contains(part)) {
-                    wrong.push(format!("{file}:{line}: `{filter}` matches no test"));
-                }
+            if let Some(filter) = &command.filter
+                && !texts.is_empty()
+                && !filter.split("::").all(|part| texts.contains(part))
+            {
+                wrong.push(format!("{file}:{line}: `{filter}` matches no test"));
             }
         }
     }
