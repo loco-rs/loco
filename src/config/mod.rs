@@ -576,16 +576,6 @@ server:
   host: localhost
 mailer:
   stub: true
-database:
-  uri: "sqlite::memory:"
-  enable_logging: false
-  connect_timeout: 500
-  idle_timeout: 500
-  min_connections: 1
-  max_connections: 1
-  auto_migrate: false
-  dangerously_truncate: false
-  dangerously_recreate: false
 settings:
   base_only: base
   shared_map:
@@ -596,6 +586,29 @@ settings:
     - 2
     - 3
 "#;
+
+    /// An app without a database refuses this block, and one with a database
+    /// needs it.
+    const DATABASE_YAML: &str = if cfg!(loco_db) {
+        r#"
+database:
+  uri: "sqlite::memory:"
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+"#
+    } else {
+        ""
+    };
+
+    fn base_yaml() -> String {
+        format!("{BASE_YAML}{DATABASE_YAML}")
+    }
 
     const LOCAL_YAML: &str = r"
 server:
@@ -613,7 +626,7 @@ settings:
     fn base_and_local_are_deep_merged_with_local_precedence() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.yaml", BASE_YAML)
+            .add_file("test.yaml", &base_yaml())
             .add_file("test.local.yaml", LOCAL_YAML)
             .create()
             .expect("create temp config folder");
@@ -650,7 +663,7 @@ settings:
     #[test]
     fn a_jwt_cookie_location_survives_the_whole_config_loader() {
         let yaml = format!(
-            "{BASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
+            "{BASE_YAML}{DATABASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
              location:\n      from: Cookie\n      name: auth_token\n"
         );
 
@@ -675,7 +688,7 @@ settings:
     #[test]
     fn a_bad_jwt_location_in_a_real_config_names_the_problem() {
         let yaml = format!(
-            "{BASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
+            "{BASE_YAML}{DATABASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
              location:\n      from: cookie\n      name: auth_token\n"
         );
 
@@ -699,7 +712,7 @@ settings:
     fn only_base_present_uses_base() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.yaml", BASE_YAML)
+            .add_file("test.yaml", &base_yaml())
             .create()
             .expect("create temp config folder");
 
@@ -717,7 +730,7 @@ settings:
     fn only_local_present_uses_local() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.local.yaml", BASE_YAML)
+            .add_file("test.local.yaml", &base_yaml())
             .create()
             .expect("create temp config folder");
 

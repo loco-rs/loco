@@ -65,8 +65,11 @@ pub const SPECS: &[Spec] = &[
     streaming("watch"),
     streaming("scheduler"),
     spec("logs", &[("logs", "array")]),
+    #[cfg(loco_db)]
     mutating("db create", &[("created", "boolean")]),
+    #[cfg(loco_db)]
     spec("db status", OUTPUT),
+    #[cfg(loco_db)]
     mutating("db *", OUTPUT),
     spec("routes", &[("routes", "array"), ("unlisted", "array")]),
     spec("middleware", &[("middleware", "array")]),

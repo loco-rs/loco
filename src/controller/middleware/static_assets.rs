@@ -15,6 +15,7 @@ use axum::http::header::{HeaderValue, CACHE_CONTROL};
 use axum::response::Response;
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
+use tower::ServiceBuilder;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -55,6 +56,11 @@ fn default_must_exist() -> bool {
 fn default_precompressed() -> bool {
     false
 }
+
+/// Marks the answer to a request for a file that is not there. `ServeDir`
+/// gives it the status of the fallback file, 200.
+#[derive(Clone, Copy)]
+struct IsFallback;
 
 fn default_fallback() -> PathBuf {
     PathBuf::from("assets").join("static").join("404.html")
@@ -109,7 +115,13 @@ impl MiddlewareLayer for StaticAssets {
             )));
         }
 
-        let serve_dir = ServeDir::new(&self.folder.path).fallback(ServeFile::new(&self.fallback));
+        let fallback = ServiceBuilder::new()
+            .map_response(|mut res: Response<_>| {
+                res.extensions_mut().insert(IsFallback);
+                res
+            })
+            .service(ServeFile::new(&self.fallback));
+        let serve_dir = ServeDir::new(&self.folder.path).fallback(fallback);
 
         // Create static service with cache control if configured
         let static_service = if let Some(cache_control) = &self.cache_control {
@@ -118,8 +130,10 @@ impl MiddlewareLayer for StaticAssets {
             // A missing file is not cached: it may exist after the next deploy.
             let cache_header_layer =
                 SetResponseHeaderLayer::overriding(CACHE_CONTROL, move |res: &Response| {
-                    (!res.status().is_client_error() && !res.status().is_server_error())
-                        .then(|| cache_control.clone())
+                    (!res.status().is_client_error()
+                        && !res.status().is_server_error()
+                        && res.extensions().get::<IsFallback>().is_none())
+                    .then(|| cache_control.clone())
                 });
 
             let base_service = if self.precompressed {

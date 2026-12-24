@@ -3023,23 +3023,26 @@ mod tests {
             assert!(cmd["output"].is_object(), "{cmd}");
             assert!(cmd["args"].is_array());
         }
-        let migrate = doc["commands"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|c| c["name"] == "db seed")
-            .unwrap();
-        let args: Vec<&str> = migrate["args"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|a| a["long"].as_str())
-            .collect();
-        assert!(
-            args.contains(&"reset") && args.contains(&"from"),
-            "{args:?}"
-        );
-        assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+        #[cfg(loco_db)]
+        {
+            let migrate = doc["commands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["name"] == "db seed")
+                .unwrap();
+            let args: Vec<&str> = migrate["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|a| a["long"].as_str())
+                .collect();
+            assert!(
+                args.contains(&"reset") && args.contains(&"from"),
+                "{args:?}"
+            );
+            assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+        }
     }
 
     #[test]
