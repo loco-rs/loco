@@ -56,7 +56,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco db drop`
 
-Drop the database
+Drop the database, and the queue's when it has one of its own
 
 With `--json`: `dropped` (boolean)
 

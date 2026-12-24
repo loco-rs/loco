@@ -532,7 +532,9 @@ impl<J: Job> ConfiguredJob<J> {
                     performing(J::job_name(), &own_id, request_id.clone(), job)
                 };
                 let run = in_process::run_inline(execution, &ctx.errors, ctx.job_scope(run));
-                scrub::with_arguments(&arguments, run).await?;
+                // Boxed: the caller's future would hold the wrappers too, and
+                // they are over 16 KB.
+                Box::pin(scrub::with_arguments(&arguments, run)).await?;
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
@@ -975,6 +977,22 @@ pub(crate) mod record_tests {
         let job = performing("large", "1", None, run_queued::<LargeJob>(&ctx, data));
         assert!(size_of_val(&job) < 4096, "{} bytes", size_of_val(&job));
         ctx.db_scope(|| job).await.unwrap();
+    }
+
+    /// Every handler that queues a job holds this future: clippy's
+    /// `large_futures` refuses one of 16 KB or more in the app's code.
+    #[tokio::test]
+    async fn queueing_a_job_is_a_small_future() {
+        let ctx = tests_cfg::app::get_app_context().await;
+        posts(&ctx.db).await;
+        let post = ctx
+            .db_scope(|| async { Post::find(1).await.unwrap() })
+            .await;
+        let one = LargeJob::perform_later(&ctx, &post);
+        assert!(size_of_val(&one) < 4096, "{} bytes", size_of_val(&one));
+        let posts = [post.clone()];
+        let all = LargeJob::perform_all_later(&ctx, &posts);
+        assert!(size_of_val(&all) < 4096, "{} bytes", size_of_val(&all));
     }
 
     #[tokio::test]

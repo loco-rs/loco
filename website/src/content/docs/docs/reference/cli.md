@@ -157,7 +157,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 |---|---|---|
 | `create` | — | Create the database, and the one of the queue when a SQL queue has its own |
 | `prepare` | — | Create the database if it is missing, and the one of the queue when a SQL queue has its own. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
-| `drop` | — | Drop the database |
+| `drop` | — | Drop the database, and the one of the queue when a SQL queue has its own. Refused in production |
 | `migrate` | `--to <VERSION>`, `--up <VERSION>`, `--down <VERSION>` | Apply all pending migrations. `--to` migrates up or down to a version (`0` rolls everything back), `--up` and `--down` run one migration. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
 | `forward` | `[steps]` (default `1`) | Apply the given number of migrations after the current version |
 | `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |

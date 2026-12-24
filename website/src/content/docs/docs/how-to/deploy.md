@@ -37,7 +37,7 @@ This writes two files to your project root:
 - `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:1.95.0-slim` builder stage, then copies just the compiled binary and `config/` into a slim `debian:bookworm-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
 
-This image starts the binary itself, so run `db prepare` as a step of your release.
+This image runs `start --all` and does not touch the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production myapp db prepare --write`.
 
 ## 3. Generate an nginx config (optional)
 

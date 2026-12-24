@@ -1981,6 +1981,7 @@ dependencies = [
  "notify",
  "rand 0.9.5",
  "regex",
+ "rustix",
  "rustyline",
  "semver",
  "serde",
