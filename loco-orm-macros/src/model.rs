@@ -891,8 +891,8 @@ impl<'a> Generator<'a> {
 
     // -- scope key and CTE shape ---------------------------
 
-    /// `ScopeKey`: the table name's 64-bit FNV-1a hash as 32 base-4 digit types,
-    /// so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
+    /// `ScopeKey`: the table name's 64-bit FNV-1a hash as 32 base-4 digit types
+    /// in a balanced tree, so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
     /// select must have to be this model's common table expression.
     pub(crate) fn scope_key(&self) -> Tokens {
         let krate = &self.krate;
@@ -903,16 +903,21 @@ impl<'a> Generator<'a> {
             hash ^= u64::from(byte);
             hash = hash.wrapping_mul(0x0100_0000_01b3);
         }
-        let mut key = quote!(#p::End);
-        for n in 0..32 {
-            let digit = match (hash >> (2 * n)) & 3 {
+        let mut keys: Vec<Tokens> = (0..32)
+            .map(|n| match (hash >> (2 * n)) & 3 {
                 0 => quote!(#p::Q0),
                 1 => quote!(#p::Q1),
                 2 => quote!(#p::Q2),
                 _ => quote!(#p::Q3),
-            };
-            key = quote!(#p::H<#digit, #key>);
+            })
+            .collect();
+        while keys.len() > 1 {
+            keys = keys
+                .chunks(2)
+                .map(|pair| quote!(#p::H<#(#pair),*>))
+                .collect();
         }
+        let key = &keys[0];
         let shaped = if self
             .fields
             .iter()

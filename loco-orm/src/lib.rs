@@ -421,7 +421,7 @@ pub mod __private {
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
-    pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::scope::{Eagered, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::serializable::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::types::Timestamp;
     pub use crate::types::{
