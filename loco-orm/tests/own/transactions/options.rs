@@ -499,3 +499,70 @@ async fn an_immediate_transaction_locks_when_it_begins() {
     assert_eq!(begins, ["BEGIN IMMEDIATE", "BEGIN"]);
     db.close().await;
 }
+
+/// `immediate` adds to the options before it.
+#[tokio::test]
+async fn an_immediate_transaction_keeps_its_other_options() {
+    for db in dbs("own_tx_immediate").await {
+        let options = TxOptions::new()
+            .isolation(Isolation::Serializable)
+            .immediate();
+        let tx = db.begin_with(options).await;
+        if db.dialect() == Dialect::Sqlite {
+            let refused = tx.map(drop).unwrap_err();
+            assert!(
+                matches!(refused, Error::TransactionIsolation(_)),
+                "{refused:?}"
+            );
+        } else {
+            let tx = tx.unwrap();
+            let level = raw::query::<(String,)>("SHOW transaction_isolation")
+                .one()
+                .on(&tx)
+                .await;
+            assert_eq!(level.unwrap().0, "serializable");
+        }
+    }
+}
+
+/// SQLite reads what others did not commit only through a cache they share.
+#[tokio::test]
+async fn reading_uncommitted_rows_needs_a_shared_cache() {
+    let db = common::sqlite().await;
+    let options = TxOptions::new().isolation(Isolation::ReadUncommitted);
+    let refused = db.begin_with(options).await.map(drop).unwrap_err();
+    assert!(
+        refused.to_string().contains("enable the shared-cache mode"),
+        "{refused}"
+    );
+}
+
+/// A block in a transaction is a savepoint: it takes no option of a whole transaction.
+#[tokio::test]
+async fn a_nested_block_takes_no_session_option() {
+    use std::time::Duration;
+    for db in dbs("own_tx_nested_options").await {
+        let new = TxOptions::new;
+        for options in [
+            new().read_only(),
+            new().deferrable(),
+            new().lock_timeout(Duration::from_secs(1)),
+            new().statement_timeout(Duration::from_secs(1)),
+            new().retry(loco_orm::Retry::times(2)),
+        ] {
+            let nested = options.clone();
+            let refused: Error = db
+                .transaction(async |_| {
+                    loco_orm::transaction_with(nested, async |_| Ok::<_, Error>(())).await
+                })
+                .await
+                .unwrap_err();
+            assert!(
+                refused
+                    .to_string()
+                    .contains("a nested transaction block takes no"),
+                "{options:?}: {refused}"
+            );
+        }
+    }
+}

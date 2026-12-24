@@ -155,3 +155,54 @@ async fn a_connection_without_foreign_keys_adds_none() {
         db.close().await;
     }
 }
+
+/// A key inferred from its table is that table's, whatever other keys stand before it.
+#[tokio::test]
+async fn an_inferred_key_is_one_to_its_own_table() {
+    let Some(db) = pg("own_mg_inferred").await else {
+        return;
+    };
+    up(&db, 1, library).await.unwrap();
+    for (key, column, table) in [
+        ("a_shop", "shop_id", "shops"),
+        ("b_author", "author_id", "authors"),
+    ] {
+        run(&db, &format!("ALTER TABLE books ADD CONSTRAINT {key} FOREIGN KEY ({column}) REFERENCES {table} (id)")).await;
+    }
+    up(&db, 2, |s| _ = s.remove_foreign_key("books", "authors"))
+        .await
+        .unwrap();
+    assert_eq!(names(&db).await, ["a_shop"]);
+}
+
+/// A unique or exclusion constraint named by hand is removed by what it is on.
+#[tokio::test]
+async fn a_constraint_named_by_hand_is_removed_by_what_it_is_on() {
+    let Some(db) = pg("own_mg_constraints").await else {
+        return;
+    };
+    up(&db, 1, library).await.unwrap();
+    run(
+        &db,
+        "ALTER TABLE books ADD CONSTRAINT one_each UNIQUE (author_id)",
+    )
+    .await;
+    run(
+        &db,
+        "ALTER TABLE books ADD CONSTRAINT no_two EXCLUDE (shop_id WITH =)",
+    )
+    .await;
+    up(&db, 2, |s| {
+        s.remove_unique_constraint("books", ["author_id"])
+            .name("one_each");
+        s.remove_exclusion_constraint("books", "shop_id WITH =")
+            .name("no_two");
+    })
+    .await
+    .unwrap();
+    run(
+        &db,
+        "INSERT INTO books (author_id, shop_id) VALUES (NULL, 1), (NULL, 1)",
+    )
+    .await;
+}

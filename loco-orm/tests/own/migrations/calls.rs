@@ -1,9 +1,10 @@
 //! The SQL each schema call of a migration sends, forwards and backwards.
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::ColType;
+use loco_orm::migrate::{ColType, RecordedOp};
 use loco_orm::Dialect;
 
 use super::common::{sqlite, F};
+use super::support::alone;
 
 type Call = fn(&mut Schema);
 
@@ -526,4 +527,179 @@ async fn what_cannot_be_reversed_cannot_be_reverted() {
         &["migration 1 cannot be reversed: execute x"],
     )
     .await;
+}
+
+/// What a call is refused with.
+fn refusal(call: fn(&mut Schema)) -> String {
+    let one = Migrations::new().add(1, "one", F(call));
+    one.recorded(1, Direction::Up).unwrap_err().to_string()
+}
+
+/// The key a table has already is not defined again.
+#[test]
+fn a_second_key_column_is_refused() {
+    let refused = refusal(|s| {
+        s.create_table("books", |t| {
+            t.id();
+            t.integer("id");
+        });
+    });
+    assert!(
+        refused.contains("you can't redefine the primary key column 'id' on 'books'"),
+        "{refused}"
+    );
+    let refused = refusal(|s| {
+        s.create_table("books", |t| {
+            t.integer("n");
+            t.integer("n");
+        });
+    });
+    assert!(
+        refused.contains("you can't define an already defined column 'n' on 'books'"),
+        "{refused}"
+    );
+}
+
+/// The prefix lengths MySQL would use are kept in the record, the last one of each column.
+#[test]
+fn the_lengths_of_an_index_are_recorded() {
+    let one = Migrations::new().add(
+        1,
+        "one",
+        F(|s| {
+            s.add_index("books", ["a", "b"])
+                .length("a", 1)
+                .length("b", 2)
+                .length("a", 3);
+        }),
+    );
+    let recorded = one.recorded(1, Direction::Up).unwrap();
+    let RecordedOp::AddIndex(index) = &recorded[0] else {
+        panic!("{recorded:?}");
+    };
+    assert_eq!(index.lengths, [("b".to_owned(), 2), ("a".to_owned(), 3)]);
+}
+
+/// In a `change_table` a reference or an index goes without a condition.
+#[tokio::test]
+async fn a_block_removes_a_reference_and_an_index() {
+    let made = plan(
+        |s| {
+            s.change_table("books", |t| {
+                _ = t.remove_reference("author_id", "authors");
+                _ = t.remove_index("title");
+            });
+        },
+        Direction::Up,
+    )
+    .await;
+    assert!(
+        made.iter()
+            .any(|l| l.contains(r#"DROP COLUMN "author_id""#)),
+        "{made:?}"
+    );
+    assert!(
+        made.iter()
+            .any(|l| l.contains(r#"DROP INDEX "index_books_on_title""#)),
+        "{made:?}"
+    );
+}
+
+/// A constraint's own name has to fit too.
+#[tokio::test]
+async fn a_constraint_name_that_is_too_long_is_refused() {
+    const LONG: &str = "a123456789012345678901234567890123456789012345678901234567890123456789";
+    let calls: [fn(&mut Schema); 4] = [
+        |s| _ = s.add_unique_constraint("books", ["a"]).name(LONG),
+        |s| _ = s.add_exclusion_constraint("books", "a WITH =").name(LONG),
+        |s| s.change_table("books", |t| _ = t.unique_constraint(["a"]).name(LONG)),
+        |s| {
+            s.change_table("books", |t| {
+                _ = t.exclusion_constraint("a WITH =").name(LONG)
+            })
+        },
+    ];
+    for call in calls {
+        let refused = plan(call, Direction::Up).await.concat();
+        assert!(refused.contains("is too long (70 bytes)"), "{refused}");
+    }
+}
+
+/// The parts of a quoted name are measured, not the whole.
+#[tokio::test]
+async fn each_part_of_a_quoted_name_has_to_fit() {
+    const FORTY: &str = "a123456789012345678901234567890123456789";
+    thread_local!(static NAME: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) });
+    let made = async |name: String| {
+        NAME.set(name);
+        let call: fn(&mut Schema) = |s| {
+            let name = NAME.with_borrow(Clone::clone);
+            s.create_table(&name, |t| _ = t.integer("n"));
+        };
+        plan(call, Direction::Up).await.concat()
+    };
+    for name in [
+        format!("\"{FORTY}\".\"{FORTY}\""),
+        format!("{FORTY}.\"{FORTY}\""),
+    ] {
+        let made = made(name).await;
+        let wanted = format!("CREATE TABLE \"{FORTY}\".\"{FORTY}\"");
+        assert!(made.starts_with(&wanted), "{made}");
+    }
+    let refused = made(format!("app.\"{FORTY}{FORTY}\"")).await;
+    assert!(refused.contains("is too long (80 bytes)"), "{refused}");
+    let refused = made(format!("\"{FORTY}\"{FORTY}")).await;
+    assert!(refused.contains("is too long"), "{refused}");
+}
+
+/// A temporary table is not unlogged, also when all tables are.
+#[tokio::test]
+async fn a_temporary_table_is_never_unlogged() {
+    if !alone("LOCO_OWN_UNLOGGED", "1") {
+        return;
+    }
+    loco_orm::migrate::set_create_unlogged_tables(true);
+    let made = plan(
+        |s| {
+            s.create_table("lasting", |t| _ = t.integer("n"));
+            s.create_table("passing", |t| {
+                t.temporary();
+                t.integer("n");
+            });
+        },
+        Direction::Up,
+    )
+    .await;
+    assert!(
+        made[0].starts_with(r#"CREATE UNLOGGED TABLE "lasting""#),
+        "{made:?}"
+    );
+    assert!(
+        made[1].starts_with(r#"CREATE TEMPORARY TABLE "passing""#),
+        "{made:?}"
+    );
+}
+
+/// What a `datetime` is, is one setting for the whole program.
+#[tokio::test]
+async fn a_datetime_can_have_a_time_zone_everywhere() {
+    if !alone("LOCO_OWN_DATETIME", "1") {
+        return;
+    }
+    let make: fn(&mut Schema) = |s| {
+        s.create_table("visits", |t| {
+            t.datetime("at");
+        });
+    };
+    let made = plan(make, Direction::Up).await.concat();
+    assert!(
+        made.contains(r#""at" timestamp(6)"#) && !made.contains("with time zone"),
+        "{made}"
+    );
+    loco_orm::migrate::set_datetime_type(loco_orm::migrate::DatetimeType::Timestamptz);
+    let made = plan(make, Direction::Up).await.concat();
+    assert!(
+        made.contains(r#""at" timestamp(6) with time zone"#),
+        "{made}"
+    );
 }

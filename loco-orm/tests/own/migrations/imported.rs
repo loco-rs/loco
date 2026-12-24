@@ -179,3 +179,19 @@ async fn the_ledger_is_not_listed() {
     .await;
     assert_eq!(migrator.unconverted_columns().await.unwrap(), [""; 0]);
 }
+
+/// A row without a version in its name is known by the whole name.
+#[tokio::test]
+async fn a_row_without_a_version_is_known_by_its_name() {
+    for db in dbs("own_mg_import_named").await {
+        let one = || Migrations::new().add(1, "by_hand", F(|_| {}));
+        Migrator::new(&db, one()).up().await.unwrap();
+        seaorm(&db, &["by_hand"]).await;
+        Migrator::new(&db, one()).check_imported().await.unwrap();
+        run(&db, "UPDATE seaql_migrations SET version = 'another'").await;
+        Migrator::new(&db, one())
+            .check_imported()
+            .await
+            .unwrap_err();
+    }
+}

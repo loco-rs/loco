@@ -6,7 +6,7 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::reflect::Reflect;
 use loco_orm::Db;
 
-use super::common::{dbs, pg, F};
+use super::common::{dbs, pg, sqlite, F};
 use super::{down, up};
 
 thread_local! {
@@ -419,4 +419,36 @@ async fn a_key_is_found_whatever_way_its_table_is_named() {
     .unwrap();
     assert_eq!(wrong(), [""; 0]);
     down(&db, 1, library).await.unwrap_err();
+}
+
+/// A key added in the block and removed again by its name is not there.
+#[tokio::test]
+async fn a_key_removed_by_its_name_is_gone() {
+    thread_local!(static THERE: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) });
+    let db = sqlite().await;
+    up(&db, 1, |s| {
+        s.create_table("authors", |t| _ = t.id());
+        s.create_table("books", |t| _ = t.bigint("author_id"));
+    })
+    .await
+    .unwrap();
+    up(&db, 2, |s| {
+        s.change_table("books", |t| {
+            let mut seen = vec![t.foreign_key_exists("authors")];
+            t.foreign_key("authors").name("by_author");
+            seen.push(t.foreign_key_exists("authors"));
+            t.remove_foreign_key("authors")
+                .name("by_author")
+                .column("other_id");
+            seen.push(t.foreign_key_exists("authors"));
+            t.references("editor_id", "authors").foreign_key(true);
+            seen.push(t.foreign_key_exists("authors"));
+            t.remove_reference("editor_id", "authors");
+            seen.push(t.foreign_key_exists("authors"));
+            THERE.set(seen);
+        });
+    })
+    .await
+    .ok();
+    assert_eq!(THERE.take(), [false, true, false, true, false]);
 }

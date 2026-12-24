@@ -3,7 +3,7 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::raw;
 
 use super::common::{dbs, sqlite, F};
-use super::number;
+use super::{number, up};
 
 /// The lines a verbose run prints, both ways, without the banners and with the times cut off.
 async fn says(change: fn(&mut Schema)) -> [Vec<String>; 2] {
@@ -61,6 +61,26 @@ async fn messages_can_be_suppressed() {
     .await;
     assert_eq!(up, ["-- before", "-- after"]);
     assert_eq!(down, ["-- after", "-- before"]);
+}
+
+/// What such a block does is done.
+#[tokio::test]
+async fn a_suppressed_block_still_runs() {
+    let db = sqlite().await;
+    up(&db, 1, |s| {
+        s.suppress_messages(|s| {
+            s.create_table("counts", |t| {
+                t.integer("n");
+            });
+        });
+    })
+    .await
+    .unwrap();
+    raw::execute("INSERT INTO counts VALUES (1)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 fn insert(db: &loco_orm::Connection, n: i64) -> loco_orm::migrate::DataFuture<'_> {

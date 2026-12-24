@@ -23,7 +23,9 @@ mod keys;
 mod names;
 mod order;
 mod postgres;
+mod rebuilt;
 mod runs;
+mod spelling;
 mod stopped;
 
 use loco_orm::migrate::prelude::*;

@@ -474,3 +474,53 @@ async fn an_imported_database_is_recognised_by_name() {
         }
     }
 }
+
+/// The time of a value is that of its last change; writing the same again is none.
+#[tokio::test]
+async fn internal_metadata_knows_when_a_value_changed() {
+    for db in dbs("own_mg_metadata_time").await {
+        let metadata = InternalMetadata::new();
+        assert_eq!(metadata.updated_at(&db, "color").await.unwrap(), None);
+        metadata.create_table(&db).await.unwrap();
+        assert_eq!(metadata.updated_at(&db, "color").await.unwrap(), None);
+        metadata.set(&db, "color", "red").await.unwrap();
+        run(
+            &db,
+            "UPDATE ar_internal_metadata SET updated_at = '2020-01-02 03:04:05'",
+        )
+        .await;
+        let at = async || metadata.updated_at(&db, "color").await.unwrap().unwrap();
+        metadata.set(&db, "color", "red").await.unwrap();
+        assert_eq!(at().await.to_string(), "2020-01-02 03:04:05");
+        metadata.set(&db, "color", "blue").await.unwrap();
+        assert!(at().await.to_string().as_str() > "2026", "{}", at().await);
+    }
+}
+
+/// A database other migrations made is not a new one.
+#[tokio::test]
+async fn a_database_with_recorded_versions_is_not_new() {
+    for db in dbs("own_mg_not_new").await {
+        up(&db, 1, |s| s.create_table("books", |t| _ = t.id()))
+            .await
+            .unwrap();
+        let prepared = Migrator::new(&db, Migrations::new())
+            .prepare(None, &[])
+            .await
+            .unwrap();
+        assert!(!prepared.first);
+        assert_eq!(prepared.applied.len(), 0);
+    }
+}
+
+/// What is printed of a migrator names its migrations.
+#[tokio::test]
+async fn a_migrator_can_be_printed() {
+    let db = sqlite().await;
+    let one = Migrations::new().add(7, "make_books", F(|_| {}));
+    let printed = format!("{:?}", Migrator::new(&db, one));
+    assert!(
+        printed.starts_with("Migrator") && printed.contains("7 make_books"),
+        "{printed}"
+    );
+}

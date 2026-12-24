@@ -206,3 +206,64 @@ async fn a_column_could_be_defined_twice_up_to_5_2() {
         "{refused}"
     );
 }
+
+/// `add_column :id, :primary_key` counted in four bytes up to 5.0.
+#[tokio::test]
+async fn an_added_key_was_an_integer_up_to_5_0() {
+    changed_after!(
+        V5_0,
+        V5_1,
+        |s| s.change_table("books", |t| _ = t.bigserial("id").primary_key()),
+        r#""id" serial NOT NULL PRIMARY KEY"#,
+        r#""id" bigserial NOT NULL PRIMARY KEY"#
+    );
+}
+
+/// `deferrable` meant a check at once, that can be put off, up to 7.0; since then one at commit.
+#[tokio::test]
+async fn a_deferrable_key_was_checked_at_once_up_to_7_0() {
+    for add in [
+        (|s| s.change_table("books", |t| _ = t.foreign_key("authors").deferrable()))
+            as fn(&mut Schema),
+        |s| {
+            s.revert(|s| {
+                s.change_table("books", |t| {
+                    _ = t
+                        .remove_foreign_key("authors")
+                        .column("author_id")
+                        .deferrable();
+                });
+            });
+        },
+        |s| s.revert(|s| _ = s.remove_foreign_key("books", "authors").deferrable()),
+    ] {
+        ADD.set(add);
+        changed_after!(
+            V7_0,
+            V7_1,
+            |s| ADD.get()(s),
+            "DEFERRABLE INITIALLY IMMEDIATE",
+            "DEFERRABLE INITIALLY DEFERRED"
+        );
+    }
+}
+
+/// So is an index made with its table.
+#[tokio::test]
+async fn a_long_index_name_of_a_new_table_is_shortened_since_7_1() {
+    fn long(s: &mut Schema) {
+        s.create_table("books", |t| {
+            t.integer("a_column_of_thirty_bytes_or_so");
+            t.integer("another_of_thirty_bytes_or_so");
+            t.index([
+                "a_column_of_thirty_bytes_or_so",
+                "another_of_thirty_bytes_or_so",
+            ]);
+        });
+    }
+    let new = plan(long).await;
+    assert!(
+        new.contains(r#""idx_on_a_column_of_thirty_bytes_or_so_another_"#),
+        "{new}"
+    );
+}
