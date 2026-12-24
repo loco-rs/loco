@@ -132,7 +132,7 @@ pub fn check(project_dir: &Path, book: &Book, only: Option<&str>) -> eyre::Resul
     let own = book.apps.last().ok_or_else(|| eyre!("a book has an app"))?;
     let mut contexts = contexts(&fs::read_to_string(
         project_dir.join(own).join("contexts.txt"),
-    )?)?;
+    )?);
     contexts.retain(|c| c.file == EVERY_PAGE || wanted(&c.file));
     let modules = modules(&snippets, &contexts)?;
     let app = fresh_app(project_dir, book)?;
@@ -229,7 +229,7 @@ fn blocks(file: &str, text: &str) -> Vec<Snippet> {
     out
 }
 
-fn contexts(text: &str) -> eyre::Result<Vec<Context>> {
+fn contexts(text: &str) -> Vec<Context> {
     let mut out: Vec<Context> = Vec::new();
     for line in text.lines() {
         if let Some(head) = line.strip_prefix("=== ") {
@@ -249,7 +249,7 @@ fn contexts(text: &str) -> eyre::Result<Vec<Context>> {
             let _ = writeln!(context.text, "{line}");
         }
     }
-    Ok(out)
+    out
 }
 
 /// A snippet in its context, as a file of the app.
@@ -369,7 +369,7 @@ fn source(code: &str, surrounding: &Surrounding<'_>, test: bool) -> String {
         }
     };
     let body = Regex::new(r"\{\{body ?([^}]*)\}\}").expect("a valid pattern");
-    let mut text = body
+    let mut file = body
         .replace_all(surrounding.context, |c: &regex::Captures<'_>| {
             wrapped(&c[1])
         })
@@ -379,17 +379,17 @@ fn source(code: &str, surrounding: &Surrounding<'_>, test: bool) -> String {
     } else {
         wrapped("")
     };
-    text = with_required_hooks(
-        &text
+    file = with_required_hooks(
+        &file
             .replace("{{hooks}}", HOOKS)
             .replace("{{snippet}}", &snippet),
     );
     // The one of the tests holds it.
     if !test {
-        text.insert_str(0, "use loco_rs::prelude::*;\n");
+        file.insert_str(0, "use loco_rs::prelude::*;\n");
     }
     format!(
-        "#![allow(warnings, clippy::all)]\n{}\n{}{text}",
+        "#![allow(warnings, clippy::all)]\n{}\n{}{file}",
         attributes.join("\n"),
         surrounding.names
     )
@@ -685,7 +685,7 @@ mod tests {
             "a.md",
             "```rust\nlet a = 1;\n```\n```rust\nfn b() {}\n```\n",
         );
-        let contexts = contexts("about\n=== a.md: let a\nfn f() {\n{{snippet}}\n}\n").unwrap();
+        let contexts = contexts("about\n=== a.md: let a\nfn f() {\n{{snippet}}\n}\n");
         let modules = modules(&snippets, &contexts).unwrap();
         assert!(modules[0].source.contains("fn f() {\nlet a = 1;\n}"));
         assert_eq!(modules[0].name, "a_1");
@@ -703,8 +703,7 @@ mod tests {
         );
         let contexts = contexts(
             "=== a.mdx\nuse a::*;\n{{snippet}}\n=== a.mdx: fn b\nmod own {}\n{{snippet}}\n",
-        )
-        .unwrap();
+        );
         let modules = modules(&snippets, &contexts).unwrap();
         assert_eq!(modules.len(), 2, "a fragment without a context is left out");
         assert!(modules[0].source.contains("use a::*;\nasync fn body("));
@@ -713,13 +712,13 @@ mod tests {
 
     #[test]
     fn a_context_nothing_uses_is_an_error() {
-        let contexts = contexts("=== a.md: gone\n{{snippet}}\n").unwrap();
+        let contexts = contexts("=== a.md: gone\n{{snippet}}\n");
         assert!(modules(&[], &contexts).is_err());
     }
 
     fn only(markdown: &str, context: &str) -> Module {
         let snippets = blocks("a.md", markdown);
-        let mut modules = modules(&snippets, &contexts(context).unwrap()).unwrap();
+        let mut modules = modules(&snippets, &contexts(context)).unwrap();
         assert_eq!(modules.len(), 1);
         modules.remove(0)
     }
@@ -764,8 +763,7 @@ mod tests {
     #[test]
     fn two_contexts_for_one_snippet_are_an_error() {
         let snippets = blocks("a.md", "```rust\nfn a() {}\nfn b() {}\n```\n");
-        let contexts =
-            contexts("=== a.md: fn a\n{{snippet}}\n=== a.md: fn b\n{{snippet}}\n").unwrap();
+        let contexts = contexts("=== a.md: fn a\n{{snippet}}\n=== a.md: fn b\n{{snippet}}\n");
         assert!(modules(&snippets, &contexts).is_err());
     }
 

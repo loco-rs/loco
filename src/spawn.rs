@@ -153,10 +153,10 @@ mod tests {
                         tokio::task::yield_now().await;
                         row.iter().map(|b| usize::from(*b)).sum::<usize>()
                     })
+                    .await
+                    .expect("join")
                 })
                 .await
-                .await
-                .expect("join")
         });
         assert_eq!(sum, 24 * 1024);
     }
