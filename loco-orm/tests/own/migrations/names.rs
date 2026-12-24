@@ -179,11 +179,8 @@ fn of_types_views_extensions_and_schemas() {
 #[test]
 fn each_part_of_a_quoted_name_is_measured_alone() {
     let rename = |to: &'static str| -> String {
-        let said = REFUSED.with(|cell| {
-            cell.set(to);
-            refusal(|s| s.rename_table("t", REFUSED.get()))
-        });
-        said
+        REFUSED.set(to);
+        refusal(|s| s.rename_table("t", REFUSED.get()))
     };
     let forty = "forty_bytes_are_well_within_what_is_kept";
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };

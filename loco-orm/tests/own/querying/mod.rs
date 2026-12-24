@@ -15,6 +15,7 @@ mod support;
 
 mod catalog;
 mod functions;
+mod keyed;
 mod retry;
 mod scoped;
 mod select;

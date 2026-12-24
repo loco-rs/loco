@@ -87,8 +87,7 @@ async fn told(db: &Db, migrations: Migrations, direction: Direction) -> Vec<Stri
         Direction::Up => migrator.up().await,
         Direction::Down => migrator.down(1).await,
     };
-    let told = told.lock().unwrap().clone();
-    told
+    told.lock().unwrap().clone()
 }
 
 /// Each step is reported when it starts, and with the number of its statements when it is done.

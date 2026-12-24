@@ -567,3 +567,64 @@ async fn a_database_name_in_a_url_is_decoded() {
         assert!(Db::connect(&format!("{server}/{path}")).await.is_err());
     }
 }
+
+/// `with_lock` inside a savepoint opens the next one down.
+#[tokio::test]
+async fn with_lock_in_a_savepoint_nests() {
+    for db in dbs("own_hl_nested_lock").await {
+        add(&db).await.unwrap();
+        let tx = db.begin().await.unwrap();
+        let entry = Entry::query().first().on(&tx).await.unwrap().unwrap();
+        let savepoint = tx.begin_savepoint().await.unwrap();
+        savepoint
+            .with_lock(&entry, TxOptions::new(), async |inner, _| {
+                let below = inner.begin_savepoint().await?;
+                assert_eq!(below.savepoint_name(), "active_record_3");
+                below.commit().await
+            })
+            .await
+            .unwrap();
+        savepoint.commit().await.unwrap();
+        tx.commit().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// Code written for any handle opens the next savepoint when it is given one.
+#[tokio::test]
+async fn a_transaction_in_a_savepoint_is_the_next_savepoint() {
+    for db in dbs("own_hl_next").await {
+        let tx = db.begin().await.unwrap();
+        let savepoint = tx.begin_savepoint().await.unwrap();
+        let name = Transact::transaction(&savepoint, async |inner| {
+            Ok::<_, Error>(inner.savepoint_name().to_owned())
+        });
+        assert_eq!(name.await.unwrap(), "active_record_2");
+        savepoint.commit().await.unwrap();
+        tx.commit().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// A transaction nobody ended is rolled back, and the log says so.
+#[tokio::test]
+async fn a_dropped_transaction_reports_its_rollback() {
+    for db in dbs("own_hl_dropped").await {
+        let log = statements(&db);
+        let tx = db.begin().await.unwrap();
+        add(&tx).await.unwrap();
+        drop(tx);
+        assert_eq!(count(&db, "rows_of").await, 0);
+        assert_eq!(log.count("ROLLBACK"), 1, "{:?}", log.all());
+        db.close().await;
+    }
+}
+
+/// Rails' `SQLite3Adapter`: a configuration without a file names what is missing.
+#[tokio::test]
+async fn a_sqlite_url_names_a_file() {
+    for url in ["sqlite:", "sqlite://", "sqlite://?mode=rwc"] {
+        let refused = Db::connect(url).await.err().unwrap().to_string();
+        assert!(refused.contains("No database file specified"), "{refused}");
+    }
+}

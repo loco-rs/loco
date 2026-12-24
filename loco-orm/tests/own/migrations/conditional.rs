@@ -55,7 +55,8 @@ async fn books(db: &Db) -> (Vec<String>, Vec<Vec<String>>, usize) {
 /// Each change finds its work done already, so neither way changes anything.
 #[tokio::test]
 async fn a_step_that_was_skipped_is_not_undone() {
-    let calls: [(&str, fn(&mut Schema)); 8] = [
+    type Call = (&'static str, fn(&mut Schema));
+    let calls: [Call; 8] = [
         ("add_column", |s| {
             s.add_column_if_not_exists("books", "title", |c| {
                 c.string().null().index();

@@ -43,10 +43,7 @@ impl Callbacks for Row {
     }
 }
 
-async fn row(
-    title: &str,
-    on: &(impl loco_orm::Primary + Suits<<Row as loco_orm::Model>::Write>),
-) -> Row {
+async fn row(title: &str, on: &impl Suits<<Row as loco_orm::Model>::Write>) -> Row {
     Row::new()
         .set(Row::title, title)
         .create()

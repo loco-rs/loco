@@ -69,7 +69,7 @@ async fn a_panic_nobody_waits_for_is_reported() {
                 .unwrap();
                 hang_up(tx.commit()).await;
             } else {
-                tx.after_rollback(|| panic!("{}", format!("no stock")));
+                tx.after_rollback(|| panic!("{}", "no stock".to_owned()));
                 drop(tx);
             }
             db.finish_callbacks().await;
