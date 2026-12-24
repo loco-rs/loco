@@ -86,3 +86,36 @@ async fn mode_rw_does_not_create_the_file() {
     }
     assert!(!path.exists() && !dir.exists());
 }
+
+/// The first statements of each opener, reads and writes, right after the simultaneous opens.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_new_file_used_by_many_at_once() {
+    for round in 0..40 {
+        let (_guard, url) = file(&format!("use{round}"));
+        let start = std::sync::Arc::new(tokio::sync::Barrier::new(8));
+        let using: Vec<_> = (0..8)
+            .map(|_| {
+                let (url, start) = (url.clone(), start.clone());
+                tokio::spawn(async move {
+                    start.wait().await;
+                    let db = Db::connect(&url).await?;
+                    for sql in [
+                        "CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY)",
+                        "INSERT INTO t DEFAULT VALUES",
+                    ] {
+                        raw::execute(sql).run().on(&db).await?;
+                    }
+                    raw::query::<(i64,)>("SELECT count(*) FROM t")
+                        .one()
+                        .on(&db)
+                        .await
+                })
+            })
+            .collect();
+        let mut most = 0;
+        for used in using {
+            most = most.max(used.await.unwrap().unwrap().0);
+        }
+        assert_eq!(most, 8, "the last opener sees every row");
+    }
+}

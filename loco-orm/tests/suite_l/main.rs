@@ -24,6 +24,7 @@ mod scratch;
 #[path = "../faultproxy/mod.rs"]
 mod faultproxy;
 
+mod array_widths;
 mod at_features_b;
 mod be_pool_stat;
 mod begin_guard;

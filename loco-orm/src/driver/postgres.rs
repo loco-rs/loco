@@ -978,15 +978,7 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Op
     if plain {
         return row
             .try_get::<Option<NaiveDateTime>, _>(index)
-            .map(|v| {
-                v.map(|n| {
-                    if local {
-                        super::local_instant(n)
-                    } else {
-                        n.and_utc()
-                    }
-                })
-            })
+            .map(|v| v.map(|n| instant(n, local)))
             .map_err(|e| fail(index, e));
     }
     row.try_get::<Option<Timestamp>, _>(index)
@@ -1032,6 +1024,80 @@ exact! {
 }
 
 arrays!(exact);
+
+/// An array read as `$t`, or else as the first of the other element types that it holds, converted as
+/// a single value of that type is. The error is the one for `$t`.
+macro_rules! converted {
+    ($row:ident, $index:ident, $t:ty $(, $from:ty => $convert:expr)+) => {{
+        let first = match $row.try_get::<Option<Vec<$t>>, _>($index) {
+            Ok(items) => return Ok(items),
+            Err(error) => error,
+        };
+        $(
+            if let Ok(items) = $row.try_get::<Option<Vec<$from>>, _>($index) {
+                return Ok(items.map(|items| items.into_iter().map($convert).collect()));
+            }
+        )+
+        Err(fail($index, first))
+    }};
+}
+
+#[allow(clippy::cast_possible_truncation, reason = "as a single `f32` is read")]
+const fn narrowed(wide: f64) -> f32 {
+    wide as f32
+}
+
+/// A `timestamp` as an instant: UTC, or process-zone wall time under `:local`.
+fn instant(naive: NaiveDateTime, local: bool) -> Timestamp {
+    if local {
+        super::local_instant(naive)
+    } else {
+        naive.and_utc()
+    }
+}
+
+pub(super) fn get_array_i32(row: &PgRow, index: usize) -> Result<Option<Vec<i32>>> {
+    converted!(row, index, i32, i16 => i32::from)
+}
+
+pub(super) fn get_array_opt_i32(row: &PgRow, index: usize) -> Result<Option<Vec<Option<i32>>>> {
+    converted!(row, index, Option<i32>, Option<i16> => |v| v.map(i32::from))
+}
+
+pub(super) fn get_array_i64(row: &PgRow, index: usize) -> Result<Option<Vec<i64>>> {
+    converted!(row, index, i64, i32 => i64::from, i16 => i64::from)
+}
+
+pub(super) fn get_array_opt_i64(row: &PgRow, index: usize) -> Result<Option<Vec<Option<i64>>>> {
+    converted!(row, index, Option<i64>,
+        Option<i32> => |v| v.map(i64::from),
+        Option<i16> => |v| v.map(i64::from))
+}
+
+pub(super) fn get_array_f32(row: &PgRow, index: usize) -> Result<Option<Vec<f32>>> {
+    converted!(row, index, f32, f64 => narrowed)
+}
+
+pub(super) fn get_array_opt_f32(row: &PgRow, index: usize) -> Result<Option<Vec<Option<f32>>>> {
+    converted!(row, index, Option<f32>, Option<f64> => |v| v.map(narrowed))
+}
+
+pub(super) fn get_array_timestamp(
+    row: &PgRow,
+    index: usize,
+    local: bool,
+) -> Result<Option<Vec<Timestamp>>> {
+    converted!(row, index, Timestamp, NaiveDateTime => |n| instant(n, local))
+}
+
+pub(super) fn get_array_opt_timestamp(
+    row: &PgRow,
+    index: usize,
+    local: bool,
+) -> Result<Option<Vec<Option<Timestamp>>>> {
+    converted!(row, index, Option<Timestamp>,
+        Option<NaiveDateTime> => |v| v.map(|n| instant(n, local)))
+}
 
 /// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
 /// compatibility rules.

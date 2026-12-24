@@ -858,6 +858,11 @@ macro_rules! no_arrays {
 }
 
 arrays!(no_arrays);
+number_arrays!(no_arrays);
+no_arrays! {
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
+}
 
 pub(super) const fn get_array_dims(
     _row: &SRow,

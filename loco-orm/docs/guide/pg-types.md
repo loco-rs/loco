@@ -65,7 +65,9 @@ A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i3
 `i64`, `f32`, `f64`, `Decimal`, `String`, `Uuid`, `Date`, `Time`, `NaiveDateTime`, `Timestamp`,
 `serde_json::Value`, `Json<T>` or `Vec<u8>` (`Vec<u8>` alone is not an array: it is bytes), and
 `Option<Vec<T>>` is a nullable one. In a migration the column is
-`t.array("tags", |e| { e.text(); })`.
+`t.array("tags", |e| { e.text(); })`. An existing column may hold another width, as with single
+values: `Vec<f32>` reads `double precision[]`, `Vec<i32>` and `Vec<i64>` read narrower integer
+arrays, and `Vec<Timestamp>` reads `timestamp[]`.
 
 ```rust
 # use loco_orm::prelude::*;

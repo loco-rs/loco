@@ -219,6 +219,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- PostgreSQL array columns convert as single values do: `Vec<f32>` reads a `double precision[]` column, `Vec<i32>` and `Vec<i64>` read narrower integer arrays, and `Vec<Timestamp>` reads `timestamp[]`.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
