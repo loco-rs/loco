@@ -340,6 +340,9 @@ mod tests {
         let path = tree.root.join("log");
         let file = std::sync::Mutex::new(std::fs::File::create(&path).unwrap());
         let layer = tracing_subscriber::fmt::layer().with_writer(file);
+        // With a single subscriber alive, `tracing` lets the thread that first reaches a
+        // log line decide whether it is on, and another test may be that thread.
+        let _second = tracing::Dispatch::new(tracing_subscriber::registry());
         let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(layer));
         let refused = status(&["example.com"], &[("host", "evil.net")], "/").await;
         drop(guard);
