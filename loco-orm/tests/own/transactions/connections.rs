@@ -307,7 +307,7 @@ async fn an_idle_connection_that_died_is_closed() {
 }
 
 /// End the server side of `connection`, and wait until it is gone.
-async fn kill(connection: &Connection, admin: &Db) {
+pub(super) async fn kill(connection: &Connection, admin: &Db) {
     let pid = "SELECT pg_backend_pid()";
     let (pid,) = raw::query::<(i32,)>(pid)
         .one()
