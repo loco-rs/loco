@@ -442,12 +442,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
         .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
     let mut statement = if out.bind_count() > D::BIND_LIMIT {
         // More variables than the driver takes: the `IN` lists become literals.
-        let mut again = SqlBuf::<D>::inlining();
-        select_into::<D, _>(ast, &mut again)?;
-        if let Some(error) = again.take_deferred() {
-            return Err(error);
-        }
-        again.finish()
+        super::sql::within_limit::<D>(|again| select_into::<D, _>(ast, again))?
     } else {
         out.finish()
     };

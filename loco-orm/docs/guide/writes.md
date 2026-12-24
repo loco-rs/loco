@@ -1075,7 +1075,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 **`remove_column` and indexes.** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
 
-**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
+**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the values of its `IN` lists as typed literals, and with every value as one if that is still too many. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length and every value type; `find_many` of composite keys sends several statements. A list of more than 2000 rows or composite keys is `(a, b) IN (VALUES ..)`, which the database plans quickly.
 
 **Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
 

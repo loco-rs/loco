@@ -581,17 +581,6 @@ fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
     Ok(())
 }
 
-/// The literal text of a bound integer or text value, for an `IN` list too long to bind.
-fn inline_literal(node: &Node) -> Option<String> {
-    match node {
-        Node::Bind(Bind::I16(n)) => Some(n.to_string()),
-        Node::Bind(Bind::I32(n)) => Some(n.to_string()),
-        Node::Bind(Bind::I64(n)) => Some(n.to_string()),
-        Node::Bind(Bind::Text(t)) => Some(sql_literal(t)),
-        _ => None,
-    }
-}
-
 /// The text of an integer bound as an operand of arithmetic.
 fn arith_literal(node: &Node) -> Option<String> {
     match node {
@@ -1280,30 +1269,11 @@ fn predicate_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
-/// `expr IN (1, 2, 'a')` with the values written as literals.
-fn in_literals<D: SqlDialect, S: Sink>(
-    inner: &Node,
-    literals: &[String],
-    negated: bool,
-    out: &mut S,
-) -> R {
-    binary(
-        out,
-        if negated { Op::NotIn } else { Op::In },
-        (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
-        (Prec::Atom, |o: &mut S| {
-            o.push_char('(');
-            for (i, lit) in literals.iter().enumerate() {
-                if i > 0 {
-                    o.push(", ");
-                }
-                o.push(lit);
-            }
-            o.push_char(')');
-            Ok(())
-        }),
-    )
-}
+/// The longest list of rows written `(a, b) IN ((1, 2), ..)`; a longer one is
+/// `(a, b) IN (VALUES (1, 2), ..)`. PostgreSQL turns the first form into an `OR` branch per row,
+/// and with an index on the columns its time to plan them grows out of hand (2000 rows: 50 ms,
+/// 6000: minutes, and it can't be cancelled). The second is a join.
+pub const LONG_ROW_LIST: usize = 2_000;
 
 /// `expr IN (a, b, ..)`, or `NOT IN`.
 fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, out: &mut S) -> R {
@@ -1312,15 +1282,6 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
         // Rails writes them without spaces or parentheses (`1=0`, `1=1`).
         out.push(if negated { "1=1" } else { "1=0" });
         return Ok(());
-    }
-    // A statement past the driver's variable limit is written again with its lists as
-    // literals: only integers and text, which have an exact literal form.
-    let inline: Option<Vec<String>> = out
-        .inline_lists()
-        .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
-        .flatten();
-    if let Some(literals) = inline {
-        return in_literals::<D, S>(inner, &literals, negated, out);
     }
     let cast;
     let inner = if D::DIALECT == Dialect::Postgres && list.iter().any(is_json) {
@@ -1336,7 +1297,17 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
         (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
         (Prec::Atom, |o: &mut S| {
             o.push_char('(');
-            list_w(o, list, |o, item| expr::<D, S>(item, o))?;
+            // A statement past the driver's variable limit is written again with its lists
+            // as literals.
+            let literals = o.inline_lists() && !o.set_literals(true);
+            if list.len() > LONG_ROW_LIST && matches!(inner, Node::Row(_)) {
+                o.push("VALUES ");
+            }
+            let items = list_w(o, list, |o, item| expr::<D, S>(item, o));
+            if literals {
+                o.set_literals(false);
+            }
+            items?;
             o.push_char(')');
             Ok(())
         }),

@@ -3081,17 +3081,20 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L::Output: std::borrow::Borrow<M>,
     {
         use std::borrow::Borrow;
-        let mut keys: Vec<M::Key> = Vec::new();
-        for key in wanted {
-            let key: M::Key = key.into();
-            if !keys.contains(&key) {
-                keys.push(key);
-            }
-        }
+        let mut seen = std::collections::HashSet::new();
+        let keys: Vec<M::Key> = wanted
+            .into_iter()
+            .map(Into::into)
+            .filter(|key: &M::Key| seen.insert(key.clone()))
+            .collect();
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let not_found = || Error::not_found(M::NAME);
+        let conditions = self.conditions_text(db);
+        let not_found = |keys: &[M::Key], found| {
+            let asked: Vec<&M::Key> = keys.iter().collect();
+            crate::model::key_not_found_where::<M>(&asked, found, conditions.clone())
+        };
         let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
@@ -3101,17 +3104,23 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             if keys.is_empty() {
                 return Ok(Vec::new());
             }
-            self.ast.and_filter(in_list(&keys));
-            let rows = self.__in_all(db).await?;
-            if rows.len() != keys.len() {
-                return Err(not_found());
+            let per_statement = crate::model::keys_per_statement::<M>(keys.len());
+            let mut rows = Vec::new();
+            for chunk in keys.chunks(per_statement) {
+                let mut part = self.clone();
+                part.ast.and_filter(in_list(chunk));
+                rows.append(&mut part.__in_all(db).await?);
+            }
+            let found = rows.len();
+            if found != keys.len() {
+                return Err(not_found(&keys, found));
             }
             let mut by_key: HashMap<M::Key, L::Output> = rows
                 .into_iter()
                 .map(|row| (Borrow::<M>::borrow(&row).key(), row))
                 .collect();
             keys.iter()
-                .map(|k| by_key.remove(k).ok_or_else(not_found))
+                .map(|k| by_key.remove(k).ok_or_else(|| not_found(&keys, found)))
                 .collect()
         } else {
             let expected = expected_rows(keys.len() as u64, self.ast.offset, self.ast.limit);
@@ -3120,7 +3129,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             if rows.len() as u64 == expected {
                 Ok(rows)
             } else {
-                Err(not_found())
+                Err(not_found(&keys, rows.len()))
             }
         }
     }

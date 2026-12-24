@@ -192,7 +192,7 @@ Customer::query()
 
 `find_each` and `find_in_batches` walk the table by primary key, one statement of `size`
 rows at a time (Rails' methods of the same names). Between batches the connection is free,
-so the block can write. They answer how many batches ran.
+so the block can write. `find_each` answers how many rows it handed over, `find_in_batches` how many batches ran.
 
 The block may read the variables around it. To change one, do it before the future:
 `|customer| { emails.push(customer.email); async { Ok(()) } }`. The same with a batch:

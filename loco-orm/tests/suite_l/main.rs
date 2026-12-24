@@ -40,6 +40,7 @@ mod grp_misc_8;
 mod json_scalars;
 mod kpi12_apps;
 mod kpi15_faults;
+mod long_lists;
 mod model_callbacks;
 mod p1_direct_reads;
 mod p1_direct_reads_taint;

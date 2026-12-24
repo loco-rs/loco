@@ -673,12 +673,9 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
             by_filter
         );
         // `find_many` sends a composite list in chunks under the limit. `filter_keys`
-        // is one statement in the caller's query, so past the limit it is the driver's error.
+        // is one statement in the caller's query: past the limit its keys are literals.
         assert_eq!(found.map(|v| v.len()).unwrap(), pairs, "{d}");
-        assert!(
-            matches!(by_filter, Err(Error::Database(_))),
-            "{d}: {by_filter:?}"
-        );
+        assert_eq!(by_filter.unwrap(), i64::try_from(pairs).unwrap(), "{d}");
     }
 }
 
@@ -1699,10 +1696,7 @@ async fn s_key_composite3() {
         let counted = C3::query().filter_keys(wanted).count().on(&db).await;
         // `find_many` chunks the 3-part key list; `filter_keys` stays one statement.
         assert_eq!(found.map(|v| v.len()).unwrap(), n, "{d}");
-        assert!(
-            matches!(counted, Err(Error::Database(_))),
-            "{d}: {counted:?}"
-        );
+        assert_eq!(counted.unwrap(), i64::try_from(n).unwrap(), "{d}");
     }
 }
 

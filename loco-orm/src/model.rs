@@ -1878,13 +1878,7 @@ pub trait Keyed: Ordered {
                     unique.push(key.clone());
                 }
             }
-            // A composite key binds one value per column, so a long list is sent in chunks that
-            // keep each statement under the driver's variable limit.
-            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
-                unique.len()
-            } else {
-                crate::load::chunk_of(Self::KEY_COLUMNS.len())
-            };
+            let per_statement = keys_per_statement::<Self>(unique.len());
             let mut by_key = std::collections::HashMap::new();
             for chunk in unique.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
@@ -1926,11 +1920,7 @@ pub trait Keyed: Ordered {
             if unique.is_empty() {
                 return Ok(Vec::new());
             }
-            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
-                unique.len()
-            } else {
-                crate::load::chunk_of(Self::KEY_COLUMNS.len())
-            };
+            let per_statement = keys_per_statement::<Self>(unique.len());
             let mut found = Vec::new();
             for chunk in unique.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
@@ -2043,9 +2033,19 @@ pub(crate) fn keys_excluded<M: Keyed>(keys: &[M::Key]) -> Option<Node> {
     }
 }
 
+/// How many of `total` keys go out in one statement: all of a one-column key (one `IN` list), a
+/// chunk of a composite one, which binds a value per column.
+pub(crate) fn keys_per_statement<M: Keyed>(total: usize) -> usize {
+    match M::KEY_COLUMNS.len() {
+        1 => total.max(1),
+        width => crate::load::chunk_of(width),
+    }
+}
+
 /// The rows with any of these keys: `key IN (..)`; for a composite key
 /// `(a = ? AND b = ?) OR (..)`, the text Rails writes (a row-value `IN` is `in_list` on a tuple of
-/// columns).
+/// columns). A long list is `(a, b) IN (VALUES ..)`, see
+/// [`LONG_ROW_LIST`](crate::render::LONG_ROW_LIST).
 pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Key>) -> Node {
     let keys: Vec<&M::Key> = keys.into_iter().collect();
     if M::KEY_COLUMNS.len() == 1 {
@@ -2054,6 +2054,10 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
             list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
             negated: false,
         };
+    }
+    if keys.len() > crate::render::LONG_ROW_LIST {
+        let columns = Node::Row(key_select_columns::<M>());
+        return crate::load::in_keys(columns, keys.iter().map(|k| k.to_bind()));
     }
     crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }

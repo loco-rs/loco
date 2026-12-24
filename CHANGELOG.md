@@ -244,6 +244,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails. Only reading the rows is refused.
 - `parameterize` gives Rails' result for repeated, leading and trailing separators.
 - `#[validate(inclusion([..], message = ".."))]` compiles; `exclusion` and ranges too.
+- `in_list`, `not_in_list` and `find_many` take a list longer than the driver's bind limit for every value type (dates, UUIDs, floats, decimals, bytes), not only integers and text; `query.find_many` names the missing ids, as `Model::find_many` does.
+- More than 2000 composite keys or rows in one list (`filter_keys`, a preload, `(a, b).in_list(..)`) are written `IN (VALUES ..)`: PostgreSQL could take minutes to plan the `OR` of that length.
 - SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 

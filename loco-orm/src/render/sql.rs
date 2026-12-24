@@ -33,9 +33,14 @@ pub trait Sink {
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
         self.bind_u64(n)
     }
-    /// Write the integer and text values of an `IN` list as literals (a statement that
-    /// would bind more variables than the driver accepts).
+    /// Write the values of an `IN` list as literals (a statement that would bind more
+    /// variables than the driver accepts).
     fn inline_lists(&self) -> bool {
+        false
+    }
+    /// Write every value from here on as a literal; answers the previous setting. A sink that
+    /// cannot keeps `false`.
+    fn set_literals(&mut self, _on: bool) -> bool {
         false
     }
     /// Write the integer operands of arithmetic as literals (a grouped statement).
@@ -56,6 +61,8 @@ pub struct SqlBuf<D: SqlDialect> {
     deferred: Option<Error>,
     /// `IN` lists are written as literals ([`Sink::inline_lists`]).
     inline: bool,
+    /// Every value with an exact literal form is written as one ([`Sink::set_literals`]).
+    literals: bool,
     /// Integer operands of arithmetic are written as literals ([`Sink::arith_inline`]).
     arith: bool,
     _d: PhantomData<D>,
@@ -104,6 +111,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             binds: Vec::with_capacity(binds),
             deferred: None,
             inline: false,
+            literals: false,
             arith: false,
             _d: PhantomData,
         }
@@ -127,6 +135,15 @@ impl<D: SqlDialect> SqlBuf<D> {
             inline: true,
             arith: false,
             ..Self::default()
+        }
+    }
+
+    /// A buffer that writes every value as a literal: for a statement still past the driver's
+    /// variable limit with its `IN` lists inlined (many composite keys, a long `OR` chain).
+    pub fn all_literals() -> Self {
+        Self {
+            literals: true,
+            ..Self::inlining()
         }
     }
 
@@ -160,6 +177,9 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
     }
     fn inline_lists(&self) -> bool {
         self.inline
+    }
+    fn set_literals(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.literals, on)
     }
     fn push(&mut self, s: &str) {
         self.sql.push_str(s);
@@ -195,34 +215,134 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
 impl<D: SqlDialect> SqlBuf<D> {
     #[inline]
     fn push_bind(&mut self, bind: Bind, cast: Option<&'static str>) {
+        if self.literals
+            && let Some(literal) = exact_literal(&bind, D::DIALECT, cast.is_some())
+        {
+            push_cast(&mut self.sql, cast, |sql| sql.push_str(&literal));
+            return;
+        }
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;
-        match cast {
-            // `money` reads its text by `lc_monetary`; a number goes through `numeric`.
-            Some("money") => {
-                self.sql.push_str("CAST(CAST(");
-                D::placeholder(&mut self.sql, n);
-                self.sql.push_str(" AS numeric) AS money)");
-            }
-            // sqlx cannot describe a multirange type, so the text goes in as `text`.
-            Some(ty) if ty.ends_with("multirange") => {
-                self.sql.push_str("CAST(CAST(");
-                D::placeholder(&mut self.sql, n);
-                self.sql.push_str(" AS text) AS ");
-                self.sql.push_str(ty);
-                self.sql.push(')');
-            }
-            Some(ty) => {
-                self.sql.push_str("CAST(");
-                D::placeholder(&mut self.sql, n);
-                self.sql.push_str(" AS ");
-                self.sql.push_str(ty);
-                self.sql.push(')');
-            }
-            None => D::placeholder(&mut self.sql, n),
-        }
+        push_cast(&mut self.sql, cast, |sql| D::placeholder(sql, n));
         self.binds.push(bind);
     }
+}
+
+/// Write a statement that binds more variables than the driver takes again: with its `IN` lists
+/// as literals, and when that is not enough with every value as one.
+pub fn within_limit<D: SqlDialect>(
+    write: impl Fn(&mut SqlBuf<D>) -> Result<()>,
+) -> Result<Statement> {
+    let mut out = SqlBuf::<D>::inlining();
+    write(&mut out)?;
+    if out.bind_count() > D::BIND_LIMIT {
+        out = SqlBuf::<D>::all_literals();
+        write(&mut out)?;
+    }
+    match out.take_deferred() {
+        Some(error) => Err(error),
+        None => Ok(out.finish()),
+    }
+}
+
+/// `value` under the cast its kind needs.
+#[inline]
+fn push_cast(sql: &mut String, cast: Option<&'static str>, value: impl FnOnce(&mut String)) {
+    match cast {
+        // `money` reads its text by `lc_monetary`; a number goes through `numeric`.
+        Some("money") => {
+            sql.push_str("CAST(CAST(");
+            value(sql);
+            sql.push_str(" AS numeric) AS money)");
+        }
+        // sqlx cannot describe a multirange type, so the text goes in as `text`.
+        Some(ty) if ty.ends_with("multirange") => {
+            sql.push_str("CAST(CAST(");
+            value(sql);
+            sql.push_str(" AS text) AS ");
+            sql.push_str(ty);
+            sql.push(')');
+        }
+        Some(ty) => {
+            sql.push_str("CAST(");
+            value(sql);
+            sql.push_str(" AS ");
+            sql.push_str(ty);
+            sql.push(')');
+        }
+        None => value(sql),
+    }
+}
+
+/// The literal the database reads as the very value the driver would bind for `bind`, or `None`
+/// when there is none (it stays a bind). Unlike [`super::ddl::literal`] it carries the bind's
+/// type on PostgreSQL and the driver's storage form on SQLite. `under_cast`: the caller writes
+/// a cast around it.
+fn exact_literal(bind: &Bind, dialect: Dialect, under_cast: bool) -> Option<String> {
+    use chrono::Datelike as _;
+    // PostgreSQL does not read chrono's text of a year outside these.
+    let plain_year = |year: i32| (1..=9999).contains(&year);
+    match bind {
+        // SQL text ends at a NUL.
+        Bind::Text(v) if v.contains('\0') => return None,
+        Bind::Date(v) if !plain_year(v.year()) => return None,
+        Bind::NaiveDateTime(v) if !plain_year(v.year()) => return None,
+        Bind::Timestamp(v) if !plain_year(v.year()) => return None,
+        _ => {}
+    }
+    if dialect == Dialect::Sqlite {
+        return match bind {
+            Bind::F32(v) => Some(sqlite_real(f64::from(*v))),
+            Bind::F64(v) => Some(sqlite_real(*v)),
+            Bind::Decimal(v) => Some(match crate::driver::sqlite_decimal::whole(v) {
+                Some(whole) => whole.to_string(),
+                None => crate::driver::sqlite_decimal::as_real(v)
+                    .map_or_else(|| super::quote::text(&v.to_string()), sqlite_real),
+            }),
+            Bind::Numeric(v) => Some(super::quote::text(v)),
+            _ => super::ddl::literal(bind, dialect).ok(),
+        };
+    }
+    let (text, ty) = match bind {
+        Bind::F32(v) => (format!("{v:?}"), "real"),
+        Bind::F64(v) => (format!("{v:?}"), "double precision"),
+        Bind::Decimal(v) => (v.to_string(), "numeric"),
+        Bind::Numeric(v) => (v.clone(), "numeric"),
+        Bind::Json(v) => (crate::types::jsonb_text(v), "jsonb"),
+        Bind::Uuid(v) => (v.hyphenated().to_string(), "uuid"),
+        Bind::Date(v) => (v.format("%Y-%m-%d").to_string(), "date"),
+        Bind::Time(v) => (v.format("%H:%M:%S%.6f").to_string(), "time"),
+        Bind::NaiveDateTime(v) => (v.format("%Y-%m-%d %H:%M:%S%.6f").to_string(), "timestamp"),
+        Bind::Timestamp(v) => (
+            v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string(),
+            "timestamptz",
+        ),
+        Bind::Bytes(_) => {
+            return Some(format!(
+                "{}::bytea",
+                super::ddl::literal(bind, dialect).ok()?
+            ))
+        }
+        // Numbers, booleans, NULL, and text (which takes the type of what it meets, or of the cast).
+        _ => return super::ddl::literal(bind, dialect).ok(),
+    };
+    let text = super::quote::text(&text);
+    Some(if under_cast {
+        text
+    } else {
+        format!("{text}::{ty}")
+    })
+}
+
+/// A float as SQLite stores a bound one: a NaN is NULL, an infinity a literal past the range.
+fn sqlite_real(v: f64) -> String {
+    if v.is_nan() {
+        return "NULL".to_owned();
+    }
+    if v.is_infinite() {
+        return if v < 0.0 { "-9e999" } else { "9e999" }.to_owned();
+    }
+    format!("{v:?}")
 }
 
 /// SQL text with every value written in place as a literal (Rails `to_sql`): for logs and
@@ -959,6 +1079,8 @@ mod tests {
         let mut b = SqlBuf::<Postgres>::default();
         assert!(!b.inline_lists());
         assert!(SqlBuf::<Postgres>::inlining().inline_lists());
+        assert!(!SqlBuf::<Postgres>::inlining().set_literals(false));
+        assert!(SqlBuf::<Postgres>::all_literals().set_literals(false));
         assert_eq!(b.bind_count(), 0);
         b.push("x ");
         b.bind_owned(Bind::I64(1)).unwrap();

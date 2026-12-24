@@ -1261,28 +1261,44 @@ pub(crate) fn balanced_or(mut terms: Vec<Node>) -> Node {
 }
 
 /// `first IN (keys)`; for a composite `first` (a row) `(a = ? AND b = ?) OR (..)`, the text
-/// Rails writes for a composite key.
+/// Rails writes for a composite key. A long list of rows is `(a, b) IN (VALUES ..)`, which the
+/// database plans quickly; a key with a NULL part needs its `IS NULL`.
 pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
+    let keys: Vec<Bind> = keys.collect();
+    let null_part = |key: &Bind| matches!(key, Bind::Row(parts) if parts.iter().any(|p| matches!(p, Bind::Null(_))));
     match first {
+        Node::Row(_)
+            if keys.len() > crate::render::LONG_ROW_LIST && !keys.iter().any(null_part) =>
+        {
+            Node::In {
+                expr: Box::new(first),
+                list: keys
+                    .into_iter()
+                    .map(|key| Node::Row(split_bind(key).into_iter().map(Node::Bind).collect()))
+                    .collect(),
+                negated: false,
+            }
+        }
         Node::Row(columns) => balanced_or(
-            keys.map(|key| {
-                columns
-                    .iter()
-                    .cloned()
-                    .zip(split_bind(key))
-                    .map(|(c, b)| match b {
-                        // A nullable key component holding NULL is `IS NULL`.
-                        Bind::Null(_) => Node::IsNull(Box::new(c)),
-                        b => c.binary(BinOp::Eq, Node::Bind(b)),
-                    })
-                    .reduce(Node::and)
-                    .unwrap_or(Node::Bind(Bind::Bool(true)))
-            })
-            .collect(),
+            keys.into_iter()
+                .map(|key| {
+                    columns
+                        .iter()
+                        .cloned()
+                        .zip(split_bind(key))
+                        .map(|(c, b)| match b {
+                            // A nullable key component holding NULL is `IS NULL`.
+                            Bind::Null(_) => Node::IsNull(Box::new(c)),
+                            b => c.binary(BinOp::Eq, Node::Bind(b)),
+                        })
+                        .reduce(Node::and)
+                        .unwrap_or(Node::Bind(Bind::Bool(true)))
+                })
+                .collect(),
         ),
         one => Node::In {
             expr: Box::new(one),
-            list: keys.map(Node::Bind).collect(),
+            list: keys.into_iter().map(Node::Bind).collect(),
             negated: false,
         },
     }
