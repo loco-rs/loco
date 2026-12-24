@@ -35,8 +35,8 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
 | `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
 
-An app that `loco new` or `cargo loco generate authentication` writes with this
-text in it has the notice in `licenses/ruby-on-rails.txt`.
+An app that `loco new` writes, or that `cargo loco generate authentication` adds
+this text to, has the notice in `licenses/ruby-on-rails.txt`.
 
 Rails is under the MIT licence:
 

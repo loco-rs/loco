@@ -199,15 +199,30 @@ fn serverside_ships_the_assets_the_config_points_at() {
     }
 }
 
-/// The error pages and the React sign-in pages have text from Rails; an app
-/// with neither does not carry its notice.
+/// The error pages, the sign-in pages and the agent skill, which every app has,
+/// have text from Rails.
 #[rstest]
-#[case(AssetsOption::Serverside, true)]
-#[case(AssetsOption::Clientside, true)]
-#[case(AssetsOption::None, false)]
-fn an_app_with_text_from_rails_has_its_notice(#[case] asset: AssetsOption, #[case] has: bool) {
+fn an_app_with_text_from_rails_has_its_notice(
+    #[values(
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia,
+        AssetsOption::None
+    )]
+    asset: AssetsOption,
+) {
     let generator = run_generator(asset);
-    assert_eq!(generator.path("licenses/ruby-on-rails.txt").exists(), has);
+    let read = |file: &str| std::fs::read_to_string(generator.path(file)).unwrap_or_default();
+    for skill in [".claude", ".agents"] {
+        let recipe = read(&format!("{skill}/skills/loco/recipes/config.md"));
+        assert!(recipe.contains("_key, crypt, salt, certificate"), "{skill}");
+    }
+    let notice = read("licenses/ruby-on-rails.txt");
+    assert!(
+        notice.contains("the list of filtered parameters"),
+        "{notice}"
+    );
+    assert!(notice.contains("Permission is hereby granted"), "{notice}");
 }
 
 #[rstest]
