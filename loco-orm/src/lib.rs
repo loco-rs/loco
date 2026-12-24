@@ -31,20 +31,18 @@ mod json_document;
 mod render;
 
 pub mod coded;
-// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
-// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
-#[cfg(all(feature = "console", not(trybuild)))]
+#[cfg(feature = "console")]
 pub mod console;
 /// What the macros generate for the console goes through this, so that it is there exactly when
 /// [`console`] is.
-#[cfg(all(feature = "console", not(trybuild)))]
+#[cfg(feature = "console")]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __console_items {
     ($($item:tt)*) => { $($item)* };
 }
 /// See the other arm.
-#[cfg(not(all(feature = "console", not(trybuild))))]
+#[cfg(not(feature = "console"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __console_items {

@@ -49,9 +49,24 @@ use std::time::Duration;
 
 pub mod model;
 
+use ::rhai::{Dynamic, Engine, EvalAltResult, Position};
 pub use model::explain;
-pub use rhai;
-use rhai::{Dynamic, Engine, EvalAltResult, Position};
+
+/// The parts of [Rhai](https://rhai.rs) an extension of the console is written with. They are
+/// listed rather than the crate re-exported: rustc shortens a type's name in an error only while
+/// no other item an app can reach is called the same, and Rhai has a `Locked`, a `Span` and an
+/// `Expression` of its own.
+pub mod rhai {
+    pub use ::rhai::{
+        Array, Dynamic, Engine, EvalAltResult, ImmutableString, Map, Module, ParseErrorType,
+        Position, Scope, AST,
+    };
+
+    /// Between [`Dynamic`] and types that implement serde's traits.
+    pub mod serde {
+        pub use ::rhai::serde::{from_dynamic, to_dynamic};
+    }
+}
 
 use crate::exec::{Canceller, Db};
 use crate::types::{Bind, LogicalType, Timestamp};

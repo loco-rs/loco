@@ -3,8 +3,10 @@
 //!
 //! The `.stderr` snapshots depend on the exact rustc version, so these only
 //! run when `LOCO_UI_TESTS=1` is set, and only when the active rustc matches
-//! the version the snapshots were generated with (`PINNED_RUSTC`). Regenerate
-//! snapshots with `LOCO_UI_TESTS=1 TRYBUILD=overwrite cargo test --test ui`
+//! the version the snapshots were generated with (`PINNED_RUSTC`). They also
+//! depend on the features, because a message lists the types that would fit:
+//! run and regenerate them with every feature on,
+//! `LOCO_UI_TESTS=1 TRYBUILD=overwrite cargo test --all-features --test ui`,
 //! and update `PINNED_RUSTC` to the `rustc --version` that produced them.
 
 /// `rustc --version` the `.stderr` snapshots were generated with. Empty until
