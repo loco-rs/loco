@@ -411,7 +411,7 @@ fn compiled(route: &Route) -> Vec<(String, Regex)> {
             Constraint::Param { name, regex } => {
                 anchored(regex).ok().map(|regex| (name.to_string(), regex))
             }
-            Constraint::Request(_) => None,
+            Constraint::Subdomain(_) | Constraint::Request(_) => None,
         })
         .collect()
 }

@@ -28,10 +28,12 @@ async fn lists_posts() -> Result<()> {
 
     let res = app.request.get("/api/posts").await;
 
-    res.assert_status_ok();
+    assert_response(&res, Expected::Success);
     Ok(())
 }
 ```
+
+`assert_response` takes `Expected::Success` (any `2xx`), `Redirect` (`3xx`), `Missing` (`404`) or `Error` (`5xx`), as in Rails, or one status: `assert_response(&res, 422)`. When it fails it shows the response body, or where the response redirects to. The assertions of axum-test (`res.assert_status_ok()`, `res.assert_json(..)`) work too.
 
 On PostgreSQL the tests share one database, so a test that updates or destroys a row, or inserts a unique value, uses one no other test touches (see [model tests](/docs/how-to/model-tests#4-options)).
 

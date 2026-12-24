@@ -220,9 +220,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Routes are drawn in `src/routes.rs`, like Rails' `config/routes.rb`: `Hooks::routes(routes: &mut RouteSet)` with `get`/`post`/.., `resources!` and `resource!`, `namespace`, `scope`, `member`, `collection`, `nest`, constraints, defaults, redirects, mounts and per-scope layers. Every mistake in them (a verb and path drawn twice, a name taken twice, an axum 0.7 `/:id` segment, a constraint on a parameter the path lacks, a `Path` or `Record` argument the path cannot fill) is one boot error with file and line. `cargo loco routes` prints Rails' table (Prefix, Verb, URI Pattern, Controller#Action) with `-c`, `-g`, `--expanded` and `--format json`; `cargo loco doctor` runs the check. New dependency: `matchit` (pinned to the version axum uses).
   - `/posts/` answers as `/posts`, as in Rails, and shares its rate limit.
   - `Record<T>` with an integer key reads `/posts/1-first-post` as post 1, as Rails does, so `to_param` links work. A key that is not UTF-8 answers `400` instead of `500`.
+  - `.subdomain("admin")` on a route, a scope or a resource is Rails' `constraints subdomain: "admin"`. `loco_rs::controller::routing::subdomain(parts, tld_length)` is `request.subdomain`.
   - `\d`, `\w` and `\s` in a route constraint match ASCII only, as in Ruby.
 - URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
 - A scope error that nobody looks at is logged and sent to `ctx.errors`; `on_unseen_scope_error` changes what happens to it.
+- `assert_response(&res, Expected::Success)` in `loco_rs::testing::prelude`, Rails' `assert_response`: a kind of answer or a status, and a failure shows the body or the redirect's target.
 - New apps have a `clippy.toml` and deny `unused_must_use`.
 
 ### Fixed

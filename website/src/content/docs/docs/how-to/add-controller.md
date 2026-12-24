@@ -191,6 +191,28 @@ routes
 
 `\d`, `\w` and `\s` match ASCII only, as in Ruby. The value is percent-decoded first.
 
+### Constrain the host
+
+`.subdomain(name)` answers one subdomain only, on a route, a resource or a whole scope. The same path can be drawn once per subdomain:
+
+```rust
+routes.scope("/", |admin| {
+    admin.subdomain("admin");
+    admin.get("/", controllers::admin::home);
+});
+routes.get("/", controllers::home::index);
+```
+
+The subdomain is all of the host but its last two labels, as in Rails: `a.b` in `a.b.example.com`, and `""` in `example.com`. The host is the last entry of `X-Forwarded-Host`, or else `Host`. For a domain with another number of labels, and for any other condition on the request, use `.constraint_fn(..)`. Its number is Rails' `tld_length`: `2` for `example.co.uk`, `0` for `admin.localhost`.
+
+```rust
+use loco_rs::controller::routing::subdomain;
+
+routes
+    .get("/stats", controllers::admin::stats)
+    .constraint_fn(|parts| subdomain(parts, 2) == "admin");
+```
+
 ### Checked at boot
 
 The app does not start when a constraint names a parameter the path does not have, or when a handler takes a `Path<i64>`, `Path<(i64, String)>` or `Record<Note>` that the path cannot fill. Not checked, because Loco cannot see them: the fields of a `Path<Struct>`, and arguments of your own extractors. A wrong field name there is a `500` at the first request.

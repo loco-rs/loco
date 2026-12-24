@@ -355,6 +355,18 @@ impl RouteSet {
         self
     }
 
+    /// Requires every request to the current scope to be for the subdomain `name`: Rails'
+    /// `constraints subdomain: "admin"`. It is all of the host but its last
+    /// two labels: `a.b` in `a.b.example.com`, and `""` in `example.com`. For
+    /// a domain such as `example.co.uk`, use
+    /// [`subdomain`](crate::controller::routing::subdomain) in a `constraint_fn`.
+    pub fn subdomain(&mut self, name: impl Into<Cow<'static, str>>) -> &mut Self {
+        self.current_mut()
+            .constraints
+            .push(Constraint::subdomain(name));
+        self
+    }
+
     /// Requires every request to the current scope to pass `check`: Rails'
     /// `constraints(lambda) do .. end`.
     pub fn constraint_fn<F>(&mut self, check: F) -> &mut Self

@@ -253,7 +253,9 @@ pub fn draw(routes: &mut RouteSet) {
   and `mount(path, router)`.
 - A route takes `.name(..)`, `.constraint(..)`, `.defaults(..)` and `.layer(..)`.
   A constraint is a regex the whole decoded value must match; `\d`, `\w` and
-  `\s` are ASCII only, as in Ruby.
+  `\s` are ASCII only, as in Ruby. `.subdomain("admin")` answers that subdomain
+  only (also on a scope or a resource); `.constraint_fn(|parts| ..)` is any other
+  condition on the request.
 - Two routes that answer the same request, a repeated name or a malformed path
   stop the boot with one error that lists them all.
 - `cargo loco routes` prints the table (`-g posts` filters, `-c posts` picks a

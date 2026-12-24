@@ -150,14 +150,23 @@ pub enum Constraint {
         /// The regex, anchored when the routes are compiled.
         regex: Cow<'static, str>,
     },
+    /// The request must be for this subdomain.
+    Subdomain(Cow<'static, str>),
     /// The request must pass the predicate (Rails' request lambda).
     Request(RequestPredicate),
+}
+
+impl Constraint {
+    pub(super) fn subdomain(name: impl Into<Cow<'static, str>>) -> Self {
+        Self::Subdomain(name.into().to_ascii_lowercase().into())
+    }
 }
 
 impl fmt::Debug for Constraint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Param { name, regex } => write!(f, "{name}: /{regex}/"),
+            Self::Subdomain(name) => write!(f, "subdomain: \"{name}\""),
             Self::Request(_) => f.write_str("<request>"),
         }
     }
@@ -418,6 +427,16 @@ impl Route {
             name: param.into(),
             regex: regex.into(),
         });
+        self
+    }
+
+    /// Requires the request to be for the subdomain `name`: Rails'
+    /// `constraints subdomain: "admin"`. It is all of the host but its last
+    /// two labels: `a.b` in `a.b.example.com`, and `""` in `example.com`. For
+    /// a domain such as `example.co.uk`, use
+    /// [`subdomain`](crate::controller::routing::subdomain) in a `constraint_fn`.
+    pub fn subdomain(&mut self, name: impl Into<Cow<'static, str>>) -> &mut Self {
+        self.constraints.push(Constraint::subdomain(name));
         self
     }
 

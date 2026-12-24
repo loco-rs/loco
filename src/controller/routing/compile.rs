@@ -17,6 +17,7 @@ use tower::ServiceExt;
 
 use super::{
     args::{needs, Needs},
+    host::subdomain,
     pattern::{Pattern, Segment},
     route::{Constraint, Endpoint, RequestPredicate, Route},
     verbs::Verbs,
@@ -559,7 +560,7 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
     let mut candidates = Vec::with_capacity(members.len());
     for route in members {
         let mut params = Vec::new();
-        let mut requests = Vec::new();
+        let mut requests: Vec<RequestPredicate> = Vec::new();
         for constraint in route.constraints() {
             match constraint {
                 Constraint::Param { name, regex } => {
@@ -567,6 +568,10 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
                         name.clone(),
                         anchored(regex).map_err(|err| Error::Message(err.to_string()))?,
                     ));
+                }
+                Constraint::Subdomain(name) => {
+                    let name = name.clone();
+                    requests.push(Arc::new(move |parts: &Parts| subdomain(parts, 1) == name));
                 }
                 Constraint::Request(check) => requests.push(check.clone()),
             }
@@ -1057,6 +1062,40 @@ mod tests {
                 StatusCode::NOT_FOUND,
                 "{path}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_subdomain_picks_the_route() {
+        let mut routes = RouteSet::new();
+        routes.scope("/", |admin| {
+            admin.subdomain("Admin");
+            admin.get("/", || async { "admin" });
+        });
+        routes.resources(crate::resources!(posts, only: [index]).subdomain("blog"));
+        routes.get("/stats", || async { "stats" }).subdomain("");
+        routes.get("/", || async { "home" });
+        let check = routes.check();
+        assert!(check.errors().is_empty(), "{:?}", check.errors());
+        assert!(check.warnings().is_empty(), "{:?}", check.warnings());
+        let app = serve(routes).await;
+
+        for (host, path, status, text) in [
+            ("admin.example.com", "/", 200, "admin"),
+            ("ADMIN.example.com:80", "/", 200, "admin"),
+            ("example.com", "/", 200, "home"),
+            ("x.admin.example.com", "/", 200, "home"),
+            ("blog.example.com", "/posts", 200, "index"),
+            ("example.com", "/posts", 404, ""),
+            ("example.com", "/stats", 200, "stats"),
+            ("admin.example.com", "/stats", 404, ""),
+        ] {
+            let request = HttpRequest::builder().uri(path).header("host", host);
+            let (answered, body, _) = call_with(&app, request).await;
+            assert_eq!(answered, status, "{host}{path}");
+            if status == 200 {
+                assert_eq!(body, text, "{host}{path}");
+            }
         }
     }
 

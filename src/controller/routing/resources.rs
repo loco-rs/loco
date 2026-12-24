@@ -7,7 +7,7 @@ use axum::http::request::Parts;
 
 use super::{
     pattern::Pattern,
-    route::{Constraint, LayerFn, RequestPredicate, Route},
+    route::{Constraint, LayerFn, Route},
     set::RouteSet,
     verbs::Verbs,
 };
@@ -159,7 +159,7 @@ pub struct Resources {
     shallow: bool,
     layers: Vec<LayerFn>,
     param_constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>,
-    request_constraints: Vec<RequestPredicate>,
+    request_constraints: Vec<Constraint>,
     defaults: Vec<(&'static str, &'static str)>,
 }
 
@@ -356,12 +356,23 @@ impl Resources {
         self
     }
 
+    /// Requires every request to this resource to be for the subdomain `name`: Rails'
+    /// `constraints subdomain: "admin"`. It is all of the host but its last
+    /// two labels: `a.b` in `a.b.example.com`, and `""` in `example.com`. For
+    /// a domain such as `example.co.uk`, use
+    /// [`subdomain`](crate::controller::routing::subdomain) in a `constraint_fn`.
+    pub fn subdomain(&mut self, name: impl Into<Cow<'static, str>>) -> &mut Self {
+        self.request_constraints.push(Constraint::subdomain(name));
+        self
+    }
+
     /// Requires every request to this resource to pass `check`.
     pub fn constraint_fn<F>(&mut self, check: F) -> &mut Self
     where
         F: Fn(&Parts) -> bool + Send + Sync + 'static,
     {
-        self.request_constraints.push(Arc::new(check));
+        self.request_constraints
+            .push(Constraint::Request(Arc::new(check)));
         self
     }
 
@@ -433,8 +444,8 @@ fn draw_in(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
         for layer in layers {
             set.push_scope_layer(layer);
         }
-        for check in request_constraints {
-            set.push_scope_constraint(Constraint::Request(check));
+        for constraint in request_constraints {
+            set.push_scope_constraint(constraint);
         }
         set.defaults(defaults);
         draw_routes(set, res, nest);
