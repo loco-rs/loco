@@ -189,7 +189,7 @@ pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock)
         options = options.on_statement(|event| {
             tracing::debug!(
                 target: "loco_rs::db",
-                sql = event.sql(),
+                sql = %event.loggable_sql(),
                 elapsed_ms = u64::try_from(event.elapsed().as_millis()).unwrap_or(u64::MAX),
                 "statement"
             );

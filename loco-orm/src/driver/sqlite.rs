@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
-use sqlx::Row as _;
+use sqlx::{ConnectOptions as _, Row as _};
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -144,7 +144,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
         .statement_cache_capacity(config.statement_cache_capacity)
-        .row_buffer_size(config.row_buffer_size);
+        .row_buffer_size(config.row_buffer_size)
+        // The driver would log every statement with its literals; `loco_orm::sql` logs them.
+        .disable_statement_logging();
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }

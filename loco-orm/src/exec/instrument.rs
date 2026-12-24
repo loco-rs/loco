@@ -1000,7 +1000,7 @@ impl Hooks {
                     "sql.orm",
                     otel.kind = "client",
                     db.system = dialect_name(dialect),
-                    db.statement = statement.sql.as_str(),
+                    db.statement = &*crate::driver::literals::loggable(&statement.sql, Some(dialect)),
                 ),
             })),
         })
@@ -1412,6 +1412,13 @@ impl StatementEvent<'_> {
     #[must_use]
     pub const fn sql(&self) -> &str {
         self.sql
+    }
+
+    /// [`sql`](Self::sql) for a log: a string or number written in it shows as `[FILTERED]`
+    /// where the values of any column are hidden (a Loco app, `logger.filter_parameters`).
+    #[must_use]
+    pub fn loggable_sql(&self) -> std::borrow::Cow<'_, str> {
+        crate::driver::literals::loggable(self.sql, Some(self.dialect))
     }
 
     /// The bound values, one per placeholder, in order.

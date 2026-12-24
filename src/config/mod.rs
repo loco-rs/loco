@@ -374,7 +374,9 @@ impl Config {
     /// or `None`.
     #[must_use]
     pub fn credential(&self, name: &str) -> Option<String> {
-        self.credentials.get(name)
+        let value = self.credentials.get(name)?;
+        crate::instrumentation::scrub::credential_read(&value);
+        Some(value)
     }
 
     /// Reads a single YAML config file, renders its template tags, and parses

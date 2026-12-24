@@ -1,7 +1,7 @@
 //! Which column each bind of a statement belongs to, read from the SQL, and the values of
 //! filtered columns taken out of what the database says about a statement that failed.
 
-use crate::error::{hides_values_of, hiding_is_on, Error, MASK};
+use crate::error::{hides_values_of, hiding_is_on, Dialect, Error, MASK};
 use crate::types::{Bind, Value};
 
 #[derive(Debug, PartialEq)]
@@ -182,13 +182,13 @@ fn column_before(before: &[Tok]) -> Option<String> {
 
 /// `error` without the bound values of filtered columns: `invalid input syntax for type bigint:
 /// "..."` quotes the value it was given. A bind whose column the SQL does not say counts as
-/// filtered, as in the log. Runs only for a statement that failed.
+/// filtered, as in the log, and so does a literal of the SQL. Runs only for a statement that failed.
 pub fn hide_values(error: Error, sql: &str, binds: &[Bind]) -> Error {
-    if binds.is_empty() || !hiding_is_on() || !quotes_a_value(&error) {
+    if !hiding_is_on() || !quotes_a_value(&error) {
         return error;
     }
     let names = bind_names(sql);
-    let mut values = Vec::new();
+    let mut values = super::literals::values(sql, dialect_of(&error));
     for (i, bind) in binds.iter().enumerate() {
         let name = names.get(i).and_then(Option::as_deref);
         if name.is_none_or(hides_values_of)
@@ -223,6 +223,7 @@ pub fn hide_quoted(error: Error, sql: &str) -> Error {
     if !hiding_is_on() || !quotes_a_value(&error) {
         return error;
     }
+    let error = hide_values(error, sql, &[]);
     let hidden = |name: &Option<String>| name.as_deref().is_none_or(hides_values_of);
     if !bind_names(sql).iter().any(hidden) {
         return error;
@@ -230,6 +231,13 @@ pub fn hide_quoted(error: Error, sql: &str) -> Error {
     in_message(error, |message| {
         crate::error::without_quoted(&message, |quoted| sql.contains(quoted))
     })
+}
+
+const fn dialect_of(error: &Error) -> Option<Dialect> {
+    match error {
+        Error::Database(e) => Some(e.dialect),
+        _ => None,
+    }
 }
 
 const fn quotes_a_value(error: &Error) -> bool {
