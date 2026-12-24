@@ -1,0 +1,221 @@
+//! Which database a base, a role and a shard lead to, and what is refused there.
+use loco_orm::prelude::*;
+use std::time::Duration;
+
+use loco_orm::{
+    raw, Base, ConnectOptions, DatabaseSelector, Db, Error, MessageVerifiers, Registry, Role,
+    Scope, SelectorContext, Session, ShardKey,
+};
+
+use super::{dbs, run};
+
+const ONE: ShardKey = ShardKey("one");
+const TWO: ShardKey = ShardKey("two");
+
+async fn memory() -> Db {
+    Db::connect("sqlite::memory:").await.unwrap()
+}
+
+/// A shard with a writing role only refuses the reading one; the others keep both.
+#[tokio::test]
+async fn a_writing_only_shard_has_no_reading_role() {
+    let base = Base::ROOT;
+    let (first, second) = (memory().await, memory().await);
+    let ids = (first.pool_id(Role::Writing), second.pool_id(Role::Writing));
+    let registry = Registry::new()
+        .connect(base, ONE, first)
+        .connect_writing_only(base, TWO, second);
+    let route = |shard, role| registry.route(base, &Scope::new().shard(shard).role(role));
+
+    assert_eq!(route(ONE, Role::Writing).unwrap().pool_id(), ids.0);
+    assert_eq!(route(ONE, Role::Reading).unwrap().shard(), ONE);
+    assert_eq!(route(TWO, Role::Writing).unwrap().pool_id(), ids.1);
+    let refused = route(TWO, Role::Reading).err().unwrap();
+    assert!(
+        matches!(&refused, Error::ConnectionNotDefined { shard, role, .. } if shard == "two" && role == "reading"),
+        "{refused}"
+    );
+    assert_eq!(registry.default_shard(base), ONE);
+    assert_eq!(registry.shards(base), [ONE, TWO]);
+}
+
+#[model(table_name = "own_members")]
+#[has_secure_password(algorithm = argon2id, cost = 4)]
+pub struct Member {
+    pub id: Id<Member>,
+    pub email: String,
+}
+
+/// `password` as bcrypt, as Rails stores it (cost 4).
+const BCRYPT: &str = "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC";
+
+/// Signing in replaces a bcrypt digest with an argon2id one, unless writes are prevented: then the
+/// person still signs in and the row stays.
+#[tokio::test]
+async fn sign_in_replaces_an_old_digest_only_where_writes_are_allowed() {
+    MessageVerifiers::new("secret").unwrap().install();
+    for db in dbs("own_tx_digest").await {
+        run(
+            &db,
+            "CREATE TABLE own_members (id INTEGER PRIMARY KEY, email TEXT NOT NULL, password_digest TEXT NOT NULL)",
+        )
+        .await;
+        run(
+            &db,
+            &format!("INSERT INTO own_members VALUES (1, 'a', '{BCRYPT}')"),
+        )
+        .await;
+        let registry = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, db.clone());
+        for (prevent, kept) in [(true, true), (false, false)] {
+            let scope = Scope::new().preventing_writes(prevent);
+            let routed = registry.route(Base::ROOT, &scope).unwrap();
+            let found = Member::authenticate_by(Member::email.eq("a"), "password")
+                .on(&routed)
+                .await
+                .unwrap();
+            assert!(found.is_some(), "preventing: {prevent}");
+            let sql = "SELECT password_digest FROM own_members";
+            let (digest,) = raw::query::<(String,)>(sql).one().on(&db).await.unwrap();
+            assert_eq!(digest == BCRYPT, kept, "preventing: {prevent}");
+        }
+        db.close().await;
+    }
+}
+
+/// Rails: "There can only be one `primary_abstract_class` in an application."
+#[test]
+fn there_is_one_primary_abstract_class() {
+    let (first, second) = (Base("PrimaryBase"), Base("OtherBase"));
+    let registry = Registry::new().primary_abstract_class(first).unwrap();
+    assert!(registry.application_record_class(first));
+    assert!(!registry.application_record_class(Base::APPLICATION_RECORD));
+    assert!(registry.primary_class(first) && registry.primary_class(Base::ROOT));
+    assert!(!registry.primary_class(second));
+    assert!(registry.abstract_class(first) && !registry.abstract_class(Base::ROOT));
+
+    let registry = registry.primary_abstract_class(first).unwrap();
+    let refused = registry.primary_abstract_class(second).err().unwrap();
+    assert!(
+        matches!(&refused, Error::Configuration(why) if why.contains("PrimaryBase")),
+        "{refused}"
+    );
+}
+
+/// The pools a role has, and the shards a base has.
+#[tokio::test]
+async fn a_registry_lists_its_pools_and_shards() {
+    let other = Base("AnimalsBase");
+    let (one, two) = (memory().await, memory().await);
+    let split =
+        Db::connect_with(ConnectOptions::new("sqlite::memory:").replica_url("sqlite::memory:"))
+            .await
+            .unwrap();
+    let id = |db: &Db, role| db.pool_id(role);
+    let (one_id, two_id) = (id(&one, Role::Writing), id(&two, Role::Writing));
+    let (split_id, replica_id) = (id(&split, Role::Writing), id(&split, Role::Reading));
+    assert_eq!(id(&one, Role::Reading), one_id, "one pool, both roles");
+    assert_ne!(split_id, replica_id, "the replica is a pool of its own");
+
+    let registry = Registry::new()
+        .connect(Base::ROOT, ONE, one)
+        .connect(Base::ROOT, TWO, split.clone())
+        .connect(other, ShardKey::DEFAULT, two);
+    assert_eq!(registry.shards(Base::ROOT), [ONE, TWO]);
+    assert_eq!(registry.shards(other), [ShardKey::DEFAULT]);
+    assert_eq!(registry.shard_keys(other), []);
+    let mut writing = registry.pool_ids(Some(Role::Writing));
+    writing.sort_unstable();
+    let mut wanted = [one_id, two_id, split_id];
+    wanted.sort_unstable();
+    assert_eq!(writing, wanted);
+    assert_eq!(registry.pool_ids(Some(Role::Reading)), [replica_id]);
+    assert_eq!(registry.pool_ids(None).len(), 4);
+
+    let registry = Registry::new().connect_writing_only(Base::ROOT, ONE, split);
+    assert_eq!(registry.pool_ids(None), [split_id], "no reading role");
+}
+
+/// A named role leads to the database registered for it.
+#[tokio::test]
+async fn a_named_role_has_a_database_of_its_own() {
+    let (main, second) = (memory().await, memory().await);
+    let (main_id, second_id) = (main.pool_id(Role::Writing), second.pool_id(Role::Writing));
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, main)
+        .connect_named(Base::ROOT, ShardKey::DEFAULT, "secondary", second);
+    let route = |role| registry.route(Base::ROOT, &Scope::new().role(role));
+    assert_eq!(route(Role::Writing).unwrap().pool_id(), main_id);
+    assert_eq!(
+        route(Role::Named("secondary")).unwrap().pool_id(),
+        second_id
+    );
+    let refused = route(Role::Named("third")).err().unwrap();
+    assert!(
+        matches!(&refused, Error::ConnectionNotDefined { role, .. } if role == "third"),
+        "{refused}"
+    );
+}
+
+/// What a scope lets write: the writing role, unless it prevents writes. Naming bases changes
+/// only those.
+#[tokio::test]
+async fn a_scope_refuses_writes_by_role_and_by_request() {
+    let other = Base("AnimalsBase");
+    for db in dbs("own_tx_scope").await {
+        let registry = Registry::new()
+            .connect(Base::ROOT, ShardKey::DEFAULT, db.clone())
+            .connect(other, ShardKey::DEFAULT, db.clone());
+        let bases = [other];
+        let on = Scope::new();
+        let on = on.on(&bases);
+        for (scope, base, refused) in [
+            (Scope::new(), Base::ROOT, false),
+            (Scope::new().role(Role::Reading), Base::ROOT, true),
+            (Scope::new().preventing_writes(true), Base::ROOT, true),
+            (on.role_preventing(Role::Writing, true), other, true),
+            (on.role_preventing(Role::Writing, true), Base::ROOT, false),
+            (on.role_preventing(Role::Writing, false), other, false),
+            (on.role(Role::Reading), other, true),
+        ] {
+            let routed = registry.route(base, &scope).unwrap();
+            assert_eq!(routed.is_preventing_writes(), refused, "{scope:?}");
+            let sql = "INSERT INTO rows_of (title) VALUES ('x')";
+            let out = raw::execute(sql).run().on(&routed).await;
+            assert_eq!(
+                matches!(out, Err(Error::ReadOnly { .. })),
+                refused,
+                "{scope:?}: {out:?}"
+            );
+            assert_eq!(out.is_ok(), !refused, "{scope:?}: {out:?}");
+        }
+        db.close().await;
+    }
+}
+
+/// Reads go to the replica unless the session wrote a moment ago; writes never do.
+#[test]
+fn a_session_reads_its_own_writes() {
+    let at = |s: i64| Timestamp::from_timestamp(s, 0).unwrap();
+    let delay = Duration::from_secs(2);
+    let quiet = DatabaseSelector::new(delay);
+    let wrote = quiet.after_write(at(100));
+    for (selector, now, read, role) in [
+        (&quiet, 100, true, Role::Reading),
+        (&quiet, 100, false, Role::Writing),
+        (&wrote, 101, true, Role::Writing),
+        (&wrote, 102, true, Role::Reading),
+        (&wrote, 500, false, Role::Writing),
+    ] {
+        assert_eq!(selector.role(at(now), read), role, "{now} {read}");
+    }
+    let mut session = Session::new(None::<i64>);
+    assert_eq!(session.last_write(), at(0));
+    session.update_last_write(at(100));
+    assert_eq!(session.last_write(), at(100));
+}
+
+#[test]
+fn an_integer_shard_key_keeps_its_number() {
+    assert_eq!(ShardKey::int(42).as_int(), Some(42));
+    assert_eq!(ONE.as_int(), None);
+}

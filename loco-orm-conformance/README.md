@@ -18,6 +18,10 @@ Which Rails tests are covered, which are not, and how they count: [SCOPE.md](SCO
 - `tests/<dir>/main.rs`: one test binary per directory. Large areas are split
   into several binaries (`associations_*`, `querying_relation`, `am_*`) so each builds in
   bounded memory; `cargo test --test <dir>` runs one.
+- `own` modules: behaviour that no Rails test covers, with expected values written by hand. The files
+  are in `loco-orm/tests/own/<area>`, where the ports' lint does not apply; the area's binary mounts
+  them, and `cargo test -p loco-orm --test own` runs them all. `transactions` holds commit, rollback,
+  scope and routing.
 
 How to write a port: see [PORTING.md](PORTING.md).
 

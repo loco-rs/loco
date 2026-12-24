@@ -1,0 +1,183 @@
+//! Pinned handles ([`Db::pinned`]): a test's session on one connection, and the console's protected one.
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+use loco_orm::{raw, Db, Error, Primary, Protection, TxOptions};
+
+use super::{count, dbs, run, statements};
+
+async fn insert(on: &impl Primary) {
+    let sql = "INSERT INTO rows_of (title) VALUES ('x')";
+    raw::execute(sql).run().on(on).await.unwrap();
+}
+
+/// What was asked to run when the pin ends runs once: at `unpin`, or when the last handle drops.
+#[tokio::test]
+async fn the_end_of_a_pin_is_announced_once() {
+    for db in dbs("own_tx_pin_end").await {
+        for unpin in [true, false] {
+            let ends = Arc::new(AtomicUsize::new(0));
+            let pinned = db.pinned().await.unwrap();
+            let clone = pinned.clone();
+            let seen = Arc::clone(&ends);
+            assert!(pinned.__at_end(move || {
+                seen.fetch_add(1, Ordering::Relaxed);
+            }));
+            insert(&pinned).await;
+            drop(clone);
+            assert_eq!(ends.load(Ordering::Relaxed), 0);
+            if unpin {
+                assert!(pinned.unpin().await.unwrap(), "this call ended it");
+                assert_eq!(ends.load(Ordering::Relaxed), 1);
+                let after = raw::execute("SELECT 1").run().on(&pinned).await;
+                assert!(after.is_err(), "the handle does not go to the pool");
+            }
+            drop(pinned);
+            assert_eq!(ends.load(Ordering::Relaxed), 1);
+            assert_eq!(count(&db, "rows_of").await, 0, "nothing was kept");
+        }
+        db.close().await;
+    }
+}
+
+/// A protected session dropped without `unpin` gives an in-memory database back to its other handles.
+#[tokio::test]
+async fn a_dropped_protected_session_frees_the_database() {
+    let db = dbs("own_tx_pin_drop").await.swap_remove(0);
+    let session = db.pinned_protected(Protection::Sandbox).await.unwrap();
+    insert(&session).await;
+    let refused = db.acquire().await.err().unwrap();
+    assert!(matches!(refused, Error::Refused(_)), "{refused}");
+    drop(session);
+    assert_eq!(count(&db, "rows_of").await, 0);
+    insert(&db).await;
+    assert_eq!(count(&db, "rows_of").await, 1);
+}
+
+/// Two transactions of one task: ending the outer one first keeps the inner one whole.
+#[tokio::test]
+async fn an_outer_transaction_may_end_before_an_inner_one() {
+    for db in dbs("own_tx_pin_order").await {
+        for keep in [true, false] {
+            let pinned = db.pinned().await.unwrap();
+            let outer = pinned.begin().await.unwrap();
+            insert(&outer).await;
+            let inner = pinned.begin().await.unwrap();
+            insert(&inner).await;
+            outer.commit().await.unwrap();
+            insert(&inner).await;
+            if keep {
+                inner.commit().await.unwrap();
+            } else {
+                inner.rollback().await.unwrap();
+            }
+            let left = if keep { 3 } else { 1 };
+            assert_eq!(count(&pinned, "rows_of").await, left);
+            assert!(pinned.unpin().await.unwrap());
+        }
+        db.close().await;
+    }
+}
+
+/// A block on a pinned handle is a savepoint of its own name, and an empty one sends nothing.
+#[tokio::test]
+async fn a_block_on_a_pin_is_a_savepoint() {
+    for db in dbs("own_tx_pin_block").await {
+        let pinned = db.pinned().await.unwrap();
+        insert(&pinned).await;
+        let sent = statements(&db);
+        pinned
+            .transaction::<_, _, Error>(async |_| Ok(()))
+            .await
+            .unwrap();
+        assert_eq!(sent.all(), [""; 0]);
+        let failed: Result<(), Error> = pinned
+            .transaction(async |tx| {
+                insert(tx).await;
+                Err(Error::RolledBack)
+            })
+            .await;
+        assert!(failed.is_err());
+        assert_eq!(sent.count("BEGIN"), 0);
+        assert_eq!(sent.count("SAVEPOINT "), 1);
+        assert_eq!(sent.count("ROLLBACK TO SAVEPOINT "), 1);
+        assert_eq!(count(&pinned, "rows_of").await, 1);
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// `Db::savepoint` needs a pinned handle.
+#[tokio::test]
+async fn a_named_savepoint_needs_a_pinned_handle() {
+    for db in dbs("own_tx_pin_named").await {
+        let refused = db.savepoint("spot").await.err().unwrap();
+        assert!(matches!(refused, Error::Configuration(_)), "{refused}");
+        let pinned = db.pinned().await.unwrap();
+        let spot = pinned.savepoint("spot").await.unwrap();
+        insert(&pinned).await;
+        spot.rollback_to().await.unwrap();
+        spot.release().await.unwrap();
+        assert_eq!(count(&pinned, "rows_of").await, 0);
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// Only a protected session refuses anything, and its database refuses what the guard lets pass.
+#[tokio::test]
+async fn a_read_only_session_cannot_write() {
+    let dir = std::env::temp_dir().join(format!("loco-own-pins-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let url = format!("sqlite://{}?mode=rwc", dir.join("a.db").display());
+    let file = Db::connect(&url).await.unwrap();
+    run(
+        &file,
+        "CREATE TABLE rows_of (id INTEGER PRIMARY KEY, title TEXT)",
+    )
+    .await;
+    let mut all = dbs("own_tx_pin_read").await;
+    all.push(file);
+    for db in all {
+        insert(&db).await;
+        let plain = db.pinned().await.unwrap();
+        insert(&plain).await;
+        assert_eq!(plain.take_refusals(), [""; 0]);
+        plain.unpin().await.unwrap();
+
+        let session = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+        assert_eq!(count(&session, "rows_of").await, 1);
+        assert_eq!(session.take_refusals(), [""; 0]);
+        let delete = "WITH a AS (SELECT 1) DELETE FROM rows_of";
+        assert!(raw::execute(delete).run().on(&session).await.is_err());
+        assert_eq!(session.take_refusals().len(), 1);
+        session.unpin().await.unwrap();
+        assert_eq!(count(&db, "rows_of").await, 1);
+        db.close().await;
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// PostgreSQL enforces a read-only transaction on a pin too; SQLite has none.
+#[tokio::test]
+async fn a_read_only_transaction_on_a_pin_cannot_write() {
+    for db in dbs("own_tx_pin_read_only").await.into_iter().skip(1) {
+        let pinned = db.pinned().await.unwrap();
+        let read_only = TxOptions::new().read_only();
+        let written = pinned
+            .transaction_with(read_only, async |tx| {
+                raw::execute("INSERT INTO rows_of (title) VALUES ('x')")
+                    .run()
+                    .on(tx)
+                    .await
+            })
+            .await;
+        assert!(
+            matches!(written, Err(Error::ReadOnly { .. })),
+            "{written:?}"
+        );
+        insert(&pinned).await;
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
