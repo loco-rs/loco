@@ -1,6 +1,6 @@
 //! SQL in the request log, and the query tags added to it.
 
-use std::fmt::Write as _;
+use std::panic::Location;
 
 use loco_orm::{
     exec::StatementEvent,
@@ -9,7 +9,10 @@ use loco_orm::{
 };
 
 use super::{add_sql, filter, is_collecting, SqlEntry};
-use crate::{config::Config, controller::RouteInfo, environment::Environment, logger::Format};
+use crate::{
+    bgworker::execution::request_id, config::Config, controller::RouteInfo,
+    environment::Environment, logger::Format,
+};
 
 /// What the running statement is for.
 #[derive(Clone)]
@@ -63,6 +66,25 @@ fn query_logs() -> QueryLogs {
                 Tagged::Route(_) => None,
             }),
         ))
+        // In a job, the request that queued it.
+        .tag(Tag::call(TagName::new("request_id"), || {
+            request_id().map(|id| (&*id).into())
+        }))
+}
+
+/// The line of the app a statement comes from: none when Loco itself sends it
+/// (a job's record is found by the queue), as Rails leaves its own frames out.
+fn app_source(at: &Location<'_>) -> Option<String> {
+    let here = Location::caller().file();
+    let framework = here
+        .strip_suffix("instrumentation/sql.rs")
+        .or_else(|| here.strip_suffix("instrumentation\\sql.rs"));
+    // Loco's own tests stand in for an app.
+    let own = framework.is_some_and(|src| at.file().starts_with(src));
+    if own && !at.file().ends_with("tests.rs") {
+        return None;
+    }
+    Some(format!("{}:{}", at.file(), at.line()))
 }
 
 /// Apply the config's logging and loading settings to the app's database.
@@ -102,11 +124,7 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
         binds: binds(event),
         ms: event.elapsed().as_secs_f64() * 1000.0,
         cached: event.cached(),
-        source: event.source().map(|at| {
-            let mut source = String::new();
-            let _ = write!(source, "{}:{}", at.file(), at.line());
-            source
-        }),
+        source: event.source().and_then(app_source),
         error: event
             .error()
             .map(|error| super::scrub::text(&error.to_string())),

@@ -119,7 +119,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
 - `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
 - The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
-- In production, commands that change something (`db`, `jobs`, `task <name>`, `runner`, `credentials edit`) need `--write`, a non-empty `LOCO_ACTOR` and an audit file they can write: `log/audit.jsonl`, or the one `LOCO_AUDIT_LOG` names. A refused command exits with status 3. Tasks the scheduler runs are recorded too.
+- In production, commands that change something (`db`, `jobs`, `task <name>`, `runner`, `credentials edit`, `scheduler --config`) need `--write`, a non-empty `LOCO_ACTOR` and an audit file they can write: `log/audit.jsonl`, or the one `LOCO_AUDIT_LOG` names. A refused command exits with status 3. Jobs the scheduler runs are recorded too, shell jobs included.
 - `console` and `eval` without `--write` also refuse requests other than `GET`, `HEAD` and `OPTIONS`, SQL functions that act outside the transaction, enqueues, and storage and cache writes.
 - In `console` and `eval`, the transactions, sessions, cache writes and in-process jobs of a handler called with `app.` stay inside the sandbox, and read-only mode refuses them. `ctx.db.acquire()` is refused there. Both show why a request was refused.
 - Ctrl-C in `cargo loco console` stops the running line and keeps the session. `Post::pluck("title")` and `delete()` are callable.
@@ -160,6 +160,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `redirect` percent-encodes characters that are not ASCII.
 - Sending a mail over SMTP has a time limit, 60 seconds plus 1 for every 100 kB. A mail server that never answered used to hang the job.
 - With `BackgroundAsync` a process that ends waits up to `shutdown_timeout` for its running jobs and logs `job lost` for the rest. A job that panics is logged as failed.
+- A worker of 1.x that shares a queue with 2.0 no longer takes the jobs 2.0 queued, which it failed, or completed without their arguments. The queue tables store a waiting job as `ready` and a running one as `running` in place of `queued` and `processing`, and Redis keeps them under `ready:<queue>` and `running:<queue>`. 2.0 still runs what 1.x queued, and `cargo loco jobs` prints the same names as before. Change your own SQL that reads the `status` column. To go back to 1.x, let 2.0 empty the queue first; the upgrade guide has the steps.
+- A job run that fails, by an error or a panic, logs one `Job failed` line at `ERROR` with the job's name, id, attempt and request id, and is reported to `ctx.errors` as unhandled, as in Rails. It used to log at `DEBUG` only and was never reported. A run that will be retried counts too. `QueueProvider` has a new method for this, `report_failures_to`, which does nothing by default. `Job::attempts` is now right on the Postgres and SQLite queues while a job runs.
+- A job keeps the id of the request that queued it: on the lines the job logs (the `perform.job` span is now always on), in `cargo loco jobs show` and `jobs list --json`, on the jobs dashboard, and as `request_id` in the SQL comments of `database.query_log_tags`, which a request's own statements get too. With query log tags on, the database keeps no prepared statements, as in Rails.
+- `Error::CustomError` prints its code and description, or its status. It printed nothing, so the log said `error=""`.
+- The query that finds a job's record argument no longer names a line of Loco's own source in the log.
 - Casts of numbers, dates and times match Rails; NaN and infinity cast to nil for an integer column.
 - A password is hashed when its digest is read, or else by the write, off the async workers and before it takes a connection. Past a full queue the write fails with `Error::PasswordQueueFull` (`503` in a response). `hash_passwords()` hashes before a transaction of your own.
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
@@ -237,6 +242,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
+- A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
+- The scheduler logs every job's next run at its start, and warns when it was late and passed over runs. Runs missed while no scheduler was running are still not made up, as the [guide](https://loco.rs/docs/how-to/schedule-jobs) now says.
+- `cargo loco scheduler --list --json` returns the jobs as `{"jobs":[..]}` rather than a table as text, and `scheduler --tag` leaves out jobs that have no tags.
+- Mails sent with `deliver_later` or `mail_multi` are queued with the priority from the mailer's `opts()`, 100 unless set, as the guide says. They were queued with priority 0.
 
 ### Changed
 

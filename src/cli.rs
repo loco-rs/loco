@@ -804,6 +804,11 @@ impl Commands {
             },
             Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
             Self::Scheduler { list: true, .. } => Effect::Reads,
+            // Runs the commands of any file, not only the deployed schedule.
+            Self::Scheduler {
+                config_path: Some(_),
+                ..
+            } => changes("scheduler --config"),
             Self::Scheduler { .. } => Effect::RunsApp,
             Self::Task { name: None, .. } => Effect::Reads,
             Self::Task {
@@ -1678,8 +1683,16 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
+            if list {
+                let scheduler =
+                    boot::scheduler::<H>(&app_context, config_path.as_ref(), name, tag)?;
+                return Ok(Reply {
+                    json: scheduler.to_json(),
+                    text: scheduler.to_string(),
+                });
+            }
             exit_after_shutdown(&app_context);
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
+            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, false).await?;
         }
         #[cfg(debug_assertions)]
         Commands::Generate { component } => {
@@ -2069,7 +2082,7 @@ fn job_details(job: &JobView) -> String {
     };
     let mut out = format!(
         "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
-         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nrequest:  {}\nargs:     {}",
         job.id,
         job.name,
         job.queue,
@@ -2080,6 +2093,7 @@ fn job_details(job: &JobView) -> String {
         job.run_at.to_rfc3339(),
         time(job.created_at),
         time(job.updated_at),
+        job.request_id.as_deref().unwrap_or("-"),
         job.args
     );
     if let Some(error) = &job.last_error {
@@ -2846,6 +2860,8 @@ mod tests {
             app     watch
             app     scheduler
             reads   scheduler --list
+            writes  scheduler --config a.yaml
+            reads   scheduler --config a.yaml --list
             reads   task
             writes  task prune
             files   skills

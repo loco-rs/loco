@@ -18,6 +18,8 @@ pub struct JobView {
     /// The arguments the job was enqueued with; those named in
     /// `logger.filter_parameters` show as `[FILTERED]`, at any depth.
     pub args: JobData,
+    /// The request that queued the job, or that queued the job which did.
+    pub request_id: Option<String>,
     /// How many runs have failed.
     pub attempts: u32,
     pub last_error: Option<String>,
@@ -43,6 +45,7 @@ impl From<&Job> for JobView {
             queue: job.queue_name().to_string(),
             status: job.status.clone(),
             args: filter::filtered(args),
+            request_id: crate::jobs::envelope_request_id(&job.data).map(ToString::to_string),
             attempts: job.attempts,
             last_error,
             backtrace: job.backtrace.clone(),
@@ -127,6 +130,7 @@ mod tests {
             "a failure keeps the arguments"
         );
         assert_eq!(view.attempts, 1);
+        assert_eq!(view.request_id, None);
         assert!(view.last_error.unwrap().contains("post 7 is gone"));
 
         let failed = JobFilter {
@@ -136,6 +140,16 @@ mod tests {
             ..JobFilter::default()
         };
         assert_eq!(queue.list_jobs(&failed).await.unwrap().len(), 1);
+        let mut ctx = ctx;
+        ctx.config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(queue.clone());
+        let id = crate::bgworker::execution::tests::fail_later(&ctx, "err")
+            .await
+            .unwrap();
+        let requested = JobView::from(&queue.get_job(&id).await.unwrap().unwrap());
+        assert_eq!(requested.request_id.as_deref(), Some("4f1c"));
+        assert_eq!(requested.args, serde_json::json!("err"));
+
         assert!(queue.get_job("nope").await.unwrap().is_none());
     }
 

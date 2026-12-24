@@ -7,7 +7,7 @@ sidebar:
 
 Goal: send a transactional email (welcome message, password reset, notification) from a controller or task, without blocking the request while SMTP does its thing.
 
-A mailer delivers over SMTP in the background, using the same [background job](/docs/how-to/add-worker) infrastructure — calling a mailer enqueues a `MailerWorker` job (on the `"mailer"` queue) and returns immediately.
+A mailer method builds a mail, and the caller chooses when it is sent. `deliver_later` renders the mail, queues a `DeliverMailJob` on the `"mailer"` queue and returns; a [worker](/docs/how-to/add-worker) then sends it over SMTP. `deliver_now` sends it before it returns and queues nothing. Loco registers `DeliverMailJob` itself, so `Hooks::jobs` does not list it.
 
 ## 1. Generate a mailer
 
@@ -85,7 +85,7 @@ async fn register(
 }
 ```
 
-`deliver_later` returns as soon as the job is enqueued; the SMTP delivery happens in a worker. `deliver_now` sends before it returns. Inside a `transaction(..)` block the mail goes out after the commit, and not at all after a rollback.
+`deliver_later` returns as soon as the job is enqueued; the SMTP delivery happens in a worker, as the `DeliverMailJob` that `cargo loco jobs list` shows. `deliver_now` sends before it returns. Inside a `transaction(..)` block the mail goes out after the commit, and not at all after a rollback.
 
 ## 3. Configure SMTP
 
@@ -147,7 +147,7 @@ impl Mailer for UserMailer {
 }
 ```
 
-Mailer jobs enqueue at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
+Mails sent with `deliver_later` are queued at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
 
 ### A mail with a secret in it
 

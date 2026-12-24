@@ -6,7 +6,7 @@ pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 use super::transactional::{self, SameDatabase};
 use super::{
     process::{self, Processes},
-    sql::{to_job, Claim, Driver},
+    sql::{in_list, stored, to_job, Claim, Driver},
     JobHandler, JobStatus, NewJob, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
@@ -72,7 +72,7 @@ impl Driver for PgDriver {
         let (message, backtrace) = super::error_parts(error);
         let attempts: Option<i32> = sqlx::query_scalar(
             "UPDATE pg_loco_queue SET attempts = attempts + 1, last_error = $2, backtrace = $3 \
-             WHERE id = $1 AND ($4::text IS NULL OR (process_id = $4 AND status = 'processing')) \
+             WHERE id = $1 AND ($4::text IS NULL OR (process_id = $4 AND status IN ('processing', 'running'))) \
              RETURNING attempts",
         )
         .bind(id)
@@ -107,7 +107,7 @@ impl Driver for PgDriver {
     async fn heartbeat(pool: &Self::Pool, id: &JobId) -> crate::Result<()> {
         sqlx::query("UPDATE pg_loco_queue SET updated_at = NOW() WHERE id = $1 AND status = $2")
             .bind(id)
-            .bind(JobStatus::Processing.to_string())
+            .bind(stored(&JobStatus::Processing))
             .execute(pool)
             .await?;
         Ok(())
@@ -295,6 +295,10 @@ impl QueueProvider for PgQueue {
         }
         tx.commit().await?;
         Ok(())
+    }
+
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
@@ -542,10 +546,10 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
                 started_at TIMESTAMPTZ NOT NULL,
                 last_heartbeat_at TIMESTAMPTZ NOT NULL
             );
-            CREATE UNIQUE INDEX IF NOT EXISTS pg_loco_queue_unique_queued
+            CREATE UNIQUE INDEX IF NOT EXISTS pg_loco_queue_unique_ready
                 ON pg_loco_queue (name, unique_key) WHERE {UNIQUE_QUEUED};
-            CREATE INDEX IF NOT EXISTS pg_loco_queue_dequeue
-                ON pg_loco_queue (priority DESC, run_at, id) WHERE status = 'queued';
+            CREATE INDEX IF NOT EXISTS pg_loco_queue_next
+                ON pg_loco_queue (priority DESC, run_at, id) WHERE status IN ('queued', 'ready');
             CREATE INDEX IF NOT EXISTS pg_loco_queue_status_updated_at
                 ON pg_loco_queue (status, updated_at);
         "
@@ -558,14 +562,13 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
 }
 
 /// Whether the tables have everything this version adds. Setup is one
-/// transaction, so the column added last stands for all of it.
+/// transaction, so one of its indexes stands for all of it.
 async fn is_set_up(pool: &PgPool) -> Result<bool> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid = to_regclass('pg_loco_queue') \
-         AND attname = 'recoveries' AND NOT attisdropped)",
+    Ok(
+        sqlx::query_scalar("SELECT to_regclass('pg_loco_queue_next') IS NOT NULL")
+            .fetch_one(pool)
+            .await?,
     )
-    .fetch_one(pool)
-    .await?)
 }
 
 /// How long a heartbeat waits for its connection.
@@ -613,7 +616,7 @@ impl Processes for PgProcesses {
         .execute(&mut *tx)
         .await?;
         let orphans: Vec<(String, i32)> = sqlx::query_as(
-            "SELECT id, recoveries FROM pg_loco_queue WHERE status = 'processing' AND process_id IS \
+            "SELECT id, recoveries FROM pg_loco_queue WHERE status IN ('processing', 'running') AND process_id IS \
              NOT NULL AND NOT EXISTS (SELECT 1 FROM pg_loco_queue_processes AS p WHERE p.id = \
              process_id) ORDER BY id FOR UPDATE SKIP LOCKED",
         )
@@ -633,7 +636,7 @@ impl Processes for PgProcesses {
     async fn deregister(&self, id: &str) -> Result<u64> {
         let mut tx = self.0.begin().await?;
         let held: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM pg_loco_queue WHERE status = 'processing' AND process_id = $1 ORDER BY \
+            "SELECT id FROM pg_loco_queue WHERE status IN ('processing', 'running') AND process_id = $1 ORDER BY \
              id FOR UPDATE",
         )
         .bind(id)
@@ -654,9 +657,9 @@ impl Processes for PgProcesses {
 /// Puts a job its worker did not finish back in the queue, at its old place.
 async fn release(conn: &mut PgConnection, id: &str, recovered: i32) -> Result<()> {
     sqlx::query(AssertSqlSafe(format!(
-        "UPDATE pg_loco_queue SET status = CASE WHEN {QUEUED_TWIN} THEN 'cancelled' ELSE 'queued' \
+        "UPDATE pg_loco_queue SET status = CASE WHEN {QUEUED_TWIN} THEN 'cancelled' ELSE 'ready' \
          END, process_id = NULL, recoveries = recoveries + $2, updated_at = NOW() WHERE id = $1 AND \
-         status = 'processing'"
+         status IN ('processing', 'running')"
     )))
     .bind(id)
     .bind(recovered)
@@ -668,18 +671,20 @@ async fn release(conn: &mut PgConnection, id: &str, recovered: i32) -> Result<()
 /// Fails a job whose workers keep dying.
 async fn give_up(conn: &mut PgConnection, id: &str, recoveries: u32) -> Result<()> {
     let message = process::gave_up_message(recoveries);
-    tracing::error!(job_id = %id, error = %message, "Job failed");
-    sqlx::query(
+    let failed: Option<(String, Option<String>)> = sqlx::query_as(
         "UPDATE pg_loco_queue SET status = 'failed', process_id = NULL, last_error = $2, backtrace \
          = NULL, updated_at = NOW(), task_data = CASE WHEN jsonb_typeof(task_data) IN ('object', \
-         'null') THEN task_data || $3::jsonb ELSE task_data END WHERE id = $1 AND status = \
-         'processing'",
+         'null') THEN task_data || $3::jsonb ELSE task_data END WHERE id = $1 AND status \
+         IN ('processing', 'running') RETURNING name, task_data->>'request_id'",
     )
     .bind(id)
     .bind(&message)
     .bind(serde_json::json!({ "error": message }))
-    .execute(conn)
+    .fetch_optional(conn)
     .await?;
+    if let Some((job, request_id)) = failed {
+        tracing::error!(job, job_id = %id, request_id, error = %message, "Job failed");
+    }
     Ok(())
 }
 
@@ -687,7 +692,7 @@ async fn give_up(conn: &mut PgConnection, id: &str, recoveries: u32) -> Result<(
 /// often already is failed.
 async fn reap(pool: &PgPool, age_minutes: i64, max_recoveries: u32) -> Result<()> {
     let exhausted: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-        "SELECT id FROM pg_loco_queue WHERE status = 'processing' AND updated_at <= NOW() - \
+        "SELECT id FROM pg_loco_queue WHERE status IN ('processing', 'running') AND updated_at <= NOW() - \
          INTERVAL '{age_minutes} MINUTE' AND recoveries >= $1"
     )))
     .bind(i32::try_from(max_recoveries).unwrap_or(i32::MAX))
@@ -714,9 +719,14 @@ fn to_text(at: DateTime<Utc>) -> String {
 /// Adds a job under the id it already has. A unique job is dropped when its
 /// twin is queued.
 async fn insert_with_id(conn: &mut sqlx::PgConnection, job: &NewJob) -> Result<()> {
+    if let Some(key) = &job.unique_key
+        && queued_under(&mut *conn, &job.class, key).await?.is_some()
+    {
+        return Ok(());
+    }
     sqlx::query(AssertSqlSafe(format!(
-        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (name, unique_key) WHERE {UNIQUE_QUEUED} \
+        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key, status) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'ready') ON CONFLICT (name, unique_key) WHERE {UNIQUE_QUEUED} \
          DO NOTHING"
     )))
     .bind(job.id_or_new())
@@ -737,13 +747,13 @@ const SETUP_LOCK_KEY: i64 = 0x6C6F_636F_7175_6575;
 
 /// Predicate of the partial unique index behind `enqueue_unique`. The
 /// `ON CONFLICT` target must repeat it verbatim.
-const UNIQUE_QUEUED: &str = "status = 'queued' AND unique_key IS NOT NULL";
+const UNIQUE_QUEUED: &str = "status = 'ready' AND unique_key IS NOT NULL";
 
 /// True when another job with this row's name and unique key is queued. The
 /// unique index allows only one, so this row cannot become queued too.
 const QUEUED_TWIN: &str = "unique_key IS NOT NULL AND EXISTS (SELECT 1 FROM pg_loco_queue AS twin \
                            WHERE twin.name = pg_loco_queue.name AND twin.unique_key = pg_loco_queue.unique_key \
-                           AND twin.status = 'queued' AND twin.id <> pg_loco_queue.id)";
+                           AND twin.status IN ('queued', 'ready') AND twin.id <> pg_loco_queue.id)";
 
 /// Moves job `id` from `from` back to queued. If a twin with the same unique
 /// key is already queued, it moves to `on_twin` instead: the twin will do the
@@ -758,28 +768,44 @@ async fn requeue_unless_twin(
     run_at: Option<DateTime<Utc>>,
     claim: Claim<'_>,
 ) -> Result<bool> {
+    let from = in_list(&[from]);
     let status: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
         "UPDATE pg_loco_queue SET status = CASE WHEN {QUEUED_TWIN} THEN $1 ELSE $2 END, \
          updated_at = NOW(), run_at = COALESCE($3, run_at), process_id = NULL, recoveries = CASE \
-         WHEN $3 IS NULL THEN recoveries + 1 ELSE 0 END WHERE id = $4 AND status = $5 AND \
-         ($6::text IS NULL OR process_id = $6) RETURNING status"
+         WHEN $3 IS NULL THEN recoveries + 1 ELSE 0 END WHERE id = $4 AND status IN ({from}) AND \
+         ($5::text IS NULL OR process_id = $5) RETURNING status"
     )))
-    .bind(on_twin.to_string())
-    .bind(JobStatus::Queued.to_string())
+    .bind(stored(&on_twin))
+    .bind(stored(&JobStatus::Queued))
     .bind(run_at.map(timestamp))
     .bind(id)
-    .bind(from.to_string())
     .bind(claim)
     .fetch_optional(pool)
     .await?;
     if status.is_none() && claim.is_some() {
         super::sql::taken_over(&id.to_string());
     }
-    let queued = status.as_deref() == Some(JobStatus::Queued.to_string().as_str());
+    let queued = status.as_deref() == Some(stored(&JobStatus::Queued));
     if status.is_some() && !queued {
         debug!(job_id = %id, "A twin with the same unique key is queued; not requeueing");
     }
     Ok(queued)
+}
+
+/// The id of the job queued under `key`, by this version or by 1.x.
+async fn queued_under<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    name: &str,
+    key: &str,
+) -> Result<Option<JobId>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM pg_loco_queue WHERE name = $1 AND unique_key = $2 AND status IN ('queued', \
+         'ready') LIMIT 1",
+    )
+    .bind(name)
+    .bind(key)
+    .fetch_optional(executor)
+    .await?)
 }
 
 /// Add a job unless a queued job with the same `name` and `key` exists, and
@@ -801,14 +827,19 @@ pub async fn enqueue_unique(
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
     };
-    // A worker can take the existing job between the insert and the lookup,
-    // leaving nothing queued under the key; the second insert then succeeds.
-    for _ in 0..2 {
+    // The unique index covers the jobs this version queues; those of 1.x are
+    // found by the lookup alone. Another process can queue the job after the
+    // lookup, and a worker can take it before the next one.
+    for _ in 0..3 {
+        if let Some(id) = queued_under(pool, name, key).await? {
+            debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
+            return Ok(id);
+        }
         let id = Ulid::new().to_string();
         let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key) \
-             VALUES ($1, $2, $3, NOW(), $4, $5, $6) ON CONFLICT (name, unique_key) WHERE \
-             {UNIQUE_QUEUED} DO NOTHING RETURNING id"
+            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key, \
+             status) VALUES ($1, $2, $3, NOW(), $4, $5, $6, 'ready') ON CONFLICT (name, unique_key) \
+             WHERE {UNIQUE_QUEUED} DO NOTHING RETURNING id"
         )))
         .bind(&id)
         .bind(&data)
@@ -820,18 +851,6 @@ pub async fn enqueue_unique(
         .await?;
         if let Some(id) = inserted {
             debug!(job_id = %id, job_name = %name, key, "Enqueued unique job");
-            return Ok(id);
-        }
-        let existing: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM pg_loco_queue WHERE name = $1 AND unique_key = $2 AND status = $3",
-        )
-        .bind(name)
-        .bind(key)
-        .bind(JobStatus::Queued.to_string())
-        .fetch_optional(pool)
-        .await?;
-        if let Some(id) = existing {
-            debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
             return Ok(id);
         }
     }
@@ -866,8 +885,8 @@ pub async fn enqueue(
     let id = Ulid::new().to_string();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, "Enqueueing job");
     sqlx::query(
-        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority) VALUES \
-         ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) VALUES \
+         ($1, $2, $3, $4, $5, $6, $7, 'ready')",
     )
     .bind(id.clone())
     .bind(data_json)
@@ -923,7 +942,7 @@ pub async fn enqueue_batch(
     let mut tx = pool.begin().await?;
     for chunk in jobs.chunks(ENQUEUE_BATCH_CHUNK_SIZE) {
         let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Postgres>::new(
-            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority) ",
+            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) ",
         );
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
@@ -934,7 +953,8 @@ pub async fn enqueue_batch(
                 .push_bind(timestamp(run_at))
                 .push_bind(None::<i64>)
                 .push_bind(tags_json.clone())
-                .push_bind(priority.unwrap_or(0));
+                .push_bind(priority.unwrap_or(0))
+                .push("'ready'");
             ids.push(id);
         });
 
@@ -945,13 +965,12 @@ pub async fn enqueue_batch(
     Ok(ids)
 }
 
-async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> Result<Option<Job>> {
-    let mut tx = client.begin().await?;
-
+/// The query for the next job of a worker with `worker_tags`, one bind per tag.
+fn next_job_query(worker_tags: &[String]) -> String {
     // `status` is a literal, not a bind: a generic plan cannot prove a bound
     // value matches the partial index behind this query.
     let mut query = String::from(
-        "SELECT id, name, task_data, status, run_at, interval, tags, priority FROM pg_loco_queue WHERE status = 'queued' AND run_at <= NOW() ",
+        "SELECT id, name, task_data, status, run_at, interval, tags, priority, attempts FROM pg_loco_queue WHERE status IN ('queued', 'ready') AND run_at <= NOW() ",
     );
 
     // An untagged worker takes only untagged jobs; a tagged one takes any job
@@ -970,9 +989,13 @@ async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> R
     }
 
     query.push_str(" ORDER BY priority DESC, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED");
+    query
+}
 
-    // Create the query
-    let mut db_query = sqlx::query(AssertSqlSafe(query));
+async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> Result<Option<Job>> {
+    let mut tx = client.begin().await?;
+
+    let mut db_query = sqlx::query(AssertSqlSafe(next_job_query(worker_tags)));
 
     // Bind tag parameters
     for tag in worker_tags {
@@ -994,7 +1017,7 @@ async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> R
              UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), process_id = $3 WHERE id = \
              $2 AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM process))",
         )
-        .bind(JobStatus::Processing.to_string())
+        .bind(stored(&JobStatus::Processing))
         .bind(&job.id)
         .bind(claim)
         .execute(&mut *tx)
@@ -1029,9 +1052,9 @@ async fn complete_job(
         sqlx::query(
             "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), run_at = $2, process_id = \
              NULL, recoveries = 0 WHERE id = $3 AND ($4::text IS NULL OR (process_id = $4 AND \
-             status = 'processing'))",
+             status IN ('processing', 'running')))",
         )
-        .bind(JobStatus::Queued.to_string())
+        .bind(stored(&JobStatus::Queued))
         .bind(timestamp(next_run_at))
         .bind(id)
         .bind(claim)
@@ -1041,9 +1064,9 @@ async fn complete_job(
         trace!(job_id = %id, status = "completed", "Marking job as completed");
         sqlx::query(
             "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), process_id = NULL WHERE id = \
-             $2 AND ($3::text IS NULL OR (process_id = $3 AND status = 'processing'))",
+             $2 AND ($3::text IS NULL OR (process_id = $3 AND status IN ('processing', 'running')))",
         )
-        .bind(JobStatus::Completed.to_string())
+        .bind(stored(&JobStatus::Completed))
         .bind(id)
         .bind(claim)
         .execute(pool)
@@ -1063,10 +1086,10 @@ async fn fail_job(pool: &PgPool, id: &JobId, error: &crate::Error, claim: Claim<
     let failed = sqlx::query(
         "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), process_id = NULL, task_data = \
          CASE WHEN jsonb_typeof(task_data) IN ('object', 'null') THEN task_data || $2::jsonb ELSE \
-         task_data END WHERE id = $3 AND ($4::text IS NULL OR (process_id = $4 AND status = \
-         'processing'))",
+         task_data END WHERE id = $3 AND ($4::text IS NULL OR (process_id = $4 AND status \
+         IN ('processing', 'running')))",
     )
-    .bind(JobStatus::Failed.to_string())
+    .bind(stored(&JobStatus::Failed))
     .bind(error_json)
     .bind(id)
     .bind(claim)
@@ -1090,11 +1113,10 @@ async fn fail_job(pool: &PgPool, id: &JobId, error: &crate::Error, claim: Claim<
 pub async fn cancel_jobs_by_name(pool: &PgPool, name: &str) -> Result<()> {
     debug!(job_name = %name, "Cancelling queued jobs by name");
     sqlx::query(
-        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW() WHERE name = $2 AND status = $3",
+        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW() WHERE name = $2 AND status IN ('queued', 'ready')",
     )
-    .bind(JobStatus::Cancelled.to_string())
+    .bind(stored(&JobStatus::Cancelled))
     .bind(name)
-    .bind(JobStatus::Queued.to_string())
     .execute(pool)
     .await?;
     Ok(())
@@ -1122,16 +1144,14 @@ pub async fn clear(pool: &PgPool) -> Result<()> {
 ///
 /// This function will return an error if it fails
 pub async fn clear_by_status(pool: &PgPool, status: Vec<JobStatus>) -> Result<()> {
-    let status_in = status
-        .iter()
-        .map(std::string::ToString::to_string)
-        .collect::<Vec<String>>();
+    let status_in = in_list(&status);
 
     debug!(status = ?status, "Clearing jobs by status");
-    sqlx::query("DELETE FROM pg_loco_queue WHERE status = ANY($1)")
-        .bind(status_in)
-        .execute(pool)
-        .await?;
+    sqlx::query(AssertSqlSafe(format!(
+        "DELETE FROM pg_loco_queue WHERE status IN ({status_in})"
+    )))
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -1158,11 +1178,7 @@ pub async fn clear_jobs_older_than(
     if let Some(status_list) = status
         && !status_list.is_empty()
     {
-        let status_in = status_list
-            .iter()
-            .map(|s| format!("'{s}'"))
-            .collect::<Vec<String>>()
-            .join(",");
+        let status_in = in_list(status_list);
 
         query_builder.push(format!(" AND status IN ({status_in})"));
     }
@@ -1188,7 +1204,7 @@ async fn delete_finished_batch(
             LIMIT $3
         )",
     )
-    .bind(status.to_string())
+    .bind(stored(status))
     .bind(age_days)
     .bind(batch)
     .execute(pool)
@@ -1223,15 +1239,16 @@ pub async fn apply_retention(pool: &PgPool, config: &RetentionConfig) -> Result<
 ///
 /// This function will return an error if it fails
 pub async fn requeue(pool: &PgPool, age_minutes: &i64) -> Result<()> {
-    let stale = format!("status = $1 AND updated_at <= NOW() - INTERVAL '{age_minutes} MINUTE'");
+    let stale = format!(
+        "status IN ('processing', 'running') AND updated_at <= NOW() - INTERVAL '{age_minutes} MINUTE'"
+    );
 
     debug!(age_minutes = age_minutes, "Requeueing stalled jobs");
     sqlx::query(AssertSqlSafe(format!(
-        "UPDATE pg_loco_queue SET status = $2, updated_at = NOW(), process_id = NULL, recoveries = \
+        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), process_id = NULL, recoveries = \
          recoveries + 1 WHERE {stale} AND unique_key IS NULL"
     )))
-    .bind(JobStatus::Processing.to_string())
-    .bind(JobStatus::Queued.to_string())
+    .bind(stored(&JobStatus::Queued))
     .execute(pool)
     .await?;
 
@@ -1239,7 +1256,6 @@ pub async fn requeue(pool: &PgPool, age_minutes: &i64) -> Result<()> {
     let unique: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT id FROM pg_loco_queue WHERE {stale} AND unique_key IS NOT NULL ORDER BY id"
     )))
-    .bind(JobStatus::Processing.to_string())
     .fetch_all(pool)
     .await?;
     for id in unique {
@@ -1276,7 +1292,7 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
         debug!(job_id = %id, "Retrying failed job");
         let id: Option<String> =
             sqlx::query_scalar("SELECT id FROM pg_loco_queue WHERE status = $1 AND id::text = $2")
-                .bind(JobStatus::Failed.to_string())
+                .bind(stored(&JobStatus::Failed))
                 .bind(id)
                 .fetch_optional(pool)
                 .await?;
@@ -1291,15 +1307,15 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
         "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), run_at = NOW(), recoveries = 0 \
          WHERE status = $2 AND unique_key IS NULL",
     )
-    .bind(JobStatus::Queued.to_string())
-    .bind(JobStatus::Failed.to_string())
+    .bind(stored(&JobStatus::Queued))
+    .bind(stored(&JobStatus::Failed))
     .execute(pool)
     .await?
     .rows_affected();
     let unique: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM pg_loco_queue WHERE status = $1 AND unique_key IS NOT NULL ORDER BY id",
     )
-    .bind(JobStatus::Failed.to_string())
+    .bind(stored(&JobStatus::Failed))
     .fetch_all(pool)
     .await?;
     for id in unique {
@@ -1337,11 +1353,7 @@ pub async fn get_jobs(
     let mut query = String::from("SELECT * FROM pg_loco_queue where true");
 
     if let Some(status) = status {
-        let status_in = status
-            .iter()
-            .map(|s| format!("'{s}'"))
-            .collect::<Vec<String>>()
-            .join(",");
+        let status_in = in_list(status);
         let _ = write!(query, " AND status in ({status_in})");
     }
 
@@ -2585,11 +2597,14 @@ mod tests {
     }
 
     async fn status_of(pool: &PgPool, id: &str) -> String {
-        sqlx::query_scalar("SELECT status FROM pg_loco_queue WHERE id = $1")
+        let stored: String = sqlx::query_scalar("SELECT status FROM pg_loco_queue WHERE id = $1")
             .bind(id)
             .fetch_one(pool)
             .await
+            .unwrap();
+        super::super::sql::parse_status(&stored)
             .unwrap()
+            .to_string()
     }
 
     #[tokio::test]
@@ -2872,9 +2887,9 @@ mod tests {
         assert!(has_primary_key(&pool).await);
         let names = index_names(&pool).await;
         for expected in [
-            "pg_loco_queue_dequeue",
+            "pg_loco_queue_next",
             "pg_loco_queue_status_updated_at",
-            "pg_loco_queue_unique_queued",
+            "pg_loco_queue_unique_ready",
         ] {
             assert!(
                 names.iter().any(|n| n == expected),
@@ -2897,8 +2912,45 @@ mod tests {
         assert!(has_primary_key(&pool).await);
         assert!(index_names(&pool)
             .await
-            .contains(&"pg_loco_queue_dequeue".to_string()));
+            .contains(&"pg_loco_queue_next".to_string()));
         assert_eq!(get_job(&pool, &id).await.name, "Old");
+    }
+
+    #[tokio::test]
+    async fn the_next_job_is_found_through_the_index() {
+        let (pool, _container) = setup_pg_test().await;
+        let mut conn = pool.acquire().await.unwrap();
+        // The table is too small for the planner to choose an index by cost.
+        sqlx::query("SET enable_seqscan = off")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let plan: Vec<String> =
+            sqlx::query_scalar(AssertSqlSafe(format!("EXPLAIN {}", next_job_query(&[]))))
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+        let plan = plan.join("\n");
+        assert!(plan.contains("using pg_loco_queue_next"), "{plan}");
+        assert!(!plan.contains("Sort"), "{plan}");
+    }
+
+    #[tokio::test]
+    async fn setup_adds_the_indexes_to_a_table_that_has_every_column() {
+        let (pool, _container) = setup_pg_test().await;
+        for index in ["pg_loco_queue_next", "pg_loco_queue_unique_ready"] {
+            sqlx::query(AssertSqlSafe(format!("DROP INDEX {index}")))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        initialize_database(&pool).await.unwrap();
+
+        let names = index_names(&pool).await;
+        for index in ["pg_loco_queue_next", "pg_loco_queue_unique_ready"] {
+            assert!(names.iter().any(|name| name == index), "{names:?}");
+        }
     }
 
     #[tokio::test]

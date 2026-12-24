@@ -249,6 +249,19 @@ pub fn mark_reported() {
     let _ = CURRENT.try_with(|state| state.reported.store(true, Ordering::Relaxed));
 }
 
+/// The request being served has the id `id`.
+pub fn request_identified(id: &str) {
+    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.to_string()));
+}
+
+/// The id of the request being served.
+pub fn served_request_id() -> Option<String> {
+    CURRENT
+        .try_with(|state| state.record().request_id.clone())
+        .ok()
+        .flatten()
+}
+
 /// The request's id, route and path, for an error report made while it runs.
 pub fn request_context() -> Option<Map<String, Value>> {
     CURRENT

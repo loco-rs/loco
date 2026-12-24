@@ -69,7 +69,7 @@ pub enum Error {
     #[error("{0}")]
     BadRequest(String),
 
-    #[error("")]
+    #[error("{}", custom_error_text(*.0, .1))]
     CustomError(StatusCode, ErrorDetail),
 
     /// An app error that knows its own status: anything implementing
@@ -420,6 +420,22 @@ pub fn canonical_code(status: StatusCode) -> &'static str {
     }
 }
 
+/// What the log and the error reports say of a [`Error::CustomError`]: its code
+/// and description, else its status. Its field errors stay out: they can hold
+/// what a client sent.
+fn custom_error_text(status: StatusCode, detail: &ErrorDetail) -> String {
+    let parts: Vec<&str> = [&detail.error, &detail.description]
+        .into_iter()
+        .filter_map(Option::as_deref)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        status.to_string()
+    } else {
+        parts.join(": ")
+    }
+}
+
 /// An error that knows which HTTP status it is.
 ///
 /// Implement it on an app error enum and `?` turns that error into
@@ -561,6 +577,22 @@ mod http_error_tests {
                 Self::Ledger => StatusCode::SERVICE_UNAVAILABLE,
             }
         }
+    }
+
+    #[test]
+    fn a_custom_error_names_its_reason() {
+        let text = |detail| Error::CustomError(StatusCode::CONFLICT, detail).to_string();
+        assert_eq!(
+            text(ErrorDetail::new("out_of_stock", "None left")),
+            "out_of_stock: None left"
+        );
+        assert_eq!(text(ErrorDetail::with_reason("gone")), "gone");
+        let fields = ErrorDetail {
+            error: None,
+            description: None,
+            errors: Some(Box::new(serde_json::json!({ "password": "hunter2" }))),
+        };
+        assert_eq!(text(fields), "409 Conflict");
     }
 
     #[test]

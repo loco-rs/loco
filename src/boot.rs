@@ -92,14 +92,24 @@ pub async fn start<H: Hooks>(
     server_config: ServeParams,
     no_banner: bool,
 ) -> Result<()> {
-    if boot.run_scheduler {
+    let scheduler = if boot.run_scheduler {
         let scheduler = scheduler::<H>(&boot.app_context, None, None, None)?;
-        tokio::spawn(async move {
-            if let Err(err) = scheduler.run().await {
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let handle = tokio::spawn(async move {
+            let stop = async {
+                select! {
+                    () = shutdown_signal() => {}
+                    _ = stopped => {}
+                }
+            };
+            if let Err(err) = scheduler.run_until(stop).await {
                 error!(err = err.to_string(), "error while running scheduler");
             }
         });
-    }
+        Some((stop, handle))
+    } else {
+        None
+    };
 
     if !no_banner {
         print_banner(&boot, &server_config);
@@ -167,6 +177,12 @@ pub async fn start<H: Hooks>(
             tokio::try_join!(hook, work)?;
         }
         _ => {}
+    }
+    // An override of `Hooks::serve` may return without a signal, which the
+    // scheduler then has to be told. It stops its own jobs at the limit.
+    if let Some((stop, handle)) = scheduler {
+        let _ = stop.send(());
+        let _ = handle.await;
     }
     // The transactions of requests and jobs that were cut short.
     #[cfg(loco_db)]
@@ -294,7 +310,7 @@ fn has_schedule(app_context: &AppContext) -> bool {
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
-fn scheduler<H: Hooks>(
+pub(crate) fn scheduler<H: Hooks>(
     app_context: &AppContext,
     config: Option<&PathBuf>,
     name: Option<String>,
@@ -318,7 +334,9 @@ fn scheduler<H: Hooks>(
         }
     };
 
-    Ok(scheduler.by_spec(&scheduler::Spec { name, tag }))
+    Ok(scheduler
+        .by_spec(&scheduler::Spec { name, tag })
+        .shutdown_timeout(shutdown_limit(app_context)))
 }
 
 /// Runs the scheduler with the given configuration and context. in case if list
