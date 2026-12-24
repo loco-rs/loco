@@ -144,7 +144,7 @@ impl Backend {
     /// How many jobs a worker or `jobs requeue` of 1.x would touch, by the
     /// values it looks for.
     async fn seen_by_1_x(&self) -> usize {
-        let count = match self.kind {
+        let count: i64 = match self.kind {
             #[cfg(feature = "sqlite")]
             Kind::Sqlite => {
                 let pool = sqlx::SqlitePool::connect(&self.uri).await.unwrap();
@@ -167,12 +167,15 @@ impl Backend {
                 .unwrap()
             }
             #[cfg(feature = "redis")]
-            Kind::Redis => return super::redis::tests::seen_by_1_x(&self.uri).await,
+            Kind::Redis => {
+                i64::try_from(super::redis::tests::seen_by_1_x(&self.uri).await).unwrap()
+            }
         };
         usize::try_from(count).unwrap()
     }
 
     /// Adds a job as 1.x stores it, an hour old, held by a worker when `held`.
+    #[cfg_attr(not(loco_db), allow(unused_variables))]
     async fn add_as_1_x(&self, id: &str, held: bool, unique_key: Option<&str>) {
         let status = if held { "processing" } else { "queued" };
         match self.kind {
