@@ -2186,8 +2186,8 @@ async fn connection_pool__test_disconnect_closes_in_use_connections_when_checkin
             "error during checkin".to_owned(),
         ))
     })));
-    pool.disconnect_all().await;
-    check_held("L976", &["assert_nothing_raised"], true);
+    let done = tokio::time::timeout(Duration::from_secs(30), pool.disconnect_all()).await;
+    check_held("L976", &["assert_nothing_raised"], done.is_ok());
     held("L980", !connection.connected());
     held("L981", pool.connections().is_empty());
     let got = events.lock().unwrap().clone();
@@ -2230,8 +2230,8 @@ async fn connection_pool__test_disconnect_continues_when_connection_disconnect_f
             Ok(())
         }
     })));
-    pool.disconnect_all().await;
-    check_held("L1005", &["assert_nothing_raised"], true);
+    let done = tokio::time::timeout(Duration::from_secs(30), pool.disconnect_all()).await;
+    check_held("L1005", &["assert_nothing_raised"], done.is_ok());
     check_held(
         "L1009",
         &["assert_equal"],

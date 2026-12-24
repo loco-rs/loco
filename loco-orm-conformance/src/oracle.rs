@@ -350,8 +350,59 @@ struct Tally {
     identical: u32,
     fragment: u32,
     equivalent: u32,
+    /// The checks that took a yes or no from the port ([`check_held`] and the like).
+    held: Vec<Value>,
+    /// The Rails assertions the port leaves out, each with the reason ([`unchecked`]).
+    unchecked: Vec<Value>,
     /// `known_gap` stopped the test: its report line is written, and no check is owed.
     gapped: bool,
+}
+
+impl Tally {
+    /// Counts a check that took a yes or no from the port, with what Rails recorded there (D3947).
+    fn hold(&mut self, key: &str, rec: &Value) {
+        self.checks += 1;
+        self.held.push(json!({
+            "key": key,
+            "kind": rec["kind"],
+            "answer": answer_of(rec),
+        }));
+    }
+}
+
+/// What a check that takes only a yes or no leaves out of the recorded assertion: `yes-no` nothing,
+/// Rails asserted no more; `unrecorded` a value the trace does not hold in a form to compare, so the
+/// port compares its own two values; `recorded` a value `check` could compare.
+fn answer_of(rec: &Value) -> &'static str {
+    const YES_NO: [&str; 14] = [
+        "assert",
+        "refute",
+        "assert_nil",
+        "refute_nil",
+        "assert_empty",
+        "refute_empty",
+        "assert_predicate",
+        "refute_predicate",
+        "assert_nothing_raised",
+        "assert_instance_of",
+        "assert_kind_of",
+        "assert_respond_to",
+        "assert_same",
+        "refute_same",
+    ];
+    let shapeless = |v: &Value| {
+        let text = v.to_string();
+        ["\"__object\"", "\"__opaque\"", "\"__masked\""]
+            .iter()
+            .any(|mark| text.contains(mark))
+    };
+    if YES_NO.contains(&rec["kind"].as_str().unwrap_or("")) {
+        return "yes-no";
+    }
+    match expected_of(rec) {
+        Expected::Value(v) if !shapeless(&v) => "recorded",
+        _ => "unrecorded",
+    }
 }
 
 struct State {
@@ -775,6 +826,8 @@ pub fn end() {
                 "perturb": perturb_on(),
                 "checks": t.checks,
                 "skips": t.skips,
+                "held": t.held,
+                "unchecked": t.unchecked,
                 "sql": {"identical": t.identical, "fragment": t.fragment, "equivalent": t.equivalent},
                 "failed": panicking,
             });
@@ -1965,7 +2018,7 @@ pub fn check_holds(key: &str, held: bool) {
     let ok = held == want;
     let ok = if perturb_on() { !ok } else { ok };
     if ok {
-        st.tally.checks += 1;
+        st.tally.hold(key, &rec);
     } else {
         let id = st.id.clone();
         drop(guard);
@@ -2018,6 +2071,33 @@ pub fn check_raised(key: &str, class: &str, got: Option<&str>) {
     }
 }
 
+/// A Rails assertion the port cannot ask, because no Rust value could answer it with no: `why` says
+/// what stands in its way. It is no check, so a test needs others; the report lists it (D3947).
+///
+/// # Panics
+/// When the recorded assertion is not one of `kinds`.
+#[track_caller]
+pub fn unchecked(key: &str, kinds: &[&str], why: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    leave_out(st, key, kinds, why);
+}
+
+#[track_caller]
+fn leave_out(st: &mut State, key: &str, kinds: &[&str], why: &str) {
+    let kind = lookup(st, key, false)["kind"].clone();
+    assert!(
+        kinds.iter().any(|k| kind == **k),
+        "oracle: `{}`: {key} is a {kind} in Rails, not one of {kinds:?}",
+        st.id
+    );
+    st.tally
+        .unchecked
+        .push(json!({ "key": key, "kind": kind, "why": why }));
+}
+
 /// A passing Rails assertion whose compared values Rails could only record as opaque or volatile
 /// (an `ActiveRecord::Encryption::Message`, random ciphertext): `check` would skip it. The recorded
 /// row must be a passing assertion of one of `kinds` and the port's own comparison `held`; perturbed,
@@ -2049,7 +2129,7 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     );
     let ok = if perturb_on() { !held } else { held };
     if ok {
-        st.tally.checks += 1;
+        st.tally.hold(key, &rec);
     } else {
         let id = st.id.clone();
         drop(guard);
@@ -2100,7 +2180,7 @@ pub fn check_passes(key: &str, held: bool) {
     );
     let ok = if perturb_on() { !held } else { held };
     if ok {
-        st.tally.checks += 1;
+        st.tally.hold(key, &rec);
     } else {
         let id = st.id.clone();
         drop(guard);
@@ -2127,7 +2207,8 @@ pub fn check_completes(completed: bool) {
     let ok = outcome == "pass" && completed;
     let ok = if perturb_on() { !ok } else { ok };
     if ok {
-        st.tally.checks += 1;
+        st.tally
+            .hold("", &json!({ "kind": "assert_nothing_raised" }));
     } else {
         let id = st.id.clone();
         drop(guard);
@@ -2966,26 +3047,65 @@ mod tests {
         assert_eq!(Instants::Changed.rails_kind(), "assert_changes");
     }
 
+    fn running(id: &str, trace: Value) -> State {
+        State {
+            id: id.to_owned(),
+            dialect: Dialect::Sqlite,
+            arel: false,
+            trace,
+            file: PathBuf::new(),
+            seen: HashMap::new(),
+            tally: Tally::default(),
+        }
+    }
+
+    #[test]
+    fn an_assertion_left_out_is_listed_and_is_no_check() {
+        let trace = json!({ "assertions": [{ "line": 3, "occurrence": 0, "kind": "assert_predicate", "value": true }] });
+        let mut st = running("a", trace);
+        leave_out(&mut st, "L3", &["assert_predicate"], "why");
+        assert_eq!(st.tally.checks, 0);
+        assert_eq!(
+            st.tally.unchecked,
+            [json!({ "key": "L3", "kind": "assert_predicate", "why": "why" })]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "is a \"assert_equal\" in Rails")]
+    fn an_assertion_of_another_kind_is_not_left_out() {
+        let trace = json!({ "assertions": [{ "line": 3, "occurrence": 0, "kind": "assert_equal", "value": 1 }] });
+        leave_out(&mut running("a", trace), "L3", &["assert_predicate"], "why");
+    }
+
     #[test]
     fn a_skip_marks_only_its_own_test() {
-        let running = |id: &str| {
-            Some(State {
-                id: id.to_owned(),
-                dialect: Dialect::Sqlite,
-                arel: false,
-                trace: json!({}),
-                file: PathBuf::new(),
-                seen: HashMap::new(),
-                tally: Tally::default(),
-            })
-        };
         let gapped = |st: &Option<State>| st.as_ref().is_some_and(|st| st.tally.gapped);
-        let mut state = running("a");
+        let mut state = Some(running("a", json!({})));
         mark_reported(&mut state, "b");
         assert!(!gapped(&state), "b stopped while a was running");
         mark_reported(&mut state, "a");
         assert!(gapped(&state));
         mark_reported(&mut None, "a");
+    }
+
+    #[test]
+    fn a_yes_or_no_check_says_what_it_leaves_out() {
+        let of = |rec: Value| answer_of(&rec);
+        assert_eq!(of(json!({ "kind": "assert", "value": true })), "yes-no");
+        assert_eq!(
+            of(json!({ "kind": "assert_equal", "value": 3 })),
+            "recorded"
+        );
+        let object = json!({ "__object": "Version", "ivars": {} });
+        assert_eq!(
+            of(json!({ "kind": "assert_equal", "value": object })),
+            "unrecorded"
+        );
+        let random = json!({
+            "kind": "assert_equal", "value": "x", "volatile": true, "volatile_paths": ["value"],
+        });
+        assert_eq!(of(random), "unrecorded");
     }
 
     #[test]

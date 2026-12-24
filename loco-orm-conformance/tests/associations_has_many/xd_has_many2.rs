@@ -503,11 +503,8 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .await
         .unwrap();
     let (user_after, post_after) = counts(&user, &post, &tx).await;
-    check_held(
-        "L1411",
-        &["assert_difference"],
-        user_after - user_before == 1 && post_after == post_before,
-    );
+    check("L1411", &(user_after - user_before));
+    assert_eq!(post_after, post_before);
     // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
     let (user_before, post_before) = counts(&user, &post, &tx).await;
     let overlap = XdOverlap::new()
@@ -522,11 +519,8 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .await
         .unwrap();
     let (user_after, post_after) = counts(&user, &post, &tx).await;
-    check_held(
-        "L1417",
-        &["assert_difference"],
-        user_after - user_before == 1 && post_after == post_before,
-    );
+    check("L1417", &(user_after - user_before));
+    assert_eq!(post_after, post_before);
 }
 
 #[tokio::test]

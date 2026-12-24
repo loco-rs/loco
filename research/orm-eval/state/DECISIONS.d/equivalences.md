@@ -3,3 +3,4 @@
 | # | Decision | Reason |
 |---|---|---|---|
 | D3946 | equivalences | every SQL equivalence is run on real rows on both databases; `empty-projection` and `xor-spelling` are removed | decisions/D3946.md |
+| D3947 | equivalences | A check that takes only a yes or a no from the port is reported apart from a compared value; `WEAK-CHECKS.md` lists the tests with no other check; `unchecked` replaces a constant `true` | decisions/D3947.md |
