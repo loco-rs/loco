@@ -33,6 +33,7 @@ pub use explain::{
 };
 mod instrument;
 mod log;
+mod opaque;
 #[doc(hidden)]
 pub use crate::error::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
@@ -1936,7 +1937,7 @@ pub(crate) struct Guards {
 
 /// A [`Registry`] a handle routes by (no `Debug` of its own).
 #[derive(Clone, Default)]
-pub(crate) struct Routes(Option<Registry>);
+pub(crate) struct Routes(Option<opaque::Opaque<Registry>>);
 
 impl std::fmt::Debug for Routes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -3006,7 +3007,7 @@ impl Db {
     #[must_use]
     pub fn routed_by(&self, registry: Registry) -> Self {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
-        guards.routes = Routes(Some(registry));
+        guards.routes = Routes(Some(opaque::Opaque::new(registry)));
         Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
