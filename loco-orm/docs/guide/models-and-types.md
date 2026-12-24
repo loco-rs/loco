@@ -1662,7 +1662,8 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
 **name**, so the select list can be in any order and can return more columns than the struct
 reads. A field of type `Option<T>` reads a column that can be NULL; `#[row(rename = "..")]`
-names the column when it is not the field's name. Any type a tuple entry can be works as a
+names the column when it is not the field's name, and `#[row(crate = loco_rs::orm)]` on the
+struct names the ORM crate in an app that depends on `loco-rs` alone. Any type a tuple entry can be works as a
 field. `raw::query::<T>(..)` then ends in `all`, `first` (an `Option`) or `one` as ever (Rails
 `find_by_sql`, whose rows carry the extra columns as attributes).
 
