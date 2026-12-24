@@ -22,6 +22,10 @@ console = ["loco-rs/console"]
 [lints.rust]
 unused_must_use = "deny"
 
+# Nor does `let _ = statement;`, and it hides an error: use `?`.
+[lints.clippy]
+let_underscore_must_use = "deny"
+
 [workspace.dependencies]
 loco-rs = { {{settings.loco_version_text}} {%- if not settings.features.default_features  %}, default-features = false {%- endif %} }
 

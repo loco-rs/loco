@@ -103,6 +103,8 @@ let api_key = hash::random_string(40);
 A quick round-trip in a test or a scratch binary:
 
 ```rust
+use loco_rs::hash;
+
 let pass = "correct horse battery staple";
 let hashed = hash::hash_password(pass)?;
 

@@ -152,7 +152,8 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         // whose it is. So it does for `<Post as Model>::count`, which is on the app's type but
         // is this crate's code when the trait provides it; a build without line tables only has
         // the trait's name to go by.
-        let names_a_crate = name.split('<').next().is_some_and(|n| n.contains("::"));
+        let names_a_crate =
+            !name.starts_with('{') && name.split('<').next().is_some_and(|n| n.contains("::"));
         let foreign = match at {
             Some(at) if !names_a_crate => {
                 let at = absolute(at).replace('\\', "/");
@@ -219,6 +220,8 @@ mod tests {
         let inlined = format!(
             "   0: {{async_block#0}}<app::models::Post>\n\
              \x20            at {source}:109:9\n\
+             \x20  1: {{impl#4}}::create<app::models::Post>\n\
+             \x20            at {source}:110:9\n\
              \x20  1: poll<alloc::boxed::Box<app::models::Post>>\n\
              \x20            at /rustc/88d9/library/core/src/future/future.rs:133:9\n\
              \x20  2: with_mut<app::models::Post>\n\

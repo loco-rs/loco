@@ -27,6 +27,11 @@ Read from the compiled app. `cargo loco describe --json` prints the same as JSON
 - `updated_at`: timestamptz, has a default
 - `password_digest`: text
 - has_many `sessions` → `Session`
+{%- elif settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
+
+## Models
+
+None listed in `Hooks::models`.
 {%- endif %}
 
 ## Routes
@@ -57,6 +62,8 @@ Read from the compiled app. `cargo loco describe --json` prints the same as JSON
 {%- elif settings.asset and settings.asset.kind == "inertia" %}
 - `GET /` → `greetings#index` (named `root`)
 - `POST /greetings` → `greetings#create`
+{%- elif not settings.asset %}
+- `GET /` → `home#current` (named `root`)
 {%- endif %}
 {%- if not settings.auth %}
 - `GET /api` → `home#current`

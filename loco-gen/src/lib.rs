@@ -1,6 +1,4 @@
-// this is because not using with-db renders some of the structs below unused
-// TODO: should be more properly aligned with extracting out the db-related gen
-// code and then feature toggling it
+// Without `with-db` some of the items below are unused.
 #![allow(dead_code)]
 mod rrgen;
 pub use rrgen::{set_stdout_to_stderr, GenResult, RRgen};

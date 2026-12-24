@@ -6,6 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// The variable that names the application's directory.
+pub const APP_DIR: &str = "LOCO_APP_DIR";
+
 pub fn build_static_assets(out_dir: &Path) {
     // Determine the application root directory using Cargo environment variables
     let Some(app_dir) = find_app_directory(out_dir) else {
@@ -40,17 +43,18 @@ pub fn build_static_assets(out_dir: &Path) {
         // Embedding nothing here surfaces much later as a bare `TemplateNotFound`
         // at render time, so say plainly what happened and why. The usual cause
         // is a relocated target directory: `find_app_directory` walks up from
-        // OUT_DIR looking for a directory named `target`, which a custom
-        // CARGO_TARGET_DIR defeats, leaving it pointed somewhere without an
-        // `assets/` folder.
+        // OUT_DIR looking for a directory named `target` when the app does not
+        // set LOCO_APP_DIR, which a custom CARGO_TARGET_DIR defeats, leaving it
+        // pointed somewhere without an `assets/` folder.
         println!(
             "cargo:warning=embedded_assets: no `assets/` directory under `{app_dir_str}` — \
              nothing will be embedded, and views will fail at runtime with TemplateNotFound."
         );
-        if env::var_os("CARGO_TARGET_DIR").is_some() {
+        if env::var_os(APP_DIR).is_none() {
             println!(
-                "cargo:warning=embedded_assets: CARGO_TARGET_DIR is set, which prevents the \
-                 application directory from being detected. Unset it to use embedded assets."
+                "cargo:warning=embedded_assets: with a target directory outside the app, set \
+                 `{APP_DIR} = {{ value = \".\", relative = true }}` under `[env]` in the app's \
+                 .cargo/config.toml."
             );
         }
     }
@@ -88,6 +92,13 @@ pub fn build_static_assets(out_dir: &Path) {
 }
 
 pub fn find_app_directory(out_dir: &Path) -> Option<PathBuf> {
+    // An app says where it is in `.cargo/config.toml`, so that its target
+    // directory can be anywhere.
+    println!("cargo:rerun-if-env-changed={APP_DIR}");
+    if let Some(dir) = env::var_os(APP_DIR).filter(|dir| !dir.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
+
     // Find project root from OUT_DIR by going up to parent of "target" directory
     let mut path = out_dir.to_path_buf();
     while path.pop() {

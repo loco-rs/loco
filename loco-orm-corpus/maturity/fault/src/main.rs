@@ -1,6 +1,11 @@
 //! `fault`: runs maturity/faults.toml through the fault proxy and applies the pass criteria
 //! of PLAN 5A.5. The contract (CLI, outputs, exit codes) is maturity/INSTRUMENTS.md.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a command-line test tool stops at the first error"
+)]
 
 mod cancel;
 mod extras;

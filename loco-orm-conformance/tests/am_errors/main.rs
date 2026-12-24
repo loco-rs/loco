@@ -16,7 +16,8 @@
     unused_imports,
     clippy::useless_conversion,
     clippy::await_holding_lock,
-    clippy::type_complexity
+    clippy::type_complexity,
+    reason = "a test is named after its Rails test, and a port keeps the statements of that test"
 )]
 
 /// `access_test.rb`: 4 manifest rows.

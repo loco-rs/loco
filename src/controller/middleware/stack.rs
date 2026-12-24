@@ -42,8 +42,8 @@ impl Entry {
     }
 }
 
-/// The ordered middleware of an app, outermost first. See the
-/// [module docs](self).
+/// The ordered middleware of an app, outermost first: Rails'
+/// `config.middleware`. An app changes it in `Hooks::middleware`.
 #[derive(Default)]
 pub struct MiddlewareStack {
     entries: Vec<Entry>,

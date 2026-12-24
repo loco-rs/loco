@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 if [ "$#" -gt 0 ]; then
   exec ./bin/{{settings.module_name}}-cli "$@"
 fi
-{%- if settings.db %}
+{%- if settings.db or (settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"]) %}
 
 # A write in production: `--write` allows it, `LOCO_ACTOR` says who runs it, and
 # it is recorded in log/audit.jsonl. Mount a volume on log/ to keep that file.

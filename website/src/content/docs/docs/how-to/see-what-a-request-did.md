@@ -60,7 +60,7 @@ errors:
   debug_page: false
 ```
 
-## 5. Search the development log
+## 5. Search the log
 
 `cargo loco start` in development also writes `log/development.jsonl`:
 
@@ -70,6 +70,15 @@ cargo loco logs --level error --json
 ```
 
 `--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show.
+
+No other environment writes a file. In production the app logs to standard output, as JSON lines (`logger.format: json`), and whatever runs the app keeps them. Pipe them in to search them the same way:
+
+```sh
+docker logs myapp 2>&1 | cargo loco logs --file - --since 5m
+journalctl -u myapp -o cat | cargo loco logs --file - --level error
+```
+
+`--file` also takes the path of a saved log.
 
 ## 6. Report errors
 
@@ -109,15 +118,15 @@ errors:
 
 ## 7. Catch N+1 queries
 
-Rails' strict loading: a lazy association read is an error, so you load with `includes(..)` instead.
+Rails' strict loading: a lazy association read is an error, so you load with `includes(..)` instead. It is off by default, as in Rails.
 
 ```yaml
-# config/development.yaml
+# config/development.yaml and config/test.yaml
 database:
   strict_loading_by_default: true
 ```
 
-It applies to the whole process. For one model use `#[model(strict_loading_by_default)]`, for one query `.strict_loading()`, and to allow a lazy read on one record `record.strict_loading_off()`.
+Set it the same in both files: with it in development alone, a test passes on a page that then fails in the browser. It applies to the whole process. For one model use `#[model(strict_loading_by_default)]`, for one query `.strict_loading()`, and to allow a lazy read on one record `record.strict_loading_off()`.
 
 ## 8. Run a write command in production
 

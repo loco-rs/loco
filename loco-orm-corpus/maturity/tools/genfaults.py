@@ -1,5 +1,5 @@
 import tomllib, json, os
-M='/home/user/loco/loco-orm-corpus/maturity/'
+M=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'')
 T=tomllib.load(open(M+'taxonomy.toml','rb'))
 E=T['E']['values']; apps=T['A']['values']
 OPS=["single_read","streamed_read","single_write","bulk_write","transaction","savepoint","preload","migration"]

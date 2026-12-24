@@ -84,7 +84,7 @@ Conditions combine with Rust's own operators, so precedence and parentheses are 
 
 ```rust
 let q = Post::filter(
-    (Post::published.eq(true) | Post::author_id.eq(me)) & !Post::title.starts_with("Draft"),
+    (Post::published.eq(true) | Post::user_id.eq(me)) & !Post::title.starts_with("Draft"),
 );
 ```
 
@@ -156,12 +156,14 @@ pub struct PaginationQuery {
 The response side, also in the prelude:
 
 ```rust
+#[derive(Serialize)]
 pub struct Pager<T> {
     pub results: T,
     #[serde(rename = "pagination")]
     pub info: PagerMeta,
 }
 
+#[derive(Serialize)]
 pub struct PagerMeta {
     pub page: u64,
     pub page_size: u64,

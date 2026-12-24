@@ -37,7 +37,7 @@ pub fn home(v: impl ViewRenderer) -> Result<impl IntoResponse> {
 
 Add it to `src/views/mod.rs`:
 
-```rust
+```rust no-syntax-check="declares the file of the step before"
 pub mod dashboard;
 ```
 

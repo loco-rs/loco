@@ -2441,7 +2441,9 @@ fn recorded_failures(a: &Value) -> Option<Value> {
     )
 }
 
-/// The failures (attribute, type and message, in order) must be those Rails held at `key`: the
+/// The failures must be those Rails held at `key`.
+///
+/// They are compared by attribute, type and message, in order, with the
 /// `ActiveModel::Errors` the assertion looked at, or the result of the `valid?` it called (an
 /// empty list when the record was valid). It does not advance the occurrence that [`check`]
 /// counts, so both can name the same line: call it before `check`, or write `#n`.

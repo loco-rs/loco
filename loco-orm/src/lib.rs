@@ -27,24 +27,23 @@ mod ast;
 pub mod col;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
+mod hidden;
 mod json_document;
 mod render;
 
 pub mod coded;
-// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
-// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
-#[cfg(all(feature = "console", not(trybuild)))]
+#[cfg(feature = "console")]
 pub mod console;
 /// What the macros generate for the console goes through this, so that it is there exactly when
 /// [`console`] is.
-#[cfg(all(feature = "console", not(trybuild)))]
+#[cfg(feature = "console")]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __console_items {
     ($($item:tt)*) => { $($item)* };
 }
 /// See the other arm.
-#[cfg(not(all(feature = "console", not(trybuild))))]
+#[cfg(not(feature = "console"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __console_items {
@@ -68,9 +67,26 @@ mod encryption {
     pub(crate) fn declare_encrypted_attributes<M: crate::model::Model>() {}
 }
 
-/// See `encryption` above: writes are never refused for an encrypted column when none can exist.
+/// See `encryption` above: writes are never refused for an encrypted column when none can exist, and
+/// a task has no context to take along.
 #[cfg(not(feature = "encryption"))]
 mod encryption_context {
+    /// No mode and no key provider to choose.
+    pub(crate) struct EncryptionContext;
+
+    /// Rails `ActiveRecord::Encryption.context`.
+    pub(crate) const fn current() -> EncryptionContext {
+        EncryptionContext
+    }
+
+    /// Rails `ActiveRecord::Encryption.with_encryption_context`.
+    pub(crate) async fn with_encryption_context<F: IntoFuture>(
+        _: EncryptionContext,
+        future: F,
+    ) -> F::Output {
+        future.await
+    }
+
     /// Rails `ActiveRecord::Encryption.context.check_writable`: always writable here.
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())
@@ -417,7 +433,7 @@ pub mod __private {
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
-    pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::scope::{Eagered, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::serializable::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::types::Timestamp;
     pub use crate::types::{

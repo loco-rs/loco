@@ -5,7 +5,12 @@ image: your-user/{{settings.package_name}}
 
 servers:
   web:
-    - 192.168.0.1
+    hosts:
+      - 192.168.0.1
+    options:
+      # Seconds until Docker kills the container. Without it that is 10, less
+      # than the `shutdown_timeout` of config/production.yaml.
+      stop-timeout: 30
 
 proxy:
   ssl: true

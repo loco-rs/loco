@@ -278,7 +278,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     loco_orm_sqlite_ffi::interrupt::install_interrupt_hook()
         .map_err(|code| Error::Configuration(format!("sqlite3_auto_extension failed: {code}")))?;
     let configure = config.configure_connection.clone();
-    let connect: super::slots::Connector<sqlx::SqliteConnection> = {
+    let connect: super::slots::Connector<super::SqliteLink> = {
         let options = options.clone();
         let wait = lock_wait(config);
         std::sync::Arc::new(move || {
@@ -289,7 +289,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
-                Ok(conn)
+                Ok(super::SqliteLink::new(conn))
             })
         })
     };
@@ -838,7 +838,7 @@ pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
     }
 }
 
-/// SQLite has no array type (SPEC §13).
+/// SQLite has no array type.
 const NO_ARRAYS: Error = Error::Unsupported {
     feature: "array columns",
     dialect: Dialect::Sqlite,
@@ -1574,14 +1574,14 @@ fn is_plain_write(sql: &str) -> bool {
 /// The pool: sqlx-style slots for everything, plus read connections for multi-row reads.
 #[derive(Clone)]
 pub struct Handle {
-    pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
+    pub(super) slots: super::slots::SlotPool<super::SqliteLink>,
     readers: Option<Arc<ReadPool>>,
     writers: Option<Arc<ReadPool>>,
     queue: Option<WriteQueue>,
 }
 
 impl std::ops::Deref for Handle {
-    type Target = super::slots::SlotPool<sqlx::SqliteConnection>;
+    type Target = super::slots::SlotPool<super::SqliteLink>;
     fn deref(&self) -> &Self::Target {
         &self.slots
     }

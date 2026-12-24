@@ -15,7 +15,7 @@ This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-
 
 ```rust
 // src/models/post.rs
-use super::comments::Comment;
+use super::comment::Comment;
 use super::user::User;
 use loco_rs::prelude::*;
 
@@ -31,13 +31,18 @@ pub struct Post {
 
 ```rust
 // src/models/user.rs
-use super::{comments::Comment, posts::Post};
+use super::{comment::Comment, post::Post};
+use loco_rs::prelude::*;
+use serde::Deserialize;
 
 #[model(crate = loco_rs::orm)]
 #[has_many(posts: Post)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[derive(Deserialize)]
-pub struct User { /* .. */ }
+pub struct User {
+    pub id: Id<User>,
+    // ..
+}
 ```
 
 The second line on `User` is `has_many .. through`: a user's comments are the comments of the user's posts. `has_one` is declared the same way (`#[has_one(profile: Profile)]`); see `loco-orm/docs/guide/associations.md` §2.3.
@@ -101,16 +106,22 @@ A `comments_count` column on `posts` saves a `COUNT(*)` per row. Name it on both
 
 ```rust
 // src/models/post.rs
+#[model(crate = loco_rs::orm)]
 #[has_many(comments: Comment, counter_cache = comments_count)]
 pub struct Post {
+    pub id: Id<Post>,
     // ..
     #[column(default)]
     pub comments_count: i64,
 }
 
 // src/models/comment.rs
+#[model(crate = loco_rs::orm)]
 #[belongs_to(post: Post, counter_cache = comments_count)]
-pub struct Comment { /* .. */ }
+pub struct Comment {
+    pub id: Id<Comment>,
+    // ..
+}
 ```
 
 Add the column with a migration. The generator writes `.default(0)` for an `int!` column, but check it — a counter column must be `NOT NULL DEFAULT 0`:

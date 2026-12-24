@@ -1,12 +1,12 @@
 //! Unit XQ (D3601): models of the `core_test.rb` inspect rows.
 //!
-//! - [`TitlePrimaryKeyTopic`] (`topic.rb`: `self.primary_key = :title`): the `topics` row keyed by
+//! - `TitlePrimaryKeyTopic` (`topic.rb`: `self.primary_key = :title`): the `topics` row keyed by
 //!   its title, read from a `Topic` with `becomes`.
-//! - [`shouting::Topic`]: Rails' `topic.instance_eval { def attribute_for_inspect(name) .. }`, an
+//! - `shouting::Topic`: Rails' `topic.instance_eval { def attribute_for_inspect(name) .. }`, an
 //!   override of one record's `attribute_for_inspect`. A Rust record has no singleton methods, so
 //!   the override is the model's `impl Inspect` (`#[model(inspect)]`).
-//! - [`inspecting::Topic`]: `Class.new(Topic) { def inspect = "inspecting topic" }`.
-//! - [`NonExistentTable`]: a model whose table the schema does not have.
+//! - `inspecting::Topic`: `Class.new(Topic) { def inspect = "inspecting topic" }`.
+//! - `NonExistentTable`: a model whose table the schema does not have.
 #![allow(missing_docs)]
 
 use crate::ar::assoc::t3::WhichTopic;

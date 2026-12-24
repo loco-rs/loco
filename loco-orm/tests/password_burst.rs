@@ -1,6 +1,11 @@
 //! Many callers create users at once. It is a binary of its own: the places in the hashing queue
 //! belong to the process, and other tests would take some.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code"
+)]
 
 #[path = "w4_support/common.rs"]
 mod common;

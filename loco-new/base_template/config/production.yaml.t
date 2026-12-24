@@ -1,3 +1,4 @@
+{%- set sql_queue = settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] -%}
 # Loco configuration file documentation
 #
 # This is the production environment. It differs from development in one
@@ -7,7 +8,8 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, SUPPORT_EMAIL, and the
+#   MAILER_* / QUEUE_URL / REDIS_URL set below,
 #   depending on which features you generated.
 
 # Application logging configuration
@@ -196,13 +198,19 @@ errors:
 #      - client_identifier: google # Identifier for the OAuth2 provider. Replace 'google' with your provider's name if different, must be unique within the oauth2 config.
 #        ... other fields
 
-{%- if settings.db %}
+{%- if settings.db or sql_queue %}
 
 # Database Configuration
 database:
+{%- if settings.db %}
   # Database connection URI. Required — there is no safe default for a
   # production database.
   uri: <%= get_env(name="DATABASE_URL") %>
+{%- else %}
+  # The app has no tables of its own: this is the database of the queue, which
+  # `cargo loco db prepare` creates.
+  uri: <%= get_env(name="QUEUE_URL") %>
+{%- endif %}
   # When enabled, the sql query will be logged.
   enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
   # Set the timeout duration when acquiring a connection.

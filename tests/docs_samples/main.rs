@@ -8,7 +8,7 @@
 //! Runs on SQLite. When `ORM_PG_URL` is set, the raw-SQL placeholder test runs on
 //! PostgreSQL as well.
 #![cfg(loco_db)]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used, reason = "test code")]
 
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_rs::prelude::*;

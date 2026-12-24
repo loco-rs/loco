@@ -52,11 +52,14 @@ routes.allow_unauthenticated(|routes| {
 
 `allow_unauthenticated` is there because an app with a database requires a signed-in user everywhere else. With `--db none` the two routes stand on their own.
 
-The handler, in `src/controllers/greetings.rs`, takes `Inertia` as an argument:
+The handler, in `src/controllers/greetings.rs`, takes `AppInertia`, which is `Inertia` with the [props every page gets](#5-shared-props), or `Inertia` itself with `--db none`:
 
 ```rust
 #[debug_handler(state = AppContext)]
-pub async fn index(State(ctx): State<AppContext>, inertia: Inertia) -> Result<Response> {
+pub async fn index(
+    State(ctx): State<AppContext>,
+    AppInertia(inertia): AppInertia,
+) -> Result<Response> {
     inertia.render("Home", data!({ "server_time": ctx.clock.now() }))
 }
 ```
@@ -163,14 +166,11 @@ A page is a handler, a route and a component. Create `src/controllers/about.rs`:
 
 use loco_rs::prelude::*;
 
-use crate::models::user::User;
+use crate::inertia::AppInertia;
 
 #[debug_handler(state = AppContext)]
-pub async fn index(inertia: Inertia, user: Option<CurrentUser<User>>) -> Result<Response> {
-    let user = user.map(|CurrentUser(user)| user.email);
-    inertia
-        .share("user", user)
-        .render("About", data!({ "version": env!("CARGO_PKG_VERSION") }))
+pub async fn index(AppInertia(inertia): AppInertia) -> Result<Response> {
+    inertia.render("About", data!({ "version": env!("CARGO_PKG_VERSION") }))
 }
 ```
 
@@ -187,18 +187,17 @@ import { Head, Link, usePage } from '@inertiajs/react'
 
 interface Props {
   version: string
-  user: string | null
 }
 
-export default function About({ version, user }: Props) {
-  const { app_name } = usePage().props
+export default function About({ version }: Props) {
+  const { app_name, user } = usePage().props
 
   return (
     <main>
       <Head title="About" />
       <h1>About {app_name}</h1>
       <p>Version {version}</p>
-      <p>{user ? `Signed in as ${user}` : 'Not signed in'}</p>
+      <p>{user ? `Signed in as ${user.email}` : 'Not signed in'}</p>
       <p>
         <Link href="/">Home</Link>
       </p>
@@ -207,11 +206,11 @@ export default function About({ version, user }: Props) {
 }
 ```
 
-The next section adds `app_name`.
+`user` comes from `AppInertia`. The next section adds `app_name`.
 
 ## 5. Shared props
 
-A prop every page needs, such as the app's name, belongs in `after_context` in `src/app.rs`, where the app already sets up Inertia:
+A prop that is the same for every request, such as the app's name, belongs in `after_context` in `src/app.rs`, where the app already sets up Inertia:
 
 ```rust
 ctx.shared_store.insert(
@@ -226,13 +225,25 @@ declare module '@inertiajs/core' {
   export interface InertiaConfig {
     // What `session.flash(key, message)` sends, read with `usePage().flash`.
     flashDataType: { notice?: string; alert?: string }
-    // What `InertiaConfig::share` in `src/app.rs` adds to every page.
-    sharedPageProps: { app_name: string }
+    // What `InertiaConfig::share` in `src/app.rs` adds to every page,
+    // and `AppInertia` in `src/inertia.rs` to those rendered with it.
+    sharedPageProps: { app_name: string; user: { email: string } | null }
   }
 }
 ```
 
-A value that depends on the request, such as the signed-in user, goes through `inertia.share(key, value)` in the handler, as in the page above. When a page passes a prop of the same name to `render`, the page's own wins.
+A prop that depends on the request, such as the signed-in user, belongs in `AppInertia` in `src/inertia.rs`, which plays the part of Rails' `inertia_share`:
+
+```rust no-syntax-check="body of an extractor"
+let inertia = Inertia::from_request_parts(parts, ctx).await?;
+let MaybeCurrentUser(user) = MaybeCurrentUser::<User>::from_request_parts(parts, ctx).await?;
+let user = user.map(|user| data!({ "email": user.email }));
+Ok(Self(inertia.share("user", user)))
+```
+
+Add yours there. A handler gets them by taking `AppInertia(inertia): AppInertia` in place of `inertia: Inertia`. The sign-in pages and the handlers `generate scaffold` writes take `Inertia`; change the argument on those that should have the props. An app without a database has no such file, and can write the same extractor.
+
+For one page, use `inertia.share(key, value)` or a prop of `render`. When a page passes a prop of the same name to `render`, the page's own wins.
 
 Restart `cargo loco start` and open `/about` to see both.
 

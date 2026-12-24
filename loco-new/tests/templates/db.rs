@@ -8,15 +8,17 @@ use rstest::rstest;
 use super::*;
 use crate::assertion;
 
-pub fn run_generator(db: DBOption) -> TestGenerator {
-    let settings = settings::Settings {
+fn run_settings(db: DBOption) -> settings::Settings {
+    settings::Settings {
         package_name: "loco-app-test".to_string(),
         module_name: "loco_app_test".to_string(),
         db: db.into(),
         ..Default::default()
-    };
+    }
+}
 
-    TestGenerator::generate(settings)
+pub fn run_generator(db: DBOption) -> TestGenerator {
+    TestGenerator::generate(run_settings(db))
 }
 
 #[rstest]
@@ -47,6 +49,21 @@ fn test_config_with_sqlite(
             assertion::yaml::get_value_at_path(&content, &["database"]).unwrap()
         )
     );
+}
+
+/// With another setting in development, tests pass and the page fails there.
+#[rstest]
+fn development_and_test_agree_on_strict_loading(
+    #[values(DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
+) {
+    let generator = run_generator(db);
+    let strict = |env: &str| {
+        let content = assertion::yaml::load(generator.path(&format!("config/{env}.yaml")));
+        content["database"]
+            .get("strict_loading_by_default")
+            .cloned()
+    };
+    assert_eq!(strict("development"), strict("test"));
 }
 
 #[rstest]
@@ -97,12 +114,15 @@ fn test_src_bin_main_rs(
     assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
 }
 
+/// The app a Windows machine is given; it is generated the same everywhere.
 #[rstest]
-#[cfg(windows)]
 fn test_src_bin_tool_rs(
     #[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
 ) {
-    let generator = run_generator(db.clone());
+    let generator = TestGenerator::generate(settings::Settings {
+        os: OS::Windows,
+        ..run_settings(db)
+    });
 
     let content =
         std::fs::read_to_string(generator.path("src/bin/tool.rs")).expect("could not open file");

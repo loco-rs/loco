@@ -56,6 +56,7 @@ macro_rules! ser_int {
 ser_int!(i8, i16, i32, i64, u16, u32, u64, usize, isize);
 
 /// A number past 64 bits is read from the trace as a float, so it is compared as one.
+#[expect(clippy::cast_precision_loss, reason = "the trace lost the same digits")]
 impl Ser for i128 {
     fn ser(&self) -> Value {
         i64::try_from(*self).map_or_else(|_| json!(*self as f64), |n| json!(n))
@@ -109,7 +110,8 @@ impl Ser for std::time::Duration {
         let mut text = String::from("PT");
         for (count, unit) in [(secs / 3600, 'H'), (secs / 60 % 60, 'M'), (secs % 60, 'S')] {
             if count > 0 {
-                text.push_str(&format!("{count}{unit}"));
+                text.push_str(&count.to_string());
+                text.push(unit);
             }
         }
         if secs == 0 {

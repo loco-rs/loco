@@ -2,6 +2,10 @@
 
 use loco_rs::prelude::*;
 use serde::Deserialize;
+{%- if settings.auth %}
+
+use crate::inertia::AppInertia;
+{%- endif %}
 
 /// What the form sends.
 #[derive(FilteredDebug, Deserialize, Validate)]
@@ -11,7 +15,14 @@ pub struct GreetingParams {
 }
 
 /// `GET /` renders `frontend/src/pages/Home.tsx` with these props.
+{%- if settings.auth %}
+pub async fn index(
+    State(ctx): State<AppContext>,
+    AppInertia(inertia): AppInertia,
+) -> Result<Response> {
+{%- else %}
 pub async fn index(State(ctx): State<AppContext>, inertia: Inertia) -> Result<Response> {
+{%- endif %}
     inertia.render("Home", data!({ "server_time": ctx.clock.now() }))
 }
 

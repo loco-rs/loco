@@ -261,8 +261,10 @@ pub async fn create(db_uri: &str) -> Result<()> {
     Ok(())
 }
 
-/// Create the database unless it is there (`db prepare`): Rails' `Created database
-/// 'name'` when it was created, `None` when it already existed.
+/// Create the database unless it is there (`db prepare`).
+///
+/// Returns Rails' `Created database 'name'` when it was created, `None` when it
+/// already existed.
 ///
 /// It connects to the database first, so a role that may not create databases is only refused
 /// when there is one to create.
@@ -298,6 +300,23 @@ pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+/// Create the queue's database unless it is there or is the app's own.
+///
+/// # Errors
+///
+/// When the URI has no database name, or the server refuses.
+#[cfg(any(feature = "cli", feature = "testing", test))]
+pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Option<String>> {
+    match config
+        .queue
+        .as_ref()
+        .and_then(config::QueueConfig::database_uri)
+    {
+        Some(uri) if uri != config.database.uri => create_if_missing(uri).await,
+        _ => Ok(None),
+    }
 }
 
 /// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
@@ -735,7 +754,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 ///
 /// One `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
 /// tables. It imports the DSL from `loco_rs::orm` and names the migrations it holds. Loco's
-/// own tables ([`IGNORED_TABLES`]) are left out; `not_dumped` names what the file cannot hold.
+/// own tables (`IGNORED_TABLES`) are left out; `not_dumped` names what the file cannot hold.
 ///
 /// # Errors
 ///
@@ -1028,5 +1047,76 @@ mod verifier_tests {
                     .unwrap()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod create_tests {
+    use crate::config::{Config, QueueConfig};
+
+    fn config(database: &str, kind: &str, queue: &str) -> Config {
+        let mut config = crate::tests_cfg::config::test_config();
+        config.database.uri = database.to_string();
+        let queue = format!("{{ kind: {kind}, uri: '{queue}' }}");
+        config.queue = Some(serde_yaml::from_str::<QueueConfig>(&queue).unwrap());
+        config
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn the_queue_gets_a_database_of_its_own() {
+        let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let path = dir.root.join("queue.sqlite");
+        let queue = format!("sqlite://{}?mode=rwc", path.display());
+
+        let same = config(&queue, "Sqlite", &queue);
+        assert_eq!(super::create_queue_database(&same).await.unwrap(), None);
+        assert!(!path.exists());
+
+        let own = config("sqlite::memory:", "Sqlite", &queue);
+        assert!(super::create_queue_database(&own).await.unwrap().is_some());
+        assert!(path.exists());
+        assert_eq!(super::create_queue_database(&own).await.unwrap(), None);
+    }
+
+    /// `LOCO_TEST_POSTGRES_URL` with another user and database.
+    #[cfg(feature = "postgres")]
+    fn postgres(user: Option<&str>, database: &str) -> Option<String> {
+        let server = std::env::var("LOCO_TEST_POSTGRES_URL").ok()?;
+        let (scheme, rest) = server.split_once("://").unwrap();
+        let (own, host) = rest.rsplit_once('@').unwrap();
+        let host = host.split(['/', '?']).next().unwrap();
+        let user = user.unwrap_or(own);
+        Some(format!("{scheme}://{user}@{host}/{database}"))
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn a_role_without_createdb_prepares_an_existing_database() {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let (name, role) = (format!("loco_queue_{id}"), format!("loco_role_{id}"));
+        let Some(admin) = postgres(None, "postgres") else {
+            println!("skipped: LOCO_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        let admin = loco_orm::Db::connect(&admin).await.unwrap();
+        let sql = format!("CREATE ROLE {role} LOGIN PASSWORD 'secret'");
+        admin.raw_connection().execute(&sql).await.unwrap();
+
+        let created = {
+            let own = postgres(None, &name).unwrap();
+            super::create_queue_database(&config("sqlite::memory:", "Postgres", &own)).await
+        };
+        let limited = postgres(Some(&format!("{role}:secret")), &name).unwrap();
+        let there = super::create_if_missing(&limited).await;
+
+        for sql in [
+            format!("DROP DATABASE IF EXISTS {name}"),
+            format!("DROP ROLE {role}"),
+        ] {
+            admin.raw_connection().execute(&sql).await.unwrap();
+        }
+        assert_eq!(created.unwrap(), Some(format!("Created database '{name}'")));
+        assert_eq!(there.unwrap(), None);
     }
 }

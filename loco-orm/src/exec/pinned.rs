@@ -21,7 +21,6 @@ use std::time::Duration;
 
 use tokio::sync::Notify;
 
-use super::opaque::Opaque;
 use super::statement_guard::{Protection, StatementGuard};
 use super::tx_options::BeginPlan;
 use super::{instrument, lock, plain, writes, DynExec, TxCore, TxOptions};
@@ -30,6 +29,7 @@ use super::{Transaction, TransactionOutcome, TransactionState};
 use crate::ast::Statement;
 use crate::driver::{self, Row};
 use crate::error::{Dialect, Error, Result};
+use crate::hidden::Hidden;
 
 /// How long a statement waits for another task's transaction block to end (Rails'
 /// `checkout_timeout`).
@@ -40,7 +40,8 @@ type Boxed<'a, T> = Pinned<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 /// The transaction a pinned [`Db`] and its clones run on. Dropping the last one drops the
 /// transaction, which rolls back and hands the connection back to the pool.
 pub struct Pin {
-    tx: Opaque<Transaction<'static>>,
+    /// Hidden: the transaction holds the [`Db`] it came from, which holds this pin.
+    tx: Hidden<Transaction<'static>>,
     /// The savepoints open on the connection and the statements running on it, outermost first.
     open: StdMutex<Vec<Open>>,
     /// Woken when `open` shrinks or the pin ends.
@@ -796,7 +797,7 @@ impl Db {
         };
         drop(begun);
         let pin = Arc::new(Pin {
-            tx: Opaque::new(tx),
+            tx: Hidden::new(tx),
             open: StdMutex::default(),
             changed: Notify::new(),
             ids: AtomicU64::new(0),

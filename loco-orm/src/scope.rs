@@ -367,27 +367,21 @@ pub trait SameKey<O> {
     type Out: Bool;
 }
 
-/// One hex digit `D` followed by the rest `R` of a key.
-pub struct H<D, R>(PhantomData<fn() -> (D, R)>);
-/// The end of a key.
-pub struct End;
+/// The two halves of a key: a tree, because a list of the digits would be 32 deep.
+pub struct H<L, R>(PhantomData<fn() -> (L, R)>);
 /// The key of a scope that is not a single table.
 pub struct Never;
 
-impl<D, R, D2, R2> SameKey<H<D2, R2>> for H<D, R>
+impl<L, R, L2, R2> SameKey<H<L2, R2>> for H<L, R>
 where
-    D: SameKey<D2>,
+    L: SameKey<L2>,
     R: SameKey<R2>,
 {
-    type Out = <D::Out as Bool>::And<R::Out>;
+    type Out = <L::Out as Bool>::And<R::Out>;
 }
 
-impl<D, R> SameKey<Never> for H<D, R> {
+impl<L, R> SameKey<Never> for H<L, R> {
     type Out = False;
-}
-
-impl SameKey<Self> for End {
-    type Out = True;
 }
 
 impl<X> SameKey<X> for Never {

@@ -2,8 +2,8 @@
 **/config/*.local.yaml
 
 # Local environment variables (see .env.example). Never commit secrets.
-.env
-.env.*.local
+.env*
+!.env.example
 
 # Credentials: config/credentials/<env>.yml.enc is committed, its key is not.
 # Put the production key in LOCO_MASTER_KEY.

@@ -3,7 +3,8 @@
 ## Ruby on Rails
 
 In `base_template/`, the error pages (`assets/views/errors/`) and the sign-in
-pages (`frontend/src/auth/`) contain wording of Ruby on Rails
+pages (`frontend/src/auth/`) contain wording of Ruby on Rails, and
+`.claude/skills/loco/recipes/config.md` its default list of filtered parameters
 (<https://github.com/rails/rails>), under the MIT licence:
 
 ```text

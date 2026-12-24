@@ -121,12 +121,20 @@ The join table is `posts_tags` (both table names, sorted), with `post_id` and `t
 
 ```rust
 // src/models/post.rs
+#[model(crate = loco_rs::orm, timestamps)]
 #[has_and_belongs_to_many(tags: crate::models::tag::Tag, join_table = "posts_tags")]
-pub struct Post { /* .. */ }
+pub struct Post {
+    pub id: Id<Post>,
+    // ..
+}
 
 // src/models/tag.rs
+#[model(crate = loco_rs::orm, timestamps)]
 #[has_and_belongs_to_many(posts: crate::models::post::Post, join_table = "posts_tags")]
-pub struct Tag { /* .. */ }
+pub struct Tag {
+    pub id: Id<Tag>,
+    // ..
+}
 ```
 
 Then link, read and unlink through the post:
@@ -159,6 +167,7 @@ pub enum PostStatus {
 
 #[model(crate = loco_rs::orm, timestamps)]
 pub struct Post {
+    pub id: Id<Post>,
     // ..
     #[column(default)]
     pub status: PostStatus,

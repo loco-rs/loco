@@ -22,7 +22,7 @@ pub enum DefaultBodyLimitKind {
     Limit(usize),
 }
 
-/// Serialize symmetrically with [`deserialize_body_limit`]: emit `"disable"` or
+/// Serialize symmetrically with `deserialize_body_limit`: emit `"disable"` or
 /// a byte-count string (rather than the derived `{"Limit": N}`/`"Disable"`), so
 /// a serialized config round-trips back through the custom deserializer.
 impl Serialize for DefaultBodyLimitKind {

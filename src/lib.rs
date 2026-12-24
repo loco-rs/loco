@@ -1,5 +1,11 @@
-#![allow(clippy::missing_const_for_fn)]
-#![allow(clippy::module_name_repetitions)]
+#![allow(
+    clippy::missing_const_for_fn,
+    reason = "`const` on a public function is a promise its body can then never break"
+)]
+#![allow(
+    clippy::module_name_repetitions,
+    reason = "the prelude exports types without their module, so `MailerWorker` keeps its full name"
+)]
 // Fires across the `Hooks` and `Mailer` trait methods, which return `Result` —
 // already `#[must_use]` — and are exported API a `#[must_use]` cannot be added
 // to without churn. Suppressed on Linux CI but not on macOS, so it also made

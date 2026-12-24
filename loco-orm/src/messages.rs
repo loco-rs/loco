@@ -566,7 +566,7 @@ impl Messages {
             .unwrap_or_else(|| self.attribute_label(M::NAME, name))
     }
 
-    /// The name registered for an attribute; [`Error::MissingTranslation`](crate::Error::MissingTranslation)
+    /// The name registered for an attribute; [`Error::MissingTranslation`]
     /// when there is none (Rails `human_attribute_name("name", raise: true)`), for a test that every
     /// attribute shown to a user has one.
     ///

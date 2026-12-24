@@ -24,7 +24,7 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 
 ## 300. Relation-chain differential generator
 
-`loco-orm/tests/qgen_kpi14b.rs` extends the random-query comparisons to relations. A parent
+`loco-orm/tests/suite_a/grp_qgen_sr/qgen_kpi14b.rs` extends the random-query comparisons to relations. A parent
 table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
@@ -55,7 +55,7 @@ Parent::query().includes(Parent::kids.order(Kid::id)); // preload; .eager_load(P
 
 ## 301. Bulk-write differential generator
 
-`tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
+`loco-orm/tests/suite_a/grp_qgen_sr/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
 PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
 every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
 `delete_all` (predicate, `IN` subquery, joined), `insert_all` (plain and `on_conflict_ignore`),
@@ -89,11 +89,11 @@ Item::upsert_all(rows).on_conflict(Item::code)
 Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
 does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
 and raises `Configuration` otherwise, which both dialects do alike.
-Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
+Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test suite_a qgen_kpi14c -- --test-threads=1`.
 
 ## 302. Schema-migration differential generator
 
-`tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
+`loco-orm/tests/suite_a/grp_qgen_sr/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
 PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
 NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
 `change_column` int -> string with a default; `change_column_null`; `change_column_default`; add / remove index
@@ -125,7 +125,7 @@ Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"));
 
 Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
 the same way), so the generator only removes such a column from an empty table.
-Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.
+Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test suite_a qgen_kpi14d -- --test-threads=1`.
 
 ## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes
 
@@ -153,7 +153,7 @@ zoneless column. No library change was needed.
 
 ## 307. Concurrency stress on PostgreSQL
 
-`tests/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
+`tests/suite_l/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
 `tokio::spawn`). Checked, all green: `eager_load` is one `SELECT` for 30 parents; `EXPLAIN` through `Query::explain`
 shows `Seq Scan` on an unindexed foreign key and an index scan after `CREATE INDEX` (`t.references` adds the index,
 `t.foreign_key` alone does not, as in Rails); opposite-order transfers deadlock and `TxOptions::retry(Retry::times(n))`
@@ -300,4 +300,4 @@ The `stockroom` corpus app (locations tree, items with an enum kind, a decimal p
 
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_all` with rows that set different columns.** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+**`insert_all` with rows that set different columns.** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/suite_d/grp_st_w4/sx_insert_many_default.rs`.

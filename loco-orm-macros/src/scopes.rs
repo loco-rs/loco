@@ -81,7 +81,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         let parts = scope_parts(func)?;
         let query = unself(&parts.query, model);
         match &query_ty {
-            None => query_ty = Some(query.clone()),
+            None => query_ty = Some(query),
             Some(seen) if seen.to_string() != query.to_string() => {
                 return Err(Error::new(
                     parts.query.span(),

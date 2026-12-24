@@ -1,6 +1,6 @@
 //! Unit XC (D2226): models of the eager/association rows that take raw SQL text in an association scope.
 //!
-//! - [`XcRating`] (`rating.rb`): `has_many :taggings_with_no_tag, -> { joins("LEFT OUTER JOIN tags ON tags.id = taggings.tag_id").where("tags.id": nil) }`.
+//! - `XcRating` (`rating.rb`): `has_many :taggings_with_no_tag, -> { joins("LEFT OUTER JOIN tags ON tags.id = taggings.tag_id").where("tags.id": nil) }`.
 #![allow(missing_docs)]
 
 use crate::ar::assoc::t3::Tag;

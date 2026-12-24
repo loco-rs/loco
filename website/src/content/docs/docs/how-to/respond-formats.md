@@ -135,6 +135,8 @@ See [Handle errors](/docs/how-to/handle-errors) for what "the framework's defaul
 ```rust
 use loco_rs::prelude::*;
 
+use crate::{models::post::Post, views::posts::PostView};
+
 pub async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,

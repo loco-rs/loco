@@ -63,7 +63,7 @@ In practice they compose: you typically construct the value you want to share an
 In a handler, the `Service<T>` extractor (an Axum `FromRequestParts`, in `loco_rs::prelude`) reaches into `ctx.shared_store`, clones out a `T`, and hands it to your handler as a plain argument. Register an `Arc<MyService>` in `Hooks::after_context`, so the per-request clone is a reference-count bump:
 
 ```rust
-#[debug_handler]
+#[debug_handler(state = AppContext)]
 pub async fn index(
     Service(service): Service<Arc<MyService>>,
 ) -> impl IntoResponse {

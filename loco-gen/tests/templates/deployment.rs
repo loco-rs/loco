@@ -95,8 +95,9 @@ Dockerfile
 .dockerignore
 .git
 .gitignore
-.env
-.env.*
+**/.env*
+**/config/local.yaml
+**/config/*.local.yaml
 config/credentials/*.key
 "
     );

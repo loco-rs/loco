@@ -72,7 +72,7 @@ recorded one panics, and a nested key without `:kind` is rejected. Notes:
   rolled-back test transaction. They need a fresh clone of the template per
   test, as a planned `Cx::isolated()`. Until that exists, port those tests on
   SQLite only.
-- **Shared target dir.** All worktrees build into `/home/user/loco/target`. A
+- **Shared target dir.** All worktrees build into the `target/` of the main checkout. A
   worktree with a different `loco-orm-macros` can leave a stale proc-macro
   artifact under the same hash, which shows up as `ScopeKey`/`Q0 not found in
   __private`. Touch `loco-orm-macros/src` and `loco-orm/src` before building.
