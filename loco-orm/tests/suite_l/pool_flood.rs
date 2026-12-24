@@ -214,6 +214,16 @@ async fn answers(db: &Db) {
     assert_eq!(n, 42);
 }
 
+/// The server process behind the only connection of `db`.
+async fn pid(db: &Db) -> i32 {
+    let (pid,) = raw::query("SELECT pg_backend_pid()")
+        .one()
+        .on(db)
+        .await
+        .unwrap();
+    pid
+}
+
 /// Start a flood on `db`, take some of its rows and go away.
 async fn abandon(db: &Db) {
     let mut rows = Endless::query().stream().on(db).await.unwrap();
@@ -241,6 +251,7 @@ async fn a_flood_that_cannot_be_cancelled_does_not_hold_the_thread() {
         return;
     };
     let pulse = Pulse::start();
+    let left = pid(&db).await;
     flood.shut.store(true, Ordering::SeqCst);
     abandon(&db).await;
     let started = Instant::now();
@@ -251,6 +262,13 @@ async fn a_flood_that_cannot_be_cancelled_does_not_hold_the_thread() {
     flood.shut.store(false, Ordering::SeqCst);
     answers(&db).await;
     pulse.check();
+    // Nobody could tell the server: it still sleeps, with a lock on the view and a snapshot that
+    // holds up `CREATE INDEX CONCURRENTLY` in other tests.
+    let (_ended,): (bool,) = raw::query(&format!("SELECT pg_terminate_backend({left}, 5000)"))
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 /// A long read shares the thread, and the deadline its caller set for it is met.
@@ -298,17 +316,9 @@ async fn a_stream_left_near_its_end_keeps_its_connection() {
     let Some((db, _flood)) = setup(1).await else {
         return;
     };
-    let pid = async || -> i32 {
-        let (pid,) = raw::query("SELECT pg_backend_pid()")
-            .one()
-            .on(&db)
-            .await
-            .unwrap();
-        pid
-    };
-    let before = pid().await;
+    let before = pid(&db).await;
     let mut rows = Few::query().stream().on(&db).await.unwrap();
     assert!(rows.next().await.unwrap().is_some());
     drop(rows);
-    assert_eq!(pid().await, before);
+    assert_eq!(pid(&db).await, before);
 }
