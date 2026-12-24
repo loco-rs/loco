@@ -72,7 +72,7 @@ pub const SPECS: &[Spec] = &[
     spec("db version", OUTPUT),
     spec("db abort-if-pending-migrations", OUTPUT),
     mutating("db *", OUTPUT),
-    spec("routes", &[("routes", "array"), ("unlisted", "array")]),
+    spec("routes", &[("routes", "array")]),
     spec("middleware", &[("middleware", "array")]),
     // A task's own `println!` goes to stderr under `--json`.
     mutating("task", OUTPUT),

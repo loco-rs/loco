@@ -100,32 +100,19 @@ impl RouteFilter {
 #[derive(Debug, Clone, Default)]
 pub struct RouteReport {
     rows: Vec<RouteRow>,
-    unlisted: Vec<String>,
 }
 
 impl RouteReport {
     /// A report of rows in drawing order.
     #[must_use]
     pub fn new(rows: Vec<RouteRow>) -> Self {
-        Self {
-            rows,
-            unlisted: Vec::new(),
-        }
+        Self { rows }
     }
 
     /// The report of a route table.
     #[must_use]
     pub fn of(table: &RouteTable) -> Self {
         Self::new(table.routes().iter().map(RouteRow::of).collect())
-    }
-
-    /// Notes routes the table cannot see, those an app adds to the raw
-    /// router in `after_routes`: they are named under the table, so nobody
-    /// looks for them in it.
-    #[must_use]
-    pub fn with_unlisted(mut self, notes: impl IntoIterator<Item = String>) -> Self {
-        self.unlisted.extend(notes);
-        self
     }
 
     /// Keeps the rows `filter` lets through.
@@ -146,7 +133,7 @@ impl RouteReport {
     #[must_use]
     pub fn table(&self) -> String {
         if self.rows.is_empty() {
-            return self.footer("No routes found.\n");
+            return "No routes found.\n".to_string();
         }
         let mut prefixes = Vec::with_capacity(self.rows.len());
         let mut last = "";
@@ -180,7 +167,7 @@ impl RouteReport {
                 row.verb, row.uri
             );
         }
-        self.footer(&out)
+        out
     }
 
     /// Rails' `--expanded`: a block per route, with where it was drawn, its
@@ -211,7 +198,7 @@ impl RouteReport {
         if self.rows.is_empty() {
             out.push_str("No routes found.\n");
         }
-        self.footer(&out)
+        out
     }
 
     /// The routes as JSON, for tooling.
@@ -223,20 +210,8 @@ impl RouteReport {
     pub fn json(&self) -> String {
         serde_json::to_string_pretty(&serde_json::json!({
             "routes": self.rows,
-            "unlisted": self.unlisted,
         }))
         .expect("route rows are plain strings")
-    }
-
-    fn footer(&self, body: &str) -> String {
-        let mut out = body.to_string();
-        if !self.unlisted.is_empty() {
-            out.push_str("\nNot listed (added in `after_routes`):\n");
-            for note in &self.unlisted {
-                let _ = writeln!(out, "  {note}");
-            }
-        }
-        out
     }
 }
 
@@ -330,12 +305,5 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(&report().json()).unwrap();
         assert_eq!(json["routes"].as_array().unwrap().len(), 5);
         assert_eq!(json["routes"][2]["action"], "posts#show");
-    }
-
-    #[test]
-    fn notes_the_routes_it_cannot_list() {
-        let table = report().with_unlisted(["GET /metrics".to_string()]).table();
-        assert!(table.contains("Not listed (added in `after_routes`):"));
-        assert!(table.contains("GET /metrics"));
     }
 }
