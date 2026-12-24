@@ -5,6 +5,7 @@
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, FkAction, ForeignKeyDef, IndexDef, TableDef,
 };
+use crate::pg::PgKind;
 use crate::types::Value;
 
 use super::schema::{Collation, DefaultValue, OnDelete};
@@ -102,6 +103,12 @@ impl ColumnType {
             ColType::EnumInt(v) => Self::EnumInt(v.clone()),
             ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
             ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
+            // The name as it was given, not as SQL.
+            ColType::Pg(
+                PgKind::Composite(name)
+                | PgKind::CustomRange(name)
+                | PgKind::CustomMultirange(name),
+            ) => Self::Pg(name),
             ColType::Pg(kind) => Self::Pg(kind.cast()),
             ColType::Bits { varying, length } => Self::Bits {
                 varying: *varying,

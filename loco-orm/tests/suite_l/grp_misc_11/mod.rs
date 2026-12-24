@@ -3,6 +3,7 @@
 use crate::common;
 
 mod foreign_key_names;
+mod quoted_names;
 mod rebuild_children;
 mod rebuild_keeps;
 mod runner_state;

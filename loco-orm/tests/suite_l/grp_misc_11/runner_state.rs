@@ -22,7 +22,7 @@ async fn one_text(db: &Db, text: &str) -> String {
 
 /// The URL of the schema `common::pg(schema)` made.
 fn url_of(schema: &str) -> String {
-    let url = std::env::var("ORM_PG_URL").unwrap();
+    let url = common::pg_server_url().unwrap();
     format!("{url}?options=-c%20search_path%3D{schema}")
 }
 

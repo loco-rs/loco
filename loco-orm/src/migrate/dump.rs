@@ -13,8 +13,8 @@ use std::fmt::Write as _;
 
 use super::dump_objects::{relation_key, DumpObject};
 use super::reflect::{
-    strip_comments, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbView,
-    DbVirtualTable, Reflect as _,
+    strip_comments, unquote, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable,
+    DbView, DbVirtualTable, Reflect as _,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
@@ -560,9 +560,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
             }
         }
         t if t.starts_with("time") => DumpType::Time(digits),
-        t if enums.iter().any(|e| e == t.trim_matches('"')) => {
-            DumpType::Enum(t.trim_matches('"').to_owned())
-        }
+        t if enums.contains(&unquote(t)) => DumpType::Enum(unquote(t)),
         _ => DumpType::Other(text.to_owned()),
     }
 }
@@ -2018,13 +2016,7 @@ impl SchemaDump {
     /// `ty`, the type of a column the DSL has no name for, is one the dump itself creates.
     fn creates_type(&self, ty: &str) -> bool {
         let base = ty.trim_end_matches("[]").split('(').next().unwrap_or(ty);
-        let name = |n: &str| {
-            n.rsplit('.')
-                .next()
-                .unwrap_or(n)
-                .trim_matches('"')
-                .to_owned()
-        };
+        let name = |n: &str| unquote(n.rsplit('.').next().unwrap_or(n));
         self.enums.iter().any(|e| name(&e.name) == name(base))
             || self.objects.iter().any(|o| {
                 matches!(o.kind.as_str(), "type" | "domain" | "range type") && o.name == name(base)
@@ -2047,7 +2039,7 @@ impl SchemaDump {
             .collect();
         for t in &mut self.tables {
             for c in &mut t.columns {
-                let bare = c.sql_type.trim_matches('"').to_owned();
+                let bare = unquote(&c.sql_type);
                 if local.contains(&bare) {
                     c.sql_type = format!("{schema}.{bare}");
                 }

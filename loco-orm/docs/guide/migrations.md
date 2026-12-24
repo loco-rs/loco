@@ -1152,6 +1152,8 @@ set_create_unlogged_tables(false);
 
 `schema.create_type("address", [("street", ColType::Text)])` creates a PostgreSQL composite type
 (use it with `t.composite(col, "address")`); `schema.drop_type(name, fields)` is its inverse.
+Type names are quoted everywhere, so `order` and `MyType` work; write a name as the database holds
+it, because `MyType` and `mytype` are two types.
 
 `schema.create_domain("custom_money", ColType::Decimal(Some((8, 2))))` creates a PostgreSQL domain
 (`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a

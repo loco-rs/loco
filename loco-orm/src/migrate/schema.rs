@@ -454,7 +454,9 @@ impl ColumnBuilder {
         })
     }
 
-    /// A column of the PostgreSQL composite type `type_name` (`CREATE TYPE .. AS (..)`).
+    /// A column of the PostgreSQL composite, domain or range type `type_name`. The name is
+    /// quoted, as `create_type` quotes it: write it as the database holds it (`order`,
+    /// `MyType`, `app.mood`, `zip[]`), not as SQL.
     pub fn composite(&mut self, type_name: &'static str) -> &mut Self {
         self.set_type(ColType::Pg(PgKind::Composite(type_name)))
     }
@@ -2032,7 +2034,9 @@ impl TableBuilder {
         self.push_column(name, ColType::SmallInt).enum_int(values)
     }
 
-    /// A column of the PostgreSQL composite type `type_name`.
+    /// A column of the PostgreSQL composite, domain or range type `type_name`. The name is
+    /// quoted, as `create_type` quotes it: write it as the database holds it (`order`,
+    /// `MyType`, `app.mood`, `zip[]`), not as SQL.
     pub fn composite(&mut self, name: &str, type_name: &'static str) -> &mut ColumnBuilder {
         self.push_column(name, ColType::Pg(PgKind::Composite(type_name)))
     }
@@ -5009,8 +5013,8 @@ fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
             "`{name}` is too long ({} bytes); the limit is {limit} bytes",
             name.len()
         ));
-    } else if name.contains('"') || name.contains('\0') {
-        errors.push(format!("`{name}` contains a double quote or NUL"));
+    } else if name.contains('\0') {
+        errors.push(format!("`{name}` contains a NUL"));
     }
 }
 

@@ -240,7 +240,13 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
         Bind::Enum(_, label) if sqlite => text_literal(label),
-        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
+        Bind::Enum(ty, label) => {
+            format!(
+                "{}::{}",
+                text_literal(label),
+                crate::pg_value::type_name(ty)
+            )
+        }
         Bind::Timestamp(v) if sqlite => text_literal(&quoted_date(&v.naive_utc())),
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
         Bind::NaiveDateTime(v) => text_literal(&quoted_date(v)),
@@ -648,13 +654,6 @@ fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
 /// is written with its table part only (`"r"`; SQLite rejects a
 /// schema there).
 fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
-    // The name goes between quotes undoubled.
-    if fk.name.contains('"') {
-        return Err(unsupported(
-            "a foreign key name containing a double quote",
-            dialect,
-        ));
-    }
     if dialect == Dialect::Postgres {
         return Ok(format!(
             "CONSTRAINT {} {}",
@@ -1777,7 +1776,7 @@ mod tests {
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
     };
-    use crate::error::{Dialect, Error};
+    use crate::error::Dialect;
 
     fn fk(name: &str) -> ForeignKeyDef {
         ForeignKeyDef {
@@ -1883,13 +1882,11 @@ mod tests {
     }
 
     #[test]
-    fn foreign_key_name_with_a_quote_is_a_capability_check() {
+    fn a_quote_in_a_foreign_key_name_is_doubled() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let op = create(posts("bad\"name"));
-            assert!(matches!(
-                render(&op, dialect),
-                Err(Error::Unsupported { .. })
-            ));
+            let op = create(posts("a\"name"));
+            let sql = render(&op, dialect).unwrap_or_default().join(";");
+            assert!(sql.contains("CONSTRAINT \"a\"\"name\""), "{sql}");
         }
     }
 

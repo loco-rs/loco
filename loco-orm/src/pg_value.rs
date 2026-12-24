@@ -115,7 +115,9 @@ impl PgKind {
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
             Self::Xml => "xml",
-            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => name,
+            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => {
+                type_cast(name)
+            }
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -145,18 +147,116 @@ impl PgKind {
     }
 }
 
-/// `name[]`, leaked once per type name (the cast of an array of a user-defined range type).
-fn array_of(name: &'static str) -> &'static str {
+/// [`type_name`] of a type named in a model, kept once per name.
+pub(crate) fn type_cast(name: &'static str) -> &'static str {
+    interned(name, false)
+}
+
+/// The array type of [`type_cast`].
+pub(crate) fn array_of(name: &'static str) -> &'static str {
+    interned(name, true)
+}
+
+fn interned(name: &'static str, array: bool) -> &'static str {
     use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
-    static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
-    let mut names = NAMES
-        .get_or_init(Mutex::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    use std::sync::{OnceLock, PoisonError, RwLock};
+    type Names = RwLock<HashMap<(&'static str, bool), &'static str>>;
+    static NAMES: OnceLock<Names> = OnceLock::new();
+    let names = NAMES.get_or_init(Names::default);
+    let known = names.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some(sql) = known.get(&(name, array)) {
+        return sql;
+    }
+    drop(known);
     names
-        .entry(name)
-        .or_insert_with(|| Box::leak(format!("{name}[]").into_boxed_str()))
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry((name, array))
+        .or_insert_with(|| {
+            let suffix = if array { "[]" } else { "" };
+            Box::leak(format!("{}{suffix}", type_name(name)).into_boxed_str())
+        })
+}
+
+/// A PostgreSQL type as SQL, from its name as the database holds it: `order` is `"order"`,
+/// `app.Mood` is `"app"."Mood"`. The parts PostgreSQL writes after a name stay outside the
+/// quotes (`zip[]`, `geometry(Point,4326)`), a part already in quotes is not quoted again, and
+/// the types SQL spells with keywords (`character varying(20)`) are written as they are.
+pub(crate) fn type_name(name: &str) -> String {
+    let mut base = name.trim_end();
+    while let Some((head, size)) = base.strip_suffix(']').and_then(|b| b.rsplit_once('[')) {
+        if !size.chars().all(|c| c.is_ascii_digit()) {
+            break;
+        }
+        base = head.trim_end();
+    }
+    let arrays = &name[base.len()..];
+    if is_keyword_type(base) {
+        return name.to_owned();
+    }
+    let modifier = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ',' | ' ');
+    let (base, args) = match base.strip_suffix(')').and_then(|b| b.rsplit_once('(')) {
+        Some((head, args))
+            if !head.is_empty() && !args.is_empty() && args.chars().all(modifier) =>
+        {
+            (head.trim_end(), &base[head.len()..])
+        }
+        _ => (base, ""),
+    };
+    format!("{}{args}{arrays}", crate::render::ddl::quote_table(base))
+}
+
+/// Whether `ty` is a type SQL has its own syntax for, which quotes would turn into a name.
+fn is_keyword_type(ty: &str) -> bool {
+    let mut words = ty.to_ascii_lowercase();
+    let mut sized = false;
+    if let Some((head, rest)) = words.split_once('(') {
+        let Some((size, tail)) = rest.split_once(')') else {
+            return false;
+        };
+        let number = |n: &str| n.trim().trim_start_matches('-').parse::<u32>().is_ok();
+        if size.split(',').count() > 2 || !size.split(',').all(number) {
+            return false;
+        }
+        sized = true;
+        words = format!("{head} {tail}");
+    }
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    if words.starts_with("interval ") {
+        return words[9..]
+            .split(" to ")
+            .all(|f| ["year", "month", "day", "hour", "minute", "second"].contains(&f));
+    }
+    match words.as_str() {
+        "bigint" | "int" | "integer" | "smallint" | "real" | "boolean" | "double precision" => {
+            !sized
+        }
+        "bit"
+        | "bit varying"
+        | "dec"
+        | "decimal"
+        | "numeric"
+        | "float"
+        | "interval"
+        | "char"
+        | "character"
+        | "varchar"
+        | "nchar"
+        | "char varying"
+        | "character varying"
+        | "nchar varying"
+        | "national char"
+        | "national character"
+        | "national char varying"
+        | "national character varying"
+        | "time"
+        | "time with time zone"
+        | "time without time zone"
+        | "timestamp"
+        | "timestamp with time zone"
+        | "timestamp without time zone" => true,
+        _ => false,
+    }
 }
 
 impl PgKind {
@@ -229,6 +329,9 @@ impl PgKind {
             Self::Bits => return ty == "bit" || ty == "bit varying",
             Self::HstoreArray | Self::IntervalArray => return ty == "array",
             // Ranges and hstore are extension or non-base types.
+            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => {
+                return ty == "user-defined" || ty == name
+            }
             _ => return ty == "user-defined" || ty == self.cast(),
         };
         ty == want
@@ -1721,7 +1824,8 @@ pg_type!(Xml, PgKind::Xml, "xml", |v| v.0.clone(), |c| {
 /// How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
 /// AS (city varchar(90), street varchar(90))`), Rails' `type_map.register_type "full_address"`.
 pub trait CompositeType: Send + Sync + 'static {
-    /// The type's name as the database knows it; the bind is sent under a cast to it.
+    /// The type's name as the database holds it (`order`, `MyType`, `app.mood`); the bind is
+    /// sent under a cast to it, with the name quoted.
     const NAME: &'static str;
     /// The Rust value the column holds.
     type Value: Clone + Send + Sync + 'static;
@@ -2325,7 +2429,7 @@ impl RangeSubtype for String {
 /// `test_custom_range_values`. `PgRange<CustomRange<R>>` is a column of it; a bound is the
 /// subtype value `.0`.
 pub trait CustomRangeType: Send + Sync + 'static {
-    /// The range type's name as the database knows it.
+    /// The range type's name as the database holds it; it is quoted in SQL.
     const NAME: &'static str;
     /// Its multirange type's name (PostgreSQL names it `<name>_multirange` unless told).
     const MULTI_NAME: &'static str;
