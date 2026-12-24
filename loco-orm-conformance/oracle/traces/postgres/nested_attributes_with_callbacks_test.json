@@ -371,7 +371,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_destroy_assignment_when_not_loaded",
@@ -615,7 +616,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_identical_assignment_when_not_loaded",

@@ -105,7 +105,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_has_one_marked_for_destruction",
@@ -310,7 +311,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

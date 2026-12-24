@@ -950,7 +950,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_build_many_through_factory_with_block",
@@ -4118,7 +4119,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_decrement_with_touch_updates_timestamps",
@@ -5223,7 +5225,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 42
+      "schema_queries": 42,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_destroy",
@@ -7067,7 +7070,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_duped_becomes_persists_changes_from_the_original",
@@ -8977,7 +8981,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_populates_autoincremented_id_pk_regardless_of_its_position_in_columns_list",
@@ -11015,7 +11020,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_update",
@@ -14589,7 +14595,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_update_columns",
@@ -14895,7 +14902,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_update_columns_returns_boolean",
@@ -17479,7 +17487,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::PersistenceTest#test_update_object",
@@ -18248,7 +18257,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::QueryConstraintsTest#test_primary_key_stays_the_same",
@@ -18346,7 +18356,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/persistence_test.rb::QueryConstraintsTest#test_query_constraints_list_is_nil_for_non_cpk_model",
@@ -18523,7 +18534,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

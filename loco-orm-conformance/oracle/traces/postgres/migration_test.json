@@ -772,7 +772,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::BulkAlterTableMigrationsTest#test_changing_index",
@@ -7972,7 +7973,8 @@
         }
       ],
       "trailing_statements": 24,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::MigrationTest#test_migration_version_matches_component_version",
@@ -8947,7 +8949,8 @@
         }
       ],
       "trailing_statements": 23,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::MigrationTest#test_migrator_one_up_with_unavailable_lock_using_run",
@@ -9131,7 +9134,8 @@
         }
       ],
       "trailing_statements": 23,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::MigrationTest#test_migrator_versions",
@@ -11947,7 +11951,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::RevertBulkAlterTableMigrationsTest#test_bulk_revert_with_table_name_prefix",

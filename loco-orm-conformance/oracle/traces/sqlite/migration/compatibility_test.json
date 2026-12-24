@@ -394,7 +394,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 25
+      "schema_queries": 25,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::ActiveRecord::Migration::CompatibilityTest#test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old_rails_versions",
@@ -553,7 +554,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::ActiveRecord::Migration::CompatibilityTest#test_change_column_null_with_non_boolean_arguments_raises_in_a_migration",
@@ -8474,7 +8476,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::LegacyPrimaryKeyTest::V5_0#test_add_column_with_legacy_primary_key_should_be_integer",
@@ -8699,7 +8702,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::LegacyPrimaryKeyTest::V5_0#test_legacy_integer_primary_key_should_not_be_auto_incremented",

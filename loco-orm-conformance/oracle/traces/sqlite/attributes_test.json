@@ -323,7 +323,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_keep_their_type_when_a_default_value_is_configured_separately",
@@ -379,7 +380,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty",
@@ -898,7 +900,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_children_can_override_parents",
@@ -1329,7 +1332,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_default_but_keeping_its_own_type",
@@ -1408,7 +1412,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_overloaded_properties_save",
@@ -1730,7 +1735,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_procs_are_memoized_before_type_casting",
@@ -1915,7 +1921,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attributes_test.rb::ActiveRecord::CustomPropertiesTest#test_serialize_boolean_for_both_string_types",

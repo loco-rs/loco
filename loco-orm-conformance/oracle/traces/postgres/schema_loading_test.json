@@ -106,7 +106,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_loading_test.rb::SchemaLoadingTest#test_schema_loading_doesnt_query_when_schema_cache_is_loaded",
@@ -169,7 +170,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

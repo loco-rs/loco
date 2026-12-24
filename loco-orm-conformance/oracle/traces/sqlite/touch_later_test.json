@@ -226,7 +226,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_dont_set_dirty_attributes",
@@ -322,7 +323,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 19
+      "schema_queries": 19,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_raise_if_non_persisted",
@@ -450,7 +452,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_update_the_attributes",

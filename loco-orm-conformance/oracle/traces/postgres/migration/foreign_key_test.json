@@ -1570,7 +1570,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/foreign_key_test.rb::ActiveRecord::Migration::ForeignKeyChangeColumnWithPrefixTest#test_remove_reference_column_of_child_table",
@@ -2501,7 +2502,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/foreign_key_test.rb::ActiveRecord::Migration::ForeignKeyChangeColumnWithSuffixTest#test_rename_reference_column_of_child_table",

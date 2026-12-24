@@ -470,7 +470,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInNestedAttributesOrderTest#test_index_unaffected_by_reject_if",
@@ -602,7 +603,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInNestedAttributesOrderTest::AssociationsNestedErrorWithSingularAssociationTest#test_no_index_when_singular_association",

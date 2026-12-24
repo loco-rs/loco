@@ -709,7 +709,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/virtual_column_test.rb::PostgresqlVirtualColumnTest#test_virtual_column",
@@ -1070,7 +1071,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

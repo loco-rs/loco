@@ -103,7 +103,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::NestedAttributesForDeprecatedAssociationsTest#test_has_one",
@@ -178,7 +179,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations#test_circular_references_do_not_perform_unnecessary_queries",
@@ -1875,7 +1877,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations#test_when_great-grandchild_changed_via_attributes,_saving_parent_should_save_great-grandchild",
@@ -2360,7 +2363,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestIndexErrorsWithNestedAttributesOnlyMode#test_index_unaffected_by_reject_if",
@@ -2439,7 +2443,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesForDelegatedType#test_should_build_a_new_record_based_on_the_delegated_type",
@@ -3952,7 +3957,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesInGeneral#test_should_disable_allow_destroy_by_default",
@@ -4274,7 +4280,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesInGeneral#test_should_raise_an_ArgumentError_for_non_existing_associations",
@@ -4933,7 +4940,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesLimitProc#test_limit_does_not_count_the_attributes_of_a_single_record_hash",
@@ -5553,7 +5561,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesLimitSymbol#test_limit_with_number_exact_records",
@@ -9748,7 +9757,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesOnAHasAndBelongsToManyAssociation#test_should_also_work_with_a_HashWithIndifferentAccess",
@@ -18241,7 +18251,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesOnAHasManyAssociation#test_should_raise_an_argument_error_if_something_else_than_a_hash_is_passed",
@@ -20443,7 +20454,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesOnAHasOneAssociation#test_should_define_an_attribute_writer_method_for_the_association",
@@ -22134,7 +22146,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesOnAHasOneAssociation#test_should_not_destroy_the_associated_model_until_the_parent_is_saved",
@@ -23732,7 +23745,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/nested_attributes_test.rb::TestNestedAttributesWithNonStandardPrimaryKeys#test_should_update_existing_records_with_non_standard_primary_key",
@@ -23856,7 +23870,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

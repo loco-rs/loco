@@ -225,7 +225,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::CustomConnectionFixturesTest#test_it_twice_in_whatever_order_to_check_for_fixture_leakage",
@@ -298,7 +299,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::CustomConnectionFixturesTest#test_leaky_destroy",
@@ -446,7 +448,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::CustomNameForFixtureOrModelTest#test_named_accessor_for_randomly_named_namespaced_fixture_and_class",
@@ -572,7 +575,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FasterFixturesTest#test_cache",
@@ -734,7 +738,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FileFixtureConflictTest#test_ignores_file_fixtures",
@@ -881,7 +886,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixtureNameIsNotTableNameMultipleFixturesTest#test_named_accessor_of_differently_named_fixture",
@@ -949,7 +955,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixtureNameIsNotTableNameMultipleFixturesTest#test_named_accessor_of_same_named_fixture",
@@ -1093,7 +1100,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixtureWithSetModelClassTest#test_loads_the_associations_to_fixtures_with_set_model_class",
@@ -1288,7 +1296,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixtureWithSetModelClassTest#test_uses_fixture_class_defined_in_yaml",
@@ -1356,7 +1365,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesBrokenRollbackTest#test_no_rollback_in_teardown_unless_transaction_active",
@@ -1678,7 +1688,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 25
+      "schema_queries": 25,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesResetPkSequenceTest#test_resets_to_min_pk_with_default_pk_and_sequence",
@@ -1976,7 +1987,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 19
+      "schema_queries": 19,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_attributes",
@@ -2733,7 +2745,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 31
+      "schema_queries": 31,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_binary_in_fixtures",
@@ -3092,7 +3105,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 39
+      "schema_queries": 39,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_broken_yaml_exception",
@@ -4194,7 +4208,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 40
+      "schema_queries": 40,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction",
@@ -16024,7 +16039,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 29
+      "schema_queries": 29,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_insert_with_datetime",
@@ -16745,7 +16761,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 36
+      "schema_queries": 36,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_insert_with_default_value",
@@ -19293,7 +19310,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 55
+      "schema_queries": 55,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesTest#test_nil_raises",
@@ -23997,7 +24015,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithDefaultScopeTest#test_inserts_fixtures_excluded_by_a_default_scope",
@@ -24060,7 +24079,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithForeignKeyViolationsTest#test_does_not_raise_if_no_fk_violations",
@@ -24379,7 +24399,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithForeignKeyViolationsTest#test_raises_fk_violations",
@@ -24720,7 +24741,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithoutInstanceInstantiationTest#test_without_instance_instantiation",
@@ -25012,7 +25034,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithoutInstantiationTest#test_reloading_fixtures_through_accessor_methods",
@@ -25137,7 +25160,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FixturesWithoutInstantiationTest#test_without_complete_instantiation",
@@ -25270,7 +25294,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::ForeignKeyFixturesTest#test_number2",
@@ -25299,7 +25324,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FoxyFixturesTest#test_automatically_sets_primary_key",
@@ -25489,7 +25515,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 43
+      "schema_queries": 43,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FoxyFixturesTest#test_generates_unique_ids",
@@ -26795,7 +26822,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 59
+      "schema_queries": 59,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FoxyFixturesTest#test_resolves_enums",
@@ -27569,7 +27597,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 44
+      "schema_queries": 44,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::FoxyFixturesTest#test_supports_label_interpolation",
@@ -28707,7 +28736,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::IgnoreFixturesTest#test_ignores_books_fixtures",
@@ -28963,7 +28993,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 24
+      "schema_queries": 24,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::IgnoreFixturesTest#test_ignores_parrots_fixtures",
@@ -29076,7 +29107,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::InvalidTableNameFixturesTest#test_raises_error",
@@ -29618,7 +29650,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 35
+      "schema_queries": 35,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::MultipleFixtureConnectionsTest::CompositePkFixturesTest#test_composite_identify_resolves_to_same_values",
@@ -30101,7 +30134,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::MultipleFixtureConnectionsTest::CompositePkFixturesTest#test_resolves_associations_using_composite_primary_keys_with_partially_filled_values",
@@ -30725,7 +30759,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::PrimaryKeyErrorTest#test_generates_the_correct_value",
@@ -30792,7 +30827,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::SameNameDifferentDatabaseFixturesTest#test_fixtures_are_properly_loaded",
@@ -31048,7 +31084,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::SetupSubclassTest#test_nothing",
@@ -31342,7 +31379,8 @@
         }
       ],
       "trailing_statements": 5,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::TransactionalFixturesOnCustomConnectionTest#test_leaky_destroy",
@@ -31395,7 +31433,8 @@
         }
       ],
       "trailing_statements": 5,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::TransactionalFixturesTest#test_destroy",
@@ -31530,7 +31569,8 @@
         }
       ],
       "trailing_statements": 14,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/fixtures_test.rb::TransactionalFixturesTest#test_destroy_just_kidding",
@@ -31637,7 +31677,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

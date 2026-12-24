@@ -272,7 +272,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/null_relation_test.rb::NullRelationTest#test_none_chained_to_methods_firing_queries_straight_to_db",
@@ -941,7 +942,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_metadata_methods",

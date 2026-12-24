@@ -5671,7 +5671,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 51
+      "schema_queries": 51,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_of_multiple_records_with_touch:_true",
@@ -6549,7 +6550,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_multiple_counters_with_touch:_true",

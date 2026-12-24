@@ -261,7 +261,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_respond_to_find_all_by_an_aliased_attribute",
@@ -430,7 +431,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

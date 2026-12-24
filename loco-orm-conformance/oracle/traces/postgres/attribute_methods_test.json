@@ -930,7 +930,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#id_value_alias_is_not_defined_if_id_value_column_exist",
@@ -2735,7 +2736,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 28
+      "schema_queries": 28,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_attribute_present",
@@ -3787,7 +3789,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_calling_super_when_the_parent_does_not_define_method_raises_NoMethodError",
@@ -6991,7 +6994,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_read_attribute_raises_ActiveModel::MissingAttributeError_when_the_attribute_isn't_selected",
@@ -7384,7 +7388,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_read_attributes_before_type_cast",
@@ -7972,7 +7977,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_set_attributes",
@@ -8081,7 +8087,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_set_attributes_with_a_block",
@@ -10120,7 +10127,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_setting_a_time_zone-aware_attribute_to_UTC",
@@ -10364,7 +10372,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_setting_a_time_zone-aware_time_in_the_current_time_zone",
@@ -10668,7 +10677,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_setting_time_zone-aware_attribute_in_other_time_zone",
@@ -13491,7 +13501,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_time_zone-aware_attributes_do_not_recurse_infinitely_on_invalid_values",
@@ -13934,7 +13945,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_typecast_attribute_from_select_to_false",

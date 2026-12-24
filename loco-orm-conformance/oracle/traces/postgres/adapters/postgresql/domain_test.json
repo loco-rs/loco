@@ -117,7 +117,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/domain_test.rb::PostgresqlDomainTest#test_domain_acts_like_basetype",
@@ -230,7 +231,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

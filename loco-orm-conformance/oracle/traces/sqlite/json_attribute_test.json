@@ -1429,7 +1429,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_schema_dumping",
@@ -2052,7 +2053,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_yaml_round_trip_with_store_accessors",

@@ -5352,7 +5352,8 @@
         }
       ],
       "trailing_statements": 321,
-      "schema_queries": 707
+      "schema_queries": 707,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::MigrationTest#test_internal_metadata_stores_environment",
@@ -5502,7 +5503,8 @@
         }
       ],
       "trailing_statements": 320,
-      "schema_queries": 708
+      "schema_queries": 708,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration_test.rb::MigrationTest#test_internal_metadata_stores_environment_when_migration_fails",

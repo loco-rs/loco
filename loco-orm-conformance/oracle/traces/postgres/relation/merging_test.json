@@ -271,7 +271,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/merging_test.rb::MergingDifferentRelationsTest#test_merging_where_relations",
@@ -581,7 +582,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 29
+      "schema_queries": 29,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/merging_test.rb::RelationMergingTest#test_merge_between_clause",
@@ -6132,7 +6134,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/merging_test.rb::RelationMergingTest#test_relation_merging_with_eager_load",
@@ -6623,7 +6626,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/merging_test.rb::RelationMergingTest#test_relation_to_sql",

@@ -2286,7 +2286,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/callbacks_test.rb::CallbacksTest#test_existing_valid?",
@@ -3217,7 +3218,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/callbacks_test.rb::CallbacksTest#test_update",

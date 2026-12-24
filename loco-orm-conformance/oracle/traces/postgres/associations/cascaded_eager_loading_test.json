@@ -2559,7 +2559,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 66
+      "schema_queries": 66,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/cascaded_eager_loading_test.rb::CascadedEagerLoadingTest#test_eager_association_loading_with_missing_first_record",
@@ -3506,7 +3507,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/cascaded_eager_loading_test.rb::CascadedEagerLoadingTest#test_preloading_across_has_one_through_constrains_loaded_records",

@@ -70,7 +70,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_test.rb::DateTimeTest#test_assign_empty_date_time",
@@ -118,7 +119,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_test.rb::DateTimeTest#test_assign_empty_time",
@@ -188,7 +190,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_test.rb::DateTimeTest#test_date_time_with_string_value_with_non_iso_format",
@@ -418,7 +421,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_test.rb::DateTimeTest#test_default_timezone_validation",

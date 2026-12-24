@@ -716,7 +716,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_added_exclusion_constraint_ensures_valid_values",
@@ -804,7 +805,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_exclusion_constraint_violation_on_update",

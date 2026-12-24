@@ -6,3 +6,4 @@
 | D3947 | equivalences | A check that takes only a yes or a no from the port is reported apart from a compared value; `WEAK-CHECKS.md` lists the tests with no other check; `unchecked` replaces a constant `true` | decisions/D3947.md |
 | D3948 | equivalences | A row whose test is written is a `port`; `manifest.py lint` checks it. Three ports count as failing until loco-orm has what they test | decisions/D3948.md |
 | D3949 | equivalences | The 4 files and 30 tests of `activerecord/test/activejob` are in the manifest: 21 `port` (13 of them count as failing), 9 `na(R14)`. | decisions/D3949.md |
+| D3950 | equivalences | The committed traces have the `schema_queries_volatile` marks of a new recording (1705 tests); `diff_traces.rb --list` prints marks; `clock.sh` names `ORACLE_SHIFTED_PGROOT` when it cannot write. | decisions/D3950.md |

@@ -451,7 +451,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_filter_attributes_on_pretty_print",
@@ -943,7 +944,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/filter_attributes_test.rb::FilterAttributesTest#test_regex_filter_attributes_are_accepted",

@@ -318,7 +318,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_invalid_network_address",
@@ -560,7 +561,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_macaddr_column",
@@ -873,7 +875,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_schema_dump_with_shorthand",

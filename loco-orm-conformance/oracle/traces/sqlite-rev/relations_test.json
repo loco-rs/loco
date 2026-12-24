@@ -129,7 +129,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationComplexTest#test_includes_reports_deprecated_associations",
@@ -430,7 +431,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationComplexTest#test_left_outer_joins_reports_deprecated_associations",
@@ -767,7 +769,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_associated_reports_deprecated_associations",
@@ -869,7 +872,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_extract_associated_reports_deprecated_associations",
@@ -1055,7 +1059,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_left_joins_reports_deprecated_associations",
@@ -1312,7 +1317,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_#load",
@@ -4572,7 +4578,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_create_or_find_by_bang_rollbacks_a_transaction",
@@ -5446,7 +5453,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_create_or_find_by_with_block",
@@ -12075,7 +12083,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 54
+      "schema_queries": 54,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_find_all_with_multiple_should_use_and",
@@ -14298,7 +14307,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_find_or_create_by_with_create_with",
@@ -21669,7 +21679,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_first_or_create_bang_with_invalid_array",
@@ -24489,7 +24500,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_joins_with_select",
@@ -24644,7 +24656,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_joins_with_string_array",
@@ -24794,7 +24807,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_loaded_all",

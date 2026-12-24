@@ -262,7 +262,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data",
@@ -434,7 +435,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work_when_using_old_encryption_schemes",
