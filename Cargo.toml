@@ -277,7 +277,9 @@ hmac = { version = "0.12", optional = true }
 sha2 = { version = "0.10", optional = true }
 base64 = { version = "0.22", optional = true }
 validator = { version = "0.20.0", features = ["derive"] }
-futures-util = "0.3"
+# `io` is on through sqlx or, in an app without a database, only through
+# `axum-test`: see `hyper` below.
+futures-util = { version = "0.3", features = ["io"] }
 # The web server (`src/server.rs`), on the crates axum's own server uses. The
 # `client` features are for the test harness (`axum-test`), which turns them
 # on: a feature that only `cargo test` enables makes the first test run
@@ -286,6 +288,10 @@ futures-util = "0.3"
 # feature set; they add two small crates and no measurable build time.
 hyper = { version = "1", default-features = false, features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "server", "service", "tokio"] }
+# Named for its `std` feature alone, which `insta` turns on: see `hyper` above.
+# Without it the first `cargo test` compiles loco-orm, the console's script
+# engine and loco-rs again. Already in the tree through tower-http.
+bitflags = { version = "2", features = ["std"] }
 futures-channel = { version = "0.3", features = ["default"] }
 # `util` is already on through axum; named here for `ServiceExt::oneshot`.
 tower = { workspace = true, features = ["util"] }

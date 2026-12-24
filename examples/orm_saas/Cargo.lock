@@ -1887,6 +1887,7 @@ dependencies = [
  "axum-test",
  "backtrace_printer",
  "base64 0.22.1",
+ "bitflags",
  "bytes",
  "chrono",
  "clap",
