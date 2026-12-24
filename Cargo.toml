@@ -86,6 +86,8 @@ postgres = [
     "dep:base64",
     "dep:md-5",
     "dep:mime_guess",
+    # The runtime of the PostgreSQL queue's connections.
+    "tokio/rt-multi-thread",
 ]
 # Logins: HS256/384/512 JWTs on RustCrypto HMAC, argon2 password hashing, API
 # keys, and signed and encrypted (AES-256-GCM) cookies with a cookie-backed

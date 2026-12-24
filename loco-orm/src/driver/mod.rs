@@ -8,15 +8,12 @@ use crate::error::Dialect;
 use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation};
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
-/// Hands the array getters to a getter macro.
+/// Hands the getters of arrays read only from their own type to a getter macro.
 macro_rules! arrays {
     ($m:ident) => {
         $m! {
             get_array_bool -> Vec<bool>;
             get_array_i16 -> Vec<i16>;
-            get_array_i32 -> Vec<i32>;
-            get_array_i64 -> Vec<i64>;
-            get_array_f32 -> Vec<f32>;
             get_array_f64 -> Vec<f64>;
             get_array_date -> Vec<Date>;
             get_array_time -> Vec<Time>;
@@ -24,14 +21,10 @@ macro_rules! arrays {
             get_array_string -> Vec<String>;
             get_array_uuid -> Vec<Uuid>;
             get_array_naive_datetime -> Vec<NaiveDateTime>;
-            get_array_timestamp -> Vec<Timestamp>;
             get_array_decimal -> Vec<Decimal>;
             get_array_json -> Vec<serde_json::Value>;
             get_array_opt_bool -> Vec<Option<bool>>;
             get_array_opt_i16 -> Vec<Option<i16>>;
-            get_array_opt_i32 -> Vec<Option<i32>>;
-            get_array_opt_i64 -> Vec<Option<i64>>;
-            get_array_opt_f32 -> Vec<Option<f32>>;
             get_array_opt_f64 -> Vec<Option<f64>>;
             get_array_opt_date -> Vec<Option<Date>>;
             get_array_opt_time -> Vec<Option<Time>>;
@@ -39,9 +32,22 @@ macro_rules! arrays {
             get_array_opt_string -> Vec<Option<String>>;
             get_array_opt_uuid -> Vec<Option<Uuid>>;
             get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
-            get_array_opt_timestamp -> Vec<Option<Timestamp>>;
             get_array_opt_decimal -> Vec<Option<Decimal>>;
             get_array_opt_json -> Vec<Option<serde_json::Value>>;
+        }
+    };
+}
+
+/// Hands the getters of arrays that a narrower or wider array converts to, to a getter macro.
+macro_rules! number_arrays {
+    ($m:ident) => {
+        $m! {
+            get_array_i32 -> Vec<i32>;
+            get_array_i64 -> Vec<i64>;
+            get_array_f32 -> Vec<f32>;
+            get_array_opt_i32 -> Vec<Option<i32>>;
+            get_array_opt_i64 -> Vec<Option<i64>>;
+            get_array_opt_f32 -> Vec<Option<f32>>;
         }
     };
 }
@@ -1728,6 +1734,28 @@ impl Row {
             RowInner::Postgres(row) => postgres::get_timestamp(row, index, self.1),
         }
     }
+
+    /// A `timestamptz[]`, or a `timestamp[]` read as [`Self::get_timestamp`] reads one.
+    #[doc(hidden)]
+    pub fn get_array_timestamp(&self, index: usize) -> Result<Option<Vec<Timestamp>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_timestamp(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_timestamp(row, index, self.1),
+        }
+    }
+
+    /// [`Self::get_array_timestamp`] with NULL elements.
+    #[doc(hidden)]
+    pub fn get_array_opt_timestamp(&self, index: usize) -> Result<Option<Vec<Option<Timestamp>>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_opt_timestamp(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_opt_timestamp(row, index, self.1),
+        }
+    }
 }
 
 macro_rules! getters {
@@ -1769,6 +1797,7 @@ getters! {
 }
 
 arrays!(getters);
+number_arrays!(getters);
 
 impl Row {
     /// An array of any dimension: each dimension's length and the elements row-major as raw
