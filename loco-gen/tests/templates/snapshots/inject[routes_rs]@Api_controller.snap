@@ -9,8 +9,8 @@ use crate::controllers;
 pub fn draw(routes: &mut RouteSet) {
     routes.scope("/api/movies", |api| {
         api.get("/", controllers::movie::index);
-        api.get("/GET", controllers::movie::GET);
-        api.get("/POST", controllers::movie::POST);
+        api.get("/get", controllers::movie::get);
+        api.get("/post", controllers::movie::post);
     });
     routes.get("/api", controllers::home::current);
 }

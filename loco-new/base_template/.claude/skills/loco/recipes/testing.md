@@ -40,7 +40,8 @@ async fn can_sign_in() {
 ```
 
 A request finds the test database by itself. A test that calls model code
-directly wraps the call in `app.scope(..)` (or names it: `.on(&app.ctx.db)`).
+directly wraps the call in `app.scope(..)`; a query goes in an `async` block:
+`app.scope(async { Post::count().await }).await?`.
 
 Options go before the `.await`: `.fixture_path("tests/fixtures")`,
 `.isolated()` (a database of its own, for tests that need a real commit or a
@@ -76,6 +77,10 @@ sign_in(&mut app.request, &app.ctx, session.token.clone()).await?;
 app.request.get("/dashboard").await.assert_status_ok();
 app.request.clear_cookies(); // signed out
 ```
+
+`assert_response(&res, Expected::Success)` is Rails' `assert_response :success`
+(also `Redirect`, `Missing`, `Error`, or a number: `422`); a failure shows the
+body or the redirect's target.
 
 In an Inertia app, `inertia_page(&res)` is the page a response carries, HTML or
 JSON: `inertia_page(&res)["props"]["errors"]`. No frontend build is needed.

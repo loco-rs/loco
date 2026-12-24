@@ -107,10 +107,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// A scope that may answer nothing (Rails `scope :x, -> { .. }` whose body returns `nil`): `None` keeps the query as it is
     /// (Rails `body.call(*args) || all`).
     #[must_use]
-    pub fn scope_opt(self, scope: impl FnOnce(Self) -> Option<Self>) -> Self
+    pub fn scope_opt(mut self, scope: impl FnOnce(Self) -> Option<Self>) -> Self
     where
         Self: Clone,
     {
+        self.ast.refined();
         scope(self.clone()).unwrap_or(self)
     }
 }

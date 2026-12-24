@@ -54,18 +54,22 @@ impl Binary {
     }
 
     /// Replaces this process with the rebuilt binary, same arguments. Returns
-    /// only when that fails.
+    /// only when that fails. The new console is told whether this one `refused`
+    /// a line, for its exit status.
     #[cfg(unix)]
-    pub(super) fn restart(&self) -> Error {
+    pub(super) fn restart(&self, refused: bool) -> Error {
         use std::os::unix::process::CommandExt;
-        Command::new(&self.path)
-            .args(env::args_os().skip(1))
-            .exec()
-            .into()
+        crate::cli::output::release_stdout();
+        let mut console = Command::new(&self.path);
+        console.args(env::args_os().skip(1));
+        if refused {
+            console.env(crate::env_vars::CONSOLE_REFUSED, "1");
+        }
+        console.exec().into()
     }
 
     #[cfg(not(unix))]
-    pub(super) fn restart(&self) -> Error {
+    pub(super) fn restart(&self, _refused: bool) -> Error {
         Error::string("reload() cannot replace the running program here: start the console again")
     }
 }

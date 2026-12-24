@@ -107,7 +107,9 @@ impl RateLimit {
         let route = parts
             .extensions
             .get::<MatchedPath>()
-            .map_or_else(|| parts.uri.path(), MatchedPath::as_str);
+            .map_or_else(|| parts.uri.path(), MatchedPath::as_str)
+            // `/login/` is `/login`, not a second count.
+            .trim_end_matches('/');
         let name = self.name.as_deref().unwrap_or_default();
         let key = format!("rate-limit:{} {route}:{name}:{by}", parts.method);
         match ctx.cache.increment_with_expiry(&key, 1, self.within).await {

@@ -80,6 +80,7 @@ impl LocoRequestId {
 pub async fn request_id_middleware(mut request: Request, next: Next) -> Response {
     let header_request_id = request.headers().get(X_REQUEST_ID).cloned();
     let request_id = make_request_id(header_request_id);
+    crate::instrumentation::request_identified(&request_id);
     request
         .extensions_mut()
         .insert(LocoRequestId(request_id.clone()));

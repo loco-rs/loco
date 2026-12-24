@@ -14,9 +14,9 @@ interface Props {
   {{ snake_plural }}: Pager<{{ pascal_singular }}View>
 }
 
-export default function Index({ {{ snake_plural }} }: Props) {
+export default function Index(props: Props) {
   const { flash } = usePage()
-  const { results, pagination } = {{ snake_plural }}
+  const { results, pagination } = props.{{ snake_plural }}
   const { page, page_size, total_pages } = pagination
 
   return (
@@ -42,7 +42,7 @@ export default function Index({ {{ snake_plural }} }: Props) {
 {%- for f in fields %}
 {%- if f.field_name == title_field_name %}
               <td>
-                <Link href={`/{{ snake_plural }}/${item.id}`}>{% raw %}{{% endraw %}item.{{ f.field_name }}{% if f.nullable %} ?? '—'{% endif %}}</Link>
+                <Link href={`/{{ snake_plural }}/${item.id}`}>{% raw %}{{% endraw %}{% if f.json_text %}JSON.stringify(item.{{ f.field_name }}){% elif f.input_kind == "checkbox" %}String(item.{{ f.field_name }}){% else %}item.{{ f.field_name }}{% if f.nullable %} ?? '—'{% endif %}{% endif %}}</Link>
               </td>
 {%- elif f.input_kind == "checkbox" %}
               <td>{% raw %}{{% endraw %}{% if f.nullable %}item.{{ f.field_name }} == null ? '—' : {% endif %}item.{{ f.field_name }} ? 'Yes' : 'No'}</td>

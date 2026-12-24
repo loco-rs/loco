@@ -13,8 +13,8 @@ use std::fmt::Write as _;
 
 use super::dump_objects::{relation_key, DumpObject};
 use super::reflect::{
-    strip_comments, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbView,
-    DbVirtualTable, Reflect as _,
+    strip_comments, unquote, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable,
+    DbView, DbVirtualTable, Reflect as _,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
@@ -560,9 +560,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
             }
         }
         t if t.starts_with("time") => DumpType::Time(digits),
-        t if enums.iter().any(|e| e == t.trim_matches('"')) => {
-            DumpType::Enum(t.trim_matches('"').to_owned())
-        }
+        t if enums.contains(&unquote(t)) => DumpType::Enum(unquote(t)),
         _ => DumpType::Other(text.to_owned()),
     }
 }
@@ -1414,9 +1412,9 @@ const fn array_element(inner: &DumpType) -> &'static str {
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
         DumpType::BigInt => "bigint",
-        DumpType::Float => "float",
-        DumpType::Real => "real",
-        DumpType::Double => "double",
+        // `e.float()` is `real[]`.
+        DumpType::Real => "float",
+        DumpType::Float | DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
         _ => array_text_element(inner),
     }
@@ -1489,12 +1487,11 @@ fn render_foreign_key(k: &DbForeignKey) -> String {
     if k.primary_keys.len() != 1 || k.primary_keys[0] != "id" {
         let _ = write!(out, ".primary_key({})", list(&k.primary_keys));
     }
-    let derived = format!("fk_{}_{}", k.from_table, k.columns.join("_"));
-    if let Some(n) = k
-        .name
-        .as_deref()
-        .filter(|n| !n.starts_with("fk_rails_") && **n != derived)
-    {
+    // A name the loader would not derive again is written: a key keeps the name it was made
+    // with when its table or column is renamed. (Rails leaves out every `fk_rails_` name, and a
+    // loaded schema then differs from a migrated one.)
+    let derived = super::schema::fk_name(&k.from_table, &k.columns);
+    if let Some(n) = k.name.as_deref().filter(|n| **n != derived) {
         let _ = write!(out, ".name({})", rust_str(n));
     }
     if let Some(a) = action_name(k.on_delete) {
@@ -2019,13 +2016,7 @@ impl SchemaDump {
     /// `ty`, the type of a column the DSL has no name for, is one the dump itself creates.
     fn creates_type(&self, ty: &str) -> bool {
         let base = ty.trim_end_matches("[]").split('(').next().unwrap_or(ty);
-        let name = |n: &str| {
-            n.rsplit('.')
-                .next()
-                .unwrap_or(n)
-                .trim_matches('"')
-                .to_owned()
-        };
+        let name = |n: &str| unquote(n.rsplit('.').next().unwrap_or(n));
         self.enums.iter().any(|e| name(&e.name) == name(base))
             || self.objects.iter().any(|o| {
                 matches!(o.kind.as_str(), "type" | "domain" | "range type") && o.name == name(base)
@@ -2048,7 +2039,7 @@ impl SchemaDump {
             .collect();
         for t in &mut self.tables {
             for c in &mut t.columns {
-                let bare = c.sql_type.trim_matches('"').to_owned();
+                let bare = unquote(&c.sql_type);
                 if local.contains(&bare) {
                     c.sql_type = format!("{schema}.{bare}");
                 }

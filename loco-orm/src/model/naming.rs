@@ -64,7 +64,7 @@ pub struct ModelName {
 }
 
 /// `"Post::TrackBack".underscore` is `post/track_back`, `"HTTPRequest".underscore` is `http_request`.
-fn underscore(name: &str) -> String {
+pub(crate) fn underscore(name: &str) -> String {
     let path = name.replace("::", "/");
     let chars: Vec<char> = path.chars().collect();
     let mut out = String::with_capacity(path.len() + 4);

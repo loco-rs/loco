@@ -28,7 +28,7 @@ Choosing a database is what turns on authentication. `--assets none` gives a JSO
 | `POST` | `/api/passwords` | mail a reset link |
 | `PATCH`, `PUT` | `/api/passwords/{token}` | set the new password |
 
-`_ping`, `_health` and `_readiness` are Loco's monitoring endpoints.
+`/up`, `/_ping`, `/_health` and `/_readiness` are Loco's monitoring endpoints.
 
 ## 2. Create a user and start the app
 

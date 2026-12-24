@@ -2,11 +2,15 @@
 {% set module_name = "m" ~ mig_ts ~ "_create_loco_attachments" -%}
 to: "src/migrations/{{module_name}}.rs"
 skip_glob: "src/migrations/m????????_??????_create_loco_attachments.rs"
-message: "Migration for attachments added! Apply it with `$ cargo loco db migrate`, then declare `#[has_one_attached(avatar)]` or `#[has_many_attached(photos)]` on a model."
+message: "Migration for attachments added, and the routes that serve them drawn in `src/routes.rs`! Apply it with `$ cargo loco db migrate`, then declare `#[has_one_attached(avatar)]` or `#[has_many_attached(photos)]` on a model."
 injections:
 - into: "src/migrations/mod.rs"
-  before: "inject-above"
+  at: migrations
   content: "    {{module_name}},"
+- into: "src/routes.rs"
+  at: routes
+  skip_if: "attachments::routes\\("
+  content: "loco_rs::attachments::routes(routes);"
 ---
 use loco_rs::orm::migrate::prelude::*;
 

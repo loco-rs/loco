@@ -203,7 +203,7 @@ impl StatementEvent<'_> {
             line.push_str(&name);
             line.push(' ');
         }
-        let _ = write!(line, "({ms:.1}ms)  {}", self.sql());
+        let _ = write!(line, "({ms:.1}ms)  {}", self.loggable_sql());
         let binds = self.loggable_binds();
         if !binds.is_empty() {
             line.push_str("  ");

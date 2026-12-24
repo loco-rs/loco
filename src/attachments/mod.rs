@@ -119,14 +119,11 @@ impl Upload {
     ///
     /// # Errors
     ///
-    /// When the field cannot be read (a body over the payload limit, say).
+    /// When the field cannot be read; a body over the payload limit is `413`.
     pub async fn from_field(field: Field<'_>) -> Result<Self> {
         let filename = field.file_name().unwrap_or("file").to_string();
         let content_type = field.content_type().map(ToString::to_string);
-        let data = field
-            .bytes()
-            .await
-            .map_err(|e| Error::BadRequest(e.body_text()))?;
+        let data = field.bytes().await?;
         Ok(Self {
             filename,
             content_type,

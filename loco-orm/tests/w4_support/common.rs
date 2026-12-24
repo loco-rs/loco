@@ -76,6 +76,25 @@ pub async fn pg(name: &str) -> Option<Db> {
     )
 }
 
+/// A Postgres database of the test's own, fresh, named `orm_own_<name>`, and its URL. For a test of what a
+/// database has one of: the migrator's lock, `public`, its enum types. Tests of other files and
+/// other processes use those of the shared database at the same time.
+pub async fn pg_database(name: &str) -> Option<(Db, String)> {
+    let Ok(url) = pg_server_url() else {
+        eprintln!("ORM_PG_URL not set: skipping the Postgres half of {name}");
+        return None;
+    };
+    let (server, options) = match url.split_once('?') {
+        Some((server, options)) => (server, format!("?{options}")),
+        None => (url.as_str(), String::new()),
+    };
+    let (server, _) = server.rsplit_once('/').unwrap();
+    let url = format!("{server}/orm_own_{name}{options}");
+    Db::drop_database_forced(&url).await.unwrap();
+    Db::create_database(&url, None).await.unwrap();
+    Some((Db::connect(&url).await.unwrap(), url))
+}
+
 /// `ORM_PG_URL` with its `search_path` set to a fresh schema of this call's own, then `public`
 /// (where the extensions live). Tests read Postgres through this, never the variable itself, so
 /// nothing they create lands in `public`; `no_test_reads_orm_pg_url_directly` enforces it.

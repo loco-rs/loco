@@ -2,5 +2,5 @@
 source: loco-gen/tests/templates/controller.rs
 expression: collect_messages(&gen_result)
 ---
-* Controller `Movie` was added successfully.
+* Controller `Movie` was added successfully. It answers GET /api/movies, GET /api/movies/get, GET /api/movies/post. Change a verb or a path in `src/routes.rs`.
 * Tests for controller `Movie` was added successfully. Run `cargo test`.

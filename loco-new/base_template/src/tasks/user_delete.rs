@@ -1,4 +1,4 @@
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 use crate::models::user::User;
 
@@ -8,7 +8,7 @@ impl Task for UserDelete {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:delete".to_string(),
-            detail: "Delete a user and end their sessions. Asks first unless force:true is given.\nUsage:\ncargo loco task user:delete email:user@example.com force:true".to_string(),
+            detail: "Delete a user and end their sessions. Asks first unless --yes is given.\nUsage:\ncargo loco task user:delete email:user@example.com --yes".to_string(),
         }
     }
 
@@ -16,25 +16,14 @@ impl Task for UserDelete {
         let email = vars
             .cli_arg("email")
             .map_err(|_| Error::string("email is mandatory"))?;
-        let force = vars.cli_arg("force").is_ok_and(|v| v.trim() == "true");
         let user = User::find_by_email(email).await?.or_404()?;
 
-        if !force {
-            println!("Delete {} (id {})? Type 'yes' to confirm", user.email, user.id);
-            // Read on a blocking thread: stdin blocks until the user types.
-            let answer = tokio::task::spawn_blocking(|| {
-                let mut line = String::new();
-                std::io::stdin().read_line(&mut line).map(|_| line)
-            })
-            .await
-            .map_err(|err| Error::string(&err.to_string()))??;
-            if answer.trim() != "yes" {
-                println!("Nothing was deleted");
-                return Ok(());
-            }
+        if vars.cli_arg("force").ok() != Some("true") {
+            vars.confirm(&format!("Delete {} (id {})?", user.email, user.id))
+                .await?;
         }
         user.destroy().await?;
-        println!("User deleted");
+        say_args(format_args!("User deleted"));
         Ok(())
     }
 }

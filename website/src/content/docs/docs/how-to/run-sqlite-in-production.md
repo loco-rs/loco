@@ -37,7 +37,7 @@ Loco applies these PRAGMAs to every connection of the app database pool and of t
 |---|---|---|
 | `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. Skipped for `:memory:` databases. |
 | `synchronous` | `NORMAL` | Safe with WAL: a power cut can lose the last commits but not corrupt the file. |
-| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. |
+| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. Writers of one process take turns in the order they came; the timeout is for each writer's whole wait. |
 | `foreign_keys` | `ON` | SQLite ignores foreign keys unless asked, per connection. |
 | `journal_size_limit` | `67108864` | Keeps the WAL file from staying huge after a big write. |
 | `mmap_size` | `134217728` | Memory-mapped reads. |
@@ -64,7 +64,7 @@ queue:
 
 ## 3. The single-writer caveat
 
-SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers queue up behind each other instead of failing, and that is fine for the traffic a single server handles. What goes wrong:
+SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers wait for each other instead of failing. Within one process they are served first come, first served, so no writer is passed over under load; between processes SQLite decides who is next. That is fine for the traffic a single server handles. What goes wrong:
 
 - **Long transactions.** A transaction that holds the write lock while it calls an HTTP API stalls every other writer. Keep write transactions short, and do slow work before you begin them.
 - **Big pools.** More connections do not mean more writes. `max_connections` of 5 to 10 is plenty.

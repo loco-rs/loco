@@ -234,7 +234,8 @@ from storing the same value, and the second one is then a **409**. Always add bo
 `find_or_create_by` needs the index too. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
 (called on create when the field is not set) or, for logic, `#[model(callbacks)]`
-plus `impl Callbacks for Post`.
+plus `impl Callbacks for Post`. A callback that queues a job or sends mail gets its
+`ctx` from `AppContext::current()` (`background-job.md`).
 
 A failed validation becomes a validation error, which the framework already
 renders as a **422** carrying the per-field messages (`400` with
@@ -294,6 +295,10 @@ let posts = Post::query().includes(Post::comments).all().await?; // then post.co
 let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
 ```
 
+With `database.strict_loading_by_default: true` the first line is an error on a
+loaded `post`: read the rows with `includes`, or from `Comment::query()`.
+`count`, `sum`, `exists` and `find` through `related` still run.
+
 - A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
   is `t.morph("attachable")` in the migration, written by hand: the generator
   has no field type for it. The generated `Attachable` enum is not
@@ -337,11 +342,16 @@ cargo loco db migrate
 `generate migration` writes only the migration: add `pub views: i64` to `Post`
 yourself. Until you do, the column exists but `Post` cannot read or write it.
 
+Several columns at once: `s.remove_columns_with("posts", ["likes", "shares"], |c| { c.integer().default(0); })`.
+Progress lines: `s.say("..")`, `s.say_with_time("..", |s| ..)`. A native enum grows
+with `s.add_enum_value_with("status", "review", |v| { v.before("published"); })`.
+
 ## Commands
 
 ```sh
 cargo loco db migrate      # apply pending migrations
-cargo loco db rollback     # roll back the last migration
+cargo loco db rollback     # roll back the last migration (`rollback 3` for three)
+cargo loco db migrate --to 20240101000001   # up or down to a version; --up/--down run one
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
@@ -352,6 +362,12 @@ cargo loco db schema       # write db/schema.rs
 `db prepare` drops nothing. A database that has tables but no recorded migration stops
 it with an error that says what to do. `db migrate` and `db prepare` print a warning
 that names each migration the database has and the code does not.
+
+A migration that fails is undone and named in the error. Correct it and run `db migrate`
+again; do not run `db rollback`, there is nothing of it to roll back. One that is not in a
+transaction (`.concurrently()` on PostgreSQL, `transactional() = false`) can stop half way:
+`db status` shows it, no migration runs until `cargo loco db migrations repair` clears it,
+and that command also drops the invalid index a failed `.concurrently()` left.
 
 `db/schema.rs` is Rails' `schema.rb`: return it from `Hooks::schema` and `db prepare`
 builds a new database from it, then runs the migrations it does not hold. Objects made with

@@ -297,6 +297,35 @@ async fn functions_with_effects_are_refused() {
     }
 }
 
+/// What the server tells about itself changes nothing, volatile or not.
+#[tokio::test]
+async fn functions_that_read_are_allowed() {
+    let Some(db) = self::postgres("reads").await else {
+        return;
+    };
+    for sql in [
+        "SELECT size FROM pg_stat_file('postgresql.conf', true)",
+        "SELECT count(*) FROM pg_ls_waldir()",
+        "SELECT pg_current_logfile()",
+        "SELECT count(*) FROM pg_stat_io",
+        "SELECT count(*) FROM pg_hba_file_rules",
+        "SELECT count(*) FROM pg_prepared_xacts",
+        "SELECT count(*) FROM pg_backend_memory_contexts",
+        "SELECT count(*) FROM pg_stat_xact_user_tables",
+        "SELECT pg_notification_queue_usage()",
+        "SELECT checkpoint_lsn FROM pg_control_checkpoint()",
+        "SELECT pg_xact_status(pg_current_xact_id_if_assigned())",
+    ] {
+        for protection in BOTH {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            run(&pinned, sql)
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+            pinned.unpin().await.unwrap();
+        }
+    }
+}
+
 /// An advisory lock of the transaction goes with it, so only a sandbox takes one.
 #[tokio::test]
 async fn a_lock_of_the_transaction_is_for_a_sandbox() {

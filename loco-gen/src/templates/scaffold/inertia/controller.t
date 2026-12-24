@@ -6,7 +6,7 @@ injections:
   append: true
   content: "pub mod {{ snake_plural }};"
 - into: src/routes.rs
-  after: "fn draw\\("
+  at: routes
   content: |2-
 {%- if open %}
         routes.allow_unauthenticated(|routes| {
@@ -32,7 +32,7 @@ use crate::{
 };
 
 /// What the form sends{% if has_owner %}: the owner is never in it{% endif %}.
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 pub struct {{ pascal_singular }}Params {
 {% for f in fields %}{% if not f.owner %}    pub {{ f.field_name }}: {{ f.rust_type }},
 {% endif %}{% endfor %}}
@@ -68,8 +68,15 @@ pub async fn create(
 {% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
     session: Session,
-    Json(params): Json<{{ pascal_singular }}Params>,
+    form: Result<Valid<Json<{{ pascal_singular }}Params>>, Invalid>,
 ) -> Result<Response> {
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let session = invalid.flash_errors(session)?;
+            return inertia.session(session)?.redirect(&path(new, ())?);
+        }
+    };
     let created = {{ pascal_singular }}::new()
         {%- for f in fields %}
         .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
@@ -102,11 +109,18 @@ pub async fn update(
 {% endif %}    inertia: Inertia,
     session: Session,
     Record({{ item }}): Record<{{ pascal_singular }}>,
-    Json(params): Json<{{ pascal_singular }}Params>,
+    form: Result<Valid<Json<{{ pascal_singular }}Params>>, Invalid>,
 ) -> Result<Response> {
-    let id = {{ item }}.id;
-    let updated = {{ item }}{% if has_owner %}
-        .owned_by(&user)?{% endif %}
+{% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
+{% endif %}    let id = {{ item }}.id;
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let session = invalid.flash_errors(session)?;
+            return inertia.session(session)?.redirect(&path(edit, id)?);
+        }
+    };
+    let updated = {{ item }}
         .change()
         {%- for f in fields %}
         {%- if not f.owner %}

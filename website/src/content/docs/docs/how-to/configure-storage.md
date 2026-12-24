@@ -160,9 +160,7 @@ async fn upload_file(
     State(ctx): State<AppContext>,
     mut multipart: Multipart,
 ) -> Result<Response> {
-    while let Some(field) = multipart.next_field().await.map_err(|_| {
-        Error::BadRequest("could not read multipart".into())
-    })? {
+    while let Some(field) = multipart.next_field().await? {
         // The client picks this name. Keep only its last part so it cannot
         // point into another directory, or better, generate your own name.
         let file_name = field
@@ -171,10 +169,8 @@ async fn upload_file(
             .map(|name| name.to_owned())
             .ok_or_else(|| Error::BadRequest("file name not found".into()))?;
 
-        let content = field
-            .bytes()
-            .await
-            .map_err(|_| Error::BadRequest("could not read bytes".into()))?;
+        // `?` answers 413 for a form over the body limit, 400 for a broken one.
+        let content = field.bytes().await?;
 
         let path = PathBuf::from("uploads").join(file_name);
         ctx.storage.as_ref().upload(&path, &content).await?;
@@ -187,8 +183,8 @@ async fn upload_file(
 
 (Requires the `multipart` feature on the `axum` crate.)
 
-The local driver refuses keys containing `..`, `.`, a drive prefix, a
-backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
+The local driver refuses keys containing `..`, `.`, a drive prefix (`C:`, on
+every platform), a backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
 inside the root are still followed, so don't put one there that points out.
 
 ## 6. Stream large files instead of buffering them

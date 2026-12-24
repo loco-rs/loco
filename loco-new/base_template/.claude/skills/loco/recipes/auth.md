@@ -33,7 +33,7 @@ tasks do it from the command line:
 
 ```sh
 cargo loco task user:create email:ann@example.com password:securepassword
-cargo loco task user:delete email:ann@example.com force:true
+cargo loco task user:delete email:ann@example.com --yes
 ```
 
 (The two tasks come with `loco new`, not with the generator.)
@@ -169,6 +169,8 @@ pub struct User {
 - `user.authenticate("..")`, `User::authenticate_by(User::email.eq(..), "..")`,
   `user.password_reset_token()` and `User::find_by_password_reset_token(token)`.
   A reset token lasts 15 minutes and ends when the password changes.
+  `user.reset_password(..)` uses it up: it answers `None` when another request
+  used it first, which is the same as an invalid token.
 - The migration still declares the column: `t.string("password_digest")`.
 
 `loco_rs::hash` (Argon2id, `random_string`) is for other secrets. Never add

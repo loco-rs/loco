@@ -22,6 +22,7 @@ This writes source files and wires them in — nothing else:
 1. A migration under `src/migrations/` that creates a `posts` table, registered in `src/migrations/mod.rs`.
 2. `src/models/post.rs` with a `#[model(crate = loco_rs::orm)]` struct `Post` — the model *is* that struct; there is no separate generated entity to keep in sync. The `user:references` column also adds `#[belongs_to(user: User)]` here and the matching `#[has_many(posts: ...)]` on `User`.
 3. A model test in `tests/models/post.rs`.
+4. Two rows every test starts with, `one` and `two`, in [`tests/fixtures/posts.yml`](/docs/how-to/model-tests#2-write-fixtures).
 
 You end up with:
 
@@ -33,6 +34,8 @@ src/
     m20240101_000002_create_posts.rs
     mod.rs       <-- lists every migration in order
 tests/
+  fixtures/
+    posts.yml
   models/
     post.rs
 ```
@@ -231,10 +234,14 @@ use myapp::app::App;
 use myapp::models::post::Post;
 
 let app = boot_test::<App>().await?;
-let post = Post::new()
-    .set(Post::user_id, Id::new(1))
-    .set(Post::title, "hello")
-    .create().on(&app.ctx.db)
+let post = app
+    .scope(async {
+        Post::new()
+            .set(Post::user_id, Id::new(1))
+            .set(Post::title, "hello")
+            .create()
+            .await
+    })
     .await?;
 
 assert_eq!(post.title, "hello");

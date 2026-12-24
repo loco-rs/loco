@@ -6,7 +6,11 @@
 //! request or job received under those names are looked for as they are, which
 //! also finds `invalid input syntax for type bigint: "abc"`.
 
-use std::{borrow::Cow, future::Future, sync::Arc};
+use std::{
+    borrow::Cow,
+    future::Future,
+    sync::{Arc, PoisonError, RwLock},
+};
 
 use serde_json::Value;
 
@@ -28,9 +32,32 @@ tokio::task_local! {
 pub fn secrets(params: &Value) -> Vec<String> {
     let mut found = Vec::new();
     collect(params, false, &mut found);
+    longest_first(found)
+}
+
+/// `found` in the order to replace it: a value that holds another goes first.
+pub(super) fn longest_first(mut found: Vec<String>) -> Vec<String> {
+    found.retain(|value| !value.trim().is_empty());
     found.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     found.dedup();
     found
+}
+
+/// The credentials the app has read (`ctx.credential(..)`), the longest first.
+static CREDENTIALS: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
+/// The app got hold of a credential: from now on it is a secret everywhere in
+/// the process.
+pub fn credential_read(value: &str) {
+    let value = value.trim();
+    let known = |values: &[String]| values.iter().any(|known| known == value);
+    if value.is_empty() || known(&CREDENTIALS.read().unwrap_or_else(PoisonError::into_inner)) {
+        return;
+    }
+    let mut credentials = CREDENTIALS.write().unwrap_or_else(PoisonError::into_inner);
+    let mut values = std::mem::take(&mut *credentials);
+    values.push(value.to_string());
+    *credentials = longest_first(values);
 }
 
 fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
@@ -62,22 +89,74 @@ pub fn text(text: &str) -> String {
 }
 
 /// `clean` without the values the running request or job received under
-/// filtered names. Free when it received none.
+/// filtered names, and without the credentials the app read.
 pub fn values(mut clean: String) -> String {
-    let _ = ARGUMENTS.try_with(|secrets| replace_all(&mut clean, secrets));
-    let _ = CURRENT.try_with(|state| {
-        if let Ok(secrets) = state.secrets.try_lock() {
-            replace_all(&mut clean, &secrets);
-        }
-    });
+    with_secrets(|secrets| replace_all(&mut clean, secrets, false));
     clean
+}
+
+/// [`values`] for a written log line. One that is a JSON object stays one.
+pub fn line(line: Cow<'_, str>) -> Cow<'_, str> {
+    let mut found = false;
+    with_secrets(|secrets| found = found || holds_any(&line, secrets));
+    if !found {
+        return line;
+    }
+    let json = line.starts_with('{');
+    let mut clean = line.into_owned();
+    with_secrets(|secrets| replace_all(&mut clean, secrets, json));
+    Cow::Owned(clean)
+}
+
+/// [`values`] in every string and number of `value`.
+pub(super) fn json(value: Value) -> Value {
+    match value {
+        Value::String(text) => {
+            let mut known = false;
+            with_secrets(|secrets| known = known || secrets.contains(&text));
+            Value::String(if known {
+                FILTERED.to_string()
+            } else {
+                values(text)
+            })
+        }
+        Value::Number(number) => {
+            let text = number.to_string();
+            let mut known = false;
+            with_secrets(|secrets| known = known || secrets.contains(&text));
+            if known {
+                Value::String(FILTERED.to_string())
+            } else {
+                Value::Number(number)
+            }
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(json).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name, json(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// `f` on each list of values known to be secret here.
+fn with_secrets(mut f: impl FnMut(&[String])) {
+    let _ = ARGUMENTS.try_with(|secrets| f(secrets));
+    let _ = CURRENT.try_with(|state| state.secrets.with(&mut f));
+    if let Ok(credentials) = CREDENTIALS.try_read()
+        && !credentials.is_empty()
+    {
+        f(&credentials);
+    }
 }
 
 /// `text` without the values of filtered names and of the filtered members of
 /// `params`.
 pub fn text_about(text: &str, params: &Value) -> String {
     let mut clean = filter_names(text);
-    replace_all(&mut clean, &secrets(params));
+    replace_all(&mut clean, &secrets(params), false);
     clean
 }
 
@@ -85,33 +164,97 @@ fn filter_names(text: &str) -> String {
     crate::logger::filter::current().line(text).into_owned()
 }
 
-fn replace_all(text: &mut String, secrets: &[String]) {
+/// `secret` as it is, and as `Debug` or JSON writes it inside a string, also
+/// one that is itself in a string (`error.details` of a wrapped message).
+fn forms(secret: &str) -> Vec<String> {
+    let mut forms = vec![secret.to_string()];
+    if !secret
+        .chars()
+        .any(|c| c == '"' || c == '\\' || c.is_control() || !c.is_ascii())
+    {
+        return forms;
+    }
+    for at in 0..=2 {
+        let Some(form) = forms.get(at) else { break };
+        for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
+            let escaped = &quoted[1..quoted.len() - 1];
+            if !forms.iter().any(|known| known == escaped) {
+                forms.push(escaped.to_string());
+            }
+        }
+    }
+    // The most escaped first: it holds the others.
+    forms.reverse();
+    forms
+}
+
+fn holds_any(text: &str, secrets: &[String]) -> bool {
+    secrets.iter().any(|secret| {
+        forms(secret)
+            .iter()
+            .any(|form| text.contains(form.as_str()))
+    })
+}
+
+fn replace_all(text: &mut String, secrets: &[String], json: bool) {
     for secret in secrets {
-        replace(text, secret);
-        // As `Debug` or JSON writes it inside a string.
-        let escaped = secret.escape_debug().to_string();
-        if escaped != *secret {
-            replace(text, &escaped);
+        for form in forms(secret) {
+            replace(text, &form, json);
         }
     }
 }
 
-fn replace(text: &mut String, secret: &str) {
+/// Replaces `secret` in `text`; with `json`, `text` is a JSON object and
+/// stays one.
+fn replace(text: &mut String, secret: &str, json: bool) {
     if !text.contains(secret) {
         return;
     }
     let mut clean = String::with_capacity(text.len());
     let mut from = 0;
+    let mut strings = Strings::default();
     for (at, _) in text.match_indices(secret) {
         let (before, after) = (&text[..at], &text[at + secret.len()..]);
-        if stands_alone(before, secret, after) {
+        let quoted = !json || strings.open_at(text.as_bytes(), at);
+        let mark = if quoted { "" } else { "\"" };
+        let fits = if quoted {
+            // A member's name stays.
+            !(json && before.ends_with('"') && after.starts_with("\":"))
+                && stands_alone(before, secret, after)
+        } else {
+            before.ends_with([':', ',', '[']) && after.starts_with([',', '}', ']'])
+        };
+        if fits {
             clean.push_str(&text[from..at]);
+            clean.push_str(mark);
             clean.push_str(FILTERED);
+            clean.push_str(mark);
             from = at + secret.len();
         }
     }
     clean.push_str(&text[from..]);
     *text = clean;
+}
+
+/// Follows where the strings of a JSON text open and close.
+#[derive(Default)]
+struct Strings {
+    at: usize,
+    open: bool,
+}
+
+impl Strings {
+    fn open_at(&mut self, text: &[u8], to: usize) -> bool {
+        while self.at < to {
+            match text[self.at] {
+                b'\\' if self.open => self.at += 1,
+                b'"' => self.open = !self.open,
+                _ => {}
+            }
+            self.at += 1;
+        }
+        self.open
+    }
 }
 
 fn stands_alone(before: &str, secret: &str, after: &str) -> bool {
@@ -163,7 +306,7 @@ pub fn filter_panics() {
                 }
                 _ => String::new(),
             };
-            eprintln!(
+            crate::say::say_err!(
                 "\nthread '{}' panicked at {at}:\n{clean}{trace}",
                 thread.name().unwrap_or("<unnamed>")
             );
@@ -225,5 +368,24 @@ mod tests {
             ),
             r#"got "[FILTERED]""#
         );
+        let secret = "it's \"9\"\n";
+        let nested = format!("{:?}", format!("Message({secret:?})"));
+        assert_eq!(
+            text_about(&nested, &json!({ "secret": secret })),
+            r#""Message(\"[FILTERED]\")""#
+        );
+    }
+
+    #[test]
+    fn a_json_line_stays_json() {
+        let mut line =
+            r#"{"action":"action","ms":1234.5,"code":1234,"codes":[1234],"text":"a \"1234\" b"}"#
+                .to_string();
+        replace_all(&mut line, &["action".to_string(), "1234".to_string()], true);
+        assert_eq!(
+            line,
+            r#"{"action":"[FILTERED]","ms":1234.5,"code":"[FILTERED]","codes":["[FILTERED]"],"text":"a \"[FILTERED]\" b"}"#
+        );
+        serde_json::from_str::<Value>(&line).expect("json");
     }
 }

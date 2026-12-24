@@ -65,7 +65,7 @@ pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
 
 ## 3. Paginate a pre-built query
 
-Because `paginate` is just a terminal, there is nothing special about a query you composed elsewhere — a model method that returns the query, joins, eager loads with `.with(..)`:
+Because `paginate` is just a terminal, there is nothing special about a query you composed elsewhere — a model method that returns the query, joins, eager loads with `.includes(..)`:
 
 ```rust
 let page = Post::filter(Post::user_id.eq(user_id))

@@ -605,6 +605,9 @@ pub struct Gadget {
 }
 ```
 
+`#[model(lock_optimistically = false)]` (Rails `self.lock_optimistically = false`) turns the check off: the
+`#[lock_version]` field is then a plain column, which no write moves or compares and which a changeset can set.
+
 #### Touching the parent
 
 `#[belongs_to(post: Post, touch)]` moves the parent's `updated_at` whenever a comment is
@@ -935,7 +938,7 @@ slug made from the title), and a row still without it when it is written fails w
 Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
 `kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
 takes the list form to carry a message: `format(with = f, message = "..")`,
-`inclusion(list = [..], message = "..")`, `custom(with = f, message = "..")`.
+`inclusion([..], message = "..")`, `custom(with = f, message = "..")`.
 
 ```rust
 # fn main() {}
@@ -1700,7 +1703,7 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 | `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
 | `numericality` | `numericality`, `numericality(only_integer, greater_than = 0)` | a number column or a text; a NULL is `NotANumber` |
 | `comparison` | `comparison(greater_than = ..)`: a constant, or a function of the record for another column | `range(min = .., max = ..)` checks both ends with one rule |
-| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
+| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, `inclusion([..], message = "..")`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
 | `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `without` for the opposite, `with_by`/`without_by = f` for a regex per record; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z`; NULL is matched as `""` |
 | `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
 | `acceptance` | `acceptance`, `acceptance(accept = "yes")` | a tick that is not stored is a `#[transient]` field; NULL passes unless `allow_nil = false` |
@@ -1946,9 +1949,9 @@ impl Callbacks for Timed {
 
 - *Skipping.* The bulk calls `insert_all`, `update_all`, `delete_all` and `upsert_all` run no
   callback and no validation of an update, as in Rails; `touch` runs only `after_touch`
-  and the commit callbacks. There is no `skip_callback` that unregisters one at run time:
-  the chain is fixed by the type, so a call that must not run callbacks calls the bulk
-  method.
+  and the commit callbacks. `chain.skip_callback(..)` leaves out a callback a subtype
+  [inherits](callbacks-and-validations.md), when the chain is built; nothing unregisters one at run
+  time, so a call that must not run callbacks calls the bulk method.
 - *Suppressing saving.* Rails' `ActiveRecord::Base.suppress` stops a nested `save` that a
   callback triggers. A callback here gets a `Draft`, not a record that can save itself, so
   a callback cannot start a write unless it calls one on an executor it was given; there is

@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// What the form sends: the owner is never in it.
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 pub struct PostParams {
     pub title: String,
     pub status: PostStatus,
@@ -54,8 +54,15 @@ pub async fn create(
     CurrentUser(user): CurrentUser<User>,
     inertia: Inertia,
     session: Session,
-    Json(params): Json<PostParams>,
+    form: Result<Valid<Json<PostParams>>, Invalid>,
 ) -> Result<Response> {
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let session = invalid.flash_errors(session)?;
+            return inertia.session(session)?.redirect(&path(new, ())?);
+        }
+    };
     let created = Post::new()
         .set(Post::title, params.title)
         .set(Post::status, post::PostStatus::from(params.status))
@@ -92,11 +99,18 @@ pub async fn update(
     inertia: Inertia,
     session: Session,
     Record(post): Record<Post>,
-    Json(params): Json<PostParams>,
+    form: Result<Valid<Json<PostParams>>, Invalid>,
 ) -> Result<Response> {
+    let post = post.owned_by(&user)?;
     let id = post.id;
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let session = invalid.flash_errors(session)?;
+            return inertia.session(session)?.redirect(&path(edit, id)?);
+        }
+    };
     let updated = post
-        .owned_by(&user)?
         .change()
         .set(Post::title, params.title)
         .set(Post::status, post::PostStatus::from(params.status))

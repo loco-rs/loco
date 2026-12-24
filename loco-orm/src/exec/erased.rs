@@ -45,10 +45,6 @@ impl<'a> Erased<'a> {
     fn exec(&self) -> &dyn DynExec {
         self.inner
     }
-
-    fn direct(&self) -> Option<&Db> {
-        self.inner.dyn_as_db()
-    }
 }
 
 impl sealed::Sealed for Erased<'_> {}
@@ -66,12 +62,6 @@ pub enum Slot {
 }
 
 impl Current {
-    /// A bare database (not a wrapper around one) answers the async calls unboxed.
-    fn direct(&self) -> Option<&Db> {
-        let Slot::Shared(inner) = &self.0;
-        inner.dyn_as_db()
-    }
-
     fn exec(&self) -> &dyn DynExec {
         let Slot::Shared(inner) = &self.0;
         &**inner
@@ -143,14 +133,11 @@ macro_rules! dyn_exec {
             self.exec().$dyn($($arg),*)
         }
     };
+    // Boxed for a bare database as well: a caller's future ends here, instead of holding (and
+    // proving `Send` for) the pool, the transaction and the driver.
     (@to_dyn async $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $name(&self, $($arg: $t),*) -> impl Future<Output = Result<$ret>> + Send {
-            async move {
-                match self.direct() {
-                    Some(db) => db.$name($($arg),*).await,
-                    None => self.exec().$dyn($($arg),*).await,
-                }
-            }
+            self.exec().$dyn($($arg),*)
         }
     };
 }
@@ -285,8 +272,68 @@ pub(super) fn current_source() -> Option<&'static Location<'static>> {
 /// A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the
 /// enclosing transaction or [`Db::scope`]); `.on(&e)` runs it on `e`
 /// (Rails `Post.connected_to(..)`). `K` is [`AnyExec`] for a read, [`PrimaryOnly`] for a write.
-#[must_use = "a statement does nothing until it is awaited"]
-pub struct Run<F, K = AnyExec>(F, PhantomData<K>);
+///
+/// A write that is dropped without having been awaited did not run; a debug build says so in the
+/// log (`let _ = post.destroy();` silences the compiler's warning).
+#[must_use = "a statement does nothing until it is awaited: add `.await`"]
+pub struct Run<F, K = AnyExec>(F, Unawaited, PhantomData<K>);
+
+/// The markers of [`Run`].
+#[doc(hidden)]
+pub trait RunKind {
+    /// Whether the statement writes.
+    const WRITES: bool;
+}
+impl RunKind for AnyExec {
+    const WRITES: bool = false;
+}
+impl<W> RunKind for PrimaryOnly<W> {
+    const WRITES: bool = true;
+}
+impl RunKind for Locking {
+    const WRITES: bool = false;
+}
+
+/// Reports a write that is dropped before it is awaited. Empty in a release build.
+struct Unawaited {
+    /// Where the write was built; `None` for a read, and once the write is handed on.
+    #[cfg(debug_assertions)]
+    built: Option<&'static Location<'static>>,
+}
+
+impl Unawaited {
+    #[track_caller]
+    const fn new(writes: bool) -> Self {
+        #[cfg(not(debug_assertions))]
+        let _ = writes;
+        Self {
+            #[cfg(debug_assertions)]
+            built: if writes {
+                Some(Location::caller())
+            } else {
+                None
+            },
+        }
+    }
+
+    const fn awaited(self) {
+        std::mem::forget(self);
+    }
+}
+
+#[cfg(debug_assertions)]
+impl Drop for Unawaited {
+    fn drop(&mut self) {
+        // A panic drops whatever it finds; what it says is enough.
+        if let Some(built) = self.built.filter(|_| !std::thread::panicking()) {
+            tracing::warn!(
+                target: "loco_orm::unawaited",
+                place = %built,
+                "a write was built and never awaited, so it did not run: add `.await`"
+            );
+        }
+    }
+}
 
 /// [`Run`]'s marker for a read: any executor runs it.
 pub struct AnyExec;
@@ -297,22 +344,26 @@ pub struct PrimaryOnly<W = super::SingleStatement>(PhantomData<W>);
 pub struct Locking;
 
 impl<F: IntoFuture, K> Run<F, K> {
-    #[doc(hidden)]
-    pub const fn __new(fut: F) -> Self {
-        Self(fut, PhantomData)
-    }
-
     fn scoped(self, slot: Slotted) -> Run<On<F>, K> {
-        Run(On(self.0, slot), PhantomData)
+        Run(On(self.0, slot), self.1, PhantomData)
     }
 }
 
-impl<C: FnOnce() -> T, T: Future, K> Run<Lazy<C>, K> {
+impl<F: IntoFuture, K: RunKind> Run<F, K> {
+    #[doc(hidden)]
+    #[track_caller]
+    pub const fn __new(fut: F) -> Self {
+        Self(fut, Unawaited::new(K::WRITES), PhantomData)
+    }
+}
+
+impl<C: FnOnce() -> T, T: Future, K: RunKind> Run<Lazy<C>, K> {
     /// A statement whose body `start` builds only when it is awaited, so the statement holds
     /// its arguments, not the whole future, until then (debug builds copy it at every move).
     #[doc(hidden)]
+    #[track_caller]
     pub const fn __lazy(start: C) -> Self {
-        Self(Lazy(start), PhantomData)
+        Self(Lazy(start), Unawaited::new(K::WRITES), PhantomData)
     }
 }
 
@@ -343,6 +394,7 @@ impl<F: IntoFuture, K> IntoFuture for Run<F, K> {
     type Output = F::Output;
     type IntoFuture = F::IntoFuture;
     fn into_future(self) -> F::IntoFuture {
+        self.1.awaited();
         self.0.into_future()
     }
 }

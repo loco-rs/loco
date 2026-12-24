@@ -17,7 +17,7 @@ use loco_orm::{
 };
 
 use super::{
-    contain::{contain, sandbox_jobs, Refusals},
+    contain::{contain, sandbox_jobs, HeldMail, Refusals},
     http,
 };
 use crate::{
@@ -81,6 +81,8 @@ pub(super) struct Done<T> {
     pub elapsed: Duration,
     /// Everything refused on the way, also when the script went on after it.
     pub refusals: Vec<String>,
+    /// That mail was made and not sent.
+    pub held_mail: Option<String>,
 }
 
 /// A context with its database in the session's mode, ready to move to the
@@ -152,6 +154,10 @@ impl Prepared {
         let asked = Rc::clone(&reload);
         engine.register_fn("reload", move || asked.set(true));
 
+        let held_mail = self
+            .contained
+            .as_ref()
+            .map(|refusals| HeldMail::of(&self.ctx, refusals));
         let mut scope = Scope::new();
         scope.push_constant("app", http::App::new::<H>(self.ctx, self.contained.clone()));
         Session {
@@ -164,6 +170,7 @@ impl Prepared {
             sql: self.sql,
             reload,
             contained: self.contained,
+            held_mail,
             refused: false,
             lost: None,
         }
@@ -220,6 +227,7 @@ pub(super) struct Session {
     sql: SqlLog,
     reload: Rc<Cell<bool>>,
     contained: Option<Refusals>,
+    held_mail: Option<HeldMail>,
     refused: bool,
     /// Why the savepoint of a line failed: the transaction around it is gone.
     lost: Option<String>,
@@ -251,6 +259,7 @@ impl Session {
             elapsed,
             sql: self.take_sql(),
             refusals,
+            held_mail: self.held_mail.as_mut().and_then(HeldMail::notice),
         }
     }
 

@@ -1,19 +1,9 @@
 //! Migration-name inference.
 //!
-//! Inflection convention (workspace-wide): **`cruet` is used only for
-//! pluralization/singularization** (`to_plural`/`to_singular`), and **`heck` is
-//! used for all case conversion** (snake/Pascal/UpperCamel). The two are NOT
-//! interchangeable and must not be "consolidated" onto one crate: their casing
-//! rules differ on acronyms and digits — e.g. `i32`→`i_32`, `f64`→`f_64`,
-//! `HTTPServer`→`Httpserver` under `cruet` vs `i32`/`f64`/`HttpServer` under
-//! `heck` — which would corrupt generated type names and identifiers.
-//!
-//! The one exception is right here: `guess_migration_type` normalizes the raw
-//! migration *command* name with `cruet`'s snake-casing before splitting it into
-//! `create`/`add`/`to`/... keyword parts. This is deliberate and load-bearing —
-//! it is tuned to the tokens this parser matches; do not swap it for `heck`.
+//! A name is split into words by `heck`, as every other name a generator takes,
+//! so digits stay with their word: `Item01s` is the table `item01s`.
 use crate::inflect::Inflect;
-use cruet::case::snake::to_snake_case;
+use heck::ToSnakeCase;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum MigrationType {
@@ -92,14 +82,14 @@ pub fn join_table_from_fields<'a>(
     migration_name: &str,
     fields: &'a [(String, String)],
 ) -> Option<(MigrationType, &'a [(String, String)])> {
-    let name = to_snake_case(migration_name).replace("_and_", "_");
+    let name = migration_name.to_snake_case().replace("_and_", "_");
     let named = name.strip_prefix("create_join_table_")?.to_singular();
     let ([a, b], rest) = fields.split_first_chunk::<2>()?;
     // A table has no type; Rails lets an index option follow it.
     let table = |(name, spec): &(String, String)| {
         ["", "index", "uniq"]
             .contains(&spec.as_str())
-            .then(|| to_snake_case(name).to_singular())
+            .then(|| name.to_snake_case().to_singular())
     };
     let (table_a, table_b) = (table(a)?, table(b)?);
     // `PostTag` and `PostsTags`, in either order.
@@ -110,24 +100,34 @@ pub fn join_table_from_fields<'a>(
 }
 
 pub fn guess_migration_type(migration_name: &str) -> MigrationType {
-    let normalized_name = to_snake_case(migration_name);
+    let normalized_name = migration_name.to_snake_case();
     let parts: Vec<&str> = normalized_name.split('_').collect();
 
+    let table = |words: &[&str]| words.join("_").to_plural();
     match parts.as_slice() {
-        ["create", table_name] => MigrationType::CreateTable {
-            table: table_name.to_plural(),
+        ["create", "join", "table", names @ ..] => infer_join_table(names),
+        ["create", names @ ..] if !names.is_empty() => MigrationType::CreateTable {
+            table: table(names),
         },
-        ["add", _reference_name, "ref", "to", table_name] => MigrationType::AddReference {
-            table: table_name.to_plural(),
+        // The table is what follows the last `to`, as in Rails.
+        ["add", rest @ ..] => match rest.iter().rposition(|&part| part == "to") {
+            Some(to) if to > 0 && to + 1 < rest.len() => {
+                let table = table(&rest[to + 1..]);
+                if to > 1 && rest[to - 1] == "ref" {
+                    MigrationType::AddReference { table }
+                } else {
+                    MigrationType::AddColumns { table }
+                }
+            }
+            _ => MigrationType::Empty,
         },
-        ["add", _column_names @ .., "to", table_name] => MigrationType::AddColumns {
-            table: table_name.to_plural(),
-        },
-        ["remove", _column_names @ .., "from", table_name] => MigrationType::RemoveColumns {
-            table: table_name.to_plural(),
+        ["remove", rest @ ..] => match rest.iter().position(|&part| part == "from") {
+            Some(from) if from > 0 && from + 1 < rest.len() => MigrationType::RemoveColumns {
+                table: table(&rest[from + 1..]),
+            },
+            _ => MigrationType::Empty,
         },
         ["rename", rest @ ..] => infer_rename(rest),
-        ["create", "join", "table", names @ ..] => infer_join_table(names),
         _ => MigrationType::Empty,
     }
 }
@@ -144,6 +144,32 @@ mod tests {
                 table: "users".to_string(),
             }
         );
+    }
+
+    #[test]
+    fn a_table_of_several_words_or_with_digits_is_read_as_rails_reads_it() {
+        let table = |name: &str| match guess_migration_type(name) {
+            MigrationType::CreateTable { table } => format!("create {table}"),
+            MigrationType::AddColumns { table } => format!("add {table}"),
+            MigrationType::RemoveColumns { table } => format!("remove {table}"),
+            MigrationType::AddReference { table } => format!("ref {table}"),
+            other => format!("{other:?}"),
+        };
+        assert_eq!(table("CreateItem01s"), "create item01s");
+        assert_eq!(table("CreateUserProfiles"), "create user_profiles");
+        assert_eq!(table("AddLine2ToItem01s"), "add item01s");
+        assert_eq!(table("AddHowToToUserProfiles"), "add user_profiles");
+        assert_eq!(table("RemoveAgeFromUserProfiles"), "remove user_profiles");
+        assert_eq!(table("AddUserProfileRefToBlogPosts"), "ref blog_posts");
+        for name in [
+            "Create",
+            "AddToPosts",
+            "AddTitleTo",
+            "RemoveFromPosts",
+            "RemoveTitleFrom",
+        ] {
+            assert_eq!(table(name), "Empty", "{name}");
+        }
     }
 
     #[test]

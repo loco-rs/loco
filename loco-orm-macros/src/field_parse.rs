@@ -743,7 +743,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
             ));
         }
         let opt = if nullable { "_opt" } else { "" };
-        let text = format!("::loco_orm::types::{helper}{opt}::<{args}>");
+        let text = format!("{krate}::types::{helper}{opt}::<{args}>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {

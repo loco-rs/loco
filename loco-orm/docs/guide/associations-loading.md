@@ -1390,10 +1390,10 @@ member.assoc(Member::club).clear().on(db).await?;     // the kind-1 row is gone,
 # Ok(()) }
 ```
 
-A nested child of a relation declared with `inverse_of` already has its owner when its rules
-run (Rails sets the inverse while building), so `#[validate(presence)]` on the child's
-foreign key holds although the owner has no key yet; the same relation without `inverse_of`
-fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+A nested child of a relation that has an inverse ([declared or found](associations.md#75-bi-directional-relations))
+already has its owner when its rules run (Rails sets the inverse while building), so
+`#[validate(presence)]` on the child's foreign key holds although the owner has no key yet; the same
+relation with `inverse_of = false` fails with `Plain items owner can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
@@ -3105,8 +3105,14 @@ SQLite and Postgres.
 `Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
 one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
 `strict_loading?`). On a strict row an explicit `related(..)`, `related_unscoped(..)` or
-`related_through(..)` returns `Error::StrictLoading` and sends no statement; an association
-preloaded with `includes(..)` reads as usual.
+`related_through(..)` whose rows are read returns `Error::StrictLoading` and sends no statement; an
+association preloaded with `includes(..)` reads as usual. As in Rails, `count`, `exists`, `sum` and the other
+aggregates, `ids`, `find` and `find_by` still run, and so does a query built on the association:
+`author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
+own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
+for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
+Rails reads the rows of such a query as not strict when the record is not `n_plus_one_only`, even for a
+target declared `strict_loading_by_default`; here the target's own declaration keeps deciding.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

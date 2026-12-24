@@ -6,6 +6,10 @@ injections:
   append: true
   skip_if: "pub mod password_reset_job;"
   content: "pub mod password_reset_job;"
+- into: "src/app.rs"
+  at: jobs
+  skip_if: "register::<([a-z_:]*::)?PasswordResetJob>"
+  content: "jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();"
 ---
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};

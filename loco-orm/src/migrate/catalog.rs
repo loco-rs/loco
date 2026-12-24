@@ -257,9 +257,9 @@ pub struct Catalog {
     tables: BTreeMap<String, Table>,
     enums: BTreeMap<String, Vec<String>>,
     views: BTreeMap<String, String>,
-    /// `CREATE TRIGGER` statements read from the live database, by table: a SQLite
-    /// rebuild drops them with the old table and replays them.
-    triggers: BTreeMap<String, Vec<String>>,
+    /// The runner reads the views and triggers a SQLite rebuild has to recreate from the
+    /// database, so a rebuild is planned without them.
+    live_dependents: bool,
     /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
     /// by object. Their inverse then does nothing either.
     skipped: BTreeSet<String>,
@@ -746,9 +746,23 @@ impl Catalog {
             DdlOp::DropEnum { name, .. } => {
                 self.enums.remove(name);
             }
-            DdlOp::AddEnumValue { name, value } => {
-                if let Some(values) = self.enums.get_mut(name) {
-                    values.push(value.clone());
+            DdlOp::AddEnumValue {
+                name,
+                value,
+                before,
+                after,
+                if_not_exists,
+            } => {
+                if let Some(values) = self.enums.get_mut(name)
+                    && !(*if_not_exists && values.contains(value))
+                {
+                    let place = |label: &Option<String>| {
+                        values.iter().position(|v| Some(v) == label.as_ref())
+                    };
+                    let at = place(before)
+                        .or_else(|| place(after).map(|at| at + 1))
+                        .unwrap_or(values.len());
+                    values.insert(at, value.clone());
                 }
             }
             DdlOp::RenameEnum { from, to } => {
@@ -1245,7 +1259,25 @@ impl Catalog {
             let table = table.clone();
             return self.apply_rebuilt(op, &table);
         }
-        if let DdlOp::AddEnumValue { name, .. } = op {
+        if let DdlOp::AddEnumValue {
+            name,
+            value,
+            before,
+            after,
+            if_not_exists,
+        } = op
+        {
+            if let Some(values) = self.enums.get(name) {
+                if *if_not_exists && values.contains(value) {
+                    return Ok(Vec::new());
+                }
+                // PostgreSQL refuses it too.
+                if let Some(label) = before.iter().chain(after).find(|l| !values.contains(l)) {
+                    return Err(Error::Configuration(format!(
+                        "add_enum_value {name}.{value}: \"{label}\" is not a value of the enum"
+                    )));
+                }
+            }
             return self.apply_enum_value(op, name);
         }
         self.apply(op);
@@ -1319,20 +1351,13 @@ impl Catalog {
         out
     }
 
+    /// Leave the views and triggers around a rebuild to the runner.
+    pub(super) const fn read_dependents_live(&mut self) {
+        self.live_dependents = true;
+    }
+
     /// Record a table read from the live database as what the catalog knows of it.
-    pub(super) fn adopt(
-        &mut self,
-        def: TableDef,
-        indexes: Vec<IndexDef>,
-        views: Vec<(String, String)>,
-        triggers: Vec<String>,
-    ) {
-        if !triggers.is_empty() {
-            self.triggers.insert(def.name.clone(), triggers);
-        }
-        for (name, sql) in views {
-            self.views.entry(name).or_insert(sql);
-        }
+    pub(super) fn adopt(&mut self, def: TableDef, indexes: Vec<IndexDef>) {
         self.tables.insert(
             def.name.clone(),
             Table {
@@ -1415,7 +1440,7 @@ impl Catalog {
         let views: Vec<(&String, &String)> = self
             .views
             .iter()
-            .filter(|(_, sql)| mentions(sql, table))
+            .filter(|(_, sql)| !self.live_dependents && mentions(sql, table))
             .collect();
         let mut out: Vec<DdlOp> = views
             .iter()
@@ -1432,14 +1457,6 @@ impl Catalog {
             name: (*name).clone(),
             sql: (*sql).clone(),
         }));
-        // Triggers go with the dropped table; replay them on the new one.
-        out.extend(
-            self.triggers
-                .get(table)
-                .into_iter()
-                .flatten()
-                .map(|sql| DdlOp::Execute(sql.clone())),
-        );
         Ok(out)
     }
 

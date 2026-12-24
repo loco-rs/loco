@@ -6,7 +6,7 @@ injections:
   append: true
   content: "pub mod oauth;"
 - into: src/routes.rs
-  after: "fn draw\\("
+  at: routes
   content: "    {% if protected %}routes.allow_unauthenticated(|routes| {\n        loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);\n    });{% else %}loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);{% endif %}"
 ---
 //! OAuth sign-in (`cargo loco generate oauth <provider>`).

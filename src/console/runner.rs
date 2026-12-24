@@ -7,7 +7,7 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
     io::Read,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Child, Command, Stdio},
 };
 
 use super::reload::Binary;
@@ -35,19 +35,21 @@ pub async fn run_script<H: Hooks>(
         logger::init::<H>(&ctx.config.logger)?;
     }
     let args: Vec<String> = env::args().skip(1).collect();
+    crate::cli::output::end_on_closed_pipe();
     let result = ctx.db_scope(|| script(&ctx, &args)).await;
     crate::bgworker::in_process::finish().await;
     result
 }
 
 /// Compiles and runs `code`, which [`runner_source`] read from `source`.
-/// Returns the program's exit status.
+/// Returns the program's exit status and, with `capture`, what it printed.
 pub fn runner<H: Hooks>(
     environment: &Environment,
     source: &str,
     code: &str,
     args: &[String],
-) -> std::result::Result<i32, CliError> {
+    capture: bool,
+) -> std::result::Result<(i32, String), CliError> {
     let failed = |e: Error| CliError::new("runner_failed", e.to_string());
 
     let binary = Binary::current()
@@ -63,13 +65,22 @@ pub fn runner<H: Hooks>(
     let built = binary.build_example(&example.name).map_err(failed);
     drop(example);
 
-    let status = Command::new(built?)
+    let mut program = Command::new(built?);
+    program
         .args(args)
-        .env(env_vars::LOCO_ENV, environment.to_string())
-        .status()
+        .env(env_vars::LOCO_ENV, environment.to_string());
+    if capture {
+        program.stdout(Stdio::piped());
+    }
+    let ran = program
+        .spawn()
+        .and_then(Child::wait_with_output)
         .map_err(|e| failed(e.into()))?;
     // Killed by a signal: no code.
-    Ok(status.code().unwrap_or(1))
+    Ok((
+        ran.status.code().unwrap_or(1),
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+    ))
 }
 
 /// The code in `source`: a file, `-` for standard input, or the code itself.

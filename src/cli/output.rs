@@ -12,7 +12,11 @@
 //!   given ([`is_interactive`]); one that needs a confirmation it cannot get
 //!   fails with [`ExitCode::NeedsConfirmation`].
 
-use std::{fmt, io::IsTerminal};
+use std::{
+    fmt,
+    io::{IsTerminal, Write as _},
+    sync::OnceLock,
+};
 
 use clap::Args;
 use serde::Serialize;
@@ -209,10 +213,10 @@ pub fn success_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Value {
 /// `text` for a person. Returns [`ExitCode::Ok`].
 pub fn emit<T: Serialize + ?Sized>(format: OutputFormat, value: &T, text: &str) -> ExitCode {
     match format {
-        OutputFormat::Json => println!("{}", success_json(value)),
+        OutputFormat::Json => print_line(&success_json(value).to_string()),
         OutputFormat::Text => {
             if !text.is_empty() {
-                println!("{text}");
+                print_line(text);
             }
         }
     }
@@ -223,10 +227,78 @@ pub fn emit<T: Serialize + ?Sized>(format: OutputFormat, value: &T, text: &str) 
 /// and hint on stderr. Returns the failure's exit status.
 pub fn emit_error(format: OutputFormat, err: &CliError) -> ExitCode {
     match format {
-        OutputFormat::Json => println!("{}", err.to_json()),
-        OutputFormat::Text => eprintln!("{err}"),
+        OutputFormat::Json => print_line(&err.to_json().to_string()),
+        OutputFormat::Text => {
+            let _ = writeln!(std::io::stderr().lock(), "{err}");
+        }
     }
     err.exit
+}
+
+/// The process's own stdout, once [`claim_stdout`] has pointed the
+/// descriptor everything else prints on at stderr.
+static OWN_STDOUT: OnceLock<std::fs::File> = OnceLock::new();
+
+/// Under `--json`: stdout is for the one object. What anything else prints
+/// there (a task's `println!`, a program the command starts) goes to stderr.
+///
+/// On Windows only the framework's own lines are kept off stdout.
+pub(super) fn claim_stdout() {
+    #[cfg(unix)]
+    {
+        let _ = std::io::stdout().flush();
+        // The copy is closed on exec, so a child cannot write to it either.
+        let Ok(own) = rustix::io::fcntl_dupfd_cloexec(std::io::stdout(), 3) else {
+            return;
+        };
+        if rustix::stdio::dup2_stdout(std::io::stderr()).is_ok() {
+            let _ = OWN_STDOUT.set(own.into());
+        }
+    }
+}
+
+/// Undoes [`claim_stdout`], for a program that takes this one's place.
+#[cfg(all(unix, feature = "console"))]
+pub fn release_stdout() {
+    if let Some(own) = OWN_STDOUT.get() {
+        let _ = rustix::stdio::dup2_stdout(own);
+    }
+}
+
+/// Prints a command's result on stdout. A reader that has gone away
+/// (`| head`) is not an error.
+pub fn print_line(line: &str) {
+    let _ = OWN_STDOUT.get().map_or_else(
+        || writeln!(std::io::stdout().lock(), "{line}"),
+        |mut own| writeln!(own, "{line}"),
+    );
+}
+
+/// What a shell reports for a program that `SIGPIPE` ended.
+const CLOSED_PIPE: i32 = 141;
+
+/// From now on a `println!` whose reader has gone away (`cargo loco task x |
+/// head -1`) ends the process without a word, as it does for other Unix
+/// programs, instead of panicking. The status is 141, since the command did
+/// not finish. Not for a server, which goes on without its reader.
+pub(crate) fn end_on_closed_pipe() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if info.payload_as_str().is_some_and(is_closed_pipe) {
+            std::process::exit(CLOSED_PIPE);
+        }
+        previous(info);
+    }));
+}
+
+/// Whether a panic is the one of `println!` and `eprintln!` on a pipe that
+/// nobody reads: `EPIPE`, and `ERROR_BROKEN_PIPE` and `ERROR_NO_DATA` on
+/// Windows.
+fn is_closed_pipe(panic: &str) -> bool {
+    panic.starts_with("failed printing to std")
+        && ["(os error 32)", "(os error 109)", "(os error 232)"]
+            .iter()
+            .any(|code| panic.ends_with(code))
 }
 
 /// The lines `say!` has printed so far.
@@ -259,12 +331,31 @@ pub fn set_json_mode(json: bool) {
 /// stdin and stdout are terminals.
 #[must_use]
 pub fn is_interactive(yes: bool) -> bool {
-    !yes && std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
+    let stdout = OWN_STDOUT
+        .get()
+        .map_or_else(|| std::io::stdout().is_terminal(), IsTerminal::is_terminal);
+    !yes && std::io::stdin().is_terminal() && stdout
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_closed_pipe_ends_the_process_quietly() {
+        for closed in [
+            "failed printing to stdout: Broken pipe (os error 32)",
+            "failed printing to stderr: The pipe is being closed. (os error 232)",
+        ] {
+            assert!(is_closed_pipe(closed), "{closed}");
+        }
+        for other in [
+            "failed printing to stdout: No space left on device (os error 28)",
+            "cannot send the report: Broken pipe (os error 32)",
+        ] {
+            assert!(!is_closed_pipe(other), "{other}");
+        }
+    }
 
     #[test]
     fn exit_codes_are_stable() {

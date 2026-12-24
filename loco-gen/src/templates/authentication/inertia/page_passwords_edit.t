@@ -1,7 +1,7 @@
 to: "frontend/src/pages/passwords/Edit.tsx"
 skip_exists: true
 ---
-{% raw %}import { Head, useForm } from '@inertiajs/react'
+{% raw %}import { Head, useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
 }
 
 export default function Edit({ token }: Props) {
+  const { errors } = usePage().props
   const form = useForm({ password: '', password_confirmation: '' })
 
   function submit(event: FormEvent) {
@@ -20,6 +21,7 @@ export default function Edit({ token }: Props) {
     <main>
       <Head title="Update your password" />
       <h1>Update your password</h1>
+      {errors.base && <p role="alert">{errors.base}</p>}
       <form onSubmit={submit}>
         <p>
           <label>

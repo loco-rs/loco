@@ -8,8 +8,12 @@ use loco_orm::filter::{set_default, AttrFilter};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
+/// The default filters are process-wide, so the tests that set them take turns.
+static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn bind_is_masked_only_while_the_filter_is_set() {
+    let _turn = TURN.lock().await;
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE users (id INTEGER PRIMARY KEY, auth_token TEXT)")
         .run()
@@ -58,6 +62,7 @@ async fn bind_is_masked_only_while_the_filter_is_set() {
 /// server does; that of another column is.
 #[tokio::test]
 async fn a_refused_value_of_a_filtered_column_is_not_in_the_error() {
+    let _turn = TURN.lock().await;
     async fn refuse<T: loco_orm::types::SqlType + Clone>(
         db: &Db,
         cast: &str,

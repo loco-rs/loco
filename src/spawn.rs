@@ -1,6 +1,8 @@
-//! [`spawn`]: `tokio::spawn` that keeps the caller's database and clock.
+//! [`spawn`]: `tokio::spawn` that keeps the caller's database, clock and app.
 
 use std::future::Future;
+
+use crate::bgworker::execution;
 
 /// Spawns a task that runs on the caller's database and clock.
 ///
@@ -10,8 +12,10 @@ use std::future::Future;
 /// (its ORM calls fail with "no database in scope", which is logged and sent
 /// to `ctx.errors` when nobody awaits the task) and the request's clock
 /// (a test's `travel_to` does not reach it). `spawn` takes the database the
-/// caller's ORM calls run on ([`loco_orm::Current::db`]) and the clock
-/// [`crate::clock::now`] reads, and runs the future inside both.
+/// caller's ORM calls run on ([`loco_orm::Current::db`]), the clock
+/// [`crate::clock::now`] reads and the app
+/// [`AppContext::current`](crate::app::AppContext::current) gives, and runs the
+/// future inside them.
 ///
 /// Inside a `transaction(..)` block the task gets the pool behind the
 /// transaction, not the transaction itself: it runs on its own connection and
@@ -38,10 +42,12 @@ where
     F::Output: Send + 'static,
 {
     let clock = crate::clock::current();
+    let fut = execution::queued_by(execution::request_id(), fut);
     #[cfg(loco_db)]
     let db = loco_orm::Current::db();
     #[cfg(loco_db)]
     let attachments = crate::attachments::scoped();
+    let app = crate::controller::scope::context();
     tokio::spawn(async move {
         #[cfg(loco_db)]
         let run = async move {
@@ -58,6 +64,12 @@ where
         };
         #[cfg(not(loco_db))]
         let run = fut;
+        let run = async move {
+            match app {
+                Some(app) => crate::controller::scope::with_context(app, run).await,
+                None => run.await,
+            }
+        };
         match clock {
             Some(clock) => clock.scope(run).await,
             None => run.await,
@@ -85,7 +97,9 @@ pub fn context() -> Carrier {
     let errors = scope::errors();
     let request = instrumentation::current();
     let tag = instrumentation::sql::current_tag();
+    let request_id = execution::request_id();
     Box::new(move |mut work| {
+        work = Box::pin(execution::queued_by(request_id, work));
         if let Some(tag) = tag {
             work = Box::pin(instrumentation::sql::tagged(tag, work));
         }

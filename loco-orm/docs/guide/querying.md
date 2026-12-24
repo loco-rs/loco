@@ -191,11 +191,28 @@ Customer::query()
 ```
 
 `find_each` and `find_in_batches` walk the table by primary key, one statement of `size`
-rows at a time (Rails' methods of the same names). Between batches the connection is free,
-so the block can write. They answer how many batches ran.
+rows at a time (Rails' methods of the same names): `find_each` hands the block one record,
+`find_in_batches` the whole batch. Between batches the connection is free,
+so the block can write. `find_each` answers how many rows it handed over, `find_in_batches` how many batches ran.
 
 The block may read the variables around it. To change one, do it before the future:
-`|customer| { emails.push(customer.email); async { Ok(()) } }`.
+`|customer| { emails.push(customer.email); async { Ok(()) } }`. The same with a batch:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<()> {
+let mut all = Vec::new();
+Customer::query()
+    .find_in_batches(|customers| {
+        all.extend(customers);
+        async { Ok(()) }
+    })
+    .on(db)
+    .await?;
+# Ok(()) }
+```
+
+`async |customers| { all.extend(customers); .. }` does not compile: the future would keep `all` borrowed.
 
 `stream(db)` is the other tool: one statement, read row by row, for exports that must not hold rows in memory:
 
@@ -813,7 +830,10 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 `Error::Stale { model, key, action }` carries what Rails' `StaleObjectError` does: the model, the key, and
 `attempted_action` (`"update"`, `"destroy"` or `"touch"`). `touch`, a changeset `update`, `delete`,
 `Model::counters(..).add(..)` and `update_all` with a setter move `lock_version` (`update_all` with
-`.keep_version()`, Rails' string form, and an `update_columns`-style write do not).
+`.keep_version()`, Rails' string form, and an `update_columns`-style write do not). So do the bulk
+writes an association makes: a `has_many` with `dependent = nullify` (on the owner's delete and on
+`clear`), the join rows a `through` nullifies, and `cascade`. A nullified `has_one` keeps its version,
+as in Rails.
 
 ### 12.2 Pessimistic locking
 
@@ -867,7 +887,9 @@ db.transaction_with(TxOptions::new().immediate(), async |tx| {
 A statement that waits to be awaited is a `Run<F, K>`. The marker `K` says which executors may run it
 through `.on(&e)`: `AnyExec` for a read (a `Db`, a transaction or a `Replica`), `PrimaryOnly` for a write
 (a primary, or a transaction; a `Replica` is a compile error) and `Locking` for a row-locking read
-(`lock()` above). You rarely write the marker; name it to accept only one kind of statement in a helper:
+(`lock()` above). The compiler warns about a statement that is never awaited; for a write that was
+silenced with `let _ =`, a debug build also logs a warning (target `loco_orm::unawaited`) with the
+place that built it. You rarely write the marker; name it to accept only one kind of statement in a helper:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
