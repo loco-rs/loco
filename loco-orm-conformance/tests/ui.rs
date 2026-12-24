@@ -5,11 +5,42 @@
 //!
 //! Probe prefixes are discovered from the directory; no list to edit.
 
+/// The rustc the `.stderr` files were recorded with. Another one words some of its messages
+/// differently, so the files say nothing about it.
+const RECORDED_WITH: &str = "rustc 1.98.";
+
+/// Whether the active rustc is the one of [`RECORDED_WITH`]. `LOCO_UI_TESTS=1` asks for the
+/// messages to be compared, so with another rustc it is an error.
+fn recorded_with_this_rustc() -> bool {
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
+    let version = std::process::Command::new(rustc)
+        .arg("--version")
+        .output()
+        .unwrap();
+    let version = String::from_utf8_lossy(&version.stdout).trim().to_string();
+    let same = version.starts_with(RECORDED_WITH);
+    let problem = format!(
+        "the compiler messages in tests/ui are those of {RECORDED_WITH}x and this is {version}: \
+         run them with `cargo +1.98 test`"
+    );
+    assert!(
+        same || std::env::var("LOCO_UI_TESTS").as_deref() != Ok("1"),
+        "{problem}"
+    );
+    if !same {
+        eprintln!("skipped: {problem}");
+    }
+    same
+}
+
 #[test]
 fn ui() {
     // D258: verify.sh compiles the probes once per crate, in the sqlite run; its other runs
     // (sqlite-rev, perturb, postgres) set ORM_UI_SKIP=1 and take those results.
     if std::env::var_os("ORM_UI_SKIP").is_some_and(|v| v == "1") {
+        return;
+    }
+    if !recorded_with_this_rustc() {
         return;
     }
     let cases = trybuild::TestCases::new();

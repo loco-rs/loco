@@ -40,7 +40,7 @@ outside the process say so with an environment variable, and skip themselves wit
 | `ORM_PG18_URL=...` | the tests of what PostgreSQL 18 added; the server also needs `pg_hint_plan` |
 | `LOCO_TEST_POSTGRES_URL=postgres://orm:orm@localhost:5432` | the PostgreSQL queue tests on your own server; without it they start a container |
 | `LOCO_TEST_REDIS_SERVER=1` | the Redis tests on a `redis-server` they start themselves; without it they start a container |
-| `LOCO_UI_TESTS=1` | the compiler messages of `loco-rs`; they need the pinned toolchain and `--all-features` |
+| `LOCO_UI_TESTS=1` | the compiler messages of `loco-rs`, with `--all-features`; with a toolchain other than 1.98 the message tests of every crate then fail instead of being skipped |
 
 The tests create databases of their own, and some replace the schema, change roles or turn
 triggers off, so the PostgreSQL role must be a **superuser**. PostgreSQL 16 is the version CI
