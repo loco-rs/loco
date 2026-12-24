@@ -486,7 +486,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_rollback_on_multiple_deletions",
@@ -838,7 +839,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_trigger_once_on_multiple_deletions",
@@ -3450,7 +3452,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_dont_call_after_commit_on_destroy_based_on_previous_transaction",
@@ -4809,7 +4812,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch",

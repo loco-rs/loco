@@ -1,0 +1,411 @@
+//! Migration runs that say what went wrong: the error names the migration that failed, and the
+//! database remembers it, for the rollback and the repair that follow.
+
+use std::{
+    future::Future,
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use loco_orm::{
+    migrate::{Direction, Event, InternalMetadata, Mark, MigrationState, Migrator, Status},
+    Db,
+};
+
+use crate::{
+    app::Hooks,
+    errors::Error,
+    say::{say, say_args},
+    Result,
+};
+
+/// The key of `ar_internal_metadata` that holds the last failure ([`Failure::stored`]).
+const FAILED_MIGRATION: &str = "failed_migration";
+
+/// A migration failed: which one, what is left of it, and why ([`source`](Self::source)).
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct MigrationFailed {
+    /// The migration's version number.
+    pub version: i64,
+    /// The migration's name (`create_posts`).
+    pub name: String,
+    /// Whether it was being applied or reverted.
+    pub direction: Direction,
+    /// Some of what it did is still in the database (it does not run in a transaction).
+    /// `false` when all of it was undone.
+    pub stopped: bool,
+    /// What the run knows about the cause that the error does not say.
+    pub hint: Option<String>,
+    /// The database's error.
+    pub source: Box<loco_orm::Error>,
+}
+
+impl std::fmt::Display for MigrationFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            version,
+            name,
+            source,
+            ..
+        } = self;
+        if self.direction == Direction::Down {
+            f.write_str("reverting ")?;
+        }
+        let result = if self.stopped {
+            write!(
+                f,
+                "migration {version} {name} stopped half way: {source}. It does not run in a \
+                 transaction, so what it did before that stays. Run `cargo loco db migrations \
+                 repair`"
+            )
+        } else {
+            write!(
+                f,
+                "migration {version} {name} failed, and nothing of it was kept: {source}"
+            )
+        };
+        match &self.hint {
+            Some(hint) => result.and_then(|()| write!(f, ". {hint}")),
+            None => result,
+        }
+    }
+}
+
+impl std::error::Error for MigrationFailed {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        // `Display` prints the cause, so what comes next in the chain is the cause's own.
+        std::error::Error::source(&*self.source)
+    }
+}
+
+/// The migration the last run ended with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Failure {
+    version: i64,
+    direction: Direction,
+    stopped: bool,
+}
+
+impl Failure {
+    /// `up 20240101000001 undone`, as `ar_internal_metadata` holds it.
+    fn stored(&self) -> String {
+        format!(
+            "{} {} {}",
+            match self.direction {
+                Direction::Up => "up",
+                Direction::Down => "down",
+            },
+            self.version,
+            if self.stopped { "stopped" } else { "undone" }
+        )
+    }
+
+    fn parse(stored: &str) -> Option<Self> {
+        let mut words = stored.split(' ');
+        let direction = match words.next()? {
+            "up" => Direction::Up,
+            "down" => Direction::Down,
+            _ => return None,
+        };
+        Some(Self {
+            version: words.next()?.parse().ok()?,
+            direction,
+            stopped: words.next()? == "stopped",
+        })
+    }
+
+    /// The failure of the last run on `db`; none when it succeeded, or nothing is known.
+    async fn last(db: &Db) -> Result<Option<Self>> {
+        let stored = InternalMetadata::new().get(db, FAILED_MIGRATION).await?;
+        Ok(stored.as_deref().and_then(Self::parse))
+    }
+
+    async fn remember(&self, db: &Db) -> loco_orm::Result<()> {
+        let metadata = InternalMetadata::new();
+        metadata.create_table(db).await?;
+        metadata.set(db, FAILED_MIGRATION, &self.stored()).await
+    }
+
+    async fn forget(db: &Db) -> loco_orm::Result<()> {
+        let metadata = InternalMetadata::new();
+        match metadata.get(db, FAILED_MIGRATION).await? {
+            Some(stored) if !stored.is_empty() => metadata.set(db, FAILED_MIGRATION, "").await,
+            _ => Ok(()),
+        }
+    }
+}
+
+/// A migrator whose failures come back as [`MigrationFailed`] and are remembered.
+pub(crate) struct Runs<'a> {
+    db: &'a Db,
+    pub migrator: Migrator<'a>,
+    failed: Arc<Mutex<Option<(Failure, String)>>>,
+}
+
+impl<'a> Runs<'a> {
+    pub fn new(db: &'a Db, migrator: Migrator<'a>) -> Self {
+        let failed = Arc::new(Mutex::new(None));
+        let slot = Arc::clone(&failed);
+        let migrator = migrator.on_event(move |event| {
+            if let Event::MigrationFailed {
+                version,
+                name,
+                direction,
+                stopped,
+            } = event
+            {
+                let failure = Failure {
+                    version: *version,
+                    direction: *direction,
+                    stopped: *stopped,
+                };
+                *slot.lock().unwrap_or_else(PoisonError::into_inner) =
+                    Some((failure, name.clone()));
+            }
+        });
+        Self {
+            db,
+            migrator,
+            failed,
+        }
+    }
+
+    /// A table or a type is already there, and no migration is recorded: another tool, or Loco
+    /// 1.x, built this database.
+    async fn hint(&self, failure: &Failure, source: &loco_orm::Error) -> Option<String> {
+        let loco_orm::Error::Database(error) = source else {
+            return None;
+        };
+        // 42P07: duplicate_table, 42710: duplicate_object. SQLite has one code for every
+        // mistake in a statement.
+        let exists = matches!(error.code.as_deref(), Some("42P07" | "42710"))
+            || (self.db.dialect() == loco_orm::Dialect::Sqlite
+                && error.message.ends_with("already exists"));
+        if !exists || failure.direction != Direction::Up || failure.stopped {
+            return None;
+        }
+        let status = self.migrator.status().await.ok()?;
+        status
+            .iter()
+            .all(|s| s.state == MigrationState::Pending)
+            .then(|| {
+                "`schema_migrations` records no migration, but this database is not empty. If \
+                 Loco 1.x migrated it, restore its `seaql_migrations` table and run `cargo loco \
+                 db migrations import`. If migrations of 2.0 built it, restore the rows of \
+                 `schema_migrations`"
+                    .to_string()
+            })
+    }
+
+    /// Wait for `run`, a call on [`migrator`](Self::migrator).
+    pub async fn finish<T>(&self, run: impl Future<Output = loco_orm::Result<T>>) -> Result<T> {
+        let result = run.await;
+        let failed = self
+            .failed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        // What is remembered only improves a later message: a role that may not write it still
+        // gets this one.
+        let (result, noted) = match (result, failed) {
+            (Ok(value), _) => (Ok(value), Failure::forget(self.db).await),
+            (Err(source), Some((failure, name))) => {
+                let lost = matches!(source, loco_orm::Error::ConnectionLost { .. });
+                let noted = if lost {
+                    Ok(())
+                } else {
+                    failure.remember(self.db).await
+                };
+                let hint = if lost {
+                    None
+                } else {
+                    self.hint(&failure, &source).await
+                };
+                let error = MigrationFailed {
+                    version: failure.version,
+                    name,
+                    direction: failure.direction,
+                    stopped: failure.stopped,
+                    hint,
+                    source: Box::new(source),
+                };
+                (Err(Error::Any(Box::new(error))), noted)
+            }
+            (Err(source), None) => (Err(source.into()), Ok(())),
+        };
+        if let Err(err) = noted {
+            tracing::debug!(error = %err, "did not note how the migration ended");
+        }
+        result
+    }
+}
+
+/// `cargo loco db rollback [steps]`: one step without a number.
+///
+/// Right after a migration failed and was undone, no number is refused: the last applied
+/// migration is then the one before it, which is hardly the one meant.
+pub(crate) async fn rollback<H: Hooks>(db: &Db, steps: Option<u32>) -> Result<()> {
+    rollback_with(super::cli_runs::<H>(db), steps, |line| {
+        say_args(format_args!("{line}"));
+    })
+    .await
+}
+
+pub(super) async fn rollback_with(
+    runs: Runs<'_>,
+    steps: Option<u32>,
+    report: impl Fn(&str),
+) -> Result<()> {
+    if steps.is_none() {
+        refuse_after_failure(&runs).await?;
+    }
+    let asked = steps.unwrap_or(1);
+    let reverted = runs.finish(runs.migrator.down(asked)).await?.len();
+    if reverted == 0 {
+        report("Nothing to roll back: no migration is applied");
+    } else if reverted < asked as usize {
+        report(&format!(
+            "Rolled back {reverted} of the {asked} migrations asked for: no more are applied"
+        ));
+    }
+    Ok(())
+}
+
+async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
+    let Some(failure) = Failure::last(runs.db).await? else {
+        return Ok(());
+    };
+    if failure.direction != Direction::Up || failure.stopped {
+        return Ok(());
+    }
+    let status = runs.migrator.status().await?;
+    let Some(failed) = status
+        .iter()
+        .find(|s| s.version == failure.version && s.state == MigrationState::Pending)
+    else {
+        return Ok(());
+    };
+    let Some(last) = status
+        .iter()
+        .rev()
+        .find(|s| matches!(s.state, MigrationState::Applied | MigrationState::Missing))
+    else {
+        return Ok(());
+    };
+    Err(Error::string(&format!(
+        "migration {} {} failed and was undone when it did: there is nothing of it to roll back. \
+         Correct it and run `cargo loco db migrate`. To roll back the migration before it, {} {}, \
+         run `cargo loco db rollback 1`",
+        failed.version, failed.name, last.version, last.name
+    )))
+}
+
+/// `cargo loco db status`: the table, then what is wrong with it.
+///
+/// # Errors
+///
+/// When a migration stopped half way: nothing runs until it is repaired.
+pub(crate) async fn show_status<H: Hooks>(db: &Db) -> Result<()> {
+    let migrator = super::migrator::<H>(db);
+    say!("{}", migrator.status_table().await?);
+    let status = migrator.status().await?;
+    for line in missing_lines(&status) {
+        say!("{line}");
+    }
+    super::say_unconverted_values(db).await?;
+    super::refuse_dirty::<H>(db).await
+}
+
+/// A warning for each migration the code does not have. Not an error: while a new version of
+/// the app is rolled out, the old one sees them.
+fn missing_lines(status: &[Status]) -> Vec<String> {
+    status
+        .iter()
+        .filter(|s| s.state == MigrationState::Missing && s.version != 0)
+        .map(|s| super::unknown_line(s.version, &s.name))
+        .collect()
+}
+
+/// `cargo loco db migrations repair [--applied | --reverted]`: clear the migration that stopped
+/// half way.
+///
+/// # Errors
+///
+/// Without a `mark`, when something the migration did may be in the database: only a person can
+/// say whether to undo or to finish it.
+pub(crate) async fn repair<H: Hooks>(db: &Db, mark: Option<Mark>) -> Result<()> {
+    repair_with(super::cli_runs::<H>(db), mark, |line| {
+        say_args(format_args!("{line}"));
+    })
+    .await
+}
+
+pub(super) async fn repair_with(
+    runs: Runs<'_>,
+    mark: Option<Mark>,
+    report: impl Fn(&str),
+) -> Result<()> {
+    let migrator = &runs.migrator;
+    let last = Failure::last(runs.db).await?.filter(|f| f.stopped);
+    let direction = last.as_ref().map_or(Direction::Up, |f| f.direction);
+    let Some(stopped) = migrator.stopped(direction).await? else {
+        report("Nothing to repair: no migration is recorded as stopped half way");
+        return Ok(());
+    };
+    let what = format!("migration {} {}", stopped.version, stopped.name);
+    migrator.drop_invalid_indexes(&stopped).await?;
+    for index in &stopped.invalid_indexes {
+        report(&format!(
+            "Dropped the invalid index '{index}' that {what} left"
+        ));
+    }
+
+    // Without a record of the failure, the process was killed: the operation it was in can
+    // have ended.
+    let known = last.is_some_and(|f| f.version == stopped.version);
+    let mark = match mark {
+        Some(mark) => mark,
+        None if known && stopped.nothing_ran && direction == Direction::Up => Mark::Reverted,
+        None if known && stopped.nothing_ran => Mark::Applied,
+        None => return Err(Error::string(&undecided(&what, direction, &stopped))),
+    };
+    runs.finish(migrator.repair(stopped.version, mark)).await?;
+    report(&match mark {
+        Mark::Applied => format!("Recorded {what} as applied"),
+        Mark::Reverted => {
+            format!("Recorded {what} as not applied: `cargo loco db migrate` runs it")
+        }
+    });
+    Ok(())
+}
+
+fn undecided(
+    what: &str,
+    direction: Direction,
+    stopped: &loco_orm::migrate::StoppedMigration,
+) -> String {
+    let list = |operations: &[String]| {
+        if operations.is_empty() {
+            "none".to_string()
+        } else {
+            operations.join(", ")
+        }
+    };
+    let (back, forth) = match direction {
+        Direction::Up => ("--reverted", "--applied"),
+        Direction::Down => ("--applied", "--reverted"),
+    };
+    format!(
+        "{what} stopped half way{}. Operations that ran: {}. Operations that did not, or not to \
+         their end: {}. Look at the database, then either undo what is there and run `cargo loco \
+         db migrations repair {back}`, or do the rest by hand and run `cargo loco db migrations \
+         repair {forth}`",
+        if direction == Direction::Down {
+            " while it was reverted"
+        } else {
+            ""
+        },
+        list(&stopped.completed),
+        list(&stopped.remaining),
+    )
+}

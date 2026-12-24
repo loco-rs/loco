@@ -30,6 +30,8 @@ use crate::{
 };
 #[cfg(feature = "mailer")]
 use crate::{config, mailer::EmailSender};
+#[cfg(loco_db)]
+use loco_orm::migrate::Direction;
 
 /// Represents the application startup mode.
 #[derive(Debug, PartialEq, Eq)]
@@ -92,14 +94,24 @@ pub async fn start<H: Hooks>(
     server_config: ServeParams,
     no_banner: bool,
 ) -> Result<()> {
-    if boot.run_scheduler {
+    let scheduler = if boot.run_scheduler {
         let scheduler = scheduler::<H>(&boot.app_context, None, None, None)?;
-        tokio::spawn(async move {
-            if let Err(err) = scheduler.run().await {
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let handle = tokio::spawn(async move {
+            let stop = async {
+                select! {
+                    () = shutdown_signal() => {}
+                    _ = stopped => {}
+                }
+            };
+            if let Err(err) = scheduler.run_until(stop).await {
                 error!(err = err.to_string(), "error while running scheduler");
             }
         });
-    }
+        Some((stop, handle))
+    } else {
+        None
+    };
 
     if !no_banner {
         print_banner(&boot, &server_config);
@@ -167,6 +179,12 @@ pub async fn start<H: Hooks>(
             tokio::try_join!(hook, work)?;
         }
         _ => {}
+    }
+    // An override of `Hooks::serve` may return without a signal, which the
+    // scheduler then has to be told. It stops its own jobs at the limit.
+    if let Some((stop, handle)) = scheduler {
+        let _ = stop.send(());
+        let _ = handle.await;
     }
     // The transactions of requests and jobs that were cut short.
     #[cfg(loco_db)]
@@ -294,7 +312,7 @@ fn has_schedule(app_context: &AppContext) -> bool {
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
-fn scheduler<H: Hooks>(
+pub(crate) fn scheduler<H: Hooks>(
     app_context: &AppContext,
     config: Option<&PathBuf>,
     name: Option<String>,
@@ -318,7 +336,19 @@ fn scheduler<H: Hooks>(
         }
     };
 
-    Ok(scheduler.by_spec(&scheduler::Spec { name, tag }))
+    let nothing = match (&name, &tag) {
+        (Some(name), _) => Some(format!("no scheduled job named `{name}`")),
+        (None, Some(tag)) => Some(format!("no scheduled job with the tag `{tag}`")),
+        (None, None) => None,
+    };
+    let scheduler = scheduler.by_spec(&scheduler::Spec { name, tag });
+    if let Some(nothing) = nothing.filter(|_| scheduler.jobs.is_empty()) {
+        return Err(Error::IO(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            nothing,
+        )));
+    }
+    Ok(scheduler.shutdown_timeout(shutdown_limit(app_context)))
 }
 
 /// Runs the scheduler with the given configuration and context. in case if list
@@ -358,8 +388,23 @@ pub async fn run_scheduler<H: Hooks>(
 pub enum RunDbCommand {
     /// Apply pending migrations.
     Migrate,
-    /// Run one or more down migrations.
-    Down(u32),
+    /// Migrate up or down to a version (Rails `db:migrate VERSION=x`).
+    MigrateTo(i64),
+    /// Apply one migration (Rails `db:migrate:up VERSION=x`).
+    MigrateUp(i64),
+    /// Roll back one migration (Rails `db:migrate:down VERSION=x`).
+    MigrateDown(i64),
+    /// Drop all tables and reapply all migrations, without seeds (Rails `db:migrate:reset`).
+    MigrateReset,
+    /// Apply the next `n` migrations (Rails `db:forward`).
+    Forward(u32),
+    /// Print the version of the last applied migration (Rails `db:version`).
+    Version,
+    /// Fail when a migration is pending (Rails `db:abort_if_pending_migrations`).
+    AbortIfPendingMigrations,
+    /// Roll back the last `n` migrations. `None` is one, and is refused right after a
+    /// migration failed and was undone: the last one applied is then another.
+    Down(Option<u32>),
     /// Roll back the last `n` migrations and apply them again.
     Redo(u32),
     /// Drop all tables, reapply all migrations and seed (Rails `db:reset`).
@@ -389,6 +434,10 @@ pub enum RunDbCommand {
     FixturesLoad(PathBuf),
     /// Record in `schema_migrations` the migrations Loco 1.x applied, or only print them.
     MigrationsImport { dry_run: bool },
+    /// Clear the migration that stopped half way. Without a mark, only when nothing it did is
+    /// in the database.
+    #[cfg(loco_db)]
+    MigrationsRepair(Option<loco_orm::migrate::Mark>),
 }
 
 /// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
@@ -406,6 +455,19 @@ fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
         }
         other => other,
     }
+}
+
+/// A folder named with `--from` exists. The default one may not: an app need
+/// not have seeds or fixtures.
+#[cfg(loco_db)]
+fn must_be_folder(from: &Path, default: &str) -> Result<()> {
+    if from.is_dir() || from == Path::new(default) {
+        return Ok(());
+    }
+    Err(Error::IO(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!("no folder `{}`", from.display()),
+    )))
 }
 
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
@@ -473,8 +535,9 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
 /// `db prepare`: create or migrate the database, and seed a new one.
 #[cfg(loco_db)]
 async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
-    let prepared = db::cli_migrator::<H>(&app_context.db)
-        .prepare(H::schema(), db::IGNORED_TABLES)
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let prepared = runs
+        .finish(runs.migrator.prepare(H::schema(), db::IGNORED_TABLES))
         .await?;
     if prepared.loaded {
         say!("Loaded the schema from `Hooks::schema`");
@@ -490,6 +553,137 @@ async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
     Ok(())
 }
 
+/// What every command that applies migrations does after them.
+#[cfg(loco_db)]
+async fn after_migrating<H: Hooks>(app_context: &AppContext) -> Result<()> {
+    db::say_unconverted_values(&app_context.db).await?;
+    set_up_queue(app_context).await?;
+    crate::doctor::warn_of_schema::<H>(&app_context.db).await;
+    Ok(())
+}
+
+/// `db migrate --to`: down when the database is past `version`, else up.
+#[cfg(loco_db)]
+async fn migrate_to<H: Hooks>(app_context: &AppContext, version: i64) -> Result<()> {
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
+    if migrator.current_version().await?.unwrap_or(0) > version {
+        runs.finish(migrator.down_to(version)).await?;
+        return Ok(());
+    }
+    runs.finish(migrator.up_to(version)).await?;
+    after_migrating::<H>(app_context).await
+}
+
+/// `db migrate --up` and `--down`.
+#[cfg(loco_db)]
+async fn migrate_one<H: Hooks>(
+    app_context: &AppContext,
+    version: i64,
+    direction: Direction,
+) -> Result<()> {
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
+    let ran = runs
+        .finish(migrator.run(version, direction))
+        .await?
+        .is_some();
+    match direction {
+        Direction::Up if ran => after_migrating::<H>(app_context).await?,
+        Direction::Up => say!("Nothing to do: migration {version} is already applied"),
+        Direction::Down if ran => {}
+        Direction::Down => say!("Nothing to do: migration {version} is not applied"),
+    }
+    Ok(())
+}
+
+/// `db forward`: to the version `steps` migrations after the current one.
+#[cfg(loco_db)]
+async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Result<()> {
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let migrator = &runs.migrator;
+    let current = migrator.current_version().await?.unwrap_or(0);
+    let mut later: Vec<i64> = migrator
+        .status()
+        .await?
+        .into_iter()
+        .map(|migration| migration.version)
+        .filter(|version| *version > current)
+        .collect();
+    let left = later.len();
+    later.truncate(steps as usize);
+    if let Some(version) = later.last() {
+        runs.finish(migrator.up_to(*version)).await?;
+        after_migrating::<H>(app_context).await?;
+    }
+    if left == 0 {
+        say!("Nothing to apply: the last migration is applied");
+    } else if left < steps as usize {
+        say!("Applied {left} of the {steps} migrations asked for: there is no later one");
+    }
+    Ok(())
+}
+
+/// Says so when fewer migrations than asked for could be run again.
+#[cfg(loco_db)]
+fn say_redone(done: usize, asked: u32) {
+    if asked == 0 || done >= asked as usize {
+        return;
+    }
+    if done == 0 {
+        say!("Nothing to roll back: no migration is applied");
+    } else {
+        say!("Ran {done} of the {asked} migrations asked for again: no more are applied");
+    }
+}
+
+/// `db seed`.
+#[cfg(loco_db)]
+async fn run_seeds<H: Hooks>(
+    app_context: &AppContext,
+    from: &Path,
+    reset: bool,
+    dump: bool,
+) -> Result<()> {
+    tracing::warn!(reset = reset, from = %from.display(), "seed:");
+    // Before `--reset` empties the database.
+    refuse_old_seeds(Path::new(""), from)?;
+    if !dump {
+        must_be_folder(from, SEED_DIR)?;
+    }
+
+    if dump {
+        H::dump(app_context, from).await?;
+    } else {
+        if reset {
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
+            set_up_queue(app_context).await?;
+        }
+        H::seed(app_context, from).await?;
+        finish_database_work(app_context).await;
+    }
+    Ok(())
+}
+
+/// `db schema dump`.
+#[cfg(loco_db)]
+async fn write_schema(app_context: &AppContext) -> Result<()> {
+    let schema = db::dump_schema(&app_context.db).await?;
+    if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(SCHEMA_DUMP_FILE, schema.render())?;
+    say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+    for object in &schema.not_dumped {
+        say!(
+            "warning: {object} is not in '{SCHEMA_DUMP_FILE}': a database loaded from it \
+             lacks it"
+        );
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -497,22 +691,57 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             crate::doctor::check_migrations::<H>()?;
-            db::cli_migrator::<H>(&app_context.db).up().await?;
-            db::say_unconverted_values(&app_context.db).await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.up()).await?;
+            after_migrating::<H>(app_context).await?;
+        }
+        RunDbCommand::MigrateTo(version) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_to::<H>(app_context, version).await?;
+        }
+        RunDbCommand::MigrateUp(version) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_one::<H>(app_context, version, Direction::Up).await?;
+        }
+        RunDbCommand::MigrateDown(version) => {
+            migrate_one::<H>(app_context, version, Direction::Down).await?;
+        }
+        RunDbCommand::Forward(steps) => {
+            crate::doctor::check_migrations::<H>()?;
+            migrate_forward::<H>(app_context, steps).await?;
+        }
+        RunDbCommand::MigrateReset => {
+            crate::doctor::check_migrations::<H>()?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
-            crate::doctor::warn_of_schema::<H>(&app_context.db).await;
+        }
+        RunDbCommand::Version => {
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            let version = migrator.current_version().await?;
+            say!("Current version: {}", version.unwrap_or(0));
+        }
+        RunDbCommand::AbortIfPendingMigrations => {
+            crate::doctor::check_migrations::<H>()?;
+            db::cli_migrator::<H>(&app_context.db)
+                .check_pending()
+                .await?;
         }
         RunDbCommand::Down(steps) => {
-            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
+            db::rollback::<H>(&app_context.db, steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            let done = runs.finish(runs.migrator.redo(steps)).await?.len();
+            // Each one went down and up.
+            say_redone(done / 2, steps);
         }
         RunDbCommand::Reset => {
             // Before the reset empties the database.
             let seeds = Path::new(SEED_DIR);
             refuse_old_seeds(Path::new(""), seeds)?;
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
             unless_no_seeds(H::seed(app_context, seeds).await, seeds)?;
             crate::attachments::finish_deletes().await;
@@ -520,8 +749,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Status => {
             tracing::warn!("status:");
             crate::doctor::check_migrations::<H>()?;
-            say!("{}", db::status_table::<H>(&app_context.db).await?);
-            db::say_unconverted_values(&app_context.db).await?;
+            db::show_status::<H>(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -529,61 +757,49 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
-            tracing::warn!(reset = reset, from = %from.display(), "seed:");
-            // Before `--reset` empties the database.
-            refuse_old_seeds(Path::new(""), &from)?;
-
-            if dump {
-                H::dump(app_context, &from).await?;
-            } else {
-                if reset {
-                    db::cli_migrator::<H>(&app_context.db).reset().await?;
-                    set_up_queue(app_context).await?;
-                }
-                H::seed(app_context, &from).await?;
-                finish_database_work(app_context).await;
-            }
+            run_seeds::<H>(app_context, &from, reset, dump).await?;
         }
         RunDbCommand::Schema => {
-            let schema = db::dump_schema(&app_context.db).await?;
-            if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::write(SCHEMA_DUMP_FILE, schema.render())?;
-            say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
-            for object in &schema.not_dumped {
-                say!(
-                    "warning: {object} is not in '{SCHEMA_DUMP_FILE}': a database loaded from it \
-                     lacks it"
-                );
-            }
+            write_schema(app_context).await?;
         }
         RunDbCommand::SchemaLoad => {
-            db::refuse_in_production(&app_context.environment, "db schema load")?;
-            let schema = H::schema().ok_or_else(|| {
-                Error::string(&format!(
-                    "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
-                     which also returns it from `Hooks::schema` in src/app.rs"
-                ))
-            })?;
-            db::cli_migrator::<H>(&app_context.db)
-                .load_schema(schema)
-                .await?;
-            set_up_queue(app_context).await?;
+            load_schema::<H>(app_context).await?;
         }
         RunDbCommand::Prepare => {
             prepare_database::<H>(app_context).await?;
         }
         RunDbCommand::FixturesLoad(from) => {
             db::check_imported::<H>(&app_context.db).await?;
+            must_be_folder(&from, "tests/fixtures")?;
             let loaded = db::load_fixtures(&app_context.db, &from).await?;
-            println!("Loaded {loaded} fixture rows from '{}'", from.display());
+            say!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
         RunDbCommand::MigrationsImport { dry_run } => {
             db::import_migrations::<H>(&app_context.db, dry_run).await?;
         }
+        RunDbCommand::MigrationsRepair(mark) => {
+            db::repair::<H>(&app_context.db, mark).await?;
+        }
     }
     Ok(())
+}
+
+/// `db schema load`: empties the database and builds it from `Hooks::schema`.
+#[cfg(loco_db)]
+async fn load_schema<H: Hooks>(app_context: &AppContext) -> Result<()> {
+    db::refuse_in_production(&app_context.environment, "db schema load")?;
+    let schema = H::schema().ok_or_else(|| {
+        Error::string(&format!(
+            "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
+             which also returns it from `Hooks::schema` in src/app.rs"
+        ))
+    })?;
+    let runs = db::cli_runs::<H>(&app_context.db);
+    runs.finish(runs.migrator.load_schema(schema)).await?;
+    if let Some(message) = db::unapplied_migrations::<H>(&app_context.db).await? {
+        say!("Warning: the schema is older than the code. {message}");
+    }
+    set_up_queue(app_context).await
 }
 
 /// Initializes the application context by loading configuration and
@@ -605,6 +821,10 @@ pub async fn create_context<H: Hooks>(
 pub(crate) enum Pinned {
     /// A pool.
     No,
+    /// Not at all: the server cannot be reached. For a command that reads the
+    /// app and not its database (`middleware`, `doctor`).
+    #[cfg(all(loco_db, feature = "cli"))]
+    Offline,
     /// One transaction that is never committed: a test's database
     /// ([`loco_orm::Db::pinned`]).
     #[cfg(all(loco_db, feature = "testing"))]
@@ -613,6 +833,43 @@ pub(crate) enum Pinned {
     /// console's database ([`loco_orm::Db::pinned_protected`]).
     #[cfg(all(loco_db, feature = "console"))]
     Protected(loco_orm::Protection),
+}
+
+impl Pinned {
+    const fn is_offline(self) -> bool {
+        #[cfg(all(loco_db, feature = "cli"))]
+        return matches!(self, Self::Offline);
+        #[cfg(not(all(loco_db, feature = "cli")))]
+        return false;
+    }
+
+    #[cfg(loco_db)]
+    async fn open(
+        self,
+        config: &crate::config::Database,
+        clock: &crate::clock::Clock,
+    ) -> Result<loco_orm::Db> {
+        if self.is_offline() {
+            db::offline(config).await
+        } else {
+            db::open(config, clock).await
+        }
+    }
+
+    /// `db` as this says.
+    #[cfg(loco_db)]
+    #[allow(clippy::unused_async)]
+    async fn pin(self, db: loco_orm::Db) -> Result<loco_orm::Db> {
+        Ok(match self {
+            Self::No => db,
+            #[cfg(feature = "cli")]
+            Self::Offline => db,
+            #[cfg(feature = "testing")]
+            Self::Yes => db.pinned().await?,
+            #[cfg(feature = "console")]
+            Self::Protected(protection) => db.pinned_protected(protection).await?,
+        })
+    }
 }
 
 /// Warn about a configuration that works badly, and refuse one that cannot work.
@@ -657,8 +914,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Built before the database (and the cache) so every one of them reads the
     // app's clock.
     let clock = crate::clock::Clock::system();
+    let offline = pinned.is_offline();
     #[cfg(loco_db)]
-    let db = db::open(&config.database, &clock).await?;
+    let db = pinned.open(&config.database, &clock).await?;
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
@@ -670,13 +928,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Everything built from here on (the cache, the hooks, the router) holds
     // the pinned handle, so all of it runs inside its transaction.
     #[cfg(loco_db)]
-    let db = match pinned {
-        Pinned::No => db,
-        #[cfg(feature = "testing")]
-        Pinned::Yes => db.pinned().await?,
-        #[cfg(feature = "console")]
-        Pinned::Protected(protection) => db.pinned_protected(protection).await?,
-    };
+    let db = pinned.pin(db).await?;
     #[cfg(not(loco_db))]
     let _ = pinned;
 
@@ -698,7 +950,12 @@ pub(crate) async fn create_context_on<H: Hooks>(
         ));
     }
 
-    let queue_provider = bgworker::create_queue_provider(&config).await?;
+    // The queue is often in the same database.
+    let queue_provider = if offline {
+        None
+    } else {
+        bgworker::create_queue_provider(&config).await?
+    };
     #[cfg(loco_db)]
     let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
     #[cfg(not(loco_db))]

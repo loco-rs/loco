@@ -7912,7 +7912,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 23
+      "schema_queries": 23,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::LegacyPrimaryKeyTest::V5_0#test_add_column_with_legacy_primary_key_should_be_integer",
@@ -8144,7 +8145,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 22
+      "schema_queries": 22,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/compatibility_test.rb::LegacyPrimaryKeyTest::V5_0#test_legacy_integer_primary_key_should_not_be_auto_incremented",

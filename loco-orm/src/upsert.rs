@@ -558,7 +558,11 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
                     Node::Case {
                         operand: None,
                         arms: vec![(unchanged, Node::column(M::TABLE, stamp))],
-                        otherwise: Some(Box::new(Node::Bind(stamp_bind::<M>(stamp, now)))),
+                        otherwise: Some(Box::new(Node::Bind(stamp_bind(
+                            crate::facts::facts::<M>(),
+                            stamp,
+                            now,
+                        )))),
                     },
                 ));
             }
@@ -624,7 +628,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         E: Executor + Suits<MultiStatement>,
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
-        let columns = column_names::<M>();
+        let columns = column_names(crate::facts::facts::<M>());
         let asts = self
             .hashed()
             .await?
@@ -672,7 +676,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
-        let columns = column_names::<M>();
+        let columns = column_names(crate::facts::facts::<M>());
         let mut stored = None;
         for ast in self
             .hashed()

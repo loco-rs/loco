@@ -188,13 +188,13 @@ A request can have 100 headers, and gets `431` with more. A body can have 2 MB u
 
 HTTP/2 is off by default, as it is in axum. Turn on Loco's `http2` feature if a proxy in front of the app speaks unencrypted HTTP/2 to it.
 
-Forgery protection is one of those middlewares, off by default:
+Forgery protection is one of those middlewares, on by default in an app with `auth.session`:
 
 ```yaml
 server:
   middlewares:
     forgery_protection:
-      enable: true       # optional, default false
+      enable: true       # optional, default true
       mode: header       # header (default) | token (needs the `auth` feature)
       exempt: []         # path prefixes never checked
       trusted_origins: [] # extra origins allowed to post
@@ -310,7 +310,7 @@ logger:
 | `logger.level` | `logger::LogLevel` | required | `logger.rs:34`. Variants: `off`, `trace`, `debug`, `info` (enum's own `#[default]`, but the field itself has no `#[serde(default)]` so it must be present in YAML), `warn`, `error` (`src/logger.rs:15-36`) |
 | `logger.format` | `logger::Format` | required | `logger.rs:39`. Variants: `compact` (`#[default]`), `pretty`, `json` (`src/logger.rs:39-48`) |
 | `logger.override_filter` | `Option<String>` | optional | `logger.rs:45`. A `tracing-subscriber` `EnvFilter` directive string |
-| `logger.filter_parameters` | `Option<Vec<String>>` | optional | A value whose name contains one of these parts is logged as `[FILTERED]`. Replaces the default: `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`. `card_number` is not in it. `#[encrypts]` column names are added. Also applies to panic text, database errors and `cargo loco jobs`. See [Configure logging](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) |
+| `logger.filter_parameters` | `Option<Vec<String>>` | optional | A value whose name contains one of these parts is logged as `[FILTERED]`. Replaces the default: `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `card_number`. `#[encrypts]` column names are added. Also applies to panic text, database errors and `cargo loco jobs`. See [Configure logging](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) |
 | `logger.file_appender` | `Option<LoggerFileAppender>` | optional | `logger.rs:48` |
 | `logger.file_appender.enable` | `bool` | required within block | `logger.rs:54` |
 | `logger.file_appender.non_blocking` | `bool` | optional — `#[serde(default)]` | `logger.rs:57-58` |

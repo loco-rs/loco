@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
-use sqlx::Row as _;
+use sqlx::{ConnectOptions as _, Row as _};
 
 use super::{translate, translate_for, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
@@ -54,13 +54,13 @@ struct Canceller {
 #[derive(Default)]
 struct CancelQueue {
     running: bool,
-    calls: Vec<(i64, tokio::sync::oneshot::Sender<()>)>,
+    calls: Vec<(i64, tokio::sync::oneshot::Sender<bool>)>,
 }
 
 impl CancelQueue {
     /// The calls still wanted, without those that were taken back. With none left the worker is
     /// done, and the next call starts another.
-    fn take(&mut self) -> Vec<(i64, tokio::sync::oneshot::Sender<()>)> {
+    fn take(&mut self) -> Vec<(i64, tokio::sync::oneshot::Sender<bool>)> {
         self.calls.retain(|(_, done)| !done.is_closed());
         self.running = !self.calls.is_empty();
         std::mem::take(&mut self.calls)
@@ -74,8 +74,8 @@ impl Canceller {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Returns once the server has signalled `pid`, or the attempt failed.
-    async fn cancel(self: std::sync::Arc<Self>, pid: i64) {
+    /// `true` once the server has signalled `pid`, `false` when the attempt failed.
+    async fn cancel(self: std::sync::Arc<Self>, pid: i64) -> bool {
         let (tx, done) = tokio::sync::oneshot::channel();
         let start = {
             let mut queue = self.queue();
@@ -85,7 +85,7 @@ impl Canceller {
         if start {
             tokio::spawn(async move { self.work().await });
         }
-        let _ = done.await;
+        done.await.unwrap_or(false)
     }
 
     async fn work(&self) {
@@ -124,6 +124,9 @@ impl Canceller {
                     .execute(&mut conn);
             if !matches!(tokio::time::timeout(self.limit, sent).await, Ok(Ok(_))) {
                 return;
+            }
+            for (_, done) in calls {
+                let _ = done.send(true);
             }
             calls = self.queue().take();
         }
@@ -267,7 +270,9 @@ pub(super) async fn connect(
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
-        .options(startup);
+        .options(startup)
+        // The driver would log every statement with its literals; `loco_orm::sql` logs them.
+        .disable_statement_logging();
     let connect: super::slots::Connector<super::PgLink> = {
         let options = options.clone();
         std::sync::Arc::new(move || {
@@ -553,9 +558,7 @@ where
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .fetch_all(executor)
-            .await
+        super::read_all!(query.fetch(executor))
             .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
     })
     .await;
@@ -733,6 +736,18 @@ async fn copy_or_run_inner(
     Ok(done.rows_affected())
 }
 
+/// Whether the answer to `sql` is short whatever it does: it writes and returns no rows.
+pub(super) fn answers_briefly(sql: &str) -> bool {
+    let word = sql.split_whitespace().next().unwrap_or_default();
+    ["insert", "update", "delete"]
+        .iter()
+        .any(|w| word.eq_ignore_ascii_case(w))
+        && !sql.to_ascii_lowercase().contains("returning")
+}
+
+/// How long the rest of a stream nobody listens to is read before its statement is stopped.
+const STREAM_GRACE: std::time::Duration = std::time::Duration::from_millis(10);
+
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the
 /// connection stays with this task until the cursor is drained or dropped. `false`: it stopped with
 /// rows still to come.
@@ -761,7 +776,20 @@ where
     let mut ended = true;
     let result = super::warnings::watch(&cfg.warnings, &sql, async {
         let mut rows = query.fetch(executor);
-        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+        let mut left = std::pin::pin!(out.closed());
+        loop {
+            // `None`: the receiver left while the server was still working.
+            let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
+                std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
+                ready => ready.map(Some),
+            });
+            let Some(next) = next.await else {
+                ended = rest_ends(&mut rows).await;
+                return Err(crate::error::Error::PoolClosed);
+            };
+            let Some(next) = next else {
+                return Ok(());
+            };
             let item = match next {
                 Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
                 Err(e) => Err(super::attach(
@@ -776,20 +804,55 @@ where
                 Err(crate::error::Error::ConnectionLost { .. } | crate::error::Error::PoolClosed)
             );
             let failed = item.is_err();
-            let left = out.send(item).await.is_err();
-            if left || failed {
-                ended &= failed;
+            let gone = out.send(item).await.is_err();
+            if gone && !failed {
+                ended = rest_ends(&mut rows).await;
+            }
+            if gone || failed {
                 // Already reported (or nobody is listening): no warning verdict on top.
                 return Err(crate::error::Error::PoolClosed);
             }
         }
-        Ok(())
     })
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
     }
     ended
+}
+
+type Rows<'a, T> = std::pin::Pin<Box<dyn futures_core::Stream<Item = T> + Send + 'a>>;
+
+/// Read the rows nobody wants any more, for a moment: often the server has sent the last one
+/// already. `true` when the statement has ended and the connection is ready for the next one.
+async fn rest_ends(rows: &mut Rows<'_, std::result::Result<PgRow, sqlx::Error>>) -> bool {
+    let rest = async {
+        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+            if let Err(error) = next {
+                return matches!(error, sqlx::Error::Database(_));
+            }
+            tokio::task::consume_budget().await;
+        }
+        true
+    };
+    matches!(tokio::time::timeout(STREAM_GRACE, rest).await, Ok(true))
+}
+
+/// Read an answer to its end and return the number of rows the statement changed.
+async fn read_past(
+    mut answer: Rows<
+        '_,
+        std::result::Result<sqlx::Either<sqlx::postgres::PgQueryResult, PgRow>, sqlx::Error>,
+    >,
+) -> std::result::Result<u64, sqlx::Error> {
+    let mut changed = 0;
+    while let Some(next) = std::future::poll_fn(|cx| answer.as_mut().poll_next(cx)).await {
+        match next? {
+            sqlx::Either::Left(done) => changed += done.rows_affected(),
+            sqlx::Either::Right(_) => tokio::task::consume_budget().await,
+        }
+    }
+    Ok(changed)
 }
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
@@ -847,8 +910,7 @@ where
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .execute(executor)
+        read_past(sqlx::Executor::fetch_many(executor, query))
             .await
             .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
     })
@@ -857,7 +919,7 @@ where
         Ok(done) => done,
         Err(error) => return Err(rejected.named(error, &statement, cfg).await),
     };
-    Ok(done.rows_affected())
+    Ok(done)
 }
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {
@@ -978,15 +1040,7 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Op
     if plain {
         return row
             .try_get::<Option<NaiveDateTime>, _>(index)
-            .map(|v| {
-                v.map(|n| {
-                    if local {
-                        super::local_instant(n)
-                    } else {
-                        n.and_utc()
-                    }
-                })
-            })
+            .map(|v| v.map(|n| instant(n, local)))
             .map_err(|e| fail(index, e));
     }
     row.try_get::<Option<Timestamp>, _>(index)
@@ -1032,6 +1086,80 @@ exact! {
 }
 
 arrays!(exact);
+
+/// An array read as `$t`, or else as the first of the other element types that it holds, converted as
+/// a single value of that type is. The error is the one for `$t`.
+macro_rules! converted {
+    ($row:ident, $index:ident, $t:ty $(, $from:ty => $convert:expr)+) => {{
+        let first = match $row.try_get::<Option<Vec<$t>>, _>($index) {
+            Ok(items) => return Ok(items),
+            Err(error) => error,
+        };
+        $(
+            if let Ok(items) = $row.try_get::<Option<Vec<$from>>, _>($index) {
+                return Ok(items.map(|items| items.into_iter().map($convert).collect()));
+            }
+        )+
+        Err(fail($index, first))
+    }};
+}
+
+#[allow(clippy::cast_possible_truncation, reason = "as a single `f32` is read")]
+const fn narrowed(wide: f64) -> f32 {
+    wide as f32
+}
+
+/// A `timestamp` as an instant: UTC, or process-zone wall time under `:local`.
+fn instant(naive: NaiveDateTime, local: bool) -> Timestamp {
+    if local {
+        super::local_instant(naive)
+    } else {
+        naive.and_utc()
+    }
+}
+
+pub(super) fn get_array_i32(row: &PgRow, index: usize) -> Result<Option<Vec<i32>>> {
+    converted!(row, index, i32, i16 => i32::from)
+}
+
+pub(super) fn get_array_opt_i32(row: &PgRow, index: usize) -> Result<Option<Vec<Option<i32>>>> {
+    converted!(row, index, Option<i32>, Option<i16> => |v| v.map(i32::from))
+}
+
+pub(super) fn get_array_i64(row: &PgRow, index: usize) -> Result<Option<Vec<i64>>> {
+    converted!(row, index, i64, i32 => i64::from, i16 => i64::from)
+}
+
+pub(super) fn get_array_opt_i64(row: &PgRow, index: usize) -> Result<Option<Vec<Option<i64>>>> {
+    converted!(row, index, Option<i64>,
+        Option<i32> => |v| v.map(i64::from),
+        Option<i16> => |v| v.map(i64::from))
+}
+
+pub(super) fn get_array_f32(row: &PgRow, index: usize) -> Result<Option<Vec<f32>>> {
+    converted!(row, index, f32, f64 => narrowed)
+}
+
+pub(super) fn get_array_opt_f32(row: &PgRow, index: usize) -> Result<Option<Vec<Option<f32>>>> {
+    converted!(row, index, Option<f32>, Option<f64> => |v| v.map(narrowed))
+}
+
+pub(super) fn get_array_timestamp(
+    row: &PgRow,
+    index: usize,
+    local: bool,
+) -> Result<Option<Vec<Timestamp>>> {
+    converted!(row, index, Timestamp, NaiveDateTime => |n| instant(n, local))
+}
+
+pub(super) fn get_array_opt_timestamp(
+    row: &PgRow,
+    index: usize,
+    local: bool,
+) -> Result<Option<Vec<Option<Timestamp>>>> {
+    converted!(row, index, Option<Timestamp>,
+        Option<NaiveDateTime> => |v| v.map(|n| instant(n, local)))
+}
 
 /// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
 /// compatibility rules.

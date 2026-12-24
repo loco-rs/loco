@@ -110,7 +110,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_by_does_not_use_statement_cache_if_table_name_is_changed",
@@ -250,7 +251,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_or_create_by",
@@ -353,7 +355,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_out_of_range_bind_value_returns_an_empty_result",
@@ -388,7 +391,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_out_of_range_bind_value_returns_an_empty_result_when_async",
@@ -1260,7 +1264,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_with_strictly_cast_attribute",

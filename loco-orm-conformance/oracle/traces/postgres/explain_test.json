@@ -233,7 +233,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_average",
@@ -828,7 +829,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_pluck_with_args",

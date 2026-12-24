@@ -15,7 +15,7 @@ use crate::error::Result;
 use crate::exec::Executor;
 use crate::filter::Active;
 use crate::migrate::reflect::{DbColumn, Reflect};
-use crate::model::{Column, Model};
+use crate::model::{Column, ColumnInfo, Model};
 use crate::types::Bind;
 use crate::write::dirty::ColumnRef;
 
@@ -200,13 +200,27 @@ pub fn literal(bind: &Bind) -> String {
 /// NULL is `nil`; a filtered column is `[FILTERED]`.
 #[must_use]
 pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
+    attribute_of(M::COLUMNS, &masked::<M>, field, bind)
+}
+
+/// Whether a filter hides the values of the struct field.
+fn masked<M: Model>(field: &str) -> bool {
+    Active::<M>::of().shown(field, &()).is_some()
+}
+
+fn attribute_of(
+    columns: &'static [ColumnInfo],
+    masked: &dyn Fn(&str) -> bool,
+    field: &str,
+    bind: &Bind,
+) -> String {
     if matches!(bind, Bind::Null(_)) {
         return "nil".to_owned();
     }
-    if Active::<M>::of().shown(field, &()).is_some() {
+    if masked(field) {
         return "[FILTERED]".to_owned();
     }
-    let decoded = M::COLUMNS
+    let decoded = columns
         .iter()
         .find(|c| c.field == field)
         .and_then(|c| c.inspect)
@@ -379,21 +393,40 @@ pub fn lines<M: Model>(
     only: Option<&[&'static str]>,
     hook: &dyn Fn(ColumnRef<M>, String) -> String,
 ) -> Vec<(&'static str, String)> {
+    lines_of(
+        M::COLUMNS,
+        &masked::<M>,
+        binds,
+        extra,
+        only,
+        &|name, shown| hook(ColumnRef::named(name), shown),
+    )
+}
+
+fn lines_of(
+    columns: &'static [ColumnInfo],
+    masked: &dyn Fn(&str) -> bool,
+    binds: &[Bind],
+    extra: &[(&'static str, Bind)],
+    only: Option<&[&'static str]>,
+    hook: &dyn Fn(&'static str, String) -> String,
+) -> Vec<(&'static str, String)> {
     let one = |name: &str| -> Option<(&'static str, String)> {
-        let (name, shown) = if let Some(at) = crate::model::column_index(M::COLUMNS, name) {
-            let c = &M::COLUMNS[at];
-            let shown = binds
-                .get(at)
-                .map_or_else(|| "nil".to_owned(), |b| attribute::<M>(c.field, b));
+        let (name, shown) = if let Some(at) = crate::model::column_index(columns, name) {
+            let c = &columns[at];
+            let shown = binds.get(at).map_or_else(
+                || "nil".to_owned(),
+                |b| attribute_of(columns, masked, c.field, b),
+            );
             (c.name, shown)
         } else {
             let (n, b) = extra.iter().find(|(n, _)| *n == name)?;
-            (*n, attribute::<M>(n, b))
+            (*n, attribute_of(columns, masked, n, b))
         };
-        Some((name, hook(ColumnRef::named(name), shown)))
+        Some((name, hook(name, shown)))
     };
     match only {
-        None => M::COLUMNS
+        None => columns
             .iter()
             .take(binds.len())
             .map(|c| c.name)
@@ -408,8 +441,12 @@ pub fn lines<M: Model>(
 #[doc(hidden)]
 #[must_use]
 pub fn text<M: Model>(lines: &[(&'static str, String)]) -> String {
+    text_of(M::NAME, lines)
+}
+
+fn text_of(model: &str, lines: &[(&'static str, String)]) -> String {
     let list: Vec<String> = lines.iter().map(|(n, v)| format!("{n}: {v}")).collect();
-    format!("#<{} {}>", M::NAME, list.join(", "))
+    format!("#<{model} {}>", list.join(", "))
 }
 
 /// Ruby's `PP.pp(record)` output (`pretty_print`, width 79): `#<Topic:0x… id: 1>` on one line when
@@ -433,7 +470,16 @@ pub fn pretty_at<M: Model>(
     lines: &[(&'static str, String)],
     indent: usize,
 ) -> String {
-    let head = format!("#<{}:0x{address:016x}", M::NAME);
+    pretty_of(M::NAME, address, lines, indent)
+}
+
+fn pretty_of(
+    model: &str,
+    address: usize,
+    lines: &[(&'static str, String)],
+    indent: usize,
+) -> String {
+    let head = format!("#<{model}:0x{address:016x}");
     let flat = lines.iter().fold(String::new(), |mut flat, (n, v)| {
         let _ = std::fmt::Write::write_fmt(&mut flat, format_args!(" {n}: {v},"));
         flat

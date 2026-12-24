@@ -45,7 +45,8 @@ async fn a_wrong_password_does_not() -> Result<()> {
         let res = app.request.post("/api/session").json(&body).await;
         res.assert_status_unauthorized();
     }
-    assert_eq!(Session::query().count().on(&app.ctx.db).await?, 0);
+    let sessions = app.scope(async { Session::query().count().await }).await?;
+    assert_eq!(sessions, 0);
     Ok(())
 }
 
@@ -59,7 +60,7 @@ async fn old_sessions_can_be_purged() -> Result<()> {
     app.ctx.clock.travel(chrono::Duration::days(20));
 
     assert_eq!(app.scope(Session::purge_older_than(30)).await?, 1);
-    let left = Session::query().all().on(&app.ctx.db).await?;
+    let left = app.scope(async { Session::query().all().await }).await?;
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].token, recent.token);
     Ok(())

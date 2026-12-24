@@ -8,10 +8,11 @@ injections:
   append: true
   content: "pub mod {{ file_name }};"
 - into: src/app.rs
-  before: "// tasks-inject"
-  content: "        tasks.register(tasks::{{file_name}}::{{module_name}});"
+  at: tasks
+  skip_if: "tasks::{{file_name}}::{{module_name}}\\)"
+  content: "        tasks.register(crate::tasks::{{file_name}}::{{module_name}});"
 ---
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct {{module_name}};
 impl Task for {{module_name}} {
@@ -30,7 +31,7 @@ impl Task for {{module_name}} {
         // `cargo loco task {{name}} key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
-        println!("Task {{module_name}} generated");
+        say_args(format_args!("Task {{module_name}} generated"));
         std::future::ready(Ok(()))
     }
 }

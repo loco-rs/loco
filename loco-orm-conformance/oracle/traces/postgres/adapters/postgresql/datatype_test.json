@@ -366,7 +366,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_update_large_time_in_seconds",
@@ -585,7 +586,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlInternalDataTypeTest#test_char_column_type",

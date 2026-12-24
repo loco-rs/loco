@@ -189,7 +189,7 @@ before that:
 | Said at boot | Then, at the first query |
 |---|---|
 | `` `SluggedPost.slug`: the table `posts` has no such column. Write the migration that adds it, or run `cargo loco db migrate` `` | `database error: no such column: posts.slug` on SQLite, `database error: column posts.slug does not exist` on PostgreSQL |
-| `` `Comment`: the table `comments` does not exist. Write the migration that creates it, or run `cargo loco db migrate` `` | `database error: no such table: comments` on SQLite, `database error: relation "comments" does not exist` on PostgreSQL |
+| `` `Comment`: the table `comments` does not exist. Run `cargo loco db prepare`, or write the migration that creates it `` | `database error: no such table: comments` on SQLite, `database error: relation "comments" does not exist` on PostgreSQL |
 | `` `Post.subtitle`: the column accepts NULL, and reading one fails. Declare the field as an `Option`, or make the column NOT NULL in a migration `` | `cannot decode Post.subtitle: NULL in a column declared NOT NULL`, at the first row that has a `NULL` |
 
 Related compile errors, all from the `#[model]` struct:
@@ -331,7 +331,7 @@ order; most of these disappear a step at a time.
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
 | ``unknown `#[validate]` rule`` with a `message` | The message goes inside the rule: `email(message = "..")`, `length(minimum = 2, message = "..")`. An E0599 on `!` beside it goes with it. |
 | `cannot find trait Authenticable` (E0405) | `impl SessionUser for User`: `find_by_claims` and `find_by_api_key` take the context, and `CurrentUser<User>` replaces the extractors (`recipes/auth.md`). |
-| `Run<..> is not a future` at `app.scope(..)` (E0277) | Await inside it: `app.scope(async { Post::count().await }).await`. |
+| `async closure does not implement FnMut because it captures state` or `captured variable cannot escape FnMut closure body` at `find_in_batches(..)`, `find_each(..)` | The closure changes a variable outside it. Do that before the `async` part: `\|rows\| { out.extend(rows); async { Ok(()) } }`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
@@ -350,6 +350,8 @@ At run time:
 | Message | Fix |
 |---|---|
 | `this database was migrated by Loco 1.x .. Nothing was changed` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
+| `migration .. stopped half way` | It does not run in a transaction and failed. Read the cause above the message, correct it, run `cargo loco db migrations repair`, then `cargo loco db migrate`. If parts of the migration are in the database, undo them by hand and add `--reverted`, or finish them by hand and add `--applied`. |
+| `migration .. failed and was undone` from `db rollback` | Nothing of the failed migration is left. Correct it and run `cargo loco db migrate`. `cargo loco db rollback 1` reverts the migration before it. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
@@ -360,8 +362,10 @@ These compile, and some of them answer 200:
 
 | Message | Cause and fix |
 |---|---|
-| warning or error: ``unused `loco_rs::loco_orm::Run` that must be used``, with the note `a statement does nothing until it is awaited` | The `.await` is missing. New apps have `unused_must_use = "deny"` under `[lints.rust]` in `Cargo.toml`, which makes it an error; add it to an older app. |
-| clippy: `non-binding let on a result of a #[must_use] function` or `.. on an expression with #[must_use] type` (`let_underscore_must_use`) | `let _ = post.destroy();` runs nothing, and `let _ = post.destroy().await;` hides the error. Write `post.destroy().await?;`. New apps deny it under `[lints.clippy]`. `let _deleted = post.destroy();` is not caught. |
+| warning or error: ``unused `loco_rs::loco_orm::Run` that must be used``, with the note ``a statement does nothing until it is awaited: add `.await` `` | The `.await` is missing. Add it; the compiler's own suggestion, `let _ = ...`, only hides the warning, and the statement still does not run. New apps have `unused_must_use = "deny"` under `[lints.rust]` in `Cargo.toml`, which makes it an error; add it to an older app. |
+| clippy: `non-binding let on a result of a #[must_use] function` or `.. on an expression with #[must_use] type` (`let_underscore_must_use`) | `let _ = post.destroy();` runs nothing, and `let _ = post.destroy().await;` hides the error. Write `post.destroy().await?;`. New apps deny it under `[lints.clippy]`. `let _deleted = post.destroy();` is not caught; the log names it, see the next row. |
+| in the log: ``a write was built and never awaited, so it did not run: add `.await` ``, with `place=src/controllers/posts.rs:41:13` | The same mistake where the compiler cannot see it: `let _ = post.destroy();`, or `let _deleted = post.destroy();`. `place` is the write. Logged by debug builds only. |
+| `missing attribute 'body' for Post` | `Partial::get(Post::body)` on a row from `select_partial(..)` that did not name the column (Rails' `MissingAttributeError`). Add the column to the select. |
 | ``configuration: no database in scope: run this inside db.scope(..) or name the database with .on(&db). A task started with `tokio::spawn` is outside the scope: start it with Loco's `spawn` `` | A query in a `tokio::spawn`ed task. When nobody awaits the task the request still answers 200; the error is in the log as `a statement did not run, and its error was dropped`, and goes to `ctx.errors`. Use `loco_rs::spawn`, or a job. |
 | ``configuration: a transaction opened with `begin()` is open here, and this statement does not name it: it would run on another connection, outside the transaction. Add `.on(&tx)`, or use `db.transaction(..)`, whose block runs its statements in the transaction. To run it outside on purpose, name the database: `.on(&db)` `` | As it says. Prefer the block: it commits and rolls back by itself. |
 | ``the response was not sent: `app::views::PostView` does not serialize to JSON: key must be a string. What the handler wrote to the database before this is saved`` | The 500 came after the write, as when a Rails view raises. Fix the type (here a map whose keys are not strings). The same goes for any error after a commit, such as `no route runs the handler` from `path()` (§14): what must not be saved without the response goes in the same `transaction(..)` block. |
@@ -391,6 +395,20 @@ client or driver, hashing, image work, a long loop.
 | a load balancer reports resets on reused connections | `server.timeouts.idle` (65 s) must be longer than the balancer's idle time |
 | a request is cut off at a deploy | It took longer than `shutdown_timeout` (25 s). Long work belongs in a job |
 
+## 19. A message at run time, and what it asks for
+
+| Message | Do this |
+|---|---|
+| ``fixtures posts `one`: `titel` is neither a column of `posts` nor a reference; its columns are ..`` | Correct the key in the fixture file, or add the column with a migration. |
+| `cache.kind is Null, which stores nothing`, or `ctx.cache.get(..)` that never finds anything | Add `cache: {kind: InMem}` to `config/<env>.yaml`: `recipes/cache.md`. |
+| `attempting to send email but no email sender configured` | Set `mailer.smtp` with `enable: true` in `config/<env>.yaml`, or `mailer.stub: true` in a test. |
+| ``the name `posts` is taken twice`` | Name one of the two routes something else with `.name("..")`. `cargo loco routes` fails with the same text. |
+| `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
+| `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
+| `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
+| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production the log line `controller_error` does. |
+| `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. |
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors
@@ -403,6 +421,8 @@ that look like defects in what you wrote:
 | `could not connect to database "x" at host:port: ..` | The text gives the reason (refused, login, no such database, TLS, too many clients) and what to check. The pool is not too small. |
 | `all pooled connections were in use` | The pool is too small for the load, or something holds a connection for long (a transaction around an HTTP call). |
 | `the database is locked: waited 5.000 seconds ..` (SQLite) | Another connection held the write lock that long. Keep write transactions short. |
+| `Database not found: x at ..`, or `doctor` reports missing tables | `cargo loco db prepare` creates the database, its tables and the queue's, and loads the seeds. |
+| `cannot listen on 127.0.0.1:5150: ..` | Another process has the port. Stop it, or `cargo loco start --port 5151`. |
 | Build dies with `killed` / `stopped` and no error | Out of memory. Rebuild with fewer jobs. |
 | `couldn't read .../out/bindgen.rs: No such file` | A previous build was killed mid-compile, leaving a partial target directory |
 

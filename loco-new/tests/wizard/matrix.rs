@@ -511,6 +511,8 @@ fn a_scaffold_builds_on_every_frontend() {
                     "content:text!",
                     "published:bool!",
                     "views:int!",
+                    "summary:text",
+                    "rating:int",
                 ],
                 "development",
             );

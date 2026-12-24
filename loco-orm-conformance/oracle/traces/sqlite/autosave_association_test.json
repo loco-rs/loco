@@ -2265,7 +2265,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationOnAHasAndBelongsToManyAssociation#test_should_automatically_validate_the_associated_models",
@@ -9146,7 +9147,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationOnAHasOneAssociation#test_changed_for_autosave_should_handle_cycles",
@@ -10054,7 +10056,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationOnAHasOneAssociation#test_should_automatically_save_bang_the_associated_model",
@@ -11118,7 +11121,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationOnAHasOneAssociation#test_should_rollback_any_changes_if_an_exception_occurred_while_saving",
@@ -11806,7 +11810,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationMethodsGeneration#test_should_generate_validation_methods_for_HABTM_associations_with_:validate_=>_true",
@@ -12276,7 +12281,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationsOnAHABTMAssociation#test_should_automatically_validate_associations_with_:validate_=>_true",
@@ -12504,7 +12510,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationsOnAHasManyAssociation#test_rollbacks_whole_transaction_and_raises_ActiveRecord::RecordInvalid_when_associations_fail_to_#save!_due_to_uniqueness_validation_failure",
@@ -13065,7 +13072,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationsOnAHasManyAssociation#test_validations_still_fire_on_unchanged_association_with_custom_validation_context",
@@ -13188,7 +13196,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationsOnAHasOneAssociation#test_should_automatically_validate_associations_with_:validate_=>_true",
@@ -13292,7 +13301,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationValidationsOnAHasOneAssociation#test_should_not_automatically_add_validate_associations_without_:validate_=>_true",
@@ -13596,7 +13606,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationWithTouch#test_autosave_with_touch_should_not_raise_system_stack_error",
@@ -13879,7 +13890,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestAutosaveAssociationsInGeneral#test_autosave_has_one_association_callbacks_get_called_once",
@@ -15181,7 +15193,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnABelongsToAssociation#test_save_fails_for_invalid_belongs_to",
@@ -15312,7 +15325,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnABelongsToAssociation#test_save_succeeds_for_invalid_belongs_to_with_validate_false",
@@ -16130,7 +16144,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnABelongsToAssociation#test_store_association_in_two_relations_with_one_save_in_existing_object_with_values",
@@ -16451,7 +16466,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnABelongsToAssociation#test_store_association_with_a_polymorphic_relationship",
@@ -16561,7 +16577,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnABelongsToAssociation#test_store_two_association_with_one_save",
@@ -19575,7 +19592,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasManyAssociation#test_invalid_adding_before_save",
@@ -20919,7 +20937,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasManyAssociation#test_should_not_load_the_associated_model",
@@ -21521,7 +21540,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes#test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array",
@@ -21788,7 +21808,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes#test_errors_should_be_indexed_when_passed_as_array",
@@ -22148,7 +22169,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes#test_invalid_adding_with_nested_attributes",
@@ -23494,7 +23516,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasOneAssociation#test_callbacks_on_child_when_child_autosaves_parent",
@@ -23902,7 +23925,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasOneAssociation#test_callbacks_on_child_when_parent_autosaves_child_twice",
@@ -24320,7 +24344,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDefaultAutosaveAssociationOnAHasOneAssociation#test_foreign_key_attribute_is_not_set_unless_changed",
@@ -26735,7 +26760,8 @@
         }
       ],
       "trailing_statements": 8,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDestroyAsPartOfAutosaveAssociation#test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed_with_autosave",
@@ -27215,7 +27241,8 @@
         }
       ],
       "trailing_statements": 8,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDestroyAsPartOfAutosaveAssociation#test_should_destroy_a_child_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction",
@@ -28223,7 +28250,8 @@
         }
       ],
       "trailing_statements": 8,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/autosave_association_test.rb::TestDestroyAsPartOfAutosaveAssociation#test_should_not_resave_destroyed_association",

@@ -80,6 +80,10 @@ token verbatim as `&[String]` (feed it to `clap`, or use it as a file list).
 `key:value` tokens are *also* in `cli_arg`; a task picks one view and sticks
 to it.
 
+Before something that cannot be undone, `vars.confirm("Delete 3 posts?").await?`
+asks. `--yes` answers it, and without a terminal the task fails with exit
+status 3 instead of waiting.
+
 The task gets the full `AppContext`: `ctx.db`, `ctx.config`, `ctx.storage`,
 `ctx.mailer`, `ctx.cache`. It runs in its own process and exits.
 
@@ -105,6 +109,9 @@ A standalone file is also supported, but only when you point at it explicitly:
 cargo loco generate scheduler                    # writes config/scheduler.yaml
 cargo loco scheduler --config config/scheduler.yaml --list
 ```
+
+In production, starting a scheduler with `--config` needs `--write` and
+`LOCO_ACTOR`; a deployment names the file in `SCHEDULER_CONFIG` instead.
 
 Writing `config/scheduler.yaml` and running plain `cargo loco scheduler --list`
 gives `Scheduler(Empty)` — the file is never read. This is the most common
@@ -160,7 +167,7 @@ Inspect and run:
 
 ```sh
 cargo loco scheduler --list                  # show the parsed schedule
-cargo loco scheduler --name cleanup_sessions # run one job now
+cargo loco scheduler --name cleanup_sessions # schedule only this job; `cargo loco task` runs one now
 cargo loco scheduler --tag maintenance       # run only tagged jobs
 cargo loco scheduler                         # start the scheduler
 ```

@@ -7,6 +7,7 @@ pub mod dialect;
 mod dml;
 pub mod dot;
 mod expr;
+pub use expr::LONG_ROW_LIST;
 #[cfg(feature = "sqlite")]
 pub use expr::NARROW_FAILS;
 #[cfg(test)]

@@ -7,7 +7,7 @@ injections:
   skip_if: "pub mod sessions;"
   content: "pub mod sessions;"
 - into: "src/routes.rs"
-  after: "fn draw\\("
+  at: routes
   skip_if: "resource!\\(controllers::sessions"
   content: |2-
         routes.layer(RequireAuthentication);

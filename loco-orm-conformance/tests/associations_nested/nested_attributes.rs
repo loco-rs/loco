@@ -2074,3 +2074,83 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
     let built = ship_of(&pirate, &tx).await.unwrap();
     check("L146", &built.pirate_id.map(|id| id.get().to_owned()));
 }
+
+// ---- `assert_respond_to @pirate, :ship_attributes=` ------------------------------------------------------------------
+// The writer is `Graph::nested(Rel, params)`, which compiles only for a relation that accepts nested
+// attributes. What it was given is written by `save`, so the answer is what the database holds after it.
+
+#[tokio::test]
+async fn nested_attributes__test_should_define_an_attribute_writer_method_for_the_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (pirate, ship_) = pirate_with_ship(&tx).await;
+    Graph::of(&pirate)
+        .nested(
+            Pirate::ship,
+            ship(format!(
+                r#"{{"id": {}, "name": "Mayflower"}}"#,
+                ship_.id.get()
+            )),
+        )
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let written = ship_of(&pirate, &tx).await.unwrap();
+    check(
+        "L266",
+        &(written.id == ship_.id && written.name.as_deref() == Some("Mayflower")),
+    );
+}
+
+#[tokio::test]
+async fn nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (ship_, pirate) = ship_with_pirate(&tx).await;
+    Graph::of(&ship_)
+        .nested(
+            Ship::pirate,
+            pirate_p(format!(
+                r#"{{"id": {}, "catchphrase": "Arr"}}"#,
+                pirate.id.get()
+            )),
+        )
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let written = Pirate::find(pirate.id).on(&tx).await.unwrap();
+    check("L467", &(written.catchphrase.as_deref() == Some("Arr")));
+}
+
+#[tokio::test]
+async fn nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `TestNestedAttributesOnAHasManyAssociation`: `birds_attributes=`.
+    let (pirate, _, _) = pirate_with_birds(&tx).await;
+    Graph::of(&pirate)
+        .nested(Pirate::birds, birds(r#"[{"name": "Polly"}]"#))
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let has_many = bird_names(&pirate, &tx).await.contains(&"Polly".to_owned());
+    // `TestNestedAttributesOnAHasAndBelongsToManyAssociation`: `parrots_attributes=`.
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    Graph::of(&pirate)
+        .nested(hc::Pirate::parrots, hc_parrots(r#"[{"name": "Polly"}]"#))
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let habtm = pirate
+        .related(hc::Pirate::parrots)
+        .filter(hc::Parrot::name.eq("Polly"))
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L644", &(has_many && habtm));
+}

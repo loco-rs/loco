@@ -1,6 +1,7 @@
 use super::{AppInfo, GenerateResults, Result};
 use crate as r#gen;
 use crate::RRgen;
+use heck::ToSnakeCase;
 use serde_json::json;
 use std::path::Path;
 
@@ -22,6 +23,8 @@ pub fn generate(
     let mut seen = vec!["index".to_string()];
     let mut stubs = Vec::new();
     for action in actions {
+        // An action is a function, and a function is snake case.
+        let action = &action.to_snake_case();
         if seen.contains(action) {
             continue;
         }

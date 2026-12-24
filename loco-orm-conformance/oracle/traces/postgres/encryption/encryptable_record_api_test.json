@@ -384,7 +384,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_api_test.rb::ActiveRecord::Encryption::EncryptableRecordApiTest#test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non-deterministically_encrypted_attribute",
@@ -1955,7 +1956,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_api_test.rb::ActiveRecord::Encryption::EncryptableRecordApiTest#test_encrypt_will_honor_forced_encoding_for_deterministic_attributes",
@@ -2347,7 +2349,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encryptable_record_api_test.rb::ActiveRecord::Encryption::EncryptableRecordApiTest#test_encrypted_attribute?_returns_false_for_encrypted_attributes_which_content_is_not_encrypted",

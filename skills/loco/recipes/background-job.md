@@ -53,7 +53,7 @@ impl Job for NotifyCommentersJob {
 **Pass the record, not its id.** A model argument is queued as its global id
 (`gid://<app>/Post/42`) and loaded again just before `perform` runs, so the job
 sees the row as it is then, not a stale snapshot. If the row is gone by then,
-the job fails with `Error::NotFound`. `perform` runs with the app's database
+the job fails with `Couldn't find Post with 'id'=42`. `perform` runs with the app's database
 in scope, so ORM calls need no `ctx.db`.
 
 A plain value goes in `Json`, the same wrapper a handler uses:
@@ -142,6 +142,32 @@ the one the job will have. A `db.begin()` guard needs
 runs inside `perform_later` all the same.
 
 Do not wait inside the block for what the job does: it has not started.
+
+## From a model callback
+
+A callback gets no `ctx`; `AppContext::current()` is the app of the request, job
+or task that runs it:
+
+```rust
+#[model(crate = loco_rs::orm, callbacks)]
+pub struct Comment { /* .. */ }
+
+impl Callbacks for Comment {
+    // after the commit, so a rolled-back comment tells nobody
+    async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
+        if matches!(op, Op::Create) {
+            let ctx = AppContext::current().map_err(orm::Error::other)?;
+            NotifyCommentersJob::perform_later(&ctx, self)
+                .await
+                .map_err(orm::Error::other)?;
+        }
+        Ok(())
+    }
+}
+```
+
+Outside an app (a bare `tokio::spawn`, a test that is not in `app.scope(..)`)
+`current()` is an error that says so. Where you have a `ctx`, pass it.
 
 ## Many jobs at once
 

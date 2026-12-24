@@ -17,3 +17,9 @@ auth:
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
+  jwt:
+    # Signs the tokens, in base64. Production reads JWT_SECRET:
+    # `openssl rand -hex 64`.
+    secret: <%= get_env(name="JWT_SECRET") %>
+    # Token expiration time in seconds
+    expiration: 604800 # 7 days

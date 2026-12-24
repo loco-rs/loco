@@ -438,7 +438,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_fires_before_after_commit_callbacks",
@@ -708,7 +709,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_on_commit",
@@ -937,7 +939,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_on_failed_rollback",
@@ -1128,7 +1131,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_on_rollback",
@@ -1310,7 +1314,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_only_fires_on_rollback_if_materialized",
@@ -1546,7 +1551,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_instrumentation_test.rb::TransactionInstrumentationTest#test_transaction_instrumentation_with_restart_parent_transaction_on_rollback",

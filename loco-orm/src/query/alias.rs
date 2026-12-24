@@ -17,7 +17,10 @@ use super::{compose::Correlated, plain_join, Query};
 /// ones `Post::id`, so the two never share a name.
 #[must_use]
 pub fn correlate_alias<A: TableAlias, O: Model>() -> Correlated<O, (A, O)> {
-    let mut ast = crate::ast::SelectAst::new(A::NAME, super::model_columns::<A::Model>());
+    let mut ast = crate::ast::SelectAst::new(
+        A::NAME,
+        super::model_columns(crate::facts::facts::<A::Model>()),
+    );
     ast.model = Some(<A::Model as Model>::NAME);
     ast.from_table = Some(<A::Model as Model>::TABLE);
     if let Some(column) = <A::Model as Model>::SOFT_DELETE {
@@ -76,6 +79,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// made in, is read through it. The alias must name this model's own table.
     #[must_use]
     pub const fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+        self.ast.refined();
         self.ast.alias = Some(A::NAME);
         self
     }
@@ -89,6 +93,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(aliased_on::<A>(condition.node()));
         self.rescope()
     }
@@ -101,6 +106,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             left: true,
             ..aliased_on::<A>(condition.node())
@@ -117,6 +123,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             right: true,
             ..aliased_on::<A>(condition.node())
@@ -132,6 +139,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             full: true,
             ..aliased_on::<A>(condition.node())
@@ -152,6 +160,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, false);
         self.rescope()
     }
@@ -164,6 +173,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
         self.rescope()
     }
@@ -180,6 +190,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         F: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, F::NAME, A::NAME, false);
         self.rescope()
     }
@@ -196,6 +207,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
         Query {
             ast: self.ast,
@@ -219,6 +231,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         A: TableAlias,
         S: Scope,
     {
+        self.ast.refined();
         let joined = self
             .ast
             .joins
@@ -244,6 +257,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         F: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
         self.rescope()
     }
@@ -255,7 +269,7 @@ fn aliased_on<A: TableAlias>(on: Node) -> JoinAst {
         alias: Some(A::NAME),
         ..plain_join(
             <A::Model as Model>::TABLE,
-            crate::query::with_soft_term::<A::Model>(on, A::NAME),
+            crate::query::with_soft_term(crate::facts::facts::<A::Model>(), on, A::NAME),
         )
     }
 }

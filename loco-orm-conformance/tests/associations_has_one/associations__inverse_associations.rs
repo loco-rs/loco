@@ -10,7 +10,9 @@
 //! assert aliasing). A row whose whole subject is the aliasing, an unsaved build, a callback,
 //! or `has_many_inversing` is `na(R17)` under D110 and has no test here.
 //!
-//! Rows left as `known_gap` have their slug in `research/orm-eval/state/GAPS-PP.md`.
+//! Rows left as `known_gap` have their slug in `research/orm-eval/state/GAPS-PP.md` or
+//! `research/orm-eval/state/gaps/`.
+use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
     reflection, AdminAccount, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human,
@@ -171,8 +173,11 @@ async fn associations__inverse_associations__test_polymorphic_has_one_should_fin
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
-    // `Cpk::Car#car_reviews` has the inverse `Cpk::CarReview#car`: the pair is declared with
-    // `inverse_of` over the composite foreign key `(car_make, car_model)`.
+    if gap("automatic-inverse-of-a-composite-key") {
+        return;
+    }
+    // Rails finds `Cpk::CarReview#car` by itself. Here the pair over `(car_make, car_model)` is declared
+    // with `inverse_of` by hand, so the checks below don't show that it is derived.
     let _cx = Cx::new(&[]).await;
     check("L234", &has_inverse(CrCar::car_reviews));
     check("L235", &cpk_reflection(inverse_of(CrCar::car_reviews)));
@@ -181,6 +186,9 @@ async fn associations__inverse_associations__test_has_many_inverse_of_derived_au
 #[tokio::test]
 async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
+    if gap("automatic-inverse-of-a-composite-key") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L241", &has_inverse(CrCarReview::car));
     check("L242", &cpk_reflection(inverse_of(CrCarReview::car)));

@@ -4,6 +4,6 @@ expression: "read(&tree, \"src/lib.rs\")"
 ---
 pub mod app;
 pub mod controllers;
-pub mod models;
-pub mod mailers;
 pub mod jobs;
+pub mod mailers;
+pub mod models;

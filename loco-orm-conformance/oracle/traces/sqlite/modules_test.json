@@ -261,7 +261,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_compute_type_can_infer_class_name_of_sibling_inside_module",
@@ -537,7 +538,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 29
+      "schema_queries": 29,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_find_account_and_include_company",
@@ -592,7 +594,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_module_spanning_associations",
@@ -657,7 +660,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_module_spanning_has_and_belongs_to_many_associations",
@@ -1125,7 +1129,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_nested_models_should_not_raise_exception_when_using_nullify_dependency_on_association",
@@ -1224,7 +1229,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/modules_test.rb::ModulesTest#test_table_name",

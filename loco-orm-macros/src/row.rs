@@ -19,7 +19,17 @@ pub fn derive_row_impl(input: Tokens) -> Result<Tokens> {
             "`#[derive(Row)]` reads a struct of named fields; use a tuple type for positional rows",
         ));
     };
-    let krate = quote!(::loco_orm);
+    let mut krate = None;
+    for attr in item.attrs.iter().filter(|a| a.path().is_ident("row")) {
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("crate") {
+                return Err(meta.error("only `#[row(crate = path)]` is supported on the struct"));
+            }
+            krate = Some(crate_path(&meta.value()?.parse()?)?);
+            Ok(())
+        })?;
+    }
+    let krate = crate_tokens(krate.as_ref());
     let name = &item.ident;
     let name_text = name.to_string();
     let mut reads = Vec::new();

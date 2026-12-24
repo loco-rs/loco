@@ -38,11 +38,7 @@ async fn counter_cache__test_reset_counters_with_string_argument() {
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L125",
-        &["assert_difference"],
-        replies_count(id, &tx).await - before == -1,
-    );
+    check("L125", &(replies_count(id, &tx).await - before));
 }
 
 #[tokio::test]
@@ -65,11 +61,7 @@ async fn counter_cache__test_reset_counters_with_string_id() {
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L134",
-        &["assert_difference"],
-        replies_count(id, &tx).await - before == -1,
-    );
+    check("L134", &(replies_count(id, &tx).await - before));
 }
 
 #[tokio::test]
@@ -107,9 +99,5 @@ async fn counter_cache__test_reset_counter_works_with_select_declared_on_associa
         .unwrap()
         .replies_count
         .unwrap_or(0);
-    check_held(
-        "L289",
-        &["assert_difference"],
-        i64::from(after) - i64::from(before) == -1,
-    );
+    check("L289", &(i64::from(after) - i64::from(before)));
 }

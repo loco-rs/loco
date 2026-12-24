@@ -32,10 +32,8 @@ DSL and a migration runner. Loco's own SQL writer (`render`) renders SQL and `sq
 neither appears in any public signature.
 
 In scope: the features the sections below describe.
-Out of scope, permanently: lazy loading, dynamic finders,
-string or hash conditions, single-table inheritance, `default_scope`, an implicit
-transaction per save, autosave and nested attributes, runtime schema reflection as a
-source of model structure, a connection found through a task-local or a global.
+Out of scope, permanently: lazy loading behind a field access, dynamic finders,
+string or hash conditions, runtime schema reflection as a source of model structure.
 
 ### 1.2 Crates and features
 
@@ -1283,8 +1281,9 @@ so `comment.post()` after `Post::query().with(Post::comments)` reads from memory
 statement and no lazy load. The slot is filled when the inverse reaches one row (a `belongs_to`
 or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_inversing` is off
 by default). It does not combine with `through`. On an `as =` relation it is declarative (`has_inverse` true, nothing seeded, `PolymorphicInverse`); a `#[polymorphic]` declares none. The other model's relation is named
-explicitly, since a macro cannot see another model's declarations: there is no automatic
-detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
+explicitly, since a macro cannot see another model's declarations. Without it the inverse Rails finds
+(the target's relation named after the source, over the same foreign key; `inverse_of = false` turns it off)
+is looked up at run time: it is reported and counts for nested children, and fills no slot. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
 A polymorphic reference is `#[polymorphic]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
@@ -3055,10 +3054,12 @@ SQLite cannot add or drop a constraint, change a column's type or nullability, o
 add a foreign key in place (`render` never writes it). For these operations `migrate`
 performs the documented rebuild inside the migration's transaction: create
 `<table>__new` with the new definition, copy rows, drop the old table, rename, and
-recreate indexes and every view whose SQL names the table. Foreign keys are switched
+recreate indexes and every view and trigger whose SQL names the table. The copy carries
+`rowid` and the `sqlite_sequence` counter over. Foreign keys are switched
 off with `PRAGMA foreign_keys = OFF` **before** the transaction begins (SQLite ignores
 the pragma inside one; `defer_foreign_keys` would still fire `ON DELETE` actions
-while the old table is dropped), only for a migration that contains a rebuild, and
+while the old table is dropped), only for a migration that contains a rebuild, at any
+depth of `change_table`, and
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back. The new definition
 comes from **replaying the recorded operations of all earlier migrations**
@@ -3075,8 +3076,8 @@ needs no catalog, and neither does a migration without statements, so nothing el
 recorded there. A reflected column keeps its declared
 type as `ColType::Raw`, so the rebuild adds no `loco_range_*`/`loco_len_*` check that
 existing rows could break; an anonymous foreign key or check gets a generated name, and
-a multi-column `UNIQUE` constraint becomes a unique index. A generated column, or an
-index mixing columns and expressions, fails with `Error::Unsupported` before any
+a multi-column `UNIQUE` constraint becomes a unique index. A generated column keeps its
+expression. An index mixing columns and expressions fails with `Error::Unsupported` before any
 statement. Adding a value to an enum used by an `enum_native` column rebuilds those
 tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
 (`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited
@@ -3293,7 +3294,7 @@ Eloquent (and the Rust framework modelled on it).
 | `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
 | `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |
-| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | not provided — there is no unsaved-record state to initialise | |
+| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | the same names, answering `OrNew<M>` | shipped | `Found(row)` or `New(built)` |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | shipped | chunked under the bind limit |
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | shipped |  |
 | `insert_all` / `upsert_all` on a has-many-through association | not provided | not provided — a through proxy has no `insert_many` / `upsert_many`, so Rails' `ArgumentError` does not compile | |

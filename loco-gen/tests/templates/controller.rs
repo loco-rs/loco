@@ -207,3 +207,39 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         );
     }
 }
+
+/// The message names every route drawn, so that a `publish` drawn as a GET is
+/// seen at once, and says where to change it.
+#[test]
+fn the_message_names_the_routes() {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("tests/requests/mod.rs")
+        .add("src/routes.rs", ROUTES_RS)
+        .create()
+        .unwrap();
+    let result = generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Controller {
+            name: "post".to_string(),
+            actions: ["create", "show", "publish"]
+                .map(ToString::to_string)
+                .to_vec(),
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
+    .unwrap();
+    let messages = collect_messages(&result);
+    assert!(
+        messages.contains(
+            "It answers GET /api/posts, POST /api/posts, GET /api/posts/{id}, \
+             GET /api/posts/publish. Change a verb or a path in `src/routes.rs`."
+        ),
+        "{messages}"
+    );
+}

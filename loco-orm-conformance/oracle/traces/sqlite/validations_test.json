@@ -998,7 +998,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations_test.rb::ValidationsTest#test_valid_uses_create_context_when_new",
@@ -1436,7 +1437,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_with_bang_and_context",

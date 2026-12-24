@@ -215,7 +215,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_no_options",
@@ -663,7 +664,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_option_that_is_not_reserved",

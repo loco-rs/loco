@@ -63,7 +63,7 @@ $ curl localhost:5150/_ping
 {"ok":true}
 ```
 
-`/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) that every Loco app serves.
+`/_ping` is one of four built-in monitoring endpoints (`/up`, `/_ping`, `/_health`, `/_readiness`) that every Loco app serves.
 
 <div class="infobox">
 Because you picked a database (<code>--db sqlite</code>), this app was also generated with ready-made sign-in (<code>/api/session</code>) and password reset (<code>/api/passwords</code>) — any Loco app with a database gets them, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
@@ -82,6 +82,7 @@ cargo loco generate scaffold post title:string content:text --no-auth
 The scaffold is **adaptive** — no kind flag to pick. In a headless app (like this one) it produces a JSON API controller; if your app has a React frontend (`frontend/`), it also emits typed hooks and pages for the resource. The output ends with a few confirmation lines:
 
 ```sh
+* Fixtures for model `Post` added in `tests/fixtures/posts.yml`.
 * Migration for `posts` added! Apply it with `$ cargo loco db migrate`.
 * Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.

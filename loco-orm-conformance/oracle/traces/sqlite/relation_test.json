@@ -4003,7 +4003,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation_test.rb::ActiveRecord::RelationTest#test_relations_can_be_created_with_a_values_hash",
@@ -4195,7 +4196,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 25
+      "schema_queries": 25,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation_test.rb::ActiveRecord::RelationTest#test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_IN",

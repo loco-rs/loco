@@ -156,7 +156,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_an_application_can_change_the_default_handlers",
@@ -243,7 +244,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_calling_connected_to_on_a_non_existent_handler_raises",
@@ -622,7 +624,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_connects_to_with_single_configuration",
@@ -956,7 +959,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_establish_connection_using_3_levels_config_with_non_default_handlers",
@@ -1077,7 +1081,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_loading_relations_with_multi_db_connections",
@@ -1167,7 +1172,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_multiple_connections_works_in_a_threaded_environment",
@@ -1343,7 +1349,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_retrieve_connection_pool",
@@ -1511,7 +1518,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_switching_connections_via_handler",
@@ -1692,7 +1700,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_switching_connections_with_database_config_hash",
@@ -1830,7 +1839,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_switching_connections_with_database_hash_uses_passed_role_and_database",
@@ -1968,7 +1978,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_adapters/connection_handlers_multi_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest#test_switching_connections_with_database_symbol_uses_default_role",

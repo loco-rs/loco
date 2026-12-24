@@ -2,12 +2,12 @@ use std::{collections::BTreeSet, path::Path};
 
 use crate::inflect::Inflect;
 use crate::RRgen;
-use heck::{ToLowerCamelCase, ToUpperCamelCase};
+use heck::{ToLowerCamelCase, ToSnakeCase, ToUpperCamelCase};
 use serde_json::{json, Value};
 
 use crate::{
     column::{self, Column, ColumnKind, ScalarType},
-    model, render_template, AppInfo, GenerateResults, Result,
+    files, model, render_template, AppInfo, GenerateResults, Result,
 };
 
 /// Which pages a scaffold writes, by the app it runs in.
@@ -66,20 +66,29 @@ pub fn generate(
                 .to_string(),
         ));
     }
+    let exports = frontend || flavor == Flavor::Inertia;
+    let typescript = has_ts_rs(&appinfo.working_dir);
+    if exports && !typescript {
+        return Err(crate::Error::Message(
+            "the pages of the frontend read types that the `ts-rs` crate writes, and this app \
+             does not depend on it: add `ts-rs = { version = \"12\", features = \
+             [\"chrono-impl\", \"serde-compat\"] }` to `[dependencies]` in Cargo.toml"
+                .to_string(),
+        ));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
-    ensure_views_module(rrgen, appinfo)?;
-    ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let model_module = model::model_module(rrgen, name);
     let mut api_vars = build_api_context(name, &model_module, &api_columns, with_tz, auth, appinfo);
 
-    // The views derive `TS` either way, but `#[ts(export)]` makes `cargo test`
+    // The views derive `TS` in an app with ts-rs, but `#[ts(export)]` makes `cargo test`
     // *write* the bindings — into `../frontend/src/bindings/`. In an app with
     // no frontend that conjured a `frontend/` tree out of nothing every time
     // the suite ran, so the attribute has to follow the same condition the
     // frontend templates do.
-    api_vars["frontend"] = serde_json::Value::Bool(frontend || flavor == Flavor::Inertia);
+    api_vars["frontend"] = json!(exports);
+    api_vars["typescript"] = json!(typescript);
 
     let user_module = model::model_module(rrgen, "user");
     api_vars["model_after_users"] = json!(model_module > user_module);
@@ -99,6 +108,13 @@ pub fn generate(
         gen_result.local_templates.extend(res.local_templates);
     }
     Ok(gen_result)
+}
+
+/// Whether the app depends on ts-rs. An app without a readable manifest is
+/// taken for one made by `loco new`, which does.
+fn has_ts_rs(root: &Path) -> bool {
+    files::read_to_string(&root.join("Cargo.toml"))
+        .map_or(true, |manifest| manifest.contains("ts-rs"))
 }
 
 /// What the HTML form needs to know about a column: how the submitted text is
@@ -155,71 +171,53 @@ fn html_form(col: &Column) -> Value {
     })
 }
 
-/// A JSON literal the generated request test can send for this column, if one
-/// is obvious. `Null` for kinds that need more than a literal (keys to other
-/// rows, dates, numbers with a scale, binary).
+/// A JSON literal the generated request test can send for this column, or
+/// `Null` for a key to a row that must exist.
 fn sample_json(col: &Column) -> Value {
-    let lit = match &col.kind {
-        ColumnKind::Scalar(ScalarType::String | ScalarType::Text) => "\"sample\"",
-        ColumnKind::Scalar(
-            ScalarType::SmallInt
-            | ScalarType::Int
-            | ScalarType::BigInt
-            | ScalarType::SmallUnsigned
-            | ScalarType::Unsigned
-            | ScalarType::BigUnsigned,
-        ) => "1",
-        ColumnKind::Scalar(ScalarType::Bool) => "true",
-        _ => return Value::Null,
-    };
-    Value::String(lit.to_string())
-}
-
-/// The view files are injected into `src/views/mod.rs` and reached as
-/// `crate::views`. An app that does not have the module yet (the lightweight
-/// starter, or one written before views) gets it here, so the scaffold never
-/// needs a hand-written `mod` line.
-fn ensure_views_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
-    let root = &appinfo.working_dir;
-    if !rrgen.exists("src/views/mod.rs") {
-        std::fs::create_dir_all(root.join("src/views"))?;
-        std::fs::write(root.join("src/views/mod.rs"), "")?;
-    }
-    let lib = root.join("src/lib.rs");
-    if let Ok(src) = std::fs::read_to_string(&lib)
-        && !src.lines().any(|l| l.trim() == "pub mod views;")
-    {
-        let sep = if src.ends_with('\n') { "" } else { "\n" };
-        std::fs::write(&lib, format!("{src}{sep}pub mod views;\n"))?;
-    }
-    Ok(())
-}
-
-/// The request test is injected into `tests/requests/mod.rs`; an app written
-/// before request tests existed gets the (empty) file here, and its
-/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
-pub fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
-    if !rrgen.exists("tests/requests/mod.rs") {
-        let dir = appinfo.working_dir.join("tests/requests");
-        std::fs::create_dir_all(&dir)?;
-        std::fs::write(dir.join("mod.rs"), "")?;
-    }
-    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
-    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
-        let declared = content.lines().any(|l| {
-            let l = l.split("//").next().unwrap_or_default().trim();
-            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
-        });
-        if !declared {
-            let sep = if content.is_empty() || content.ends_with('\n') {
-                ""
-            } else {
-                "\n"
-            };
-            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
+    let scalar = match &col.kind {
+        ColumnKind::Scalar(scalar) => scalar,
+        ColumnKind::Array(_) => return json!("[]"),
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } if col.nullable => {
+            return json!("null")
         }
-    }
-    Ok(())
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => return Value::Null,
+    };
+    let lit = match scalar {
+        ScalarType::String | ScalarType::Text => "\"sample\"",
+        ScalarType::SmallInt
+        | ScalarType::Int
+        | ScalarType::BigInt
+        | ScalarType::SmallUnsigned
+        | ScalarType::Unsigned
+        | ScalarType::BigUnsigned => "1",
+        ScalarType::Float | ScalarType::Double => "1.5",
+        ScalarType::Bool => "true",
+        ScalarType::Date => "\"2024-02-29\"",
+        ScalarType::Time => "\"12:30:00\"",
+        ScalarType::DateTime => "\"2024-02-29T12:30:00\"",
+        ScalarType::DateTimeTz => "\"2024-02-29T12:30:00Z\"",
+        ScalarType::Uuid => "\"5f0c1c1e-4d5b-4a8e-9d3c-2b1a0f9e8d7c\"",
+        ScalarType::Json | ScalarType::Jsonb => "{}",
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "[1, 2]",
+        ScalarType::Decimal => "\"1.5\"",
+        // The last digit of the scale: PostgreSQL pads a shorter value with
+        // zeros and SQLite does not, so only this one reads back the same.
+        ScalarType::Money => "\"1.0001\"",
+        ScalarType::DecimalLen { scale: 0, .. } => "\"1\"",
+        ScalarType::DecimalLen { scale, .. } => {
+            return json!(format!("\"0.{:0>width$}\"", 1, width = *scale as usize))
+        }
+        ScalarType::Enum { .. } => return Value::Null,
+    };
+    json!(lit)
+}
+
+/// The text a form sends for [`sample_json`]: no quotes, and a blank for `null`.
+fn form_sample(sample: &Value) -> Value {
+    sample.as_str().map_or(Value::Null, |json| match json {
+        "null" => json!(""),
+        _ => json!(json.trim_matches('"')),
+    })
 }
 
 /// The `loco_rs::prelude` name this column's view type (or its conversion)
@@ -337,7 +335,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 /// `From<Model>`/`Set(...)` expressions per column shape. The `label`/
 /// `is_enum`/`enum_type`/`options_const`/`nullable`/`input_kind`/
 /// `initial_value` keys are frontend-only additions consumed by the
-/// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/api/`).
+/// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/frontend/`).
 fn build_field(
     col: &Column,
     pascal_singular: &str,
@@ -381,7 +379,7 @@ fn build_field(
     // and a json column is wrapped in `orm::Json`.
     let (from_expr, set_expr) = match &col.kind {
         ColumnKind::Reference { .. } if col.nullable => (
-            format!("{item}.{field_name}.map(Id::into_inner)"),
+            format!("{item}.{field_name}.map(|id| id.into_inner())"),
             format!("params.{field_name}.map(Id::new)"),
         ),
         ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
@@ -446,7 +444,7 @@ fn build_field(
         "input_kind": input_kind,
         "initial_value": initial_value,
         "json_text": is_json_text(col),
-        "form_sample": sample_json(col).as_str().map(|text| text.trim_matches('"')),
+        "form_sample": form_sample(&sample_json(col)),
     });
     extend(&mut field, html_form(col));
     (field, None)
@@ -499,7 +497,7 @@ fn item_name(snake_singular: &str) -> &str {
         "format",
         "orm",
     ];
-    if taken.contains(&snake_singular) || crate::is_keyword(snake_singular) {
+    if taken.contains(&snake_singular) || crate::names::is_keyword(snake_singular) {
         "item"
     } else {
         snake_singular
@@ -573,8 +571,7 @@ fn build_enum_field(
 }
 
 /// Builds the full Tera context for the API scaffold's `view.t`/`controller.t`
-/// templates: resource name forms (`cruet` for plural/singular, `heck` for
-/// case -- see `infer.rs`'s inflection note), per-column field data, enum
+/// templates: resource name forms, per-column field data, enum
 /// definitions, and the `loco_rs::prelude` import line.
 #[allow(clippy::too_many_lines)]
 fn build_api_context(
@@ -588,12 +585,8 @@ fn build_api_context(
     let singular_raw = name.to_singular();
     let plural_raw = name.to_plural();
     let pascal_singular = singular_raw.to_upper_camel_case();
-    // `cruet::Inflector` also has a `to_snake_case`, which would otherwise
-    // shadow this call via method resolution -- fully-qualify to guarantee
-    // `heck`'s casing (see `infer.rs`'s inflection note: heck owns casing,
-    // cruet owns plural/singular only).
-    let snake_plural = heck::ToSnakeCase::to_snake_case(plural_raw.as_str());
-    let snake_singular = heck::ToSnakeCase::to_snake_case(singular_raw.as_str());
+    let snake_plural = plural_raw.to_snake_case();
+    let snake_singular = singular_raw.to_snake_case();
     // Frontend-only resource-name forms: `pascal_plural` for
     // `ListPostsParams`/`useListPosts`/the `List.tsx` `<h1>`, `camel_singular`
     // for the `postKeys` query-key object and the `List.tsx` row-lambda
@@ -748,6 +741,8 @@ fn build_api_context(
         "camel_singular": camel_singular,
         "snake_plural": snake_plural,
         "snake_singular": snake_singular,
+        // `_form.html` is the form, also for a model called `Form`.
+        "record_partial": if snake_singular == "form" { "form_record" } else { &snake_singular },
         "model_module": model_module,
         "pkg_name": appinfo.app_name,
         "with_tz": with_tz,

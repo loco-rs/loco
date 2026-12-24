@@ -221,7 +221,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 19
+      "schema_queries": 19,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/ltree_test.rb::PostgresqlLtreeTest#test_write",
@@ -277,7 +278,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 25
+      "schema_queries": 25,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

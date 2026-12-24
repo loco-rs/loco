@@ -1222,7 +1222,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 27
+      "schema_queries": 27,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_custom_timestamp_column",
@@ -1617,7 +1618,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_delete_all_will_update_cache_key",
@@ -1888,7 +1890,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_insert_all_will_update_cache_key",
@@ -2400,7 +2403,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_upsert_all_will_update_cache_key",

@@ -1,8 +1,8 @@
 //! Pieces of the `Model` impl (callbacks, validation, counter caches, touches) and the relation traits of the model module.
 
 use crate::{
-    composite_fk_key, format_ident, quote, quote_spanned, FieldKind, Generator, Ident, IdentExt,
-    RelationKind, Spanned, Tokens, Type,
+    composite_fk_key, format_ident, quote, quote_spanned, FieldInfo, FieldKind, Generator, Ident,
+    IdentExt, RelationKind, Spanned, Tokens, Type,
 };
 
 impl Generator<'_> {
@@ -98,6 +98,80 @@ impl Generator<'_> {
         })
     }
 
+    /// `Model::REQUIRED_AS`: a key column of a `belongs_to` is reported as the parent that `must exist`, a
+    /// digest column as its password. A column of several relations goes with the one it is the whole key of.
+    pub(crate) fn required_as(&self) -> Vec<Tokens> {
+        let parents = |whole: bool| {
+            self.relations
+                .iter()
+                .filter(|r| r.kind == RelationKind::BelongsTo)
+                .filter(move |r| r.foreign_key_rest.is_empty() == whole)
+        };
+        self.fields
+            .iter()
+            .filter(|f| f.required())
+            .filter_map(|f| {
+                if let FieldKind::Morph(morph) = &f.kind {
+                    let name = f.ident.unraw().to_string();
+                    let (column, _) = morph.columns(&name);
+                    return Some(quote!((#column, #name, true)));
+                }
+                let column = &f.column;
+                if let Some(decl) = self.secure.iter().find(|decl| decl.digest() == f.ident) {
+                    let name = decl.attribute.to_string();
+                    return Some(quote!((#column, #name, false)));
+                }
+                let relation = parents(true).chain(parents(false)).find(|r| {
+                    let key = r
+                        .foreign_key
+                        .clone()
+                        .unwrap_or_else(|| format_ident!("{}_id", r.name.unraw()));
+                    key == f.ident || r.foreign_key_rest.contains(&f.ident)
+                })?;
+                let name = relation.name.to_string();
+                Some(quote!((#column, #name, true)))
+            })
+            .collect()
+    }
+
+    /// `#[polymorphic(.., required)]`: the check that the row the field's reference names exists.
+    fn morph_required(&self, field: &FieldInfo) -> Option<Tokens> {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let FieldKind::Morph(morph) = &field.kind else {
+            return None;
+        };
+        let always_flag = morph.required?;
+        let (type_column, key_column) = morph.columns(&field.ident.unraw().to_string());
+        let name = field.ident.unraw().to_string();
+        let arms = morph.targets.iter().map(|target| {
+            let (ty, stored) = (&target.ty, &target.stored);
+            quote! {
+                #stored => #p::parent_missing::<Self, #ty, _>(
+                    __d,
+                    __db,
+                    &[#key_column],
+                    &[#type_column],
+                    #always_flag,
+                    ::core::option::Option::None,
+                )
+                .await?,
+            }
+        });
+        Some(quote! {
+            let __missing = match __d.__effective(#type_column) {
+                ::core::option::Option::Some(#p::Bind::Text(__kind)) => match __kind.as_str() {
+                    #(#arms)*
+                    _ => true,
+                },
+                _ => true,
+            };
+            if __missing {
+                __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
+            }
+        })
+    }
+
     /// `Model::__validate` and its query-time half, from the fields' `#[validate(..)]` rules; `None` for a model without rules.
     pub(crate) fn validation_items(&self) -> Option<Tokens> {
         let krate = &self.krate;
@@ -142,13 +216,17 @@ impl Generator<'_> {
                     .collect()
             };
             // Every rule of a field in declaration order, the sync ones gated by `__applies` and the query ones
-            // gating themselves: the order Rails lists errors in.
+            // gating themselves: the order Rails lists errors in. A `#[polymorphic(.., required)]` check stands
+            // at its field.
             let ordered_field_blocks: Vec<Tokens> = self
                 .fields
                 .iter()
                 .chain(self.transients.iter())
-                .filter(|f| !f.rules.is_empty())
                 .map(|f| {
+                    let morph = self.morph_required(f);
+                    if f.rules.is_empty() {
+                        return quote!(#morph);
+                    }
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let body = r.in_context(&p, &ctx_enum);
@@ -160,6 +238,7 @@ impl Generator<'_> {
                         }
                     });
                     quote! {
+                        #morph
                         {
                             let __value = __d.get(Self::#ident);
                             let __v = __value.as_ref();
@@ -223,9 +302,9 @@ impl Generator<'_> {
                 });
             }
             sync_blocks.extend(self.secure_rules());
-            let mut query_blocks = blocks_of(true);
-            let query_field_blocks = query_blocks.len();
-            // `belongs_to .. required`: the parent exists, checked with the other query rules.
+            // `belongs_to .. required`: the parent exists, checked with the other query rules. The attributes
+            // stand above the fields, as Rails' `belongs_to` lines stand above its `validates`.
+            let mut parent_blocks: Vec<Tokens> = Vec::new();
             for r in self.relations.iter().filter(|r| r.required.is_some()) {
                 let always = r.required == Some(true);
                 let target = &r.target;
@@ -245,7 +324,7 @@ impl Generator<'_> {
                         }) }
                     },
                 );
-                query_blocks.push(quote! {
+                parent_blocks.push(quote! {
                     if #p::parent_missing::<Self, #target, _>(
                         __d,
                         __db,
@@ -260,48 +339,17 @@ impl Generator<'_> {
                     }
                 });
             }
-            // `#[polymorphic(.., required)]`: the row the reference names exists.
-            for field in self.fields {
-                let FieldKind::Morph(morph) = &field.kind else {
-                    continue;
-                };
-                let Some(always_flag) = morph.required else {
-                    continue;
-                };
-                let (type_column, key_column) = morph.columns(&field.ident.unraw().to_string());
-                let name = field.ident.unraw().to_string();
-                let arms = morph.targets.iter().map(|target| {
-                    let (ty, stored) = (&target.ty, &target.stored);
-                    quote! {
-                        #stored => #p::parent_missing::<Self, #ty, _>(
-                            __d,
-                            __db,
-                            &[#key_column],
-                            &[#type_column],
-                            #always_flag,
-                            ::core::option::Option::None,
-                        )
-                        .await?,
-                    }
-                });
-                query_blocks.push(quote! {
-                    let __missing = match __d.__effective(#type_column) {
-                        ::core::option::Option::Some(#p::Bind::Text(__kind)) => match __kind.as_str() {
-                            #(#arms)*
-                            _ => true,
-                        },
-                        _ => true,
-                    };
-                    if __missing {
-                        __e.add_kind_named(#name, #krate::error::ErrorKind::Required);
-                    }
-                });
-            }
-            // Field rules in declaration order, then the model-level validators, then the parent checks.
-            let ordered_blocks: Vec<Tokens> = ordered_field_blocks
+            let query_blocks: Vec<Tokens> = parent_blocks
                 .iter()
+                .cloned()
+                .chain(blocks_of(true))
+                .chain(self.fields.iter().filter_map(|f| self.morph_required(f)))
+                .collect();
+            // The parent checks, the field rules in declaration order, then the model-level validators.
+            let ordered_blocks: Vec<Tokens> = parent_blocks
+                .iter()
+                .chain(ordered_field_blocks.iter())
                 .chain(sync_blocks[sync_field_blocks..].iter())
-                .chain(query_blocks[query_field_blocks..].iter())
                 .cloned()
                 .collect();
             let queries = (!query_blocks.is_empty()).then(|| {

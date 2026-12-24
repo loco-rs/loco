@@ -25,10 +25,11 @@ fn fail(e: &crate::Error) -> CliError {
     CliError::new("credentials_error", e.to_string())
 }
 
-/// `credentials show`: the decrypted YAML.
-pub fn show(env: &Environment) -> Result<Reply, CliError> {
+/// The decrypted YAML of a file that must be there.
+fn decrypted(env: &Environment) -> Result<String, CliError> {
+    remove_leftovers(None);
     let files = files_for(env);
-    let yaml = files.decrypt().map_err(|e| fail(&e))?.ok_or_else(|| {
+    files.decrypt().map_err(|e| fail(&e))?.ok_or_else(|| {
         CliError::not_found(
             "credentials_not_found",
             format!("{} does not exist", files.encrypted.display()),
@@ -36,11 +37,45 @@ pub fn show(env: &Environment) -> Result<Reply, CliError> {
         .hint(format!(
             "run `cargo loco credentials edit --environment {env}`"
         ))
-    })?;
+    })
+}
+
+/// `credentials show`: the decrypted YAML.
+pub fn show(env: &Environment) -> Result<Reply, CliError> {
+    let yaml = decrypted(env)?;
     let tree: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap_or(serde_yaml::Value::Null);
     Ok(Reply {
         json: json!({ "environment": env.to_string(), "credentials": tree }),
         text: yaml.trim_end().to_string(),
+    })
+}
+
+/// `credentials fetch`: one credential, for a script. A value that is no
+/// scalar prints as YAML.
+pub fn fetch(env: &Environment, name: &str) -> Result<Reply, CliError> {
+    let credentials = Credentials::from_yaml(&decrypted(env)?).map_err(|e| fail(&e))?;
+    let value = credentials
+        .node(name)
+        .filter(|value| !value.is_null())
+        .ok_or_else(|| {
+            CliError::not_found(
+                "credential_not_found",
+                format!("the {env} credentials have no `{name}`"),
+            )
+            .hint(format!(
+                "`cargo loco credentials show --environment {env}` prints them all"
+            ))
+        })?;
+    let text = match credentials.get(name) {
+        Some(text) => text,
+        None => serde_yaml::to_string(value)
+            .map_err(|e| CliError::new("credentials_error", e.to_string()))?
+            .trim_end()
+            .to_string(),
+    };
+    Ok(Reply {
+        json: json!({ "environment": env.to_string(), "name": name, "value": value }),
+        text,
     })
 }
 
@@ -57,6 +92,10 @@ pub fn edit(env: &Environment, from_file: Option<&Path>, yes: bool) -> Result<Re
             "run it in a terminal, or pass the new contents with `--from-file <yaml>` (`-` \
              for stdin)",
         ));
+    }
+    // With an editor, `PrivateDir::create` does it.
+    if from_file.is_some() {
+        remove_leftovers(None);
     }
     let input = from_file.map(read_input).transpose()?;
     let created_key = files.ensure_key().map_err(|e| fail(&e))?;
@@ -151,59 +190,14 @@ impl PrivateDir {
             let lock = std::fs::File::open(&path)
                 .and_then(|lock| lock.try_lock().map(|()| lock).map_err(Into::into))
                 .inspect_err(|_| drop(std::fs::remove_dir(&path)))?;
-            let dir = Self { path, _lock: lock };
-            dir.remove_leftovers()?;
-            Ok(dir)
+            remove_leftovers(Some(&path));
+            Ok(Self { path, _lock: lock })
         }
         #[cfg(not(unix))]
         {
             std::fs::create_dir(&path)?;
             Ok(Self { path })
         }
-    }
-
-    /// Removes the folders that killed runs left behind. A folder goes only
-    /// when it is certainly one of them: the exact name, a real folder of the
-    /// same user with the same mode, no run holding its lock, and in it only
-    /// the credentials file and what editors put beside it.
-    #[cfg(unix)]
-    fn remove_leftovers(&self) -> std::io::Result<()> {
-        use std::os::unix::fs::MetadataExt;
-        let own = std::fs::symlink_metadata(&self.path)?;
-        let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
-            return Ok(());
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Ok(found) = std::fs::symlink_metadata(&path) else {
-                continue;
-            };
-            if path == self.path
-                || !is_temp_name(&entry.file_name())
-                || !found.is_dir()
-                || found.uid() != own.uid()
-                || found.mode() != own.mode()
-            {
-                continue;
-            }
-            let Ok(lock) = std::fs::File::open(&path) else {
-                continue;
-            };
-            if lock.try_lock().is_err() || !holds_only_credentials(&path) {
-                continue;
-            }
-            match std::fs::remove_dir_all(&path) {
-                Ok(()) => eprintln!(
-                    "removed {}, left by an earlier `credentials edit` that was killed",
-                    path.display()
-                ),
-                Err(e) => eprintln!(
-                    "warning: could not remove {}, which holds decrypted credentials: {e}",
-                    path.display()
-                ),
-            }
-        }
-        Ok(())
     }
 }
 
@@ -212,6 +206,53 @@ impl Drop for PrivateDir {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
+
+/// Removes the folders that killed runs left behind, except `own`. A folder
+/// goes only when it is certainly one of them: the exact name, a real folder of
+/// this user with the mode it was made with, no run holding its lock, and in it
+/// only the credentials file and what editors put beside it.
+#[cfg(unix)]
+fn remove_leftovers(own: Option<&Path>) {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    let user = rustix::process::geteuid().as_raw();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(found) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if own == Some(path.as_path())
+            || !is_temp_name(&entry.file_name())
+            || !found.is_dir()
+            || found.uid() != user
+            || found.mode() & 0o777 != 0o700
+        {
+            continue;
+        }
+        let Ok(lock) = std::fs::File::open(&path) else {
+            continue;
+        };
+        if lock.try_lock().is_err() || !holds_only_credentials(&path) {
+            continue;
+        }
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => crate::say::say_err!(
+                "removed {}, left by an earlier `credentials edit` that was killed",
+                path.display()
+            ),
+            Err(e) => crate::say::say_err!(
+                "warning: could not remove {}, which holds decrypted credentials: {e}",
+                path.display()
+            ),
+        }
+    }
+}
+
+/// Nothing tells a killed run's folder from a live one's here.
+#[cfg(not(unix))]
+const fn remove_leftovers(_own: Option<&Path>) {}
 
 #[cfg(unix)]
 fn is_temp_name(name: &std::ffi::OsStr) -> bool {
@@ -244,7 +285,7 @@ fn holds_only_credentials(dir: &Path) -> bool {
 }
 
 /// Removes `dir` when a signal is about to end the process, which would not
-/// run `Drop`. SIGKILL cannot be caught: [`PrivateDir::remove_leftovers`].
+/// run `Drop`. SIGKILL cannot be caught: [`remove_leftovers`].
 ///
 /// It has a thread of its own, since the command blocks on the editor.
 #[cfg(unix)]
@@ -329,7 +370,7 @@ fn run_editor(before: &str) -> Result<String, CliError> {
     } else {
         before
     };
-    crate::credentials::write_private(&path, template, true)
+    crate::credentials::write_private(&path, template)
         .map_err(|e| CliError::new("io_error", e.to_string()))?;
 
     loop {
@@ -358,7 +399,9 @@ fn run_editor(before: &str) -> Result<String, CliError> {
                 });
             }
             Err(e) => {
-                eprintln!("{e}\nPress Enter to edit again, or type q to abandon your changes.");
+                crate::say::say_err!(
+                    "{e}\nPress Enter to edit again, or type q to abandon your changes."
+                );
                 let mut line = String::new();
                 let read = std::io::stdin().read_line(&mut line).unwrap_or(0);
                 if read == 0 || line.trim().eq_ignore_ascii_case("q") {
@@ -395,10 +438,15 @@ fn ignore_key(key: &Path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if file == ".gitignore" {
-                    eprintln!("warning: no .gitignore: keep {} out of git", key.display());
+                    crate::say::say_err!(
+                        "warning: no .gitignore: keep {} out of git",
+                        key.display()
+                    );
                 }
             }
-            Err(e) => eprintln!("warning: could not update {file} to ignore {rule}: {e}"),
+            Err(e) => {
+                crate::say::say_err!("warning: could not update {file} to ignore {rule}: {e}");
+            }
         }
     }
 }

@@ -3,7 +3,7 @@
 //! values as `?` (Rails' `BindParam`), and `<>` read as Rails' `!=` (the closed reason `not-equal-spelling`).
 
 use loco_orm::Clause;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -366,4 +366,50 @@ async fn relation__where_clause__test_supports_hash_equality() {
         .map(|t| json!([clause(&lit(t), &cx), h[&lit(t)]]))
         .collect();
     check("L285", &json!({ "__pairs": pairs }));
+}
+
+// ---- `relation_test.rb`: a hash merged into a relation -------------------------------------------------------------
+
+/// `Post` with the `name` the Rails test filters on (the table has none: nothing is sent).
+#[model(table_name = "posts")]
+pub struct WcNamedPost {
+    pub id: Id<WcNamedPost>,
+    pub name: String,
+}
+
+#[tokio::test]
+async fn relation__test_merging_a_hash_into_a_relation() {
+    let _cx = Cx::new(&[]).await;
+    // `relation.merge(where: { name: :lol }, readonly: true)`: the hash is a query with the same condition.
+    let merged = WcNamedPost::query().merge(WcNamedPost::filter(WcNamedPost::name.eq("lol")));
+    // `where_clause.to_h`. Rails keeps the Symbol it was given; the value here is the bound text.
+    let name = merged.where_values_hash().get(WcNamedPost::name).unwrap();
+    check("L175", &json!({ "name": { "__sym": name } }));
+    unchecked(
+        "L176",
+        &["assert_equal"],
+        "`merge` takes a `Query`, and `readonly()` gives a `ReadonlyQuery`: a read-only query is not merged",
+    );
+}
+
+#[tokio::test]
+async fn relation__test_merging_an_empty_hash_into_a_relation() {
+    let cx = Cx::new(&[]).await;
+    check(
+        "L180",
+        &clause(&WcPost::query().merge(WcPost::query()), &cx),
+    );
+}
+
+#[tokio::test]
+async fn relation__test_merging_a_hash_interpolates_conditions() {
+    let cx = Cx::new(&[]).await;
+    // `relation.merge!(where: ["foo = ?", "bar"])`
+    let merged = WcPost::query().merge(WcPost::filter(
+        loco_orm::raw::condition("foo = ?").bind("bar".to_owned()),
+    ));
+    let (sql, binds) = merged.to_sql_with_binds(cx.db().dialect()).unwrap();
+    let text = sql.split_once(" WHERE ").unwrap().1;
+    let bound = binds == [loco_orm::Value::Text("bar".into())];
+    check("L226", &bound.then(|| json!({ "__where_clause": text })));
 }

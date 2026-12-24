@@ -13,6 +13,7 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
+pub(crate) mod execution;
 pub(crate) mod in_process;
 pub mod inspect;
 #[cfg(feature = "postgres")]
@@ -269,11 +270,16 @@ pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -
             let arguments = crate::jobs::envelope_arguments(&job_data)
                 .unwrap_or(&job_data)
                 .clone();
+            let request_id = crate::jobs::envelope_request_id(&job_data).map(Arc::from);
             let run = run_guarded(&scope, || {
-                performing(
-                    J::job_name(),
-                    &job_id,
-                    crate::jobs::run_queued::<J>(&ctx, job_data),
+                crate::controller::scope::with_context(
+                    ctx.clone(),
+                    performing(
+                        J::job_name(),
+                        &job_id,
+                        request_id,
+                        crate::jobs::run_queued::<J>(&ctx, job_data),
+                    ),
                 )
             });
             scrub::with_arguments(&arguments, run).await
@@ -316,7 +322,6 @@ where
         Err(panic) => {
             let panic_msg = scrub::panic_message(&*panic).unwrap_or("Unknown panic occurred");
             let panic_msg = scrub::text(panic_msg);
-            tracing::error!(err = panic_msg, "worker panicked");
             let error = Error::string(&panic_msg);
             Err(match PANIC_BACKTRACE.take() {
                 Some(backtrace) => Error::WithBacktrace {
@@ -329,23 +334,26 @@ where
     }
 }
 
-/// Run a job inside its `perform.job` span, with its statements tagged.
+/// Run a job inside its `perform.job` span, with its statements tagged and as
+/// work of the request that queued it. The span is always on, as a request's
+/// is: what the job logs says which job and which request it is about.
 pub(crate) async fn performing<F: std::future::Future>(
     name: &'static str,
     id: &str,
+    request_id: Option<Arc<str>>,
     job: F,
 ) -> F::Output {
-    let span = tracing::info_span!(
-        target: "loco_rs::span",
+    let span = tracing::error_span!(
         "perform.job",
         job = name,
-        job.id = id,
+        job_id = id,
+        request_id = request_id.as_deref(),
         otel.kind = "consumer"
     );
     #[cfg(loco_db)]
     let job =
         crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
-    job.instrument(span).await
+    execution::queued_by(request_id, job).instrument(span).await
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -355,6 +363,8 @@ pub(crate) async fn performing<F: std::future::Future>(
 #[derive(Clone, Default)]
 pub(crate) struct JobScope {
     clock: Option<crate::clock::Clock>,
+    /// Where the jobs that fail are reported.
+    errors: Option<crate::error_reporter::ErrorReporter>,
     #[cfg(loco_db)]
     db: Option<loco_orm::Db>,
     #[cfg(loco_db)]
@@ -624,6 +634,12 @@ pub trait QueueProvider: Send + Sync {
             self.describe()
         )))
     }
+
+    /// Takes where to report a job that fails, before [`run`](Self::run). A
+    /// provider that runs jobs reports each failed run there, as unhandled.
+    ///
+    /// The default drops it: the provider then only stores the failure.
+    async fn report_failures_to(&self, _errors: crate::error_reporter::ErrorReporter) {}
 
     /// Runs the worker loop for this provider.
     ///
@@ -920,6 +936,7 @@ impl Queue {
     pub(crate) fn scope_jobs_to(&self, ctx: &AppContext) {
         let _ = self.1.set(JobScope {
             clock: Some(ctx.clock.clone()),
+            errors: Some(ctx.errors.clone()),
             #[cfg(loco_db)]
             db: Some(ctx.db.clone()),
             #[cfg(loco_db)]
@@ -1129,6 +1146,9 @@ impl Queue {
     /// This function will return an error if fails
     pub async fn run(&self, tags: Vec<String>) -> Result<()> {
         tracing::info!("Starting background job processing");
+        if let Some(errors) = self.job_scope().errors {
+            self.0.report_failures_to(errors).await;
+        }
         self.0.run(tags).await
     }
 

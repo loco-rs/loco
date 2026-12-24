@@ -475,7 +475,8 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_positional_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D3948"
 tags = ["was:port", "spec:type-guaranteed:typed-index-options"]
 
 [[test]]
@@ -485,7 +486,8 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D3948"
 tags = ["was:port", "spec:type-guaranteed:typed-index-options"]
 
 [[test]]

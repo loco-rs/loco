@@ -1,7 +1,7 @@
 to: frontend/src/pages/{{ snake_plural }}/Form.tsx
 skip_exists: true
 ---
-import { useForm } from '@inertiajs/react'
+import { useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
 {%- for e in enums %}
 import type { {{ e.enum_type }} } from '../../bindings/{{ e.enum_type }}'
@@ -27,6 +27,9 @@ export default function Form({ item }: { item?: {{ pascal_singular }}View }) {
 {%- endfor %}
   })
 
+  // An error of the whole form, not of one field.
+  const { errors } = usePage().props
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (item) {
@@ -38,6 +41,7 @@ export default function Form({ item }: { item?: {{ pascal_singular }}View }) {
 
   return (
     <form onSubmit={submit}>
+      {errors.base && <p role="alert">{errors.base}</p>}
 {%- for f in fields %}
 {%- if not f.owner %}
       <div>

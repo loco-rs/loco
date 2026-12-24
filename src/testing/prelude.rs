@@ -12,7 +12,7 @@ pub use axum::http::Method;
 
 pub use crate::controller::routing::RouteTable;
 pub use crate::testing::{
-    app::*, inertia::*, jobs::EnqueuedJob, redaction::*, request::*, routing::*,
+    app::*, inertia::*, jobs::EnqueuedJob, redaction::*, request::*, response::*, routing::*,
 };
 // A test file needs the app prelude too (`Result`, `Json`, `Job`, ...).
 pub use crate::prelude::*;

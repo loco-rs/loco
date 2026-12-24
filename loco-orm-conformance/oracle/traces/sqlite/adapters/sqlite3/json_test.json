@@ -109,7 +109,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/json_test.rb::SQLite3JSONTest#test_assigning_string_literal",
@@ -1722,7 +1723,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/json_test.rb::SQLite3JSONTest#test_select_array_json_value",

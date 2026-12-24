@@ -319,6 +319,39 @@ fn advice(path: &[String]) -> Option<String> {
     Some(text.to_string())
 }
 
+/// Keys an app names itself that are a misspelling of a `known` one, each with
+/// the name it is close to. Stricter than [`nearest`]: the app may well mean
+/// what it wrote.
+pub fn misspelled<'a>(
+    place: &[&str],
+    keys: impl Iterator<Item = &'a String>,
+    known: &[&'static str],
+) -> Vec<UnknownKey> {
+    let normal = |s: &str| s.to_lowercase().replace('_', "-");
+    let mut found = Vec::new();
+    for key in keys {
+        if known.iter().any(|name| name.eq_ignore_ascii_case(key)) {
+            continue;
+        }
+        let near = known.iter().find(|name| {
+            let allowed = match name.len() {
+                0..=4 => 0,
+                5..=7 => 1,
+                _ => 2,
+            };
+            distance(&normal(key), &normal(name)) <= allowed
+        });
+        if let Some(name) = near {
+            let place = place.iter().map(ToString::to_string);
+            found.push(UnknownKey {
+                path: place.chain([key.clone()]).collect(),
+                valid: vec![name],
+            });
+        }
+    }
+    found
+}
+
 /// The name in `valid` that `key` is most likely a misspelling of.
 fn nearest<'a>(key: &str, valid: &[&'a str]) -> Option<&'a str> {
     let normal = |s: &str| s.to_lowercase().replace('-', "_");

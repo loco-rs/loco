@@ -88,7 +88,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::HasAndBelongsToManyScopingTest#test_nested_scope_finder",
@@ -303,7 +304,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::HasManyScopingTest#test_forwarding_of_static_methods",
@@ -796,7 +798,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::HasManyScopingTest#test_should_default_scope_on_associations_is_overridden_by_association_conditions",
@@ -1111,7 +1114,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 23
+      "schema_queries": 23,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::NestedRelationScopingTest#test_merge_inner_scope_has_priority",
@@ -1342,7 +1346,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 24
+      "schema_queries": 24,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::NestedRelationScopingTest#test_nested_scoped_create",
@@ -1473,7 +1478,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::NestedRelationScopingTest#test_three_level_nested_exclusive_scoped_find",
@@ -7410,7 +7416,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::RelationScopingTest#test_scoped_create_with_where_with_range",
@@ -7597,7 +7604,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/relation_scoping_test.rb::RelationScopingTest#test_scoped_default_scoped",

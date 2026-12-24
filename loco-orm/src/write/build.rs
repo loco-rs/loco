@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::sync::OnceLock;
 
 use crate::col::Virtual;
-use crate::error::{Error, ErrorKind, Result, ValidationErrors};
+use crate::error::{ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
@@ -190,14 +190,11 @@ impl<M: Model> Build<M> {
         M::__generated(self.read().clone())
     }
 
-    /// The values to insert, or `Blank` for each column the row must be given and was not.
-    async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
-        let values = M::__generated(self.into_values());
-        let values = crate::password::settled::<M, _>(values).await?;
-        match missing::<M>(&values) {
-            Some(errors) => Err(Error::Validation(errors)),
-            None => Ok(values),
-        }
+    /// The values the write starts from, marked as a row that needs its required columns.
+    pub(crate) fn finished(self) -> Vec<(&'static str, Bind)> {
+        let mut values = M::__generated(self.into_values());
+        values.push((crate::write::REQUIRED, Bind::Bool(true)));
+        values
     }
 
     /// The digest of a password set here is made now instead of at the write (it takes tens of
@@ -216,7 +213,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert::<M, E>(self.finished().await?, db).await
+        crate::write::insert::<M, E>(self.finished(), db).await
     }
 
     /// Like `create`, and the result also holds what the insert changed (`saved_changes`
@@ -225,7 +222,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert_saved::<M, E>(self.finished().await?, db).await
+        crate::write::insert_saved::<M, E>(self.finished(), db).await
     }
 
     /// Insert the row without reading it back: the number of rows inserted, which is 1.
@@ -233,7 +230,7 @@ impl<M: Model> Build<M> {
     where
         E: Executor + Suits<<M as Model>::Write>,
     {
-        crate::write::insert_only::<M, E>(self.finished().await?, db).await
+        crate::write::insert_only::<M, E>(self.finished(), db).await
     }
 
     /// Whether the row passes the model's `#[validate]` rules, without writing (Rails `valid?`
@@ -386,15 +383,50 @@ impl<M: Model> Build<M> {
     }
 }
 
-/// `Blank` for each column of `M::REQUIRED` the values leave unset.
-fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors> {
-    let mut errors = ValidationErrors::new();
-    for column in M::REQUIRED {
-        if !values.iter().any(|(name, _)| name == column) {
-            errors.add_kind_named(column, ErrorKind::Blank);
+/// Whether the values leave `column` unset.
+fn unset(values: &[(&'static str, Bind)], column: &str) -> bool {
+    !values.iter().any(|(name, _)| *name == column)
+}
+
+/// The model's required columns (`Model::REQUIRED`) the values of a new row leave unset: a `belongs_to` whose key is unset
+/// `must exist`, any other column is `Blank`.
+pub(crate) fn missing(
+    model: &crate::facts::Facts,
+    values: &[(&'static str, Bind)],
+) -> Option<ValidationErrors> {
+    if model.required.iter().all(|column| !unset(values, column)) {
+        return None;
+    }
+    Some(add_missing(model, values, ValidationErrors::new()))
+}
+
+/// `failed`, and the columns [`missing`] reports that no failed rule names yet. The parents come first, as
+/// Rails lists a `belongs_to` declared above the `validates` lines.
+pub(crate) fn add_missing(
+    model: &crate::facts::Facts,
+    values: &[(&'static str, Bind)],
+    failed: ValidationErrors,
+) -> ValidationErrors {
+    let named = |name: &str| failed.details().any(|(on, _, _)| on == name);
+    let mut parents = ValidationErrors::new();
+    let mut blank = ValidationErrors::new();
+    for column in model.required {
+        if !unset(values, column) || named(column) {
+            continue;
+        }
+        match model.required_as.iter().find(|(key, _, _)| key == column) {
+            Some((_, name, _)) if named(name) => {}
+            Some((_, name, true)) => {
+                if parents.details().all(|(on, _, _)| on != *name) {
+                    parents.add_kind_named(name, ErrorKind::Required);
+                }
+            }
+            _ => blank.add_kind_named(column, ErrorKind::Blank),
         }
     }
-    (!errors.is_empty()).then_some(errors)
+    parents.append(failed);
+    parents.append(blank);
+    parents
 }
 
 impl<M: Model> NewRow<M> for Build<M> {

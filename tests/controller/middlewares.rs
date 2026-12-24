@@ -410,12 +410,55 @@ async fn static_assets() {
         .await
         .expect("valid response");
 
+    assert_eq!(get_fallback.status(), StatusCode::NOT_FOUND);
     // The file may exist after the next deploy.
     assert!(!get_fallback.headers().contains_key("cache-control"));
     assert_eq!(
         get_fallback.text().await.expect("text response"),
         "<h1>404 not found</h1>".to_string()
     );
+
+    handle.abort();
+}
+
+/// `static` with an `index.html` fallback serves a single-page app: its
+/// client routes are pages, a file that is not there is still missing.
+#[cfg(not(feature = "embedded-assets"))]
+#[tokio::test]
+async fn static_assets_with_an_index_fallback() {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("dist/index.html", "<h1>shell</h1>")
+        .create()
+        .expect("create static tree file");
+    let dist = tree.root.join("dist");
+
+    let mut ctx: AppContext = tests_cfg::app::get_app_context().await;
+    ctx.config.server.middlewares.static_assets = Some(middleware::static_assets::StaticAssets {
+        enable: true,
+        folder: middleware::static_assets::FolderConfig {
+            uri: "/app".to_string(),
+            path: dist.clone(),
+        },
+        fallback: dist.join("index.html"),
+        ..Default::default()
+    });
+    let port = get_available_port().await;
+    let handle = infra_cfg::server::start_from_ctx(ctx, Some(port)).await;
+
+    for (path, status) in [
+        ("app/posts/42", StatusCode::OK),
+        ("app/assets/missing.js", StatusCode::NOT_FOUND),
+    ] {
+        let res = reqwest::Client::new()
+            .get(format!("{}{path}", get_base_url_port(port)))
+            .header("if-modified-since", "Fri, 01 Jan 2100 00:00:00 GMT")
+            .header("if-none-match", "\"other\"")
+            .send()
+            .await
+            .expect("valid response");
+        assert_eq!(res.status(), status, "{path}");
+    }
 
     handle.abort();
 }
@@ -674,6 +717,46 @@ async fn respond_to_json_paths() {
     let res = fetch("/api/nope").await.expect("response");
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(res.text().await.expect("body"), r#"{"error":"not_found"}"#);
+
+    handle.abort();
+}
+
+/// A load balancer calls the health checks by address, so they answer whatever
+/// the `Host` header names.
+#[tokio::test]
+async fn health_checks_answer_any_host() {
+    let mut ctx: AppContext = tests_cfg::app::get_app_context().await;
+    ctx.config.server.hosts = Some(vec!["example.com".to_string()]);
+
+    let boot = loco_rs::boot::run_app::<tests_cfg::db::AppHook>(
+        &loco_rs::boot::StartMode::ServerOnly,
+        ctx,
+    )
+    .await
+    .expect("boot");
+    let port = get_available_port().await;
+    let handle = infra_cfg::server::start_from_boot(boot, Some(port)).await;
+    let base = get_base_url_port(port);
+    let client = reqwest::Client::new();
+    let status = async |path: &str, forwarded: Option<&str>| {
+        let mut req = client
+            .get(format!("{base}{path}"))
+            .header("host", "10.0.0.7:3000");
+        if let Some(host) = forwarded {
+            req = req.header("x-forwarded-host", host);
+        }
+        req.send().await.expect("response").status()
+    };
+
+    for path in ["_ping", "_health", "_readiness", "up"] {
+        for forwarded in [None, Some("evil.net")] {
+            let status = status(path, forwarded).await;
+            assert_eq!(status, StatusCode::OK, "{path} {forwarded:?}");
+        }
+    }
+    for path in ["", "upstream"] {
+        assert_eq!(status(path, None).await, StatusCode::FORBIDDEN, "{path}");
+    }
 
     handle.abort();
 }

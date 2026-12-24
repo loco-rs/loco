@@ -57,11 +57,23 @@ With `--json`: `output` (array)
 
 Drop the database
 
-With `--json`: `output` (array)
+With `--json`: `dropped` (boolean)
 
 ## `cargo loco db migrate`
 
-Migrate schema (up)
+Apply the pending migrations, or go to the version you give
+
+- `--to <VERSION>`: Migrate up or down to this version; `0` rolls everything back
+- `--up <VERSION>`: Apply this one migration
+- `--down <VERSION>`: Roll back this one migration
+
+With `--json`: `output` (array)
+
+## `cargo loco db forward [STEPS]`
+
+Apply the next pending migration, or add a number to apply several
+
+- `[STEPS]`: The number of migrations to apply (default `1`)
 
 With `--json`: `output` (array)
 
@@ -69,7 +81,7 @@ With `--json`: `output` (array)
 
 Roll back the last migration, or add a number to roll back several (i.e. `rollback 2`)
 
-- `[STEPS]`: The number of migrations to rollback (default `1`)
+- `[STEPS]`: The number of migrations to rollback [default: 1]
 
 With `--json`: `output` (array)
 
@@ -85,11 +97,25 @@ With `--json`: `output` (array)
 
 Drop everything in the database, reapply all migrations and seed the database
 
+- `--no-seed`: Leave the database without seeds
+
 With `--json`: `output` (array)
 
 ## `cargo loco db status`
 
 Migration status
+
+With `--json`: `output` (array)
+
+## `cargo loco db version`
+
+Print the version of the last applied migration
+
+With `--json`: `output` (array)
+
+## `cargo loco db abort-if-pending-migrations`
+
+End with status 1 when a migration is not applied, and name it
 
 With `--json`: `output` (array)
 
@@ -149,6 +175,15 @@ Record in `schema_migrations` the migrations `seaql_migrations` lists as applied
 
 With `--json`: `output` (array)
 
+## `cargo loco db migrations repair`
+
+Clear a migration that stopped half way, dropping an invalid index it left. Without a flag, only when nothing it did is in the database
+
+- `--applied`: Record it as applied: you did the rest of it by hand
+- `--reverted`: Record it as not applied: you undid what it did
+
+With `--json`: `output` (array)
+
 ## `cargo loco app`
 
 Manage the app's own files
@@ -205,7 +240,7 @@ Lists jobs, newest first
 - `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--limit <LIMIT>`: At most this many jobs (default `100`)
 
-With `--json`: `output` (array)
+With `--json`: `jobs` (array)
 
 ## `cargo loco jobs show <ID>`
 
@@ -213,7 +248,7 @@ Shows one job: its arguments, attempts and last error
 
 - `<ID>`: The job's id
 
-With `--json`: `output` (array)
+With `--json`: `job` (object)
 
 ## `cargo loco jobs cancel`
 
@@ -237,7 +272,7 @@ Deletes jobs based on their age in days
 - `--status <STATUS>`: Statuses to delete, comma separated. Defaults to the finished ones (completed, failed, cancelled); queued and processing jobs are only deleted when named here (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--dump <DUMP>`: Saves the details of jobs into a file before deleting them
 
-With `--json`: `output` (array)
+With `--json`: `output` (array), `path` (string)
 
 ## `cargo loco jobs dump`
 
@@ -246,7 +281,7 @@ Saves the details of all jobs to files in the specified folder
 - `--status <STATUS>`: Limits the jobs being saved to those with specific criteria like completed or queued (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `-f, --folder <FOLDER>`: Folder to save the job files (default: current directory) (default `.`)
 
-With `--json`: `output` (array)
+With `--json`: `path` (string)
 
 ## `cargo loco jobs import`
 
@@ -264,7 +299,7 @@ Distinct from `requeue`, which only rescues jobs stranded in `processing` by a c
 
 - `--id <ID>`: Retry only this job. Omit to retry every failed job
 
-With `--json`: `output` (array)
+With `--json`: `retried` (number)
 
 ## `cargo loco jobs requeue`
 
@@ -459,13 +494,21 @@ Print the decrypted credentials
 
 With `--json`: `environment` (string), `credentials` (object)
 
+## `cargo loco credentials fetch <NAME>`
+
+Print one decrypted credential
+
+- `<NAME>`: Its name, with a dot between the levels (`smtp.password`)
+
+With `--json`: `environment` (string), `name` (string), `value` (any)
+
 ## `cargo loco help [COMMAND]...`
 
 Describe every command, its arguments and what it prints (`--json` for the machine-readable form); `help <command>` shows one command's usage
 
 - `[COMMAND]...`: The command to show, e.g. `db migrate`
 
-With `--json`: `version` (string), `exit_codes` (object), `global_args` (array), `commands` (array)
+With `--json`: `version` (string), `exit_codes` (object), `error` (object), `global_args` (array), `commands` (array)
 
 ## `cargo loco config`
 
@@ -499,14 +542,16 @@ Alias: `c`
 
 - `-s, --sandbox`: Run in one transaction and roll it back on exit
 - `--read-only`: Run in one read-only transaction. The default in production
+- `--limit <N>`: Rows to print of an array or a query: 100 when not given (10 of a query printed as text), 0 for all
 
 ## `cargo loco eval <EXPRESSION>`
 
 Evaluate one console expression and print its value
 
 - `<EXPRESSION>`: The expression
+- `--limit <N>`: Rows to print of an array or a query: 100 when not given (10 of a query printed as text), 0 for all
 
-With `--json`: `value` (any), `sql` (array), `ms` (number)
+With `--json`: `value` (any), `more` (number), `sql` (array), `ms` (number)
 
 ## `cargo loco runner <SOURCE> [ARGS]...`
 
@@ -514,6 +559,8 @@ Compile a Rust file against the app and run it, with `ctx` and `db` in scope
 
 - `<SOURCE>`: A Rust file, `-` for standard input, or the code itself
 - `[ARGS]...`: Passed to the script as `args`
+
+With `--json`: `output` (array)
 
 ## `cargo loco watch`
 

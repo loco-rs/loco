@@ -1204,7 +1204,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::NonFullStiClassNamesTest#test_class_names_with_includes",
@@ -1979,7 +1980,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicNonFullClassNamesTest#test_class_names",

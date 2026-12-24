@@ -12,6 +12,8 @@
 #[path = "w4_support/common.rs"]
 mod common;
 
+use std::sync::{Arc, Mutex};
+
 use loco_orm::console::{self, ConsoleRegister, ConsoleRuntime};
 use loco_orm::prelude::*;
 use loco_orm::Query as ModelQuery;
@@ -165,6 +167,25 @@ impl Post {
     }
 
     pub fn purge(&self) {}
+}
+
+#[model]
+pub struct Note {
+    id: Id<Note>,
+    body: String,
+}
+
+/// A callback after the statement keeps the write in a transaction.
+#[model(callbacks)]
+pub struct Watched {
+    id: Id<Watched>,
+    body: String,
+}
+
+impl Callbacks for Watched {
+    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> loco_orm::Result<()> {
+        Ok(())
+    }
 }
 
 fn engine() -> console::rhai::Engine {
@@ -400,6 +421,33 @@ fn script(engine: &console::rhai::Engine) {
     assert_eq!(json[0]["secret"], "[FILTERED]");
 }
 
+/// A query is printed with a limited number of rows, and one that has fewer is not counted.
+#[allow(clippy::unwrap_used)]
+fn first_rows(engine: &console::rhai::Engine) {
+    let all = engine.eval("Post::query().order(\"id\")").unwrap();
+    let total = engine.eval::<i64>("Post::count()").unwrap();
+    assert!(total > 1, "{total}");
+    let more = u64::try_from(total - 1).unwrap();
+    let printed = console::json_rows(engine, &all, Some(1)).unwrap();
+    assert_eq!(printed.value.as_array().unwrap().len(), 1);
+    assert_eq!(printed.more, more);
+    let printed = console::inspect_rows(engine, &all, Some(1)).unwrap();
+    assert!(printed.value.ends_with(", ..]"), "{}", printed.value);
+    assert_eq!(printed.more, more);
+    for limit in [None, Some(usize::MAX)] {
+        let printed = console::json_rows(engine, &all, limit).unwrap();
+        assert_eq!(printed.value, console::json(engine, &all).unwrap());
+        assert_eq!(printed.more, 0);
+        assert_eq!(console::inspect_rows(engine, &all, limit).unwrap().more, 0);
+    }
+    // The query's own limit stands.
+    let two = engine.eval("Post::query().order(\"id\").limit(2)").unwrap();
+    assert_eq!(console::json_rows(engine, &two, Some(1)).unwrap().more, 1);
+    // A record is a value, whatever it holds.
+    let one = engine.eval("Post::first()").unwrap();
+    assert_eq!(console::json_rows(engine, &one, Some(1)).unwrap().more, 0);
+}
+
 fn vault(engine: &console::rhai::Engine) {
     check(
         engine,
@@ -486,6 +534,7 @@ fn run(db: impl FnOnce(&tokio::runtime::Runtime) -> Option<(Db, &'static str)>) 
     let engine = engine();
     console.enter(|| {
         script(&engine);
+        first_rows(&engine);
         vault(&engine);
     });
 }
@@ -507,4 +556,83 @@ fn a_console_over_postgres() {
             .block_on(common::pg("console_models"))
             .map(|db| (db, "BIGSERIAL PRIMARY KEY"))
     });
+}
+
+/// The console sends what the same write in the app sends: a write of one statement opens no
+/// transaction, one with callbacks does.
+#[test]
+fn a_write_sends_the_statements_of_the_app() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let db = runtime.block_on(common::sqlite());
+    let id = "INTEGER PRIMARY KEY AUTOINCREMENT";
+    for table in ["notes", "watcheds"] {
+        let sql = format!("CREATE TABLE {table} (id {id}, body TEXT NOT NULL)");
+        runtime
+            .block_on(async { raw::execute(&sql).run().on(&db).await })
+            .unwrap();
+    }
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let log = sent.clone();
+    db.on_statement(move |event| log.lock().unwrap().push(event.sql().to_string()));
+    let taken = || std::mem::take(&mut *sent.lock().unwrap());
+
+    let mut engine = console::engine();
+    Note::register(&mut engine);
+    Watched::register(&mut engine);
+    let console = ConsoleRuntime::new(runtime.handle().clone(), db.clone());
+    let script = |script: &str| {
+        console.enter(|| check(&engine, script));
+        taken()
+    };
+    macro_rules! same {
+        ($model:ident, $name:literal) => {{
+            let of = |method: &str| {
+                let head = format!("{}::create(#{{ body: \"a\" }}); ", $name);
+                let all = script(&format!("{head} let it = {}::last(); it{method}", $name));
+                all.split_at(all.iter().position(|sql| sql.contains("LIMIT")).unwrap() + 1)
+                    .1
+                    .to_vec()
+            };
+            let (update, destroy, delete) = (
+                of(".update(#{ body: \"b\" })"),
+                of(".destroy()"),
+                of(".delete()"),
+            );
+            let (a, b, c) = runtime.block_on(async {
+                let mut rows = Vec::new();
+                for _ in 0..3 {
+                    let row = $model::new()
+                        .set($model::body, "a")
+                        .create()
+                        .on(&db)
+                        .await
+                        .unwrap();
+                    rows.push(row);
+                }
+                taken();
+                let [x, y, z] = <[$model; 3]>::try_from(rows).ok().unwrap();
+                x.change()
+                    .set($model::body, "b")
+                    .update()
+                    .on(&db)
+                    .await
+                    .unwrap();
+                let a = taken();
+                y.destroy().on(&db).await.unwrap();
+                let b = taken();
+                z.delete().on(&db).await.unwrap();
+                (a, b, taken())
+            });
+            assert_eq!((&update, &destroy, &delete), (&a, &b, &c));
+            (update, destroy, delete)
+        }};
+    }
+    let (update, destroy, delete) = same!(Note, "Note");
+    assert_eq!(
+        (update.len(), destroy.len(), delete.len()),
+        (1, 1, 1),
+        "{update:?} {destroy:?} {delete:?}"
+    );
+    let (update, ..) = same!(Watched, "Watched");
+    assert_eq!(update.len(), 3, "{update:?}");
 }

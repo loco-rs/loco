@@ -191,7 +191,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_binary_data_is_not_logged",
@@ -274,7 +275,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_exists_query_logging",

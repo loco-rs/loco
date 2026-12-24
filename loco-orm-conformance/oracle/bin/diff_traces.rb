@@ -13,9 +13,10 @@
 #   order     the same members in another order, in a test named in unordered.tsv
 #   answer    anything else: Rails gave another answer, or the test ran otherwise
 #
-# --list prints each `detail` and `answer` difference. --strict takes only the marks of OLD: a value that differs
-# where the committed trace has no mark is an answer. That is what the rotating check uses (check_sample.sh), and
-# with it the exit status is 1 when there is any `detail` or `answer` difference.
+# --list prints each `marks`, `detail` and `answer` difference (for `marks`, the marks of OLD and of NEW). --strict
+# takes only the marks of OLD: a value that differs where the committed trace has no mark is an answer. That is what
+# the rotating check uses (check_sample.sh), and with it the exit status is 1 when there is any `detail` or `answer`
+# difference. --self-test checks the comparison itself.
 require "json"
 Encoding.default_external = Encoding::UTF_8
 
@@ -91,7 +92,7 @@ module TraceDiff
     if old["statements"] != new["statements"]
       diff(old["statements"], new["statements"], "statements").each { |p, x, y| out << [st_volatile ? :volatile : :answer, p, x, y] }
     end
-    out << [:marks, "", nil, nil] if out.empty? && MARKS.any? { |m| old[m] != new[m] }
+    out << [:marks, "", old.slice(*MARKS), new.slice(*MARKS)] if out.empty? && MARKS.any? { |m| old[m] != new[m] }
     out
   end
 
@@ -108,6 +109,8 @@ module TraceDiff
         out << [:order, id, "test", "", nil, nil] if x == y
       end
       loose = x["flaky"] || x["unstable"] || (!strict && (y["flaky"] || y["unstable"]))
+      mark = "schema_queries_volatile"
+      out << [:marks, id, "test", mark, x[mark], y[mark]] if x[mark] != y[mark]
       %w[line outcome message trailing_statements schema_queries flaky unstable].each do |k|
         next if x[k] == y[k]
         noisy = k == "schema_queries" && (x["schema_queries_volatile"] || (!strict && y["schema_queries_volatile"]))
@@ -148,6 +151,21 @@ module TraceDiff
 end
 
 if $PROGRAM_NAME == __FILE__
+  if ARGV == ["--self-test"]
+    trace = ->(test, item = {}) { { "tests" => [{ "id" => "T#a", "schema_queries" => 1, "assertions" => [{ "line" => 1, "value" => 2 }.merge(item)] }.merge(test)] } }
+    {
+      [{}, {}] => [],
+      [{ "schema_queries_volatile" => true }, {}] => [[:marks, "schema_queries_volatile", nil, true]],
+      [{ "schema_queries_volatile" => true, "schema_queries" => 3 }, {}] => [[:marks, "schema_queries_volatile", nil, true], [:answer, "schema_queries", 1, 3]],
+      [{}, { "volatile" => true }] => [[:marks, "", {}, { "volatile" => true }]],
+      [{}, { "value" => 3 }] => [[:answer, "value", 2, 3]],
+    }.each do |fresh, want|
+      got = TraceDiff.compare(trace.({}), trace.(*fresh), true).map { |c, _, _, *rest| [c, *rest] }
+      abort "#{fresh}: #{got}, not #{want}" unless got == want
+    end
+    puts "diff_traces.rb self-test: ok"
+    exit
+  end
   list = ARGV.delete("--list")
   strict = ARGV.delete("--strict")
   old_root, new_root, *rels = ARGV
@@ -170,7 +188,7 @@ if $PROGRAM_NAME == __FILE__
     files[:changed] += 1 unless File.binread(o) == File.binread(n)
     next unless list
     found.each do |c, id, item, path, x, y|
-      next unless %i[detail answer].include?(c)
+      next unless %i[marks detail answer].include?(c)
       puts "#{c}\t#{rel}\t#{id.split("::", 2).last}\t#{item}\t#{path}\t#{x.to_json[0, 160]}\t#{y.to_json[0, 160]}"
     end
   end

@@ -130,7 +130,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
 | `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
 | `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
-| `credentials edit`, `credentials show` | — | — | see `--help` | Encrypted credentials |
+| `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
 | `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
 | `describe` | — | — | none | Print the app's models, routes, jobs and tasks |
 | `skills` | — | — | `--check` | Write the generated files of the agent skill |
@@ -139,9 +139,13 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 **Start-mode resolution** (`cli.rs:736-750`): `--all` or (`--server-and-worker` **and** `--scheduler`) → `All`; `--server-and-worker` alone → `ServerAndWorker`; `--worker[=tags]` (+ `--scheduler`) → `WorkerAndScheduler` / `WorkerOnly`; `--scheduler` alone → `ServerAndScheduler`; none of the above → `ServerOnly`.
 
-The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand.
+The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand. `VERSION=` and `STEP=` work where Rails takes them: `db:migrate VERSION=20240101000001`, `db:migrate:up VERSION=..`, `db:rollback STEP=2`. `db:test:prepare`, `credentials:diff` and `routes --unused` do not exist: a test makes its own database, and a route to a missing handler does not compile.
 
 Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
+
+Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. `cargo loco help <command> --json` describes the command's arguments and its object.
+
+A command whose reader goes away (`cargo loco jobs list | head -1`) does its work to the end and keeps its exit status. A `println!` of your own task or `runner` script is where the command ends then, with status 141, as other Unix programs do.
 
 ### 2.2 `db` subcommands
 
@@ -154,16 +158,20 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `create` | — | Create the database, and the one of the queue when a SQL queue has its own |
 | `prepare` | — | Create the database if it is missing, and the one of the queue when a SQL queue has its own. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
 | `drop` | — | Drop the database |
-| `migrate` | — | Apply all pending migrations. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
-| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
+| `migrate` | `--to <VERSION>`, `--up <VERSION>`, `--down <VERSION>` | Apply all pending migrations. `--to` migrates up or down to a version (`0` rolls everything back), `--up` and `--down` run one migration. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
+| `forward` | `[steps]` (default `1`) | Apply the given number of migrations after the current version |
+| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
-| `reset` | — | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does |
-| `status` | — | Show migration status |
+| `reset` | `--no-seed` | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does. `--no-seed` is Rails' `db:migrate:reset` |
+| `status` | — | Show migration status. Fails when a migration stopped half way or the database does not exist |
+| `version` | — | Print the version of the last applied migration |
+| `abort-if-pending-migrations` | — | End with status 1 when a migration is not applied, for a deploy script |
 | `truncate` | — | Truncate table data without dropping tables |
 | `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
 | `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
+| `migrations repair` | `--applied` or `--reverted` | Clear a migration that stopped half way, after dropping an invalid index it left on PostgreSQL. Without a flag, only when nothing it did is in the database; the flags record it as applied or as not applied once you finished or undid it by hand |
 
 In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 

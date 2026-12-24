@@ -247,7 +247,8 @@ pub struct DatabaseError {
     /// The dialect that produced it.
     pub dialect: Dialect,
     /// The statement that was running when it failed (Rails `StatementInvalid#sql`); `None`
-    /// for an error no statement caused (a connect, a pool).
+    /// for an error no statement caused (a connect, a pool). Its literals show as `[FILTERED]`
+    /// where the values of any column are hidden.
     pub statement: Option<std::sync::Arc<str>>,
     /// The pool the statement ran on (Rails `StatementInvalid#connection_pool`, compared with the
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
@@ -817,6 +818,9 @@ pub enum Error {
         /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
         errors: Box<ValidationErrors>,
     },
+    /// An error that is not the database's, from a callback or a block that answers this type
+    /// ([`Error::other`]): `error.downcast_ref::<MyError>()`. Labelled `other`.
+    Other(std::sync::Arc<dyn std::error::Error + Send + Sync>),
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
         /// The model whose row was being read.
@@ -1215,6 +1219,15 @@ impl Error {
         matches!(self, Self::UniqueViolation(_))
     }
 
+    /// Any other error as this one, for a callback that calls something fallible:
+    /// `job.perform_later(..).await.map_err(Error::other)?`.
+    ///
+    /// An explicit conversion, not a `From` impl, as [`ValidationErrors::into_error`].
+    #[must_use]
+    pub fn other(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Other(std::sync::Arc::new(error))
+    }
+
     /// The validation failures, when validation stopped the write.
     #[must_use]
     pub const fn validation(&self) -> Option<&ValidationErrors> {
@@ -1286,6 +1299,7 @@ impl Error {
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
             Self::StrictCustom { .. } => "strict_custom",
+            Self::Other(_) => "other",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
             Self::ForeignKeyViolation(_) => "foreign_key_violation",
@@ -1444,7 +1458,7 @@ impl fmt::Display for Error {
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::StrictValidation { message, .. } => f.write_str(message),
-            Self::StrictCustom { error, .. } => error.fmt(f),
+            Self::StrictCustom { error, .. } | Self::Other(error) => error.fmt(f),
             Self::Decode {
                 model,
                 column,
@@ -1486,7 +1500,11 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
-            Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
+            Self::ReadOnly { sql } => write!(
+                f,
+                "Write query attempted while in readonly mode: {}",
+                crate::driver::literals::loggable(sql, None)
+            ),
             Self::Refused(reason) => write!(f, "refused: {reason}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
@@ -1508,7 +1526,11 @@ impl fmt::Display for Error {
                 model,
                 association,
                 target,
-            } => f.write_str(&strict_loading_message(model, association, target)),
+            } => write!(
+                f,
+                "{} Load it with the records: add `.preload({model}::{association})` to the query.",
+                strict_loading_message(model, association, target)
+            ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::ConnectionNotEstablished(failure) => write!(f, "{failure}"),
@@ -1601,7 +1623,9 @@ impl fmt::Display for Error {
                 completed_operations,
             } => write!(
                 f,
-                "migration {version} stopped after {completed_operations} operations"
+                "migration {version} stopped half way, after {completed_operations} of its \
+                 operations, and no migration runs until that is settled. Run `cargo loco db \
+                 migrations repair`"
             ),
             Self::UnknownMigrationVersion { version } => {
                 write!(f, "no migration with version number {version}")

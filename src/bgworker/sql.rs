@@ -10,35 +10,19 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use chrono::{DateTime, Utc};
 use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, trace};
+use tracing::{debug, error, info, trace};
 
-use super::process::{self, ProcessId};
+use super::JobStatus;
+use super::{
+    execution::Execution,
+    process::{self, ProcessId},
+};
 pub use super::{Job, JobData, JobHandler, JobId, RetryPolicy};
 use crate::{
     config::{ReaperConfig, RetentionConfig, WorkerProcessConfig},
+    error_reporter::ErrorReporter,
     Error, Result,
 };
-
-/// Pings the job queue database by selecting a single row's `id` from the
-/// given `table`, shared between the Postgres and `SQLite` backends (which
-/// only differ in table name and pool/executor type).
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn ping<'e, E>(executor: E, table: &str) -> Result<()>
-where
-    E: sqlx::Executor<'e>,
-    <E::Database as sqlx::Database>::Arguments: sqlx::IntoArguments<E::Database>,
-{
-    trace!("Pinging job queue database");
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT id from {table} LIMIT 1"
-    )))
-    .execute(executor)
-    .await?;
-    Ok(())
-}
 
 /// A row's `task_data`.
 ///
@@ -63,6 +47,45 @@ where
         return Ok(real.into());
     }
     Err(error.into())
+}
+
+/// The value the `status` column has for `status`.
+///
+/// Workers of 1.x take every `queued` row and give back `processing` ones, and
+/// cannot read the arguments of a job queued by this version. So its rows have
+/// two values that 1.x does not look for. Rows with the 1.x values are read as
+/// before: see [`in_list`].
+pub(super) fn stored(status: &JobStatus) -> &'static str {
+    match status {
+        JobStatus::Queued => "ready",
+        JobStatus::Processing => "running",
+        JobStatus::Completed => "completed",
+        JobStatus::Failed => "failed",
+        JobStatus::Cancelled => "cancelled",
+    }
+}
+
+/// Reads the `status` column, whichever version wrote it.
+pub(super) fn parse_status(stored: &str) -> std::result::Result<JobStatus, String> {
+    match stored {
+        "ready" => Ok(JobStatus::Queued),
+        "running" => Ok(JobStatus::Processing),
+        other => other.parse(),
+    }
+}
+
+/// The list for `status IN (..)` that finds the rows in one of `statuses`,
+/// whichever version wrote them.
+pub(super) fn in_list(statuses: &[JobStatus]) -> String {
+    statuses
+        .iter()
+        .map(|status| match status {
+            JobStatus::Queued => "'queued', 'ready'".to_string(),
+            JobStatus::Processing => "'processing', 'running'".to_string(),
+            other => format!("'{}'", stored(other)),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Converts a database row into a [`Job`] object.
@@ -110,7 +133,7 @@ where
         id: row.get("id"),
         name: row.get("name"),
         data: task_data(row)?,
-        status: row.get::<String, _>("status").parse().map_err(|err| {
+        status: parse_status(&row.get::<String, _>("status")).map_err(|err| {
             let status: String = row.get("status");
             tracing::error!(status, err = %err, "Unsupported job status in database");
             Error::string("invalid job status")
@@ -362,13 +385,13 @@ impl<D: Driver> Held<'_, D> {
         {
             let delay = chrono::Duration::from_std(policy.delay(attempts))
                 .unwrap_or_else(|_| chrono::Duration::hours(1));
-            debug!(
+            info!(
+                job = %job.name,
                 job_id = %job.id,
-                job_name = %job.name,
-                attempt = attempts,
+                failed_attempts = attempts,
                 max_retries = policy.max_retries,
-                error = %err,
-                "Job failed, retrying"
+                wait_seconds = delay.num_seconds(),
+                "Retrying job"
             );
             self.persist(|| D::retry_job(pool, &job.id, Utc::now() + delay, claim))
                 .await
@@ -390,6 +413,7 @@ impl<D: Driver> Held<'_, D> {
 pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
+    errors: Option<ErrorReporter>,
 }
 
 impl JobRegistry {
@@ -399,6 +423,7 @@ impl JobRegistry {
         Self {
             handlers: Arc::new(HashMap::new()),
             retry_policies: Arc::new(HashMap::new()),
+            errors: None,
         }
     }
 
@@ -423,6 +448,11 @@ impl JobRegistry {
             .ok_or_else(|| Error::string("cannot register worker"))?
             .insert(name, handler);
         Ok(())
+    }
+
+    /// Sets where failed jobs are reported.
+    pub fn report_failures_to(&mut self, errors: ErrorReporter) {
+        self.errors = Some(errors);
     }
 
     /// Returns a reference to the job handlers.
@@ -450,6 +480,7 @@ impl JobRegistry {
                     pool: pool.clone(),
                     handlers: self.handlers.clone(),
                     retry_policies: self.retry_policies.clone(),
+                    errors: self.errors.clone(),
                     token: token.clone(),
                     tags: tags.to_vec(),
                     process: process.cloned(),
@@ -469,6 +500,7 @@ struct Worker<D: Driver> {
     pool: D::Pool,
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
+    errors: Option<ErrorReporter>,
     token: CancellationToken,
     tags: Vec<String>,
     process: Option<ProcessId>,
@@ -537,11 +569,18 @@ impl<D: Driver> Worker<D> {
             claim,
             token: &self.token,
         };
+        let execution = Execution {
+            name: &job.name,
+            id: &job.id,
+            // The runs before this one that failed.
+            attempt: job.attempts.saturating_add(1),
+            request_id: crate::jobs::envelope_request_id(&job.data),
+        };
         let Some(handler) = self.handlers.get(&job.name) else {
             // Retrying a job no registered job is named after cannot help, so the
             // first failure is final.
             let err = super::unregistered(&job.name);
-            error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
+            execution.failed(self.errors.as_ref(), &err);
             held.fail(None, &err).await;
             return true;
         };
@@ -555,7 +594,7 @@ impl<D: Driver> Worker<D> {
         match process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await {
             Some(Ok(())) => held.complete().await,
             Some(Err(err)) => {
-                debug!(job_id = %job.id, error = %err, "Job execution failed");
+                execution.failed(self.errors.as_ref(), &err);
                 held.fail(self.retry_policies.get(&job.name), &err).await;
             }
             None => {

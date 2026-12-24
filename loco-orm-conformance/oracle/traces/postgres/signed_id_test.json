@@ -231,7 +231,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_record_from_broken_signed_id",
@@ -715,7 +716,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_for_single_table_inheritance_(STI_Models)",

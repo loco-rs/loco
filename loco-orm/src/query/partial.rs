@@ -313,6 +313,7 @@ impl<M: Model, S> Query<M, S, ()> {
         P: PartialColumns<M>,
     {
         let mut ast = self.ast;
+        ast.refined();
         let mut nodes = Vec::new();
         columns.nodes(&mut nodes);
         ast.columns = nodes;

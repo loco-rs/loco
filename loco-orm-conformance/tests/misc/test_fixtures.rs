@@ -34,14 +34,14 @@ async fn run(transactional: bool, keys: [&str; 4]) {
     check(keys[0], &title(cx.db()).await);
     check(keys[1], &title(cx.db()).await);
     let update = "UPDATE zines SET title = 'Goodbye' WHERE id = 1";
-    if transactional {
+    let updated = if transactional {
         let tx = cx.tx().await;
-        raw::execute(update).run().on(&tx).await.unwrap();
+        raw::execute(update).run().on(&tx).await
         // dropped here: rolled back
     } else {
-        raw::execute(update).run().on(cx.db()).await.unwrap();
-    }
-    check_passes(keys[2], true);
+        raw::execute(update).run().on(cx.db()).await
+    };
+    check_passes(keys[2], updated.is_ok_and(|rows| rows == 1));
     check(keys[3], &title(cx.db()).await);
 }
 
@@ -108,7 +108,7 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
         .table::<Zine>("going_out:\n  title: Hello\n")
         .unwrap();
     let tx = cx.tx().await;
-    fixtures.load().on(&tx).await.unwrap();
+    let loaded = fixtures.load().on(&tx).await;
     let first = Zine::query()
         .first()
         .on(&tx)
@@ -118,5 +118,5 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
     check("L54", &first.flatten());
     let by_label = fixtures.get::<Zine>("going_out").on(&tx).await.unwrap();
     check("L55", &by_label.title);
-    check_passes("L67", true);
+    check_passes("L67", loaded.is_ok());
 }

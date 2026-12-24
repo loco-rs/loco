@@ -3,21 +3,18 @@
 //!
 //! Renders the `User` and `Session` models, their migration, the `sessions`
 //! and `passwords` controllers, the mailer and its job, and request tests, then edits the
-//! config (`auth.session`, `auth.strategies`) and the `loco-rs` features. An
+//! config (`auth.session`, `auth.strategies`, `auth.jwt` for an API) and the `loco-rs` features. An
 //! app that renders views or Inertia pages gets forms and a cookie; any other
 //! app a JSON API that answers a token.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
 use super::{AppInfo, Error, GenerateResults, Result};
 use crate::{
-    oauth::{enable_feature, ensure_session, Edit, ENVIRONMENTS},
-    scaffold::ensure_requests_module,
+    files,
+    oauth::{ensure_jwt, ensure_session, plan_features, ENVIRONMENTS},
     RRgen,
 };
 
@@ -76,19 +73,15 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let inertia = crate::is_inertia(root);
     let html = inertia || rrgen.exists("src/initializers/view_engine.rs");
     let mut writes = plan_config(root, html)?;
-    let mut messages = Vec::new();
-    plan_features(root, &mut writes, &mut messages);
-
-    for module in ["models", "mailers", "jobs", "controllers"] {
-        crate::ensure_module(root, module)?;
-    }
-    ensure_requests_module(rrgen, appinfo)?;
+    let (cargo_toml, mut messages) =
+        plan_features(root, &["auth", "mailer"], &["auth", "mailer"], true);
+    writes.extend(cargo_toml);
 
     let vars = json!({
         "pkg_name": appinfo.app_name,
         "ts": crate::migration::next_timestamp(root),
         "html": html,
-        "lists_models": crate::model::lists_models(root),
+        "lists_models": crate::model::lists_models(rrgen),
     });
     let mut results = crate::render_template(rrgen, Path::new("authentication/common"), &vars)?;
     let kind = if inertia {
@@ -102,14 +95,14 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     results.rrgen.extend(shaped.rrgen);
     results.local_templates.extend(shaped.local_templates);
     for (path, content) in writes {
-        fs::write(path, content)?;
+        files::write(&path, content)?;
     }
-    messages.extend(crate::job::register_in_app(
-        root,
-        "password_reset_job",
-        "PasswordResetJob",
-    )?);
-
+    messages.push(if html {
+        "Production reads SESSION_SECRET; make one with `openssl rand -hex 64`.".to_string()
+    } else {
+        "Production reads SESSION_SECRET and JWT_SECRET; make each with `openssl rand -hex 64`."
+            .to_string()
+    });
     messages.push(
         "Every route now needs a signed-in user. Open the public ones with \
          `.allow_unauthenticated(|routes| ..)`."
@@ -125,7 +118,8 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     Ok(results)
 }
 
-/// The config files with `auth.session` and the strategies in them.
+/// The config files with `auth.session`, the strategies and, for an API, the
+/// `auth.jwt` that signs its tokens.
 fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
     let (strategies, sign_in_path) = if html {
         ("session", Some("/session/new"))
@@ -135,8 +129,11 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
     let mut writes = Vec::new();
     for env in ENVIRONMENTS {
         let path = root.join("config").join(format!("{env}.yaml"));
-        if let Ok(content) = fs::read_to_string(&path) {
-            let updated = ensure_session(&content, env, strategies, sign_in_path);
+        if let Ok(content) = files::read_to_string(&path) {
+            let mut updated = ensure_session(&content, env, strategies, sign_in_path);
+            if !html {
+                updated = ensure_jwt(&updated, env).unwrap_or(updated);
+            }
             writes.push((path, updated));
         }
     }
@@ -147,28 +144,4 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
         ));
     }
     Ok(writes)
-}
-
-fn plan_features(root: &Path, writes: &mut Vec<(PathBuf, String)>, messages: &mut Vec<String>) {
-    let cargo_toml = root.join("Cargo.toml");
-    let Ok(mut content) = fs::read_to_string(&cargo_toml) else {
-        return;
-    };
-    let mut changed = false;
-    for feature in ["auth", "mailer"] {
-        match enable_feature(&content, feature) {
-            Some(Edit::Changed(updated)) => {
-                content = updated;
-                changed = true;
-            }
-            Some(Edit::Unchanged) => {}
-            None => messages.push(format!(
-                "Enable the `{feature}` feature on `loco-rs` in Cargo.toml: \
-                 loco-rs = {{ ..., features = [\"{feature}\"] }}"
-            )),
-        }
-    }
-    if changed {
-        writes.push((cargo_toml, content));
-    }
 }

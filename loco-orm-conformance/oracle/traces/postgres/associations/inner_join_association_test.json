@@ -1122,7 +1122,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_implicit_inner_joins_honors_readonly_with_select",
@@ -2494,7 +2495,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 68
+      "schema_queries": 68,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_the_default_scope_of_the_target_is_applied_when_joining_associations",

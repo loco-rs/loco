@@ -155,7 +155,7 @@ fn default_other_cache() -> Option<String> {
 
 /// `true` when the last path segment has no extension, i.e. the request is a
 /// client-side route rather than a file.
-fn is_client_route(path: &str) -> bool {
+pub(super) fn is_client_route(path: &str) -> bool {
     path.rsplit('/')
         .next()
         .is_none_or(|segment| Path::new(segment).extension().is_none())

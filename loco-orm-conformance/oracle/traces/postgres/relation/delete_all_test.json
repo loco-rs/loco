@@ -440,7 +440,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 46
+      "schema_queries": 46,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/delete_all_test.rb::DeleteAllTest#test_delete_all_with_group_by_and_having",
@@ -1366,7 +1367,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/delete_all_test.rb::DeleteAllTest#test_delete_all_with_order_and_limit_deletes_subset_only",

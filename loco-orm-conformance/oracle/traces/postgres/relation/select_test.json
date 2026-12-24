@@ -1593,7 +1593,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/select_test.rb::ActiveRecord::SelectTest#test_select_with_non_field_values",
@@ -1958,7 +1959,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/select_test.rb::ActiveRecord::SelectTest#test_type_casted_extra_select_with_eager_loading",

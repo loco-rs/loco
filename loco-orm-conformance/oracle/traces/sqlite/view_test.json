@@ -146,7 +146,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithPrimaryKeyTest#test_does_not_assume_id_column_as_primary_key",
@@ -184,7 +185,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithPrimaryKeyTest#test_does_not_dump_view_as_table",
@@ -319,7 +321,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithPrimaryKeyTest#test_table_exists",
@@ -582,7 +585,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithoutPrimaryKeyTest#test_column_definitions",
@@ -676,7 +680,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithoutPrimaryKeyTest#test_does_not_dump_view_as_table",
@@ -908,7 +913,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/view_test.rb::ViewWithoutPrimaryKeyTest#test_table_exists",
@@ -1108,7 +1114,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

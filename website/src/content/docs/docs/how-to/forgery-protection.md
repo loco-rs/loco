@@ -15,7 +15,8 @@ those free of side effects. A refused request gets `403`.
 
 ## 1. Turn it on
 
-The server-rendered starter already has this. Elsewhere, add it to
+An app with `auth.session` in its config has this by default, and the
+server-rendered starter writes it out. Elsewhere, add it to
 `config/<env>.yaml`:
 
 ```yaml

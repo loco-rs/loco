@@ -297,7 +297,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_passing_precision_to_time_does_not_set_limit",
@@ -583,7 +584,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

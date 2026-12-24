@@ -183,11 +183,11 @@ async fn make_them(test_db: TestDb) {
 
     db.scope(async {
         // A column that takes NULL, in a field that is not an `Option`.
-        let err = Post::first().await.err().expect("a NULL");
+        let err = Post::first().await.expect_err("a NULL");
         said.add("a nullable column", err);
 
         // A field with no column, and a model with no table.
-        let err = SluggedPost::first().await.err().expect("no column");
+        let err = SluggedPost::first().await.expect_err("no column");
         said.add("a field with no column", err);
         let err = Comment::query().count().await.expect_err("no table");
         said.add("a model with no table", err);

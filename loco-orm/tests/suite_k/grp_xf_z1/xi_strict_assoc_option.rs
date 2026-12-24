@@ -67,9 +67,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         "{refused:?}"
     );
     assert!(matches!(
-        plain.related_unscoped(Author::books).count().on(db).await,
+        plain.related_unscoped(Author::books).all().on(db).await,
         Err(Error::StrictLoading { .. })
     ));
+    // A count loads no rows, so Rails lets it through.
+    let unscoped = plain.related_unscoped(Author::books).count().on(db).await?;
+    assert_eq!(unscoped, plain.related(Author::books).count().on(db).await?);
     // Another association of the same record reads.
     assert_eq!(plain.related(Author::notes).count().on(db).await?, 1);
 

@@ -405,3 +405,24 @@ async fn can_authenticate_by_api_key_and_session() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_token_loaded_twice_works_once() {
+    let app = boot_test::<App>().await.unwrap();
+    app.scope(async {
+        let pid = "11111111-1111-1111-1111-111111111111";
+        let user = User::find_by_pid(pid).await.unwrap();
+        let user = user.create_magic_link().await.unwrap();
+        assert!(user.clone().clear_magic_link().await.unwrap().is_some());
+        assert!(user.clear_magic_link().await.unwrap().is_none());
+
+        let user = User::find_by_pid(pid).await.unwrap();
+        let first = user.clone().reset_password("password-one").await.unwrap();
+        assert!(first.is_some());
+        let second = user.reset_password("password-two").await.unwrap();
+        assert!(second.is_none());
+        let user = User::find_by_pid(pid).await.unwrap();
+        assert!(user.verify_password("password-one"));
+    })
+    .await;
+}

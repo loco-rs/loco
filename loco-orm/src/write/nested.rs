@@ -1067,7 +1067,7 @@ where
                     values.extend(
                         hop.source_cols()
                             .into_iter()
-                            .map(|c| (c, null_bind::<M>(c))),
+                            .map(|c| (c, null_bind(crate::facts::facts::<M>(), c))),
                     );
                     self.doomed = Some(record);
                 }
@@ -1187,6 +1187,7 @@ impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
 impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// Insert a row: `new`'s values over the query's scope, then the nested entries, in one
     /// transaction (Rails `relation.create!`). Validations of both sides run.
+    #[track_caller]
     pub fn create<N>(
         self,
         new: N,

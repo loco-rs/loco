@@ -8,11 +8,8 @@
 //! - a failure is `{"ok":false,"error":{"code","message"[,"hint"]}}` with a
 //!   snake_case code and an exit status of 1, 2, 3 or 4 as documented;
 //! - nothing prompts: a command that needs a question answered exits 3;
-//! - the commands that read state run for real; the ones that change state
-//!   or never return are checked statically by the lib's `cli::tests`.
-//!
-//! Known exception, documented in `cli/schema.rs`: a task body's own
-//! `println!` reaches stdout.
+//! - every command of `help --json` runs for real, in a copy of the app
+//!   (`every_command_prints_one_json_object`); a new command needs a row there.
 //!
 //! The static half (a spec for every command, `--json`/`--yes` everywhere)
 //! lives in `src/cli.rs` and runs with the lib tests.
@@ -59,17 +56,28 @@ fn scratch() -> &'static Path {
 }
 
 fn run(args: &[&str]) -> Output {
-    Command::new(binary())
+    run_with_input(args, "")
+}
+
+/// The same with `input` on its stdin.
+fn run_with_input(args: &[&str], input: &str) -> Output {
+    use std::io::Write;
+    let mut child = Command::new(binary())
         .args(args)
         .current_dir(scratch())
         .env("LOCO_ENV", "test")
         .env("LOCO_CONFIG_FOLDER", example().join("config"))
         .env_remove("LOCO_MASTER_KEY")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .output()
-        .expect("run the app")
+        .spawn()
+        .expect("run the app");
+    let mut stdin = child.stdin.take().unwrap();
+    // The command may end before it has read everything.
+    let _ = stdin.write_all(input.as_bytes());
+    drop(stdin);
+    child.wait_with_output().unwrap()
 }
 
 /// The one JSON object on stdout, and the exit status.
@@ -140,6 +148,9 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         .iter()
         .find(|c| c["name"] == command)
         .unwrap_or_else(|| panic!("`{command}` is not in `help --json`"));
+    if spec["streaming"] == true {
+        return;
+    }
     let props = spec["output"]["properties"].as_object().unwrap();
     for (name, schema) in props {
         if name == "ok" {
@@ -149,7 +160,10 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         let Some(field) = value.get(name) else {
             continue;
         };
-        let want = schema["type"].as_str().unwrap();
+        // The empty schema, for a field of any type.
+        let Some(want) = schema["type"].as_str() else {
+            continue;
+        };
         let got = match field {
             Value::String(_) => "string",
             Value::Bool(_) => "boolean",
@@ -161,6 +175,12 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         assert!(
             got == want || got == "null",
             "`{command}`.{name}: {got}, want {want}"
+        );
+    }
+    for name in value.as_object().unwrap().keys() {
+        assert!(
+            props.contains_key(name),
+            "`{command}` prints `{name}`, which `help --json` does not name: {value}"
         );
     }
 }
@@ -203,6 +223,29 @@ fn commands_follow_the_output_contract() {
     assert_eq!(layers[0]["name"], "powered_by", "outermost first");
     let (routes, _) = json_run(&["routes"]);
     assert!(routes["routes"].is_array());
+}
+
+/// Looking at the migrations of a database that is not there yet says so and does not make it.
+#[test]
+fn db_status_does_not_create_a_sqlite_file() {
+    let dir = scratch().join("status");
+    let url = format!("sqlite://{}/new.sqlite?mode=rwc", dir.display());
+    let out = Command::new(binary())
+        .args(["db", "status", "--json"])
+        .current_dir(scratch())
+        .env("LOCO_ENV", "test")
+        .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env("ORM_PG_URL", url)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run the app");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !out.status.success() && stdout.contains("does not exist"),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!dir.exists());
 }
 
 #[test]
@@ -374,6 +417,28 @@ fn credentials_round_trip_and_config_masks_them() {
     assert_eq!(value["changed"], true);
     let (value, _) = run_in_copy(&["credentials", "show"]);
     assert_eq!(value["credentials"]["smtp"]["password"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp.password"]);
+    assert_eq!(value["value"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp"]);
+    assert_eq!(value["value"]["password"], "hunter2-hunter2");
+    let (value, _) = run_in_copy(&["credentials:fetch", "smtp.user"]);
+    let message = value["error"]["message"].as_str().unwrap();
+    assert!(message.contains("smtp.user"), "{message}");
+    // It is made to be committed and read by the server's user; the key is not.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |file: &str| {
+            let path = dir.join("config").join(file);
+            std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+        };
+        assert_eq!(
+            mode("credentials/test.yml.enc"),
+            mode("test.yaml") | 0o200,
+            "as any new file"
+        );
+        assert_eq!(mode("credentials/test.key"), 0o600);
+    }
     // The encrypted file does not hold the secret.
     let enc = std::fs::read_to_string(dir.join("config/credentials/test.yml.enc")).unwrap();
     assert!(!enc.contains("hunter2"));
@@ -708,10 +773,13 @@ const PRODUCTION_WRITES: &[&[&str]] = &[
     &["credentials", "edit", "--from-file", "in.yml"],
     &["task", "prune_drafts"],
     &["runner", "1"],
+    &["scheduler", "--config", "in.yml"],
     &["db", "create"],
     &["db", "prepare"],
     &["db", "drop"],
     &["db", "migrate"],
+    &["db", "migrate", "--to", "0"],
+    &["db", "forward"],
     &["db", "rollback"],
     &["db", "redo"],
     &["db", "reset"],
@@ -720,6 +788,7 @@ const PRODUCTION_WRITES: &[&[&str]] = &[
     &["db", "schema", "load"],
     &["db", "fixtures", "load"],
     &["db", "migrations", "import"],
+    &["db", "migrations", "repair"],
     &["jobs", "cancel", "--name", "a"],
     &["jobs", "tidy"],
     &["jobs", "purge"],
@@ -806,6 +875,110 @@ fn a_production_write_is_recorded_even_when_it_removes_the_data() {
     }
 }
 
+/// A schedule given on the command line needs the permission of a write, the
+/// deployed one does not. Either way every job is recorded before it runs.
+#[cfg(unix)]
+#[test]
+fn a_production_schedule_is_allowed_and_recorded() {
+    use std::time::{Duration, Instant};
+
+    let jobs = "
+jobs:
+  prune:
+    run: prune_drafts
+    schedule: 0 0 0 1 1 *
+    run_on_start: true
+  mark:
+    run: \"echo password=hunter2 >> shell-ran\"
+    shell: true
+    schedule: 0 0 0 1 1 *
+    run_on_start: true
+";
+    for app in Production::each("schedule") {
+        std::fs::write(app.dir.join("jobs.yaml"), jobs).unwrap();
+        let shell_ran = app.dir.join("shell-ran");
+        // Starts the scheduler, and stops it after `wait` says so.
+        let schedule = |command: &mut Command, wait: &dyn Fn() -> bool| {
+            let mut scheduler = command
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let started = Instant::now();
+            while !wait() {
+                assert!(started.elapsed() < Duration::from_secs(30), "no job ran");
+                assert_eq!(scheduler.try_wait().unwrap(), None, "it ended");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let stopped = Command::new("kill")
+                .args(["-TERM", &scheduler.id().to_string()])
+                .status()
+                .unwrap();
+            assert!(stopped.success());
+            assert_eq!(scheduler.wait().unwrap().code(), Some(0));
+        };
+        let commands_since = |start: usize| {
+            let mut commands: Vec<String> = app.records()[start..]
+                .iter()
+                .map(|record| format!("{}: {}", record["actor"], record["command"]))
+                .collect();
+            commands.sort();
+            commands
+        };
+
+        // The caller's own file, with the permission.
+        let start = app.records().len();
+        let args = ["scheduler", "--config", "jobs.yaml", "--write"];
+        schedule(&mut app.command(&args), &|| {
+            shell_ran.exists() && app.records().len() >= start + 3
+        });
+        assert_eq!(
+            commands_since(start),
+            [
+                r#""ada": "--write task prune_drafts""#,
+                r#""ada": "scheduler --config jobs.yaml --write""#,
+                r#""ada": "scheduler --name mark""#,
+            ]
+        );
+        let records = app.records();
+        let shell = records[start..]
+            .iter()
+            .find(|record| record["command"] == "scheduler --name mark")
+            .unwrap();
+        let code = shell["code"].as_str().unwrap();
+        assert!(code.starts_with("echo password="), "{code}");
+        assert!(!code.contains("hunter2"), "{code}");
+
+        // The deployed schedule runs as it is.
+        std::fs::remove_file(&shell_ran).unwrap();
+        let start = app.records().len();
+        let mut command = app.command(&["scheduler"]);
+        command
+            .env("SCHEDULER_CONFIG", "jobs.yaml")
+            .env_remove("LOCO_ACTOR");
+        schedule(&mut command, &|| {
+            shell_ran.exists() && app.records().len() >= start + 2
+        });
+        assert_eq!(
+            commands_since(start),
+            [
+                r#""scheduler": "--write task prune_drafts""#,
+                r#""scheduler": "scheduler --name mark""#,
+            ]
+        );
+
+        // A shell job that cannot be recorded does not run.
+        std::fs::remove_file(&shell_ran).unwrap();
+        let mut command = app.command(&["scheduler"]);
+        command
+            .env("SCHEDULER_CONFIG", "jobs.yaml")
+            .env("LOCO_AUDIT_LOG", &app.dir);
+        let started = Instant::now();
+        schedule(&mut command, &|| started.elapsed() > Duration::from_secs(3));
+        assert!(!shell_ran.exists(), "it ran without a record");
+    }
+}
+
 #[test]
 fn production_eval_and_console_change_nothing_without_the_flag() {
     let insert = r#"User::create(#{name: "ada", email: "a@example.com", password: "12341234"})"#;
@@ -857,6 +1030,77 @@ fn the_code_that_writes_to_production_is_recorded() {
         }
         assert_eq!(codes[2], "1 +\n1");
     }
+}
+
+#[test]
+fn a_console_that_refused_a_line_says_so_after_a_reload() {
+    let app = Production::each("reload").remove(0);
+    let write = "sql(\"DELETE FROM users\")\n";
+    let console = |input: &str| {
+        use std::io::Write;
+        let mut child = app
+            .command(&["console"])
+            // The build of `reload()`: the binary stays as it is.
+            .env("CARGO", "true")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        Production::ran(child.wait_with_output().unwrap())
+    };
+    assert_eq!(console(&format!("{write}reload()\n")).code, 3);
+    assert_eq!(console("1 + 1\nreload()\n").code, 0);
+}
+
+/// Nobody typed `--write`, so the record is how a migration at boot is noticed.
+#[test]
+fn a_start_that_migrates_production_is_recorded() {
+    const STARTS: &str = "logger: { enable: true, level: info, format: json }";
+    let config = PRODUCTION
+        .replace(
+            "logger: { enable: false, level: error, format: json }",
+            STARTS,
+        )
+        .replace(
+            "  connect_timeout",
+            "  auto_migrate: true\n  connect_timeout",
+        );
+    let args = ["start", "--no-banner", "--environment", "production"];
+    let start = |dir: &str| {
+        let (_, said) = production(dir, &config, SESSION_SECRET, &args);
+        let file = scratch().join(format!("production-{dir}/log/audit.jsonl"));
+        let records: Vec<Value> = std::fs::read_to_string(file)
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        (records, said)
+    };
+    let (records, said) = start("start-audit");
+    assert_eq!(records.len(), 1, "{said}");
+    assert_eq!(records[0]["actor"], "cli contract");
+    assert_eq!(
+        records[0]["command"],
+        "start --no-banner --environment production"
+    );
+    let changes = records[0]["changes"].as_array().unwrap();
+    assert!(!changes.is_empty());
+    for change in changes {
+        assert!(
+            change.as_str().unwrap().starts_with("migrate 2"),
+            "{change}"
+        );
+    }
+    assert!(said.contains("audit: actor="), "{said}");
+    // Nothing is pending the second time.
+    assert_eq!(start("start-audit").0.len(), 1);
 }
 
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
@@ -1024,6 +1268,40 @@ fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
     assert!(!live[0].exists());
 }
 
+/// Every `credentials` command removes what a killed `edit` left, not only the
+/// one that opens an editor.
+#[cfg(target_os = "linux")]
+#[test]
+fn every_credentials_command_removes_a_leftover() {
+    let name = "leftover_any";
+    let dir = scratch().join(name);
+    for args in [
+        &["show"][..],
+        &["fetch", "a"],
+        &["edit", "--from-file", "in.yml"],
+    ] {
+        let mut killed = Editing::start(name);
+        killed.stop("KILL");
+        let left = killed.folders();
+        assert_eq!(left.len(), 1, "nothing can clean up after SIGKILL");
+        std::fs::write(dir.join("in.yml"), "a: b\n").unwrap();
+        let out = Command::new(binary())
+            .arg("credentials")
+            .args(args)
+            .current_dir(&dir)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", dir.join("config"))
+            .env("TMPDIR", dir.join("tmp"))
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!left[0].exists(), "{args:?}: {said}");
+        assert!(said.contains(left[0].to_str().unwrap()), "{args:?}: {said}");
+    }
+}
+
 /// `BackgroundAsync` runs jobs inside the process, so a command that queues one
 /// must not end before it.
 #[test]
@@ -1073,4 +1351,678 @@ fn a_task_ends_after_the_jobs_it_started() {
         "--json",
     ]);
     assert!(without.contains("\"n\":0"), "{without}");
+}
+
+/// `eval` and the console print the first rows of a big value, and say how many
+/// they left out.
+#[test]
+fn eval_and_console_print_a_limited_number_of_rows() {
+    const ROWS: &str = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n \
+                        WHERE i < 250) SELECT i FROM n ORDER BY i";
+    let sql = format!("sql(\"{ROWS}\")");
+    let array = "let a = []; for i in 0..150 { a.push(i); } a";
+    for (source, limit, shown, more) in [
+        (sql.as_str(), None, 100, 150),
+        (&sql, Some("7"), 7, 243),
+        (&sql, Some("0"), 250, 0),
+        (&sql, Some("250"), 250, 0),
+        (array, None, 100, 50),
+        ("[1, 2]", None, 2, 0),
+    ] {
+        let mut args = vec!["eval", source];
+        args.extend(limit.iter().flat_map(|n| ["--limit", n]));
+        let (value, code) = json_run(&args);
+        assert_eq!(code, 0, "{value}");
+        assert_eq!(value["value"].as_array().unwrap().len(), shown, "{args:?}");
+        assert_eq!(value["more"], more, "{args:?}");
+    }
+
+    let out = run(&["eval", &sql, "--limit", "2"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout.trim(), "[#{i: 1}, #{i: 2}, ..]");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("248 more rows, use --limit <N>"),
+        "{stderr}"
+    );
+    // One value is not rows.
+    let out = run(&["eval", "[1, 2]"]);
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("--limit"));
+
+    let out = run_with_input(&["console", "--limit", "2"], &format!("{sql}\n"));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("=> [#{i: 1}, #{i: 2}, ..]"), "{stdout}");
+    assert!(stdout.contains("248 more rows, use --limit"), "{stdout}");
+}
+
+/// A copy of the example app, with a queue and a folder of its own, for the
+/// commands that write files or change the database.
+struct AppCopy {
+    dir: PathBuf,
+    uri: String,
+}
+
+impl AppCopy {
+    fn new(name: &str, uri: Option<String>) -> Self {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_name() == "target" {
+                    continue;
+                }
+                if entry.file_type().unwrap().is_dir() {
+                    copy(&entry.path(), &to.join(entry.file_name()));
+                } else {
+                    std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+                }
+            }
+        }
+        let dir = scratch().join(name);
+        copy(&example(), &dir);
+        let edit = |file: &str, from: &str, to: &str| {
+            let text = std::fs::read_to_string(dir.join(file)).unwrap();
+            assert!(text.contains(from), "{file} has no {from}");
+            std::fs::write(dir.join(file), text.replace(from, to)).unwrap();
+        };
+        let root = env!("CARGO_MANIFEST_DIR");
+        edit(
+            "Cargo.toml",
+            "path = \"../..\"",
+            &format!("path = \"{root}\""),
+        );
+        edit(
+            "config/test.yaml",
+            "mode: ForegroundBlocking",
+            "mode: BackgroundQueue\n\nqueue:\n  kind: Sqlite\n  uri: sqlite://queue.sqlite?mode=rwc",
+        );
+        // What the generators write their lines at.
+        edit(
+            "src/migrations/mod.rs",
+            "m20220101_000005_sessions,",
+            "m20220101_000005_sessions,\n    // inject-above (do not remove this comment)",
+        );
+        edit(
+            "src/app.rs",
+            "tasks.register(tasks::seed_blog::SeedBlog);",
+            "tasks.register(tasks::seed_blog::SeedBlog);\n        // tasks-inject (do not remove)",
+        );
+        for tests in ["models", "requests", "tasks"] {
+            std::fs::create_dir_all(dir.join("tests").join(tests)).unwrap();
+            std::fs::write(dir.join("tests").join(tests).join("mod.rs"), "").unwrap();
+        }
+        let uri = uri.unwrap_or_else(|| "sqlite://app.sqlite?mode=rwc".to_string());
+        Self { dir, uri }
+    }
+
+    /// On SQLite and, with `LOCO_TEST_POSTGRES_URL` set, on PostgreSQL in a
+    /// database that does not exist yet.
+    fn each(test: &str) -> Vec<Self> {
+        let mut all = vec![Self::new(&format!("{test}_sqlite"), None)];
+        if let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") {
+            let server = server.trim_end_matches('/');
+            let name = format!("loco_cli_{test}_{}", std::process::id());
+            all.push(Self::new(
+                &format!("{test}_postgres"),
+                Some(format!("{server}/{name}")),
+            ));
+        }
+        all
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(binary());
+        command
+            .args(args)
+            .current_dir(&self.dir)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", self.dir.join("config"))
+            .env("ORM_PG_URL", &self.uri)
+            .env("EDITOR", "true")
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null());
+        command
+    }
+
+    /// The object on stdout, and nothing else there.
+    fn json(&self, args: &[&str]) -> (Value, i32) {
+        let out = self.command(args).arg("--json").output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let command = args.join(" ");
+        let value: Value = serde_json::from_str(&stdout).unwrap_or_else(|e| {
+            panic!(
+                "`{command}`: stdout is not one JSON object ({e}):\n{stdout}\nstderr:\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        assert_eq!(
+            stdout.trim_end().lines().count(),
+            1,
+            "`{command}`: {stdout}"
+        );
+        let code = out.status.code().expect("exited by signal");
+        check_shape(&command, &value, code);
+        (value, code)
+    }
+}
+
+/// Every command: its name in `help --json`, the arguments, the exit status.
+/// In order, since each row finds what the ones before it left.
+const COMMANDS: &[(&str, &[&str], i32)] = &[
+    ("help", &["help"], 0),
+    ("version", &["version"], 0),
+    ("describe", &["describe"], 0),
+    ("routes", &["routes"], 0),
+    ("middleware", &["middleware"], 0),
+    ("config show", &["config", "show"], 0),
+    ("skills", &["skills"], 0),
+    ("skills", &["skills", "--check"], 0),
+    ("credentials show", &["credentials", "show"], 4),
+    ("credentials fetch", &["credentials", "fetch", "a.b"], 4),
+    ("credentials edit", &["credentials", "edit"], 3),
+    (
+        "credentials edit",
+        &["credentials", "edit", "--from-file", "no.yml"],
+        4,
+    ),
+    ("db create", &["db", "create"], 0),
+    ("db drop", &["db", "drop"], 0),
+    // Says that it created the database.
+    ("db prepare", &["db", "prepare"], 0),
+    ("db status", &["db", "status"], 0),
+    ("db migrate", &["db", "migrate"], 0),
+    ("db version", &["db", "version"], 0),
+    ("db rollback", &["db", "rollback"], 0),
+    (
+        "db abort-if-pending-migrations",
+        &["db", "abort-if-pending-migrations"],
+        1,
+    ),
+    ("db forward", &["db", "forward"], 0),
+    ("db redo", &["db", "redo"], 0),
+    ("db migrate", &["db", "migrate"], 0),
+    ("db schema dump", &["db", "schema", "dump"], 0),
+    ("db seed", &["db", "seed"], 0),
+    ("db seed", &["db", "seed", "--from", "no/such"], 4),
+    ("db fixtures load", &["db", "fixtures", "load"], 0),
+    (
+        "db fixtures load",
+        &["db", "fixtures", "load", "--from", "no/such"],
+        4,
+    ),
+    (
+        "db migrations import",
+        &["db", "migrations", "import", "--dry-run"],
+        0,
+    ),
+    // Nothing stopped half way.
+    ("db migrations repair", &["db", "migrations", "repair"], 0),
+    ("db truncate", &["db", "truncate"], 0),
+    ("db reset", &["db", "reset"], 0),
+    // The app has no `Hooks::schema`.
+    ("db schema load", &["db", "schema", "load"], 1),
+    ("doctor", &["doctor", "--config"], 0),
+    ("doctor", &["doctor", "--wiring"], 0),
+    ("eval", &["eval", "1 + 1"], 0),
+    ("eval", &["eval", "print(\"loud\")"], 0),
+    ("eval", &["eval", "nope("], 1),
+    ("console", &["console"], 0),
+    ("runner", &["runner", "no_such_file.rs"], 4),
+    // Only the development server writes one.
+    ("logs", &["logs"], 4),
+    ("task", &["task"], 0),
+    // These tasks end with a `println!`.
+    ("task", &["task", "prune_drafts", "days:3"], 0),
+    ("task", &["task", "reading_times"], 0),
+    ("task", &["task", "no_such_task"], 4),
+    ("jobs list", &["jobs", "list"], 0),
+    ("jobs show", &["jobs", "show", "no-such-id"], 4),
+    ("jobs cancel", &["jobs", "cancel", "--name", "NoSuchJob"], 4),
+    ("jobs retry", &["jobs", "retry"], 0),
+    ("jobs retry", &["jobs", "retry", "--id", "no-such-id"], 4),
+    ("jobs requeue", &["jobs", "requeue"], 0),
+    ("jobs tidy", &["jobs", "tidy"], 0),
+    ("jobs purge", &["jobs", "purge"], 0),
+    ("jobs dump", &["jobs", "dump", "--folder", "dumped"], 0),
+    ("jobs import", &["jobs", "import", "--file", "no.yaml"], 4),
+    (
+        "generate model",
+        &["generate", "model", "paper", "title:string"],
+        0,
+    ),
+    ("destroy", &["destroy", "model", "paper"], 0),
+    ("destroy", &["destroy", "model", "paper"], 4),
+    (
+        "generate migration",
+        &["generate", "migration", "AddFooToPosts", "foo:int"],
+        0,
+    ),
+    (
+        "generate scaffold",
+        &["generate", "scaffold", "memo", "title:string", "--no-auth"],
+        0,
+    ),
+    (
+        "generate controller",
+        &["generate", "controller", "guides", "--no-auth"],
+        0,
+    ),
+    ("generate task", &["generate", "task", "sweep"], 0),
+    ("generate scheduler", &["generate", "scheduler"], 0),
+    ("generate attachments", &["generate", "attachments"], 0),
+    ("generate job", &["generate", "job", "sweep"], 0),
+    (
+        "generate mailer",
+        &["generate", "mailer", "user", "welcome"],
+        0,
+    ),
+    ("generate notifier", &["generate", "notifier", "comment"], 0),
+    ("generate data", &["generate", "data", "city"], 0),
+    (
+        "generate authentication",
+        &["generate", "authentication"],
+        1,
+    ),
+    ("generate oauth", &["generate", "oauth", "google"], 0),
+    (
+        "generate deployment",
+        &["generate", "deployment", "nginx"],
+        0,
+    ),
+    ("generate override", &["generate", "override", "task"], 0),
+    ("generate override", &["generate", "override", "no/such"], 4),
+    (
+        "scheduler",
+        &["scheduler", "--list", "--config", "config/scheduler.yaml"],
+        0,
+    ),
+    (
+        "scheduler",
+        &["scheduler", "--list", "--config", "no/such.yaml"],
+        4,
+    ),
+    (
+        "scheduler",
+        &[
+            "scheduler",
+            "--list",
+            "--config",
+            "config/scheduler.yaml",
+            "--name",
+            "no_such",
+        ],
+        4,
+    ),
+    ("app update", &["app", "update"], 3),
+    (
+        "start",
+        &["start", "--port", "1", "--binding", "203.0.113.1"],
+        1,
+    ),
+    ("db drop", &["db", "drop"], 0),
+];
+
+#[test]
+fn every_command_prints_one_json_object() {
+    let (help, _) = json_run(&["help"]);
+    let named: Vec<&str> = help["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        // It starts `cargo-watch`, a program of its own.
+        .filter(|name| *name != "watch")
+        .collect();
+    for name in &named {
+        assert!(
+            COMMANDS.iter().any(|(command, ..)| command == name),
+            "`{name}` has no row in COMMANDS"
+        );
+    }
+    let help = &help;
+    // The databases at the same time: each app has a folder of its own.
+    std::thread::scope(|scope| {
+        for app in AppCopy::each("every") {
+            scope.spawn(move || {
+                let mut wrong = Vec::new();
+                for (name, args, want) in COMMANDS {
+                    let ran = std::panic::catch_unwind(|| {
+                        let (value, code) = app.json(args);
+                        assert_eq!(code, *want, "`{}`: {value}", args.join(" "));
+                        if code == 0 {
+                            check_against_help(help, name, &value);
+                        }
+                    });
+                    if let Err(why) = ran {
+                        wrong.push(
+                            why.downcast_ref::<String>()
+                                .cloned()
+                                .unwrap_or_else(|| format!("{args:?}")),
+                        );
+                    }
+                }
+                assert!(
+                    wrong.is_empty(),
+                    "{}: {} wrong:\n{}",
+                    app.uri,
+                    wrong.len(),
+                    wrong.join("\n\n")
+                );
+            });
+        }
+    });
+}
+
+/// `--help` is a command like the others: `routes --help --json` answers as
+/// `help routes --json`, and so does a missing subcommand.
+#[test]
+fn help_is_json_too() {
+    for args in [
+        &["routes", "--help"][..],
+        &["--help"],
+        &["db", "--help"],
+        &["--version"],
+    ] {
+        let (_, code) = json_run(args);
+        assert_eq!(code, 0, "{args:?}");
+    }
+    let (value, _) = json_run(&["db", "migrate", "--help"]);
+    let commands = value["commands"].as_array().unwrap();
+    assert_eq!(commands.len(), 1, "{value}");
+    assert_eq!(commands[0]["name"], "db migrate");
+    let args: Vec<&str> = commands[0]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    assert!(args.contains(&"verbose"), "{args:?}");
+    let environment = value["global_args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == "environment")
+        .unwrap();
+    assert_eq!(environment["default"][0], "development");
+}
+
+/// What a program that a command runs prints is a field, not loose text.
+#[test]
+fn a_runner_script_prints_into_the_object() {
+    let app = AppCopy::new("runner", None);
+    let (value, code) = app.json(&["runner", "println!(\"one\"); println!(\"two\")"]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["output"], serde_json::json!(["one", "two"]));
+    let (value, code) = app.json(&["runner", "println!(\"one\"); std::process::exit(7)"]);
+    assert_eq!(code, 1, "{value}");
+    assert_eq!(value["error"]["code"], "runner_failed", "{value}");
+
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let mut command = app.command(&["runner", "println!(\"one\")"]);
+    let child = command.stdout(writer).stderr(Stdio::piped()).spawn();
+    drop(command);
+    let out = child.unwrap().wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(141), "{said}");
+    assert!(!said.contains("panicked"), "{said}");
+}
+
+/// Whether there is a next step to name, a command that cannot reach its
+/// database names it.
+#[test]
+fn a_database_that_is_down_has_a_hint() {
+    let uri = "postgres://loco:loco@127.0.0.1:9/nope".to_string();
+    let app = AppCopy::new("down", Some(uri));
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let yaml = yaml.replace("connect_timeout: 5000", "connect_timeout: 300");
+    std::fs::write(&config, yaml).unwrap();
+    for args in [
+        &["db", "status"][..],
+        &["eval", "1"],
+        &["task", "prune_drafts"],
+    ] {
+        let (value, code) = app.json(args);
+        assert_eq!(code, 1, "{args:?}: {value}");
+        assert_eq!(value["error"]["code"], "database_unreachable", "{value}");
+        assert!(value["error"]["hint"].is_string(), "{args:?}: {value}");
+    }
+    // These read the app, not its database.
+    for args in [
+        &["version"][..],
+        &["routes"],
+        &["middleware"],
+        &["describe"],
+        &["skills"],
+        &["doctor", "--config"],
+        &["doctor", "--wiring"],
+        &["generate", "task", "sweep"],
+        &["destroy", "task", "sweep"],
+    ] {
+        let (value, code) = app.json(args);
+        assert_eq!(code, 0, "{args:?}: {value}");
+    }
+}
+
+/// What is left undone is said, and `db status` fails on a migration that
+/// stopped half way, which blocks every other one.
+#[test]
+fn rollback_and_status_say_what_is_wrong() {
+    for app in AppCopy::each("rollback") {
+        let said = |args: &[&str]| {
+            let (value, code) = app.json(args);
+            (value.to_string(), code)
+        };
+        if app.uri.starts_with("sqlite:") {
+            let (text, code) = said(&["db", "status"]);
+            assert_eq!(code, 1, "{text}");
+            assert!(text.contains("db prepare"), "{text}");
+            assert!(!app.dir.join("app.sqlite").exists(), "`status` made it");
+        }
+        assert_eq!(said(&["db", "prepare"]).1, 0);
+        assert_eq!(said(&["db", "down"]).1, 2, "`down` is no command");
+
+        let (text, code) = said(&["db", "rollback", "2"]);
+        assert_eq!((text.matches("reverted").count(), code), (2, 0), "{text}");
+        assert!(!text.contains("Nothing"), "{text}");
+        let (text, code) = said(&["db", "rollback", "50"]);
+        assert_eq!(code, 0, "{text}");
+        let reverted = text.matches("reverted").count();
+        assert!(
+            text.contains(&format!("Rolled back {reverted} of the 50 migrations")),
+            "{text}"
+        );
+        for command in ["rollback", "redo"] {
+            let (text, code) = said(&["db", command]);
+            assert_eq!(code, 0, "{text}");
+            assert!(text.contains("Nothing to roll back"), "{command}: {text}");
+        }
+
+        // As in Rails, a migration without a file is no failure.
+        assert_eq!(said(&["db", "migrate"]).1, 0);
+        let sql = |text: &str| {
+            let (value, code) = app.json(&["eval", "--write", &format!("sql({text:?})")]);
+            assert_eq!(code, 0, "{value}");
+        };
+        sql("INSERT INTO schema_migrations (version, name, applied_at) \
+             VALUES ('20200101000000', 'gone', '2020-01-01 00:00:00')");
+        let (text, code) = said(&["db", "status"]);
+        assert_eq!(code, 0, "{text}");
+        assert!(text.contains("NO FILE"), "{text}");
+        sql("DELETE FROM schema_migrations WHERE version = '20200101000000'");
+        sql(
+            "UPDATE schema_migrations SET dirty = TRUE, completed_operations = 1 \
+             WHERE version = (SELECT MAX(version) FROM schema_migrations)",
+        );
+        let (value, code) = app.json(&["db", "status"]);
+        assert_eq!(code, 1, "{value}");
+        assert_eq!(value["error"]["code"], "migration_dirty", "{value}");
+        let hint = value["error"]["hint"].as_str().unwrap();
+        assert!(hint.contains("repair"), "{hint}");
+    }
+}
+
+/// Rails' `db:migrate VERSION=x`, `db:migrate:up`, `:down` and `:reset`,
+/// `db:forward`, `db:version` and `db:abort_if_pending_migrations`.
+#[test]
+fn migrations_run_to_a_version_and_one_at_a_time() {
+    for app in AppCopy::each("versions") {
+        // The versions that are applied, from `db status`.
+        let applied = || -> Vec<String> {
+            let (value, code) = app.json(&["db", "status"]);
+            assert_eq!(code, 0, "{value}");
+            let table = value["output"].as_array().unwrap().iter();
+            table
+                .flat_map(|text| text.as_str().unwrap().lines())
+                .filter_map(|line| {
+                    let mut words = line.split_whitespace();
+                    (words.next() == Some("up")).then(|| words.next().unwrap().to_string())
+                })
+                .collect()
+        };
+        let run = |args: &[&str], status: i32| {
+            let (value, code) = app.json(args);
+            assert_eq!(code, status, "{args:?}: {value}");
+            value.to_string()
+        };
+        let current = || {
+            let text = run(&["db:version"], 0);
+            let digits = text.split("Current version: ").nth(1).unwrap();
+            digits
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        };
+        run(&["db", "prepare"], 0);
+        let all = applied();
+        assert!(all.len() >= 3, "{all:?}");
+        let last = all.len() - 1;
+        assert_eq!(current(), all[last]);
+        run(&["db:abort_if_pending_migrations"], 0);
+
+        // Down to a version, and up to one.
+        let version = |i: usize| format!("VERSION={}", all[i]);
+        run(&["db:migrate", &version(0)], 0);
+        assert_eq!(applied(), all[..1]);
+        assert_eq!(current(), all[0]);
+        let text = run(&["db:abort_if_pending_migrations"], 1);
+        assert!(
+            text.contains(&all[1]) && text.contains("db migrate"),
+            "{text}"
+        );
+        run(&["db:migrate", &version(1)], 0);
+        assert_eq!(applied(), all[..2]);
+
+        // One migration, whatever else is pending.
+        run(&["db:migrate:up", &version(last)], 0);
+        run(&["db:migrate:down", &version(last)], 0);
+        assert_eq!(applied(), all[..2]);
+        let text = run(&["db:migrate:down", &version(last)], 0);
+        assert!(text.contains("is not applied"), "{text}");
+        let text = run(&["db:migrate:up", &version(0)], 0);
+        assert!(text.contains("already applied"), "{text}");
+        for command in ["db:migrate", "db:migrate:up", "db:migrate:down"] {
+            let text = run(&[command, "VERSION=77"], 4);
+            assert!(text.contains("db status"), "{text}");
+        }
+        run(&["db:migrate:up"], 2);
+
+        run(&["db:forward"], 0);
+        assert_eq!(applied(), all[..3]);
+        run(&["db:forward", "STEP=500"], 0);
+        assert_eq!(applied(), all);
+        let text = run(&["db:forward"], 0);
+        assert!(text.contains("Nothing to apply"), "{text}");
+
+        run(&["db:migrate", "VERSION=0"], 0);
+        assert_eq!(applied(), Vec::<String>::new());
+        assert_eq!(current(), "0");
+        run(&["db:migrate:reset"], 0);
+        assert_eq!(applied(), all);
+        let (value, _) = app.json(&["eval", "User::count()"]);
+        assert_eq!(
+            value["value"], 0,
+            "`db:migrate:reset` does not seed: {value}"
+        );
+    }
+}
+
+/// Before `db prepare`: `routes` needs no database, and `doctor` names the
+/// command that makes one.
+#[test]
+fn a_database_that_was_never_prepared_is_named_by_doctor() {
+    for app in AppCopy::each("unprepared") {
+        let (value, code) = app.json(&["routes"]);
+        assert_eq!(code, 0, "{value}");
+        let (value, code) = app.json(&["doctor"]);
+        assert_eq!(code, 1, "{value}");
+        let hint = value["error"]["hint"].as_str().unwrap();
+        assert!(hint.contains("cargo loco db prepare"), "{value}");
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("cargo loco db prepare"), "{text}");
+        let (value, code) = app.json(&["db", "prepare"]);
+        assert_eq!(code, 0, "{value}");
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.contains("db prepare"), "{text}");
+    }
+}
+
+#[test]
+fn a_port_in_use_is_named_and_nothing_claims_to_listen() {
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = other.local_addr().unwrap().port().to_string();
+    let args = [
+        "start",
+        "-e",
+        "production",
+        "--binding",
+        "127.0.0.1",
+        "--port",
+        &port,
+    ];
+    let (code, said) = production("port", PRODUCTION, SESSION_SECRET, &args);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(!said.contains("listening on"), "{said}");
+    assert!(said.contains(&format!("127.0.0.1:{port}")), "{said}");
+    assert!(said.contains("--port"), "{said}");
+}
+
+/// `cargo loco <command> | head -1`: a reader that has gone away is no failure
+/// of the command, and no panic, whoever printed the line.
+#[test]
+fn every_command_survives_a_closed_pipe() {
+    let mut wrong = Vec::new();
+    for how in ["text", "json", "stderr too"] {
+        let app = AppCopy::new(&format!("pipe_{}", how.replace(' ', "_")), None);
+        for (name, args, want) in COMMANDS {
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            let mut command = app.command(args);
+            if how == "json" {
+                command.arg("--json");
+            }
+            // `2>&1 | head -1`
+            if how == "stderr too" {
+                command.stderr(writer.try_clone().unwrap());
+            } else {
+                command.stderr(Stdio::piped());
+            }
+            let child = command.stdout(writer).spawn();
+            // The command's own end of the pipe goes with it.
+            drop(command);
+            let out = child.unwrap().wait_with_output().unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            let code = out.status.code();
+            // The app's own `println!` ends its program, as `SIGPIPE` would.
+            let own_print = how != "json" && ["task", "runner"].contains(name);
+            if said.contains("panicked") || code != Some(*want) && !(own_print && code == Some(141))
+            {
+                wrong.push(format!("{args:?} {how}: {:?}\n{said}", out.status));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }

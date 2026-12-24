@@ -1547,7 +1547,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_attributes",
@@ -1619,7 +1620,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_attributes_on_dummy_time",
@@ -2041,7 +2043,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_bignum",
@@ -3144,7 +3147,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 91
+      "schema_queries": 91,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_clear_cache_when_setting_table_name",
@@ -4859,7 +4863,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 62
+      "schema_queries": 62,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_create_without_prepared_statement",
@@ -5095,7 +5100,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_default_in_local_time",
@@ -5323,7 +5329,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_default_values",
@@ -5780,7 +5787,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 59
+      "schema_queries": 59,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_dont_clear_inheritance_column_when_setting_explicitly",
@@ -6303,7 +6311,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_dup_for_a_composite_primary_key_model",
@@ -6376,7 +6385,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_dup_of_saved_object_marks_as_dirty_only_changed_attributes",
@@ -6643,7 +6653,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_dup_with_aggregate_of_same_name_as_attribute",
@@ -8075,7 +8086,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_equality_with_blank_ids",
@@ -8508,7 +8520,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_find_by_slug_with_range",
@@ -9696,7 +9709,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_find_ordered_last",
@@ -9883,7 +9897,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_find_symbol_ordered_last",
@@ -11231,7 +11246,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_ignored_columns_not_included_in_SELECT",
@@ -12390,7 +12406,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_marshalling_with_associations_6_1",
@@ -12476,7 +12493,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_mutating_time_objects",
@@ -12552,7 +12570,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_new_record_returns_boolean",
@@ -13108,7 +13127,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_not_permitted_columns_have_not_attribute_methods",
@@ -13726,7 +13746,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_preserving_date_objects",
@@ -16507,7 +16528,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_readonly_attributes_on_belongs_to_association",
@@ -17722,7 +17744,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_set_table_name_symbol_converted_to_string",
@@ -18446,7 +18469,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_switching_default_time_zone",
@@ -19564,7 +19588,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_using_table_name_qualified_column_names_unless_having_SELECT_list_explicitly",
@@ -19662,7 +19687,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_utc_as_time_zone",
@@ -19899,7 +19925,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::BasicsTest#test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names",
@@ -20045,7 +20072,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::LintTest#test_errors_aref",
@@ -20488,7 +20516,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::LintTest#test_to_key",
@@ -20695,7 +20724,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_test.rb::LintTest#test_to_partial_path",

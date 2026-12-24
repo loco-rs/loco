@@ -79,7 +79,7 @@ async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response
     let run = || {
         let routes = scope.routes.clone();
         let run = scope::with_errors(errors, next.run(req));
-        scope::with_context(scope.ctx, scope::with_routes(routes, run))
+        scope::with_context(scope.ctx.clone(), scope::with_routes(routes, run))
     };
     // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]
@@ -90,6 +90,7 @@ async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response
     let body_scope = BodyScope {
         clock: scope.clock,
         routes: scope.routes,
+        ctx: scope.ctx,
         #[cfg(loco_db)]
         db: scope.db,
         #[cfg(loco_db)]

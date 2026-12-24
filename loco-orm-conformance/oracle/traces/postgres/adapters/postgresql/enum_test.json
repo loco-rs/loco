@@ -211,7 +211,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 33
+      "schema_queries": 33,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_drop_enum",
@@ -403,7 +404,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 37
+      "schema_queries": 37,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_mapping",
@@ -505,7 +507,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 35
+      "schema_queries": 35,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_type_cast",
@@ -2065,7 +2068,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 33
+      "schema_queries": 33,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

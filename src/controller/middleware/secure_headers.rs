@@ -22,6 +22,34 @@ use tower::{Layer, Service};
 
 use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
 
+/// Security headers a browser knows, to tell a misspelled override from the
+/// app's own header.
+pub(crate) const KNOWN: &[&str] = &[
+    "Cache-Control",
+    "Clear-Site-Data",
+    "Content-Security-Policy",
+    "Content-Security-Policy-Report-Only",
+    "Cross-Origin-Embedder-Policy",
+    "Cross-Origin-Embedder-Policy-Report-Only",
+    "Cross-Origin-Opener-Policy",
+    "Cross-Origin-Opener-Policy-Report-Only",
+    "Cross-Origin-Resource-Policy",
+    "Expect-CT",
+    "Feature-Policy",
+    "Origin-Agent-Cluster",
+    "Permissions-Policy",
+    "Referrer-Policy",
+    "Report-To",
+    "Reporting-Endpoints",
+    "Strict-Transport-Security",
+    "X-Content-Type-Options",
+    "X-DNS-Prefetch-Control",
+    "X-Download-Options",
+    "X-Frame-Options",
+    "X-Permitted-Cross-Domain-Policies",
+    "X-XSS-Protection",
+];
+
 static PRESETS: OnceLock<HashMap<String, BTreeMap<String, String>>> = OnceLock::new();
 fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
     PRESETS.get_or_init(|| {
@@ -31,8 +59,14 @@ fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
 }
 /// Sets a predefined or custom set of secure headers.
 ///
-/// We recommend our `github` preset. Presets values are derived
-/// from the [secure_headers](https://github.com/github/secure_headers) Ruby
+/// Without a `secure_headers` block the `rails` preset is on, in every
+/// environment: the default headers of a Rails app (`X-Frame-Options`,
+/// `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`,
+/// `Referrer-Policy` and `X-XSS-Protection: 0`). `enable: false` turns it off.
+///
+/// A block that names no preset uses `github`, which adds a
+/// Content-Security-Policy and HSTS. Its values are derived from the
+/// [secure_headers](https://github.com/github/secure_headers) Ruby
 /// library which Github (and originally Twitter) use.
 ///
 /// To use a preset, in your `config/development.yaml`:
@@ -77,7 +111,8 @@ fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
 /// For the list of presets and their content look at [secure_headers.json](https://github.com/loco-rs/loco/blob/master/src/controller/middleware/secure_headers.rs)
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SecureHeader {
-    #[serde(default)]
+    /// On unless set to `false`.
+    #[serde(default = "default_enable")]
     pub enable: bool,
     #[serde(default = "default_preset")]
     pub preset: String,
@@ -89,6 +124,10 @@ impl Default for SecureHeader {
     fn default() -> Self {
         super::defaults()
     }
+}
+
+const fn default_enable() -> bool {
+    true
 }
 
 fn default_preset() -> String {
@@ -136,7 +175,8 @@ impl SecureHeader {
         })?;
 
         for (key, value) in p {
-            if pairs.contains_key(key) {
+            // `x-frame-options` overrides `X-Frame-Options`.
+            if pairs.keys().any(|set| set.eq_ignore_ascii_case(key)) {
                 continue;
             }
             pairs.insert(key, value);

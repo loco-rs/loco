@@ -1,7 +1,7 @@
 //! `associations/belongs_to_associations_test.rb`.
 //!
-//! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
-//! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
+//! `create_firm` / `create_account!` on a belongs_to are `client.assoc(Client::firm).create(..)`, which
+//! inserts the target and points the owner at it. `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
@@ -352,19 +352,15 @@ async fn associations__belongs_to_associations__test_create_with_block() {
     let tx = cx.tx().await;
     let c = client("Client Company", &tx).await;
     // `client.create_firm { |f| f.name = .. }`: the block sets the same attribute.
-    let firm = Company::new()
-        .set(Company::name, "Agency Company")
-        .create()
+    let (c, _) = c
+        .assoc(Client::firm)
+        .create(Company::new().set(Company::name, "Agency Company"))
         .on(&tx)
         .await
         .unwrap();
-    c.change()
-        .set(Client::client_of, firm.id)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1517", &firm.name);
+    // `client.firm.name`, read through the association.
+    let firm = c.related(Client::firm).first().on(&tx).await.unwrap();
+    check("L1517", &firm.unwrap().name);
 }
 
 #[tokio::test]
@@ -372,19 +368,16 @@ async fn associations__belongs_to_associations__test_create_bang_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = client("Client Company", &tx).await;
-    let firm = Company::new()
-        .set(Company::name, "Agency Company")
-        .create()
+    // `client.create_firm { |f| f.name = .. }`: the block sets the same attribute.
+    let (c, _) = c
+        .assoc(Client::firm)
+        .create(Company::new().set(Company::name, "Agency Company"))
         .on(&tx)
         .await
         .unwrap();
-    c.change()
-        .set(Client::client_of, firm.id)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1524", &firm.name);
+    // `client.firm.name`, read through the association.
+    let firm = c.related(Client::firm).first().on(&tx).await.unwrap();
+    check("L1524", &firm.unwrap().name);
 }
 
 #[tokio::test]
@@ -393,20 +386,16 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = client("fuu", &tx).await;
-    let firm = Company::new()
-        .set(Company::name, "baa")
-        .create()
+    let id = c.id;
+    let (_, firm) = c
+        .assoc(Client::firm)
+        .create(Company::new().set(Company::name, "baa"))
         .on(&tx)
         .await
         .unwrap();
-    let c = c
-        .change()
-        .set(Client::client_of, firm.id)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1531", &c.client_of);
+    // The key is on the stored client, and it is the firm that was created.
+    let stored = Client::find(id).on(&tx).await.unwrap();
+    check("L1531", &stored.client_of.filter(|key| *key == firm.id));
 }
 
 #[tokio::test]
@@ -415,20 +404,16 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = client("fuu", &tx).await;
-    let firm = Company::new()
-        .set(Company::name, "baa")
-        .create()
+    let id = c.id;
+    let (_, firm) = c
+        .assoc(Client::firm)
+        .create(Company::new().set(Company::name, "baa"))
         .on(&tx)
         .await
         .unwrap();
-    let c = c
-        .change()
-        .set(Client::client_of, firm.id)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1538", &c.client_of);
+    // The key is on the stored client, and it is the firm that was created.
+    let stored = Client::find(id).on(&tx).await.unwrap();
+    check("L1538", &stored.client_of.filter(|key| *key == firm.id));
 }
 
 #[tokio::test]

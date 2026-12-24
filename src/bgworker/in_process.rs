@@ -3,7 +3,9 @@
 //! They live only as long as the process, so a process that ends gives them a
 //! moment to finish and names in the log every job it did not finish.
 
-use std::{collections::BTreeMap, future::Future, sync::Mutex, time::Duration};
+#[cfg(any(feature = "cli", test))]
+use std::time::Duration;
+use std::{collections::BTreeMap, future::Future, sync::Mutex};
 #[cfg(feature = "cli")]
 use std::{
     sync::{
@@ -16,7 +18,8 @@ use std::{
 use futures_util::FutureExt as _;
 use tokio::sync::Notify;
 
-use crate::{Error, Result};
+use super::execution::Execution;
+use crate::{error_reporter::ErrorReporter, instrumentation::scrub, Error, Result};
 
 /// The config's `shutdown_timeout` in milliseconds, for a process that ends.
 #[cfg(feature = "cli")]
@@ -114,23 +117,44 @@ pub fn add(name: &'static str, started: bool) -> Unfinished {
     JOBS.add(name, started)
 }
 
-/// Runs a job and logs its failure, a panic included.
-pub async fn run(name: &'static str, job: impl Future<Output = Result<()>>) {
-    let result = std::panic::AssertUnwindSafe(job)
-        .catch_unwind()
+/// Runs a job; its failure, a panic included, is logged and reported.
+pub async fn run(
+    execution: Execution<'_>,
+    errors: &ErrorReporter,
+    job: impl Future<Output = Result<()>>,
+) {
+    // Logged and reported there, and nobody waits for the job.
+    let _ = settle(execution, errors, job).await;
+}
+
+/// Runs a job for a caller that waits for it: [`run`], and the caller gets the
+/// error or the panic too.
+pub async fn run_inline(
+    execution: Execution<'_>,
+    errors: &ErrorReporter,
+    job: impl Future<Output = Result<()>>,
+) -> Result<()> {
+    settle(execution, errors, job)
         .await
-        .unwrap_or_else(|panic| {
-            let message = panic
-                .downcast_ref::<String>()
-                .map(String::as_str)
-                .or_else(|| panic.downcast_ref::<&str>().copied())
-                .unwrap_or("unknown panic");
-            Err(Error::Message(format!("the job panicked: {message}")))
-        });
-    if let Err(err) = result {
-        let error = crate::instrumentation::scrub::text(&err.to_string());
-        tracing::error!(job = name, error, "job failed");
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+async fn settle(
+    execution: Execution<'_>,
+    errors: &ErrorReporter,
+    job: impl Future<Output = Result<()>>,
+) -> std::thread::Result<Result<()>> {
+    let result = std::panic::AssertUnwindSafe(job).catch_unwind().await;
+    match &result {
+        Ok(Ok(())) => {}
+        Ok(Err(err)) => execution.failed(Some(errors), err),
+        Err(panic) => {
+            let message = scrub::panic_message(&**panic).unwrap_or("unknown panic");
+            let err = Error::Message(format!("the job panicked: {message}"));
+            execution.failed(Some(errors), &err);
+        }
     }
+    result
 }
 
 /// Sets how long an ending process waits for its running jobs: the config's
@@ -201,11 +225,18 @@ mod tests {
             .with_writer(move || writer.clone())
             .finish();
         let guard = tracing::subscriber::set_default(subscriber);
-        run("Broken", async { panic!("out of paper") }).await;
+        let execution = Execution {
+            name: "Broken",
+            id: "7",
+            attempt: 1,
+            request_id: None,
+        };
+        let job = async { panic!("out of paper") };
+        run(execution, &ErrorReporter::default(), job).await;
         drop(guard);
 
         let log = String::from_utf8(log.0.lock().expect("the log").clone()).expect("text");
-        assert!(log.contains("job failed"), "{log}");
+        assert!(log.contains("Job failed"), "{log}");
         assert!(log.contains("Broken"), "{log}");
         assert!(log.contains("out of paper"), "{log}");
     }

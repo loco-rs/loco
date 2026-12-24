@@ -327,7 +327,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheExpiryTest#test_destroy",
@@ -437,7 +438,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheExpiryTest#test_find",
@@ -664,7 +666,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheExpiryTest#test_insert_all_bang",
@@ -3857,7 +3860,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheTest#test_middleware_delegates",
@@ -4764,7 +4768,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheTest#test_query_cache_does_not_establish_connection_if_unconnected",
@@ -7510,7 +7515,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QueryCacheTest#test_select_values_with_cache",
@@ -7772,7 +7778,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QuerySerializedParamTest#test_query_serialized_active_record",
@@ -8110,7 +8117,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::QuerySerializedParamTest#test_query_serialized_string",
@@ -8217,7 +8225,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_cache_test.rb::TransactionInCachedSqlActiveRecordPayloadTest#test_payload_with_open_transaction",

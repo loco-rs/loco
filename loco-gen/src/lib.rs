@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 #[cfg(feature = "with-db")]
 mod authentication;
 mod controller;
+mod files;
 use colored::Colorize;
 use std::fmt::Write;
 use std::{
@@ -22,6 +23,8 @@ mod attachments;
 pub mod column;
 pub mod destroy;
 #[cfg(feature = "with-db")]
+mod fixture;
+#[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
 mod job;
@@ -30,6 +33,7 @@ mod mailer;
 mod migration;
 #[cfg(feature = "with-db")]
 mod model;
+mod names;
 mod notifier;
 mod oauth;
 #[cfg(feature = "with-db")]
@@ -39,6 +43,7 @@ pub mod schema;
 pub mod template;
 #[cfg(test)]
 mod testutil;
+mod wiring;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -221,8 +226,17 @@ pub fn new_generator() -> RRgen {
 ///
 /// # Errors
 ///
-/// This function will return an error if it fails
+/// When it fails, the app is as it was: a generator writes all of its files or
+/// none.
 pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Result<GenerateResults> {
+    files::transaction(|| generate_component(rrgen, component, appinfo))
+}
+
+fn generate_component(
+    rrgen: &RRgen,
+    component: Component,
+    appinfo: &AppInfo,
+) -> Result<GenerateResults> {
     /*
     (1)
     XXX: remove hooks generic from child generator, materialize it here and pass it
@@ -230,13 +244,14 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
          this will allow us to test without an app instance
     (2) proceed to test individual generators
      */
+    names::check(rrgen, &component, appinfo)?;
     let get_result = match component {
         #[cfg(feature = "with-db")]
         Component::Model {
             name,
             with_tz,
             fields,
-        } => model::generate(rrgen, &name, with_tz, &fields, appinfo)?,
+        } => model::generate(rrgen, &inflect::spelled(&name), with_tz, &fields, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Scaffold {
             name,
@@ -244,7 +259,15 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             fields,
             frontend,
             auth,
-        } => scaffold::generate(rrgen, &name, with_tz, &fields, frontend, auth, appinfo)?,
+        } => scaffold::generate(
+            rrgen,
+            &inflect::spelled(&name),
+            with_tz,
+            &fields,
+            frontend,
+            auth,
+            appinfo,
+        )?,
         #[cfg(feature = "with-db")]
         Component::Migration {
             name,
@@ -267,7 +290,9 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
-        Component::Mailer { name, actions } => mailer::generate(rrgen, &name, &actions, appinfo)?,
+        Component::Mailer { name, actions } => {
+            mailer::generate(rrgen, &appinfo.working_dir, &name, &actions)?
+        }
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
@@ -319,49 +344,11 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
-/// The words that cannot name a module. A model called by one of them keeps
-/// its file under the plural.
-const RESERVED: [&str; 40] = [
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "try", "type", "use",
-];
-
-/// Whether `word` cannot name a module or a variable in Rust.
-pub(crate) fn is_keyword(word: &str) -> bool {
-    RESERVED.contains(&word)
-}
-
-/// `src/<module>/mod.rs`, and the line in `src/lib.rs` that declares it.
-pub(crate) fn ensure_module(root: &Path, module: &str) -> Result<()> {
-    let file = root.join("src").join(module).join("mod.rs");
-    if !file.exists() {
-        if let Some(dir) = file.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&file, "")?;
-    }
-    let lib = root.join("src/lib.rs");
-    let declaration = format!("pub mod {module};");
-    if let Ok(src) = fs::read_to_string(&lib)
-        && !src.lines().any(|line| line.trim() == declaration)
-    {
-        let sep = if src.is_empty() || src.ends_with('\n') {
-            ""
-        } else {
-            "\n"
-        };
-        fs::write(&lib, format!("{src}{sep}{declaration}\n"))?;
-    }
-    Ok(())
-}
-
 /// Whether the app at `root` renders its pages with Inertia: its frontend
 /// depends on an `@inertiajs` package.
 #[must_use]
 pub fn is_inertia(root: &Path) -> bool {
-    fs::read_to_string(root.join("frontend/package.json"))
+    files::read_to_string(&root.join("frontend/package.json"))
         .is_ok_and(|package| package.contains("\"@inertiajs/"))
 }
 
@@ -380,16 +367,12 @@ pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
 #[cfg(feature = "with-db")]
 const MIGRATIONS_LIST: &str = "src/migrations/mod.rs";
 
-/// Anchor the generator injects the registration line above.
-#[cfg(feature = "with-db")]
-const MIGRATIONS_ANCHOR: &str = "inject-above";
-
 /// Fails if a migration exists on disk but is not listed in [`MIGRATIONS_LIST`].
 ///
 /// A migration is registered by one injection: its module name goes into the
 /// `migrations!(..)` list, which also declares the `mod`. The generation that
-/// is happening right now cannot get this wrong, because an injection whose
-/// anchor is missing is an error.
+/// is happening right now cannot get this wrong: without that list it is an
+/// error.
 ///
 /// This covers what that cannot: a registration that went missing on an earlier
 /// run or by hand. The list is ordinary source, and an entry deleted from it
@@ -401,25 +384,20 @@ const MIGRATIONS_ANCHOR: &str = "inject-above";
 fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
     let list_path = working_dir.join(MIGRATIONS_LIST);
     // No migrations list: an app generated without a database. Nothing to check.
-    let Ok(list) = fs::read_to_string(&list_path) else {
+    let Ok(list) = files::read_to_string(&list_path) else {
         return Ok(());
     };
 
-    let Ok(entries) = fs::read_dir(list_path.parent().unwrap_or(working_dir)) else {
-        return Ok(());
-    };
-
-    let mut unregistered = entries
-        .filter_map(std::result::Result::ok)
-        .filter_map(|entry| {
-            let path = entry.path();
-            let stem = path.file_stem()?.to_str()?;
+    let folder = list_path.parent().unwrap_or(working_dir);
+    let unregistered = files::names_in(folder)
+        .into_iter()
+        .filter_map(|name| {
+            let stem = name.strip_suffix(".rs")?;
             // Migration modules are `m<date>_<time>_<name>`; `mod.rs` and any
             // helper module are not.
-            let is_migration = path.extension().is_some_and(|ext| ext == "rs")
-                && stem.starts_with('m')
-                && stem[1..].starts_with(|c: char| c.is_ascii_digit());
-            is_migration.then(|| stem.to_string())
+            stem.strip_prefix('m')?
+                .starts_with(|c: char| c.is_ascii_digit())
+                .then(|| stem.to_string())
         })
         .filter(|module| !is_listed(&list, module))
         .collect::<Vec<_>>();
@@ -428,7 +406,6 @@ fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
         return Ok(());
     }
 
-    unregistered.sort();
     let names = unregistered
         .iter()
         .map(|module| format!("  {module},"))
@@ -437,9 +414,8 @@ fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
 
     Err(Error::Message(format!(
         "these migrations exist but are not listed in {MIGRATIONS_LIST}, so they will never \
-         run:\n{names}\n\nAdd each name to the `migrations!` list. The generator adds it above \
-         the `// {MIGRATIONS_ANCHOR}` comment. If that comment is gone, add it back: without it \
-         the injection cannot find its place and the table is never created."
+         run:\n{names}\n\nAdd each name to the `migrations!` list and run this again. Nothing was \
+         generated."
     )))
 }
 
@@ -461,7 +437,7 @@ fn is_listed(list: &str, module: &str) -> bool {
 /// that cannot be read, or a mode that is not one of the two in-process
 /// names (a templated value, say), counts as needing one.
 fn needs_worker_process(dir: &Path) -> bool {
-    let Ok(yaml) = std::fs::read_to_string(dir.join("config/development.yaml")) else {
+    let Ok(yaml) = files::read_to_string(&dir.join("config/development.yaml")) else {
         return true;
     };
     worker_mode_needs_process(&yaml)

@@ -10,9 +10,9 @@ interface Props {
   posts: Pager<PostView>
 }
 
-export default function Index({ posts }: Props) {
+export default function Index(props: Props) {
   const { flash } = usePage()
-  const { results, pagination } = posts
+  const { results, pagination } = props.posts
   const { page, page_size, total_pages } = pagination
 
   return (

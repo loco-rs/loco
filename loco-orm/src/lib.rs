@@ -75,6 +75,17 @@ mod encryption_context {
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())
     }
+
+    /// The context a transaction's remaining callbacks run in: nothing to carry here.
+    pub(crate) struct EncryptionContext;
+
+    pub(crate) const fn current() -> EncryptionContext {
+        EncryptionContext
+    }
+
+    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
+        future
+    }
 }
 
 #[cfg(feature = "encryption")]
@@ -82,6 +93,7 @@ pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
+mod facts;
 pub mod filter;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
@@ -374,14 +386,14 @@ pub mod __private {
         link_scope_ast, load_by_column, load_by_keys, load_by_keys_scoped, morph_hop,
         morph_id_column, morph_source_hop, morph_take, morph_type_column, owner_only_last,
         same_str, scope_last, scope_link, through_owner_scope, uses_inside, uses_of_type, Adopt,
-        AdoptHead, Cardinality, CollectionMark, CountName, Counted, CountedAs, Declared,
-        DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf,
-        KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow,
-        LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub,
-        MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One, OptionalOne,
-        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
-        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        AdoptHead, AutoInverse, Cardinality, CollectionMark, CountName, Counted, CountedAs,
+        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
+        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
+        LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe,
+        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
+        OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There,
+        ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

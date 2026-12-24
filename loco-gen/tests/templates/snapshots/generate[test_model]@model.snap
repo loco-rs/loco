@@ -16,6 +16,6 @@ use loco_rs::testing::prelude::*;
 async fn can_query_movies() -> Result<()> {
     let app = boot_test::<App>().await?;
 
-    Movie::count().on(&app.ctx.db).await?;
+    app.scope(async { Movie::count().await }).await?;
     Ok(())
 }

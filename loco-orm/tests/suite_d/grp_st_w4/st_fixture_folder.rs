@@ -141,6 +141,11 @@ async fn run(db: &Db, dir: &std::path::Path) -> Result<()> {
         .await
         .expect_err("unknown key");
     assert!(err.to_string().contains("nickname"), "{err}");
+    assert!(
+        err.to_string()
+            .contains("columns are `id`, `name`, `created_at`, `updated_at`"),
+        "{err}"
+    );
 
     // A reference to a label that is not there says which one, and nothing is left behind.
     for (posts, wanted) in [

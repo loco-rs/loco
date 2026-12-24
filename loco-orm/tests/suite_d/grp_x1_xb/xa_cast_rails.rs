@@ -30,6 +30,11 @@ fn a_time_of_day_applies_its_offset() {
     let read = |text: &str| cast::time(text).map(|t| t.to_string());
     assert_eq!(read("06:07:08").unwrap(), "06:07:08");
     assert_eq!(read("2015-06-13T19:45:54+03:00").unwrap(), "16:45:54");
+    // The offset can stand apart, and can have a colon.
+    for offset in ["+04:30", "+0430"] {
+        let text = format!("2000-07-01 00:00:00 {offset}");
+        assert_eq!(read(&text).unwrap(), "19:30:00", "{text}");
+    }
     let value = TimeAttr::<6>::cast("16:45:54".into()).unwrap().unwrap();
     assert_eq!(value.to_string(), "16:45:54");
 }

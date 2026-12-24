@@ -120,6 +120,15 @@ async fn broken() -> Result<String> {
     Err(crate::Error::string("it broke"))
 }
 
+#[derive(serde::Deserialize)]
+struct Titled {
+    title: String,
+}
+
+async fn typed(crate::controller::Json(body): crate::controller::Json<Titled>) -> Result<String> {
+    Ok(body.title)
+}
+
 async fn panics() -> Result<String> {
     panic!("boom")
 }
@@ -135,6 +144,7 @@ fn router(ctx: &AppContext) -> Router {
         .route("/api/notes/{id}", route(patch(update), "update"))
         .route("/api/notes/missing", route(get(fail), "show"))
         .route("/api/broken", route(get(broken), "broken"))
+        .route("/api/typed", route(axum::routing::post(typed), "typed"))
         .route("/api/panic", route(get(panics), "panic"))
         .route("/reset/{reset_token}", route(get(broken), "reset"))
         .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_| {
@@ -195,7 +205,7 @@ async fn a_request_logs_one_rails_block() {
         r#""password":"[FILTERED]""#,
         r#""title":"new""#,
         "Note Load (",
-        "/*action:update,controller:api/notes*/",
+        "/*action:update,controller:api/notes,request_id:4f1c*/",
         "src/instrumentation/tests.rs:",
         "Enqueued NotifyJob (note 1)",
         "Completed 200 OK in ",
@@ -257,6 +267,32 @@ async fn development_answers_a_server_error_with_the_line_and_sql() {
     assert!(body["debug"]["source"]
         .as_str()
         .is_some_and(|s| s.starts_with("src/instrumentation/tests.rs:")));
+}
+
+#[tokio::test]
+async fn development_says_why_a_body_was_refused() {
+    for (environment, shown) in [
+        (Environment::Development, true),
+        (Environment::Production, false),
+    ] {
+        let ctx = context(Format::Json, environment).await;
+        let request = Request::post("/api/typed")
+            .header("content-type", "application/json")
+            .body(Body::from("{}"))
+            .expect("request");
+        let (status, body, _) = serve(&ctx, &Format::Json, request).await;
+        assert!(status.is_client_error(), "{status}");
+        let body: serde_json::Value = serde_json::from_str(&body).expect("json");
+        assert_eq!(body["error"], "Bad Request");
+        let reason = body["debug"]["exception"].as_str().unwrap_or_default();
+        assert_eq!(reason.contains("missing field `title`"), shown, "{body}");
+        // An answer the handler chose is not an exception.
+        let request = Request::get("/api/nowhere")
+            .body(Body::empty())
+            .expect("request");
+        let (_, body, _) = serve(&ctx, &Format::Json, request).await;
+        assert!(!body.contains("debug"), "{body}");
+    }
 }
 
 #[tokio::test]
@@ -391,4 +427,299 @@ async fn a_drawn_route_names_its_action_and_the_jobs_it_queued() {
     ] {
         assert!(log.contains(expected), "missing {expected}:\n{log}");
     }
+}
+
+struct ReadNotesJob;
+
+impl crate::jobs::Job for ReadNotesJob {
+    type Args = Note;
+
+    async fn perform(_ctx: &AppContext, note: Note) -> Result<()> {
+        Note::find(note.id).await?;
+        tracing::info!("read the note");
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_jobs_lines_and_statements_name_the_request_that_queued_it() {
+    let mut ctx = context(Format::Rails, Environment::Test).await;
+    ctx.config.workers.mode = crate::config::WorkerMode::ForegroundBlocking;
+    let note = Note::find(1).on(&ctx.db).await.expect("the note");
+    let buffer = Buffer::default();
+    let subscriber = tracing_subscriber::registry()
+        .with(crate::logger::init_layer(
+            buffer.clone(),
+            &Format::Compact,
+            false,
+        ))
+        // What a level of debug sets with the spans for an exporter off.
+        .with(tracing_subscriber::EnvFilter::new(
+            "loco_rs=debug,loco_rs::span=off",
+        ));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let queued = async { <ReadNotesJob as crate::jobs::Job>::perform_later(&ctx, &note).await };
+    crate::bgworker::execution::queued_by(Some("4f1c".into()), queued)
+        .await
+        .expect("the job runs");
+    drop(guard);
+
+    let log = buffer.text();
+    let line = |text: &str| {
+        let mut lines = log.lines().filter(|line| line.contains(text));
+        lines
+            .next_back()
+            .unwrap_or_else(|| panic!("no {text}:\n{log}"))
+    };
+    let own = line("read the note");
+    assert!(own.contains("job=\"ReadNotesJob\""), "{own}");
+    assert!(own.contains("job_id="), "{own}");
+    assert!(own.contains("request_id=\"4f1c\""), "{own}");
+
+    let loads: Vec<&str> = log.lines().filter(|l| l.contains("Note Load (")).collect();
+    assert_eq!(loads.len(), 2, "its argument and its own:\n{log}");
+    for load in &loads {
+        assert!(
+            load.contains("/*job:ReadNotesJob,request_id:4f1c*/"),
+            "{load}"
+        );
+    }
+    // Loco finds the argument: no line of the app does.
+    assert!(!loads[0].contains(".rs:"), "{}", loads[0]);
+    assert!(
+        loads[1].contains("src/instrumentation/tests.rs:"),
+        "{}",
+        loads[1]
+    );
+}
+
+/// What the leaking handlers below are sent.
+const PASSWORD: &str = "hunter2-leak";
+const TOKEN: &str = "t0k-leak-55";
+const PIN: &str = "pin-leak-9921";
+
+#[derive(Debug, serde::Deserialize)]
+struct Typed {
+    #[allow(dead_code)]
+    password: u64,
+}
+
+async fn typed_password(
+    crate::controller::Json(_): crate::controller::Json<Typed>,
+) -> Result<String> {
+    Ok(String::new())
+}
+
+async fn typed_form(
+    form: std::result::Result<axum::Form<Typed>, axum::extract::rejection::FormRejection>,
+) -> Result<String> {
+    drop(form?);
+    Ok(String::new())
+}
+
+async fn literal(State(ctx): State<AppContext>, body: String) -> Result<String> {
+    drop(body);
+    loco_orm::raw::execute(&format!(
+        "SELECT * FROM notes WHERE secret_code = '{PASSWORD}' AND nope = '{TOKEN}'"
+    ))
+    .run()
+    .on(&ctx.db)
+    .await?;
+    Ok(String::new())
+}
+
+async fn upload(mut form: axum::extract::Multipart) -> Result<String> {
+    let mut said = String::new();
+    while let Some(field) = form.next_field().await.expect("field") {
+        said = field.text().await.expect("text");
+    }
+    Err(crate::Error::string(&format!(
+        "directory refused the login {said}"
+    )))
+}
+
+async fn headers_error(headers: axum::http::HeaderMap) -> Result<String> {
+    tracing::warn!(?headers, "seen");
+    Err(crate::Error::string(&format!("refused: {headers:?}")))
+}
+
+async fn headers_panic(headers: axum::http::HeaderMap) -> Result<String> {
+    panic!(
+        "seen {:?} {:?}",
+        headers["authorization"], headers["cookie"]
+    )
+}
+
+async fn credential(State(ctx): State<AppContext>) -> Result<String> {
+    let pin = ctx.credential("gateway.pin").expect("credential");
+    Err(crate::Error::string(&format!(
+        "cannot reach https://gateway.test/{pin}/charge"
+    )))
+}
+
+async fn report(
+    State(ctx): State<AppContext>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<String> {
+    let password = body["password"].as_str().expect("password");
+    ctx.errors.report(
+        &crate::Error::string("charge failed"),
+        crate::context!(note = password, list = vec![password.to_string()]),
+    );
+    tracing::info!("secret: {password}, card_number={}", body["card_number"]);
+    Err(crate::Error::string("it broke"))
+}
+
+/// Every way a secret got into text: the request that causes it.
+fn leaks() -> Vec<(&'static str, Request<Body>)> {
+    let json = "application/json";
+    let form = "application/x-www-form-urlencoded";
+    let body = format!(r#"{{"password":"{PASSWORD}","card_number":4111222233334444}}"#);
+    let multipart = format!(
+        "--b\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a\"\r\n\r\nx\r\n\
+         --b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\n{PASSWORD}\r\n--b--\r\n"
+    );
+    let post = |path: &'static str, content_type: &str, body: String| {
+        let request = Request::post(path)
+            .header("content-type", content_type)
+            .header("content-length", body.len())
+            .header("authorization", format!("Bearer {TOKEN}"))
+            .header(
+                "cookie",
+                format!("theme=dark; _app_session={PIN}-0123456789"),
+            )
+            .body(Body::from(body))
+            .expect("request");
+        (path, request)
+    };
+    vec![
+        post("/leak/typed", json, body.clone()),
+        post("/leak/typed_form", form, format!("password={PASSWORD}")),
+        post("/leak/literal", "text/plain", "x".to_string()),
+        post("/leak/upload", "multipart/form-data; boundary=b", multipart),
+        post("/leak/headers_error", json, "{}".to_string()),
+        post("/leak/headers_panic", json, "{}".to_string()),
+        post("/leak/credential", json, "{}".to_string()),
+        post("/leak/report", json, body),
+    ]
+}
+
+fn leaking_router(ctx: &AppContext) -> Router {
+    use axum::routing::post;
+    let route = |method| {
+        with_route_info(
+            super::instrument(method),
+            Some(RouteInfo::new("leak", "leak")),
+        )
+    };
+    let router = Router::new()
+        .route("/leak/typed", route(post(typed_password)))
+        .route("/leak/typed_form", route(post(typed_form)))
+        .route("/leak/literal", route(post(literal)))
+        .route("/leak/upload", route(post(upload)))
+        .route("/leak/headers_error", route(post(headers_error)))
+        .route("/leak/headers_panic", route(post(headers_panic)))
+        .route("/leak/credential", route(post(credential)))
+        .route("/leak/report", route(post(report)));
+    let catch = crate::controller::middleware::catch_panic::CatchPanic { enable: true };
+    let router =
+        crate::controller::middleware::MiddlewareLayer::apply(&catch, router).expect("layer");
+    crate::controller::scope_requests(router, ctx).with_state(ctx.clone())
+}
+
+/// What a sink got, whole.
+#[derive(Clone, Default)]
+struct Reported(Arc<Mutex<Vec<crate::error_reporter::ErrorReport>>>);
+
+impl crate::error_reporter::ErrorSink for Reported {
+    fn name(&self) -> &'static str {
+        "reported"
+    }
+    fn report(&self, report: &crate::error_reporter::ErrorReport) {
+        self.0.lock().expect("lock").push(report.clone());
+    }
+}
+
+async fn assert_nothing_leaks(format: Format, environment: Environment) {
+    crate::logger::filter::install(None);
+    let mut ctx = context(format.clone(), environment.clone()).await;
+    ctx.errors =
+        crate::error_reporter::ErrorReporter::new(vec!["log".to_string(), "reported".to_string()]);
+    let reported = Reported::default();
+    ctx.errors.register(reported.clone());
+    ctx.config.credentials =
+        crate::credentials::Credentials::from_yaml(&format!("gateway:\n  pin: {PIN}\n"))
+            .expect("credentials");
+    for (path, request) in leaks() {
+        let buffer = Buffer::default();
+        let subscriber = tracing_subscriber::registry()
+            .with(crate::logger::init_layer(buffer.clone(), &format, false))
+            .with(tracing_subscriber::EnvFilter::new(
+                "loco_rs=debug,loco_orm=debug,sqlx=debug",
+            ));
+        let guard = tracing::subscriber::set_default(subscriber);
+        let response = leaking_router(&ctx)
+            .oneshot(request)
+            .await
+            .expect("response");
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        drop(guard);
+        let body = String::from_utf8_lossy(&body);
+        let log = buffer.text();
+        let reports = format!("{:?}", reported.0.lock().expect("lock"));
+        assert!(!status.is_success(), "{path}");
+        assert!(!log.is_empty(), "{path}");
+        for (place, text) in [
+            ("log", &log),
+            ("page", &body.into_owned()),
+            ("report", &reports),
+        ] {
+            for secret in [PASSWORD, TOKEN, PIN, "4111222233334444"] {
+                assert!(
+                    !text.contains(secret),
+                    "{format:?} {environment}: {secret} from {path} in the {place}:\n{text}"
+                );
+            }
+        }
+        if matches!(format, Format::Json) {
+            for line in log.lines() {
+                serde_json::from_str::<serde_json::Value>(line).expect(line);
+            }
+        }
+    }
+    assert!(!reported.0.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn nothing_leaks_in_compact_production() {
+    assert_nothing_leaks(Format::Compact, Environment::Production).await;
+}
+
+#[tokio::test]
+async fn nothing_leaks_in_json_production() {
+    assert_nothing_leaks(Format::Json, Environment::Production).await;
+}
+
+#[tokio::test]
+async fn nothing_leaks_in_rails_development() {
+    assert_nothing_leaks(Format::Rails, Environment::Development).await;
+}
+
+#[tokio::test]
+async fn nothing_leaks_in_pretty_development() {
+    assert_nothing_leaks(Format::Pretty, Environment::Development).await;
+}
+
+#[tokio::test]
+async fn a_job_reports_no_value_of_a_filtered_argument() {
+    let arguments = serde_json::json!({ "tokens": [TOKEN], "post": 7 });
+    let context = super::scrub::with_arguments(&arguments, async {
+        super::filtered_context(crate::context!(note = TOKEN, post = 7))
+    })
+    .await;
+    assert_eq!(context["note"], "[FILTERED]");
+    assert_eq!(context["post"], 7);
 }

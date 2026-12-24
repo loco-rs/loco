@@ -41,7 +41,7 @@ server:
 | `must_exist` | `true` | if `true`, a missing configured folder is a boot-time error |
 | `folder.uri` | `/static` | the URL prefix clients request under |
 | `folder.path` | `assets/static` | the on-disk folder served |
-| `fallback` | `assets/static/404.html` | file served when a requested path doesn't exist |
+| `fallback` | `assets/static/404.html` | page served, with `404`, when a requested file doesn't exist |
 | `precompressed` | `false` | serve a `.gz` sibling file instead of compressing on the fly, if one exists |
 | `cache_control` | `None` | e.g. `"max-age=31536000, public"`; set `null` to disable caching headers entirely |
 
@@ -118,7 +118,7 @@ Your client-side router needs the same base (React Router's `basename: "/app"`).
 
 If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust views — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
 
-Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, serves `index.html` for a missing `.js` file, and takes the only `static` slot.
+Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, sends the HTML of `index.html` (with `404`) for a missing `.js` file, and takes the only `static` slot.
 
 The `spa` middleware always reads from disk, including with `embedded-assets` (section 6), so ship the build folder with the binary.
 
@@ -175,7 +175,7 @@ Trade-offs: the binary grows by roughly the size of `assets/`, and any asset cha
 
 ```sh
 curl -I localhost:5150/static/image.png    # 200, correct Content-Type
-curl -I localhost:5150/static/does-not-exist.png   # falls back per `fallback` config
+curl -I localhost:5150/static/does-not-exist.png   # 404, with the `fallback` page
 curl -I localhost:5150/app/posts/42        # spa: 200, text/html, Cache-Control: no-cache
 ```
 

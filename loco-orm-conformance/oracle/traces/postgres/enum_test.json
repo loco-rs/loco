@@ -10800,7 +10800,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/enum_test.rb::EnumTest#test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back",
@@ -10977,7 +10978,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/enum_test.rb::EnumTest#test_scopes_can_be_disabled_by_:scopes",

@@ -227,7 +227,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/yaml_serialization_test.rb::YamlSerializationTest#test_deserializing_rails_4_2_0_yaml",
@@ -604,7 +605,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/yaml_serialization_test.rb::YamlSerializationTest#test_psych_roundtrip",
@@ -1062,7 +1064,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/yaml_serialization_test.rb::YamlSerializationTest#test_to_yaml_with_time_with_zone_should_not_raise_exception",
@@ -1203,7 +1206,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/yaml_serialization_test.rb::YamlSerializationTest#test_yaml_encoding_keeps_mutations",

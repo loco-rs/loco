@@ -18,17 +18,17 @@ async fn can_get_movies() -> Result<()> {
 }
 
 #[tokio::test]
-async fn can_call_GET() -> Result<()> {
+async fn can_call_get() -> Result<()> {
     let app = boot_test::<App>().await?;
-    let res = app.request.get("/api/movies/GET").await;
+    let res = app.request.get("/api/movies/get").await;
     res.assert_status_ok();
     Ok(())
 }
 
 #[tokio::test]
-async fn can_call_POST() -> Result<()> {
+async fn can_call_post() -> Result<()> {
     let app = boot_test::<App>().await?;
-    let res = app.request.get("/api/movies/POST").await;
+    let res = app.request.get("/api/movies/post").await;
     res.assert_status_ok();
     Ok(())
 }

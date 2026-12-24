@@ -367,7 +367,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_many_receives_the_user-facing_reflection_in_the_payload",
@@ -484,7 +485,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_one_receives_the_user-facing_reflection_in_the_payload",
@@ -1243,7 +1245,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::WarnModeNoLoggerTest#test_report_does_not_assume_the_logger_is_present",
@@ -1283,7 +1286,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::WarnModeTest#test_report_warns_in_:warn_mode",

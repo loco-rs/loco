@@ -363,6 +363,7 @@ impl IntoResponse for Error {
             }
         }
 
+        let refused_body = matches!(self, Self::JsonRejection(_) | Self::AxumFormRejection(_));
         #[cfg(loco_db)]
         let busy = match &self {
             Self::Orm(e) | Self::Model(ModelError::Orm(e)) => {
@@ -400,7 +401,7 @@ impl IntoResponse for Error {
                 },
             ),
             Self::WithBacktrace { inner, backtrace } => {
-                println!("\n{}", inner.to_string().red().underline());
+                println!("\n{}", scrub::text(&inner.to_string()).red().underline());
                 backtrace::print_backtrace(&backtrace).unwrap();
                 // Delegate to the wrapped error's own response so the real HTTP
                 // status is preserved (e.g. internal errors stay 500) instead of
@@ -412,12 +413,22 @@ impl IntoResponse for Error {
                 ErrorDetail::new("Bad Request", &err),
             ),
             Self::JsonRejection(err) => {
-                tracing::debug!(err = err.body_text(), "json rejection");
+                tracing::debug!(err = scrub::text(&err.body_text()), "json rejection");
                 (err.status(), ErrorDetail::with_reason("Bad Request"))
             }
             Self::AxumFormRejection(err) => {
-                tracing::debug!(err = err.body_text(), "form rejection");
+                tracing::debug!(err = scrub::text(&err.body_text()), "form rejection");
                 (err.status(), ErrorDetail::with_reason("Bad Request"))
+            }
+
+            Self::Multipart(err) => {
+                tracing::debug!(err = scrub::text(&err.body_text()), "multipart error");
+                let reason = if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
+                    "payload_too_large"
+                } else {
+                    "Bad Request"
+                };
+                (err.status(), ErrorDetail::with_reason(reason))
             }
 
             Self::Validation(ref errors) => validation_error_response(errors),
@@ -450,6 +461,7 @@ impl IntoResponse for Error {
             | Self::InternalServerError
             | Self::QueueProviderMissing
             | Self::TaskNotFound(_)
+            | Self::NeedsConfirmation(_)
             | Self::Scheduler(_)
             | Self::Axum(_)
             | Self::Tera(_)
@@ -519,6 +531,11 @@ impl IntoResponse for Error {
         let info = ErrorInfo::from_detail(status, &detail);
         let mut response = (status, Json(detail)).into_response();
         response.extensions_mut().insert(info);
+        if refused_body {
+            response
+                .extensions_mut()
+                .insert(crate::instrumentation::RefusedBody);
+        }
         if busy {
             response
                 .headers_mut()

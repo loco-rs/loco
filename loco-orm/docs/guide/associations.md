@@ -66,7 +66,8 @@ let author: Author = Author::find(book.author_id).on(db).await?;
 ```
 
 The relation is required when the key field is `Id<Author>` and optional when it is
-`Option<Id<Author>>`; there is no separate `optional: true`. A nullable key can still demand
+`Option<Id<Author>>`. When the key is not written as a field, `optional` (Rails `optional: true`) makes the
+one the macro adds an `Option<Id<Author>>`. A nullable key can still demand
 a parent that exists, as Rails' `belongs_to` does by default: `required` adds "Author must exist" to a
 save whose key is `NULL` or names no row. The parent is looked up by one `SELECT` when the key is new
 or changed, and not when it did not move; `required = always` looks every time
@@ -409,6 +410,8 @@ for every writer, and costs no round trip. Use the relation option
 `dependent = delete | nullify | restrict` only when the schema is not yours ([section 7.3](#73-the-schema-is-yours)).
 `dependent = delete` loads each child and destroys it, so the child model's hooks run;
 `dependent = delete_all` is one `DELETE` for all children and runs no hooks ([section 8.1](#81-options)).
+`dependent = nullify` is one `UPDATE` for all children; it moves a child's `#[lock_version]`, so a copy
+read before is refused as stale.
 
 ## 4. Advanced relations
 
@@ -726,13 +729,17 @@ Rails needs `inverse_of` so that `author.books.first.author` is the same object 
 `author`, and so that reading it sends no query. `inverse_of = other` is built: name the
 relation of the target that points back, on both sides, and a row loaded through a relation
 carries the row it was loaded through in the other side's slot. Reading it sends no statement.
-The compiler checks that `other` goes from the target back to the source. A relation without
-the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_of: false`).
-Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
-relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
-loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
-`includes(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
-(a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
+The compiler checks that `other` goes from the target back to the source. With it, the inverse is filled
+however the rows are read: by a `includes(..)` preload and by a lazy `author.related(Author::books)`, so
+`book.author()` sends nothing.
+
+A relation that names no inverse gets the one Rails finds (`automatic_inverse_of`): the target's relation
+named after this model, over the same foreign key, composite keys included. As in Rails there is none when
+either side is a `through` or names a `foreign_key` of one column, when the relation back has a `scope`, or
+with `inverse_of = false`; and none that is a plural name (`Comment::post` needs `inverse_of = comments`).
+`has_inverse(..)` and `inverse_of(..)` report the one found, a nested child counts its owner as present, and
+a `Graph` counts through it. **Unlike Rails, only a written `inverse_of` fills the slot**: the slot is part of
+the loaded row's type, and a macro cannot read the other model. Only an inverse that reaches one
 row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
 Corpus app `inverses`.
 
@@ -939,8 +946,9 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 ### `strict_loading`: refusing the lazy read
 
 Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
-mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
-statement; an association loaded with `includes(..)` reads as usual.
+mark makes reading the rows of an explicit `related(..)` on that row return `Error::StrictLoading` and send
+no statement; an association loaded with `includes(..)` reads as usual, and a query built on the association
+(`.filter(..)`, `.order(..)`, ..) runs, as in Rails.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -993,10 +1001,7 @@ The `n_plus_one_only` mode and propagation into nested includes are [association
 | `record.related(R)` | `Query<Target>` scoped to the record |
 | `query.includes(R)` | load for every row |
 | `R.includes(nested)` | nested load |
-| `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads |
-| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` ([writes, section 115](writes.md#115-soft-delete)) | refine what `includes` loads |
-| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
-| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
+| `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads ([soft delete](writes.md#115-soft-delete)) |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload_onto(rows).on(db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |

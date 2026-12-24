@@ -816,8 +816,8 @@ async fn associations__has_one_through_associations__test_creating_association_s
         .unwrap();
     check_held("L130", &["assert"], member.id.get() > &0);
     check_held("L131", &["assert"], club.id.get() > &0);
-    check_held("L132", &["assert_equal"], join.member_id == Some(member.id));
-    check_held("L133", &["assert_equal"], join.club_id == Some(club.id));
+    check("L132", &join.member_id);
+    check("L133", &join.club_id);
 }
 
 /// `new_member.club = clubs(:moustache_club)`, then `save`: the club stays the one fixture, the join row is made (`:86`).
@@ -853,9 +853,9 @@ async fn associations__has_one_through_associations__test_creating_association_b
         &["assert_equal"],
         join.and_then(|j| j.club_id) == Some(moustache.id),
     );
-    check_held("L91", &["assert_equal"], club.as_ref() == Some(&moustache));
+    check("L91", &club);
     check_held("L92", &["assert"], member.id.get() > &0);
-    check_held("L93", &["assert_equal"], club.as_ref() == Some(&moustache));
+    check("L93", &club);
 }
 
 /// `new_member.create_club` (a stored member): the club and the `current_membership` between them both exist afterwards (`:55`).

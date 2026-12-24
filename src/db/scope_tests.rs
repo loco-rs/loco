@@ -683,3 +683,18 @@ async fn spawn_in_a_transaction_runs_on_its_pool_sqlite() {
 async fn spawn_in_a_transaction_runs_on_its_pool_postgres() {
     spawn_in_a_transaction_runs_on_its_pool(Backend::Postgres).await;
 }
+
+/// A comment naming the request makes each statement a new one, so nothing is
+/// kept prepared (as Rails does with query log tags on).
+#[tokio::test]
+async fn query_log_tags_turn_prepared_statements_off() {
+    for (tags, prepared) in [(false, true), (true, false)] {
+        let mut config = crate::tests_cfg::config::test_config().database;
+        config.uri = "sqlite::memory:".to_string();
+        config.query_log_tags = tags;
+        let db = super::open(&config, &crate::clock::Clock::system())
+            .await
+            .expect("the database");
+        assert_eq!(db.prepared_statements_enabled(), prepared, "tags: {tags}");
+    }
+}

@@ -7,7 +7,7 @@ injections:
   skip_if: "pub mod sessions;"
   content: "pub mod sessions;"
 - into: "src/routes.rs"
-  after: "fn draw\\("
+  at: routes
   skip_if: "resource!\\(controllers::sessions"
   content: |2-
         routes.layer(RequireAuthentication);
@@ -45,7 +45,7 @@ pub struct NewParams {
     pub return_to: Option<String>,
 }
 
-#[derive(FilteredDebug, Deserialize)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct SessionParams {
     pub email: String,
     pub password: String,
@@ -75,8 +75,15 @@ pub async fn create(
     cookies: Cookies,
     ip: RemoteIP,
     headers: HeaderMap,
-    Json(params): Json<SessionParams>,
+    form: Result<Valid<Json<SessionParams>>, Invalid>,
 ) -> Result<Response> {
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let cookies = invalid.flash_errors(cookies)?;
+            return inertia.session(cookies)?.redirect(&path(new, ())?);
+        }
+    };
     let by_email = User::email.eq(params.email.as_str());
     let Some(user) = User::authenticate_by(by_email, &params.password).await? else {
         let cookies = cookies.flash("alert", "Try another email address or password.")?;

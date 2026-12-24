@@ -42,7 +42,7 @@ Every generator writes files relative to your project root and prints what it cr
 
 | Kind | Needs a database | What you get |
 |---|---|---|
-| `model` | yes | `#[model]` struct in `src/models/<singular>.rs` + a `create_<plural>` migration in `src/migrations/` + a starter test in `tests/models/` |
+| `model` | yes | `#[model]` struct in `src/models/<singular>.rs` + a `create_<plural>` migration in `src/migrations/` + a starter test in `tests/models/` + two rows in `tests/fixtures/` |
 | `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |
 | `scaffold` | yes | Full CRUD: model, migration, controller, routes, tests, and HTML pages, Inertia pages or JSON, whichever the app uses — plus typed React hooks/pages when it has a `frontend/` |
 | `controller` | no | Controller + routes + tests, no model |
@@ -90,7 +90,7 @@ Nothing is regenerated afterwards: the `#[model]` struct is the model. When a st
 cargo loco destroy model post
 ```
 
-It deletes the files and the wiring `generate` wrote, and stops if you edited one of them (`--force` deletes it anyway). Roll the migration back first. `generate` records what it wrote in `.loco/generated/`; commit it. See [Undo a generator](/docs/reference/generators#undo-a-generator).
+It deletes the files and the wiring `generate` wrote, and stops if you edited one of them (`--force` deletes it anyway). Roll the migration back first. `generate` records what it wrote in `.loco/generated/`; commit it. `cargo loco destroy override <path>` removes the template copies of `generate override <path>`. See [Undo a generator](/docs/reference/generators#undo-a-generator).
 
 ## Verify it
 
