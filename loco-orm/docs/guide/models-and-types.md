@@ -46,9 +46,10 @@ if let Some(order) = shipped.into_iter().next() {
 ```
 
 A Rails `enum` generates `shipped?`, `shipped!`, `Order.shipped` and
-`Order.not_shipped`. A Rust enum already has `match`, and the four generated methods
-are one comparison each, so `#[db_enum]` generates only the mapping to the stored
-value (`text`, `int`, or a native PostgreSQL enum type). A stored value that is not a
+`Order.not_shipped`. A Rust enum already has `match`, so a plain `#[db_enum]` generates only the
+mapping to the stored value (`text`, `int`, or a native PostgreSQL enum type); add
+`on(Order::status)` and it also generates `Order::shipped()`, `Order::not_shipped()`,
+`order.is_shipped()` and `order.set_shipped()`. A stored value that is not a
 variant is `Error::Decode`, never a silent default. The mapping is the `DbEnum`
 trait, should you need it outside a query: `status.as_db()` is the stored text and
 `OrderStatus::from_db("shipped")` the way back.
@@ -1661,7 +1662,8 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
 **name**, so the select list can be in any order and can return more columns than the struct
 reads. A field of type `Option<T>` reads a column that can be NULL; `#[row(rename = "..")]`
-names the column when it is not the field's name. Any type a tuple entry can be works as a
+names the column when it is not the field's name, and `#[row(crate = loco_rs::orm)]` on the
+struct names the ORM crate in an app that depends on `loco-rs` alone. Any type a tuple entry can be works as a
 field. `raw::query::<T>(..)` then ends in `all`, `first` (an `Option`) or `one` as ever (Rails
 `find_by_sql`, whose rows carry the extra columns as attributes).
 
@@ -1999,7 +2001,7 @@ Item::filter(Item::tag.eq(Tag::Red));   // WHERE tag = 'r'
 ```
 
 An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
-`blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
+`blue_tag`) are generated for the columns named in `#[db_enum(.., on(Post::level))]`; without it the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)`.
 `loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
 `default:`, `validate:` and `scopes: false` against ActiveRecord.
 

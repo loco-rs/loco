@@ -28,6 +28,9 @@ for i in "${!types[@]}"; do
   required+=("$name:${types[$i]}!")
   nullable+=("$name:${types[$i]}")
 done
+# More columns than a macro that takes them one by one can expand.
+wide=()
+for i in {1..60}; do wide+=("column_$i:${types[$((i % ${#types[@]}))]}!"); done
 
 (cd "$ROOT/loco-new" && cargo build -q)
 (cd "$ROOT/loco-gen" && cargo build -q --features with-db --example generate)
@@ -47,6 +50,7 @@ for kind in $KINDS; do
   # The others name what a page could trip over: words of JavaScript, a first column that is
   # not text, a name React or the page already uses, a digit.
   "$generate" scaffold sample "${required[@]}" --app-name "$name" >/dev/null
+  "$generate" scaffold wide "${wide[@]}" --app-name "$name" >/dev/null
   "$generate" scaffold blank "${nullable[@]}" 'parent:references?{to_table=users}' --app-name "$name" >/dev/null
   "$generate" scaffold class meta:json class_name:string default:bool! function:text! user:references --app-name "$name" >/dev/null
   "$generate" scaffold state open:bool form:string item:int data:json error:string --app-name "$name" >/dev/null

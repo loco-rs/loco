@@ -5,16 +5,18 @@ expression: read(file)
 use super::prepare_data;
 use tester::app::App;
 use loco_rs::testing::prelude::*;
+use serde_json::json;
 
 fn payload() -> serde_json::Value {
-    serde_json::json!({
-        "title": "sample",
-        "status": "draft",
-        "views": 1,
-        "live": true,
-        "published_at": "2024-02-29T12:30:00Z",
-        "meta": {},
-    })
+    let fields: Vec<(&str, serde_json::Value)> = vec![
+        ("title", json!("sample")),
+        ("status", json!("draft")),
+        ("views", json!(1)),
+        ("live", json!(true)),
+        ("published_at", json!("2024-02-29T12:30:00Z")),
+        ("meta", json!({})),
+    ];
+    fields.into_iter().collect()
 }
 
 /// The JSON of a row made from `payload()`: every key is there, and no other.

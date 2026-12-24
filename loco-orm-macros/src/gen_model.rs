@@ -859,8 +859,10 @@ impl Generator<'_> {
                     }
                 }
             });
+            let required_as = self.required_as();
             quote! {
                 const REQUIRED: &'static [&'static str] = &[#(#required),*];
+                const REQUIRED_AS: &'static [(&'static str, &'static str, bool)] = &[#(#required_as),*];
                 #generated
                 #context_mask
                 #cast_decimal

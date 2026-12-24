@@ -412,6 +412,40 @@ where
 }
 
 impl AppContext {
+    /// The app the running code belongs to, for code that is handed no
+    /// `ctx`: a model callback that queues a job or sends mail.
+    ///
+    /// ```rust,ignore
+    /// impl Callbacks for Comment {
+    ///     async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
+    ///         if matches!(op, Op::Create) {
+    ///             let ctx = AppContext::current().map_err(orm::Error::other)?;
+    ///             NotifyJob::perform_later(&ctx, self).await.map_err(orm::Error::other)?;
+    ///         }
+    ///         Ok(())
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// Set while a request, job, task, seed, `cargo loco runner` script or
+    /// [`TestApp::scope`](crate::testing::prelude::TestApp::scope) runs, and
+    /// kept by [`loco_rs::spawn`](crate::spawn). Where a `ctx` is at hand,
+    /// pass that.
+    ///
+    /// # Errors
+    /// Outside all of those, such as in a bare `tokio::spawn`.
+    pub fn current() -> crate::Result<Self> {
+        crate::controller::scope::context()
+            .map(|ctx| (*ctx).clone())
+            .ok_or_else(|| {
+                crate::Error::string(
+                    "no app in scope: `AppContext::current()` works in a request, job, task or \
+                     seed, in `app.scope(..)` of a test, and in what they start with \
+                     `loco_rs::spawn` (a bare `tokio::spawn` loses it)",
+                )
+            })
+    }
+
     /// Runs `fut` with this app's clock as the one [`crate::clock::now`] reads
     /// and this app's database as the one loco-orm statements use when none
     /// is named (`loco_orm::Current`), and its route table as the one
@@ -430,9 +464,10 @@ impl AppContext {
             .scope(self.db.scope_with(make));
         #[cfg(not(loco_db))]
         let run = make();
+        let run = crate::controller::scope::with_routes(self.routes.clone(), run);
         self.clock
-            .scope(crate::controller::scope::with_routes(
-                self.routes.clone(),
+            .scope(crate::controller::scope::with_context(
+                Arc::new(self.clone()),
                 run,
             ))
             .await
@@ -451,7 +486,8 @@ impl AppContext {
         if crate::db::own::runs_on(&self.db)
             && let Some(current) = crate::orm::Current::__peek()
         {
-            return current.__scope_with(make).await;
+            let run = current.__scope_with(make);
+            return crate::controller::scope::with_context(Arc::new(self.clone()), run).await;
         }
         self.db_scope(make).await
     }

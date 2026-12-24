@@ -1076,7 +1076,13 @@ pub struct Deferred {
     after_in: Option<AfterIn>,
     /// It queues a job ([`Deferred::enqueue`]).
     enqueue: bool,
+    /// Queued before its statement ran: whether the row was written since. A write that never
+    /// was runs none of its callbacks.
+    written: Option<Written>,
 }
+
+/// Set once the statement of a write queued ahead of it has run.
+pub(crate) type Written = Arc<std::sync::atomic::AtomicBool>;
 
 impl Deferred {
     /// `f` alone, run on commit (`commit`) or on rollback.
@@ -1100,6 +1106,7 @@ impl Deferred {
             before_in: None,
             after_in: None,
             enqueue: false,
+            written: None,
         }
     }
 
@@ -1119,6 +1126,7 @@ impl Deferred {
             before_in: None,
             after_in: None,
             enqueue: false,
+            written: None,
         }
     }
 
@@ -1165,6 +1173,12 @@ impl Deferred {
         self
     }
 
+    /// This write is queued before its statement: `written` says whether that ran.
+    pub(crate) fn once(mut self, written: Written) -> Self {
+        self.written = Some(written);
+        self
+    }
+
     /// The row's commit callbacks are the first instance's (`run_commit_callbacks_on_first_saved_instances_in_transaction`).
     #[doc(hidden)]
     #[must_use]
@@ -1202,8 +1216,13 @@ impl Deferred {
     /// One entry per row: the last write's callbacks stand for all of them, with the
     /// operation the row went through (a create stays a create, a delete wins), as Rails
     /// runs a row's commit callbacks once.
-    fn dedupe(queue: Vec<Self>) -> Vec<Self> {
+    fn dedupe(mut queue: Vec<Self>) -> Vec<Self> {
         use crate::error::Op;
+        queue.retain(|d| {
+            d.written
+                .as_ref()
+                .is_none_or(|w| w.load(std::sync::atomic::Ordering::Acquire))
+        });
         if queue.len() < 2 {
             return queue;
         }
@@ -2525,9 +2544,10 @@ impl Db {
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
     /// A `transaction(..)` block inside scopes its own transaction.
+    /// It takes a call as it is too: `db.scope(Post::count())`.
     #[inline(always)]
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        enter_scope(Some(self.__share().0), fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        enter_scope(Some(self.__share().0), fut.into_future())
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
@@ -5646,8 +5666,8 @@ impl Transaction<'_> {
     /// Run `fut` with this transaction as the one statements use when none is named
     /// ([`Current`]), as inside a `transaction(..)` block. A guard taken with [`Db::begin`]
     /// is not in scope by itself: `tx.scope(async { Post::create(..).await }).await`.
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        scoped(self, fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut.into_future())
     }
 
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
@@ -6104,8 +6124,8 @@ impl Savepoint<'_> {
 
     /// [`Transaction::scope`]: run `fut` with this savepoint as the executor statements use
     /// when none is named.
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        scoped(self, fut)
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut.into_future())
     }
 
     /// Make the savepoint block roll back while still returning its `Ok` value.

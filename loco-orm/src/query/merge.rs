@@ -307,6 +307,7 @@ fn combine_checked<M, S, L>(
     word: &'static str,
     apply: impl FnOnce(&mut SelectAst, &SelectAst),
 ) -> Query<M, S, L> {
+    base.ast.refined();
     combine_ast(&mut base.ast, other, word, apply);
     base
 }
@@ -327,7 +328,8 @@ impl<S, K> super::Grouped<S, S, K> {
 impl<M: Model, S, L> Query<M, S, L> {
     /// Merge a scope given as a closure (Rails `relation.merge(-> { select(:foo) })`, which
     /// runs the proc on the relation): `query.merge_with(|q| q.select(Post::title))`.
-    pub fn merge_with<R>(self, scope: impl FnOnce(Self) -> R) -> R {
+    pub fn merge_with<R>(mut self, scope: impl FnOnce(Self) -> R) -> R {
+        self.ast.refined();
         scope(self)
     }
 
@@ -344,6 +346,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadJoin<L2>,
     {
+        self.ast.refined();
         // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
         // one has none. (`merge_joined` is another class: its `from` is never taken.)
         let mut other_ast = other.ast;
@@ -378,6 +381,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         N: Model + Within<S, I>,
     {
+        self.ast.refined();
         merge_ast(&mut self.ast, other.ast);
         self
     }
@@ -396,6 +400,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Target: Model + Within<S, I>,
         L2: crate::load::LoadSet<R::Target>,
     {
+        self.ast.refined();
         let loads = other.loads;
         merge_ast(&mut self.ast, other.ast);
         Query {
@@ -413,6 +418,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]
     pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+        self.ast.refined();
         if other.ast.none || other.ast.filter.as_ref().is_some_and(Node::matches_nothing) {
             self = self.none();
         }
@@ -421,10 +427,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Replace the conditions on the columns this condition tests, then add it: `where`
     /// after `unscope(where: column)` (Rails `rewhere`).
-    pub fn rewhere<C, I>(self, condition: C) -> Self
+    pub fn rewhere<C, I>(mut self, condition: C) -> Self
     where
         C: IntoCond<S, I>,
     {
+        self.ast.refined();
         self.rewhere_node(condition.into_cond_node())
     }
 
@@ -439,6 +446,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (`StatementInvalid`): reading it is an error here, not the whole table.
     #[must_use]
     pub fn invert_where(mut self) -> Self {
+        self.ast.refined();
         match self.ast.filter.take() {
             Some(filter) => self.ast.filter = Some(filter.negate()),
             // A `none` relation stays `none` (Rails `NullRelation`).
@@ -454,6 +462,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Keep only the given clauses, drop the others (Rails `only`):
     /// `query.only([Clause::Where, Clause::Order])`.
     pub fn only<const N: usize>(mut self, keep: [Clause; N]) -> Self {
+        self.ast.refined();
         use crate::query::Unscope;
         for clause in [
             Clause::Where,

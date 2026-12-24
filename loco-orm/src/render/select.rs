@@ -127,13 +127,6 @@ pub fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &m
 }
 
 fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
-    if let Some((model, association, target)) = ast.strict_violation {
-        return Err(Error::StrictLoading {
-            model,
-            association,
-            target,
-        });
-    }
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
     }
@@ -442,12 +435,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
         .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
     let mut statement = if out.bind_count() > D::BIND_LIMIT {
         // More variables than the driver takes: the `IN` lists become literals.
-        let mut again = SqlBuf::<D>::inlining();
-        select_into::<D, _>(ast, &mut again)?;
-        if let Some(error) = again.take_deferred() {
-            return Err(error);
-        }
-        again.finish()
+        super::sql::within_limit::<D>(|again| select_into::<D, _>(ast, again))?
     } else {
         out.finish()
     };
@@ -473,6 +461,15 @@ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
 
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
+    // Only the statement's own select is an association read; inside another query (`IN (..)`,
+    // `UNION`) the association loads nothing.
+    if let Some((model, association, target)) = ast.strict_violation {
+        return Err(Error::StrictLoading {
+            model,
+            association,
+            target,
+        });
+    }
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(ast),
         Dialect::Postgres => finish::<Postgres>(ast),

@@ -272,11 +272,14 @@ pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -
                 .clone();
             let request_id = crate::jobs::envelope_request_id(&job_data).map(Arc::from);
             let run = run_guarded(&scope, || {
-                performing(
-                    J::job_name(),
-                    &job_id,
-                    request_id,
-                    crate::jobs::run_queued::<J>(&ctx, job_data),
+                crate::controller::scope::with_context(
+                    ctx.clone(),
+                    performing(
+                        J::job_name(),
+                        &job_id,
+                        request_id,
+                        crate::jobs::run_queued::<J>(&ctx, job_data),
+                    ),
                 )
             });
             scrub::with_arguments(&arguments, run).await

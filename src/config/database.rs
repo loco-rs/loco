@@ -81,8 +81,10 @@ pub struct Database {
     #[serde(default)]
     pub sqlite: SqliteConfig,
 
-    /// Rails' `strict_loading_by_default`: a lazy association read
-    /// (`record.related(..)`) is an error, so an N+1 shows up in development.
+    /// Rails' `strict_loading_by_default`, off as there: reading the rows of an
+    /// association lazily (`record.related(..).all()`) is an error, for one
+    /// record too; `count`, `exists`, `find` and the aggregates run. Set it the
+    /// same in development and test, or a test passes what development refuses.
     /// Load associations with the query (`includes`), or say
     /// `record.strict_loading_off()`. Applies to the whole process.
     #[serde(default)]

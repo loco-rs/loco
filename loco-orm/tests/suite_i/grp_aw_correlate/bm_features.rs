@@ -133,6 +133,9 @@ fn parameterize_and_truncate() {
         "huey-dewey-louie-llc"
     );
     assert_eq!(parameterize("Crème Brûlée"), "creme-brulee");
+    // Rails squeezes a run of separators, a `-` of the text included.
+    assert_eq!(parameterize("a - b"), "a-b");
+    assert_eq!(parameterize("--A_b & c--d__"), "a_b-c-d__");
     assert_eq!(parameterize("戦場ヶ原 ひたぎ"), "");
     assert_eq!(
         truncate_words("david-heinemeier-hansson", 20),

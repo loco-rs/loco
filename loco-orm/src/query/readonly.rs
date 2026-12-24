@@ -109,6 +109,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// written. `readonly(false)` is [`ReadonlyQuery::writable`] (or not calling this).
     #[must_use]
     pub const fn readonly(mut self) -> ReadonlyQuery<M, S, L> {
+        self.ast.refined();
         self.ast.readonly = Some(true);
         ReadonlyQuery { query: self }
     }

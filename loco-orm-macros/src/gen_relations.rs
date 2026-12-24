@@ -725,6 +725,17 @@ impl Generator<'_> {
                 (RelationKind::HasMany, _) => "has_many",
                 (RelationKind::Habtm, _) => "has_and_belongs_to_many",
             };
+            // Rails `can_find_inverse_of_automatically?`: a `foreign_key` of one column stops the lookup, a
+            // composite one does not (it is kept as `query_constraints`).
+            let finds_inverse = relation.through.is_none()
+                && relation.kind != RelationKind::Habtm
+                && relation.morph_as.is_none()
+                && !relation.inverse_off
+                && (relation.foreign_key.is_none() || !relation.foreign_key_rest.is_empty());
+            let invertible = finds_inverse
+                && relation.scope.is_none()
+                && relation.scope_with.is_none()
+                && !relation.readonly;
             // A subtype (`sti(.., within = [Base])`) is stored as its base, which is the morph
             // target: its rows carry no seed of their own type.
             let inv = if relation.morph_as.is_some()
@@ -768,6 +779,8 @@ impl Generator<'_> {
                 } else {
                     quote!(#p::InverseOf<#target_module::#inverse>)
                 }
+            } else if finds_inverse {
+                quote!(#p::AutoInverse)
             } else {
                 quote!(#p::NoInverse)
             };
@@ -842,6 +855,7 @@ impl Generator<'_> {
                 flag(strict_lazy, "STRICT_LAZY"),
                 flag(strict_lazy_off, "STRICT_LAZY_OFF"),
                 flag(through_flag, "THROUGH"),
+                flag(invertible, "INVERTIBLE"),
                 flag(disable_joins, "DISABLE_JOINS"),
                 option(
                     relation.autosave.is_some(),
