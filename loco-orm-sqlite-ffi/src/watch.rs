@@ -12,8 +12,9 @@ use std::time::{Duration, Instant};
 
 /// Instructions between two looks at the clock: some tens of microseconds.
 const STEPS: c_int = 4000;
-/// A read that has worked this long gives the thread back at its next row.
-const SLICE: Duration = Duration::from_millis(1);
+/// A read that has worked this long gives the thread back at its next row. Not much less: going
+/// on elsewhere costs a tenth of a millisecond or two, which a read of 2 ms would notice.
+const SLICE: Duration = Duration::from_millis(3);
 /// A statement that has worked this long without an end or a row to stop at is interrupted.
 const BUDGET: Duration = Duration::from_millis(5);
 
