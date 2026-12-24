@@ -260,7 +260,7 @@ checks it: one query per key (the current ciphertext, each previous scheme's, th
 is supported), and one `taken` for each query that finds a row. A previous scheme that serializes to the current
 ciphertext (Rails ignores `key:` for a deterministic attribute) reports the same row twice, as Rails' `errors.details`
 does; on a `DOWNCASE` scheme the previous queries lowercase the ciphertext text, as Rails does under `without_encryption`,
-and find nothing (`tests/xf_encrypt_unique.rs`).
+and find nothing (`tests/suite_k/grp_xf_z1/xf_encrypt_unique.rs`).
 
 ## 5. Fixtures
 
@@ -520,9 +520,9 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 
 ## 230. Encryption row tests: messages, properties, serializer, unencrypted data
 
-`tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+`tests/suite_e/grp_correlated_d176/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
-of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+of nesting into `ErrorKind::Decryption`. `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
 ## 231. Names added by other units, as the guide now states them
@@ -591,7 +591,7 @@ protecting_encrypted_data(async {
 # Ok(()) }
 ```
 
-A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/suite_h/rf_reflect_roundtrip.rs`
 builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
 checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
 migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now

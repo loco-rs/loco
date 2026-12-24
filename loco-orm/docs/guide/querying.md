@@ -376,7 +376,7 @@ character literally inside a pattern you write yourself, name an escape characte
 with `LikePattern`; it renders `ESCAPE`.
 
 The examples from here to the end of this section, and those of [section 25](#25-case-and-concatenation)–[models-and-types, section 27](models-and-types.md#27-keys-as-integers), use the
-models `Shop` and `Item` of `tests/q_features.rs`, where each one is compiled and
+models `Shop` and `Item` of `tests/suite_c/grp_m2_q5/q_features.rs`, where each one is compiled and
 run on both dialects (`guide_*` functions).
 
 ```rust
@@ -646,7 +646,7 @@ Four rules, the same on SQLite and Postgres:
   value `(a, id) < ($1, $2)`: row values cannot mix directions or place NULLs, and the
   expanded form uses an index on `(a, id)` where the dialect can.
 
-`tests/ar_keyset.rs` snapshots the SQL for both dialects and walks pages of several sizes over
+`tests/suite_b/grp_a1_au/ar_keyset.rs` snapshots the SQL for both dialects and walks pages of several sizes over
 ties and NULLs against the same list sorted in memory, on SQLite and Postgres.
 
 ## 7. Grouping
@@ -971,7 +971,7 @@ let any_review = Book::filter(Book::reviews.exists()).all().on(db).await?;
 `has_many … through` chain it is a `LEFT OUTER JOIN` along the whole chain with the last table's key `IS NULL`, so an
 owner with one dead-end path (a track with no talks) is missing even if its other paths lead to a row. It is written as
 nested `EXISTS`, so the owner appears once (Rails repeats it unless you add `distinct`). For "no related row at all"
-over a chain write `!Conference::talks.exists()`. (Corpus app `conference`, step C07; `tests/missing_through.rs`.)
+over a chain write `!Conference::talks.exists()`. (Corpus app `conference`, step C07; `tests/suite_c/grp_m2_q5/missing_through.rs`.)
 `missing()` and `exists()` are `NOT EXISTS` / `EXISTS`. Rails' `where.missing` is a `LEFT JOIN .. IS NULL`, which
 agrees with it on a direct relation but not on a nested `has_many … through`: the join multiplies rows, so
 `Conference.where.missing(:talks)` also reports a conference that has one talk-less track next to tracks with talks.
@@ -2030,7 +2030,7 @@ transaction holds its one connection, so there the query runs when the handle is
 `load_now().on(db)` loads at the call, which is Rails' null executor. Strict loading needs no
 option: an association can only be read through `includes(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
-`loco-orm/tests/l1_features.rs`.
+`loco-orm/tests/suite_g/grp_in_m/l1_features.rs`.
 
 ## 73. Finding several rows by key: `find_many`
 
@@ -2086,7 +2086,7 @@ loaded.reset();                                // loaded.loaded() == false
 ```
 
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
-Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
+Rails' `ArgumentError`, whatever the relation holds. `tests/suite_a/grp_qgen_sr/r2_features.rs` runs this page on SQLite
 and Postgres (`guide_relation_state`).
 
 ## 76. Finder and calculation recipes
@@ -2139,7 +2139,7 @@ assert!(locked.locked());
 # Ok(()) }
 ```
 
-`tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
+`tests/suite_a/grp_qgen_sr/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
 
 ## 83. Finder recipes: self-joins, raw finders, membership
 
@@ -2248,7 +2248,7 @@ let rows = Comment::query()
 # Ok(()) }
 ```
 
-`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
+`tests/suite_a/grp_qgen_sr/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
 `guide_create_or_find_by_scope`).
 
 ## 92. A table the chain reads twice
@@ -2289,7 +2289,7 @@ A column of an *intermediate* table has no typed name in the query (Rails' `wher
 a relation scope on an aliased link is refused, and a subquery (`exists`, `any`, `missing`) of a chain that
 ends in its own source table is refused: the outer row and the target would share a name.
 
-`tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
+`tests/suite_c/grp_m2_q5/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
 
 ## 95. `unscope` of annotations and grouping, `HAVING` on a plain query
 
@@ -2312,7 +2312,7 @@ let rows = Item::query().group(Item::name).unscope_group().all().on(db).await?;
 # Ok(()) }
 ```
 
-`tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+`tests/suite_a/grp_qgen_sr/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 
 ## 97. Scoped relations under an alias, and a relation joined twice
 
@@ -2354,7 +2354,7 @@ A relation that reaches one row per owner (`has_one`, `belongs_to`, `has_one …
 owner, so a nested load reads that row's relations only: `Author::query().includes(Author::recent_post.includes(Post::comments))`
 decodes the newest post's comments, not every post's.
 
-`tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+`tests/suite_j/grp_fixtures_ij/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
 
 ## 100. A model, then the columns the statement added
 
@@ -2386,7 +2386,7 @@ assert_eq!(row.values.0, 52.5); // the virtual attribute
 
 A value is `T` for a column that is never NULL and `Option<T>` for one that can be. An `AVG` of an
 integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads
-the same on both, or read a `Decimal`. `tests/fc_raw_features.rs` runs this page on SQLite and
+the same on both, or read a `Decimal`. `tests/suite_h/grp_e3_filter/fc_raw_features.rs` runs this page on SQLite and
 Postgres (`guide_with_values`).
 
 ## 106. A scope that reorders
@@ -2423,7 +2423,7 @@ let last = david.related(Author::last_post).first().on(db).await?;
 # Ok(()) }
 ```
 
-`tests/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).
+`tests/suite_h/grp_e3_filter/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).
 
 ## 117. Default scopes, `create_with`, `rewhere`, `unscope` and `extending`
 
@@ -2537,7 +2537,7 @@ it cannot add a preload (the load list is in the query's type, `known_gap`:
 `select` (it would no longer be a query of rows, `scope-select`). Name the preload where the row
 is read: `Developer::query().includes(Developer::projects)`.
 
-`tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
+`tests/suite_f/grp_d1838_dy/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
 
 ## 129. Batches ordered per column, `explain`, a join inside `from_query`
 
@@ -2591,7 +2591,7 @@ a function that answers each plan; `ExplainBind::new("wadus", Value::I32(1))` pr
 `from_query` keeps the order of binds when its subquery has a join and conditions of its own: the join's
 condition, the subquery's `WHERE`, then the outer `WHERE`.
 
-`tests/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
+`tests/suite_i/grp_aw_correlate/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
 `composite_find_in_batches`, `custom_cursor`, `guide_explain`, `from_with_join`).
 
 ## 134. Default loads and default joins
@@ -2657,7 +2657,7 @@ has a default scope puts the scope in the join's `ON`.
 **Still not a default scope:** a joined load (`eager_load` widens the scope type) and a `select`
 (a read would no longer be whole rows): `default-scope-includes` (eager variant), `scope-select`.
 
-`tests/sc_default_load_features.rs` runs this page on SQLite and Postgres (`guide_sc_page`).
+`tests/suite_a/grp_qgen_sr/sc_default_load_features.rs` runs this page on SQLite and Postgres (`guide_sc_page`).
 
 ## 166. Date parts, `extract`
 
@@ -2735,7 +2735,7 @@ let n = names_only(Shop::query()).count().on(db).await?; // counts the name colu
 `select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
 (`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
 `Shop::query().joins(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
-`(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
+`(String, String)` rows. `tests/suite_c/grp_m2_q5/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
 joins the relation (rows stay the projected value), while `.includes(Post::comments)` is a no-op there, as in Rails.
@@ -2765,7 +2765,7 @@ let names = Owner::query()
 Rails' Arel `Arel::Nodes::Lateral` (`LATERAL (select) alias`). `join_lateral` is `join_derived` with the `LATERAL`
 keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table name of the shape `Bar`;
 `left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
-Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
+Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/suite_e/grp_correlated_d176/cw_lateral.rs` runs this page
 (`guide_lateral`).
 
 ## 171. Named windows
@@ -2937,7 +2937,7 @@ Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - ju
 `days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
 `CAST(julianday(date(a)) - julianday(date(b)) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
 `i64`, nullable, and NULL when either side is NULL. Both sides are cut to the calendar date first (on both
-databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/sr_days_between.rs` (`guide_days_between`).
+databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/suite_a/grp_qgen_sr/sr_days_between.rs` (`guide_days_between`).
 
 ## 189. Trees, `descendants_of` and `ancestors_of`
 
@@ -2970,7 +2970,7 @@ Rails reaches for `acts_as_tree` or `closure_tree` (`self_and_descendants`, `sel
 key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. UNION ..) SELECT .. WHERE key IN
 (SELECT key FROM loco_tree)`; a `UNION`, so a cycle in the data ends the walk. The result is an ordinary `Query`:
 filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
-PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
+PostgreSQL. Test: `tests/suite_a/grp_qgen_sr/sr_tree.rs` (`guide_tree`).
 
 ## 190. Blank-padded `char` columns, `char = N`
 
@@ -2999,7 +2999,7 @@ padded text) compare it byte for byte, so `"AB"` does not match `"AB    "`. Rail
 trailing blanks, so the app only ever sees `"AB"`. It is a normalizer of its own and does not combine with
 `normalize = ..` or `precision`. A native PostgreSQL `char(n)` pads and compares by itself; use it there without the
 attribute. `find` now runs the key through a model's normalizers like the other finders do. Test:
-`tests/sr_char.rs` (`guide_char`).
+`tests/suite_a/grp_qgen_sr/sr_char.rs` (`guide_char`).
 
 ## 209. Generate a day series with a recursive CTE
 
@@ -3285,7 +3285,7 @@ What this does not do, and why:
 - **A same-statement eager default** (Rails `default_scope { includes(:author).references(:author) }`)
   is `default_eager_load = [author]`, [associations-loading, section 356](associations-loading.md#356-default_eager_load-the-association-comes-from-the-scopes-own-join). `default_load = [author]` stays the two-statement form.
 
-`tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
+`tests/suite_b/grp_a1_au/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
 
 ## 401. Event-sourced projections: windows, causation chains, buckets
 
@@ -3360,7 +3360,7 @@ defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column
 `(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
 in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
 either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
-`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. There is no cursor type
+`tests/suite_e/grp_correlated_d176/d1155_row_compare.rs` runs it on both backends and pins the SQL. There is no cursor type
 over it: the page's last key is yours to carry.
 
 ## 411. Numeric promotion: decimal × integer, and integers of different widths
@@ -3415,7 +3415,7 @@ two things used to need `cast::<Decimal, _>(..)` and no longer do:
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its
 strictness: a `String` against an integer still does not compile.
-`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+`tests/suite_e/grp_correlated_d176/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
 
 ## 412. The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64`
 
@@ -3457,7 +3457,7 @@ because nothing asked for a wider result, and a decimal or `f64` *value* (`price
 a literal has no column to widen toward. Integer literals keep inferring as before (`qty * 2`, `qty.eq(5)`).
 A `String` against a number does not compile.
 
-`tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
+`tests/suite_e/grp_correlated_d176/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
 ledger step is now cast-free.
 
 ## 413. Mixed integer widths in arithmetic, decimal and `f64` literals
@@ -3484,12 +3484,12 @@ let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all().on(db).await?
   `ratio.ge(Decimal::new(700, 2))`, and likewise `eq`, `ne`, `lt`, `le`. A decimal value also meets an integer column.
   The SQL is the bare operator with one bound parameter, no `CAST`.
 
-`tests/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
+`tests/suite_e/grp_correlated_d176/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its
 strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
-`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+`tests/suite_e/grp_correlated_d176/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
 
 ## 426. `#[cte]`: a common table as a type
 
@@ -3627,7 +3627,7 @@ attribute reader and `p[:col]`: a column the select left out is `Error::MissingA
 The stringly forms have no typed counterpart and are not built: `assign_attributes("zzz" => 1)` and its `UnknownAttributeError` (a column is its
 typed marker, so a name the model lacks does not compile), `a["age"] = "42"` casting a string (a column takes its own type), and
 `select("name AS shout")` (a partial carries the model's own columns, at most 8). `Model::has_attribute("name")` is the one name-keyed check.
-`tests/xe_partial_attrs.rs` runs it on SQLite and PostgreSQL; the corpus app `attrassign` diffs 14 steps against ActiveRecord.
+`tests/suite_f/grp_xc_xe/xe_partial_attrs.rs` runs it on SQLite and PostgreSQL; the corpus app `attrassign` diffs 14 steps against ActiveRecord.
 
 ## 555. Promises chained with `then`
 
@@ -3641,7 +3641,7 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 
 A statement hook sees the model and the verb of a bulk write, as Rails' `payload[:name]` does in its log (`Book Bulk Insert (0.1ms) INSERT ...`):
 `Book::insert_all(rows)` is `Book Bulk Insert`, `Book::insert_all([row]).single()` (Rails `insert`) is `Book Insert`, `Book::upsert(row)` is
-`Book Upsert` and `Book::upsert_all(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/xk_statement_names.rs` runs it on SQLite
+`Book Upsert` and `Book::upsert_all(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/suite_k/grp_xf_z1/xk_statement_names.rs` runs it on SQLite
 and PostgreSQL.
 
 ## 581. Time zones: `Time.zone`, `TimeWithZone` and zone-aware columns
@@ -3649,10 +3649,10 @@ and PostgreSQL.
 `loco_orm::zone` is Rails' `Time.zone` and `ActiveSupport::TimeWithZone`. `TimeZone::named("Pacific Time (US & Canada)")` takes Rails' friendly names (all 152 of `TimeZone::MAPPING`) and IANA names;
 `TimeZone::hours(1)` is Rails' `TimeZone[1]` (the first named zone at that standard offset). `with_zone(zone, async { .. })` is `Time.use_zone`: inside it `zone::current()` is the zone, else UTC.
 A column typed `Attr<ZonedAttr>` (or `Attr<ZonedTimeAttr>` for a `time` column) is a time-zone-aware attribute: assigning `cast("2012-02-20 10:00")` reads the string in the current zone (a blank or invalid one is nil, a string with an
-offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone()`, `to_rails_string()`), equal to any value at the same instant. A plain `Timestamp` field is the unaware attribute. `tests/xk_zone.rs` runs it;
-`tests/at_attribute_methods/zone.rs` ports the Rails rows.
+offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone()`, `to_rails_string()`), equal to any value at the same instant. A plain `Timestamp` field is the unaware attribute. `tests/suite_k/grp_xf_z1/xk_zone.rs` runs it;
+`loco-orm-conformance/tests/at_attribute_methods/zone.rs` ports the Rails rows.
 
-`raw::quoting::quote_with_timezone(&Bind::Timestamp(t), dialect, DefaultTimezone::Local)` writes the literal Rails' `quoted_date(t.getlocal)` writes (the process zone's wall time); `tests/misc/quoting.rs` runs the `local` rows with `Cx::in_zone`.
+`raw::quoting::quote_with_timezone(&Bind::Timestamp(t), dialect, DefaultTimezone::Local)` writes the literal Rails' `quoted_date(t.getlocal)` writes (the process zone's wall time); `loco-orm-conformance/tests/misc/quoting.rs` runs the `local` rows with `Cx::in_zone`.
 
 ## 583. A relation scope that preloads, and grouped hop-by-hop preloads
 
@@ -3690,7 +3690,7 @@ Preloading `tag` also reads `Tag::tagging` for the tags that came back (one stat
 rows); `inverse_of = tagging` is Rails' automatic scope inversing: the rows already carry `tagging`, so the statement is not sent.
 In a `Preloader`, a `distinct` `through` relation (`has_many :similar_posts, -> { distinct }, through: :tags, source: :tagged_posts`)
 is read stage by stage with a `SELECT DISTINCT` last stage, and the stages two branches share (`mary.similar_posts` and
-`mary.favorite_authors.similar_posts`) are one statement each. `tests/associations/associations_as.rs`
+`mary.favorite_authors.similar_posts`) are one statement each. `loco-orm-conformance/tests/associations_preload/associations_as.rs`
 (`test_preload_can_group_multi_level_ping_pong_through`) counts 9 statements, and 8 with the inverse declared, as Rails does.
 
 A `belongs_to` over a text column (`pub author_id: Option<String>`, Rails' `postesques.author_id`) reads it as the target's integer key

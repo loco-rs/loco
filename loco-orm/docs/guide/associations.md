@@ -245,7 +245,7 @@ pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
 A relation over a join table that has no model of its own is built:
 `#[has_and_belongs_to_many(courses: Course, join_table = "courses_students")]` on both
 sides. `push`, `delete`, `replace` and `set_ids` on `student.assoc(Student::courses)` write the join
-rows, and deleting a record deletes its own ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through), `tests/hb_features.rs`).
+rows, and deleting a record deletes its own ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through), `tests/suite_j/grp_fixtures_ij/hb_features.rs`).
 
 ```rust
 # fn main() {}
@@ -606,7 +606,7 @@ let named: Vec<(String, String)> = Employee::query()
 ## 5. Single table inheritance
 
 One table mapped to several models, chosen by the discriminator column, is built
-([models-and-types, section 53](models-and-types.md#53-single-table-inheritance), `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
+([models-and-types, section 53](models-and-types.md#53-single-table-inheritance), `tests/suite_d/grp_st_w4/t2_features.rs`). The class names Rails stores in `type` are a closed
 `#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
@@ -646,7 +646,7 @@ pub struct Painting {
 
 ## 6. Delegated types
 
-Built as a declaration of its own ([models-and-types, section 128](models-and-types.md#128-delegated-types-typed-events-and-what-rails-reads-from-strings), `tests/dj_features.rs`):
+Built as a declaration of its own ([models-and-types, section 128](models-and-types.md#128-delegated-types-typed-events-and-what-rails-reads-from-strings), `tests/suite_f/grp_d1838_dy/dj_features.rs`):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
 `#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of [section 4.1](#41-polymorphic-relations).
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
@@ -859,7 +859,7 @@ field or relation, so a typo is an "no associated item" error at the attribute.
 
 ### 8.2 Counter caches, `touch`, `dependent` — and transactions
 
-These options are built (`tests/a1_features.rs`).
+These options are built (`tests/suite_b/grp_a1_au/a1_features.rs`).
 ```rust
 use loco_orm::prelude::*;
 # fn main() {}

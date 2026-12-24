@@ -130,11 +130,11 @@ A base with `sti(column = kind, default = Kind::Dog)` starts a create that names
 (Rails' `inheritance_column` default); an explicit kind, `kind(None)` included, wins.
 
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
-selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
+selects it. The tested version is `guide_sti` in `loco-orm/tests/suite_d/grp_st_w4/t2_features.rs`.
 
 ## 68. `composed_of`, `implicit_order_column` and `alias_attribute`
 
-Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/tests/q3_features.rs`)
+Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/tests/suite_c/grp_m2_q5/q3_features.rs`)
 is the tested version of the first two.
 
 **`composed_of` is a trait.** A value object that lives in several columns says which, once, in
@@ -257,7 +257,7 @@ renamed.destroy().on(db).await?;
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
 (`has_many`, `has_one`, `belongs_to`, `through`) are built ([section 108](#108-relations-over-a-composite-key)) and so is `query_constraints`;
 `reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
-`tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+`tests/suite_f/grp_d1838_dy/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 93. Integer-backed enums
 
@@ -307,7 +307,7 @@ variant has is `Error::Decode` naming it (`` `7` is not a value of `LastRead` ``
 An integer enum is also an STI discriminator (`sti(column = kind)` on the base and
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
 `create` writes it, and an integer outside the enum is `Error::Decode`.
-`tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+`tests/suite_f/grp_d1838_dy/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
 
 ## 108. Relations over a composite key
 
@@ -352,7 +352,7 @@ primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` m
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
 primary-key column when the target is nil). A writer on a `through` relation over a composite link
 writes every column of both links ([associations-loading, section 133](associations-loading.md#133-composite-keys-end-to-end-key-order-and-through-writers), [associations-loading, section 350](associations-loading.md#350-composite-through-dependent--nullify-and-a-singular-set)); `query_constraints` stays the model's `key = (..)` declaration.
-`tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
+`tests/suite_e/grp_correlated_d176/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 128. Delegated types, typed events, and what Rails reads from strings
 
@@ -416,7 +416,7 @@ counting every joined row. A query is already a future, so Rails' `async_*` prom
 `.joins(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[polymorphic(A = "polymorphic_a", touch = col)]`
 touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(Comment::blog_post)` lists every
 column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
-advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
+advice (use `foreign_key = (a, b)`). `tests/suite_f/grp_d1838_dy/dt_features.rs` runs this page on SQLite and Postgres
 (`guide_delegated_page`).
 
 ## 132. Signed ids and `generates_token_for`
@@ -512,7 +512,7 @@ An unknown purpose, or a purpose another model declared, does not compile (Rails
 does a token on a keyless model. Rails' bytes (Marshal and JSON nested in base64) are not
 reproduced: a Loco token is only read by Loco.
 
-`tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
+`tests/suite_a/grp_qgen_sr/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
 
 ### The prepared-statement registry
@@ -522,7 +522,7 @@ reproduced: a Loco token is only read by Loco.
 `statement_cache_capacity` of them. `db.clear_statement_cache().await` is `clear_cache!`: it empties the
 list and the driver's cache of every idle connection. Rails leaves an `IN (..)` list and a
 `where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
-every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).
+every statement is listed. `tests/suite_c/grp_m2_q5/mi_features.rs` runs it (`statement_registry_*`).
 
 ### Schema cache files and the result object
 
@@ -632,7 +632,7 @@ let owner = Note::new().set(Note::author_id, Id::new(7)).related(Note::author).f
 
 It reads and never writes: the shape is not a stored row.
 
-`tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
+`tests/suite_j/grp_misc/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
 `tests/ui/kq_*.rs`.
 
@@ -669,7 +669,7 @@ Only a direct `has_one` / `has_many` can be named (a `belongs_to` or a `through`
 rewrite and does not compile). A NULL old key sends nothing, a polymorphic link (`as = ..`) also
 matches its type column, and a scoped link its scope.
 
-Covered by `guide_cascade_key_change` and `guide_cascade_guards` in `tests/kq_features.rs`.
+Covered by `guide_cascade_key_change` and `guide_cascade_guards` in `tests/suite_j/grp_misc/kq_features.rs`.
 
 ### A `has_one` through a `has_many`
 
@@ -700,7 +700,7 @@ let remark = writer.related(Writer::first_remark).first().on(db).await?;
 # Ok(()) }
 ```
 
-Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
+Covered by `guide_has_one_through_many` in `tests/suite_j/grp_misc/kq_features.rs`.
 
 ## 141. Attribute predicates and `composed_of` assignment
 
@@ -979,7 +979,7 @@ let gps = row.change().compose_from_nil::<Gps, _>("");                       // 
 
 Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`ComposedWrite` are written by hand, as `Composed` is.
 
-`loco-orm/tests/at_features.rs` runs this page on SQLite and PostgreSQL (`guide_present_on_a_create_shape`,
+`loco-orm/tests/suite_b/grp_a1_au/at_features.rs` runs this page on SQLite and PostgreSQL (`guide_present_on_a_create_shape`,
 `guide_present_with_booleans_and_after_a_round_trip`, `guide_predicates_by_type`, `guide_predicate_of_a_computed_column`,
 `guide_compose_writes_every_mapped_column`, `guide_compose_none_writes_null`, `guide_compose_from_runs_the_converter`,
 `guide_a_converter_may_answer_nil_and_nil_runs_none`, `compose_in_update_all`); the refusals are the probes `tests/ui/at_*.rs`.
@@ -1192,7 +1192,7 @@ let _default = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| 
 The default is one process-wide value (like Rails' `Base.filter_attributes`), so code that sets it concurrently
 must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is told apart from a mask.
 
-`tests/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
+`tests/suite_l/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
 
@@ -1402,7 +1402,7 @@ db.transaction(async |tx| {
 Some calls are not async and hash where they are called: `digest`, `authenticate`, `validate()` of a change with a
 `password_challenge`, and reading the digest of a record that is built but not saved.
 
-`tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
+`tests/suite_i/grp_aw_correlate/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
 
 ## 143. Serialized documents: `serialize :content, type: Hash`
 
@@ -1649,7 +1649,7 @@ or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is
 A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
 Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
 `errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
-Corpus app `aliases`; `tests/xj_trial.rs`.
+Corpus app `aliases`; `tests/suite_k/grp_xf_z1/xj_trial.rs`.
 
 `Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
 subselect or a self-join can name its own table.
@@ -1908,7 +1908,7 @@ pub enum Kind {
 # fn main() {}
 ```
 
-`loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+`loco-orm/tests/suite_k/grp_xf_z1/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
 
 ## 530. Blank secure tokens
 
@@ -1950,7 +1950,7 @@ pub struct Price {
 ```
 
 A value with more than `p - s` digits before the point is `Error::ValueOutOfRange` naming the column, on both databases, before
-anything is sent. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
+anything is sent. `tests/suite_k/grp_xf_z1/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
 
 ## 545. The password reset token
 
@@ -1972,7 +1972,7 @@ assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // 
 
 `parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
 earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
-`timestamptz[]`) in `tests/d1838_time_zone.rs`.
+`timestamptz[]`) in `tests/suite_f/grp_d1838_dy/d1838_time_zone.rs`.
 
 ## 554. A text enum whose key is not its stored text: `#[label]`
 
@@ -2000,7 +2000,7 @@ Item::filter(Item::tag.eq(Tag::Red));   // WHERE tag = 'r'
 
 An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
 `blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
-`loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
+`loco-orm/tests/suite_k/grp_xf_z1/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
 `default:`, `validate:` and `scopes: false` against ActiveRecord.
 
 ## 558. A store that clears to NULL: `AsText<Serialized<T>>`
@@ -2028,7 +2028,7 @@ record's `changes` list it from NULL to the default, as Rails' `Post.new.changed
 equal values are not a change (as before).
 
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
-`loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
+`loco-orm/tests/suite_k/grp_xf_z1/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
 
 **Attributes declared while the program runs.** A `#[model]` fixes its attributes when it is compiled. When they are only known
 at run time (a form an administrator edits, the columns of an import), `loco_orm::attributes` has Rails'
@@ -2086,7 +2086,7 @@ writes a decimal as Rails' `as_json` does (`"20.0"`).
 `sum` of a decimal column is a `Decimal` (0 over no rows with `unwrap_or`), `avg_decimal(col)` an exact `Decimal`, `average` of a float column
 an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on both dialects, where Rails answers a `Float` on SQLite and a `BigDecimal` on PostgreSQL.
 Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`. Keep the text in a `String` field with `numericality` for Rails' `is not a number`.
-`loco-orm/tests/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
+`loco-orm/tests/suite_k/grp_xf_z1/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
 with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
 
 ## 586. Asking a model about its family: `sti_name`, `base_class_name`

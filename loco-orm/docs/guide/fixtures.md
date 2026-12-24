@@ -2,7 +2,7 @@
 
 Maps to the Rails guide *Testing Rails Applications*, section "Fixtures" (and
 `ActiveRecord::FixtureSet`). Everything is in `loco_orm::fixtures`. The behaviour
-below is run on SQLite and PostgreSQL by `loco-orm/tests/fixtures_features.rs`; the
+below is run on SQLite and PostgreSQL by `loco-orm/tests/suite_j/grp_fixtures_ij/fixtures_features.rs`; the
 Rust blocks are compiled, over small models declared in each block, with the YAML given as
 strings where a real suite uses `include_str!` on a file.
 

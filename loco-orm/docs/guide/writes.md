@@ -302,7 +302,7 @@ let (bird, created) = Bird::query()
 ```
 
 `record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
-with the owner's key and the condition's values. Run examples: `loco-orm/tests/y1_features.rs`.
+with the owner's key and the condition's values. Run examples: `loco-orm/tests/suite_k/grp_xf_z1/y1_features.rs`.
 
 ## 60. Nested attributes: saving what a form sends
 
@@ -434,7 +434,7 @@ pub struct Pirate {
 `Pirate::query_constraints_list()` is `None` (a model has one
 key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.
-Tested in `loco-orm/tests/d2_features.rs`.
+Tested in `loco-orm/tests/suite_f/grp_d1838_dy/d2_features.rs`.
 
 ## 71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`
 
@@ -610,7 +610,7 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(tre
 # Ok(()) }
 ```
 
-`tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
+`tests/suite_a/grp_qgen_sr/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
 
 ## 81. Persistence recipes
 
@@ -696,7 +696,7 @@ Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // th
 `delete_all` over a model with a composite key and a join, a group or a limit selects the key row
 value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped query
 (`group(..).having(..)`) has `delete_all` too.
-`tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
+`tests/suite_a/grp_qgen_sr/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
 `guide_in_order_of_page`, `guide_composite_delete_page`).
 
 ## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race
@@ -737,7 +737,7 @@ let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::i
 # Ok(()) }
 ```
 
-`tests/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+`tests/suite_a/grp_qgen_sr/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 
 ## 103. A draft that reads back, and a hook that writes
 
@@ -775,7 +775,7 @@ impl Callbacks for Note {
 # Ok(()) }
 ```
 
-`tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
+`tests/suite_h/grp_e3_filter/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
 A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `lock` is available inside the write's own transaction.
 
@@ -913,7 +913,7 @@ s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 # }
 ```
 
-<!-- `tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
+<!-- `tests/suite_a/grp_qgen_sr/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
 
 ## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait
 
@@ -991,7 +991,7 @@ A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rail
 `.nick(None::<String>)` or a changeset that clears the column goes through `f`; a column the create shape never
 sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
 over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
-is sealed. `tests/xj_trial.rs`, corpus app `normalizes`.
+is sealed. `tests/suite_k/grp_xf_z1/xj_trial.rs`, corpus app `normalizes`.
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
@@ -1068,7 +1068,7 @@ is a field with no column: the create shape and changeset set it, the rules read
 `#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
 and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
-inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/rr_features.rs` runs this page on SQLite and
+inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/suite_l/rr_features.rs` runs this page on SQLite and
 Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
 
 ## 144. Write SQL, touches and the remaining STI rows
@@ -1083,7 +1083,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 **Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[polymorphic(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
 
-`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
+`tests/suite_f/grp_d1838_dy/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
 ## 150. Drafts from a record and table-name settings
 
@@ -1294,7 +1294,7 @@ let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), 
 
 `Select::exactly_one` is Rails' `select(..).one?` (counts at most two rows), next to `many` and `is_empty`. A column that has a database
 default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
-`#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
+`#[column(default, initial = zero)]`. `tests/suite_f/grp_xc_xe/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
 
 ## 565. A partial unique index as the upsert target, and a given `created_at`
@@ -1323,7 +1323,7 @@ c.update_saved().on(&db).await?;   // no UPDATE
 ```
 
 Values that Rails mutates in place (`title << "!"`, `meta["c"] = 3`, `list << "z"`) are new values here: a JSON value is a change when it differs from the stored
-document (key order and whitespace are not), a string that is built back to the stored text is no change. `loco-orm/tests/xi_clear_changes.rs` runs this on
+document (key order and whitespace are not), a string that is built back to the stored text is no change. `loco-orm/tests/suite_k/grp_xf_z1/xi_clear_changes.rs` runs this on
 SQLite and Postgres; the corpus app `dirtyx2` (18 steps) diffs `changes_to_save`, `attributes_in_database`, `will_save_change_to_x?(from:, to:)`, restore,
 clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and equal values of other types against ActiveRecord.
 
