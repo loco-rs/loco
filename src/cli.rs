@@ -1393,6 +1393,29 @@ async fn database_before_boot<H: Hooks>(
     }
 }
 
+/// `db status` only looks, and connecting creates a missing `SQLite` file: it reads an empty
+/// database in memory instead, where every migration is pending too.
+#[cfg(loco_db)]
+async fn look_at_missing_file(command: &Commands, config: &mut Config) -> Result<(), CliError> {
+    let status = matches!(
+        command,
+        Commands::Db {
+            command: DbCommands::Status,
+            ..
+        }
+    );
+    let uri = &mut config.database.uri;
+    if status
+        && uri.starts_with("sqlite:")
+        && !loco_orm::Db::database_exists(uri)
+            .await
+            .map_err(crate::Error::from)?
+    {
+        "sqlite::memory:".clone_into(uri);
+    }
+    Ok(())
+}
+
 /// The logger the command runs with.
 #[cfg(loco_db)]
 fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<(), CliError> {
@@ -1497,7 +1520,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         return Ok(reply);
     }
 
-    let config = H::load_config(&environment).await?;
+    let mut config = H::load_config(&environment).await?;
     let code = code_to_run(&cli.command)?;
     record(audit.as_ref(), &config, code.as_deref())?;
 
@@ -1506,6 +1529,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     {
         return Ok(reply);
     }
+    look_at_missing_file(&cli.command, &mut config).await?;
 
     // `runner` compiles a program that boots the app itself.
     #[cfg(feature = "console")]

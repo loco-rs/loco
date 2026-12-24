@@ -205,6 +205,29 @@ fn commands_follow_the_output_contract() {
     assert!(routes["routes"].is_array());
 }
 
+/// Looking at the migrations of a database that is not there yet does not make it.
+#[test]
+fn db_status_does_not_create_a_sqlite_file() {
+    let dir = scratch().join("status");
+    let url = format!("sqlite://{}/new.sqlite?mode=rwc", dir.display());
+    let out = Command::new(binary())
+        .args(["db", "status", "--json"])
+        .current_dir(scratch())
+        .env("LOCO_ENV", "test")
+        .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env("ORM_PG_URL", url)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run the app");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && stdout.contains("pending"),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!dir.exists());
+}
+
 #[test]
 fn failures_have_one_shape_and_documented_exit_codes() {
     // 4: not found.

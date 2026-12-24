@@ -240,6 +240,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
+- SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
+- SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created. `cargo loco db status` no longer creates the database file.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

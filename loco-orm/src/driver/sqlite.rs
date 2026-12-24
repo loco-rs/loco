@@ -152,6 +152,41 @@ fn lock_wait(config: &PoolConfig) -> std::time::Duration {
         .unwrap_or(std::time::Duration::from_secs(5))
 }
 
+/// Open a connection and set its pragmas. The switch to WAL needs the file to itself and SQLite answers
+/// "locked" at once, without the `busy_timeout`, while another process creates or switches the same
+/// file: it is tried again until `wait` is over.
+async fn open_file(
+    options: &SqliteConnectOptions,
+    wait: std::time::Duration,
+) -> Result<sqlx::SqliteConnection> {
+    use sqlx::Connection as _;
+    let started = std::time::Instant::now();
+    let mut pause = std::time::Duration::from_millis(1);
+    loop {
+        let error = match sqlx::SqliteConnection::connect_with(options).await {
+            Ok(conn) => return Ok(conn),
+            Err(e) => super::locked_for(translate(e, Dialect::Sqlite), started.elapsed()),
+        };
+        let locked = matches!(
+            error,
+            Error::StatementTimeout {
+                by: crate::error::TimeoutSource::DatabaseLocked { .. }
+            }
+        );
+        if !locked || started.elapsed() >= wait {
+            return Err(error);
+        }
+        tokio::time::sleep(pause).await;
+        pause = (pause * 2).min(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Whether the URL says the file must be there already (`?mode=rw`, as SQLite's own URIs have it).
+fn must_exist(url: &str) -> bool {
+    url.split_once('?')
+        .is_some_and(|(_, query)| query.split('&').any(|pair| pair == "mode=rw"))
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let in_memory = super::is_in_memory(&config.url);
@@ -170,14 +205,22 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         options = options.shared_cache(true);
     }
     if !in_memory {
+        let create = !config.read_only && !must_exist(&config.url);
+        if must_exist(&config.url) && !options.get_filename().exists() {
+            let name = options.get_filename().display().to_string();
+            return Err(Error::NoDatabase {
+                name,
+                server: "SQLite".to_owned(),
+            });
+        }
         // Rails creates the missing parent directories of the database file.
         if let Some(parent) = options.get_filename().parent()
             && !parent.as_os_str().is_empty()
-            && !config.read_only
+            && create
         {
             std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
         }
-        options = options.create_if_missing(!config.read_only);
+        options = options.create_if_missing(create);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
         if !config.read_only {
@@ -235,14 +278,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let configure = config.configure_connection.clone();
     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
         let options = options.clone();
+        let wait = lock_wait(config);
         std::sync::Arc::new(move || {
             let options = options.clone();
             let configure = configure.clone();
             Box::pin(async move {
-                use sqlx::Connection as _;
-                let conn = sqlx::SqliteConnection::connect_with(&options)
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let conn = open_file(&options, wait).await?;
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
