@@ -4,7 +4,12 @@
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set (a database of its
 //! own is created for each test and dropped after it).
 #![cfg(loco_db)]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code"
+)]
 
 mod convert_sqlite_values;
 mod cut_short;

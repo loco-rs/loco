@@ -3,7 +3,7 @@
 //!
 //! In a binary of its own: the app that booted last takes these errors.
 #![cfg(all(feature = "testing", feature = "sqlite"))]
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "test code")]
 
 use std::sync::{Arc, Mutex};
 
