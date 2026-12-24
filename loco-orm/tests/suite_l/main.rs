@@ -47,6 +47,7 @@ mod qr_pg_unlogged;
 mod qr_pool_runtime;
 mod rr_features;
 mod runtime_attributes;
+mod runtime_ended;
 mod scope_joins;
 mod sqlite_open_race;
 mod sqlite_write_queue;

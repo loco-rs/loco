@@ -125,6 +125,8 @@ macro_rules! open_tx {
                 // `ROLLBACK` not yet sent (the transaction is still aborted). Only an
                 // `Ok` proves the rollback ran, so a database error is answered with
                 // one more attempt, which then runs on a drained connection.
+                // This future is dropped half-way when its runtime shuts down.
+                conn.set_unfinished(true);
                 let mut kept = false;
                 for _ in 0..2 {
                     let run = super::Raw::raw_sql(&mut *conn, "ROLLBACK".to_owned());
@@ -146,6 +148,7 @@ macro_rules! open_tx {
                         }
                     }
                 }
+                conn.set_unfinished(false);
                 if !kept {
                     if let Some((_, lost)) = &deadline {
                         lost.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -191,6 +194,8 @@ macro_rules! open_tx {
                 }
                 match tokio::runtime::Handle::try_current() {
                     Ok(runtime) => {
+                        // A runtime that is shutting down drops the rollback before it begins.
+                        conn.set_unfinished(true);
                         let place = std::mem::take(&mut self.place);
                         runtime.spawn(Self::undo(conn, deadline, place));
                     }

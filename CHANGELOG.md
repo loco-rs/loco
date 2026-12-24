@@ -242,6 +242,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created. `cargo loco db status` no longer creates the database file.
+- A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed
