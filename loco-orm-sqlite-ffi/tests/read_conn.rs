@@ -1,6 +1,9 @@
 //! `ReadConn` behaviour: WAL visibility, fallback on writes / bad SQL, cache reuse.
 use loco_orm_sqlite_ffi::direct::{Cell, CellRef, Param, ReadConn};
 use sqlx::{Connection, SqliteConnection};
+use std::time::{Duration, Instant};
+
+const LONG: Duration = Duration::from_secs(60);
 
 async fn setup(tag: &str) -> (SqliteConnection, std::path::PathBuf) {
     let path = std::env::temp_dir().join(format!("rc-{tag}-{}.db", std::process::id()));
@@ -208,7 +211,7 @@ async fn a_reader_hands_its_rows_over_in_chunks() {
     drop(gone);
     let mut ids = Vec::new();
     while !reader.is_done() {
-        let (rows, failure) = reader.chunk(4);
+        let (rows, failure) = reader.chunk(4, LONG);
         assert!(failure.is_none() && rows.cells.len() <= 12);
         for row in rows.cells.chunks(3) {
             let Cell::Int(id) = row[0] else {
@@ -224,7 +227,7 @@ async fn a_reader_hands_its_rows_over_in_chunks() {
         .into_conn()
         .read("SELECT id FROM t", &[])
         .unwrap_or_else(|_| panic!("a plain read"));
-    assert_eq!(reader.chunk(2).0.cells.len(), 2);
+    assert_eq!(reader.chunk(2, LONG).0.cells.len(), 2);
     let mut r = reader.into_conn();
     let (busy, _, _): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
         .fetch_one(&mut c)
@@ -247,7 +250,7 @@ async fn a_reader_keeps_text_that_is_not_utf8_as_bytes() {
     let mut reader = r
         .read("SELECT v FROM t ORDER BY id", &[])
         .unwrap_or_else(|_| panic!("a plain read"));
-    let (rows, failure) = reader.chunk(10);
+    let (rows, failure) = reader.chunk(10, LONG);
     assert!(failure.is_none() && reader.is_done());
     assert!(matches!(
         rows.cells[..],
@@ -255,4 +258,183 @@ async fn a_reader_keeps_text_that_is_not_utf8_as_bytes() {
     ));
     assert!(matches!(rows.get(0), CellRef::Text("ok")));
     assert!(matches!(rows.get(1), CellRef::Blob(&[0xff, 0x41])));
+}
+
+/// Rows numbered from 1; `SELECT max(i) FROM n` works for as long as `rows` says.
+fn numbers(rows: u64) -> String {
+    format!("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {rows})")
+}
+
+const NO_END: u64 = 1 << 60;
+
+#[tokio::test]
+async fn a_read_with_many_rows_stops_at_a_row_and_goes_on_elsewhere() {
+    let (_c, path) = setup("pause").await;
+    let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+    let sql = format!("{} SELECT i, ? FROM n", numbers(200_000));
+    let gone = String::from("né");
+    let begun = Instant::now();
+    let part = r
+        .try_query(&sql, &[Param::Text(gone.as_str().into())])
+        .unwrap();
+    assert!(part.is_none(), "200000 rows on this thread");
+    assert!(begun.elapsed() < Duration::from_millis(500));
+    drop(gone);
+    let (r, rows) = std::thread::spawn(move || {
+        let _stop = r.unhurried();
+        let rows = r.finish().unwrap();
+        (r, rows)
+    })
+    .join()
+    .unwrap();
+    assert_eq!(rows.cells.len(), 400_000);
+    for (at, row) in rows.cells.chunks(2).enumerate() {
+        assert!(matches!(row[0], Cell::Int(i) if i == at as i64 + 1));
+    }
+    assert!(matches!(rows.get(399_999), CellRef::Text("né")));
+
+    // One that is not finished is forgotten by the next statement.
+    let mut r = r;
+    assert!(r
+        .try_query(&sql, &[Param::Text("x".into())])
+        .unwrap()
+        .is_none());
+    let rows = r.query("SELECT 7", &[]).unwrap();
+    assert!(matches!(rows.cells[..], [Cell::Int(7)]));
+    assert!(r.finish().is_err());
+    // `query` itself goes to the end.
+    let rows = r.query(&sql, &[Param::Text("x".into())]).unwrap();
+    assert_eq!(rows.cells.len(), 400_000);
+}
+
+#[tokio::test]
+async fn a_statement_without_a_row_to_stop_at_is_interrupted() {
+    let (_c, path) = setup("interrupt").await;
+    let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+    let sql = format!("{} SELECT max(i) FROM n", numbers(NO_END));
+    let begun = Instant::now();
+    // The second time it is not even tried.
+    assert!(r.try_query(&sql, &[]).is_err());
+    assert!(r.try_query(&sql, &[]).is_err());
+    assert!(begun.elapsed() < Duration::from_secs(1));
+    assert!(r.query("SELECT 7", &[]).is_ok());
+
+    // The same for one read in chunks: no row, and the reason.
+    let sql = format!("{} SELECT i FROM n WHERE i < 0", numbers(NO_END));
+    let mut reader = r.read(&sql, &[]).unwrap_or_else(|_| panic!("a plain read"));
+    let (rows, failure) = reader.chunk(10, LONG);
+    assert!(rows.cells.is_empty() && failure.is_some() && reader.is_interrupted());
+    assert!(reader.into_conn().query("SELECT 7", &[]).is_ok());
+}
+
+#[tokio::test]
+async fn an_unhurried_read_ends_with_its_guard() {
+    let (_c, path) = setup("guard").await;
+    let r = ReadConn::open(&path, 50, &[]).unwrap();
+    let sql = format!("{} SELECT i FROM n WHERE i < 3 OR i < 0", numbers(NO_END));
+    let mut reader = r.read(&sql, &[]).unwrap_or_else(|_| panic!("a plain read"));
+    assert_eq!(reader.chunk(2, LONG).0.cells.len(), 2);
+    let stop = reader.unhurried();
+    let work = std::thread::spawn(move || {
+        let begun = Instant::now();
+        let (rows, failure) = reader.chunk(2, LONG);
+        assert!(rows.cells.is_empty() && failure.is_some());
+        (reader.into_conn(), begun.elapsed())
+    });
+    std::thread::sleep(Duration::from_millis(200));
+    drop(stop);
+    let (mut r, took) = work.join().unwrap();
+    assert!(
+        took > Duration::from_millis(100),
+        "it had no budget: {took:?}"
+    );
+    assert!(r.query("SELECT 7", &[]).is_ok());
+}
+
+#[tokio::test]
+async fn an_interrupted_write_leaves_nothing() {
+    let (mut c, path) = setup("slow-write").await;
+    for sql in [
+        "CREATE TABLE log(id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER)".to_owned(),
+        format!(
+            "CREATE VIEW slow AS {} SELECT max(i) AS n FROM n",
+            numbers(NO_END)
+        ),
+        "CREATE TRIGGER t_log AFTER INSERT ON t BEGIN \
+         INSERT INTO log(n) VALUES(new.id); INSERT INTO log(n) SELECT n FROM slow; END"
+            .to_owned(),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut c)
+            .await
+            .unwrap();
+    }
+    let mut w = ReadConn::open_rw(&path, 50, &[]).unwrap();
+    let begun = Instant::now();
+    assert!(w
+        .query("INSERT INTO t(v) VALUES('a') RETURNING id", &[])
+        .is_err());
+    assert!(begun.elapsed() < Duration::from_secs(1));
+    let left: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM t), (SELECT count(*) FROM log), \
+         (SELECT count(*) FROM sqlite_sequence)",
+    )
+    .fetch_one(&mut c)
+    .await
+    .unwrap();
+    assert_eq!(left, (0, 0, 0));
+    // Its transaction is over: others can write, and so can this connection.
+    sqlx::query("DROP TRIGGER t_log")
+        .execute(&mut c)
+        .await
+        .unwrap();
+    let rows = w.query("INSERT INTO t(v) VALUES('b')", &[]).unwrap();
+    assert_eq!(rows.changed, 1);
+}
+
+/// A write that fails here is run again elsewhere, so one that is stored must not be called failed,
+/// also when its time ran out in the commit.
+#[tokio::test]
+async fn a_write_is_interrupted_or_stored_never_both() {
+    let (mut c, path) = setup("commit").await;
+    let mut w = ReadConn::open_rw(&path, 50, &[]).unwrap();
+    let (mut stored, mut interrupted) = (0, 0);
+    for step in 1..=400_u64 {
+        let n = step * 100;
+        let sql = format!("{} INSERT INTO t(v) SELECT 'v' FROM n", numbers(n));
+        let ok = w.query(&sql, &[]).is_ok();
+        let (rows,): (i64,) = sqlx::query_as("SELECT count(*) FROM t")
+            .fetch_one(&mut c)
+            .await
+            .unwrap();
+        assert_eq!(rows, if ok { n as i64 } else { 0 }, "{n} rows, ok: {ok}");
+        *if ok { &mut stored } else { &mut interrupted } += 1;
+        sqlx::query("DELETE FROM t").execute(&mut c).await.unwrap();
+    }
+    assert!(stored > 0 && interrupted > 0, "{stored} {interrupted}");
+}
+
+/// Both are one instruction, during which SQLite asks nobody whether to go on.
+#[tokio::test]
+async fn a_big_table_is_not_counted_or_emptied_here() {
+    let (mut c, path) = setup("big").await;
+    let count = "SELECT Count(*) FROM t";
+    let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+    assert!(r.query(count, &[]).is_ok());
+    sqlx::query("INSERT INTO t(b) VALUES(zeroblob(20000000))")
+        .execute(&mut c)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .fetch_all(&mut c)
+        .await
+        .unwrap();
+    // Looked at now and then for a statement that is in use, and at once for a new one.
+    let refused = (0..200).filter(|_| r.query(count, &[]).is_err()).count();
+    assert!(refused > 100, "{refused}");
+    assert!(r.query("SELECT count(*) FROM t", &[]).is_err());
+    assert!(r.query("SELECT count(*) FROM t WHERE id > 0", &[]).is_ok());
+    let mut w = ReadConn::open_rw(&path, 50, &[]).unwrap();
+    assert!(w.query("DELETE FROM t", &[]).is_err());
+    assert!(w.query("DELETE FROM t WHERE id = 1", &[]).is_ok());
 }

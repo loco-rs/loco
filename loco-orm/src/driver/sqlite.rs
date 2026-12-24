@@ -6,6 +6,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::{ConnectOptions as _, Row as _};
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::write_queue::{self, Turn, WriteQueue, Writer};
 use super::{sqlite_decimal, translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
@@ -139,17 +140,17 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
 }
 
 /// How long a statement waits for the write lock: the `busy_timeout` the connections are opened with.
-fn lock_wait(config: &PoolConfig) -> std::time::Duration {
+fn lock_wait(config: &PoolConfig) -> Duration {
     let pragma = config
         .pragmas
         .iter()
         .rev()
         .find(|(name, _)| name.eq_ignore_ascii_case("busy_timeout"))
         .and_then(|(_, ms)| ms.parse().ok())
-        .map(std::time::Duration::from_millis);
+        .map(Duration::from_millis);
     pragma
         .or(config.lock_timeout)
-        .unwrap_or(std::time::Duration::from_secs(5))
+        .unwrap_or(Duration::from_secs(5))
 }
 
 /// Open a connection and set its pragmas. The switch to WAL needs the file to itself and SQLite answers
@@ -157,11 +158,11 @@ fn lock_wait(config: &PoolConfig) -> std::time::Duration {
 /// file: it is tried again until `wait` is over.
 async fn open_file(
     options: &SqliteConnectOptions,
-    wait: std::time::Duration,
+    wait: Duration,
 ) -> Result<sqlx::SqliteConnection> {
     use sqlx::Connection as _;
     let started = std::time::Instant::now();
-    let mut pause = std::time::Duration::from_millis(1);
+    let mut pause = Duration::from_millis(1);
     loop {
         let error = match sqlx::SqliteConnection::connect_with(options).await {
             Ok(conn) => return Ok(conn),
@@ -177,7 +178,7 @@ async fn open_file(
             return Err(error);
         }
         tokio::time::sleep(pause).await;
-        pause = (pause * 2).min(std::time::Duration::from_millis(50));
+        pause = (pause * 2).min(Duration::from_millis(50));
     }
 }
 
@@ -1100,12 +1101,14 @@ mod fast_timestamp_tests {
 // A multi-row read outside a transaction, on a file database in WAL mode, runs on a read-only
 // connection of our own (`loco_orm_sqlite_ffi::direct::ReadConn`) on the calling thread instead
 // of the sqlx worker thread: no channel message per row, no `sqlite3_value_dup` per cell, and
-// a prepared-statement cache of its own. Everything else (transactions, pinned connections,
+// a prepared-statement cache of its own. A statement that works for more than a few milliseconds
+// leaves the calling thread: a read with many rows goes on on a blocking thread, anything else is
+// interrupted (it then changed nothing) and runs on sqlx. Everything else (transactions, pinned connections,
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
 use loco_orm_sqlite_ffi::direct::{
-    CellRef, Failure, Param, ReadConn, RowReader, Rows, SEEN_CONNECTION, SEEN_SESSION,
+    CellRef, Failure, Param, ReadConn, RowReader, Rows, StopOnDrop, SEEN_CONNECTION, SEEN_SESSION,
 };
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
@@ -1598,10 +1601,16 @@ impl Handle {
     async fn direct(&self, statement: &Statement) -> Result<Option<Arc<Rows>>> {
         let sql = statement.sql.as_str();
         if super::is_read(sql) {
-            return Ok(self
+            return match self
                 .readers
                 .as_ref()
-                .and_then(|pool| self.direct_on(pool, statement)));
+                .and_then(|pool| self.direct_on(pool, statement))
+            {
+                Some(Direct::Whole(rows)) => Ok(Some(rows)),
+                // On the heap: a short read should not carry the room for it.
+                Some(Direct::Paused(held)) => Ok(Box::pin(finish(held)).await),
+                None => Ok(None),
+            };
         }
         let Some(pool) = self.writers.as_ref().filter(|_| is_plain_write(sql)) else {
             return Ok(None);
@@ -1615,7 +1624,11 @@ impl Handle {
             Some(queue) => Some(queue.turn().await?),
             None => None,
         };
-        Ok(self.direct_on(pool, statement))
+        // A write is never paused: it ends here or is interrupted.
+        Ok(match self.direct_on(pool, statement) {
+            Some(Direct::Whole(rows)) => Some(rows),
+            _ => None,
+        })
     }
 
     /// Whether statements may leave the slots now.
@@ -1673,23 +1686,25 @@ impl Handle {
                 return Err(lease);
             }
         };
-        let mut cursor = DirectCursor {
-            reader: std::sync::Mutex::new(Some(reader)),
+        let mut held = Held {
+            it: Some(reader),
             pool: Arc::clone(pool),
-            lease: Some(lease),
+        };
+        // Nothing is handed out yet, so sqlx can still take a read that is slow from the start.
+        let (rows, failure) = held.get().chunk(FIRST_CHUNK, FIRST_ROWS);
+        if failure.is_some() && (rows.cells.is_empty() || held.get().is_interrupted()) {
+            return Err(lease);
+        }
+        let mut cursor = DirectCursor {
+            reader: std::sync::Mutex::new(Reading::on(held, FIRST_CHUNK)),
+            lease,
             rows: Vec::new().into_iter(),
             failed: None,
             sql: statement.sql.shared(),
             local: statement.local,
             size: FIRST_CHUNK,
         };
-        cursor.read_on();
-        if cursor.rows.len() == 0
-            && cursor.failed.is_some()
-            && let Some(lease) = cursor.lease.take()
-        {
-            return Err(lease);
-        }
+        cursor.take_over(rows, failure, Duration::ZERO);
         Ok(cursor)
     }
 
@@ -1706,7 +1721,7 @@ impl Handle {
         }
     }
 
-    fn direct_on(&self, pool: &ReadPool, statement: &Statement) -> Option<Arc<Rows>> {
+    fn direct_on(&self, pool: &Arc<ReadPool>, statement: &Statement) -> Option<Direct> {
         if !self.takes_direct() {
             return None;
         }
@@ -1717,11 +1732,17 @@ impl Handle {
         };
         let params = direct_params(binds)?;
         let mut conn = pool.take()?;
-        let result = conn.query(sql, &params);
+        let result = conn.try_query(sql, &params);
         let seen = conn.take_seen();
+        if matches!(result, Ok(None)) {
+            return Some(Direct::Paused(Held {
+                it: Some(conn),
+                pool: Arc::clone(pool),
+            }));
+        }
         pool.give_back(conn);
         self.note_seen(seen);
-        result.ok().map(Arc::new)
+        Some(Direct::Whole(Arc::new(result.ok()??)))
     }
 
     /// A turn to write, if `statement` writes; the caller holds the connection it runs on.
@@ -1754,6 +1775,62 @@ impl Handle {
     }
 }
 
+/// What the calling thread made of a statement.
+enum Direct {
+    Whole(Arc<Rows>),
+    /// A read that has more rows than the thread should wait for.
+    Paused(Held<ReadConn>),
+}
+
+/// A connection of `pool` (or the read it is busy with) that goes back when dropped.
+struct Held<T: IntoConn> {
+    /// `None` only while it is dropped.
+    it: Option<T>,
+    pool: Arc<ReadPool>,
+}
+
+trait IntoConn {
+    fn into_conn(self) -> ReadConn;
+}
+
+impl IntoConn for ReadConn {
+    fn into_conn(self) -> ReadConn {
+        self
+    }
+}
+
+impl IntoConn for RowReader {
+    fn into_conn(self) -> ReadConn {
+        Self::into_conn(self)
+    }
+}
+
+impl<T: IntoConn> Held<T> {
+    fn get(&mut self) -> &mut T {
+        match &mut self.it {
+            Some(it) => it,
+            None => unreachable!("only `drop` empties it"),
+        }
+    }
+}
+
+impl<T: IntoConn> Drop for Held<T> {
+    fn drop(&mut self) {
+        if let Some(it) = self.it.take() {
+            self.pool.give_back(it.into_conn());
+        }
+    }
+}
+
+/// The rest of a paused read, on a blocking thread. A caller that goes away interrupts it.
+/// `None` as in [`Handle::direct`].
+async fn finish(mut held: Held<ReadConn>) -> Option<Arc<Rows>> {
+    let _stop = held.get().unhurried();
+    tokio::task::spawn_blocking(move || held.get().finish().ok().map(Arc::new))
+        .await
+        .ok()?
+}
+
 fn rows_of(rows: &Arc<Rows>, local: bool) -> Vec<Row> {
     let width = rows.width();
     let count = rows.cells.len().checked_div(width).unwrap_or(0);
@@ -1768,22 +1845,59 @@ fn rows_of(rows: &Arc<Rows>, local: bool) -> Vec<Row> {
         .collect()
 }
 
-/// Rows of the first chunk of a stream; each chunk after it is twice as long, up to [`FULL_CHUNK`].
-const FIRST_CHUNK: usize = 32;
-const FULL_CHUNK: usize = 512;
+/// Rows of the first chunk of a stream. Each later one may have twice as many as the one before:
+/// going to a blocking thread for a chunk costs as much as a few hundred rows.
+const FIRST_CHUNK: usize = 1 << 10;
+const FULL_CHUNK: usize = 1 << 13;
+/// The first chunk is read on the calling thread, and ends early after this time.
+const FIRST_ROWS: Duration = Duration::from_micros(200);
+/// A later chunk ends early after this time: rows that are slow to find are not kept waiting.
+const LATER_ROWS: Duration = Duration::from_millis(5);
+
+/// A chunk, what stopped the read after it, and the time it took.
+type Chunk = (Held<RowReader>, Rows, Option<Failure>, Duration);
+
+/// Where the read of a stream is.
+enum Reading {
+    /// On a blocking thread. Dropped, the guard interrupts it.
+    Working(
+        tokio::task::JoinHandle<Chunk>,
+        #[allow(dead_code, reason = "held for its drop")] StopOnDrop,
+    ),
+    /// The last row is read.
+    Over,
+}
+
+impl Reading {
+    /// Read the next chunk while the rows of the last one are used. On a blocking thread: a step
+    /// may take long (a filter that few rows pass), and a stream cannot start over elsewhere.
+    fn on(mut held: Held<RowReader>, rows: usize) -> Self {
+        if held.get().is_done() {
+            return Self::Over;
+        }
+        let stop = held.get().unhurried();
+        let task = tokio::task::spawn_blocking(move || {
+            let started = std::time::Instant::now();
+            let (rows, failure) = held.get().chunk(rows, LATER_ROWS);
+            (held, rows, failure, started.elapsed())
+        });
+        Self::Working(task, stop)
+    }
+}
 
 /// An open stream on a read connection.
 pub struct DirectCursor {
-    /// `None` once the last row is read. In a mutex only to be `Sync`: every use has `&mut self`.
-    reader: std::sync::Mutex<Option<RowReader>>,
-    pool: Arc<ReadPool>,
-    /// The pool connection the stream counts for; `None` once given back.
-    lease: Option<super::SqliteLease>,
+    /// In a mutex only to be `Sync`: every use has `&mut self`.
+    reader: std::sync::Mutex<Reading>,
+    /// The pool connection the stream counts for.
+    #[allow(dead_code, reason = "held for its drop")]
+    lease: super::SqliteLease,
     rows: std::vec::IntoIter<Row>,
     /// What stopped the read after `rows`.
     failed: Option<Error>,
     sql: Arc<str>,
     local: bool,
+    /// Rows of the last chunk asked for.
     size: usize,
 }
 
@@ -1796,50 +1910,42 @@ impl DirectCursor {
             if let Some(error) = self.failed.take() {
                 return Err(error);
             }
-            if self.reader().is_none() {
+            // The next chunk is often there already: other tasks get their turn between two.
+            tokio::task::yield_now().await;
+            if !self.read_on().await? {
                 return Ok(None);
             }
-            // The rows are read on this thread: other tasks get their turn between two chunks.
-            tokio::task::yield_now().await;
-            self.read_on();
         }
     }
 
-    fn reader(&mut self) -> &mut Option<RowReader> {
-        self.reader
+    /// Take the next chunk; `false` when there is none. A caller that stops waiting here finds the
+    /// chunk at its next call.
+    async fn read_on(&mut self) -> Result<bool> {
+        let reading = self
+            .reader
             .get_mut()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Reading::Working(task, _) = reading else {
+            return Ok(false);
+        };
+        let done = task.await;
+        *reading = Reading::Over;
+        // The task ends without a result only with its runtime.
+        let (held, rows, failure, took) = done.map_err(|_| Error::ConnectionLost {
+            phase: crate::error::Phase::BeforeSend,
+        })?;
+        self.size = (self.size * 2).min(FULL_CHUNK);
+        *reading = Reading::on(held, self.size);
+        self.take_over(rows, failure, took);
+        Ok(true)
     }
 
-    /// Read the next chunk.
-    fn read_on(&mut self) {
-        let size = self.size;
-        let Some(reader) = self.reader() else {
-            return;
-        };
-        let started = std::time::Instant::now();
-        let (rows, failure) = reader.chunk(size);
-        if reader.is_done() {
-            self.close();
-        }
-        self.size = (size * 2).min(FULL_CHUNK);
+    /// Hand out `rows`, then what stopped the read.
+    fn take_over(&mut self, rows: Rows, failure: Option<Failure>, took: Duration) {
         self.rows = rows_of(&Arc::new(rows), self.local).into_iter();
         self.failed = failure.map(|Failure { code, message }| {
             let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
-            super::attach(super::locked_for(error, started.elapsed()), &self.sql, None)
+            super::attach(super::locked_for(error, took), &self.sql, None)
         });
-    }
-
-    /// Hand the read connection back.
-    fn close(&mut self) {
-        if let Some(reader) = self.reader().take() {
-            self.pool.give_back(reader.into_conn());
-        }
-    }
-}
-
-impl Drop for DirectCursor {
-    fn drop(&mut self) {
-        self.close();
     }
 }

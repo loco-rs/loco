@@ -309,6 +309,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - PostgreSQL: a long result no longer keeps a runtime thread to itself, neither while it is read nor after its caller is gone. Before, other tasks and timeouts on that thread waited until the statement ended.
+- SQLite: a slow statement or stream no longer keeps a runtime thread to itself. It leaves the thread after a few milliseconds, so a timeout ends it and other tasks go on. A plain `count` or an unfiltered delete in a database file over 16 MB does not start on it.
 - Opening connections under load no longer causes rare pool timeouts.
 - Every bulk change of a child row moves its `lock_version` where Rails moves it: `dependent = nullify`, a nullified `through`, a soft `delete_all` and `cascade` of a changed key. An edit made on a stale copy is refused instead of undoing the change.
 - A create names every failed rule at once, in Rails' order: missing parents (`User must exist`) first, then the columns, then your own checks. Unset required columns are listed too, and a message about `user_id` starts with `User`.
