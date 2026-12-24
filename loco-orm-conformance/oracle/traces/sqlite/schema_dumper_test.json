@@ -6939,7 +6939,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_dump_schema_versions_with_empty_versions",
@@ -7215,7 +7216,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_aliased_types",
@@ -7342,7 +7344,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_does_not_include_limit_for_text_field",
@@ -7493,7 +7496,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_includes_camelcase_table_name",
@@ -7878,7 +7882,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_keeps_id_false_when_id_is_false_and_unique_not_null_column_added",
@@ -7942,7 +7947,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_should_honor_nonstandard_primary_keys",
@@ -8001,7 +8007,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2815
+      "schema_queries": 2815,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dump_should_use_false_as_default",
@@ -9022,7 +9029,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 34
+      "schema_queries": 34,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dumps_check_constraints",
@@ -9084,7 +9092,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 31
+      "schema_queries": 31,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dumps_index_length",
@@ -9177,7 +9186,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 32
+      "schema_queries": 32,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/schema_dumper_test.rb::SchemaDumperTest#test_schema_dumps_partial_indices",

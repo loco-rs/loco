@@ -419,7 +419,8 @@
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_belongs_to_associations",
@@ -566,7 +567,8 @@
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_calculations_work_with_reserved_words",
@@ -1092,7 +1094,8 @@
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_has_and_belongs_to_many",
@@ -1367,7 +1370,8 @@
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_introspect",

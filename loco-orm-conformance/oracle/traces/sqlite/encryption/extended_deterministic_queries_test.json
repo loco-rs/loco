@@ -437,7 +437,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_can_find_encrypted_data",
@@ -1141,7 +1142,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_unencrypted_data",

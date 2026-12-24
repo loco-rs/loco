@@ -2331,7 +2331,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/default_scoping_test.rb::DefaultScopingTest#test_default_scope_with_all_queries_runs_on_destroy",
@@ -2770,7 +2771,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/default_scoping_test.rb::DefaultScopingTest#test_default_scope_with_all_queries_runs_on_update_columns",
@@ -3162,7 +3164,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/default_scoping_test.rb::DefaultScopingTest#test_default_scope_with_conditions_string",
@@ -9957,7 +9960,8 @@
         }
       ],
       "trailing_statements": 7,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/default_scoping_test.rb::DefaultScopingWithThreadTest#test_default_scoping_with_threads",

@@ -1633,7 +1633,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTest#test_serialized_attribute_declared_in_subclass",
@@ -2811,7 +2812,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTest#test_serialized_column_should_unserialize_after_update_column",
@@ -3246,7 +3248,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTest#test_serialized_time_attribute",
@@ -6217,7 +6220,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTestWithYamlSafeLoad#test_serialized_attribute_with_class_constraint",
@@ -6890,7 +6894,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTestWithYamlSafeLoad#test_serialized_column_should_unserialize_after_update_attribute",
@@ -7838,7 +7843,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTestWithYamlSafeLoad#test_where_by_serialized_attribute_with_array",
@@ -7960,7 +7966,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/serialized_attribute_test.rb::SerializedAttributeTestWithYamlSafeLoad#test_where_by_serialized_attribute_with_hash",

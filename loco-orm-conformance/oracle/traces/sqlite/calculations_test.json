@@ -1035,7 +1035,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_calculation_with_query_cache",
@@ -1635,7 +1636,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_count_with_aliased_attribute",
@@ -9794,7 +9796,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_columns_with_same_name",
@@ -10096,7 +10099,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_if_table_included",
@@ -10356,7 +10360,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_loaded_relation",
@@ -12189,7 +12194,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_with_join",
@@ -12990,7 +12996,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_with_reserved_words",
@@ -13333,7 +13340,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_pluck_without_column_names",
@@ -14306,7 +14314,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_should_calculate_grouped_association_with_foreign_key_option",
@@ -17985,7 +17994,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 45
+      "schema_queries": 45,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_should_group_by_summed_field_with_conditions",
@@ -18767,7 +18777,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_should_resolve_aliased_attributes",
@@ -19089,7 +19100,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_should_return_integer_average_if_db_returns_such",
@@ -19187,7 +19199,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_should_return_type_casted_values_with_group_and_expression",
@@ -19867,7 +19880,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/calculations_test.rb::CalculationsTest#test_sum_takes_attribute_type_precedence_over_database_type",
@@ -20186,7 +20200,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

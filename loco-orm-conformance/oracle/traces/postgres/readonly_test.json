@@ -598,7 +598,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 48
+      "schema_queries": 48,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/readonly_test.rb::ReadOnlyTest#test_cant_update_column_readonly_record",
@@ -3028,7 +3029,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/readonly_test.rb::ReadOnlyTest#test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last",

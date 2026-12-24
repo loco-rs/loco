@@ -83,13 +83,11 @@ async fn adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re
         "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 50000000) SELECT count(*) FROM c"
     };
     let mut slow = Box::pin(raw::execute(sleep).run().on(&conn).into_future());
-    let polled = std::future::poll_fn(|cx| {
-        let _ = slow.as_mut().poll(cx);
-        std::task::Poll::Ready(())
-    });
-    polled.await;
+    let polled =
+        std::future::poll_fn(|cx| std::task::Poll::Ready(slow.as_mut().poll(cx).is_pending()));
+    let interrupted = polled.await;
     drop(slow);
-    check_held("L691", &["assert_raises"], true);
+    check_held("L691", &["assert_raises"], interrupted);
     check("L699", &!conn.is_verified());
     check("L700", &conn.seconds_since_last_activity());
 }

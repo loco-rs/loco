@@ -1114,7 +1114,8 @@
         }
       ],
       "trailing_statements": 6,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_when_called_with_protected_environment",
@@ -1424,7 +1425,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_defaults",
@@ -1747,7 +1749,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileTest#test_check_schema_file",
@@ -2127,7 +2130,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_warning_for_remote_databases",
@@ -2594,7 +2598,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_trilogy_create",
@@ -3406,7 +3411,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_clear_schema_cache",
@@ -3613,7 +3619,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_ensure_db_dir",
@@ -3696,7 +3703,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateErrorTest#test_migrate_raise_error_on_failed_check_target_version",
@@ -4290,7 +4298,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateScopeTest#test_migrate_using_scope_and_non_verbose_mode",
@@ -4554,7 +4563,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateStatusTest#test_migrate_status_table",
@@ -4654,7 +4664,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateTest#test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars",
@@ -4912,7 +4923,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeAllTest#test_purge_all_local_configurations",
@@ -5121,7 +5133,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksRegisterTask#test_register_task",
@@ -5455,7 +5468,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllTest#test_truncate_tables",
@@ -6510,7 +6524,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

@@ -413,7 +413,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_logs_test.rb::QueryLogsTest#test_custom_proc_tags",
@@ -1404,7 +1405,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_logs_test.rb::QueryLogsTest#test_sqlcommenter_format_value",

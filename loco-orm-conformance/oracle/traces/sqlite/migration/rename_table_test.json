@@ -503,7 +503,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 41
+      "schema_queries": 41,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_should_work_with_reserved_words",
@@ -879,7 +880,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 52
+      "schema_queries": 52,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_with_long_table_name_and_index",

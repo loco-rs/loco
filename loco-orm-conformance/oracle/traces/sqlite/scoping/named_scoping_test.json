@@ -3024,7 +3024,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/named_scoping_test.rb::NamedScopingTest#test_has_many_through_associations_have_access_to_scopes",
@@ -12581,7 +12582,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/scoping/named_scoping_test.rb::NamedScopingTest#test_size_should_use_length_when_results_are_loaded",

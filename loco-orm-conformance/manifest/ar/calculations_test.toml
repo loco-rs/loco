@@ -929,7 +929,8 @@ area = "querying"
 ruby = "test_count_selected_arel_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D3948"
 
 [[test]]
 id = "calculations__test_count_with_column_parameter"

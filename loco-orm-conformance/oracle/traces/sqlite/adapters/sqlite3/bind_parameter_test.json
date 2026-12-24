@@ -227,7 +227,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/bind_parameter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest#test_where_with_integer_for_string_column_using_bind_parameters",
@@ -354,7 +355,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/sqlite3/bind_parameter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest#test_where_with_string_for_string_column_using_bind_parameters",

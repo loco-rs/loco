@@ -149,7 +149,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_create_in_callback",
@@ -245,7 +246,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_update",
@@ -513,7 +515,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_when_nested_multiple_times",

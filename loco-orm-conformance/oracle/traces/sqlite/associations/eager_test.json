@@ -1479,7 +1479,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerAssociationTest#test_duplicate_middle_objects",
@@ -3571,7 +3572,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 161
+      "schema_queries": 161,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerAssociationTest#test_eager_association_with_scope_with_joins",
@@ -7831,7 +7833,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerAssociationTest#test_eager_with_default_scope_as_class_method_using_find_by_method",
@@ -22860,7 +22863,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerAssociationTest#test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported",
@@ -31699,7 +31703,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerAssociationTest#test_preloading_has_many_through_with_distinct",
@@ -35447,7 +35452,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/eager_test.rb::EagerLoadingTooManyIdsTest#test_preloading_too_many_ids",
@@ -35495,7 +35501,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

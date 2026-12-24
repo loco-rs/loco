@@ -902,7 +902,8 @@ async fn assert_legacy_primary_key(m: &Mig) {
         &Sym::new(if integer { "integer" } else { "bigint" }),
     );
     check_held("L1326", &["refute_predicate"], !bigint);
-    check_held("L1327", &["refute"], true);
+    let nullable = table.columns.iter().any(|c| c.name == "id" && c.null);
+    check("L1327", &nullable);
     if pg_only() {
         let dump = dump_of(m, "legacy_primary_keys").await;
         check_match(

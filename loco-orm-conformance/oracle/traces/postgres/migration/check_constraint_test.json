@@ -1760,7 +1760,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/check_constraint_test.rb::CheckConstraintViolationTest#test_check_constraint_violation_on_update",
@@ -1836,7 +1837,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

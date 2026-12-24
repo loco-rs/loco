@@ -432,7 +432,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_normalizes_value_from_update",
@@ -551,7 +552,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

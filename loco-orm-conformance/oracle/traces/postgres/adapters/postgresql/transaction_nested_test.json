@@ -574,7 +574,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_unserializable_transaction_raises_SerializationFailure_inside_nested_SavepointTransaction",
@@ -707,7 +708,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 30
+      "schema_queries": 30,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

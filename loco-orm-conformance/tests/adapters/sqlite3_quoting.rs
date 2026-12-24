@@ -129,14 +129,12 @@ async fn adapters__sqlite3__quoting__test_quote_float_nan() {
     );
 }
 
-/// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")` moved to January 1st with its offset kept: the time
-/// of day quoted is that instant in the connection's zone, dated `2000-01-01`.
-fn offset_time() -> chrono::DateTime<chrono::FixedOffset> {
-    use chrono::TimeZone as _;
-    chrono::FixedOffset::east_opt(4 * 3600 + 1800)
+/// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, as a `time` column takes it: the day is dropped and the
+/// offset is applied on `2000-01-01`, so the daylight saving time of July plays no part.
+fn offset_time() -> chrono::DateTime<chrono::Utc> {
+    loco_orm::types::cast::time_on_day_one("2000-07-01 00:00:00 +04:30")
         .unwrap()
-        .with_ymd_and_hms(2000, 1, 1, 0, 0, 0)
-        .unwrap()
+        .and_utc()
 }
 
 #[tokio::test]
@@ -145,7 +143,7 @@ async fn adapters__sqlite3__quoting__test_quoted_time_dst_utc() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let time_of_day = offset_time().with_timezone(&chrono::Utc).time();
+    let time_of_day = offset_time().time();
     let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
     check("L81", &quoted.trim_matches('\''));
 }
@@ -157,7 +155,7 @@ async fn adapters__sqlite3__quoting__test_quoted_time_dst_local() {
     }
     let _cx = Cx::new(&[]).await;
     let zone = loco_orm::rails_time::Zone::named("America/New_York").unwrap();
-    let time_of_day = zone.local(offset_time().with_timezone(&chrono::Utc)).time();
+    let time_of_day = zone.local(offset_time()).time();
     let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
     check("L94", &quoted.trim_matches('\''));
 }

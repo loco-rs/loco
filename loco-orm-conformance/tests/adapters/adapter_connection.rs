@@ -405,34 +405,58 @@ async fn adapter__test_disable_prepared_statements() {
     check("L216", &!disabled);
 }
 
-/// `threads(2, 25) { .. }` three times over one shared connection, all joined: no deadlock, no panic.
-async fn hammer(conn: std::sync::Arc<loco_orm::Connection>, with_query: bool) {
+/// `threads(2, 25) { .. }` three times over one shared connection, all joined. Rails asserts nothing more
+/// than that it ends (`pass`). Here: whether every thread ended in time without an error that a
+/// disconnected connection does not explain, no thread read an answer that was not its own, and the
+/// connection still works.
+async fn hammer(conn: std::sync::Arc<loco_orm::Connection>, with_query: bool) -> bool {
     let mut tasks = Vec::new();
     for round in 0..3 {
         if round == 0 && !with_query {
             continue;
         }
-        for _ in 0..2 {
+        for thread in 0..2 {
             let conn = conn.clone();
             tasks.push(tokio::spawn(async move {
-                for _ in 0..25 {
+                let mut fine = true;
+                for i in 0..25 {
                     match round {
                         0 => {
-                            raw::query::<(i32,)>("SELECT 1").one().on(&*conn).await.ok();
+                            let n = thread * 25 + i;
+                            let got = raw::query::<(i32,)>(&format!("SELECT {n}"))
+                                .one()
+                                .on(&*conn)
+                                .await;
+                            fine &= match got {
+                                Ok(row) => row.0 == n,
+                                Err(e) => matches!(e, loco_orm::Error::ConnectionLost { .. }),
+                            };
                         }
-                        1 => {
-                            conn.verify().await.unwrap();
-                        }
+                        1 => fine &= conn.verify().await.is_ok(),
                         _ => conn.disconnect().await,
                     }
                     tokio::task::yield_now().await;
                 }
+                fine
             }));
         }
     }
-    for t in tasks {
-        t.await.unwrap();
-    }
+    let joined = tokio::time::timeout(Duration::from_secs(60), async {
+        let mut fine = true;
+        for t in tasks {
+            fine &= t.await.unwrap_or(false);
+        }
+        fine
+    })
+    .await
+    .unwrap_or(false);
+    joined
+        && conn.reconnect().await.is_ok()
+        && raw::query::<(i32,)>("SELECT 7")
+            .one()
+            .on(&*conn)
+            .await
+            .is_ok_and(|row| row.0 == 7)
 }
 
 #[tokio::test]
@@ -442,10 +466,7 @@ async fn adapter__test_active_is_synchronized() {
     }
     let cx = Cx::isolated(&[]).await;
     let conn = std::sync::Arc::new(cx.db().acquire().await.unwrap());
-    tokio::time::timeout(Duration::from_secs(60), hammer(conn, true))
-        .await
-        .unwrap();
-    loco_orm_conformance::oracle::check_completes(true);
+    loco_orm_conformance::oracle::check_completes(hammer(conn, true).await);
 }
 
 #[tokio::test]
@@ -455,10 +476,7 @@ async fn adapter__test_verify_is_synchronized() {
     }
     let cx = Cx::isolated(&[]).await;
     let conn = std::sync::Arc::new(cx.db().acquire().await.unwrap());
-    tokio::time::timeout(Duration::from_secs(60), hammer(conn, false))
-        .await
-        .unwrap();
-    loco_orm_conformance::oracle::check_completes(true);
+    loco_orm_conformance::oracle::check_completes(hammer(conn, false).await);
 }
 
 // ---- adapter_test.rb: the transaction on a held connection (D2929)

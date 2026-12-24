@@ -46,7 +46,10 @@ puts row("activemodel", count(am)) unless am.empty?
 %w[sqlite postgres mysql].each do |dir|
   files = Dir[File.join(HERE, "traces", dir, "**/*.json")]
   next if files.empty?
-  by_area = files.group_by { |f| areas.fetch("test/cases/" + f.delete_prefix(File.join(HERE, "traces", dir) + "/").sub(/\.json\z/, ".rb"), "other") }
+  by_area = files.group_by { |f|
+    rel = f.delete_prefix(File.join(HERE, "traces", dir) + "/").sub(/\.json\z/, ".rb")
+    areas.fetch(rel.start_with?("activejob/") ? "test/#{rel}" : "test/cases/#{rel}", "other")
+  }
   by_area.sort.each { |area, fs| puts row("#{dir} / #{area}", count(fs)) }
   puts row("**#{dir} total**", count(files))
 end

@@ -14,8 +14,8 @@ error[E0277]: column `loco_orm_conformance::arel::user::__names::id` is `loco_or
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
             `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
             `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+            `AjEssayKind` implements `loco_orm::expr::Value<X, AjEssayKind>`
             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
-            `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
           and $N others
   = note: required for `Option<loco_orm::Id<loco_orm_conformance::arel::User>>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id, 0, 0>, NotNull, ()>`
   = note: required for `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id, 0, 0>` to implement `loco_orm::write::SetKey<loco_orm_conformance::arel::User, Option<loco_orm::Id<loco_orm_conformance::arel::User>>, ((),)>`

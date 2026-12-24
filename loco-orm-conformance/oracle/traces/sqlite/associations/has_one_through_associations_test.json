@@ -623,7 +623,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_association_build_constructor_builds_through_record",
@@ -2093,7 +2094,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_eager_has_one_through_polymorphic_with_source_type",
@@ -3544,7 +3546,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic",
@@ -3655,7 +3658,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 48
+      "schema_queries": 48,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic_association",

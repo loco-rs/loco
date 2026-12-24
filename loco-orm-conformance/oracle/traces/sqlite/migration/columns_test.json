@@ -1696,7 +1696,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_nullability",
@@ -1860,7 +1861,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 45
+      "schema_queries": 45,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_to_drop_default_with_null_false",

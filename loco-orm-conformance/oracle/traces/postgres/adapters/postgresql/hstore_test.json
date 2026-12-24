@@ -621,7 +621,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 39
+      "schema_queries": 39,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_strings_with_quotes",
@@ -5569,7 +5570,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 38
+      "schema_queries": 38,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_whitespace",

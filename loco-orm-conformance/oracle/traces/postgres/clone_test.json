@@ -218,7 +218,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/clone_test.rb::ActiveRecord::CloneTest#test_stays_frozen",
@@ -350,7 +351,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

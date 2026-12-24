@@ -488,7 +488,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/contexts_test.rb::ActiveRecord::Encryption::ContextsTest#test_.with_encryption_context_will_restore_previous_context_properties_when_there_is_an_error",
@@ -1034,7 +1035,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

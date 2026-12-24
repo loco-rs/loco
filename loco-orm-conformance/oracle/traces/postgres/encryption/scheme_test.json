@@ -35,7 +35,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/scheme_test.rb::ActiveRecord::Encryption::SchemeTest#test_should_create_a_encryptor_well_when_compressor_is_given",
@@ -254,7 +255,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

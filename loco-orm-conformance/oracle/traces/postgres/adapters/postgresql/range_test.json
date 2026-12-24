@@ -9374,7 +9374,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 24
+      "schema_queries": 24,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/range_test.rb::PostgresqlRangeTest#test_tsrange_values",
@@ -10046,7 +10047,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 23
+      "schema_queries": 23,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/range_test.rb::PostgresqlRangeTest#test_type_cast_for_schema_with_date_subtype",

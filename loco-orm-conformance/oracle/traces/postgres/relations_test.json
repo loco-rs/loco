@@ -115,7 +115,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::CreateOrFindByWithinTransactions#test_multiple_find_or_create_by_within_transactions",
@@ -229,7 +230,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationComplexTest#test_associated_reports_deprecated_associations",
@@ -357,7 +359,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationComplexTest#test_includes_reports_deprecated_associations",
@@ -658,7 +661,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationComplexTest#test_left_outer_joins_reports_deprecated_associations",
@@ -987,7 +991,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_associated_reports_deprecated_associations",
@@ -1089,7 +1094,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_extract_associated_reports_deprecated_associations",
@@ -1275,7 +1281,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::DeprecatedAssociationsRelationSimpleTest#test_left_joins_reports_deprecated_associations",
@@ -1524,7 +1531,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_#load",
@@ -12918,7 +12926,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 84
+      "schema_queries": 84,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_find_by_returns_nil_if_the_record_is_missing",
@@ -21873,7 +21882,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_first_or_create_bang_with_invalid_array",
@@ -22273,7 +22283,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_first_or_create_bang_with_valid_block",
@@ -25166,7 +25177,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_loaded_first",
@@ -32201,7 +32213,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_preloading_with_associations_default_scopes_and_merges",
@@ -32370,7 +32383,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relations_test.rb::RelationTest#test_presence",

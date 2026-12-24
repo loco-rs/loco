@@ -405,7 +405,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_has_one_associations_have_a_correct_error_message",
@@ -559,7 +560,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

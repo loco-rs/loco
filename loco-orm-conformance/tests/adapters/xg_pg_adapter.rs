@@ -25,7 +25,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
             .unwrap();
     })
     .await;
-    check_held("L608", &["assert_queries_count"], sql.statements.len() == 1);
+    check("L608", &sql.statements.len());
     // Dropping the type reloads the type map.
     let ((), sql) = loco_orm_conformance::sql::capture(async {
         raw::execute("DROP TYPE IF EXISTS feeling")
@@ -60,19 +60,13 @@ async fn adapters__postgresql__postgresql_adapter__test_only_reload_type_map_onc
         .await;
         seen.statements.len()
     };
-    check_held(
+    check(
         "L627",
-        &["assert_queries_count"],
-        count("select 'pg_catalog.pg_class'::regclass").await == 2,
+        &count("select 'pg_catalog.pg_class'::regclass").await,
     );
-    check_held(
+    check(
         "L630",
-        &["assert_queries_count"],
-        count("select 'pg_catalog.pg_class'::regclass").await == 1,
+        &count("select 'pg_catalog.pg_class'::regclass").await,
     );
-    check_held(
-        "L633",
-        &["assert_queries_count"],
-        count("SELECT NULL::anyarray").await == 2,
-    );
+    check("L633", &count("SELECT NULL::anyarray").await);
 }

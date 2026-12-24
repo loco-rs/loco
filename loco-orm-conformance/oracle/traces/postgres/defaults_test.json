@@ -40,7 +40,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultBinaryTest#test_default_varbinary_string_that_looks_like_hex",
@@ -79,7 +80,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_decimal_number",
@@ -137,7 +139,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_negative_integer",
@@ -245,7 +248,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings",
@@ -284,7 +288,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings_containing_single_quotes",
@@ -323,7 +328,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultTest#test_multiline_default_text",
@@ -500,7 +506,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::DefaultTextTest#test_default_texts_containing_single_quotes",
@@ -539,7 +546,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/defaults_test.rb::PostgresqlDefaultExpressionTest#test_schema_dump_includes_default_expression",

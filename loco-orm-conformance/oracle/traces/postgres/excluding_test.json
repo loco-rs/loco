@@ -652,7 +652,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/excluding_test.rb::ExcludingTest#test_result_set_does_not_include_collection_of_excluded_records_and_queries",
@@ -1946,7 +1947,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/excluding_test.rb::ExcludingTest#test_result_set_does_not_include_collection_of_excluded_records_from_a_query",

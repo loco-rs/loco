@@ -305,7 +305,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_handling_test.rb::ActiveRecord::ConnectionHandlingTest#test_#connection_raises_an_error_if_ActiveRecord.permanent_connection_checkout_==_:disallowed",
@@ -545,7 +546,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/connection_handling_test.rb::ActiveRecord::ConnectionHandlingTest#test_#lease_connection_makes_the_lease_permanent_even_inside_#with_connection(prevent_permanent_checkout:_true)",

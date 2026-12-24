@@ -111,7 +111,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::CompositePrimaryKeyTest#test_assigning_a_non_array_value_to_model_with_composite_primary_key_raises",
@@ -321,7 +322,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::CompositePrimaryKeyTest#test_composite_primary_key",
@@ -509,7 +511,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::CompositePrimaryKeyTest#test_composite_primary_key_with_reserved_words",
@@ -1994,7 +1997,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeyWithAutoIncrementTest#test_primary_key_with_integer",
@@ -2117,7 +2121,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_assign_id_raises_error_if_primary_key_doesnt_exist",
@@ -2161,7 +2166,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_auto_detect_primary_key_from_schema",
@@ -2269,7 +2275,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_customized_primary_key_auto_assigns_on_save",
@@ -2331,7 +2338,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_customized_primary_key_can_be_get_before_saving",
@@ -2922,7 +2930,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_instance_update_should_quote_pkey",
@@ -3004,7 +3013,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_integer_key",
@@ -3352,7 +3362,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_primary_key_values_present",
@@ -3581,7 +3592,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute",
@@ -3627,7 +3639,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_reconfiguring_primary_key_resets_composite_primary_key",
@@ -3905,7 +3918,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/primary_keys_test.rb::PrimaryKeysTest#test_to_key_with_customized_primary_key",

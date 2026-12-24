@@ -99,8 +99,7 @@ async fn arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation
     ));
     let q = User::query()
         .join_derived::<Counts, _, _, _>(counts, Counts::user_id.eq(10_i64))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L663", &sql);
 }

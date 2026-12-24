@@ -690,7 +690,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_assign_id_after_rollback",
@@ -2124,7 +2125,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_cancellation_from_before_filters_rollbacks_in_validation!",
@@ -2245,7 +2247,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_checking_in_connection_reenables_lazy_transactions",
@@ -4907,7 +4910,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_nested_transactions_after_disable_lazy_transactions",
@@ -5637,7 +5641,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_persisted_in_a_model_with_custom_primary_key_after_failed_save",
@@ -7296,7 +7301,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_restore_custom_primary_key_after_rollback",
@@ -9200,7 +9206,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_rollback_of_frozen_records",
@@ -9458,7 +9465,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_rollback_when_commit_raises",
@@ -12154,7 +12162,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionTest#test_transaction_state_is_cleared_when_record_is_persisted",
@@ -13435,7 +13444,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionUUIDTest#test_the_uuid_for_null_transactions_is_nil",
@@ -14275,7 +14285,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transactions_test.rb::TransactionsWithTransactionalFixturesTest#test_transaction_after_rollback_callback",
@@ -14658,7 +14669,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

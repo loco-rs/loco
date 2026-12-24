@@ -131,7 +131,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_association_assignment_changes_foreign_key",
@@ -550,7 +551,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_attribute_changes",
@@ -2506,7 +2508,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_float_zero_to_string_zero_not_marked_as_changed",
@@ -3677,7 +3680,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_nullable_float_not_marked_as_changed_if_new_value_is_blank",
@@ -3794,7 +3798,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_nullable_number_not_marked_as_changed_if_new_value_is_blank",
@@ -4548,7 +4553,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_partial_insert_off_with_unchanged_default_function_attribute",
@@ -4744,7 +4750,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_partial_update",
@@ -7329,7 +7336,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present",
@@ -7433,7 +7441,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_save_should_store_serialized_attributes_even_with_partial_writes",
@@ -8815,7 +8824,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dirty_test.rb::DirtyTest#test_time_attributes_changes_without_time_zone_by_skip",

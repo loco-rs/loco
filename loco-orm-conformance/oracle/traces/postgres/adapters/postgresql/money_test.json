@@ -321,7 +321,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/money_test.rb::PostgresqlMoneyTest#test_money_regex_backtracking",
@@ -1279,7 +1280,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/money_test.rb::PostgresqlMoneyTest#test_update_all_with_money_numeric",

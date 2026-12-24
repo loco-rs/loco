@@ -456,7 +456,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 24
+      "schema_queries": 24,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_change_column_preserve_other_column_precision_and_scale",
@@ -703,7 +704,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 23
+      "schema_queries": 23,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

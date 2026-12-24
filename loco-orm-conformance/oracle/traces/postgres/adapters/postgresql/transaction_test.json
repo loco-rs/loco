@@ -340,7 +340,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_QueryCanceled_when_canceling_statement_due_to_user_request",
@@ -448,7 +449,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_QueryCanceled_when_statement_timeout_exceeded",
@@ -555,7 +557,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_SerializationFailure_when_a_serialization_failure_occurs",

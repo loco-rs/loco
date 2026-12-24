@@ -1,0 +1,153 @@
+{
+  "file": "test/activejob/job_runtime_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/activejob/job_runtime_test.rb::JobRuntimeTest#test_db_runtime_tracks_database_runtime_for_job_only",
+      "class": "JobRuntimeTest",
+      "name": "test_db_runtime_tracks_database_runtime_for_job_only",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": [
+            {
+              "__opaque": "ActiveSupport::Notifications::Event"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveSupport::Notifications::Event"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 142.0,
+          "value": 142.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/job_runtime_test.rb::JobRuntimeTest#test_job_notification_payload_includes_db_runtime",
+      "class": "JobRuntimeTest",
+      "name": "test_job_notification_payload_includes_db_runtime",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": [
+            {
+              "__opaque": "ActiveSupport::Notifications::Event"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveSupport::Notifications::Event"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

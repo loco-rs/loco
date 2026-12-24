@@ -246,7 +246,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/field_ordered_values_test.rb::FieldOrderedValuesTest#test_in_order_of_with_associations",
@@ -477,7 +478,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/field_ordered_values_test.rb::FieldOrderedValuesTest#test_in_order_of_with_column_from_cte",
@@ -821,7 +823,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/field_ordered_values_test.rb::FieldOrderedValuesTest#test_in_order_of_with_filter_false",
@@ -1176,7 +1179,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/field_ordered_values_test.rb::FieldOrderedValuesTest#test_in_order_of_with_out_of_bound_integer_does_not_match_nulls",
