@@ -14,6 +14,7 @@ mod mailer;
 mod migration;
 #[cfg(feature = "with-db")]
 mod model;
+mod names;
 mod notifier;
 #[cfg(feature = "with-db")]
 mod oauth;

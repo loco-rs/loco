@@ -13,7 +13,6 @@ use {{ pkg_name }}::{
     models::{session::Session, user::User},
 };
 
-use axum::http::StatusCode;
 use loco_rs::testing::prelude::*;
 use serde_json::json;
 

@@ -154,7 +154,7 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
 /// The module a model is written to: `post` for `Post`, as in Rails.
 fn default_module(name: &str) -> String {
     let singular = to_snake_case(&name.to_singular());
-    if crate::is_keyword(&singular) {
+    if crate::names::is_keyword(&singular) {
         to_snake_case(&name.to_plural())
     } else {
         singular

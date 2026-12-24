@@ -87,9 +87,7 @@ use std::fs;
 #[case("empty", Component::Migration {
         name: "FixUsersTable".to_string(),
         with_tz: true,
-        fields: vec![
-            ("count".to_string(), "int".to_string()),
-        ],
+        fields: vec![],
     }, "fix_users_table.rs")]
 #[test]
 fn can_generate(
@@ -105,6 +103,8 @@ fn can_generate(
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/studio.rs")
+        .add_empty("src/models/user.rs")
         .create()
         .unwrap();
 
@@ -191,15 +191,14 @@ fn can_generate(
 #[case(Component::Migration {
         name: "FixUsersTable".to_string(),
         with_tz: true,
-        fields: vec![
-            ("count".to_string(), "int".to_string()),
-        ],
+        fields: vec![],
     })]
 #[test]
 fn fail_when_migration_lib_not_exists(#[case] component: Component) {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/user.rs")
         .create()
         .unwrap();
 
@@ -221,18 +220,15 @@ fn fail_when_migration_lib_not_exists(#[case] component: Component) {
     );
 }
 
-/// `generate migration RenameNameOnApplicants` used to fall through to the
-/// empty template, whose `up()` is `todo!()` — behind the message "Migration
-/// added! You can now apply it". Following that instruction panicked. The
-/// fallback is still `todo!()` (a migration that silently does nothing would
-/// be worse: `db migrate` would record it as applied), but the message must no
-/// longer claim the migration is runnable, and it must say which names *are*
-/// understood.
+/// A name Loco does not understand gives an empty change, as in Rails: it says
+/// that there is something to write, and which names *are* understood.
 #[test]
-fn an_uninferrable_migration_does_not_claim_to_be_runnable() {
+fn an_uninferrable_migration_is_an_empty_change() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/studio.rs")
+        .add_empty("src/models/user.rs")
         .create()
         .unwrap();
 
@@ -255,20 +251,29 @@ fn an_uninferrable_migration_does_not_claim_to_be_runnable() {
     let messages = collect_messages(&gen_result);
 
     assert!(
-        !messages.contains("You can now apply it"),
-        "an unimplemented migration must not be advertised as runnable: {messages}"
-    );
-    assert!(
-        messages.contains("unimplemented") && messages.contains("panic"),
-        "the message should say what happens if you run it anyway: {messages}"
+        messages.contains("Empty migration") && messages.contains("before you run"),
+        "the message should say there is something to write: {messages}"
     );
     assert!(
         messages.contains("RenameTitleToNameOnMovies"),
         "the message should list the names Loco can infer: {messages}"
     );
+
+    let file = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_fix_users_table.rs",
+        3,
+    )
+    .expect("the migration");
+    let source = fs::read_to_string(file).expect("the migration");
+    assert!(
+        source.contains("fn change(&self, _s: &mut Schema)"),
+        "{source}"
+    );
+    assert!(!source.contains("todo!"), "{source}");
 }
 
-/// The inferrable forms must not regress into the `todo!()` fallback.
+/// The inferrable forms must not regress into the empty fallback.
 #[rstest]
 #[case("CreateMovies", vec![("title".to_string(), "string".to_string())])]
 #[case("AddNameToUsers", vec![("name".to_string(), "string".to_string())])]
@@ -284,6 +289,8 @@ fn an_inferrable_migration_is_never_a_todo(
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/studio.rs")
+        .add_empty("src/models/user.rs")
         .create()
         .unwrap();
 
@@ -317,7 +324,7 @@ fn an_inferrable_migration_is_never_a_todo(
         "`{name}` should have generated a migration"
     );
     assert!(
-        !generated.contains("todo!"),
+        generated.contains("s.") && !generated.contains("todo!"),
         "`{name}` is an inferrable name but fell through to the empty template:\n{generated}"
     );
 }

@@ -706,8 +706,8 @@ const APP_MODELS: &str = r"impl Hooks for App {
 }
 ";
 
-/// Generates `movies` twice into an app whose `src/app.rs` is `app`, and
-/// returns that file afterwards.
+/// Generates `movies` into an app whose `src/app.rs` is `app`, and returns that
+/// file afterwards. A second run is refused and leaves it alone.
 fn app_after_generating(app: &str) -> String {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
@@ -719,7 +719,7 @@ fn app_after_generating(app: &str) -> String {
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-    for _ in 0..2 {
+    let run = || {
         generate(
             &RRgen::with_working_dir(&tree_fs.root),
             Component::Model {
@@ -732,9 +732,15 @@ fn app_after_generating(app: &str) -> String {
                 working_dir: tree_fs.root.clone(),
             },
         )
-        .expect("Generation failed");
-    }
-    fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs")
+    };
+    run().expect("Generation failed");
+    let app = fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs");
+    run().expect_err("the app has the model");
+    assert_eq!(
+        fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs"),
+        app
+    );
+    app
 }
 
 #[test]
@@ -800,9 +806,10 @@ fn a_decimal_field_names_its_scale() {
     );
 }
 
-/// `type` cannot name a module, so that model's file keeps the plural.
+/// `#[model]` writes a module of the model's own name, which `type` cannot be,
+/// wherever the file is.
 #[test]
-fn a_model_named_by_a_keyword_has_a_plural_file() {
+fn a_model_named_by_a_keyword_is_refused() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
@@ -810,7 +817,7 @@ fn a_model_named_by_a_keyword_has_a_plural_file() {
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-    generate(
+    let error = generate(
         &RRgen::with_working_dir(&tree_fs.root),
         Component::Model {
             name: "type".to_string(),
@@ -822,8 +829,8 @@ fn a_model_named_by_a_keyword_has_a_plural_file() {
             working_dir: tree_fs.root.clone(),
         },
     )
-    .expect("Generation failed");
-    assert!(tree_fs.root.join("src/models/types.rs").exists());
-    let module = fs::read_to_string(tree_fs.root.join("src/models/mod.rs")).unwrap();
-    assert!(module.contains("pub mod types;"), "{module}");
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a word of Rust itself"), "{error}");
+    assert!(!tree_fs.root.join("src/models/types.rs").exists());
 }

@@ -31,6 +31,7 @@ mod mailer;
 mod migration;
 #[cfg(feature = "with-db")]
 mod model;
+mod names;
 mod notifier;
 mod oauth;
 #[cfg(feature = "with-db")]
@@ -241,6 +242,7 @@ fn generate_component(
          this will allow us to test without an app instance
     (2) proceed to test individual generators
      */
+    names::check(rrgen, &component, appinfo)?;
     let get_result = match component {
         #[cfg(feature = "with-db")]
         Component::Model {
@@ -278,7 +280,9 @@ fn generate_component(
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
-        Component::Mailer { name, actions } => mailer::generate(rrgen, &name, &actions)?,
+        Component::Mailer { name, actions } => {
+            mailer::generate(rrgen, &appinfo.working_dir, &name, &actions)?
+        }
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
@@ -328,20 +332,6 @@ fn generate_component(
     verify_migrations_registered(&appinfo.working_dir)?;
 
     Ok(get_result)
-}
-
-/// The words that cannot name a module. A model called by one of them keeps
-/// its file under the plural.
-const RESERVED: [&str; 40] = [
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "try", "type", "use",
-];
-
-/// Whether `word` cannot name a module or a variable in Rust.
-pub(crate) fn is_keyword(word: &str) -> bool {
-    RESERVED.contains(&word)
 }
 
 /// Whether the app at `root` renders its pages with Inertia: its frontend

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::{
     column::{self, Column, ColumnKind, ScalarType},
-    model, render_template, AppInfo, GenerateResults, Result,
+    files, model, render_template, AppInfo, GenerateResults, Result,
 };
 
 /// Which pages a scaffold writes, by the app it runs in.
@@ -66,18 +66,29 @@ pub fn generate(
                 .to_string(),
         ));
     }
+    let exports = frontend || flavor == Flavor::Inertia;
+    let typescript = has_ts_rs(&appinfo.working_dir);
+    if exports && !typescript {
+        return Err(crate::Error::Message(
+            "the pages of the frontend read types that the `ts-rs` crate writes, and this app \
+             does not depend on it: add `ts-rs = { version = \"12\", features = \
+             [\"chrono-impl\", \"serde-compat\"] }` to `[dependencies]` in Cargo.toml"
+                .to_string(),
+        ));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let model_module = model::model_module(rrgen, name);
     let mut api_vars = build_api_context(name, &model_module, &api_columns, with_tz, auth, appinfo);
 
-    // The views derive `TS` either way, but `#[ts(export)]` makes `cargo test`
+    // The views derive `TS` in an app with ts-rs, but `#[ts(export)]` makes `cargo test`
     // *write* the bindings — into `../frontend/src/bindings/`. In an app with
     // no frontend that conjured a `frontend/` tree out of nothing every time
     // the suite ran, so the attribute has to follow the same condition the
     // frontend templates do.
-    api_vars["frontend"] = serde_json::Value::Bool(frontend || flavor == Flavor::Inertia);
+    api_vars["frontend"] = json!(exports);
+    api_vars["typescript"] = json!(typescript);
 
     let user_module = model::model_module(rrgen, "user");
     api_vars["model_after_users"] = json!(model_module > user_module);
@@ -97,6 +108,13 @@ pub fn generate(
         gen_result.local_templates.extend(res.local_templates);
     }
     Ok(gen_result)
+}
+
+/// Whether the app depends on ts-rs. An app without a readable manifest is
+/// taken for one made by `loco new`, which does.
+fn has_ts_rs(root: &Path) -> bool {
+    files::read_to_string(&root.join("Cargo.toml"))
+        .map_or(true, |manifest| manifest.contains("ts-rs"))
 }
 
 /// What the HTML form needs to know about a column: how the submitted text is
@@ -450,7 +468,7 @@ fn item_name(snake_singular: &str) -> &str {
         "format",
         "orm",
     ];
-    if taken.contains(&snake_singular) || crate::is_keyword(snake_singular) {
+    if taken.contains(&snake_singular) || crate::names::is_keyword(snake_singular) {
         "item"
     } else {
         snake_singular

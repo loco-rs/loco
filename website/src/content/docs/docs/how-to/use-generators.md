@@ -90,7 +90,7 @@ Nothing is regenerated afterwards: the `#[model]` struct is the model. When a st
 cargo loco destroy model post
 ```
 
-It deletes the files and the wiring `generate` wrote, and stops if you edited one of them (`--force` deletes it anyway). Roll the migration back first. `generate` records what it wrote in `.loco/generated/`; commit it. See [Undo a generator](/docs/reference/generators#undo-a-generator).
+It deletes the files and the wiring `generate` wrote, and stops if you edited one of them (`--force` deletes it anyway). Roll the migration back first. `generate` records what it wrote in `.loco/generated/`; commit it. `cargo loco destroy override <path>` removes the template copies of `generate override <path>`. See [Undo a generator](/docs/reference/generators#undo-a-generator).
 
 ## Verify it
 

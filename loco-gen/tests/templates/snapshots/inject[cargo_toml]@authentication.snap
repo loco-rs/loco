@@ -6,4 +6,5 @@ expression: "read(&tree, \"Cargo.toml\")"
 name = "tester"
 
 [dependencies]
+axum = { version = "0.8" }
 loco-rs = { version = "2.0", default-features = false, features = ["mailer", "auth", "sqlite"] }

@@ -1625,7 +1625,7 @@ impl ComponentArg {
             Self::Attachments {} => return ("attachments", None),
             #[cfg(loco_db)]
             Self::Authentication {} => return ("authentication", None),
-            Self::Override { .. } => return ("override", None),
+            Self::Override { template_path, .. } => return ("override", template_path.clone()),
         };
         (generator, Some(name.clone()))
     }
@@ -2221,10 +2221,12 @@ fn handle_generate_command<H: Hooks>(
             // If a template path is provided and `--info` is disabled,
             // copy the template to the default local template path.
             (Some(path), false) => {
+                let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
                 let copied_files = loco_gen::copy_template(
                     Path::new(&path),
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),
                 )?;
+                before.record("override", Some(&path), || {})?;
                 if copied_files.is_empty() {
                     say!("{}", "No templates were found to copy.".red());
                 } else {

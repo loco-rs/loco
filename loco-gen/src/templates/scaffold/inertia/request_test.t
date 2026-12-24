@@ -73,7 +73,7 @@ async fn create_show_update_and_remove() -> Result<()> {
 {%- endif %}
 
     let created = app.request.post("/{{ snake_plural }}").json(&payload()).await;
-    created.assert_status(axum::http::StatusCode::FOUND);
+    created.assert_status(StatusCode::FOUND);
     let path = created.header("location").to_str().unwrap().to_string();
 
     let shown = app.request.get(&path).await;

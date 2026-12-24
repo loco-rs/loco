@@ -20,7 +20,6 @@ injections:
         });
 {%- endif %}
 ---
-use axum::http::{header, StatusCode};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 

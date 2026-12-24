@@ -96,6 +96,20 @@ cargo loco generate controller pages about --no-auth
 
 In an app without authentication every route is public. To change it later, move the line in `src/routes.rs` in or out of the `allow_unauthenticated` block: nothing in the controller depends on it. See [Protect a route](/docs/how-to/jwt-auth).
 
+### Names a generator refuses
+
+A generator checks every name before it writes anything, and says what to write instead:
+
+- a Rust keyword as a model, a field, a controller, an action, a task, a job, a mailer or a notifier. A column can keep the name: `kind:string` in the generator, then `#[column(name = "type")]` on the field;
+- a model called like a type the generated code uses: `Record`, `Query`, `Form`, `Json`, `Uuid` and a few more;
+- a name that starts with a digit or ends with an underscore, or a table name over 63 characters;
+- a field given twice, `id`, or a field called like a method of every model, such as `count`;
+- a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
+- `references` to a table no model or migration has;
+- an `array` column in an app whose development database is SQLite.
+
+An action is written in snake case: `aboutUs` becomes `about_us`.
+
 ### Undo a generator
 
 ```bash
@@ -104,6 +118,8 @@ cargo loco destroy scaffold post
 ```
 
 `destroy` deletes the files `generate` wrote and takes out the lines it added to other files: `mod` lines, routes, the migration's entry, the `#[has_many]` on another model. It reads what to undo from `.loco/generated/`, where `generate` records it; commit that directory.
+
+A file several runs share, such as `src/jobs/mod.rs` or the mailer layouts in `assets/views/layouts/`, stays until the last run that needs it is undone.
 
 It stops, and changes nothing, when one of the files was edited since. `--force` deletes it anyway. Roll the migration back first (`cargo loco db rollback`): once its file is gone, the migrator cannot.
 
@@ -129,7 +145,7 @@ cargo loco generate deployment lambda   # writes src/bin/lambda.rs, adds lambda_
 
 ### Override
 
-Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy to revert to the built-in template.
+Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy, or run `cargo loco destroy override <path>`, to revert to the built-in template.
 
 ```bash
 # list all overridable templates
@@ -249,7 +265,7 @@ cargo loco generate migration RenameTitleToNameOnMovies
 Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words.
 
 :::caution
-`Empty` is the fallback for a name Loco can't read, and its `change` body is `todo!()` — running `cargo loco db migrate` will panic until you write the body. That's deliberate: a stub that silently succeeded would be recorded as applied and your schema would be permanently out of step. The generator says so when it creates one.
+`Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 
 ## Inflection conventions (`cruet` vs `heck`)

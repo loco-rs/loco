@@ -38,6 +38,11 @@ struct Record {
     /// Files the run created, with a digest of what it wrote.
     #[serde(default)]
     created: BTreeMap<String, String>,
+    /// Files the run created that later runs add to or use, such as
+    /// `src/jobs/mod.rs` and the layouts of the mails, with a digest of what is
+    /// in them for no run in particular.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    shared: BTreeMap<String, String>,
     /// What it changed in files that were there.
     #[serde(default)]
     changed: BTreeMap<String, Vec<Hunk>>,
@@ -49,6 +54,37 @@ struct Hunk {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     removed: Vec<String>,
     added: Vec<String>,
+}
+
+impl Record {
+    fn is_empty(&self) -> bool {
+        self.created.is_empty() && self.shared.is_empty() && self.changed.is_empty()
+    }
+
+    fn write(&self, path: &Path) -> Result<()> {
+        let json = serde_json::to_string_pretty(self).map_err(Error::msg)?;
+        fs::write(path, json + "\n")?;
+        Ok(())
+    }
+}
+
+impl Hunk {
+    /// Itself, or one hunk for every module when it only declares modules.
+    fn declarations(&self) -> Vec<Self> {
+        let only_modules = self.added.iter().all(|line| declared(line).is_some());
+        if self.removed.is_empty() && only_modules {
+            self.added.iter().map(|line| Self::line(line)).collect()
+        } else {
+            vec![self.clone()]
+        }
+    }
+
+    fn line(line: &str) -> Self {
+        Self {
+            removed: Vec::new(),
+            added: vec![line.to_string()],
+        }
+    }
 }
 
 /// What [`destroy`] did.
@@ -119,17 +155,18 @@ impl Snapshot {
         let mut record = read_record(&path)?.unwrap_or_default();
         for (file, after) in &generated.files {
             match self.files.get(file) {
-                None if is_shared(file, generator, name) => {
-                    let own: Vec<Hunk> = after
+                None if is_shared(file) => {
+                    let (own, rest): (Vec<&str>, Vec<&str>) = after
                         .lines()
-                        .filter(|line| mentions(line, name))
-                        .map(|line| Hunk {
-                            removed: Vec::new(),
-                            added: vec![line.to_string()],
-                        })
-                        .collect();
+                        .partition(|line| is_list(file) && declared(line).is_some());
+                    record.shared.insert(file.clone(), digest(&rest.concat()));
                     if !own.is_empty() {
-                        record.changed.entry(file.clone()).or_default().extend(own);
+                        let hunks = own.into_iter().map(Hunk::line);
+                        record
+                            .changed
+                            .entry(file.clone())
+                            .or_default()
+                            .extend(hunks);
                     }
                 }
                 None => {
@@ -146,15 +183,13 @@ impl Snapshot {
                 Some(_) => {}
             }
         }
-        if record.created.is_empty() && record.changed.is_empty() {
+        if record.is_empty() {
             return Ok(());
         }
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        let json = serde_json::to_string_pretty(&record).map_err(Error::msg)?;
-        fs::write(path, json + "\n")?;
-        Ok(())
+        record.write(&path)
     }
 }
 
@@ -177,6 +212,8 @@ pub fn created_by(
 
 /// Undoes `generate <generator> <name>`: deletes the files it created and
 /// takes its lines out of the files it changed.
+///
+/// What it created for every run, such as `src/jobs/mod.rs`, goes with the last one that needs it.
 ///
 /// # Errors
 ///
@@ -201,29 +238,64 @@ pub fn destroy(
             done.deleted.push(file.clone());
         }
     }
-    let mut writes = Vec::new();
-    for (file, hunks) in &record.changed {
-        let Ok(now) = fs::read_to_string(root.join(file)) else {
-            continue;
-        };
-        let mut lines: Vec<String> = now.lines().map(str::to_string).collect();
-        let mut complete = true;
-        // Backwards, so that a hunk built on an earlier one goes first.
-        for hunk in hunks.iter().rev() {
-            complete &= undo(&mut lines, hunk, name);
+    let mut writes = BTreeMap::new();
+    let (parents, others): (Vec<_>, Vec<_>) = record
+        .changed
+        .iter()
+        .partition(|(file, _)| declared_list(file, "").is_some());
+    for (file, hunks) in others {
+        take_out(root, file, hunks, name, &mut done, &mut edited, &mut writes);
+    }
+
+    let mut others = other_records(root, &path)?;
+    let mut keep = |file: &str, users: &[String], hand_over: &dyn Fn(&mut Record)| {
+        // Whichever run still needs it takes it along when it is undone.
+        let heir = others.iter_mut().find(|(_, other, _)| {
+            other.changed.contains_key(file)
+                || users.iter().any(|user| other.created.contains_key(user))
+        });
+        if let Some((_, other, touched)) = heir {
+            hand_over(other);
+            *touched = true;
         }
-        if !complete {
-            edited.push(file.clone());
-            done.left.push(file.clone());
+    };
+    if !record.shared.is_empty() {
+        let files = Snapshot::take(root)?.files;
+        for (file, skeleton) in &record.shared {
+            let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
+                continue;
+            };
+            let users = users_of(file, &files, &done.deleted);
+            if digest(now) == *skeleton && users.is_empty() {
+                writes.remove(file);
+                done.restored.retain(|restored| restored != file);
+                done.deleted.push(file.clone());
+            } else {
+                keep(file, &users, &|heir| {
+                    heir.shared.insert(file.clone(), skeleton.clone());
+                });
+            }
         }
-        let mut updated = lines.join("\n");
-        if now.ends_with('\n') && !updated.is_empty() {
-            updated.push('\n');
+    }
+    for (file, hunks) in parents {
+        let mut own = Vec::new();
+        for hunk in hunks.iter().flat_map(Hunk::declarations) {
+            let list = hunk
+                .added
+                .first()
+                .and_then(|line| declared_list(file, declared(line)?))
+                .filter(|list| root.join(list).exists() && !done.deleted.contains(list));
+            // The module it declares is still there.
+            if let Some(list) = list {
+                keep(&list, &[], &|heir| {
+                    let hunks = heir.changed.entry(file.clone()).or_default();
+                    hunks.insert(0, hunk.clone());
+                });
+            } else {
+                own.push(hunk);
+            }
         }
-        if updated != now {
-            done.restored.push(file.clone());
-            writes.push((file, updated));
-        }
+        take_out(root, file, &own, name, &mut done, &mut edited, &mut writes);
     }
     if !edited.is_empty() && !force {
         return Err(DestroyError::Edited(edited));
@@ -236,9 +308,76 @@ pub fn destroy(
         fs::remove_file(root.join(file))?;
         remove_empty_dirs(root, file);
     }
+    for (path, record, touched) in others {
+        if touched {
+            record.write(&path)?;
+        }
+    }
     fs::remove_file(&path)?;
     remove_empty_dirs(root, &format!("{RECORDS}/record"));
     Ok(done)
+}
+
+/// Takes `hunks` out of `file`, into `writes`.
+fn take_out(
+    root: &Path,
+    file: &str,
+    hunks: &[Hunk],
+    name: Option<&str>,
+    done: &mut Destroyed,
+    edited: &mut Vec<String>,
+    writes: &mut BTreeMap<String, String>,
+) {
+    let Ok(now) = fs::read_to_string(root.join(file)) else {
+        return;
+    };
+    let mut lines: Vec<String> = now.lines().map(str::to_string).collect();
+    let mut complete = true;
+    // Backwards, so that a hunk built on an earlier one goes first.
+    for hunk in hunks.iter().rev() {
+        complete &= undo(&mut lines, hunk, name);
+    }
+    if !complete {
+        edited.push(file.to_string());
+        done.left.push(file.to_string());
+    }
+    let mut updated = lines.join("\n");
+    if now.ends_with('\n') && !updated.is_empty() {
+        updated.push('\n');
+    }
+    if updated != now {
+        done.restored.push(file.to_string());
+        writes.insert(file.to_string(), updated);
+    }
+}
+
+/// Every record but the one at `path`, and whether it was changed.
+fn other_records(root: &Path, path: &Path) -> Result<Vec<(PathBuf, Record, bool)>> {
+    let mut paths = fs::read_dir(root.join(RECORDS))?
+        .map(|entry| Ok(entry?.path()))
+        .collect::<Result<Vec<_>>>()?;
+    paths.sort();
+    let mut records = Vec::new();
+    for other in paths {
+        if other != path && other.extension().is_some_and(|ext| ext == "json") {
+            records.extend(read_record(&other)?.map(|record| (other, record, false)));
+        }
+    }
+    Ok(records)
+}
+
+/// The files that use the view `file`, by the name a view is extended by.
+fn users_of(file: &str, files: &BTreeMap<String, String>, deleted: &[String]) -> Vec<String> {
+    let Some(view) = file.strip_prefix("assets/views/") else {
+        return Vec::new();
+    };
+    files
+        .iter()
+        .filter(|(user, content)| {
+            *user != file && !deleted.contains(user) && content.contains(view)
+        })
+        .map(|(user, _)| user.clone())
+        .collect()
 }
 
 /// Removes the folders above `file` that are empty now, up to the root.
@@ -320,11 +459,31 @@ fn find_record(
     Ok((path, record))
 }
 
-/// Whether a created file serves every later run of the generator and not only
-/// this one: the `mod.rs` that lists the jobs, the layout of all mails.
-fn is_shared(file: &str, generator: &str, name: Option<&str>) -> bool {
-    let whole_app = matches!(generator, "oauth" | "deployment");
-    !whole_app && name.is_some() && (file.ends_with("/mod.rs") || file.contains("/layouts/"))
+/// Whether a created file serves every later run and not only this one: the
+/// `mod.rs` that lists the jobs, the layout of all mails.
+fn is_shared(file: &str) -> bool {
+    is_list(file) || file.contains("/layouts/")
+}
+
+/// Whether a file lists the modules of a folder.
+fn is_list(file: &str) -> bool {
+    file.ends_with("/mod.rs") || (file.starts_with("tests/") && file.ends_with("/main.rs"))
+}
+
+/// The module a line declares.
+fn declared(line: &str) -> Option<&str> {
+    let line = line.trim();
+    let line = line.strip_prefix("pub ").unwrap_or(line);
+    line.strip_prefix("mod ")?.strip_suffix(';')
+}
+
+/// The list of the folder `module`, for a file that declares folders.
+fn declared_list(file: &str, module: &str) -> Option<String> {
+    match file {
+        "src/lib.rs" => Some(format!("src/{module}/mod.rs")),
+        "tests/mod.rs" => Some(format!("tests/{module}/mod.rs")),
+        _ => None,
+    }
 }
 
 /// Whether a line is about the thing called `name`.
@@ -641,6 +800,79 @@ mod tests {
         }
     }
 
+    /// Stands in for `generate mailer <name>` in an app without mailers.
+    fn generate_mailer(root: &Path, name: &str) {
+        let before = Snapshot::take(root).unwrap();
+        write(
+            root,
+            "assets/views/layouts/mailer.html.tera",
+            "<html></html>\n",
+        );
+        write(
+            root,
+            &format!("assets/views/{name}/hello.html.tera"),
+            "{% extends \"layouts/mailer.html.tera\" %}\n",
+        );
+        let list = fs::read_to_string(root.join("src/mailers/mod.rs")).unwrap_or_default();
+        if list.is_empty() {
+            let lib = read(root, "src/lib.rs");
+            write(root, "src/lib.rs", &format!("{lib}pub mod mailers;\n"));
+        }
+        write(
+            root,
+            "src/mailers/mod.rs",
+            &format!("{list}pub mod {name};\n"),
+        );
+        write(root, &format!("src/mailers/{name}.rs"), "pub struct M;\n");
+        before.record("mailer", Some(name), || {}).unwrap();
+    }
+
+    #[test]
+    fn what_the_runs_share_goes_with_the_last_one() {
+        for order in [["digest", "news"], ["news", "digest"]] {
+            let tree = app();
+            let root = &tree.root;
+            write(root, "src/lib.rs", "pub mod app;\n");
+            let before = Snapshot::take(root).unwrap().files;
+            generate_mailer(root, "digest");
+            generate_mailer(root, "news");
+
+            destroy(root, "mailer", Some(order[0]), false).unwrap();
+            assert_eq!(read(root, "src/lib.rs"), "pub mod app;\npub mod mailers;\n");
+            assert_eq!(
+                read(root, "src/mailers/mod.rs"),
+                format!("pub mod {};\n", order[1])
+            );
+            assert!(root.join("assets/views/layouts/mailer.html.tera").exists());
+
+            destroy(root, "mailer", Some(order[1]), false).unwrap();
+            assert_eq!(Snapshot::take(root).unwrap().files, before);
+        }
+    }
+
+    #[test]
+    fn a_shared_file_the_app_uses_stays() {
+        let tree = app();
+        let root = &tree.root;
+        write(root, "src/lib.rs", "pub mod app;\n");
+        generate_mailer(root, "digest");
+        write(
+            root,
+            "src/mailers/mod.rs",
+            "pub mod digest;\npub mod mine;\n",
+        );
+        write(
+            root,
+            "assets/views/mine/a.html.tera",
+            "{% extends \"layouts/mailer.html.tera\" %}\n",
+        );
+
+        destroy(root, "mailer", Some("digest"), false).unwrap();
+        assert_eq!(read(root, "src/mailers/mod.rs"), "pub mod mine;\n");
+        assert_eq!(read(root, "src/lib.rs"), "pub mod app;\npub mod mailers;\n");
+        assert!(root.join("assets/views/layouts/mailer.html.tera").exists());
+    }
+
     #[test]
     fn an_edited_file_is_kept_unless_forced() {
         let tree = app();
@@ -706,5 +938,19 @@ mod tests {
         let mut lines = vec!["features = [\"x\"]".to_string()];
         assert!(undo(&mut lines, &hunks[0], None));
         assert_eq!(lines, ["features = []"]);
+    }
+
+    #[test]
+    fn an_override_is_undone() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let root = &tree.root;
+        let templates = root.join(crate::template::DEFAULT_LOCAL_TEMPLATE);
+        let before = Snapshot::take(root).unwrap();
+        crate::copy_template(Path::new("task"), &templates).unwrap();
+        before.record("override", Some("task"), || {}).unwrap();
+        assert!(templates.join("task/task.t").exists());
+
+        destroy(root, "override", Some("task"), false).unwrap();
+        assert!(!templates.exists());
     }
 }

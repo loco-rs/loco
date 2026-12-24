@@ -14,7 +14,7 @@ use serde_json::json;
 use super::{AppInfo, Error, GenerateResults, Result};
 use crate::{
     files,
-    oauth::{enable_feature, ensure_session, Edit, ENVIRONMENTS},
+    oauth::{ensure_session, plan_features, ENVIRONMENTS},
     RRgen,
 };
 
@@ -73,8 +73,9 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let inertia = crate::is_inertia(root);
     let html = inertia || rrgen.exists("src/initializers/view_engine.rs");
     let mut writes = plan_config(root, html)?;
-    let mut messages = Vec::new();
-    plan_features(root, &mut writes, &mut messages);
+    let (cargo_toml, mut messages) =
+        plan_features(root, &["auth", "mailer"], &["auth", "mailer"], true);
+    writes.extend(cargo_toml);
 
     let vars = json!({
         "pkg_name": appinfo.app_name,
@@ -133,28 +134,4 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
         ));
     }
     Ok(writes)
-}
-
-fn plan_features(root: &Path, writes: &mut Vec<(PathBuf, String)>, messages: &mut Vec<String>) {
-    let cargo_toml = root.join("Cargo.toml");
-    let Ok(mut content) = files::read_to_string(&cargo_toml) else {
-        return;
-    };
-    let mut changed = false;
-    for feature in ["auth", "mailer"] {
-        match enable_feature(&content, feature) {
-            Some(Edit::Changed(updated)) => {
-                content = updated;
-                changed = true;
-            }
-            Some(Edit::Unchanged) => {}
-            None => messages.push(format!(
-                "Enable the `{feature}` feature on `loco-rs` in Cargo.toml: \
-                 loco-rs = {{ ..., features = [\"{feature}\"] }}"
-            )),
-        }
-    }
-    if changed {
-        writes.push((cargo_toml, content));
-    }
 }

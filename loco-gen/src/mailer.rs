@@ -23,7 +23,12 @@ fn names(name: &str) -> (String, String) {
 /// # Errors
 ///
 /// When an action cannot name a function, or a file cannot be written.
-pub fn generate(rrgen: &RRgen, name: &str, actions: &[String]) -> Result<GenerateResults> {
+pub fn generate(
+    rrgen: &RRgen,
+    root: &Path,
+    name: &str,
+    actions: &[String],
+) -> Result<GenerateResults> {
     let (module_name, struct_name) = names(name);
     let mut methods = Vec::<(String, String)>::new();
     for action in actions {
@@ -32,7 +37,7 @@ pub fn generate(rrgen: &RRgen, name: &str, actions: &[String]) -> Result<Generat
         let starts_well = method.starts_with(|c: char| c.is_ascii_lowercase());
         // `Mail` and `Mailer` are in scope from the prelude.
         if !starts_well
-            || crate::is_keyword(&method)
+            || crate::names::is_keyword(&method)
             || ["Mail", "Mailer", "Serialize", struct_name.as_str()].contains(&locals.as_str())
         {
             return Err(Error::Message(format!(
@@ -65,6 +70,17 @@ pub fn generate(rrgen: &RRgen, name: &str, actions: &[String]) -> Result<Generat
         results.rrgen.extend(rendered.rrgen);
         results.local_templates.extend(rendered.local_templates);
     }
+    let (cargo_toml, messages) = crate::oauth::plan_features(root, &["mailer"], &["mailer"], false);
+    if let Some((path, content)) = cargo_toml {
+        crate::files::write(&path, content)?;
+    }
+    results.rrgen.extend(
+        messages
+            .into_iter()
+            .map(|message| crate::GenResult::Generated {
+                message: Some(message),
+            }),
+    );
     Ok(results)
 }
 
