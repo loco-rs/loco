@@ -479,9 +479,7 @@ pub fn rails_skipped() -> bool {
         "failed": false,
     }));
     // A port that asks after opening its `Cx` has been reported here: `end` writes nothing more.
-    if let Some(st) = lock(&STATE).as_mut() {
-        st.tally.gapped = true;
-    }
+    mark_reported(&mut lock(&STATE), &crate::db::test_id());
     true
 }
 
@@ -511,9 +509,7 @@ pub fn pg18_missing() -> bool {
         "pg18_missing": true,
         "failed": false,
     }));
-    if let Some(st) = lock(&STATE).as_mut() {
-        st.tally.gapped = true;
-    }
+    mark_reported(&mut lock(&STATE), &crate::db::test_id());
     true
 }
 
@@ -537,10 +533,16 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
         "gap": gap,
         "failed": false,
     }));
-    if let Some(st) = lock(&STATE).as_mut() {
+    mark_reported(&mut lock(&STATE), &crate::db::test_id());
+    true
+}
+
+/// Test `id` has written its own report line: [`end`] writes no second one for it. The state may
+/// belong to another test, running on another thread while this one stops before it opens its `Cx`.
+fn mark_reported(state: &mut Option<State>, id: &str) {
+    if let Some(st) = state.as_mut().filter(|st| st.id == id) {
         st.tally.gapped = true;
     }
-    true
 }
 
 /// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
@@ -645,8 +647,14 @@ fn write_report(line: &Value) {
             .append(true)
             .open(&path)
     {
-        let _ = writeln!(f, "{line}");
+        let _ = write_line(&mut f, line);
     }
+}
+
+/// One JSON line in one `write`: several threads and processes append to the same file, and
+/// `writeln!` of a `Value` writes it piece by piece.
+fn write_line(out: &mut impl std::io::Write, line: &Value) -> std::io::Result<()> {
+    out.write_all(format!("{line}\n").as_bytes())
 }
 
 /// The trace serving test `id` on `dialect`: (is Arel, trace, trace file).
@@ -2956,6 +2964,48 @@ mod tests {
         assert!(Instants::Changed.holds(b, a) && !Instants::Changed.holds(b, b));
         assert_eq!(Instants::NotEqual.rails_kind(), "refute_equal");
         assert_eq!(Instants::Changed.rails_kind(), "assert_changes");
+    }
+
+    #[test]
+    fn a_skip_marks_only_its_own_test() {
+        let running = |id: &str| {
+            Some(State {
+                id: id.to_owned(),
+                dialect: Dialect::Sqlite,
+                arel: false,
+                trace: json!({}),
+                file: PathBuf::new(),
+                seen: HashMap::new(),
+                tally: Tally::default(),
+            })
+        };
+        let gapped = |st: &Option<State>| st.as_ref().is_some_and(|st| st.tally.gapped);
+        let mut state = running("a");
+        mark_reported(&mut state, "b");
+        assert!(!gapped(&state), "b stopped while a was running");
+        mark_reported(&mut state, "a");
+        assert!(gapped(&state));
+        mark_reported(&mut None, "a");
+    }
+
+    #[test]
+    fn a_report_line_is_one_write() {
+        struct Writes(Vec<Vec<u8>>);
+        impl std::io::Write for Writes {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.push(buf.to_vec());
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut out = Writes(Vec::new());
+        write_line(&mut out, &json!({ "id": "a", "sql": { "identical": 1 } })).unwrap();
+        assert_eq!(
+            out.0,
+            [b"{\"id\":\"a\",\"sql\":{\"identical\":1}}\n".to_vec()]
+        );
     }
 
     #[test]
