@@ -1962,6 +1962,23 @@ pub(crate) fn key_not_found_where<M: Keyed>(
     found: usize,
     conditions: Option<String>,
 ) -> Error {
+    let asked: Vec<Bind> = asked.iter().map(|k| k.to_bind()).collect();
+    values_not_found(M::NAME, M::KEY_COLUMNS.to_vec(), &asked, found, conditions)
+}
+
+/// The error of a write to, or a reload of, a record whose row is gone: it names the key.
+pub(crate) fn record_gone<M: Keyed>(record: &M) -> Error {
+    key_not_found::<M>(&[&record.key()], 0)
+}
+
+/// `Couldn't find Book with 'id'=1`, for `asked` values of `columns`.
+pub(crate) fn values_not_found(
+    model: &'static str,
+    columns: Vec<&'static str>,
+    asked: &[Bind],
+    found: usize,
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -1977,10 +1994,10 @@ pub(crate) fn key_not_found_where<M: Keyed>(
         }
     }
     Error::NotFound {
-        model: M::NAME,
+        model,
         lookup: Some(Box::new(crate::error::KeyLookup {
-            columns: M::KEY_COLUMNS.to_vec(),
-            ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
+            columns,
+            ids: asked.iter().map(inspect).collect(),
             found,
             conditions,
         })),
@@ -3064,6 +3081,7 @@ pub trait Record: Keyed {
 
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
             // A default scope reaches a reload only when it is `all_queries`.
@@ -3080,13 +3098,14 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::not_found(Self::NAME))
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 
     /// Read this row again without any default scope, even an `all_queries` one
     /// (Rails `reload(unscoped: true)`).
     fn reload_unscoped<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
@@ -3097,7 +3116,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::not_found(Self::NAME))
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 

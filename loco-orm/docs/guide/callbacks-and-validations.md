@@ -937,7 +937,7 @@ impl Callbacks for Project {
 }
 ```
 
-A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
+A destroy that does not delete its row (a callback halted it, or the `DELETE` failed) runs neither. A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
 `tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
 

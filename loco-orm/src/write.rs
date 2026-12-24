@@ -2314,6 +2314,16 @@ fn run_dynamic<M: Model>(list: &[crate::exec::DynamicRun], record: &M, op: Op) {
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
 /// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
+    defer_write(record, op, None, db)
+}
+
+/// [`defer_settled`], for a write queued before its statement: `written` is set once that ran.
+fn defer_write<M: Model, E: Executor>(
+    record: &M,
+    op: Op,
+    written: Option<crate::exec::Written>,
+    db: &E,
+) -> Result<()> {
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
     let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
@@ -2349,6 +2359,9 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     );
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
+    }
+    if let Some(written) = written {
+        deferred = deferred.once(written);
     }
     deferred = deferred.first(db.__hooks().is_some_and(|h| h.commit_first()));
     let (writing_before, writing_after) = (shared.clone(), shared.clone());
@@ -3404,7 +3417,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         if rows.is_empty() {
-            return Err(Error::not_found(M::NAME));
+            return Err(crate::model::record_gone(&record));
         }
         decode_returned::<M>(&rows)
     }
@@ -4022,14 +4035,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = if let Some(applied) = applied {
             match db.__execute(statement).await? {
                 0 if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
-                0 => return Err(Error::not_found(M::NAME)),
+                0 => return Err(crate::model::record_gone(&record)),
                 _ => applied,
             }
         } else {
             let rows = db.__fetch(statement).await?;
             match rows.first() {
                 None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
-                _ => decode_returned::<M>(&rows)?,
+                None => return Err(crate::model::record_gone(&record)),
+                Some(_) => decode_returned::<M>(&rows)?,
             }
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
@@ -4488,7 +4502,7 @@ pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
     )?
     .labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
-        0 => Err(Error::not_found(M::NAME)),
+        0 => Err(crate::model::record_gone(record)),
         _ => Ok(()),
     }
 }
@@ -4673,8 +4687,8 @@ async fn delete_body<M: Keyed>(
     let mut pending = callbacks::Staged::none();
     // Rails adds the record to the transaction when its destroy starts, before its dependents
     // are destroyed: its commit and rollback callbacks come before theirs. A halted
-    // `before_destroy` still runs none (the record is queued once the callbacks before the cascade pass).
-    let mut deferred = false;
+    // `before_destroy`, or a `DELETE` that failed, still runs none: `deferred` says whether the row went.
+    let mut deferred: Option<crate::exec::Written> = None;
     if M::HOOKED {
         record.__before_delete().map_err(not_destroyed)?;
         record
@@ -4722,8 +4736,9 @@ async fn delete_body<M: Keyed>(
     }
 
     if M::HOOKED && M::DEPENDENTS {
-        defer_settled::<M, _>(record, Op::Delete, db)?;
-        deferred = true;
+        let written = crate::exec::Written::default();
+        defer_write::<M, _>(record, Op::Delete, Some(written.clone()), db)?;
+        deferred = Some(written);
     }
     if checked {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
@@ -4796,8 +4811,11 @@ async fn delete_body<M: Keyed>(
     let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
-        0 => Err(Error::not_found(M::NAME)),
+        0 => Err(crate::model::record_gone(record)),
         _ => {
+            if let Some(written) = &deferred {
+                written.store(true, std::sync::atomic::Ordering::Release);
+            }
             if soft.is_none()
                 && let Some(rows) = db.__destroyed()
             {
@@ -4813,7 +4831,7 @@ async fn delete_body<M: Keyed>(
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle_deleted::<M, _>(record, db, pending, deferred).await?;
+            settle_deleted::<M, _>(record, db, pending, deferred.is_some()).await?;
             // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
             // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
             if M::TOUCHES {

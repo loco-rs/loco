@@ -53,7 +53,7 @@ impl Job for NotifyCommentersJob {
 **Pass the record, not its id.** A model argument is queued as its global id
 (`gid://<app>/Post/42`) and loaded again just before `perform` runs, so the job
 sees the row as it is then, not a stale snapshot. If the row is gone by then,
-the job fails with `Error::NotFound`. `perform` runs with the app's database
+the job fails with `Couldn't find Post with 'id'=42`. `perform` runs with the app's database
 in scope, so ORM calls need no `ctx.db`.
 
 A plain value goes in `Json`, the same wrapper a handler uses:

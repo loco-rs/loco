@@ -304,7 +304,7 @@ where
         .labelled(M::NAME, crate::ast::StatementKind::Update);
     let rows = db.__fetch(statement).await?;
     if rows.is_empty() {
-        return Err(Error::not_found(M::NAME));
+        return Err(crate::model::record_gone(record));
     }
     super::decode_returned::<M>(&rows)
 }

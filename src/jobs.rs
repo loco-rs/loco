@@ -63,8 +63,8 @@ const GLOBAL_ID: &str = "_aj_globalid";
 ///
 /// It is turned into JSON when queued and back when the job runs. A record
 /// is queued as its primary key and loaded again on the way back; a missing
-/// row then fails the job with [`Error::NotFound`] (Rails'
-/// `ActiveJob::DeserializationError`).
+/// row then fails the job with the error of `find`, `Couldn't find Post with
+/// 'id'=1` (Rails' `ActiveJob::DeserializationError`).
 ///
 /// Every model implements it. A plain value goes in [`Json`]; any other
 /// argument type implements it by hand.
@@ -109,13 +109,7 @@ where
 
     async fn deserialize_args(value: Value) -> Result<Self> {
         let key = global_id_key::<M>(&value)?;
-        M::find(key).await.map_err(|err| match err {
-            loco_orm::Error::NotFound { .. } => {
-                tracing::warn!(error = %err, "a job's record no longer exists");
-                Error::NotFound
-            }
-            other => other.into(),
-        })
+        Ok(M::find(key).await?)
     }
 }
 
@@ -888,10 +882,8 @@ pub(crate) mod record_tests {
             assert!(Post::deserialize_args(other).await.is_err());
 
             delete_post(&db).await;
-            assert!(matches!(
-                Post::deserialize_args(queued).await,
-                Err(Error::NotFound)
-            ));
+            let gone = Post::deserialize_args(queued).await.unwrap_err();
+            assert_eq!(gone.to_string(), "Couldn't find Post with 'id'=1");
         })
         .await;
     }

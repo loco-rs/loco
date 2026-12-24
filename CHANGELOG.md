@@ -251,6 +251,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `#[model(lock_optimistically = false)]` makes the `#[lock_version]` column a plain one, as in Rails.
 - A debug build warns in the log, with the place, when a write is built and dropped without `.await` (`let _ = post.destroy();`), and the compiler's message says to add `.await`.
 - The place an error names is the app's own call when the ORM ran it through a trait method such as `post.reload()`.
+- Not-found errors of a deleted record name the model and the key (`Couldn't find Post with 'id'=1`): `update`, `update_columns`, `reload`, counters and `set_.._ids`. A job whose record is gone fails with that error too, not with a bare `Error::NotFound`.
+- A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

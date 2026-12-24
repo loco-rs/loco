@@ -1073,7 +1073,13 @@ pub struct Deferred {
     after_in: Option<AfterIn>,
     /// It queues a job ([`Deferred::enqueue`]).
     enqueue: bool,
+    /// Queued before its statement ran: whether the row was written since. A write that never
+    /// was runs none of its callbacks.
+    written: Option<Written>,
 }
+
+/// Set once the statement of a write queued ahead of it has run.
+pub(crate) type Written = Arc<std::sync::atomic::AtomicBool>;
 
 impl Deferred {
     /// `f` alone, run on commit (`commit`) or on rollback.
@@ -1097,6 +1103,7 @@ impl Deferred {
             before_in: None,
             after_in: None,
             enqueue: false,
+            written: None,
         }
     }
 
@@ -1116,6 +1123,7 @@ impl Deferred {
             before_in: None,
             after_in: None,
             enqueue: false,
+            written: None,
         }
     }
 
@@ -1162,6 +1170,12 @@ impl Deferred {
         self
     }
 
+    /// This write is queued before its statement: `written` says whether that ran.
+    pub(crate) fn once(mut self, written: Written) -> Self {
+        self.written = Some(written);
+        self
+    }
+
     /// The row's commit callbacks are the first instance's (`run_commit_callbacks_on_first_saved_instances_in_transaction`).
     #[doc(hidden)]
     #[must_use]
@@ -1199,8 +1213,13 @@ impl Deferred {
     /// One entry per row: the last write's callbacks stand for all of them, with the
     /// operation the row went through (a create stays a create, a delete wins), as Rails
     /// runs a row's commit callbacks once.
-    fn dedupe(queue: Vec<Self>) -> Vec<Self> {
+    fn dedupe(mut queue: Vec<Self>) -> Vec<Self> {
         use crate::error::Op;
+        queue.retain(|d| {
+            d.written
+                .as_ref()
+                .is_none_or(|w| w.load(std::sync::atomic::Ordering::Acquire))
+        });
         if queue.len() < 2 {
             return queue;
         }

@@ -138,7 +138,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
             .await?
             .into_iter()
             .next()
-            .ok_or(crate::error::Error::not_found(M::NAME))
+            .ok_or_else(|| crate::model::record_gone(record))
     }
 
     /// Rails `record.delete` inside the block: one `DELETE`, with the scope in it when it applies to all queries.

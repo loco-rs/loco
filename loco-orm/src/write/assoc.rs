@@ -2924,7 +2924,13 @@ where
         });
         let rows = fetch_models::<R::Target, E>(ast, db).await?;
         if rows.len() != binds.len() {
-            return Err(Error::not_found(<R::Target as Model>::NAME));
+            return Err(crate::model::values_not_found(
+                <R::Target as Model>::NAME,
+                vec![C::NAME],
+                &binds,
+                rows.len(),
+                None,
+            ));
         }
         self.__in_replace(&rows, db).await
     }
