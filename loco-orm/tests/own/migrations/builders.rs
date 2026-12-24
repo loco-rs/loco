@@ -3,6 +3,7 @@ use std::cell::RefCell;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Compat;
+use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Dialect, Error};
 
@@ -363,4 +364,43 @@ async fn an_operator_class_is_a_name_with_parameters() {
 
 fn opclass(s: &mut Schema, class: &str) {
     s.add_index("books", "title").opclass("title", class);
+}
+
+#[tokio::test]
+async fn the_columns_of_an_index_may_be_a_list_made_at_run_time() {
+    let made = sql(
+        |s| {
+            let names: Vec<String> = ["a", "b"].map(str::to_owned).into();
+            s.add_index("posts", names);
+        },
+        Dialect::Sqlite,
+    );
+    let made = made.await.unwrap();
+    assert!(made[0].ends_with(r#"("a", "b")"#), "{made:?}");
+}
+
+#[model(table_name = "authors")]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+}
+
+/// `create_table(name, as: relation)`.
+#[tokio::test]
+async fn a_table_is_made_from_a_query() {
+    for db in dbs("own_mg_as_query").await {
+        up(&db, 1, |s| {
+            s.create_table("authors", |t| {
+                t.id();
+                t.string("name");
+            });
+            s.execute("INSERT INTO authors (name) VALUES ('it''s Ann'), ('Bob')");
+            let some = Author::filter(Author::name.eq("it's Ann"));
+            s.create_table_as_query("chosen", &some);
+        })
+        .await
+        .unwrap();
+        let name = text(&db, "SELECT name FROM chosen").await;
+        assert_eq!(name.as_deref(), Some("it's Ann"));
+    }
 }

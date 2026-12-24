@@ -1,7 +1,8 @@
 //! What a select reads back.
+use loco_orm::expr::round_mode;
 use loco_orm::expr::JsonPath;
 use loco_orm::pg::{to_tsvector, PgRange, RangeOps, Tsvector, Weight};
-use loco_orm::sql::{cast, extract, DatePart};
+use loco_orm::sql::{cast, extract, DatePart, RoundMode};
 use loco_orm::Json;
 use serde_json::{json, Value as Doc};
 use std::ops::Bound;
@@ -207,5 +208,77 @@ async fn a_weight_on_the_words_of_a_document() {
             let refused = read.unwrap_err();
             assert!(matches!(refused, Error::Unsupported { .. }), "{refused}");
         }
+    }
+}
+
+#[model(table_name = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    pub amount: Decimal,
+}
+
+/// 19.99 * 100 is a little less than 1999 as a double, and a `numeric` keeps every digit.
+#[tokio::test]
+async fn a_rounding_mode_is_exact() {
+    for db in shops("own_qy_rounding").await {
+        let postgres = db.dialect() == Dialect::Postgres;
+        let kind = if postgres { "numeric" } else { "real" };
+        run(
+            &db,
+            &format!("CREATE TABLE prices (id bigint, amount {kind} NOT NULL)"),
+        )
+        .await;
+        run(&db, "INSERT INTO prices VALUES (1, 19.99)").await;
+        let cut = Price::query().select(round_mode(Price::amount, 2, RoundMode::Floor));
+        let cut = cut.one().on(&db).await.unwrap();
+        assert_eq!(cut, "19.99".parse::<Decimal>().unwrap());
+        if postgres {
+            run(&db, "UPDATE prices SET amount = 1.00000000001").await;
+            let up = Price::query().select(round_mode(Price::amount, 0, RoundMode::Ceiling));
+            assert_eq!(up.one().on(&db).await.unwrap(), Decimal::from(2));
+        }
+    }
+}
+
+#[model(table_name = "bulk_ones")]
+pub struct One {
+    pub id: Id<One>,
+    pub a: Option<String>,
+    pub b: Option<String>,
+}
+
+#[model(table_name = "bulk_twos")]
+pub struct Two {
+    pub id: Id<Two>,
+    pub a: Option<String>,
+    pub b: Option<String>,
+}
+
+/// Two bulk inserts of one size: each goes to its own table and columns.
+#[tokio::test]
+async fn bulk_inserts_do_not_borrow_each_others_statement() {
+    for db in shops("own_qy_bulk").await {
+        let key = if db.dialect() == Dialect::Postgres {
+            "bigserial PRIMARY KEY"
+        } else {
+            "INTEGER PRIMARY KEY"
+        };
+        for table in ["bulk_ones", "bulk_twos"] {
+            run(
+                &db,
+                &format!("CREATE TABLE {table} (id {key}, a text, b text)"),
+            )
+            .await;
+        }
+        let ones = (0..20).map(|_| One::new().set(One::a, "x"));
+        One::insert_all(ones).run().on(&db).await.unwrap();
+        let twos = (0..20).map(|_| Two::new().set(Two::a, "x"));
+        Two::insert_all(twos).run().on(&db).await.unwrap();
+        let more = (0..20).map(|_| One::new().set(One::b, "y"));
+        One::insert_all(more).run().on(&db).await.unwrap();
+        assert_eq!(One::query().count().on(&db).await.unwrap(), 40);
+        assert_eq!(Two::query().count().on(&db).await.unwrap(), 20);
+        let b = One::filter(One::b.eq("y"));
+        assert_eq!(b.count().on(&db).await.unwrap(), 20);
     }
 }

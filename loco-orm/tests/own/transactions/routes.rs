@@ -3,8 +3,8 @@ use loco_orm::prelude::*;
 use std::time::Duration;
 
 use loco_orm::{
-    raw, Base, ConnectOptions, DatabaseSelector, Db, Error, MessageVerifiers, Registry, Role,
-    Scope, SelectorContext, Session, ShardKey,
+    raw, Base, ConnectOptions, DatabaseSelector, Db, Error, MessageVerifiers, Registry, Resolver,
+    Role, Scope, SelectorContext, Session, ShardKey,
 };
 
 use super::{dbs, run};
@@ -252,4 +252,101 @@ async fn a_route_is_named_by_base_shard_and_role() {
     let scope = Scope::new().shard(ONE).role(Role::Reading);
     let routed = registry.route(Base::ROOT, &scope).unwrap();
     assert_eq!(routed.label(), "ActiveRecord::Base:one:reading");
+}
+
+/// A base is connected once a pool of it holds a connection, and sharded once it has a named shard.
+#[tokio::test]
+async fn a_registry_knows_what_is_connected() {
+    let db = memory().await;
+    let registry = Registry::new().connect(Base::ROOT, ONE, db.clone());
+    run(&db, "SELECT 1").await;
+    assert!(registry.connected(Base::ROOT, ONE));
+    assert!(!registry.connected(Base::ROOT, TWO), "no such shard");
+    assert!(registry.sharded(Base::ROOT));
+    db.close().await;
+    assert!(!registry.connected(Base::ROOT, ONE), "the pool is closed");
+
+    let registry = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, memory().await);
+    assert!(!registry.sharded(Base::ROOT));
+}
+
+/// A session that travels with the response.
+struct Cookie(Timestamp);
+
+impl SelectorContext for Cookie {
+    fn last_write(&self) -> Timestamp {
+        self.0
+    }
+    fn update_last_write(&mut self, now: Timestamp) {
+        self.0 = now;
+    }
+    fn save(&mut self, response: &mut serde_json::Map<String, serde_json::Value>) {
+        response.insert("last_write".into(), self.0.timestamp().into());
+    }
+}
+
+#[tokio::test]
+async fn the_response_learns_of_the_last_write() {
+    let at = |s: i64| Timestamp::from_timestamp(s, 0).unwrap();
+    let mut resolver = Resolver::new(Cookie(at(0)));
+    resolver.write(at(100), |_scope| async {}).await;
+    let mut response = serde_json::Map::new();
+    resolver.update_context(&mut response);
+    assert_eq!(response["last_write"], 100);
+}
+
+#[tokio::test]
+async fn a_replica_pool_has_counters_of_its_own() {
+    let options = ConnectOptions::new("sqlite::memory:");
+    let split = Db::connect_with(options.replica_url("sqlite::memory:"));
+    let split = split.await.unwrap();
+    assert!(split.replica_pool_status().is_some());
+    assert!(memory().await.replica_pool_status().is_none());
+}
+
+#[model(table_name = "own_pictures", database = "Pictures")]
+pub struct Picture {
+    pub id: Id<Picture>,
+    pub name: String,
+}
+
+#[model(table_name = "own_remarks")]
+pub struct Remark {
+    pub id: Id<Remark>,
+    #[polymorphic(Picture)]
+    pub about: Option<RemarkAbout>,
+}
+
+/// The target of a polymorphic association is read from the database of its own model.
+#[tokio::test]
+async fn a_polymorphic_target_is_read_from_its_own_database() {
+    let (here, there) = (memory().await, memory().await);
+    for (db, name) in [(&here, "wrong"), (&there, "right")] {
+        run(
+            db,
+            "CREATE TABLE own_pictures (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+        )
+        .await;
+        run(
+            db,
+            &format!("INSERT INTO own_pictures VALUES (1, '{name}')"),
+        )
+        .await;
+    }
+    run(
+        &here,
+        "CREATE TABLE own_remarks (id INTEGER PRIMARY KEY, about_type TEXT, about_id INTEGER)",
+    )
+    .await;
+    run(&here, "INSERT INTO own_remarks VALUES (1, 'Picture', 1)").await;
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, here.clone())
+        .connect(Base("Pictures"), ShardKey::DEFAULT, there);
+    let routed = here.routed_by(registry);
+    let read = Remark::query().includes(Remark::about).all().on(&routed);
+    let shown = format!("{:?}", read.await.unwrap());
+    assert!(
+        shown.contains("right") && !shown.contains("wrong"),
+        "{shown}"
+    );
 }

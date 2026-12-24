@@ -1,9 +1,9 @@
 //! Schema calls only PostgreSQL has.
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{set_create_unlogged_tables, ColType, Compat, DatetimeType};
-use loco_orm::{raw, Error};
+use loco_orm::{raw, CreateOptions, Error};
 
-use super::common::pg;
+use super::common::{pg, F};
 use super::{alone, down, number, run, text, up};
 
 /// `Migration[6.1]` wrote `timestamp` whatever `datetime_type` said; later releases follow the setting.
@@ -288,4 +288,50 @@ async fn a_materialized_view_is_dropped_and_made_again() {
     assert!(left.is_err(), "the view stayed");
     down(&db, 2, change).await.unwrap();
     assert_eq!(number(&db, "SELECT n FROM ones").await, 1);
+}
+
+/// `template1` has a locale of its own, so any other needs `template0`.
+#[test]
+fn a_database_of_another_locale_starts_from_template0() {
+    let some = || Some("C".to_owned());
+    let plain = CreateOptions::default();
+    assert_eq!(plain.render(), "ENCODING='UTF8'");
+    let options = |set: fn(&mut CreateOptions, Option<String>)| {
+        let mut options = CreateOptions::default();
+        set(&mut options, some());
+        options.render()
+    };
+    for made in [
+        options(|o, v| o.collation = v),
+        options(|o, v| o.ctype = v),
+        options(|o, v| o.locale = v),
+        options(|o, v| o.locale_provider = v),
+    ] {
+        assert!(made.contains(r#"TEMPLATE="template0""#), "{made}");
+    }
+}
+
+fn stays(s: &mut Schema) {
+    s.execute("CREATE TABLE stays (during daterange)");
+    s.add_exclusion_constraint("stays", "during WITH &&")
+        .using("gist")
+        .name("no_overlap");
+}
+
+#[tokio::test]
+async fn an_exclusion_constraint_is_removed_by_its_name() {
+    let Some(db) = pg("own_mg_exclusion").await else {
+        return;
+    };
+    let count = "SELECT count(*) FROM pg_constraint \
+         WHERE conname = 'no_overlap' AND conrelid = 'stays'::regclass";
+    up(&db, 1, stays).await.unwrap();
+    assert_eq!(number(&db, count).await, 1);
+    let history = Migrations::new().add(1, "change", F(stays)).add(
+        2,
+        "remove",
+        F(|s| s.remove_exclusion_constraint_named("stays", "no_overlap")),
+    );
+    Migrator::new(&db, history).up().await.unwrap();
+    assert_eq!(number(&db, count).await, 0);
 }

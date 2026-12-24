@@ -3,9 +3,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use loco_orm::exec::TxStep;
-use loco_orm::{raw, Db, Error, Primary, Protection, TxOptions};
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Primary, Protection, TxOptions};
 
-use super::{count, dbs, run, statements};
+use super::connections::Line;
+use super::{count, dbs, run, statements, File};
 
 async fn insert(on: &impl Primary) {
     let sql = "INSERT INTO rows_of (title) VALUES ('x')";
@@ -198,4 +200,87 @@ async fn a_failed_inner_commit_leaves_the_pin_as_it_was() {
         pinned.unpin().await.unwrap();
         db.close().await;
     }
+}
+
+/// A sandbox takes writes, on a file and a server too, and keeps none.
+#[tokio::test]
+async fn a_sandbox_can_write() {
+    let file = File::new("sandbox");
+    let on_file = Db::connect(&file.url()).await.unwrap();
+    run(
+        &on_file,
+        "CREATE TABLE rows_of (id INTEGER PRIMARY KEY, title TEXT)",
+    )
+    .await;
+    let mut all = dbs("own_tx_pin_sandbox").await;
+    all.push(on_file);
+    for db in all {
+        let sandbox = db.pinned_protected(Protection::Sandbox).await.unwrap();
+        insert(&sandbox).await;
+        assert_eq!(count(&sandbox, "rows_of").await, 1);
+        let again = sandbox.pinned_protected(Protection::Sandbox).await;
+        assert!(matches!(again, Err(Error::Configuration(_))));
+        sandbox.unpin().await.unwrap();
+        assert_eq!(count(&db, "rows_of").await, 0);
+        db.close().await;
+    }
+}
+
+/// An ended handle can be pinned again.
+#[tokio::test]
+async fn an_ended_pin_can_be_pinned_again() {
+    for db in dbs("own_tx_pin_again").await {
+        let first = db.pinned().await.unwrap();
+        first.unpin().await.unwrap();
+        let second = first.pinned().await.unwrap();
+        insert(&second).await;
+        assert_eq!(count(&second, "rows_of").await, 1);
+        second.unpin().await.unwrap();
+        assert_eq!(count(&db, "rows_of").await, 0);
+        db.close().await;
+    }
+}
+
+/// Only a write of the ORM gets a savepoint on a pin: not a read, not a statement the caller wrote.
+#[tokio::test]
+async fn a_read_on_a_pin_gets_no_savepoint() {
+    for db in dbs("own_tx_pin_reads").await {
+        let pinned = db.pinned().await.unwrap();
+        insert(&pinned).await;
+        let failing = "INSERT INTO rows_of (id) SELECT id FROM rows_of RETURNING id";
+        let refused = raw::query::<(i64,)>(failing).all().on(&pinned).await;
+        assert!(refused.is_err());
+        let after = Line::query().count().on(&pinned).await;
+        // PostgreSQL ends the transaction of a statement that failed outside a savepoint.
+        assert_eq!(after.is_err(), db.dialect() == Dialect::Postgres);
+        pinned.unpin().await.ok();
+        db.close().await;
+    }
+}
+
+/// The connection a failed rollback is reported on is that of the pin, here once the first of the pool
+/// and once the second.
+#[tokio::test]
+async fn a_failed_rollback_names_the_connection_of_the_pin() {
+    let mut slots = Vec::new();
+    for busy in [false, true] {
+        let file = File::new("slots");
+        let options = ConnectOptions::new(file.url()).max_connections(2);
+        let db = Db::connect_with(options).await.unwrap();
+        run(&db, "CREATE TABLE rows_of (title TEXT)").await;
+        let reader = if busy {
+            let reader = db.begin_with(TxOptions::new().deferred()).await;
+            Some(reader.unwrap())
+        } else {
+            None
+        };
+        let pinned = db.pinned().await.unwrap();
+        let inner = pinned.begin().await.unwrap();
+        insert(&inner).await;
+        pinned.fail_next_tx(TxStep::Rollback, "refused");
+        inner.rollback().await.unwrap_err();
+        slots.push(pinned.tx_fault_fired(TxStep::Rollback).await);
+        drop(reader);
+    }
+    assert_ne!(slots[0], slots[1]);
 }

@@ -7,7 +7,7 @@ use loco_orm::error::Phase;
 use loco_orm::prelude::*;
 use loco_orm::{
     raw, set_strict_strings_by_default, AsyncDestroyer, ConnectOptions, Connection,
-    DefaultTimezone, DestroyJob, Dialect, Retry, Role, TxOptions,
+    DefaultTimezone, DestroyJob, Dialect, FixedClock, Retry, Role, TxOptions,
 };
 
 use super::{alone, common, count, dbs, run, statements, targets, File, Log};
@@ -785,4 +785,34 @@ async fn a_connection_can_be_opened_again() {
         drop(connection);
         db.close().await;
     }
+}
+
+/// The times a write stamps come from the clock of the pool.
+#[tokio::test]
+async fn a_write_is_stamped_by_the_clock_of_the_pool() {
+    let noon = Timestamp::from_timestamp(1_700_000_000, 123_456_789).unwrap();
+    for options in targets("own_tx_clock").await {
+        let options = options.max_connections(1).clock(FixedClock(noon));
+        let db = Db::connect_with(options).await.unwrap();
+        shelves(&db).await;
+        let shelf = Shelf::new().create().on(&db).await.unwrap();
+        let stamped = shelf.reload().on(&db).await.unwrap().updated_at;
+        assert_eq!(stamped.timestamp_micros(), noon.timestamp_micros());
+        assert_eq!(
+            Executor::now(&db).timestamp_micros(),
+            noon.timestamp_micros()
+        );
+        db.close().await;
+    }
+}
+
+/// `rails db:create` makes the directories a `SQLite` file lies in.
+#[tokio::test]
+async fn a_sqlite_database_is_created_with_its_directory() {
+    let file = File::new("created");
+    let path = file.0.join("deep/er/app.db");
+    let url = format!("sqlite://{}", path.display());
+    assert!(Db::create_database(&url, None).await.unwrap());
+    assert!(path.exists());
+    assert!(!Db::create_database(&url, None).await.unwrap(), "it exists");
 }

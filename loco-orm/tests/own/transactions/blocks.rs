@@ -4,7 +4,10 @@ use std::time::Duration;
 
 use loco_orm::exec::{Current, Deferred, Executor};
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Isolation, Op, Transaction, TxOptions};
+use loco_orm::{
+    raw, ConnectOptions, Db, DeprecatedAssociations, DeprecationMode, Dialect, Error, Isolation,
+    Op, Transaction, TxOptions,
+};
 
 use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File, Log};
@@ -324,6 +327,150 @@ async fn a_transaction_has_the_isolation_asked_for() {
             assert_eq!(now, wanted);
             tx.rollback().await.unwrap();
         }
+        db.close().await;
+    }
+}
+
+/// A transaction dropped open undoes its work, says so, and gives its connection back.
+#[tokio::test]
+async fn a_dropped_transaction_runs_what_waited_for_a_rollback() {
+    for db in dbs("own_tx_abandoned").await {
+        let log = Log::default();
+        let tx = db.begin().await.unwrap();
+        Line::new().create().on(&tx).await.unwrap();
+        let to = log.clone();
+        tx.after_rollback(move || to.push("undone"));
+        drop(tx);
+        assert!(log.all().is_empty(), "the rollback has not run yet");
+        assert_eq!(count(&db, "rows_of").await, 0);
+        for _ in 0..200 {
+            if !log.all().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(log.all(), ["undone"]);
+        db.close().await;
+    }
+}
+
+/// `set_rollback_only` through a [`Current`] undoes the block it stands for and keeps its value.
+#[tokio::test]
+async fn the_current_block_can_be_marked_for_rollback() {
+    for db in dbs("own_tx_marked").await {
+        let kept = db.transaction::<_, _, Error>(async |tx| {
+            Line::new().create().on(tx).await?;
+            Current::get()?.set_rollback_only();
+            Ok(7)
+        });
+        assert_eq!(kept.await.unwrap(), 7);
+        assert_eq!(count(&db, "rows_of").await, 0);
+        db.close().await;
+    }
+}
+
+/// `SQLite` takes the write lock at `BEGIN` unless told to wait for the first write.
+#[tokio::test]
+async fn a_deferred_transaction_begins_without_the_write_lock() {
+    let db = dbs("own_tx_deferred").await.swap_remove(0);
+    for (options, begin) in [
+        (TxOptions::new(), "BEGIN IMMEDIATE"),
+        (TxOptions::new().deferred(), "BEGIN"),
+    ] {
+        let sent = statements(&db);
+        let tx = db.begin_with(options).await.unwrap();
+        Line::new().create().on(&tx).await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(sent.all()[0], begin);
+    }
+}
+
+#[model(table_name = "own_carts")]
+#[has_many(lines: CartLine, foreign_key = cart_id)]
+#[has_many(old_lines: CartLine, foreign_key = cart_id, deprecated)]
+pub struct Cart {
+    pub id: Id<Cart>,
+    pub updated_at: Timestamp,
+}
+
+#[model(table_name = "own_cart_lines")]
+#[belongs_to(cart: Cart, touch)]
+pub struct CartLine {
+    pub id: Id<CartLine>,
+    pub cart_id: Id<Cart>,
+}
+
+async fn carts(db: &Db) {
+    let (id, time) = match db.dialect() {
+        Dialect::Postgres => ("BIGSERIAL PRIMARY KEY", "TIMESTAMPTZ"),
+        _ => ("INTEGER PRIMARY KEY", "TEXT"),
+    };
+    for sql in [
+        format!("CREATE TABLE own_carts (id {id}, updated_at {time} NOT NULL)"),
+        format!("CREATE TABLE own_cart_lines (id {id}, cart_id BIGINT NOT NULL)"),
+    ] {
+        run(db, &sql).await;
+    }
+}
+
+/// Rails `touch_later`: a transaction that saves many children touches their parent once.
+#[tokio::test]
+async fn a_parent_is_touched_once_per_transaction() {
+    for db in dbs("own_tx_touch_once").await {
+        carts(&db).await;
+        let cart = Cart::new().create().on(&db).await.unwrap();
+        let sent = statements(&db);
+        db.transaction::<_, _, Error>(async |tx| {
+            for _ in 0..3 {
+                let line = CartLine::new().set(CartLine::cart_id, cart.id);
+                line.create().on(tx).await?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(sent.count("UPDATE"), 1, "{:?}", sent.all());
+        db.close().await;
+    }
+}
+
+/// The transaction a test runs in never commits, so what it saves outside a block touches its parent
+/// at once.
+#[tokio::test]
+async fn a_parent_is_touched_at_once_in_the_transaction_of_a_test() {
+    for db in dbs("own_tx_touch_fixture").await {
+        carts(&db).await;
+        let old = Timestamp::from_timestamp(1, 0).unwrap();
+        let cart = Cart::new().set(Cart::updated_at, old).create();
+        let cart = cart.on(&db).await.unwrap();
+        let tx = db.begin().await.unwrap();
+        tx.__fixture();
+        let line = CartLine::new().set(CartLine::cart_id, cart.id).create();
+        line.on(&tx).await.unwrap();
+        assert!(cart.reload().on(&tx).await.unwrap().updated_at > old);
+        tx.rollback().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// `ActiveRecord.deprecated_associations_options = { mode: :raise }`.
+#[tokio::test]
+async fn a_deprecated_association_can_be_refused() {
+    for db in dbs("own_tx_deprecated").await {
+        carts(&db).await;
+        let cart = Cart::new().create().on(&db).await.unwrap();
+        db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
+        let refused = cart.related(Cart::old_lines).all().on(&db).await;
+        assert!(matches!(refused, Err(Error::DeprecatedAssociation(_))));
+        let refused = cart.related(Cart::old_lines).delete_all().on(&db).await;
+        assert!(matches!(refused, Err(Error::DeprecatedAssociation(_))));
+        assert!(cart
+            .related(Cart::lines)
+            .all()
+            .on(&db)
+            .await
+            .unwrap()
+            .is_empty());
         db.close().await;
     }
 }

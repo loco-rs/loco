@@ -407,3 +407,70 @@ async fn an_imported_migration_may_be_renamed() {
         assert!(renamed.up().await.unwrap().is_empty());
     }
 }
+
+/// The progress lines of a run, as Rails prints them: 79 characters wide.
+#[tokio::test]
+async fn a_verbose_run_says_what_it_does() {
+    let db = sqlite().await;
+    let one = Migrations::new().add(7, "create_posts", F(|s| s.execute("SELECT 1")));
+    let migrator = Migrator::new(&db, one).verbose(true);
+    migrator.up().await.unwrap();
+    let lines = migrator.take_messages();
+    let start = "== 7 CreatePosts: migrating ";
+    assert_eq!(lines[0], format!("{start:=<79}"));
+    assert!(
+        lines[1].starts_with("== 7 CreatePosts: migrated ("),
+        "{lines:?}"
+    );
+    assert_eq!(lines[1].len(), 79);
+}
+
+#[test]
+fn the_operations_of_a_migration_can_be_listed() {
+    let one = Migrations::new().add(
+        1,
+        "one",
+        F(|s| {
+            s.add_column("posts", "title", |c| {
+                c.string();
+            });
+        }),
+    );
+    let of = |direction| one.operations(1, direction).unwrap();
+    assert_eq!(of(Direction::Up), ["add_column posts.title"]);
+    assert_eq!(of(Direction::Down), ["remove_column posts.title"]);
+}
+
+#[tokio::test]
+async fn the_recorded_versions_can_be_read() {
+    for db in dbs("own_mg_versions").await {
+        let ledger = SchemaMigration::new().table("text_versions");
+        ledger.create_table(&db).await.unwrap();
+        for version in ["3", "20"] {
+            ledger.create_version(&db, version).await.unwrap();
+        }
+        assert_eq!(ledger.versions(&db).await.unwrap(), ["20", "3"]);
+    }
+}
+
+/// An imported database is recognised by the name of a migration too, whatever its version; another
+/// name does not count.
+#[tokio::test]
+async fn an_imported_database_is_recognised_by_name() {
+    for db in dbs("own_mg_known").await {
+        run(&db, "CREATE TABLE seaql_migrations (version varchar NOT NULL PRIMARY KEY, applied_at bigint NOT NULL)").await;
+        up(&db, 5, |s| s.execute("SELECT 1")).await.unwrap();
+        for (name, known) in [("users", false), ("change", true)] {
+            run(&db, "DELETE FROM seaql_migrations").await;
+            run(
+                &db,
+                &format!(
+                    "INSERT INTO seaql_migrations VALUES ('m20220101_000001_{name}', 1700000000)"
+                ),
+            )
+            .await;
+            let next = up(&db, 5, |s| s.execute("SELECT 1")).await;
+            assert_eq!(next.is_ok(), known, "{name}: {next:?}");
+        }
+    }
+}
