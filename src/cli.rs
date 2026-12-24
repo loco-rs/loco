@@ -1678,8 +1678,16 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
+            if list {
+                let scheduler =
+                    boot::scheduler::<H>(&app_context, config_path.as_ref(), name, tag)?;
+                return Ok(Reply {
+                    json: scheduler.to_json(),
+                    text: scheduler.to_string(),
+                });
+            }
             exit_after_shutdown(&app_context);
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
+            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, false).await?;
         }
         #[cfg(debug_assertions)]
         Commands::Generate { component } => {

@@ -3,12 +3,15 @@
 
 use std::{
     collections::HashMap,
-    fmt, io,
+    fmt,
+    future::Future,
+    io,
     path::{Path, PathBuf},
-    sync::OnceLock,
-    time::Instant,
+    sync::{Arc, Mutex, OnceLock, PoisonError},
+    time::{Duration, Instant},
 };
 
+use chrono::{DateTime, Utc};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -121,6 +124,7 @@ pub struct Scheduler {
     binary_path: PathBuf,
     default_output: Output,
     environment: Environment,
+    shutdown_timeout: Duration,
 }
 
 /// Specification used to filter all scheduler job with the given Spec.
@@ -228,21 +232,20 @@ impl JobDescription {
     /// In addition to all the IO errors possible
     pub fn run(&self) -> io::Result<std::process::Output> {
         tracing::info!(command = &self.command, "execute job command");
-        self.run_process(&shell_process(&self.command))
+        self.expression(&shell_process(&self.command)).run()
     }
 
-    fn run_process(&self, process: &duct::Expression) -> io::Result<std::process::Output> {
+    /// `process` with this job's environment and output.
+    fn expression(&self, process: &duct::Expression) -> duct::Expression {
         let mut exec_job = process.env("LOCO_ENV", self.environment.to_string());
         // A shell job may call the app's own commands, which ask for an actor too.
         if needs_actor(crate::env_vars::var(crate::env_vars::ACTOR).as_deref()) {
             exec_job = exec_job.env(crate::env_vars::ACTOR, "scheduler");
         }
-        exec_job = match self.output {
+        match self.output {
             Output::Silent => exec_job.stdout_null().stderr_null(),
             Output::STDOUT => exec_job,
-        };
-
-        exec_job.run()
+        }
     }
 }
 
@@ -315,7 +318,17 @@ impl Scheduler {
             binary_path: std::env::current_exe()?,
             default_output: data.output.clone(),
             environment: environment.clone(),
+            shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT,
         })
+    }
+
+    /// How long running jobs have to finish once the scheduler stops, 25
+    /// seconds unless set. The app's own scheduler takes the config's
+    /// [`shutdown_timeout`](crate::config::Config::shutdown_timeout).
+    #[must_use]
+    pub const fn shutdown_timeout(mut self, limit: Duration) -> Self {
+        self.shutdown_timeout = limit;
+        self
     }
 
     /// Filters the scheduler's jobs based on the provided specification.
@@ -329,26 +342,56 @@ impl Scheduler {
                     return name == job_name;
                 }
 
-                if let Some(tag) = &include_jobs.tag
-                    && let Some(job_tags) = &job.tags
-                {
-                    return job_tags.contains(tag);
-                }
-
-                true
+                include_jobs.tag.as_ref().is_none_or(|tag| {
+                    job.tags
+                        .as_ref()
+                        .is_some_and(|job_tags| job_tags.contains(tag))
+                })
             })
             .collect::<HashMap<String, Job>>();
 
         Self { jobs, ..self }
     }
 
-    /// Runs the scheduled jobs according to their cron expressions.
+    /// The jobs by name, as `cargo loco scheduler --list --json` prints them.
+    pub(crate) fn to_json(&self) -> serde_json::Value {
+        let mut jobs: Vec<_> = self.jobs.iter().collect();
+        jobs.sort_by_key(|(name, _)| *name);
+        let jobs: Vec<_> = jobs
+            .into_iter()
+            .map(|(name, job)| {
+                serde_json::json!({
+                    "name": name,
+                    "run": job.run,
+                    "shell": job.shell,
+                    "schedule": job.cron,
+                    "run_on_start": job.run_on_start,
+                    "tags": job.tags.as_deref().unwrap_or_default(),
+                    "output": job.output.as_ref().unwrap_or(&self.default_output),
+                })
+            })
+            .collect();
+        serde_json::json!({ "jobs": jobs })
+    }
+
+    /// Runs the scheduled jobs according to their cron expressions, until
+    /// Ctrl+C or a termination signal. Then it starts no more runs and gives
+    /// the running ones [`Self::shutdown_timeout`] to finish; one that is still
+    /// there after that, or at a second signal, is stopped.
+    ///
+    /// A run that falls due while no scheduler is running is not made up.
     ///
     /// # Errors
     ///
     /// When could not add job to the scheduler
     pub async fn run(self) -> Result<()> {
+        self.run_until(crate::boot::shutdown_signal()).await
+    }
+
+    /// [`Self::run`], stopping when `stop` resolves.
+    pub(crate) async fn run_until(self, stop: impl Future<Output = ()>) -> Result<()> {
         let mut tasks = tokio::task::JoinSet::new();
+        let (runs, finished) = Runs::new();
 
         for (job_name, job) in self.jobs {
             let job_description =
@@ -382,36 +425,214 @@ impl Scheduler {
                     error,
                 })?;
 
+            let runs = runs.clone();
             tasks.spawn(async move {
-                if job.run_on_start {
-                    spawn_job(&job_name, &job_description, &process, &logged_command);
+                let spawn = || {
+                    spawn_job(
+                        &job_name,
+                        &job_description,
+                        &process,
+                        &logged_command,
+                        &runs,
+                    );
+                };
+                let mut next = cron.next_after(Utc::now());
+                if let Some(next_run) = next {
+                    tracing::info!(
+                        job_name,
+                        %next_run,
+                        "job scheduled; runs due while no scheduler was running are not made up"
+                    );
                 }
-                while let Some(next) = cron.next_after(chrono::Utc::now()) {
-                    let wait = (next - chrono::Utc::now()).to_std().unwrap_or_default();
+                if job.run_on_start {
+                    spawn();
+                }
+                while let Some(due) = next {
+                    let wait = (due - Utc::now()).to_std().unwrap_or_default();
                     tokio::time::sleep(wait).await;
-                    spawn_job(&job_name, &job_description, &process, &logged_command);
+                    spawn();
+                    // One instant for both: no run is between them.
+                    let now = Utc::now();
+                    if let Some(missed) = Missed::between(&cron, due, now) {
+                        missed.log(&job_name);
+                    }
+                    next = cron.next_after(now);
                 }
                 tracing::warn!(job_name, "cron has no further occurrences; job stopped");
             });
         }
 
-        crate::boot::shutdown_signal().await;
+        stop.await;
         tasks.shutdown().await;
+        runs.finish(finished, self.shutdown_timeout).await;
 
         Ok(())
     }
 }
 
+/// The time running jobs have to finish when no config says otherwise.
+const DEFAULT_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(25);
+
+/// How long a job that was told to stop has to do so before it is killed.
+const STOP_LIMIT: Duration = Duration::from_secs(2);
+
+/// Runs of one job that fell due while the scheduler could not start them: the
+/// machine slept, its clock was moved forward, or it was too busy.
+#[derive(Debug, PartialEq, Eq)]
+struct Missed {
+    count: usize,
+    first: DateTime<Utc>,
+    last: DateTime<Utc>,
+}
+
+impl Missed {
+    /// More runs than this are not counted one by one.
+    const COUNT_LIMIT: usize = 10_000;
+
+    /// The runs due after `ran`, up to and including `now`.
+    fn between(cron: &cron::Cron, ran: DateTime<Utc>, now: DateTime<Utc>) -> Option<Self> {
+        let mut due = std::iter::successors(cron.next_after(ran), |at| cron.next_after(*at))
+            .take_while(|at| *at <= now)
+            .take(Self::COUNT_LIMIT);
+        let first = due.next()?;
+        let (count, last) = due.fold((1, first), |(count, _), at| (count + 1, at));
+        Some(Self { count, first, last })
+    }
+
+    fn log(&self, job_name: &str) {
+        tracing::warn!(
+            job_name,
+            missed_runs = self.count,
+            first = %self.first,
+            last = %self.last,
+            "the scheduler was late; missed runs are not made up"
+        );
+    }
+}
+
+/// The child processes that are running, so that a stop can end them.
+#[derive(Clone)]
+struct Runs {
+    state: Arc<Mutex<RunsState>>,
+    /// Held by every run: the receiver ends when the last one is over.
+    _alive: tokio::sync::mpsc::Sender<()>,
+}
+
+#[derive(Default)]
+struct RunsState {
+    /// No more runs start.
+    closed: bool,
+    running: HashMap<Uuid, (String, Arc<duct::Handle>)>,
+}
+
+impl Runs {
+    fn new() -> (Self, tokio::sync::mpsc::Receiver<()>) {
+        let (alive, finished) = tokio::sync::mpsc::channel(1);
+        let runs = Self {
+            state: Arc::default(),
+            _alive: alive,
+        };
+        (runs, finished)
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, RunsState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Runs `process` to its end. `None` when the scheduler has stopped.
+    fn run(
+        &self,
+        job_name: &str,
+        id: Uuid,
+        process: &duct::Expression,
+    ) -> Option<io::Result<std::process::ExitStatus>> {
+        let handle = {
+            let mut state = self.state();
+            if state.closed {
+                return None;
+            }
+            match process.start() {
+                Ok(handle) => {
+                    let handle = Arc::new(handle);
+                    state
+                        .running
+                        .insert(id, (job_name.to_string(), handle.clone()));
+                    handle
+                }
+                Err(err) => return Some(Err(err)),
+            }
+        };
+        let status = handle.wait().map(|output| output.status);
+        self.state().running.remove(&id);
+        Some(status)
+    }
+
+    /// Waits for the running jobs, at most `limit` or until a second signal,
+    /// and stops the ones that are left.
+    async fn finish(self, mut finished: tokio::sync::mpsc::Receiver<()>, limit: Duration) {
+        let state = self.state.clone();
+        drop(self);
+        tokio::select! {
+            _ = finished.recv() => return,
+            () = tokio::time::sleep(limit) => {}
+            () = crate::boot::shutdown_signal() => {}
+        }
+        let left = || {
+            let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+            state.closed = true;
+            state.running.values().cloned().collect::<Vec<_>>()
+        };
+        for (job_name, process) in left() {
+            tracing::warn!(
+                job_name,
+                pids = ?process.pids(),
+                "job did not finish within the shutdown limit; stopping it"
+            );
+            if let Err(err) = terminate(&process) {
+                tracing::warn!(job_name, error = %err, "could not stop the job");
+            }
+        }
+        if tokio::time::timeout(STOP_LIMIT, finished.recv())
+            .await
+            .is_ok()
+        {
+            return;
+        }
+        for (job_name, process) in left() {
+            tracing::warn!(job_name, "job did not stop when told to; killing it");
+            if let Err(err) = process.kill() {
+                tracing::warn!(job_name, error = %err, "could not kill the job");
+            }
+        }
+        // Not without a limit: a process may be stuck in the kernel.
+        let _ = tokio::time::timeout(Duration::from_secs(1), finished.recv()).await;
+    }
+}
+
+/// Asks a process to stop, where the platform can ask.
+#[cfg(unix)]
+fn terminate(process: &duct::Handle) -> io::Result<()> {
+    use duct::unix::HandleExt;
+    process.send_signal(tokio::signal::unix::SignalKind::terminate().as_raw_value())
+}
+
+#[cfg(not(unix))]
+fn terminate(process: &duct::Handle) -> io::Result<()> {
+    process.kill()
+}
+
 /// Starts a run without waiting for it, so a slow run never delays the next
-/// tick. `job_description.run()` blocks for the whole child-process lifetime,
+/// tick. The run blocks for the whole child-process lifetime,
 /// so it runs off the async runtime's worker threads.
 fn spawn_job(
     job_name: &str,
     job_description: &JobDescription,
     process: &duct::Expression,
     logged_command: &str,
+    runs: &Runs,
 ) {
     let job_name = job_name.to_string();
+    let runs = runs.clone();
     let logged_command = logged_command.to_string();
     let job_description = job_description.clone();
     let process = process.clone();
@@ -422,6 +643,7 @@ fn spawn_job(
             &job_description,
             &process,
             &logged_command,
+            &runs,
         );
     });
 }
@@ -432,6 +654,7 @@ fn execute_job(
     job_description: &JobDescription,
     process: &duct::Expression,
     logged_command: &str,
+    runs: &Runs,
 ) {
     let task_span = tracing::span!(
         tracing::Level::DEBUG,
@@ -442,18 +665,21 @@ fn execute_job(
     let start = Instant::now();
     let _guard = task_span.enter();
     tracing::info!(command = logged_command, "execute job command");
-    match job_description.run_process(process) {
-        Ok(output) if !output.status.success() => {
+    let Some(status) = runs.run(job_name, uuid, &job_description.expression(process)) else {
+        return;
+    };
+    match status {
+        Ok(status) if !status.success() => {
             tracing::error!(
                 duration = ?start.elapsed(),
-                status_code = output.status.code(),
+                status_code = status.code(),
                 "failed to execute scheduler job in sub process"
             );
         }
-        Ok(output) => {
+        Ok(status) => {
             tracing::debug!(
                 duration = ?start.elapsed(),
-                status_code = output.status.code(),
+                status_code = status.code(),
                 "execute scheduler job finished"
             );
         }
@@ -475,7 +701,7 @@ mod tests {
     #[cfg(loco_db)]
     use tests_cfg::db::AppHook;
     #[cfg(loco_db)]
-    use tokio::time::{self, Duration};
+    use tokio::time;
     #[cfg(loco_db)]
     use tree_fs::TreeBuilder;
 
@@ -733,7 +959,10 @@ jobs:
         let process = job
             .prepare_process(Path::new("unused"), &Environment::Test)
             .unwrap();
-        let result = description.run_process(&process.stdout_capture()).unwrap();
+        let result = description
+            .expression(&process.stdout_capture())
+            .run()
+            .unwrap();
         let actor = String::from_utf8(result.stdout).unwrap();
         assert!(!actor.trim().is_empty());
         if needs_actor(crate::env_vars::var(crate::env_vars::ACTOR).as_deref()) {
@@ -763,7 +992,7 @@ jobs:
             } else {
                 process
             };
-            let result = description.run_process(&process).unwrap();
+            let result = description.expression(&process).run().unwrap();
             assert_eq!(result.status.code(), Some(37));
             if matches!(output, Output::Silent) {
                 assert!(result.stdout.is_empty());
@@ -883,5 +1112,123 @@ jobs:
                 .count(),
             1
         );
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn a_tag_leaves_out_jobs_without_tags() {
+        let (mut scheduler, _config_tree) = setup_scheduler_config();
+        scheduler.jobs.get_mut("print_task").unwrap().tags = None;
+        let scheduler = scheduler.by_spec(&Spec {
+            name: None,
+            tag: Some("base".to_string()),
+        });
+        assert_eq!(scheduler.jobs.keys().collect::<Vec<_>>(), ["write_to_file"]);
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn the_json_list_has_every_setting_of_a_job() {
+        let (scheduler, _config_tree) = setup_scheduler_config();
+        let json = scheduler.to_json();
+        assert_eq!(json["jobs"].as_array().unwrap().len(), 3);
+        assert_eq!(
+            json["jobs"][0],
+            serde_json::json!({
+                "name": "print_task",
+                "run": "foo",
+                "shell": false,
+                "schedule": "*/5 * * * * *",
+                "run_on_start": false,
+                "tags": ["base", "echo"],
+                "output": "stdout",
+            })
+        );
+    }
+
+    #[test]
+    fn runs_passed_over_by_a_late_scheduler_are_counted() {
+        let at = |time: &str| -> DateTime<Utc> { format!("2026-03-01T{time}Z").parse().unwrap() };
+        let every_ten_minutes = cron::Cron::parse("0 */10 * * * *").unwrap();
+        let missed = |now| Missed::between(&every_ten_minutes, at("10:00:00"), now);
+
+        assert_eq!(missed(at("10:00:00.002")), None);
+        assert_eq!(missed(at("10:09:59")), None);
+        assert_eq!(
+            missed(at("10:35:00")),
+            Some(Missed {
+                count: 3,
+                first: at("10:10:00"),
+                last: at("10:30:00"),
+            })
+        );
+    }
+
+    /// Runs one shell job, stops the scheduler once the job wrote its process
+    /// id, and returns that id and the time the scheduler took to end.
+    #[cfg(all(loco_db, unix))]
+    async fn stop_with_a_running_job(run: &str, limit: Duration) -> (String, Duration) {
+        let tree = TreeBuilder::default().drop(true).create().unwrap();
+        let pid_file = tree.root.join("pid");
+        let (mut scheduler, _config_tree) = setup_scheduler_config();
+        scheduler.jobs.retain(|name, _| name == "run_on_start_task");
+        scheduler.jobs.get_mut("run_on_start_task").unwrap().run =
+            format!("echo $$ > '{}'; {run}", pid_file.display());
+
+        let stopped = std::sync::Mutex::new(None);
+        let stop = async {
+            while !std::fs::read_to_string(&pid_file).is_ok_and(|pid| pid.ends_with('\n')) {
+                time::sleep(Duration::from_millis(10)).await;
+            }
+            *stopped.lock().unwrap() = Some(Instant::now());
+        };
+        time::timeout(
+            Duration::from_secs(20),
+            scheduler.shutdown_timeout(limit).run_until(stop),
+        )
+        .await
+        .expect("the scheduler ends")
+        .unwrap();
+        let took = stopped.lock().unwrap().unwrap().elapsed();
+        let pid = std::fs::read_to_string(&pid_file).unwrap();
+        (pid.trim().to_string(), took)
+    }
+
+    #[cfg(all(loco_db, unix))]
+    fn is_running(pid: &str) -> bool {
+        std::process::Command::new("/bin/sh")
+            .args(["-c", &format!("kill -0 {pid} 2>/dev/null")])
+            .status()
+            .unwrap()
+            .success()
+    }
+
+    #[cfg(all(loco_db, unix))]
+    #[tokio::test]
+    async fn a_job_that_outlasts_the_shutdown_limit_is_stopped() {
+        let (pid, took) =
+            stop_with_a_running_job("exec sleep 30", Duration::from_millis(100)).await;
+        assert!(!is_running(&pid), "the job is still running");
+        assert!(took < STOP_LIMIT, "it needed a kill: {took:?}");
+    }
+
+    #[cfg(all(loco_db, unix))]
+    #[tokio::test]
+    async fn a_job_that_ignores_the_stop_is_killed() {
+        let ignore = "trap '' TERM; exec sleep 30";
+        let (pid, took) = stop_with_a_running_job(ignore, Duration::from_millis(100)).await;
+        assert!(!is_running(&pid), "the job is still running");
+        assert!(took >= STOP_LIMIT, "{took:?}");
+    }
+
+    #[cfg(all(loco_db, unix))]
+    #[tokio::test]
+    async fn a_job_that_ends_within_the_shutdown_limit_is_left_alone() {
+        let tree = TreeBuilder::default().drop(true).create().unwrap();
+        let done = tree.root.join("done");
+        let run = format!("sleep 0.5; echo done > '{}'", done.display());
+        let (_, took) = stop_with_a_running_job(&run, Duration::from_secs(15)).await;
+        assert!(done.exists(), "the job was cut short");
+        assert!(took < Duration::from_secs(10), "{took:?}");
     }
 }

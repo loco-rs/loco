@@ -160,7 +160,7 @@ Inspect and run:
 
 ```sh
 cargo loco scheduler --list                  # show the parsed schedule
-cargo loco scheduler --name cleanup_sessions # run one job now
+cargo loco scheduler --name cleanup_sessions # schedule only this job; `cargo loco task` runs one now
 cargo loco scheduler --tag maintenance       # run only tagged jobs
 cargo loco scheduler                         # start the scheduler
 ```
