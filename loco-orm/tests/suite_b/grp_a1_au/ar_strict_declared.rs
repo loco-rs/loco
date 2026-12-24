@@ -53,6 +53,20 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
     seen
 }
 
+#[test]
+fn the_error_says_what_to_do() {
+    let error = Error::StrictLoading {
+        model: "Author",
+        association: "books",
+        target: "Book",
+    };
+    assert_eq!(
+        error.to_string(),
+        "`Author` is marked for strict_loading. The Book association named `:books` cannot be \
+         lazily loaded. Load it with the records: add `.preload(Author::books)` to the query."
+    );
+}
+
 fn is_violation(error: &Error, model: &str, association: &str) -> bool {
     matches!(error, Error::StrictLoading { model: m, association: a, .. } if *m == model && *a == association)
 }

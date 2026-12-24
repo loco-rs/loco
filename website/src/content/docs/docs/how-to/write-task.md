@@ -80,7 +80,7 @@ vars.confirm(&format!("Delete {}?", user.email)).await?;
 user.destroy().await?;
 ```
 
-`confirm` returns when the answer is `y` or `yes`, and at once when the command got `--yes`. Any other answer is an error, so the task stops there and never reports a success it did not have. Under `--json`, or without a terminal to ask on, it fails with exit status 3 (`needs_confirmation`) instead of waiting. Under `--json` stdout holds one JSON object: print with `loco_rs::cli::output::say_args(format_args!(..))`, which writes to stderr then and adds the line to the object's `output`; `println!` would come before the object.
+`confirm` returns when the answer is `y` or `yes`, and at once when the command got `--yes`. Any other answer is an error, so the task stops there and never reports a success it did not have. Under `--json`, or without a terminal to ask on, it fails with exit status 3 (`needs_confirmation`) instead of waiting. Under `--json` stdout holds one JSON object: print with `loco_rs::cli::output::say_args(format_args!(..))`, which writes to stderr then and adds the line to the object's `output`. A `println!` goes to stderr too (on Unix), but not into `output`.
 
 ## 3. Confirm registration
 

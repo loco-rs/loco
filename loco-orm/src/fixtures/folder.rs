@@ -289,8 +289,14 @@ fn insert(
         }
         let Some(id) = column(&format!("{key}_id")) else {
             return Err(at(format!(
-                "`{key}` is neither a column of `{}` nor a reference (no `{key}_id`)",
-                set.table
+                "`{key}` is neither a column of `{}` nor a reference (no `{key}_id`); its columns \
+                 are {}",
+                set.table,
+                columns
+                    .iter()
+                    .map(|c| format!("`{}`", c.name))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )));
         };
         let text = scalar_text(&value).ok_or_else(|| at(format!("`{key}` must be a label")))?;

@@ -346,6 +346,7 @@ with `s.add_enum_value_with("status", "review", |v| { v.before("published"); })`
 ```sh
 cargo loco db migrate      # apply pending migrations
 cargo loco db rollback     # roll back the last migration (`rollback 3` for three)
+cargo loco db migrate --to 20240101000001   # up or down to a version; --up/--down run one
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status

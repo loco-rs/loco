@@ -123,6 +123,15 @@ impl EmailSender {
         }
     }
 
+    /// How many mails the test transport has taken; none for any other.
+    #[cfg(feature = "console")]
+    pub(crate) fn taken(&self) -> usize {
+        match &self.transport {
+            EmailTransport::Test(stub) => stub.messages().len(),
+            _ => 0,
+        }
+    }
+
     #[cfg(feature = "testing")]
     #[must_use]
     pub fn deliveries(&self) -> Deliveries {
@@ -301,7 +310,9 @@ impl EmailSender {
             }
             EmailTransport::Unconfigured => {
                 return Err(Error::Message(
-                    "attempting to send email but no email sender configured".to_string(),
+                    "attempting to send email but no email sender configured: set `mailer.smtp` \
+                     with `enable: true` in config/<env>.yaml, or `mailer.stub: true` in a test"
+                        .to_string(),
                 ));
             }
         }

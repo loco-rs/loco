@@ -50,6 +50,15 @@ pub fn say_args(args: fmt::Arguments<'_>) {
     }
 }
 
+/// `eprintln!` for a line whose reader may have gone away (`2>&1 | head`).
+macro_rules! say_err {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr().lock(), $($arg)*);
+    }};
+}
+pub(crate) use say_err;
+
 /// `println!` for output that must not reach stdout under `--json`.
 macro_rules! say {
     () => { $crate::say::say_args(format_args!("")) };

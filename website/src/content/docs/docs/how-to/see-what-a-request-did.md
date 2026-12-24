@@ -131,7 +131,7 @@ Without either one the command exits with status 3 and changes nothing. Only the
 
 | Command | In production |
 |---|---|
-| `db create`, `prepare`, `drop`, `migrate`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import` | needs `--write` |
+| `db create`, `prepare`, `drop`, `migrate`, `forward`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import`, `migrations repair` | needs `--write` |
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` | needs `--write` |
 | `console`, `eval` | read-only without `--write` |
@@ -160,9 +160,9 @@ The generated `bin/docker-entrypoint` already passes `--write` and an actor to `
 
 ### What writes to production without the flag
 
-- **`cargo loco start` applies pending migrations** when `database.auto_migrate` is `true`, which is what the generated `config/production.yaml` says unless you set `DB_AUTO_MIGRATE`. Set it to `false` to migrate only with `db migrate --write`.
+- **`cargo loco start` applies pending migrations** when `database.auto_migrate` is `true`, which is what the generated `config/production.yaml` says unless you set `DB_AUTO_MIGRATE`. Set it to `false` to migrate only with `db migrate --write`. When a production start is about to apply migrations, it adds a line to the audit file with their names as `changes`; the actor is `start`, unless `LOCO_ACTOR` is set. Unlike a command, the app starts even if the line cannot be written, and logs an error.
 - **The scheduler runs its tasks with `--write`.** Adding a task to the schedule is the permission. A schedule that you name with `--config` is not the deployed one, so that needs `--write` itself. Every run has a line in the audit file, with the actor `scheduler` unless you set `LOCO_ACTOR` for the scheduler. The line of a shell job says `scheduler --name <job>`, with the shell command as `code`. A scheduled job is not run if its line cannot be written.
-- A command that connects to SQLite creates an empty database file if there is none.
+- A command that connects to SQLite, such as `eval` or `task`, creates an empty database file if there is none. The `db` commands that need tables, such as `db status` and `db rollback`, end with an error instead.
 
 ## Reference
 

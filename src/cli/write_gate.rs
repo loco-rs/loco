@@ -56,6 +56,9 @@ struct Record<'a> {
     command: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     code: Option<String>,
+    /// What starting the app is about to do to the database.
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    changes: &'a [String],
 }
 
 impl Audit {
@@ -66,10 +69,14 @@ impl Audit {
     /// `audit_failed`, exit status 3, when the record cannot be written. The
     /// command must not run then.
     pub fn record(&self, code: Option<&str>) -> Result<(), CliError> {
-        let path = env_vars::var(env_vars::AUDIT_LOG)
+        self.record_in(&Self::file(), &filter::current(), code, &[])
+    }
+
+    /// The audit file: `LOCO_AUDIT_LOG`, else `log/audit.jsonl`.
+    fn file() -> PathBuf {
+        env_vars::var(env_vars::AUDIT_LOG)
             .filter(|path| !path.trim().is_empty())
-            .map_or_else(|| PathBuf::from(AUDIT_FILE), PathBuf::from);
-        self.record_in(&path, &filter::current(), code)
+            .map_or_else(|| PathBuf::from(AUDIT_FILE), PathBuf::from)
     }
 
     /// Record a shell job that the scheduler is about to run. A task it runs
@@ -92,6 +99,7 @@ impl Audit {
         path: &Path,
         filter: &ParameterFilter,
         code: Option<&str>,
+        changes: &[String],
     ) -> Result<(), CliError> {
         let command = command_line(&self.command, filter);
         let record = Record {
@@ -100,6 +108,7 @@ impl Audit {
             environment: "production",
             command: &command,
             code: code.map(|code| without_values(code, filter)),
+            changes,
         };
         serde_json::to_string(&record)
             .map_err(io::Error::from)
@@ -117,7 +126,7 @@ impl Audit {
     /// Say on stderr and in the log that the command runs.
     pub(super) fn announce(&self) {
         let command = command_line(&self.command, &filter::current());
-        eprintln!(
+        crate::say::say_err!(
             "audit: actor={:?} command={command:?} environment=production",
             self.actor
         );
@@ -133,6 +142,32 @@ impl Audit {
             "production write"
         );
     }
+}
+
+/// Who starts an app, when `LOCO_ACTOR` does not say.
+#[cfg(loco_db)]
+const START: &str = "start";
+
+/// Records the `changes` that starting the app is about to make to a production
+/// database, as `auto_migrate` asks for. The config is the permission, so
+/// nothing is refused: a record that cannot be written is an error in the log,
+/// and the app starts.
+#[cfg(loco_db)]
+pub fn record_start(environment: &Environment, changes: &[String]) {
+    if *environment != Environment::Production || changes.is_empty() {
+        return;
+    }
+    let audit = Audit {
+        actor: env_vars::var(env_vars::ACTOR)
+            .filter(|actor| !actor.trim().is_empty())
+            .unwrap_or_else(|| START.to_string()),
+        command: super::typed(),
+    };
+    if let Err(e) = audit.record_in(&Audit::file(), &filter::current(), None, changes) {
+        tracing::error!(hint = e.hint.as_deref(), "{}", e.message);
+    }
+    audit.announce();
+    audit.log();
 }
 
 /// What a filtered value shows as.
@@ -430,10 +465,10 @@ mod tests {
         let filter = ParameterFilter::default();
         let forged = "ada\n{\"actor\":\"eve\"}\r\u{85}\u{2028}\u{2029}\u{1b}[2K";
         audit(forged, &["eval", "a\nb", "--write"])
-            .record_in(&path, &filter, Some("a\nb"))
+            .record_in(&path, &filter, Some("a\nb"), &[])
             .unwrap();
         audit("bob", &["db", "drop"])
-            .record_in(&path, &filter, None)
+            .record_in(&path, &filter, None, &[])
             .unwrap();
 
         let text = fs::read_to_string(&path).unwrap();
@@ -460,14 +495,19 @@ mod tests {
         let audit = audit("ada", &["db", "drop"]);
         for path in [dir.root.clone(), file.join("audit.jsonl")] {
             let err = audit
-                .record_in(&path, &ParameterFilter::default(), None)
+                .record_in(&path, &ParameterFilter::default(), None, &[])
                 .unwrap_err();
             assert_eq!(err.code, "audit_failed");
             assert_eq!(err.exit, ExitCode::NeedsConfirmation);
         }
         #[cfg(unix)]
         assert!(audit
-            .record_in(Path::new("/dev/null"), &ParameterFilter::default(), None)
+            .record_in(
+                Path::new("/dev/null"),
+                &ParameterFilter::default(),
+                None,
+                &[]
+            )
             .is_err());
     }
 
@@ -519,6 +559,7 @@ mod tests {
                 &path,
                 &filter,
                 Some("sql(\"UPDATE users SET password = 'hunter2' WHERE id = 7\")"),
+                &[],
             )
             .unwrap();
         let text = fs::read_to_string(&path).unwrap();

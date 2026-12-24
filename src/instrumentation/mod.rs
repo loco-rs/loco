@@ -436,32 +436,38 @@ where
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
     let record = CURRENT.sync_scope(state.clone(), || finish.finish(status.as_u16(), request_id));
-    if status.is_server_error() {
-        if let Some(error) = &record.error
-            && !state.reported.load(Ordering::Relaxed)
-        {
-            let mut context = Map::new();
-            for (name, value) in [
-                ("request_id", record.request_id.as_ref()),
-                ("controller", record.controller.as_ref()),
-                ("action", record.action.as_ref()),
-                ("method", Some(&record.method)),
-                ("path", Some(&record.path)),
-            ] {
-                if let Some(value) = value {
-                    context.insert(name.to_string(), Value::String(value.clone()));
-                }
+    if status.is_server_error()
+        && let Some(error) = &record.error
+        && !state.reported.load(Ordering::Relaxed)
+    {
+        let mut context = Map::new();
+        for (name, value) in [
+            ("request_id", record.request_id.as_ref()),
+            ("controller", record.controller.as_ref()),
+            ("action", record.action.as_ref()),
+            ("method", Some(&record.method)),
+            ("path", Some(&record.path)),
+        ] {
+            if let Some(value) = value {
+                context.insert(name.to_string(), Value::String(value.clone()));
             }
-            CURRENT.sync_scope(state.clone(), || {
-                observe.reporter.report_unhandled(error, context);
-            });
         }
-        if observe.debug_page {
-            return debug_page::render(&record, wants_json, response).await;
-        }
+        CURRENT.sync_scope(state.clone(), || {
+            observe.reporter.report_unhandled(error, context);
+        });
+    }
+    let explained =
+        status.is_server_error() || response.extensions().get::<RefusedBody>().is_some();
+    if observe.debug_page && explained {
+        return debug_page::render(&record, wants_json, response).await;
     }
     response
 }
+
+/// Marks a `400`-class response whose body does not say why the request's body
+/// was refused. In development the reason is added, as for a server error.
+#[derive(Clone, Copy)]
+pub struct RefusedBody;
 
 /// The request's path and query, safe to log.
 pub fn masked_uri<B>(req: &axum::http::Request<B>) -> String {

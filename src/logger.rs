@@ -213,6 +213,11 @@ pub(crate) fn init_for_console<H: Hooks>(config: &config::Logger) -> Result<()> 
     init::<H>(&config)
 }
 
+/// Whether the console lines are coloured: unless `NO_COLOR` is set.
+fn colour() -> bool {
+    std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+}
+
 // The body lives outside the generic so each app does not compile its own
 // copy of the subscriber stack.
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
@@ -281,9 +286,9 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
     if config.enable {
         // Under `--json` stdout holds the one JSON object: logs go to stderr.
         let console_layer = if crate::say::json_mode() {
-            init_layer(std::io::stderr, &config.format, true)
+            init_layer(std::io::stderr, &config.format, colour())
         } else {
-            init_layer(std::io::stdout, &config.format, true)
+            init_layer(std::io::stdout, &config.format, colour())
         };
         layers.push(console_layer);
     }
@@ -470,7 +475,7 @@ fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
             Some(init_layer(writer, &Format::Json, false))
         }
         Err(err) => {
-            eprintln!("cannot write {}: {err}", path.display());
+            crate::say::say_err!("cannot write {}: {err}", path.display());
             None
         }
     }

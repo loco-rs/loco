@@ -1891,14 +1891,14 @@ mod tests {
         let errors = ModelValidationErrors {
             errors: BTreeMap::from([(
                 "title".to_string(),
-                vec![error("length", Some("too short")), error("required", None)],
+                vec![error("length", Some("too short")), error("taken", None)],
             )]),
         };
         let res = respond(session(&HeaderMap::new()).flash_errors(&errors).unwrap());
         let data = flashed(&res).unwrap();
         assert_eq!(
             data.e.get("title"),
-            Some(&vec!["too short".to_string(), "required".to_string()])
+            Some(&vec!["too short".to_string(), "taken".to_string()])
         );
     }
 

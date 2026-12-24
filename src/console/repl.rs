@@ -6,7 +6,7 @@ use std::{
 };
 
 use colored::Colorize;
-use loco_orm::console::{inspect, rhai::EvalAltResult};
+use loco_orm::console::{inspect_rows, rhai::EvalAltResult};
 use rustyline::{error::ReadlineError, history::FileHistory, Config, Editor};
 
 use super::{
@@ -17,6 +17,7 @@ use crate::{
     app::Hooks,
     cli::{output::CliError, Audit},
     environment::Environment,
+    say::say,
     Error, Result,
 };
 
@@ -37,12 +38,13 @@ exit                         leave";
 /// Runs the prompt until `exit` or end of input.
 pub(super) fn run<H: Hooks>(
     prepared: Prepared,
+    limit: Option<usize>,
     binary: Option<&Binary>,
     audit: Option<&Audit>,
 ) -> std::result::Result<(), CliError> {
     let mode = prepared.mode();
     let prompt = prompt(prepared.environment(), mode);
-    println!("{}", banner(prepared.environment(), mode));
+    say!("{}", banner(prepared.environment(), mode));
     let mut session = prepared.session::<H>();
     if std::io::stdin().is_terminal() {
         session.stop_line_on_ctrl_c()?;
@@ -52,14 +54,16 @@ pub(super) fn run<H: Hooks>(
         &mut session,
         &mut input,
         &prompt,
+        limit,
         binary,
         &mut |line| audit.map_or(Ok(()), |audit| audit.record(Some(line))),
         &mut std::io::stdout(),
     );
-    let refused = session.refused();
+    let refused =
+        session.refused() || crate::env_vars::var(crate::env_vars::CONSOLE_REFUSED).is_some();
     session.close();
     match (end?, binary) {
-        (End::Restart, Some(binary)) => Err(binary.restart().into()),
+        (End::Restart, Some(binary)) => Err(binary.restart(refused).into()),
         (End::NotRecorded(refusal), _) => Err(refusal),
         (End::ProtectionLost(why), _) => Err(super::protection_lost(&why)),
         _ if refused => Err(super::refused(
@@ -120,6 +124,7 @@ pub(super) fn read_lines(
     session: &mut Session,
     input: &mut Input,
     prompt: &str,
+    limit: Option<usize>,
     binary: Option<&Binary>,
     record: &mut dyn FnMut(&str) -> std::result::Result<(), CliError>,
     out: &mut impl Write,
@@ -144,7 +149,10 @@ pub(super) fn read_lines(
             return Ok(End::NotRecorded(refusal));
         }
         let done = session.eval(source, |engine, value| {
-            Ok((!value.is_unit()).then_some(inspect(engine, value)?))
+            if value.is_unit() {
+                return Ok(None);
+            }
+            inspect_rows(engine, value, limit).map(Some)
         });
         for sent in &done.sql {
             writeln!(out, "  {}", sent.line.dimmed())?;
@@ -155,8 +163,16 @@ pub(super) fn read_lines(
                 writeln!(out, "{}", format!("refused: {refusal}").red())?;
             }
         }
+        if let Some(notice) = &done.held_mail {
+            writeln!(out, "{}", notice.dimmed())?;
+        }
         match done.value {
-            Ok(Some(shown)) => writeln!(out, "=> {shown}")?,
+            Ok(Some(shown)) => {
+                writeln!(out, "=> {}", shown.value)?;
+                if shown.more > 0 {
+                    writeln!(out, "{}", super::more_rows(shown.more).dimmed())?;
+                }
+            }
             Ok(None) => {}
             Err(e) if matches!(*e, EvalAltResult::Exit(..)) => return Ok(End::Exit),
             Err(e) => {
@@ -242,7 +258,7 @@ impl Input {
         if file.exists()
             && let Err(e) = editor.load_history(file)
         {
-            eprintln!("cannot read {HISTORY}: {e}");
+            crate::say::say_err!("cannot read {HISTORY}: {e}");
         }
         Ok(Self::Terminal(Box::new(editor)))
     }

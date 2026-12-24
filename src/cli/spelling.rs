@@ -9,7 +9,16 @@ use clap::{ArgAction, Command};
 
 /// Rails commands whose words are not ours.
 #[cfg(loco_db)]
-const RAILS: [(&str, &[&str]); 4] = [
+const RAILS: [(&str, &[&str]); 9] = [
+    (
+        "db:abort_if_pending_migrations",
+        &["db", "abort-if-pending-migrations"],
+    ),
+    // Followed by `VERSION=x`.
+    ("db:migrate:up", &["db", "migrate", "--up"]),
+    ("db:migrate:down", &["db", "migrate", "--down"]),
+    ("db:migrate:reset", &["db", "reset", "--no-seed"]),
+    ("db:truncate_all", &["db", "truncate"]),
     ("db:migrate:status", &["db", "status"]),
     ("db:migrate:redo", &["db", "redo"]),
     ("db:seed:replant", &["db", "seed", "--reset"]),
@@ -46,14 +55,17 @@ pub fn split_command(root: &Command, args: impl IntoIterator<Item = OsString>) -
             .map(str::to_string)
             .collect()
     };
-    if matches!(
-        words.last().map(String::as_str),
-        Some("rollback" | "redo" | "down")
-    ) {
-        // `db:rollback STEP=2`
+    // `db:rollback STEP=2`, `db:migrate VERSION=1`, `db:migrate:up VERSION=1`
+    let (variable, option) = match words.last().map(String::as_str) {
+        Some("rollback" | "redo" | "forward") => ("STEP=", ""),
+        Some("migrate") => ("VERSION=", "--to="),
+        Some("--up" | "--down") => ("VERSION=", ""),
+        _ => ("", ""),
+    };
+    if !variable.is_empty() {
         for arg in &mut args[at + 1..] {
-            if let Some(steps) = arg.to_str().and_then(|arg| arg.strip_prefix("STEP=")) {
-                *arg = steps.into();
+            if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix(variable)) {
+                *arg = format!("{option}{value}").into();
             }
         }
     }

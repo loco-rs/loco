@@ -313,14 +313,7 @@ pub(crate) async fn show_status<H: Hooks>(db: &Db) -> Result<()> {
         say!("{line}");
     }
     super::say_unconverted_values(db).await?;
-    match status.iter().find(|s| s.state == MigrationState::Dirty) {
-        Some(dirty) => Err(Error::string(&format!(
-            "migration {} {} stopped half way: no migration runs until `cargo loco db migrations \
-             repair` clears it",
-            dirty.version, dirty.name
-        ))),
-        None => Ok(()),
-    }
+    super::refuse_dirty::<H>(db).await
 }
 
 /// A warning for each migration the code does not have. Not an error: while a new version of

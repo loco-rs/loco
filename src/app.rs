@@ -993,9 +993,12 @@ pub async fn serve_router(
     serve_params: &ServeParams,
     on_shutdown: Pin<Box<dyn Future<Output = ()> + Send>>,
 ) -> Result<()> {
-    let listener =
-        tokio::net::TcpListener::bind(&format!("{}:{}", serve_params.binding, serve_params.port))
-            .await?;
+    let address = format!("{}:{}", serve_params.binding, serve_params.port);
+    let listener = tokio::net::TcpListener::bind(&address)
+        .await
+        .map_err(|err| {
+            std::io::Error::new(err.kind(), format!("cannot listen on {address}: {err}"))
+        })?;
 
     let limits = server::Limits {
         timeouts: ctx.config.server.timeouts.clone(),

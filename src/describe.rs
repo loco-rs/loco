@@ -193,8 +193,8 @@ impl ModelTable {
                     .any(|info| info.name == column && info.nullable);
                 match drift.kind {
                     DriftKind::MissingTable => Some(format!(
-                        "`{model}`: the table `{table}` does not exist. Write the migration that \
-                         creates it, or run `cargo loco db migrate`"
+                        "`{model}`: the table `{table}` does not exist. Run `cargo loco db \
+                         prepare`, or write the migration that creates it"
                     )),
                     DriftKind::MissingColumn => Some(format!(
                         "`{model}.{column}`: the table `{table}` has no such column. Write the \
@@ -277,7 +277,10 @@ impl ModelInfo {
                     name: c.name,
                     ty: c.logical.name().into_owned(),
                     nullable: c.nullable,
-                    default: c.has_default,
+                    // The app sets the timestamps, not the database.
+                    default: c.has_default
+                        && !model.created_at.contains(&c.name)
+                        && !model.updated_at.contains(&c.name),
                     primary_key: c.primary_key,
                     encrypted: c.encryption.is_some(),
                 })

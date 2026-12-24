@@ -185,21 +185,20 @@ fn lay_out(rendered: &template::Rendered) -> Result<tree_fs::Tree> {
 }
 
 /// The generated secrets differ on every render: a line that does is taken from
-/// the app's line with the same key, so a secret is never offered for change.
+/// the app's line for the same setting, so a secret is never offered for change.
+/// A setting the app does not have keeps the new one.
 fn keep_secrets(first: &str, second: &str, current: &str) -> String {
-    // The n-th `secret` of the template is the app's n-th.
-    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    let own: BTreeMap<_, _> = settings_of(current)
+        .into_iter()
+        .zip(current.lines())
+        .filter_map(|(setting, line)| Some((setting?, line)))
+        .collect();
     let mut out = String::new();
-    for (line, again) in first.lines().zip(second.lines()) {
-        let mut kept = None;
-        if let Some(key) = key_of(line) {
-            let nth = seen.entry(key).or_insert(0);
-            if line != again {
-                kept = current.lines().filter(|l| key_of(l) == Some(key)).nth(*nth);
-            }
-            *nth += 1;
-        }
-        out.push_str(kept.unwrap_or(line));
+    for ((line, again), setting) in first.lines().zip(second.lines()).zip(settings_of(first)) {
+        let kept = setting
+            .filter(|_| line != again)
+            .and_then(|setting| own.get(&setting));
+        out.push_str(kept.unwrap_or(&line));
         out.push('\n');
     }
     if !first.ends_with('\n') {
@@ -208,13 +207,34 @@ fn keep_secrets(first: &str, second: &str, current: &str) -> String {
     out
 }
 
-/// `    secret: x` is keyed by `    secret`.
+/// The setting each line of a YAML file holds: the keys it is nested under and
+/// its own, and which one of that name it is. `None` for any other line.
+fn settings_of(text: &str) -> Vec<Option<(Vec<&str>, usize)>> {
+    let mut open: Vec<(usize, &str)> = Vec::new();
+    let mut seen: BTreeMap<Vec<&str>, usize> = BTreeMap::new();
+    text.lines()
+        .map(|line| {
+            let indent = line.len() - line.trim_start().len();
+            let key = key_of(line)?;
+            open.retain(|(at, _)| *at < indent);
+            open.push((indent, key));
+            let path: Vec<&str> = open.iter().map(|(_, key)| *key).collect();
+            let nth = seen.entry(path.clone()).or_insert(0);
+            *nth += 1;
+            Some((path, *nth))
+        })
+        .collect()
+}
+
+/// `secret` of `    secret: x`, `jwt` of `  jwt:`, `- name` of `  - name: x`.
 fn key_of(line: &str) -> Option<&str> {
-    line.split_once(": ").map(|(key, _)| key).filter(|key| {
-        key.trim_start()
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '_')
-    })
+    let line = line.trim();
+    let key = line
+        .split_once(": ")
+        .map(|(key, _)| key)
+        .or_else(|| line.strip_suffix(':'))?;
+    let name = key.strip_prefix("- ").unwrap_or(key);
+    (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')).then_some(key)
 }
 
 /// `loco new` formats what it writes; do the same before comparing.
@@ -302,5 +322,28 @@ mod tests {
             keep_secrets(first, second, current),
             "auth:\n  secret: dev\n  secret: mine\n  expiration: 1\n"
         );
+    }
+
+    #[test]
+    fn a_secret_is_the_one_of_the_same_setting() {
+        let render = |a: &str, b: &str| {
+            format!(
+                "auth:\n  # Signs the cookie.\n  session:\n    secret: {a}\n\n  jwt:\n    \
+                 secret: {b}\n    expiration: 1\nkeys:\n  - name: one\n    secret: {a}\n"
+            )
+        };
+        let (first, second) = (render("A1", "A2"), render("B1", "B2"));
+
+        // No `session` yet: its secret is new, and `jwt` keeps its own.
+        let current = "auth:\n  jwt:\n    secret: mine\n    expiration: 1\n";
+        let kept = render("A1", "mine");
+        assert_eq!(keep_secrets(&first, &second, current), kept);
+
+        // In another order.
+        let current = "auth:\n  jwt:\n    secret: j\n  session:\n    secret: s\n";
+        let kept = keep_secrets(&first, &second, current);
+        assert!(kept.contains("session:\n    secret: s\n"), "{kept}");
+        assert!(kept.contains("jwt:\n    secret: j\n"), "{kept}");
+        assert!(kept.contains("- name: one\n    secret: A1\n"), "{kept}");
     }
 }

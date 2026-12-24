@@ -11,12 +11,14 @@ into the ciphertext), safe to commit. The key is not: it is read from
 `LOCO_MASTER_KEY` (64 hex characters), else from `config/credentials/<env>.key`
 (`loco new` git-ignores it; `credentials edit` adds the rule to `.gitignore`
 and `.dockerignore` when it creates a key). Under `LOCO_CONFIG_FOLDER` the
-folder moves with it.
+folder moves with it. Only you can read the key file. The encrypted file gets
+the mode of any new file, so a server that runs as another user can open it.
 
 ```sh
 cargo loco credentials edit --environment production   # opens $VISUAL / $EDITOR
 cargo loco credentials edit --from-file secrets.yml    # no terminal needed (`-` = stdin)
 cargo loco credentials show --environment production
+cargo loco credentials fetch smtp.password             # one value, for a script
 ```
 
 `edit` creates the file and key the first time, validates the YAML, and
@@ -26,8 +28,8 @@ open an editor.
 While the editor is open, the decrypted file is in a folder only you can read,
 `loco-credentials-<16 hex digits>` in the system's temporary folder. It is
 removed when the command ends, also by Ctrl-C, a closed terminal or `kill`.
-Nothing can clean up after `kill -9`, so on Unix the next `edit` that opens an
-editor removes what a killed one left. It removes only folders the command made
+Nothing can clean up after `kill -9`, so on Unix the next `credentials` command
+removes what a killed `edit` left. It removes only folders the command made
 itself and that no running `edit` uses.
 
 The encrypted file gets the permissions of any new file, so the account that

@@ -325,6 +325,7 @@ impl Kind {
         (self.select)(it).ok_or_else(|| self.not_one(it))
     }
 
+    #[allow(clippy::unnecessary_box_returns)] // rhai's error type
     fn not_one(&self, it: &Dynamic) -> Box<EvalAltResult> {
         error(format!("a {} is not one of {}", it.type_name(), self.name))
     }
@@ -519,6 +520,32 @@ fn inspect(kind: &'static Kind, mut ast: SelectAst) -> ScriptResult<Dynamic> {
         text.push("..".to_string());
     }
     Ok(format!("[{}]", text.join(", ")).into())
+}
+
+/// The first `limit` rows, and how many more there are (counted only then).
+fn first_rows(kind: &'static Kind, ast: SelectAst, limit: i64) -> ScriptResult<Dynamic> {
+    let page = |found: rhai::Array, more: Dynamic| -> Dynamic {
+        let page: Map = [("rows".into(), found.into()), ("more".into(), more)]
+            .into_iter()
+            .collect();
+        page.into()
+    };
+    if limit == i64::MAX {
+        return Ok(page(kind.load(ast)?, 0_i64.into()));
+    }
+    let limit = rows(limit)?;
+    let mut first = ast.clone();
+    first.cap(limit.saturating_add(1));
+    let mut found = kind.load(first)?;
+    let shown = usize::try_from(limit).unwrap_or(usize::MAX);
+    if found.len() <= shown {
+        return Ok(page(found, 0_i64.into()));
+    }
+    found.truncate(shown);
+    // At least the one that was loaded.
+    let all = kind.count(ast)?.as_int().unwrap_or_default();
+    let more = (all - i64::try_from(shown).unwrap_or(i64::MAX)).max(1);
+    Ok(page(found, more.into()))
 }
 
 /// The entered console's database.
@@ -1301,6 +1328,9 @@ impl<'e> Registering<'e> {
             query(order_by_map(kind, ast, argument(args, 0)?)?)
         });
         self.on_query("inspect", &[], move |ast, _| inspect(kind, ast));
+        self.on_query("first_rows", &[number], move |ast, args| {
+            first_rows(kind, ast, argument(args, 0)?)
+        });
 
         let mut iterated = Module::new();
         iterated.set_iter_result((kind.query)(), move |it| {
@@ -1412,6 +1442,7 @@ fn exists(ast: SelectAst) -> ScriptResult<bool> {
     })
 }
 
+#[allow(clippy::unnecessary_box_returns)] // rhai's error type
 fn one_value(name: &str) -> Box<EvalAltResult> {
     error(format!("`{name}` takes one value"))
 }

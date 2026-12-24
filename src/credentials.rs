@@ -94,7 +94,7 @@ impl Credentials {
         self.node(name).and_then(scalar)
     }
 
-    fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
+    pub(crate) fn node(&self, name: &str) -> Option<&serde_yaml::Value> {
         name.split('.')
             .try_fold(&self.tree, |node, part| node.as_mapping()?.get(part))
     }
@@ -503,15 +503,16 @@ impl CredentialFiles {
     /// When a key is found but is not 64 hex characters, or its file cannot be
     /// read.
     pub fn read_key(&self) -> Result<Option<[u8; KEY_LEN]>> {
-        let raw = match env_vars::var(MASTER_KEY_VAR) {
-            Some(v) if !v.trim().is_empty() => v,
+        let (raw, source) = match env_vars::var(MASTER_KEY_VAR) {
+            Some(v) if !v.trim().is_empty() => (v, format!("the variable {MASTER_KEY_VAR}")),
             _ => match std::fs::read_to_string(&self.key) {
-                Ok(v) => v,
+                Ok(v) => (v, self.key.display().to_string()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-                Err(e) => return Err(unreadable(&self.key, &e)),
+                Err(e) => return Err(at_path("read", &self.key, &e)),
             },
         };
-        parse_key(raw.trim()).map(Some)
+        let bad = |err| Error::string(&format!("the credentials key in {source}: {err}"));
+        parse_key(raw.trim()).map(Some).map_err(bad)
     }
 
     /// Decrypts the file. `Ok(None)` when there is no file.
@@ -522,7 +523,7 @@ impl CredentialFiles {
         let text = match std::fs::read_to_string(&self.encrypted) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(unreadable(&self.encrypted, &e)),
+            Err(e) => return Err(at_path("read", &self.encrypted, &e)),
         };
         let key = self.read_key()?.ok_or_else(|| {
             Error::string(&format!(
@@ -548,11 +549,16 @@ impl CredentialFiles {
     pub fn load(&self) -> Result<Credentials> {
         self.decrypt()?.map_or_else(
             || Ok(Credentials::default()),
-            |yaml| Credentials::from_yaml(&yaml),
+            |yaml| {
+                Credentials::from_yaml(&yaml)
+                    .map_err(|e| Error::string(&format!("{}: {e}", self.encrypted.display())))
+            },
         )
     }
 
-    /// Encrypts `yaml` and writes the file, creating the folder.
+    /// Encrypts `yaml` and writes the file, creating the folder. The file gets
+    /// the mode of any new one: it is committed, and the server reads it as
+    /// another user than the one who built the image.
     ///
     /// # Errors
     /// When there is no key, or the write fails.
@@ -569,9 +575,11 @@ impl CredentialFiles {
         let _ = std::fs::remove_file(&tmp);
         // The file is encrypted and committed: like any other file, whoever
         // runs the app may read it.
-        write_file(&tmp, &format!("{text}\n"), true, false)?;
-        std::fs::rename(&tmp, &self.encrypted)?;
-        Ok(())
+        write_new(&tmp, &format!("{text}\n"), None)?;
+        std::fs::rename(&tmp, &self.encrypted).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            at_path("write", &self.encrypted, &e)
+        })
     }
 
     /// Creates the key file with a fresh random key, if neither a key file
@@ -593,54 +601,51 @@ impl CredentialFiles {
         }
         let mut key = [0u8; KEY_LEN];
         rand::rng().fill_bytes(&mut key);
-        write_private(&self.key, &format!("{}\n", to_hex(&key)), true)?;
+        write_private(&self.key, &format!("{}\n", to_hex(&key)))?;
         Ok(true)
     }
 }
 
-/// Writes `content` to `path` readable by the owner only, creating parent
-/// folders. `exclusive` refuses to replace an existing file.
-pub(crate) fn write_private(path: &Path, content: &str, exclusive: bool) -> Result<()> {
-    write_file(path, content, exclusive, true)
+/// Writes `content` to a new file at `path` that only the owner can read,
+/// creating parent folders.
+pub(crate) fn write_private(path: &Path, content: &str) -> Result<()> {
+    write_new(path, content, Some(0o600))
 }
 
-fn unreadable(path: &Path, err: &std::io::Error) -> Error {
-    Error::string(&format!("could not read {}: {err}", path.display()))
-}
-
-#[cfg_attr(not(unix), allow(unused_variables))]
-fn write_file(path: &Path, content: &str, exclusive: bool, private: bool) -> Result<()> {
+/// Writes `content` to a new file at `path`, creating parent folders. `mode`
+/// is the file's on Unix; without one it is what the umask leaves.
+fn write_new(path: &Path, content: &str, mode: Option<u32>) -> Result<()> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        std::fs::create_dir_all(dir).map_err(|e| at_path("create", dir, &e))?;
     }
     let mut opts = std::fs::OpenOptions::new();
-    opts.write(true);
-    if exclusive {
-        opts.create_new(true);
-    } else {
-        opts.create(true).truncate(true);
-    }
+    opts.write(true).create_new(true);
     #[cfg(unix)]
-    if private {
+    if let Some(mode) = mode {
         use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600);
+        opts.mode(mode);
     }
-    let mut file = opts.open(path)?;
-    file.write_all(content.as_bytes())?;
-    file.sync_all()?;
-    Ok(())
+    #[cfg(not(unix))]
+    let _ = mode;
+    opts.open(path)
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        })
+        .map_err(|e| at_path("write", path, &e))
+}
+
+/// A file error that names the file.
+fn at_path(verb: &str, path: &Path, err: &std::io::Error) -> Error {
+    let text = format!("cannot {verb} {}: {err}", path.display());
+    std::io::Error::new(err.kind(), text).into()
 }
 
 fn parse_key(hex: &str) -> Result<[u8; KEY_LEN]> {
     let bytes = from_hex(hex)
         .filter(|b| b.len() == KEY_LEN)
-        .ok_or_else(|| {
-            Error::string(&format!(
-                "the credentials key must be {} hex characters",
-                KEY_LEN * 2
-            ))
-        })?;
+        .ok_or_else(|| Error::string(&format!("a key must be {} hex characters", KEY_LEN * 2)))?;
     let mut key = [0u8; KEY_LEN];
     key.copy_from_slice(&bytes);
     Ok(key)
@@ -698,7 +703,8 @@ pub fn decrypt(key: &[u8; KEY_LEN], env: &str, text: &str) -> Result<String> {
         .map_err(|_| {
             Error::string(&format!(
                 "could not decrypt the {env} credentials: wrong key, wrong environment, or a \
-                 damaged file"
+                 damaged file. Use the key the file was written with; without it the values are \
+                 lost and must be entered again"
             ))
         })?;
     String::from_utf8(plain).map_err(|_| bad())
@@ -729,6 +735,35 @@ mod tests {
 
     const KEY: [u8; 32] = [7; 32];
 
+    /// Every failure to read or write names the file it is about.
+    #[test]
+    fn an_error_names_its_file() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let files = CredentialFiles::new(&tree.root, "test");
+        files.ensure_key().unwrap();
+        files.write("- a list").unwrap();
+        let encrypted = files.encrypted.display().to_string();
+        let error = files.load().unwrap_err().to_string();
+        assert!(error.contains(&encrypted), "{error}");
+
+        // A folder in the file's place can be neither read nor replaced.
+        std::fs::remove_file(&files.encrypted).unwrap();
+        std::fs::create_dir(&files.encrypted).unwrap();
+        for error in [
+            files.decrypt().unwrap_err(),
+            files.write("a: 1").unwrap_err(),
+        ] {
+            assert!(error.to_string().contains(&encrypted), "{error}");
+        }
+
+        // The folder for the key is a file.
+        let config = tree.root.join("config");
+        std::fs::write(&config, "").unwrap();
+        let files = CredentialFiles::new(&config, "test");
+        let error = files.ensure_key().unwrap_err().to_string();
+        assert!(error.contains(&config.display().to_string()), "{error}");
+    }
+
     #[test]
     fn round_trips_and_binds_the_environment() {
         let sealed = encrypt(&KEY, "production", "a: 1").unwrap();
@@ -742,6 +777,21 @@ mod tests {
             encrypt(&KEY, "production", "a: 1").unwrap(),
             "fresh nonce"
         );
+    }
+
+    #[test]
+    fn a_bad_key_names_where_it_came_from_and_what_to_do() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let files = CredentialFiles::new(&tree.root, "production");
+        write_private(&files.key, "abc\n").unwrap();
+        let said = files.read_key().unwrap_err().to_string();
+        assert!(said.contains(&files.key.display().to_string()), "{said}");
+        assert!(said.contains("64 hex characters"), "{said}");
+
+        let sealed = encrypt(&KEY, "production", "a: 1").unwrap();
+        let said = decrypt(&[8; 32], "production", &sealed).unwrap_err();
+        let said = said.to_string();
+        assert!(said.contains("the key the file was written with"), "{said}");
     }
 
     #[test]

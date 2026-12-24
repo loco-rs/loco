@@ -156,6 +156,7 @@ compression-full = ["tower-http/compression-full"]
 # only) from `loco-gen`. Off only for embedding Loco as a library.
 cli = [
     "dep:clap",
+    "dep:rustix",
     "dep:loco-gen",
     "loco-gen/app-update",
     "dep:loco-new",
@@ -381,6 +382,12 @@ duct = { version = "1.0.0" }
 [package.metadata.docs.rs]
 features = ["testing", "testing-html", "postgres", "oauth"]
 
+# `cli` only: under `--json` stdout is kept for the one object, whatever a task
+# or a program the command starts prints. Already in the tree through tokio's
+# and tempfile's dependencies.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "stdio", "process"], optional = true }
+
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }
 tokio = { version = "1.45", default-features = false, features = ["test-util"] }
@@ -400,6 +407,7 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 testcontainers = { version = "0.27" }
 serial_test = { version = "3.5.0" }
+uuid = { version = "1.10.0", features = ["serde"] }
 
 # Starts itself as an app process, so it has a `main` of its own.
 [[test]]

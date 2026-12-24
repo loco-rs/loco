@@ -43,6 +43,9 @@ pub const ACTOR: &str = "LOCO_ACTOR";
 #[cfg(feature = "cli")]
 /// The audit file, instead of `log/audit.jsonl`.
 pub const AUDIT_LOG: &str = "LOCO_AUDIT_LOG";
+#[cfg(feature = "console")]
+/// Set by `reload()` for the console it starts: a line was refused before.
+pub const CONSOLE_REFUSED: &str = "LOCO_CONSOLE_REFUSED";
 
 /// The environment in which `.env*` files are skipped by default.
 const PRODUCTION: &str = "production";
