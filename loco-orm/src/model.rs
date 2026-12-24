@@ -2394,55 +2394,79 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
 /// A key as `#[column(normalize = ..)]` / `char = N` write it, so a finder compares with what is
 /// stored (Rails normalizes the value of a finder).
 pub(crate) fn normalize_key_bind<M: Keyed>(bind: Bind) -> Bind {
+    if !M::NORMALIZES {
+        return bind;
+    }
+    normalized_key(M::KEY_COLUMNS, M::__normalize, bind)
+}
+
+pub(crate) fn normalized_key(
+    key_columns: &'static [&'static str],
+    normalize: fn(&str, Bind) -> Bind,
+    bind: Bind,
+) -> Bind {
     match bind {
         Bind::Row(items) => Bind::Row(
-            M::KEY_COLUMNS
+            key_columns
                 .iter()
                 .zip(items)
                 .map(|(column, bind)| match bind {
                     Bind::Null(_) => bind,
-                    bind => M::__normalize(column, bind),
+                    bind => normalize(column, bind),
                 })
                 .collect(),
         ),
         Bind::Null(_) => bind,
-        bind => M::__normalize(M::KEY_COLUMNS[0], bind),
+        bind => normalize(key_columns[0], bind),
     }
 }
 
 /// `key_filter` over a key already turned into its bind (a `Bind::Row` for a composite key).
 pub(crate) fn key_filter_bind<M: Keyed>(bind: Bind) -> Node {
+    key_condition(M::TABLE, M::KEY_COLUMNS, normalize_key_bind::<M>(bind))
+}
+
+/// The columns of `key` (a `Bind::Row` for several) equal to its values.
+pub(crate) fn key_condition(
+    table: &'static str,
+    key_columns: &'static [&'static str],
+    key: Bind,
+) -> Node {
     use crate::ast::BinOp;
-    match normalize_key_bind::<M>(bind) {
-        Bind::Row(items) => M::KEY_COLUMNS
+    match key {
+        Bind::Row(items) => key_columns
             .iter()
             .zip(items)
             .map(|(column, bind)| match bind {
                 // A nullable key component holding NULL is `IS NULL` (Rails `[nil, 5]`).
-                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
-                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
+                Bind::Null(_) => Node::IsNull(Box::new(Node::column(table, column))),
+                bind => Node::column(table, column).binary(BinOp::Eq, Node::Bind(bind)),
             })
             .reduce(|all, next| all.binary(BinOp::And, next))
             .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
-        bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+        bind => Node::column(table, key_columns[0]).binary(BinOp::Eq, Node::Bind(bind)),
     }
 }
 
 /// The `WHERE` that addresses one record's row: its `query_constraints` when the model
 /// declares them (a `None` column is `IS NULL`), else its key.
 pub(crate) fn row_filter<M: Keyed>(record: &M) -> Node {
-    use crate::ast::BinOp;
     match record.__address() {
-        Some(pairs) => pairs
-            .into_iter()
-            .map(|(column, bind)| match bind {
-                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
-                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
-            })
-            .reduce(|all, next| all.binary(BinOp::And, next))
-            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        Some(pairs) => address_condition(M::TABLE, pairs),
         None => key_filter::<M>(&record.key()),
     }
+}
+
+pub(crate) fn address_condition(table: &'static str, pairs: Vec<(&'static str, Bind)>) -> Node {
+    use crate::ast::BinOp;
+    pairs
+        .into_iter()
+        .map(|(column, bind)| match bind {
+            Bind::Null(_) => Node::IsNull(Box::new(Node::column(table, column))),
+            bind => Node::column(table, column).binary(BinOp::Eq, Node::Bind(bind)),
+        })
+        .reduce(|all, next| all.binary(BinOp::And, next))
+        .unwrap_or_else(|| Node::Bind(Bind::Bool(true)))
 }
 
 /// A model that can be created; `New` is its create shape with nothing set.

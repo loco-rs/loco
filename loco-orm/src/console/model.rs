@@ -13,9 +13,7 @@
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::future::Future;
 use std::marker::PhantomData;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Mutex;
 
@@ -30,7 +28,7 @@ use crate::load::{Cardinality, Relation};
 use crate::model::{ColumnInfo, Model, Record, Writable};
 use crate::query::Query;
 use crate::types::Bind;
-use crate::write::Changes;
+use crate::write::held::{Doomed, Edited, Made};
 
 /// The records a query shows before `..` in the prompt (Rails shows ten).
 const SHOWN: usize = 10;
@@ -844,21 +842,17 @@ struct Registering<'e> {
     parents: Parents,
 }
 
-/// The record a `create` stored.
-type Creating<'t, T> = Pin<Box<dyn Future<Output = crate::Result<T>> + 't>>;
-
-type Tx<'t> = crate::exec::Transaction<'t>;
-
 /// What a `writable` model does with its rows.
 struct Writes {
     defaults: fn() -> Sets,
-    /// Writes the columns to the row of the record, and gives the record as it then is.
-    save: fn(&Dynamic, Sets) -> Option<Creating<'static, Dynamic>>,
+    /// The row of a record, to write to, and a record of what was then stored.
+    edited: fn(&Dynamic) -> Option<Edited>,
+    saved: fn(Edited) -> crate::Result<Dynamic>,
     /// Puts a record in the place of another.
     put: fn(&mut Dynamic, Dynamic),
-    destroy: fn(&Dynamic) -> Option<Creating<'static, ()>>,
-    delete: fn(&Dynamic) -> Option<Creating<'static, ()>>,
-    create: for<'t> fn(&'t Tx<'t>, Sets) -> Creating<'t, Dynamic>,
+    doomed: fn(&Dynamic) -> Option<Doomed>,
+    made: fn(Sets) -> (Made, Sets),
+    created: fn(Made) -> crate::Result<Dynamic>,
 }
 
 impl<'e, M: Model> Registration<'e, M> {
@@ -1015,19 +1009,13 @@ where
     pub fn writable(&mut self, defaults: fn() -> Vec<(&'static str, Bind)>) {
         self.model.writable(Writes {
             defaults,
-            save: |it, sets| {
-                // The row as this record read it is the baseline, so a `lock_version` refuses a
-                // stale write.
+            // The row as this record read it is the baseline, so a `lock_version` refuses a
+            // stale write.
+            edited: |it| {
                 let stored = it.read_lock::<ConsoleRecord<M>>()?.stored.clone();
-                let mut changes = Changes::<M, crate::write::OneRow>::for_record(stored);
-                for (column, bind) in sets {
-                    changes = changes.set_named(column, bind);
-                }
-                Some(Box::pin(async move {
-                    let saved = changes.update().await?;
-                    Ok(Dynamic::from(ConsoleRecord::new(saved)))
-                }))
+                Some(Edited::new(stored))
             },
+            saved: |row| Ok(Dynamic::from(ConsoleRecord::<M>::new(row.into_record()?))),
             put: |it, record| {
                 if let (Some(mut it), Some(record)) =
                     (it.write_lock::<ConsoleRecord<M>>(), record.try_cast())
@@ -1035,22 +1023,9 @@ where
                     *it = record;
                 }
             },
-            destroy: |it| {
-                let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
-                Some(Box::pin(async move { record.destroy().await }))
-            },
-            delete: |it| {
-                let record = it.read_lock::<ConsoleRecord<M>>()?.record.clone();
-                Some(Box::pin(async move { record.delete().await }))
-            },
-            // In a transaction: a value the model cannot read back (an unknown enum label)
-            // fails the insert's `RETURNING`, and no row is left behind.
-            create: |tx, values| {
-                Box::pin(async move {
-                    let record = crate::write::create_within::<M>(values, Erased::new(tx)).await?;
-                    Ok(Dynamic::from(ConsoleRecord::new(record)))
-                })
-            },
+            doomed: |it| Some(Doomed::new(&it.read_lock::<ConsoleRecord<M>>()?.record)),
+            made: Made::new::<M>,
+            created: |row| Ok(Dynamic::from(ConsoleRecord::<M>::new(row.into_record()?))),
         });
     }
 }
@@ -1374,12 +1349,12 @@ impl<'e> Registering<'e> {
         });
         let with = writes.clone();
         self.on_record("destroy", &[], move |it, _| {
-            wait((with.destroy)(it).ok_or_else(|| kind.not_one(it))?)?;
+            wait((with.doomed)(it).ok_or_else(|| kind.not_one(it))?.destroy())?;
             Ok(true.into())
         });
         let with = writes.clone();
         self.on_record("delete", &[], move |it, _| {
-            wait((with.delete)(it).ok_or_else(|| kind.not_one(it))?)?;
+            wait((with.doomed)(it).ok_or_else(|| kind.not_one(it))?.delete())?;
             Ok(true.into())
         });
 
@@ -1399,8 +1374,14 @@ impl<'e> Registering<'e> {
                     Given::Any(name, _) => return Err(one_value(name)),
                 }
             }
-            let (db, create) = (database()?, writes.create);
-            wait(async move { db.transaction(async |tx| create(tx, values).await).await })
+            let (db, created) = (database()?, writes.created);
+            let (row, values) = (writes.made)(values);
+            // In a transaction: a value the model cannot read back (an unknown enum label)
+            // fails the insert's `RETURNING`, and no row is left behind.
+            wait(async move {
+                db.transaction(async |tx| created(row.insert(values, Erased::new(tx)).await?))
+                    .await
+            })
         });
     }
 }
@@ -1421,7 +1402,8 @@ fn save(kind: &Kind, writes: &Writes, it: &mut Dynamic) -> ScriptResult<()> {
     if sets.is_empty() {
         return Ok(());
     }
-    let saved = wait((writes.save)(it, sets).ok_or_else(|| kind.not_one(it))?)?;
+    let row = (writes.edited)(it).ok_or_else(|| kind.not_one(it))?;
+    let saved = (writes.saved)(wait(row.update(sets))?).map_err(error)?;
     (writes.put)(it, saved);
     Ok(())
 }

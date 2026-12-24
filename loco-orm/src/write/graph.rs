@@ -1568,7 +1568,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .map(|(name, _)| *name)
                     .filter(|name| *name != SKIP_VALIDATION && *name != crate::validate::CONTEXT)
                     .collect();
-                let stored = insert_in_with::<M, E, Hook<'_, K>>(values, db, &mut hook).await?;
+                let stored = insert_in_with::<M, E, _>(values, db, &mut hook).await?;
                 saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
