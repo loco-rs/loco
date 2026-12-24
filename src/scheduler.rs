@@ -357,6 +357,7 @@ impl Scheduler {
     }
 
     /// The jobs by name, as `cargo loco scheduler --list --json` prints them.
+    #[cfg(feature = "cli")]
     pub(crate) fn to_json(&self) -> serde_json::Value {
         let mut jobs: Vec<_> = self.jobs.iter().collect();
         jobs.sort_by_key(|(name, _)| *name);

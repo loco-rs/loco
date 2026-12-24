@@ -1,6 +1,7 @@
-//! This module defines the email-related functionality, including the `Mailer`
-//! trait and its implementation, `Email` structure, and the jobs that send
-//! mail from a queue: [`DeliverMailJob`] for `deliver_later`.
+//! Sending email: the `Mailer` trait, the `Email` structure and the jobs that
+//! send mail from a queue.
+//!
+//! `deliver_later` queues a [`DeliverMailJob`].
 
 mod email_sender;
 mod mail;
