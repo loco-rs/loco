@@ -60,6 +60,12 @@ jobs:
             -D rustdoc::broken_intra_doc_links
             -D rustdoc::invalid_html_tags
             -D rustdoc::bare_urls
+      # A link to an item behind a feature the default set leaves out is dead
+      # in the docs an app builds for itself.
+      - name: Run cargo doc with the default features
+        run: cargo doc --no-deps -p loco-rs -p loco-orm
+        env:
+          RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links
 
   # Nothing below depends on `style`. A lint or formatting complaint must never
   # hide test results from a contributor: when `style` gated these jobs, a

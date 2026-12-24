@@ -1946,7 +1946,7 @@ impl<C: SlotConn> SlotPool<C> {
                             .metas
                             .iter()
                             .find(|m| m.id == *id)
-                            .is_some_and(&matches)
+                            .is_some_and(matches)
                     })
                     .collect();
                 for id in idle {

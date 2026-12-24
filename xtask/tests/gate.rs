@@ -341,7 +341,8 @@ fn lints_and_docs_are_the_commands_of_ci() {
     for (workflow, command) in [
         (CI, "cargo clippy --workspace"),
         (LINT_FUTURE, "cargo clippy --workspace"),
-        (CI, "cargo doc --no-deps"),
+        (CI, "cargo doc --no-deps --all-features"),
+        (CI, "cargo doc --no-deps -p loco-rs"),
     ] {
         let line = workflow_command(workflow, command);
         assert!(

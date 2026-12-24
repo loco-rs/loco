@@ -1797,7 +1797,7 @@ async fn dispatch_common<H: Hooks>(
                 cmd_str.push_str(" --scheduler");
             }
 
-            cmd("cargo-watch", &["-s", &cmd_str]).run().map_err(|err| {
+            cmd("cargo-watch", ["-s", &cmd_str]).run().map_err(|err| {
                 Error::Message(format!(
                     "failed to start with `cargo-watch`. Did you `cargo install \
                          cargo-watch`?. error details: `{err}`",

@@ -3138,7 +3138,7 @@ impl PgType {
 impl<E: Executor> SchemaReader<'_, E> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
-    #[must_use]
+    #[must_use = "the catalog is read when the future is awaited"]
     pub fn pg_type<'a>(
         &'a self,
         oid: u32,

@@ -241,7 +241,6 @@ pub fn stop_on(engine: &mut Engine, interrupt: Interrupt) {
 }
 
 /// A script error with `message`.
-#[must_use]
 pub fn error(message: impl Display) -> Box<EvalAltResult> {
     EvalAltResult::ErrorRuntime(message.to_string().into(), Position::NONE).into()
 }

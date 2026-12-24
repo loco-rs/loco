@@ -594,7 +594,7 @@ impl ResultSet {
     }
 
     /// Each row as a row hash (`each`); the iterator knows its length (a sized enumerator).
-    #[must_use]
+    #[must_use = "the iterator is lazy"]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = ResultRow> + '_ {
         self.rows.iter().map(|r| self.row_hash(r))
     }

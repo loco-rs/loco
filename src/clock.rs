@@ -67,10 +67,10 @@ pub(crate) fn current() -> Option<Clock> {
 /// A source of the current time that tests can stop and move.
 ///
 /// In production it is the system clock. With the `testing` feature it
-/// gains [`freeze`](Self::freeze), [`travel`](Self::travel),
-/// [`travel_to`](Self::travel_to) and [`travel_back`](Self::travel_back). As
+/// gains `freeze`, `travel`,
+/// `travel_to` and `travel_back`. As
 /// in Rails, a clock that has travelled stands still until
-/// [`travel_back`](Self::travel_back).
+/// `travel_back`.
 #[derive(Clone, Debug, Default)]
 pub struct Clock {
     state: Arc<State>,
