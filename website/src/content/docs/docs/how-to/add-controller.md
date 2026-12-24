@@ -189,6 +189,22 @@ routes
     .constraint("id", r"\d+");
 ```
 
+`\d`, `\w` and `\s` match ASCII only, as in Ruby. The value is percent-decoded first.
+
+### Checked at boot
+
+The app does not start when a constraint names a parameter the path does not have, or when a handler takes a `Path<i64>`, `Path<(i64, String)>` or `Record<Note>` that the path cannot fill. Not checked, because Loco cannot see them: the fields of a `Path<Struct>`, and arguments of your own extractors. A wrong field name there is a `500` at the first request.
+
+### How a request finds its route
+
+- `/notes` and `/notes/` are the same route, as in Rails. `/notes//` is not.
+- The most specific route wins, whatever the order. In Rails the first one drawn does. `cargo loco routes` warns where the two differ.
+- `/files/{*rest}` and `/files/{id}` cannot be drawn together: the boot refuses them. A glob keeps a slash at its end as part of its value.
+- `Record<Note>` with an integer key reads the number at the front of the parameter, so `/notes/1-shopping` (a `to_param` link) is note 1. A `Path<i64>` answers `400` for it. A text or UUID key is compared whole.
+- A parameter that is not UTF-8 (`/notes/%FF`) answers `400`.
+- An empty segment in the middle of a path (`/notes//edit`) fills a parameter with nothing; give the parameter a constraint, or read it as a number, to refuse it.
+- The `X-HTTP-Method-Override` header is ignored. The `_method` form field works, see [middleware](/docs/reference/middleware).
+
 ## 8. Rate limit a route
 
 `.rate_limit(to, within)` limits one route, per client address (Rails' `rate_limit to: 10, within: 3.minutes`):

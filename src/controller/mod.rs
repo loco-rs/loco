@@ -420,6 +420,16 @@ impl IntoResponse for Error {
                 (err.status(), ErrorDetail::with_reason("Bad Request"))
             }
 
+            Self::Multipart(err) => {
+                tracing::debug!(err = scrub::text(&err.body_text()), "multipart error");
+                let reason = if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
+                    "payload_too_large"
+                } else {
+                    "Bad Request"
+                };
+                (err.status(), ErrorDetail::with_reason(reason))
+            }
+
             Self::Validation(ref errors) => validation_error_response(errors),
 
             #[cfg(loco_db)]

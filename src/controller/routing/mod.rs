@@ -2,6 +2,7 @@
 //! [`Route`] knows its verbs, [`Pattern`], name, controller and action, and
 //! what it runs ([`Endpoint`]).
 
+mod args;
 mod compile;
 pub(crate) mod params;
 mod pattern;

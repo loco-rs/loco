@@ -58,6 +58,7 @@ impl<H, T> RouteHandler<T> for H where H: axum::handler::Handler<T, AppContext> 
 pub struct HandlerTarget {
     id: TypeId,
     type_name: &'static str,
+    args: &'static str,
     make: MakeFn,
 }
 
@@ -70,6 +71,7 @@ impl HandlerTarget {
         Self {
             id: TypeId::of::<H>(),
             type_name: std::any::type_name::<H>(),
+            args: std::any::type_name::<T>(),
             make: Arc::new(move |verbs: Verbs| {
                 verbs.filter().map_or_else(
                     || axum::routing::any(handler.clone()),
@@ -89,6 +91,11 @@ impl HandlerTarget {
     #[must_use]
     pub fn type_name(&self) -> &'static str {
         self.type_name
+    }
+
+    /// The types of the handler's arguments, as one tuple.
+    pub(super) fn args(&self) -> &'static str {
+        self.args
     }
 
     /// The axum method router that serves `verbs` with this handler.

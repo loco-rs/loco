@@ -23,6 +23,7 @@ use regex::Regex;
 use super::{
     compile::anchored,
     params::{fill, name_matches, PathArgs, PathParams},
+    pattern::Segment,
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
@@ -184,7 +185,18 @@ impl RouteTable {
     #[must_use]
     pub fn recognize(&self, method: &Method, path: &str) -> Option<Recognized<'_>> {
         let path = path.split(['?', '#']).next().unwrap_or(path);
-        let found = self.0.matcher.at(path).ok()?;
+        // `/posts/` is `/posts`, unless the slash belongs to a glob or a mount.
+        let found = path
+            .strip_suffix('/')
+            .and_then(|path| self.0.matcher.at(path).ok())
+            .filter(|found| {
+                found.value.iter().all(|&i| {
+                    let route = &self.0.routes[i];
+                    !matches!(route.endpoint(), Endpoint::Mount(_))
+                        && !matches!(route.path().segments().last(), Some(Segment::Glob(_)))
+                })
+            })
+            .or_else(|| self.0.matcher.at(path).ok())?;
         let values: Vec<(String, String)> = found
             .params
             .iter()
@@ -553,6 +565,17 @@ mod tests {
             nested.params(),
             &[("id".into(), "1".into()), ("comment_id".into(), "9".into())]
         );
+    }
+
+    #[test]
+    fn recognizes_a_trailing_slash() {
+        let table = table();
+        let hit = table.recognize(&Method::GET, "/posts/7/").unwrap();
+        assert_eq!(hit.param("id"), Some("7"));
+        assert!(table.recognize(&Method::GET, "/posts/?page=2").is_some());
+        assert!(table.recognize(&Method::GET, "/posts//").is_none());
+        let hit = table.recognize(&Method::GET, "/files/a/").unwrap();
+        assert_eq!(hit.param("path"), Some("a/"));
     }
 
     #[test]

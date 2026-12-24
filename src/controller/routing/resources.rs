@@ -345,7 +345,8 @@ impl Resources {
 
     /// Requires the parameter `param` of this resource's routes to match
     /// `regex` in full: Rails' `constraints: { id: /\d+/ }`. Routes without
-    /// that parameter are left alone.
+    /// that parameter are left alone; a name that is in none of them stops
+    /// the boot.
     pub fn constraint(
         &mut self,
         param: impl Into<Cow<'static, str>>,
@@ -475,6 +476,12 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
     };
 
     let mut taken: HashSet<String> = HashSet::new();
+    // The key may be constrained on a resource drawn without members. Any
+    // other name no route has is a mistake: it goes to the last route, for
+    // the check at boot to refuse.
+    let mut unused: Vec<_> = res.param_constraints.clone();
+    unused.retain(|(field, _)| field != param);
+    let mut placed = false;
     let mut place = |set: &mut RouteSet,
                      mut route: Route,
                      path: &str,
@@ -490,8 +497,10 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
         for (field, regex) in &res.param_constraints {
             if Pattern::parse(path).has_param(field) {
                 route.constraint(field.clone(), regex.clone());
+                unused.retain(|(name, _)| name != field);
             }
         }
+        placed = true;
     };
 
     // Rails draws what the block says first, then the standard actions.
@@ -543,6 +552,11 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
             }
         };
         place(set, route, &path, Some(name), &res);
+    }
+    if placed && let Some(route) = set.last_mut() {
+        for (field, regex) in unused {
+            route.constraint(field, regex);
+        }
     }
 }
 

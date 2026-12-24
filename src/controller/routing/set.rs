@@ -468,8 +468,10 @@ impl RouteSet {
 
     /// Runs every check the boot runs: errors (a verb and path drawn twice,
     /// paths axum refuses, duplicate names, a redirect target with params
-    /// the source lacks) and warnings (a route Rails would never reach, a
-    /// constraint on a missing param), each with the routes' `file:line`.
+    /// the source lacks, a constraint on a param the path lacks, a handler
+    /// whose `Path` or `Record` the path cannot fill) and warnings (a route
+    /// Rails would never reach), each with the routes' `file:line`. A
+    /// `Path<Struct>` is not checked: its fields are not known here.
     #[must_use]
     pub fn check(&self) -> RouteCheck {
         compile::check(&self.clone().into_routes())
@@ -519,6 +521,11 @@ impl RouteSet {
     /// Wraps every route of the current scope in an already built layer.
     pub(crate) fn push_scope_layer(&mut self, layer: LayerFn) {
         self.current_mut().layers.push(layer);
+    }
+
+    /// The route drawn last.
+    pub(crate) fn last_mut(&mut self) -> Option<&mut Route> {
+        self.routes.last_mut()
     }
 
     /// Adds `constraint` to every route of the current scope.

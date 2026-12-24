@@ -24,16 +24,23 @@ use axum::{
     extract::{FromRequestParts, RawPathParams},
     http::request::Parts,
 };
-use loco_orm::Keyed;
+use loco_orm::{
+    types::{LogicalType, SqlType},
+    Keyed,
+};
 
 use crate::{controller::RouteInfo, Error};
 
 /// The record whose key is in the request's path, found by primary key.
 ///
+/// An integer key is read from the front of the parameter, as Rails does, so
+/// a path made from a record's `to_param` finds it: `/posts/1-first-post` is
+/// post 1. Any other key is the whole parameter.
+///
 /// A key that does not parse as the model's key type (`/posts/abc` for an
 /// integer key) and a key with no row both answer `404`, as Rails'
-/// `RecordNotFound`. A route with no such path parameter is a programming
-/// error and answers `500`.
+/// `RecordNotFound`; one that is not UTF-8 answers `400`. A route with no
+/// such path parameter is refused at boot.
 #[derive(Debug, Clone)]
 pub struct Record<T>(pub T);
 
@@ -49,7 +56,7 @@ where
         let name = RouteInfo::of(parts).map_or("id", RouteInfo::param);
         let params = RawPathParams::from_request_parts(parts, state)
             .await
-            .map_err(|err| Error::Message(err.to_string()))?;
+            .map_err(|err| Error::BadRequest(err.to_string()))?;
         let raw = params
             .iter()
             .find_map(|(key, value)| (key == name).then(|| value.to_owned()))
@@ -58,9 +65,49 @@ where
                 tracing::error!("{message}");
                 Error::Message(message)
             })?;
-        let key = raw.parse::<T::Key>().map_err(|_| Error::NotFound)?;
+        let key = parse_key::<T::Key>(&raw).ok_or(Error::NotFound)?;
         Ok(Self(T::find(key).await?))
     }
+}
+
+fn parse_key<K: FromStr + SqlType>(raw: &str) -> Option<K> {
+    // PostgreSQL has no text with a NUL, so no key has one.
+    if raw.contains('\0') {
+        return None;
+    }
+    if let Ok(key) = raw.parse() {
+        return Some(key);
+    }
+    match K::LOGICAL {
+        LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => {
+            leading_integer(raw)?.parse().ok()
+        }
+        _ => None,
+    }
+}
+
+/// The integer `text` starts with: Ruby's `String#to_i`, but `None` where
+/// that gives 0 for a text that starts with none.
+fn leading_integer(text: &str) -> Option<String> {
+    let text = text.trim_ascii_start();
+    let (sign, rest) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text.strip_prefix('+').unwrap_or(text)),
+    };
+    let mut digits = String::from(sign);
+    let mut chars = rest.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c.is_ascii_digit() {
+            digits.push(c);
+        } else if c != '_'
+            || digits.len() == sign.len()
+            || !chars.peek().is_some_and(char::is_ascii_digit)
+        {
+            // One underscore may stand between two digits.
+            break;
+        }
+    }
+    (digits.len() > sign.len()).then_some(digits)
 }
 
 #[cfg(test)]
@@ -82,6 +129,16 @@ mod tests {
         pub title: String,
     }
 
+    #[model(crate = loco_orm)]
+    pub struct Tag {
+        pub id: Id<Tag, String>,
+        pub title: String,
+    }
+
+    async fn tag(Record(tag): Record<Tag>) -> Result<Response> {
+        format::text(&tag.title)
+    }
+
     async fn show(Record(note): Record<Note>) -> Result<Response> {
         format::text(&note.title)
     }
@@ -100,10 +157,16 @@ mod tests {
             .execute("INSERT INTO notes (title) VALUES ('first')")
             .await
             .expect("insert");
+        for sql in [
+            "CREATE TABLE tags (id text primary key not null, title text not null)",
+            "INSERT INTO tags (id, title) VALUES ('1', 'one')",
+        ] {
+            ctx.db.raw_connection().execute(sql).await.expect("tags");
+        }
         let mut routes = RouteSet::new();
         routes.get("/notes/{id}", show);
         routes.get("/by/{note_id}", show).param("note_id");
-        routes.get("/none/{slug}", show);
+        routes.get("/tags/{id}", tag);
         crate::boot::build_router::<tests_cfg::db::AppHook>(routes, ctx, Router::new())
             .expect("router")
     }
@@ -141,8 +204,61 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_route_without_the_key_parameter_is_a_500() {
+    async fn an_integer_key_is_read_from_the_front_of_a_to_param_id() {
         let router = router().await;
-        assert_eq!(get_path(&router, "/none/1").await.0, 500);
+        for path in [
+            "/notes/1-first-note",
+            "/notes/1.json",
+            "/notes/01",
+            "/notes/+1",
+            "/notes/1/",
+        ] {
+            assert_eq!(
+                get_path(&router, path).await,
+                (200, "first".into()),
+                "{path}"
+            );
+        }
+        for path in [
+            "/notes/-first",
+            "/notes/first-1",
+            "/notes/99999999999999999999",
+            "/notes/99999999999999999999-a",
+            "/notes/%D9%A1",
+        ] {
+            assert_eq!(get_path(&router, path).await.0, 404, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_leading_integer_is_what_ruby_reads() {
+        for (text, integer) in [
+            ("1-plain", Some("1")),
+            (" -7x", Some("-7")),
+            ("1_000 things", Some("1000")),
+            ("1__0", Some("1")),
+            ("1_", Some("1")),
+            ("_1", None),
+            ("+-1", None),
+            ("x1", None),
+            ("", None),
+        ] {
+            assert_eq!(leading_integer(text).as_deref(), integer, "{text:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_text_key_is_compared_whole() {
+        let router = router().await;
+        assert_eq!(get_path(&router, "/tags/1").await, (200, "one".into()));
+        assert_eq!(get_path(&router, "/tags/1-plain").await.0, 404);
+    }
+
+    #[tokio::test]
+    async fn a_key_that_is_not_utf8_is_a_400() {
+        let router = router().await;
+        assert_eq!(get_path(&router, "/notes/%FF").await.0, 400);
+        assert_eq!(get_path(&router, "/tags/%FF").await.0, 400);
+        assert_eq!(get_path(&router, "/tags/a%00").await.0, 404);
     }
 }
