@@ -157,6 +157,28 @@ impl Raw for PgLink {
     }
 }
 
+/// sqlx's `fetch_all`, except that other tasks get their turn. A read that finds data does not wait,
+/// so with a server as fast as this side `fetch_all` keeps the thread for the whole result, and no
+/// timeout around it can fire.
+macro_rules! read_all {
+    ($rows:expr) => {{
+        let mut rows = $rows;
+        let mut all = Vec::new();
+        loop {
+            match std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+                Some(Ok(row)) => all.push(row),
+                Some(Err(error)) => break Err(error),
+                None => break Ok(all),
+            }
+            // A turn costs more than a row: not for every one.
+            if all.len() % 8 == 0 {
+                tokio::task::consume_budget().await;
+            }
+        }
+    }};
+}
+use read_all;
+
 /// The one way a statement text built at run time goes to sqlx. A NUL character is refused here:
 /// `sqlite3_prepare_v3` stops at it and reports success with no statement and nothing consumed,
 /// and sqlx then asks for the rest of the text for ever; PostgreSQL's protocol ends the text
@@ -393,7 +415,8 @@ enum Cursor {
     Direct(Box<sqlite::DirectCursor>),
     Live {
         rows: tokio::sync::mpsc::Receiver<Result<Row>>,
-        task: tokio::task::JoinHandle<()>,
+        /// Stopped with the cursor. `None`: it sees the receiver go and ends by itself.
+        task: Option<tokio::task::JoinHandle<()>>,
     },
 }
 
@@ -415,7 +438,10 @@ impl RowCursor {
 
 impl Drop for RowCursor {
     fn drop(&mut self) {
-        if let Cursor::Live { task, .. } = &self.0 {
+        if let Cursor::Live {
+            task: Some(task), ..
+        } = &self.0
+        {
             task.abort();
         }
     }
@@ -469,7 +495,9 @@ impl Pool {
                     Ok(rows) => return Ok(RowCursor(Cursor::Direct(Box::new(rows)))),
                     Err(conn) => conn,
                 };
-                tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
+                Some(tokio::spawn(async move {
+                    sqlite::stream_into(&mut *conn, statement, tx).await;
+                }))
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -481,7 +509,8 @@ impl Pool {
                     if postgres::stream_into(&mut **on, statement, tx, &opts).await {
                         on.land(slots::End::Answered);
                     }
-                })
+                });
+                None
             }
         };
         Ok(RowCursor(Cursor::Live { rows, task }))
@@ -751,7 +780,8 @@ impl Pool {
                     copy(&mut conn, plan, statement, copy_at).await
                 } else {
                     let mut conn = pg_acquire(pool, copy_at).await?;
-                    let mut on = flight(&mut conn).await?;
+                    let brief = postgres::answers_briefly(statement.sql.as_str());
+                    let mut on = flight(&mut conn).await?.brief(brief);
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
@@ -1115,7 +1145,8 @@ impl Conn {
                 if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
                     return copy(live(slot)?, plan, statement, copy_at).await;
                 }
-                let mut on = flight(live(slot)?).await?;
+                let brief = postgres::answers_briefly(statement.sql.as_str());
+                let mut on = flight(live(slot)?).await?.brief(brief);
                 let out = bounded(
                     copy_at.timeout,
                     Phase::AutocommitWrite,
@@ -1309,7 +1340,8 @@ impl Tx {
                 if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
                     return copy(tx_lease(slot)?, plan, statement, copy_at).await;
                 }
-                let mut on = flight(tx_lease(slot)?).await?;
+                let brief = postgres::answers_briefly(statement.sql.as_str());
+                let mut on = flight(tx_lease(slot)?).await?.brief(brief);
                 let out = bounded(
                     copy_at.timeout,
                     Phase::InTransaction,
@@ -1428,7 +1460,7 @@ async fn copy(
     statement: Statement,
     opts: &PgOpts,
 ) -> Result<u64> {
-    let mut on = flight(conn).await?.fatal();
+    let mut on = flight(conn).await?.fatal().brief(true);
     let out = postgres::copy_or_run(&mut on, plan, statement, opts).await;
     landed(on, None, out)
 }

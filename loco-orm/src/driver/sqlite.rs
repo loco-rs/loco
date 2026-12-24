@@ -553,10 +553,8 @@ where
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let started = std::time::Instant::now();
-    let rows = query
-        .fetch_all(executor)
-        .await
-        .map_err(|e| failed(e, &sql, read, started))?;
+    let rows =
+        super::read_all!(query.fetch(executor)).map_err(|e| failed(e, &sql, read, started))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))

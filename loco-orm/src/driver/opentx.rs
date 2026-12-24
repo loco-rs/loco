@@ -10,7 +10,7 @@ async fn send<C>(conn: &mut super::slots::Lease<C>, sql: String) -> Result<(), s
 where
     C: super::slots::SlotConn + super::Raw,
 {
-    let mut on = conn.flight();
+    let mut on = conn.flight().brief(true);
     let out = on.raw_sql(sql).await;
     on.land(match &out {
         Ok(()) | Err(sqlx::Error::Database(_)) => super::slots::End::Answered,

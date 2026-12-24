@@ -43,6 +43,7 @@ mod model_callbacks;
 mod p1_direct_reads;
 mod p1_direct_reads_taint;
 mod pool_dropped;
+mod pool_flood;
 mod proof_pg;
 mod qr_pg_unlogged;
 mod qr_pool_runtime;

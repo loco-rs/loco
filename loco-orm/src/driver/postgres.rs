@@ -54,13 +54,13 @@ struct Canceller {
 #[derive(Default)]
 struct CancelQueue {
     running: bool,
-    calls: Vec<(i64, tokio::sync::oneshot::Sender<()>)>,
+    calls: Vec<(i64, tokio::sync::oneshot::Sender<bool>)>,
 }
 
 impl CancelQueue {
     /// The calls still wanted, without those that were taken back. With none left the worker is
     /// done, and the next call starts another.
-    fn take(&mut self) -> Vec<(i64, tokio::sync::oneshot::Sender<()>)> {
+    fn take(&mut self) -> Vec<(i64, tokio::sync::oneshot::Sender<bool>)> {
         self.calls.retain(|(_, done)| !done.is_closed());
         self.running = !self.calls.is_empty();
         std::mem::take(&mut self.calls)
@@ -74,8 +74,8 @@ impl Canceller {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Returns once the server has signalled `pid`, or the attempt failed.
-    async fn cancel(self: std::sync::Arc<Self>, pid: i64) {
+    /// `true` once the server has signalled `pid`, `false` when the attempt failed.
+    async fn cancel(self: std::sync::Arc<Self>, pid: i64) -> bool {
         let (tx, done) = tokio::sync::oneshot::channel();
         let start = {
             let mut queue = self.queue();
@@ -85,7 +85,7 @@ impl Canceller {
         if start {
             tokio::spawn(async move { self.work().await });
         }
-        let _ = done.await;
+        done.await.unwrap_or(false)
     }
 
     async fn work(&self) {
@@ -124,6 +124,9 @@ impl Canceller {
                     .execute(&mut conn);
             if !matches!(tokio::time::timeout(self.limit, sent).await, Ok(Ok(_))) {
                 return;
+            }
+            for (_, done) in calls {
+                let _ = done.send(true);
             }
             calls = self.queue().take();
         }
@@ -555,9 +558,7 @@ where
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .fetch_all(executor)
-            .await
+        super::read_all!(query.fetch(executor))
             .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
     })
     .await;
@@ -735,6 +736,18 @@ async fn copy_or_run_inner(
     Ok(done.rows_affected())
 }
 
+/// Whether the answer to `sql` is short whatever it does: it writes and returns no rows.
+pub(super) fn answers_briefly(sql: &str) -> bool {
+    let word = sql.split_whitespace().next().unwrap_or_default();
+    ["insert", "update", "delete"]
+        .iter()
+        .any(|w| word.eq_ignore_ascii_case(w))
+        && !sql.to_ascii_lowercase().contains("returning")
+}
+
+/// How long the rest of a stream nobody listens to is read before its statement is stopped.
+const STREAM_GRACE: std::time::Duration = std::time::Duration::from_millis(10);
+
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the
 /// connection stays with this task until the cursor is drained or dropped. `false`: it stopped with
 /// rows still to come.
@@ -763,7 +776,20 @@ where
     let mut ended = true;
     let result = super::warnings::watch(&cfg.warnings, &sql, async {
         let mut rows = query.fetch(executor);
-        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+        let mut left = std::pin::pin!(out.closed());
+        loop {
+            // `None`: the receiver left while the server was still working.
+            let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
+                std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
+                ready => ready.map(Some),
+            });
+            let Some(next) = next.await else {
+                ended = rest_ends(&mut rows).await;
+                return Err(crate::error::Error::PoolClosed);
+            };
+            let Some(next) = next else {
+                return Ok(());
+            };
             let item = match next {
                 Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
                 Err(e) => Err(super::attach(
@@ -778,20 +804,55 @@ where
                 Err(crate::error::Error::ConnectionLost { .. } | crate::error::Error::PoolClosed)
             );
             let failed = item.is_err();
-            let left = out.send(item).await.is_err();
-            if left || failed {
-                ended &= failed;
+            let gone = out.send(item).await.is_err();
+            if gone && !failed {
+                ended = rest_ends(&mut rows).await;
+            }
+            if gone || failed {
                 // Already reported (or nobody is listening): no warning verdict on top.
                 return Err(crate::error::Error::PoolClosed);
             }
         }
-        Ok(())
     })
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
     }
     ended
+}
+
+type Rows<'a, T> = std::pin::Pin<Box<dyn futures_core::Stream<Item = T> + Send + 'a>>;
+
+/// Read the rows nobody wants any more, for a moment: often the server has sent the last one
+/// already. `true` when the statement has ended and the connection is ready for the next one.
+async fn rest_ends(rows: &mut Rows<'_, std::result::Result<PgRow, sqlx::Error>>) -> bool {
+    let rest = async {
+        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+            if let Err(error) = next {
+                return matches!(error, sqlx::Error::Database(_));
+            }
+            tokio::task::consume_budget().await;
+        }
+        true
+    };
+    matches!(tokio::time::timeout(STREAM_GRACE, rest).await, Ok(true))
+}
+
+/// Read an answer to its end and return the number of rows the statement changed.
+async fn read_past(
+    mut answer: Rows<
+        '_,
+        std::result::Result<sqlx::Either<sqlx::postgres::PgQueryResult, PgRow>, sqlx::Error>,
+    >,
+) -> std::result::Result<u64, sqlx::Error> {
+    let mut changed = 0;
+    while let Some(next) = std::future::poll_fn(|cx| answer.as_mut().poll_next(cx)).await {
+        match next? {
+            sqlx::Either::Left(done) => changed += done.rows_affected(),
+            sqlx::Either::Right(_) => tokio::task::consume_budget().await,
+        }
+    }
+    Ok(changed)
 }
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
@@ -849,8 +910,7 @@ where
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .execute(executor)
+        read_past(sqlx::Executor::fetch_many(executor, query))
             .await
             .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
     })
@@ -859,7 +919,7 @@ where
         Ok(done) => done,
         Err(error) => return Err(rejected.named(error, &statement, cfg).await),
     };
-    Ok(done.rows_affected())
+    Ok(done)
 }
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {
