@@ -554,7 +554,7 @@ impl<D: Driver> Worker<D> {
             name: &job.name,
             id: &job.id,
             // The runs before this one that failed.
-            attempt: u32::try_from(job.attempts).unwrap_or(0).saturating_add(1),
+            attempt: job.attempts.saturating_add(1),
             request_id: crate::jobs::envelope_request_id(&job.data),
         };
         let Some(handler) = self.handlers.get(&job.name) else {

@@ -195,7 +195,7 @@ async fn a_request_logs_one_rails_block() {
         r#""password":"[FILTERED]""#,
         r#""title":"new""#,
         "Note Load (",
-        "/*action:update,controller:api/notes*/",
+        "/*action:update,controller:api/notes,request_id:4f1c*/",
         "src/instrumentation/tests.rs:",
         "Enqueued NotifyJob (note 1)",
         "Completed 200 OK in ",
@@ -391,4 +391,68 @@ async fn a_drawn_route_names_its_action_and_the_jobs_it_queued() {
     ] {
         assert!(log.contains(expected), "missing {expected}:\n{log}");
     }
+}
+
+struct ReadNotesJob;
+
+impl crate::jobs::Job for ReadNotesJob {
+    type Args = Note;
+
+    async fn perform(_ctx: &AppContext, note: Note) -> Result<()> {
+        Note::find(note.id).await?;
+        tracing::info!("read the note");
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_jobs_lines_and_statements_name_the_request_that_queued_it() {
+    let mut ctx = context(Format::Rails, Environment::Test).await;
+    ctx.config.workers.mode = crate::config::WorkerMode::ForegroundBlocking;
+    let note = Note::find(1).on(&ctx.db).await.expect("the note");
+    let buffer = Buffer::default();
+    let subscriber = tracing_subscriber::registry()
+        .with(crate::logger::init_layer(
+            buffer.clone(),
+            &Format::Compact,
+            false,
+        ))
+        // What a level of debug sets with the spans for an exporter off.
+        .with(tracing_subscriber::EnvFilter::new(
+            "loco_rs=debug,loco_rs::span=off",
+        ));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let queued = async { <ReadNotesJob as crate::jobs::Job>::perform_later(&ctx, &note).await };
+    crate::bgworker::execution::queued_by(Some("4f1c".into()), queued)
+        .await
+        .expect("the job runs");
+    drop(guard);
+
+    let log = buffer.text();
+    let line = |text: &str| {
+        let mut lines = log.lines().filter(|line| line.contains(text));
+        lines
+            .next_back()
+            .unwrap_or_else(|| panic!("no {text}:\n{log}"))
+    };
+    let own = line("read the note");
+    assert!(own.contains("job=\"ReadNotesJob\""), "{own}");
+    assert!(own.contains("job_id="), "{own}");
+    assert!(own.contains("request_id=\"4f1c\""), "{own}");
+
+    let loads: Vec<&str> = log.lines().filter(|l| l.contains("Note Load (")).collect();
+    assert_eq!(loads.len(), 2, "its argument and its own:\n{log}");
+    for load in &loads {
+        assert!(
+            load.contains("/*job:ReadNotesJob,request_id:4f1c*/"),
+            "{load}"
+        );
+    }
+    // Loco finds the argument: no line of the app does.
+    assert!(!loads[0].contains(".rs:"), "{}", loads[0]);
+    assert!(
+        loads[1].contains("src/instrumentation/tests.rs:"),
+        "{}",
+        loads[1]
+    );
 }

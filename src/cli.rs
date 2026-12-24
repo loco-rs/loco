@@ -2069,7 +2069,7 @@ fn job_details(job: &JobView) -> String {
     };
     let mut out = format!(
         "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
-         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nrequest:  {}\nargs:     {}",
         job.id,
         job.name,
         job.queue,
@@ -2080,6 +2080,7 @@ fn job_details(job: &JobView) -> String {
         job.run_at.to_rfc3339(),
         time(job.created_at),
         time(job.updated_at),
+        job.request_id.as_deref().unwrap_or("-"),
         job.args
     );
     if let Some(error) = &job.last_error {

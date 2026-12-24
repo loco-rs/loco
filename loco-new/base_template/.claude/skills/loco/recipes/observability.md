@@ -25,9 +25,13 @@ middleware: both are built in.
 ## Tags and traces
 
 - `database.query_log_tags: true` ends each statement with
-  `/*action:show,controller:posts*/` (or `job:..`).
-- Spans: `process_action.controller`, `sql.orm`, `perform.job`,
-  `deliver.mailer`. On with `format: rails`, else `logger.spans: true`. Add an
+  `/*action:show,controller:posts,request_id:5b0c..*/` (or `job:..`). It turns
+  prepared statements off, as in Rails.
+- From a request to its jobs: a job keeps the id of the request that queued it.
+  It is on every line the job logs (`job`, `job_id`, `request_id`), in the tags
+  of its SQL, and in `cargo loco jobs show <id>` and `cargo loco jobs list --json`.
+- Spans: `process_action.controller`, `sql.orm`, `deliver.mailer`. On with
+  `format: rails`, else `logger.spans: true`. `perform.job` is always on. Add an
   exporter layer in `Hooks::log_layers`.
 
 ## Reporting errors

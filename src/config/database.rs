@@ -89,7 +89,9 @@ pub struct Database {
     pub strict_loading_by_default: bool,
 
     /// Rails' `query_log_tags_enabled`: end each statement with a comment
-    /// naming what sent it, `/*action:show,controller:posts*/`.
+    /// naming what sent it, `/*action:show,controller:posts,request_id:5b0c*/`.
+    /// A job's statements have the job, and the request that queued it. As in
+    /// Rails, the database keeps no prepared statements while this is on.
     #[serde(default)]
     pub query_log_tags: bool,
 }

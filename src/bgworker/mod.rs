@@ -332,18 +332,19 @@ where
 }
 
 /// Run a job inside its `perform.job` span, with its statements tagged and as
-/// work of the request that queued it.
+/// work of the request that queued it. The span is always on, as a request's
+/// is: what the job logs says which job and which request it is about.
 pub(crate) async fn performing<F: std::future::Future>(
     name: &'static str,
     id: &str,
     request_id: Option<Arc<str>>,
     job: F,
 ) -> F::Output {
-    let span = tracing::info_span!(
-        target: "loco_rs::span",
+    let span = tracing::error_span!(
         "perform.job",
         job = name,
-        job.id = id,
+        job_id = id,
+        request_id = request_id.as_deref(),
         otel.kind = "consumer"
     );
     #[cfg(loco_db)]

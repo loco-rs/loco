@@ -41,12 +41,15 @@ database:
 ```
 
 ```sql
-SELECT .. /*action:show,controller:posts*/
+SELECT .. /*action:show,controller:posts,request_id:5b0c..*/
+SELECT .. /*job:NotifySubscribersJob,request_id:5b0c..*/
 ```
+
+A job's statements carry the id of the request that queued it. The id makes each statement's text new, so with tags on the database keeps no prepared statements, as in Rails.
 
 ## 3. Export traces
 
-The same work shows as `tracing` spans: `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`. They are on with `format: rails`; with another format set `logger.spans: true`. Add an exporter, such as OpenTelemetry, in `Hooks::log_layers`, which returns extra `tracing` layers.
+The same work shows as `tracing` spans: `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`. `perform.job` is always on, so every line a job logs has its `job`, `job_id` and the `request_id` that queued it. The others are on with `format: rails`; with another format set `logger.spans: true`. Add an exporter, such as OpenTelemetry, in `Hooks::log_layers`, which returns extra `tracing` layers.
 
 ## 4. Read the error page in development
 
