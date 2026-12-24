@@ -7,7 +7,8 @@
 # OLD and NEW are trace roots (`traces/`), REL limits the comparison to `sqlite/enum_test.json` and so on.
 #
 # Classes:
-#   volatile  the item is marked volatile where it differs (clock, random ids, order-dependent ids)
+#   volatile  the item is marked volatile where it differs (clock, random ids, order-dependent ids), or the test is in
+#             varies.tsv with the field that differs
 #   marks     the recorded values agree, only the volatile marks differ
 #   detail    the same object, recorded with more (`__opaque` became `__struct`, `__object`, ..., or a line number)
 #   order     the same members in another order, in a test named in unordered.tsv
@@ -25,7 +26,29 @@ module TraceDiff
   TAGS = %w[__opaque __struct __object __type __node __column __where_clause __pairs].freeze
   UNORDERED = File.readlines(File.join(__dir__, "../unordered.tsv"), chomp: true)
     .reject { |l| l.start_with?("#") }.to_h { |l| l.split("\t", 2) }.freeze
+  VARIES = File.readlines(File.join(__dir__, "../varies.tsv"), chomp: true)
+    .reject { |l| l.start_with?("#") }.to_h { |l| id, fields, = l.split("\t"); [id, fields.split] }.freeze
+  LOG_LINE = /\A[A-Z], \[\S+ #\d+\]/
   module_function
+
+  # What moves in any test. The fixtures switch the triggers of every table off and on, also of those that other tests
+  # left behind; a logged statement has its time; and the position of a match in a log line depends on the number of
+  # digits of the process id.
+  def steady(value)
+    case value
+    when Array then value.map { |v| steady(v) }
+    when Hash
+      out = value.transform_values { |v| steady(v) }
+      if out["kind"] == "assert_match" && LOG_LINE.match?(out["value"].to_s) && out["inner"].is_a?(Array)
+        out["inner"] = out["inner"].map { |i| i["value"].is_a?(Integer) ? i.merge("value" => "position") : i }
+      end
+      out
+    when String
+      value.gsub(/(?:ALTER TABLE \S+ (DISABLE|ENABLE) TRIGGER ALL;?)+/, 'ALTER TABLE .. \1 TRIGGER ALL')
+        .gsub(/\(\d+\.\d+ms\)/, "(..ms)")
+    else value
+    end
+  end
 
   # A test of unordered.tsv with every list sorted, and its assertions sorted within one line.
   def sorted(value)
@@ -102,7 +125,8 @@ module TraceDiff
     a = old["tests"].to_h { |t| [t["id"], t] }
     b = new["tests"].to_h { |t| [t["id"], t] }
     (a.keys | b.keys).each do |id|
-      x, y = a[id], b[id]
+      x, y = steady(a[id]), steady(b[id])
+      varies = VARIES.fetch(id, [])
       next out << [:answer, id, "test", "present", !x.nil?, !y.nil?] unless x && y
       if UNORDERED.key?(id) && x != y
         x, y = canonical(x), canonical(y)
@@ -113,7 +137,7 @@ module TraceDiff
       out << [:marks, id, "test", mark, x[mark], y[mark]] if x[mark] != y[mark]
       %w[line outcome message trailing_statements schema_queries flaky unstable].each do |k|
         next if x[k] == y[k]
-        noisy = k == "schema_queries" && (x["schema_queries_volatile"] || (!strict && y["schema_queries_volatile"]))
+        noisy = k == "schema_queries" && (varies.include?(k) || x["schema_queries_volatile"] || (!strict && y["schema_queries_volatile"]))
         out << [loose || noisy ? :volatile : :answer, id, "test", k, x[k], y[k]]
       end
       (x.keys | y.keys).select { |k| x[k].is_a?(Array) || y[k].is_a?(Array) }.each do |field|
@@ -138,9 +162,12 @@ module TraceDiff
         end
         (i.keys | j.keys).each do |k|
           if i[k] && j[k]
-            compare_item(i[k], j[k], strict).each { |c| out << [c[0], id, "#{field} L#{k}", *c[1..]] }
+            compare_item(i[k], j[k], strict).each do |c|
+              kind = c[0] == :answer && varies.include?(c[1][/\A\w+/]) ? :volatile : c[0]
+              out << [kind, id, "#{field} L#{k}", *c[1..]]
+            end
           else
-            vol = loose || i[k]&.fetch("volatile", nil) || (!strict && j[k]&.fetch("volatile", nil))
+            vol = loose || varies.include?("present") || i[k]&.fetch("volatile", nil) || (!strict && j[k]&.fetch("volatile", nil))
             out << [vol ? :volatile : :answer, id, "#{field} L#{k}", "present", !i[k].nil?, !j[k].nil?]
           end
         end
@@ -163,6 +190,25 @@ if $PROGRAM_NAME == __FILE__
       got = TraceDiff.compare(trace.({}), trace.(*fresh), true).map { |c, _, _, *rest| [c, *rest] }
       abort "#{fresh}: #{got}, not #{want}" unless got == want
     end
+    # A listed field may differ, the others may not.
+    named = TraceDiff::VARIES.find { |_, fields| fields == ["statements"] }.first
+    test = ->(item, id = named) { { "tests" => [{ "id" => id, "outcome" => "pass", "assertions" => [{ "line" => 1 }.merge(item)] }] } }
+    one = ->(x, y, id = named) { TraceDiff.compare(test.(x, id), test.(y, id), true).map(&:first) }
+    log = ->(pid, at) { { "kind" => "assert_match", "value" => "D, [2026-01-01T00:00:00.1 ##{pid}] DEBUG -- : x", "inner" => [{ "value" => at }] } }
+    triggers = ->(*tables) { { "statements" => [{ "sql" => tables.map { |t| "ALTER TABLE \"#{t}\" DISABLE TRIGGER ALL" }.join(";") }] } }
+    {
+      [{ "statements" => [1] }, { "statements" => [2] }] => [:volatile],
+      [{ "statements" => [1] }, { "statements" => [2] }, "T#a"] => [:answer],
+      [{ "value" => 1 }, { "value" => 2 }] => [:answer],
+      [triggers.("a"), triggers.("a", "b"), "T#a"] => [],
+      [{ "value" => "Load (0.1ms)  SELECT 1" }, { "value" => "Load (12.3ms)  SELECT 1" }, "T#a"] => [],
+      [{ "value" => "Load (0.1ms)  SELECT 1" }, { "value" => "Load (0.1ms)  SELECT 2" }, "T#a"] => [:answer],
+      [log.(1234, 5), log.(1234, 6), "T#a"] => [],
+      [log.(1234, 5), log.(1234, nil), "T#a"] => [:answer],
+    }.each { |args, want| (got = one.(*args)) == want or abort "#{args}: #{got}, not #{want}" }
+    ids = Dir[File.join(__dir__, "../traces/{sqlite,postgres}/**/*.json")].flat_map { |f| File.read(f).scan(/^      "id": (".*"),$/).map { |(id)| JSON.parse(id) } }
+    gone = (TraceDiff::VARIES.keys | TraceDiff::UNORDERED.keys) - ids
+    abort "not in any trace: #{gone}" if gone.any?
     puts "diff_traces.rb self-test: ok"
     exit
   end

@@ -46,7 +46,8 @@ writes under another directory; `ruby bin/diff_traces.rb --list traces <dir>` th
 difference from the committed traces into `volatile`, `marks` (only the marks differ), `detail`
 (the same object, described further), `order` (the same members in another order, only in the tests
 that `unordered.tsv` names) and `answer` (anything else). Floats less than 1e-9 apart are equal: they
-are differences of the monotonic clock. `--list` prints all but the `volatile` and `order` ones.
+are differences of the monotonic clock. A few fields that differ for a reason outside the test (statements of several
+threads, a measured time) are listed in `varies.tsv` and count as `volatile`. `--list` prints all but the `volatile` and `order` ones.
 `ruby bin/copy_marks.rb traces <dir>` takes over the `schema_queries_volatile` marks that a fresh
 recording adds, and nothing else. Only
 `ruby -Itest` on Rails' test files is executed (D5); no Rails `bin/` or rake
@@ -80,6 +81,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 | `lib/typed_values.rb` | assertions whose compared value Rails throws away (a regexp match, a block): what is recorded for each |
 | `modes.tsv` | the files that a plain recording gets wrong or cannot see: tests run in a fork, tests recorded alone on a fresh database, tests recorded under `PRAGMA reverse_unordered_selects`, tests of PostgreSQL 18 |
 | `unordered.tsv` | tests that record lists of Ruby methods or constants, which have no defined order |
+| `varies.tsv` | tests in which some fields differ between two recordings for a reason outside the test, and why |
 | `bin/record_file.sh`, `bin/record_all.rb`, `record_all.sh`, `record_arel.sh` | drivers: fresh DB per run, two runs, merge |
 | `bin/passes.sh`, `bin/clock.sh` | the two passes, and the shifted clock of the second (sourced by the drivers) |
 | `lib/plain_epoll.c` | preloaded in the shifted PostgreSQL server: without it libfaketime stops the server's timeouts from firing |
