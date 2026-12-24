@@ -2387,18 +2387,29 @@ mod tests {
     }
 
     /// A generated app without a database has fewer commands; `loco new` gives it
-    /// its own copy of the reference.
-    #[cfg(all(feature = "cli", not(any(feature = "console", loco_db))))]
+    /// its own copy of the reference. With its queue in a database it has the
+    /// `db` commands, so the template has a branch for either.
+    #[cfg(all(feature = "cli", not(feature = "console")))]
     #[test]
     fn the_skill_of_an_app_without_a_database_describes_this_command_line() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("loco-new/base_template/skills/cli.md.t");
+        let template = std::fs::read_to_string(&path).expect("reads the template");
+        let (from, to) = if cfg!(loco_db) {
+            (" -%}\n", "{% else -%}\n")
+        } else {
+            ("{% else -%}\n", "{% endif -%}\n")
+        };
+        let start = template.find(from).expect("the branch starts") + from.len();
+        let end = start + template[start..].find(to).expect("the branch ends");
         let now = skills::cli_reference(Cli::command());
         if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
-            std::fs::write(&path, &now).expect("writes the reference");
+            let written = format!("{}{now}{}", &template[..start], &template[end..]);
+            std::fs::write(&path, written).expect("writes the reference");
+            return;
         }
         assert_eq!(
-            std::fs::read_to_string(&path).unwrap_or_default(),
+            &template[start..end],
             now,
             "{} is stale: run `cargo xtask agent-skill`",
             path.display()
