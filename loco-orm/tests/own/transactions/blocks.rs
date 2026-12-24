@@ -216,22 +216,34 @@ async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
             .on(&db)
             .await
             .unwrap();
-        // The save waits for this transaction's lock, so it is sent and not answered.
+        // The save is sent and not answered for a while. On PostgreSQL it waits for a lock. On SQLite a save that
+        // waits for another writer of this process is not sent yet, so a trigger keeps this one busy.
         let lock = other.begin().await.unwrap();
-        raw::execute(match db.dialect() {
-            Dialect::Postgres => "LOCK TABLE rows_of",
-            _ => "DELETE FROM rows_of WHERE id = 0",
-        })
-        .run()
-        .on(&lock)
-        .await
-        .unwrap();
+        if db.dialect() == Dialect::Postgres {
+            raw::execute("LOCK TABLE rows_of")
+                .run()
+                .on(&lock)
+                .await
+                .unwrap();
+        } else {
+            run(
+                &db,
+                "CREATE VIEW slow AS WITH RECURSIVE n(i) AS \
+                 (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000000) SELECT max(i) AS i FROM n",
+            )
+            .await;
+            run(
+                &db,
+                "CREATE TRIGGER slow_save AFTER INSERT ON rows_of BEGIN SELECT i FROM slow; END",
+            )
+            .await;
+        }
         let save = Saved::new()
             .set(Saved::title, title.as_str())
             .create()
             .on(&db)
             .into_future();
-        let dropped = tokio::time::timeout(Duration::from_secs(1), save).await;
+        let dropped = tokio::time::timeout(Duration::from_millis(500), save).await;
         assert!(dropped.is_err(), "{title}: {dropped:?}");
         lock.rollback().await.unwrap();
         db.finish_callbacks().await;
