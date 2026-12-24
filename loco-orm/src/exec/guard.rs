@@ -303,7 +303,7 @@ fn leading_keyword(sql: &str) -> &str {
 /// Whether SQLite counts the rows a statement changes: not those of a `CREATE`, a `PRAGMA`
 /// or a `BEGIN`.
 #[cfg(feature = "sqlite")]
-pub(crate) fn counts_changes(sql: &str) -> bool {
+pub fn counts_changes(sql: &str) -> bool {
     let word = leading_keyword(sql);
     ["insert", "update", "delete", "replace", "with"]
         .iter()

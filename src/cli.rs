@@ -14,7 +14,10 @@
 //! }
 //! ```
 #[cfg(loco_db)]
-use {crate::boot::run_db, crate::db};
+use {
+    crate::boot::{run_db, RunDbCommand},
+    crate::db,
+};
 
 #[cfg(debug_assertions)]
 mod app_update;
@@ -57,7 +60,7 @@ use crate::{
     app::{AppContext, Hooks},
     boot::{
         self, create_app, create_context, list_middlewares, run_scheduler, run_task, start,
-        RunDbCommand, ServeParams, StartMode,
+        ServeParams, StartMode,
     },
     doctor,
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
@@ -666,34 +669,29 @@ impl ComponentArg {
     }
 }
 
+#[cfg(loco_db)]
 #[derive(Subcommand)]
 enum DbCommands {
     /// Create the database
     Create,
     /// Create the database if it is missing, then load the schema (or migrate) and
     /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
-    #[cfg(loco_db)]
     Prepare,
     /// Drop the database
-    #[cfg(loco_db)]
     Drop,
     /// Apply the pending migrations, or go to the version you give
     Migrate {
         /// Migrate up or down to this version; `0` rolls everything back
-        #[cfg(loco_db)]
         #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with_all = ["up", "down"])]
         to: Option<i64>,
         /// Apply this one migration
-        #[cfg(loco_db)]
         #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with = "down")]
         up: Option<i64>,
         /// Roll back this one migration
-        #[cfg(loco_db)]
         #[arg(long, value_name = "VERSION", value_parser = migration_version)]
         down: Option<i64>,
     },
     /// Apply the next pending migration, or add a number to apply several
-    #[cfg(loco_db)]
     Forward {
         /// The number of migrations to apply
         #[arg(default_value_t = 1)]
@@ -707,7 +705,6 @@ enum DbCommands {
         steps: u32,
     },
     /// Roll back the last migrations and apply them again
-    #[cfg(loco_db)]
     Redo {
         /// The number of migrations to redo
         #[arg(default_value_t = 1)]
@@ -716,17 +713,14 @@ enum DbCommands {
     /// Drop everything in the database, reapply all migrations and seed the database
     Reset {
         /// Leave the database without seeds
-        #[cfg(loco_db)]
         #[arg(long)]
         no_seed: bool,
     },
     /// Migration status
     Status,
     /// Print the version of the last applied migration
-    #[cfg(loco_db)]
     Version,
     /// End with status 1 when a migration is not applied, and name it
-    #[cfg(loco_db)]
     AbortIfPendingMigrations,
     /// Truncate data in tables (without dropping)
     Truncate,
@@ -743,19 +737,16 @@ enum DbCommands {
         from: PathBuf,
     },
     /// Dump the database schema to `db/schema.rs` (the default), or load it
-    #[cfg(loco_db)]
     Schema {
         #[command(subcommand)]
         command: Option<SchemaCommands>,
     },
     /// Load the test fixtures into the database
-    #[cfg(loco_db)]
     Fixtures {
         #[command(subcommand)]
         command: FixturesCommands,
     },
     /// Carry over the migration records of a database Loco 1.x migrated
-    #[cfg(loco_db)]
     Migrations {
         #[command(subcommand)]
         command: MigrationsCommands,
@@ -806,6 +797,7 @@ fn migration_version(typed: &str) -> Result<i64, String> {
         .ok_or_else(|| "a version is the number a migration's name starts with".to_string())
 }
 
+#[cfg(loco_db)]
 impl From<DbCommands> for RunDbCommand {
     fn from(value: DbCommands) -> Self {
         match value {
@@ -819,30 +811,24 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Version => Self::Version,
             DbCommands::AbortIfPendingMigrations => Self::AbortIfPendingMigrations,
             DbCommands::Rollback { steps } => Self::Down(steps),
-            #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset { no_seed: true } => Self::MigrateReset,
             DbCommands::Reset { no_seed: false } => Self::Reset,
             DbCommands::Status => Self::Status,
             DbCommands::Truncate => Self::Truncate,
             DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
-            #[cfg(loco_db)]
             DbCommands::Prepare => Self::Prepare,
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
-            #[cfg(loco_db)]
             DbCommands::Drop => unreachable!("drop runs before the app connects"),
-            #[cfg(loco_db)]
             DbCommands::Schema { command } => match command {
                 None | Some(SchemaCommands::Dump) => Self::Schema,
                 Some(SchemaCommands::Load) => Self::SchemaLoad,
             },
-            #[cfg(loco_db)]
             DbCommands::Fixtures {
                 command: FixturesCommands::Load { from },
             } => Self::FixturesLoad(from),
-            #[cfg(loco_db)]
             DbCommands::Migrations {
                 command: MigrationsCommands::Import { dry_run },
             } => Self::MigrationsImport { dry_run },
@@ -1518,8 +1504,10 @@ async fn database_before_boot<H: Hooks>(
             Ok(None)
         }
         // These build a schema; SQLite makes the file they need.
-        DbCommands::Migrate { .. } | DbCommands::Reset { .. } | DbCommands::Seed { .. } => Ok(None),
-        DbCommands::Schema {
+        DbCommands::Migrate { .. }
+        | DbCommands::Reset { .. }
+        | DbCommands::Seed { .. }
+        | DbCommands::Schema {
             command: Some(SchemaCommands::Load),
         } => Ok(None),
         // To the others an empty database is no answer, and connecting would leave
@@ -1707,9 +1695,9 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = context_for::<H>(&cli.command, &environment, config, pinned).await;
     let app_context = app_context.inspect_err(|_| {
-        unsafe_config
-            .iter()
-            .for_each(|check| crate::say::say_err!("{check}"))
+        if let Some(check) = &unsafe_config {
+            crate::say::say_err!("{check}");
+        }
     })?;
 
     #[cfg(feature = "console")]
@@ -1732,12 +1720,8 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result = Box::pin(create_app::<H>(
-                start_mode,
-                &environment,
-                app_context.config,
-            ))
-            .await?;
+            let boot = create_app::<H>(start_mode, &environment, app_context.config);
+            let boot_result = Box::pin(boot).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding

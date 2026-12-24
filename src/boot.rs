@@ -608,6 +608,52 @@ fn say_rolled_back(done: usize, asked: u32) {
     }
 }
 
+/// `db seed`.
+#[cfg(loco_db)]
+async fn run_seeds<H: Hooks>(
+    app_context: &AppContext,
+    from: &Path,
+    reset: bool,
+    dump: bool,
+) -> Result<()> {
+    tracing::warn!(reset = reset, from = %from.display(), "seed:");
+    // Before `--reset` empties the database.
+    refuse_old_seeds(Path::new(""), from)?;
+    if !dump {
+        must_be_folder(from, SEED_DIR)?;
+    }
+
+    if dump {
+        H::dump(app_context, from).await?;
+    } else {
+        if reset {
+            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            set_up_queue(app_context).await?;
+        }
+        H::seed(app_context, from).await?;
+        finish_database_work(app_context).await;
+    }
+    Ok(())
+}
+
+/// `db schema dump`.
+#[cfg(loco_db)]
+async fn write_schema(app_context: &AppContext) -> Result<()> {
+    let schema = db::dump_schema(&app_context.db).await?;
+    if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(SCHEMA_DUMP_FILE, schema.render())?;
+    say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+    for object in &schema.not_dumped {
+        say!(
+            "warning: {object} is not in '{SCHEMA_DUMP_FILE}': a database loaded from it \
+             lacks it"
+        );
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -680,37 +726,10 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
-            tracing::warn!(reset = reset, from = %from.display(), "seed:");
-            // Before `--reset` empties the database.
-            refuse_old_seeds(Path::new(""), &from)?;
-            if !dump {
-                must_be_folder(&from, SEED_DIR)?;
-            }
-
-            if dump {
-                H::dump(app_context, &from).await?;
-            } else {
-                if reset {
-                    db::cli_migrator::<H>(&app_context.db).reset().await?;
-                    set_up_queue(app_context).await?;
-                }
-                H::seed(app_context, &from).await?;
-                finish_database_work(app_context).await;
-            }
+            run_seeds::<H>(app_context, &from, reset, dump).await?;
         }
         RunDbCommand::Schema => {
-            let schema = db::dump_schema(&app_context.db).await?;
-            if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::write(SCHEMA_DUMP_FILE, schema.render())?;
-            say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
-            for object in &schema.not_dumped {
-                say!(
-                    "warning: {object} is not in '{SCHEMA_DUMP_FILE}': a database loaded from it \
-                     lacks it"
-                );
-            }
+            write_schema(app_context).await?;
         }
         RunDbCommand::SchemaLoad => {
             db::refuse_in_production(&app_context.environment, "db schema load")?;

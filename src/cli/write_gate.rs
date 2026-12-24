@@ -138,7 +138,7 @@ const START: &str = "start";
 /// nothing is refused: a record that cannot be written is an error in the log,
 /// and the app starts.
 #[cfg(loco_db)]
-pub(crate) fn record_start(environment: &Environment, changes: &[String]) {
+pub fn record_start(environment: &Environment, changes: &[String]) {
     if *environment != Environment::Production || changes.is_empty() {
         return;
     }

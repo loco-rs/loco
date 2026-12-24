@@ -150,9 +150,9 @@ fn wording(error: &ValidationError) -> String {
             }
         }
         "range" => {
+            type Fails = fn(&f64, &f64) -> bool;
             let number = |name| param(name).and_then(Value::as_f64);
             let value = number("value");
-            type Fails = fn(&f64, &f64) -> bool;
             let rules: [(&str, Fails, &str); 4] = [
                 ("min", f64::lt, "greater than or equal to"),
                 ("exclusive_min", f64::le, "greater than"),

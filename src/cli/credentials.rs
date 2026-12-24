@@ -445,7 +445,7 @@ fn ignore_key(key: &Path) {
                 }
             }
             Err(e) => {
-                crate::say::say_err!("warning: could not update {file} to ignore {rule}: {e}")
+                crate::say::say_err!("warning: could not update {file} to ignore {rule}: {e}");
             }
         }
     }

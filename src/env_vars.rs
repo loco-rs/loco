@@ -45,7 +45,7 @@ pub const ACTOR: &str = "LOCO_ACTOR";
 pub const AUDIT_LOG: &str = "LOCO_AUDIT_LOG";
 #[cfg(feature = "console")]
 /// Set by `reload()` for the console it starts: a line was refused before.
-pub(crate) const CONSOLE_REFUSED: &str = "LOCO_CONSOLE_REFUSED";
+pub const CONSOLE_REFUSED: &str = "LOCO_CONSOLE_REFUSED";
 
 /// The environment in which `.env*` files are skipped by default.
 const PRODUCTION: &str = "production";
