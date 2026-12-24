@@ -15,11 +15,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Key"
+            "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+            "public_tags": {}
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Key"
+            "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+            "public_tags": {}
           },
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -27,7 +30,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -45,14 +47,17 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+              "public_tags": {}
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+              "public_tags": {}
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -60,7 +65,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -79,11 +83,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Encryption::Key"
+            "secret": "dee3eaec621cac2202428ffa9b2a23191da4ef8e0698af6216e896bedc2f6d52",
+            "public_tags": {}
           },
           "value": {
-            "__opaque": "ActiveRecord::Encryption::Key"
+            "secret": "dee3eaec621cac2202428ffa9b2a23191da4ef8e0698af6216e896bedc2f6d52",
+            "public_tags": {}
           },
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -91,7 +98,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -189,26 +195,33 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+              "public_tags": {}
             },
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dfd80f4dcb4637ccb1d2acc776f6f4da2a218aa40b4c91ef8f595598b30882b5",
+              "public_tags": {}
             },
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dee3eaec621cac2202428ffa9b2a23191da4ef8e0698af6216e896bedc2f6d52",
+              "public_tags": {}
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "cbb89339ca099a900e2908085b14d346fd18583d1864633c64ba957943300bd3",
+              "public_tags": {}
             },
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dfd80f4dcb4637ccb1d2acc776f6f4da2a218aa40b4c91ef8f595598b30882b5",
+              "public_tags": {}
             },
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dee3eaec621cac2202428ffa9b2a23191da4ef8e0698af6216e896bedc2f6d52",
+              "public_tags": {}
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -216,7 +229,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -245,14 +257,17 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dfd80f4dcb4637ccb1d2acc776f6f4da2a218aa40b4c91ef8f595598b30882b5",
+              "public_tags": {}
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::Encryption::Key"
+              "secret": "dfd80f4dcb4637ccb1d2acc776f6f4da2a218aa40b4c91ef8f595598b30882b5",
+              "public_tags": {}
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -260,7 +275,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",

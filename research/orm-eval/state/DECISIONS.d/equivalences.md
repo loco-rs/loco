@@ -8,3 +8,4 @@
 | D3949 | equivalences | The 4 files and 30 tests of `activerecord/test/activejob` are in the manifest: 21 `port` (13 of them count as failing), 9 `na(R14)`. | decisions/D3949.md |
 | D3950 | equivalences | The committed traces have the `schema_queries_volatile` marks of a new recording (1705 tests); `diff_traces.rb --list` prints marks; `clock.sh` names `ORACLE_SHIFTED_PGROOT` when it cannot write. | decisions/D3950.md |
 | D3951 | equivalences | A port compares the value Rails recorded instead of two values of its own (98 tests); two differences are known gaps, the rest that stays a yes or no is listed. | decisions/D3951.md |
+| D3952 | equivalences | The recorder writes the secret of a key, the role and shard of a pool, the affixes of an attribute pattern and the count of `assert_no_changes` (15 checks); what cannot be recorded is listed. | decisions/D3952.md |

@@ -775,14 +775,17 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -790,7 +793,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
