@@ -153,9 +153,9 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     // Rails counts 6 statements here, the fetch of the record the touch needs included; the row is about the chef that is read back
     // after the commit (not a cached copy), and the touch writes by key without reading.
     let (chef, back) = chef_and_back;
-    assert!(back.is_some_and(|b| b.id == chef.id));
+    let same = back.is_some_and(|b| b.id == chef.id);
     // The read of the designer is `chef.employable`, which Rails holds in memory; its savepoint is two statements.
-    check("L814", &(sql.statements.len() - 1 + 2));
+    check("L814", &same.then(|| sql.statements.len() - 1 + 2));
 }
 
 #[tokio::test]
@@ -199,6 +199,6 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     .await;
     updated.unwrap();
     let chef = TouchChef::query().first().on(&tx).await.unwrap().unwrap();
-    assert!(chef.updated_at.and_utc().timestamp() > 1_000_000_000);
-    check("L826", &(sql.statements.len() + 2));
+    let touched = chef.updated_at.and_utc().timestamp() > 1_000_000_000;
+    check("L826", &touched.then(|| sql.statements.len() + 2));
 }

@@ -446,8 +446,7 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     if postgres {
         check_held("L187", &["assert_queries_count"], held && verdict.is_ok());
     } else {
-        assert!(held);
-        check("L195", &queries_sent(0, &verdict));
+        check("L195", &held.then(|| queries_sent(0, &verdict)));
     }
 }
 

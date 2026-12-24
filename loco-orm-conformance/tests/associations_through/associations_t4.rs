@@ -969,8 +969,11 @@ mod no_pk {
         }
         let join_after = LessonStudent::query().count().on(&tx).await.unwrap();
         let students_after = XStudent::query().count().on(&tx).await.unwrap();
-        assert!(removed >= 2 && join_after + 2 <= join_before);
-        check("L188", &(students_after - students_before));
+        let both_removed = removed >= 2 && join_after + 2 <= join_before;
+        check(
+            "L188",
+            &both_removed.then_some(students_after - students_before),
+        );
     }
 
     /// The join model's `after_destroy` runs when a student is removed (`:195`).

@@ -381,8 +381,10 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_n
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("bar", 1, Arc::new(Integer::new()));
-    assert_ne!(first, second);
-    check("L211", &attribute_object(&second));
+    check(
+        "L211",
+        &(first != second).then(|| attribute_object(&second)),
+    );
 }
 
 #[tokio::test]
@@ -390,8 +392,10 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_t
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("foo", 1, Arc::new(Float::new()));
-    assert_ne!(first, second);
-    check("L217", &attribute_object(&second));
+    check(
+        "L217",
+        &(first != second).then(|| attribute_object(&second)),
+    );
 }
 
 #[tokio::test]
@@ -399,8 +403,10 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_with_different_v
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_database("foo", 2, Arc::new(Integer::new()));
-    assert_ne!(first, second);
-    check("L223", &attribute_object(&second));
+    check(
+        "L223",
+        &(first != second).then(|| attribute_object(&second)),
+    );
 }
 
 #[tokio::test]
@@ -408,8 +414,10 @@ async fn am__attribute__test_attributes_do_not_equal_attributes_of_other_classes
     let _cx = Cx::active_model().await;
     let first = Attribute::from_database("foo", 1, Arc::new(Integer::new()));
     let second = Attribute::from_user("foo", 1, Arc::new(Integer::new()));
-    assert_ne!(first, second);
-    check("L229", &attribute_object(&second));
+    check(
+        "L229",
+        &(first != second).then(|| attribute_object(&second)),
+    );
 }
 
 #[tokio::test]

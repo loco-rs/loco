@@ -843,9 +843,8 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
         .on(&tx)
         .await;
     let after = BookFailing::count().on(&tx).await.unwrap();
-    assert!(saved.is_err());
-    assert_eq!(before, after);
-    check("L169", &after);
+    let refused = saved.is_err() && before == after;
+    check("L169", &refused.then_some(after));
 }
 
 #[tokio::test]

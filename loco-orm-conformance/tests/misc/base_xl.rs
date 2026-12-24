@@ -121,8 +121,7 @@ async fn base__test_previously_changed_dup() {
             .collect()
     };
     let first = text(&saved);
-    assert_eq!(first, text(&t2));
-    check("L246", &first);
+    check("L246", &(first == text(&t2)).then_some(first));
     let again = saved
         .change()
         .set(StampedTopic::title, "lolwut")
@@ -130,8 +129,8 @@ async fn base__test_previously_changed_dup() {
         .on(&tx)
         .await
         .unwrap();
-    assert_ne!(text(&again), text(&t2));
-    check("L251", &text(&t2));
+    let differ = text(&again) != text(&t2);
+    check("L251", &differ.then(|| text(&t2)));
 }
 
 #[tokio::test]

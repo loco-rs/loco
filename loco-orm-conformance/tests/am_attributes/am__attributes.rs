@@ -216,10 +216,10 @@ async fn am__attributes__test_type_for_attribute_supports_attribute_aliases() {
     with_alias.alias_attribute("integer_field", "x");
     let of_integer_field = with_alias.type_for_attribute("integer_field");
     let of_x = with_alias.type_for_attribute("x");
-    assert!(of_integer_field.equals(&*of_x));
+    let same = of_integer_field.equals(&*of_x);
     let class = match of_x.downcast_ref::<AnyValue>() {
         Some(_) => "ActiveModel::Type::Value",
         None => &format!("{of_x:?}"),
     };
-    check("L184", &json!({ "__type": class }));
+    check("L184", &same.then(|| json!({ "__type": class })));
 }

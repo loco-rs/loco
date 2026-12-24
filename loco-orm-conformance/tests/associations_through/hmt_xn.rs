@@ -282,11 +282,9 @@ async fn associations__has_many_through_associations__test_build_for_has_many_th
         .on(&tx)
         .await
         .unwrap();
-    assert_eq!(
-        direct.get(XtAPost::author_id),
-        through.get(XtAPost::author_id)
-    );
-    check("L1467", &through.get(XtAPost::author_id));
+    let built = through.get(XtAPost::author_id);
+    let same = direct.get(XtAPost::author_id) == built;
+    check("L1467", &same.then_some(built));
 }
 
 /// `Post` with `has_many :books, through: :author` and `has_many :subscriptions, through: :books` (a through of a through).

@@ -37,8 +37,8 @@ async fn adapters__postgresql__utils__test_extract_schema_qualified_name() {
             format!("L21#{n}")
         };
         let parsed = QualifiedName::parse(given);
-        assert_eq!(parsed, QualifiedName::new(schema, expected));
-        check(&key, &name(&parsed));
+        let same = parsed == QualifiedName::new(schema, expected);
+        check(&key, &same.then(|| name(&parsed)));
     }
 }
 
@@ -95,16 +95,30 @@ async fn adapters__postgresql__utils__test_equality_based_on_state() {
     }
     let _cx = Cx::new(&[]).await;
     let n = |s: Option<&str>, t: &str| QualifiedName::new(s, t);
-    assert_eq!(n(Some("access"), "users"), n(Some("access"), "users"));
-    check("L51", &name(&n(Some("access"), "users")));
-    assert_eq!(n(None, "users"), n(None, "users"));
-    check("L52", &name(&n(None, "users")));
-    assert_ne!(n(None, "users"), n(Some("access"), "users"));
-    check("L53", &name(&n(Some("access"), "users")));
-    assert_ne!(n(Some("access"), "users"), n(Some("public"), "users"));
-    check("L54", &name(&n(Some("public"), "users")));
-    assert_ne!(n(Some("public"), "users"), n(Some("public"), "articles"));
-    check("L55", &name(&n(Some("public"), "articles")));
+    check(
+        "L51",
+        &(n(Some("access"), "users") == n(Some("access"), "users"))
+            .then(|| name(&n(Some("access"), "users"))),
+    );
+    check(
+        "L52",
+        &(n(None, "users") == n(None, "users")).then(|| name(&n(None, "users"))),
+    );
+    check(
+        "L53",
+        &(n(None, "users") != n(Some("access"), "users"))
+            .then(|| name(&n(Some("access"), "users"))),
+    );
+    check(
+        "L54",
+        &(n(Some("access"), "users") != n(Some("public"), "users"))
+            .then(|| name(&n(Some("public"), "users"))),
+    );
+    check(
+        "L55",
+        &(n(Some("public"), "users") != n(Some("public"), "articles"))
+            .then(|| name(&n(Some("public"), "articles"))),
+    );
 }
 
 #[tokio::test]

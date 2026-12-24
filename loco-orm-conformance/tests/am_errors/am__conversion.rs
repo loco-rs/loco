@@ -77,7 +77,7 @@ fn unsaved() -> loco_orm::write::Built<Contact> {
 async fn am__conversion__test_to_model_default_implementation_returns_self() {
     let _cx = Cx::active_model().await;
     let contact = first();
-    assert!(std::ptr::eq(contact.to_model(), &raw const contact));
+    let itself = std::ptr::eq(contact.to_model(), &raw const contact);
     // `Contact.new` holds no attribute, so the attributes are those of the unsaved record.
     let set: Vec<&str> = Contact::new()
         .changes()
@@ -91,7 +91,7 @@ async fn am__conversion__test_to_model_default_implementation_returns_self() {
     let class = Contact::model_name().name;
     check(
         "L10",
-        &serde_json::json!({ "__model": class, "attributes": attributes }),
+        &itself.then(|| serde_json::json!({ "__model": class, "attributes": attributes })),
     );
 }
 

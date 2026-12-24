@@ -474,8 +474,8 @@ async fn associations__test_habtm_association_redefinition_reflections_should_di
         &RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
         &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
     );
-    assert!(reflections_differ(base, own));
-    check("L768", &reflection(own));
+    let differ = reflections_differ(base, own);
+    check("L768", &differ.then(|| reflection(own)));
 }
 
 /// A redeclared `has_many` is its own reflection (`:774`).
@@ -489,8 +489,8 @@ async fn associations__test_has_many_association_redefinition_reflections_should
         &RelationInfo::describe(XiPeopleList::has_many),
         &RelationInfo::describe(XiDifferentPeopleList::has_many),
     );
-    assert!(reflections_differ(base, own));
-    check("L775", &reflection(own));
+    let differ = reflections_differ(base, own);
+    check("L775", &differ.then(|| reflection(own)));
 }
 
 /// A redeclared `belongs_to` is its own reflection (`:781`).
@@ -504,8 +504,8 @@ async fn associations__test_belongs_to_association_redefinition_reflections_shou
         &RelationInfo::describe(XiPeopleList::belongs_to),
         &RelationInfo::describe(XiDifferentPeopleList::belongs_to),
     );
-    assert!(reflections_differ(base, own));
-    check("L782", &reflection(own));
+    let differ = reflections_differ(base, own);
+    check("L782", &differ.then(|| reflection(own)));
 }
 
 /// A redeclared `has_one` is its own reflection (`:788`).
@@ -519,6 +519,6 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
         &RelationInfo::describe(XiPeopleList::has_one),
         &RelationInfo::describe(XiDifferentPeopleList::has_one),
     );
-    assert!(reflections_differ(base, own));
-    check("L789", &reflection(own));
+    let differ = reflections_differ(base, own);
+    check("L789", &differ.then(|| reflection(own)));
 }

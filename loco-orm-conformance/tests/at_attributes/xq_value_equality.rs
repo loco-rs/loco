@@ -21,13 +21,13 @@ fn object(gps: &GpsLocation) -> serde_json::Value {
 #[tokio::test]
 async fn aggregations__test_gps_equality() {
     let _cx = Cx::new(&[]).await;
-    assert_eq!(gps("39x110"), gps("39x110"));
-    check("L64", &object(&gps("39x110")));
+    let same = gps("39x110") == gps("39x110");
+    check("L64", &same.then(|| object(&gps("39x110"))));
 }
 
 #[tokio::test]
 async fn aggregations__test_gps_inequality() {
     let _cx = Cx::new(&[]).await;
-    assert_ne!(gps("39x110"), gps("39x111"));
-    check("L68", &object(&gps("39x111")));
+    let differ = gps("39x110") != gps("39x111");
+    check("L68", &differ.then(|| object(&gps("39x111"))));
 }

@@ -1626,10 +1626,12 @@ async fn connection_pool__test_role_and_shard_is_returned() {
     );
 }
 
-/// What a pool shows of itself, its Rust type written as the Rails class the trace names.
+/// What a pool shows of itself, its Rust type written as the Rails class the trace names; empty, which matches no pattern of Rails, when it shows a URL.
 fn inspected(db: &Db) -> String {
     let text = db.connection_pool().inspect();
-    assert!(!text.contains("://"), "{text}");
+    if text.contains("://") {
+        return String::new();
+    }
     text.replacen(
         "loco_orm::connection_pool::PoolHandle",
         "ActiveRecord::ConnectionAdapters::ConnectionPool",
@@ -1883,10 +1885,11 @@ async fn connection_pool__test_pin_connection_nesting() {
     pool.unpin_connection().await.unwrap();
     check("L1555", &transaction_class(kind().await));
     let result = pool.unpin_connection().await;
-    assert!(result
+    let not_pinned = result
         .as_ref()
-        .is_err_and(|e| e.to_string().contains("There isn't a pinned connection")));
-    check_err("L1557", &result);
+        .is_err_and(|e| e.to_string().contains("There isn't a pinned connection"));
+    check_held("L1557#0", &["assert_raises"], not_pinned);
+    check_err("L1557#0", &result);
 }
 
 #[tokio::test]

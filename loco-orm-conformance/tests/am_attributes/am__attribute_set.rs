@@ -384,6 +384,5 @@ async fn am__attribute_set__test_custom_type_is_mutable() {
     };
     items.push(json!("2"));
     let differs = value(&attribute_set, "foo") != value(&dup, "foo");
-    assert!(differs);
-    check("L319", &value(&dup, "foo"));
+    check("L319", &differs.then(|| value(&dup, "foo")));
 }

@@ -124,8 +124,8 @@ async fn message_pack__test_roundtrips_binary_attribute() {
         .unwrap();
     let loaded =
         MessagePackRecord::load::<WireBinary>(&MessagePackRecord::dump(&binary).unwrap()).unwrap();
-    assert_eq!(loaded, binary);
-    check("L68", &unsaved_attributes(&loaded));
+    let same = loaded == binary;
+    check("L68", &same.then(|| unsaved_attributes(&loaded)));
 }
 
 #[tokio::test]
@@ -144,8 +144,8 @@ async fn message_pack__test_roundtrips_time_attribute() {
         .unwrap();
     let loaded =
         MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap();
-    assert_eq!(loaded, topic);
-    check("L73", &unsaved_attributes(&loaded));
+    let same = loaded == topic;
+    check("L73", &same.then(|| unsaved_attributes(&loaded)));
 }
 
 #[tokio::test]
@@ -209,8 +209,7 @@ async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attr
         .unwrap();
     let payload = RailsYaml::dump(&record).unwrap();
     let loaded = RailsYaml::load::<Topic>(&payload).unwrap();
-    assert_eq!(loaded, record);
-    check_sequence_ids("L901", &loaded, "id");
+    check_sequence_ids("L901", &(loaded == record).then_some(loaded), "id");
 }
 
 #[tokio::test]
