@@ -254,6 +254,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Not-found errors of a deleted record name the model and the key (`Couldn't find Post with 'id'=1`): `update`, `update_columns`, `reload`, counters and `set_.._ids`. A job whose record is gone fails with that error too, not with a bare `Error::NotFound`.
 - A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
 - `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
+- `loco-orm` builds without its `encryption` feature.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

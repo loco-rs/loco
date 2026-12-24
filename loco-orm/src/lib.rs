@@ -75,6 +75,20 @@ mod encryption_context {
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())
     }
+
+    /// The context a dropped transaction's callbacks run in: there is none to carry.
+    pub(crate) struct EncryptionContext;
+
+    pub(crate) const fn current() -> EncryptionContext {
+        EncryptionContext
+    }
+
+    pub(crate) async fn with_encryption_context<T>(
+        _context: EncryptionContext,
+        work: impl Future<Output = T>,
+    ) -> T {
+        work.await
+    }
 }
 
 #[cfg(feature = "encryption")]
