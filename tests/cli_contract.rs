@@ -1801,6 +1801,7 @@ fn a_database_that_is_down_has_a_hint() {
         &["doctor", "--wiring"],
         &["generate", "task", "sweep"],
         &["destroy", "task", "sweep"],
+        &["generate", "deployment", "docker"],
     ] {
         let (value, code) = app.json(args);
         assert_eq!(code, 0, "{args:?}: {value}");

@@ -309,14 +309,20 @@ pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
 /// When the URI has no database name, or the server refuses.
 #[cfg(any(feature = "cli", feature = "testing", test))]
 pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Option<String>> {
-    match config
+    match queue_database(config) {
+        Some(uri) => create_if_missing(uri).await,
+        None => Ok(None),
+    }
+}
+
+/// The URI of the queue's database, when it is not the app's own.
+#[cfg(any(feature = "cli", feature = "testing", test))]
+fn queue_database(config: &config::Config) -> Option<&str> {
+    config
         .queue
         .as_ref()
         .and_then(config::QueueConfig::database_uri)
-    {
-        Some(uri) if uri != config.database.uri => create_if_missing(uri).await,
-        _ => Ok(None),
-    }
+        .filter(|uri| *uri != config.database.uri)
 }
 
 /// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
@@ -330,6 +336,39 @@ pub async fn drop(db_uri: &str, environment: &Environment) -> Result<String> {
     Ok(DatabaseTasks::drop_reported(&DbConfig::primary(db_uri))
         .await?
         .to_string())
+}
+
+/// Drop the app's database, and the queue's when it has one of its own, as Rails
+/// drops every database of the environment. One line for each that was dropped.
+///
+/// # Errors
+///
+/// As [`drop`]. The queue's database goes also when there is no database of the
+/// app, but not when the server refuses to drop the app's.
+#[cfg(any(feature = "cli", test))]
+pub(crate) async fn drop_all(
+    config: &config::Config,
+    environment: &Environment,
+) -> Result<Vec<String>> {
+    refuse_in_production(environment, "db drop")?;
+    let app = Db::drop_database(&config.database.uri).await?;
+    let queue = match queue_database(config) {
+        Some(uri) => Db::drop_database(uri).await?.then_some(uri),
+        None => None,
+    };
+    if !app {
+        return Err(Error::string(&format!(
+            "Database '{}' does not exist",
+            DbConfig::primary(&config.database.uri).database()
+        )));
+    }
+    Ok([Some(config.database.uri.as_str()), queue]
+        .into_iter()
+        .flatten()
+        .map(|uri| {
+            loco_orm::migrate::TaskMessage::Dropped(DbConfig::primary(uri).database()).to_string()
+        })
+        .collect())
 }
 
 /// Rails' protected environments: a command that destroys data does not run in production.
@@ -1077,6 +1116,63 @@ mod create_tests {
         assert!(super::create_queue_database(&own).await.unwrap().is_some());
         assert!(path.exists());
         assert_eq!(super::create_queue_database(&own).await.unwrap(), None);
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn drop_takes_the_database_of_the_queue_too() {
+        use crate::environment::Environment;
+        let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let [app, queue] = ["app", "queue"].map(|name| dir.root.join(format!("{name}.sqlite")));
+        let uri = |path: &std::path::Path| format!("sqlite://{}?mode=rwc", path.display());
+        let own = config(&uri(&app), "Sqlite", &uri(&queue));
+        let same = config(&uri(&app), "Sqlite", &uri(&app));
+        let create = || [&app, &queue].map(|path| std::fs::write(path, "").unwrap());
+
+        create();
+        super::drop_all(&own, &Environment::Production)
+            .await
+            .unwrap_err();
+        assert!(app.exists() && queue.exists());
+
+        let dropped = super::drop_all(&own, &Environment::Test).await.unwrap();
+        let line = |path: &std::path::Path| format!("Dropped database '{}'", path.display());
+        assert_eq!(dropped, [line(&app), line(&queue)]);
+        assert!(!app.exists() && !queue.exists());
+
+        // One database for both is dropped once.
+        create();
+        let dropped = super::drop_all(&same, &Environment::Test).await.unwrap();
+        assert_eq!(dropped, [line(&app)]);
+
+        // The app's is gone, which is an error; the queue's goes nevertheless.
+        assert!(queue.exists());
+        let missing = super::drop_all(&own, &Environment::Test).await.unwrap_err();
+        assert!(missing.to_string().contains("does not exist"), "{missing}");
+        assert!(!queue.exists());
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn drop_takes_the_postgres_database_of_the_queue_too() {
+        use crate::environment::Environment;
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let names = [format!("loco_app_{id}"), format!("loco_jobs_{id}")];
+        let (Some(app), Some(queue)) = (postgres(None, &names[0]), postgres(None, &names[1]))
+        else {
+            println!("skipped: LOCO_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        super::create(&app).await.unwrap();
+        let own = config(&app, "Postgres", &queue);
+        super::create_queue_database(&own).await.unwrap();
+
+        let dropped = super::drop_all(&own, &Environment::Test).await.unwrap();
+        assert_eq!(
+            dropped,
+            names.map(|name| format!("Dropped database '{name}'"))
+        );
+        assert!(!loco_orm::Db::database_exists(&queue).await.unwrap());
     }
 
     /// `LOCO_TEST_POSTGRES_URL` with another user and database.

@@ -681,7 +681,7 @@ enum DbCommands {
     /// Create the database if it is missing, then load the schema (or migrate) and
     /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
     Prepare,
-    /// Drop the database
+    /// Drop the database, and the queue's when it has one of its own
     Drop,
     /// Apply the pending migrations, or go to the version you give
     Migrate {
@@ -1522,10 +1522,10 @@ async fn database_before_boot<H: Hooks>(
         DbCommands::Drop => {
             logger::init::<H>(&config.logger)?;
             audit.into_iter().for_each(Audit::log);
-            let dropped = db::drop(&config.database.uri, environment).await?;
+            let dropped = db::drop_all(config, environment).await?;
             Ok(Some(Reply {
                 json: serde_json::json!({ "dropped": true }),
-                text: format!("{dropped}\n"),
+                text: format!("{}\n", dropped.join("\n")),
             }))
         }
         // `db prepare` creates the database first.
@@ -1534,7 +1534,7 @@ async fn database_before_boot<H: Hooks>(
                 say!("{created}");
             }
             if let Some(created) = db::create_queue_database(config).await? {
-                println!("{created}");
+                say!("{created}");
             }
             Ok(None)
         }
