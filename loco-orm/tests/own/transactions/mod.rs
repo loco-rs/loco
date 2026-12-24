@@ -15,8 +15,14 @@
 mod support;
 
 mod blocks;
+mod callbacks;
+mod carried;
 mod connections;
+mod handles;
+mod held;
+mod options;
 mod pins;
+mod routed;
 mod routes;
 
 use loco_orm::{raw, Db, Dialect};

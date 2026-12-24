@@ -13,7 +13,7 @@ use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File, Log};
 
 /// Queue a job the way a job queue does inside a transaction: sent once the work around it is kept.
-fn enqueue(on: &impl Executor, log: &Log, job: &str) {
+pub(super) fn enqueue(on: &impl Executor, log: &Log, job: &str) {
     let (log, job) = (log.clone(), job.to_owned());
     on.__defer(Deferred::enqueue(move |_op, _db| {
         Box::pin(async move {
@@ -194,7 +194,8 @@ impl Callbacks for Saved {
 }
 
 /// A save outside a transaction is one statement that commits by itself. A caller that goes away
-/// once it was sent (a client that hung up) does not lose the row's `after_commit`.
+/// once it was sent (a client that hung up) does not lose the row's `after_commit`. On SQLite the
+/// save still waits for its turn to write: nothing was sent, so nothing is saved.
 #[tokio::test]
 async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
     let file = File::new("carried");
@@ -416,7 +417,7 @@ pub struct CartLine {
     pub cart_id: Id<Cart>,
 }
 
-async fn carts(db: &Db) {
+pub(super) async fn carts(db: &Db) {
     let (id, time) = match db.dialect() {
         Dialect::Postgres => ("BIGSERIAL PRIMARY KEY", "TIMESTAMPTZ"),
         _ => ("INTEGER PRIMARY KEY", "TEXT"),

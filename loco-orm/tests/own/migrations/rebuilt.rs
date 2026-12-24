@@ -1,0 +1,252 @@
+//! A SQLite table is made again for a change `ALTER TABLE` cannot do: nothing else of it may change.
+use std::sync::{Arc, Mutex};
+
+use loco_orm::migrate::reflect::Reflect;
+use loco_orm::migrate::Event;
+use loco_orm::{Dialect, Error};
+
+use super::common::{dbs, sqlite, NoTx, F};
+use super::*;
+
+/// The rebuilt table keeps its views and triggers, and the run counts the statements that put them back.
+#[tokio::test]
+async fn the_views_and_triggers_of_a_table_stay() {
+    let db = sqlite().await;
+    run(
+        &db,
+        "CREATE TABLE books (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, title varchar)",
+    )
+    .await;
+    run(&db, "CREATE TABLE log (title varchar)").await;
+    let all = || {
+        Migrations::new()
+            .add(
+                1,
+                "books",
+                F(|s| {
+                    s.create_table("books", |t| {
+                        t.id();
+                        t.string("title").null();
+                    });
+                }),
+            )
+            .add(
+                2,
+                "strict",
+                F(|s| _ = s.change_column_null("books", "title", false)),
+            )
+    };
+    run(&db, "DROP TABLE books").await;
+    Migrator::new(&db, all()).up_to(1).await.unwrap();
+    run(&db, "INSERT INTO books (title) VALUES ('a'), ('b'), ('c')").await;
+    run(&db, "DELETE FROM books WHERE title = 'c'").await;
+    run(&db, "CREATE VIEW titles AS SELECT title FROM books").await;
+    run(
+        &db,
+        "CREATE TRIGGER logged AFTER INSERT ON books BEGIN INSERT INTO log VALUES (new.title); END",
+    )
+    .await;
+    let counts = Arc::new(Mutex::new(Vec::new()));
+    let seen = counts.clone();
+    Migrator::new(&db, all())
+        .on_event(move |e| {
+            if let Event::OperationFinished { statements, .. } = e {
+                seen.lock().unwrap().push(*statements);
+            }
+        })
+        .up()
+        .await
+        .unwrap();
+    run(&db, "INSERT INTO books (title) VALUES ('d')").await;
+    assert_eq!(number(&db, "SELECT count(*) FROM titles").await, 3);
+    assert_eq!(
+        text(&db, "SELECT title FROM log").await.as_deref(),
+        Some("d")
+    );
+    // The key of a deleted row is not given out again.
+    assert_eq!(
+        number(&db, "SELECT id FROM books WHERE title = 'd'").await,
+        4
+    );
+    let plan = Migrator::new(&db, all())
+        .plan(Direction::Up, Dialect::Sqlite)
+        .unwrap();
+    let start = plan.iter().position(|l| l.starts_with("-- 2")).unwrap();
+    let planned = u32::try_from(plan.len() - start - 1).unwrap();
+    // A view and a trigger, each dropped and made.
+    assert_eq!(*counts.lock().unwrap(), [planned + 4]);
+}
+
+/// So does a table without row ids.
+#[tokio::test]
+async fn a_table_without_row_ids_can_be_rebuilt() {
+    let db = sqlite().await;
+    up(&db, 1, |s| {
+        s.create_table("words", |t| {
+            t.options("WITHOUT ROWID");
+            t.string("word").primary_key();
+            t.integer("n").null();
+        });
+        s.execute("INSERT INTO words VALUES ('a', 1), ('b', 2)");
+        s.change_column_null("words", "n", false);
+    })
+    .await
+    .unwrap();
+    assert_eq!(number(&db, "SELECT sum(n) FROM words").await, 3);
+    let made = text(&db, "SELECT sql FROM sqlite_master WHERE name = 'words'")
+        .await
+        .unwrap();
+    assert!(made.contains("WITHOUT ROWID"), "{made}");
+}
+
+/// The way back of a rebuild is a rebuild, in the plan too.
+#[tokio::test]
+async fn the_plan_back_rebuilds_the_table() {
+    let db = sqlite().await;
+    let all = Migrations::new()
+        .add(
+            1,
+            "books",
+            F(|s| {
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").null();
+                });
+            }),
+        )
+        .add(
+            2,
+            "strict",
+            F(|s| _ = s.change_column_null("books", "title", false)),
+        );
+    let plan = Migrator::new(&db, all)
+        .plan(Direction::Down, Dialect::Sqlite)
+        .unwrap();
+    assert_eq!(plan[0], "-- 2 strict");
+    assert!(
+        plan.iter().any(|l| l.starts_with("CREATE TABLE")
+            && l.contains("\"title\" varchar")
+            && !l.contains("\"title\" varchar NOT NULL")),
+        "{plan:#?}"
+    );
+    assert_eq!(plan.last().unwrap(), "DROP TABLE \"books\"");
+}
+
+/// Several changes to one table in one block.
+#[tokio::test]
+async fn a_bulk_change_does_each_of_its_parts() {
+    for db in dbs("own_mg_bulk_parts").await {
+        up(&db, 1, |s| {
+            s.create_table("books", |t| {
+                t.id();
+                t.string("title").null();
+                t.integer("old").null();
+            });
+            s.execute("INSERT INTO books (title) VALUES ('a')");
+            s.change_table_bulk("books", |t| {
+                t.integer("pages").default(3);
+                t.rename("title", "name");
+                t.change_null("name", false);
+                t.remove("old");
+            });
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            number(
+                &db,
+                "SELECT CAST(pages AS bigint) FROM books WHERE name = 'a'"
+            )
+            .await,
+            3
+        );
+        let failed = loco_orm::raw::execute("INSERT INTO books (pages) VALUES (1)")
+            .run()
+            .on(&db)
+            .await;
+        assert!(
+            matches!(failed, Err(Error::NotNullViolation(_))),
+            "{failed:?}"
+        );
+    }
+}
+
+/// A migration that makes no table again runs with the foreign keys on.
+#[tokio::test]
+async fn a_migration_keeps_to_the_foreign_keys() {
+    let db = sqlite().await;
+    up(&db, 1, |s| {
+        s.create_table("authors", |t| {
+            t.id();
+        });
+        s.create_table("books", |t| {
+            t.references("author_id", "authors").foreign_key(false);
+            t.foreign_key("authors").on_delete(OnDelete::Cascade);
+        });
+        s.execute("INSERT INTO authors (id) VALUES (1), (2)");
+        s.execute("INSERT INTO books (author_id) VALUES (1), (2)");
+    })
+    .await
+    .unwrap();
+    up(&db, 2, |s| s.execute("DELETE FROM authors WHERE id = 1"))
+        .await
+        .unwrap();
+    assert_eq!(number(&db, "SELECT count(*) FROM books").await, 1);
+}
+
+/// A migration outside a transaction is rolled back like any other.
+#[tokio::test]
+async fn a_migration_outside_a_transaction_goes_back() {
+    for db in dbs("own_mg_outside").await {
+        let one = || {
+            Migrations::new().add(
+                1,
+                "one",
+                NoTx(|s| {
+                    s.create_table("books", |t| {
+                        t.id();
+                    });
+                }),
+            )
+        };
+        Migrator::new(&db, one()).up().await.unwrap();
+        assert_eq!(Migrator::new(&db, one()).down(1).await.unwrap().len(), 1);
+        assert!(!db.schema().table_exists("books").await.unwrap());
+        assert_eq!(Migrator::new(&db, one()).up().await.unwrap().len(), 1);
+    }
+}
+
+/// `down` written by hand is read alone: what `up` calls may be gone by then.
+#[tokio::test]
+async fn a_way_back_does_not_ask_the_way_there() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static GONE: AtomicBool = AtomicBool::new(false);
+    let db = sqlite().await;
+    let one = || {
+        Migrations::new().add(
+            1,
+            "one",
+            common::UpDown(
+                |s| {
+                    assert!(!GONE.load(Ordering::Relaxed), "`up` was asked");
+                    s.create_table("books", |t| {
+                        t.string("title");
+                    });
+                    s.create_table("shops", |t| {
+                        t.string("name");
+                    });
+                },
+                |s| {
+                    s.say("back");
+                    s.drop_table_with("books", |t| {
+                        t.string("title");
+                    });
+                },
+            ),
+        )
+    };
+    Migrator::new(&db, one()).up().await.unwrap();
+    GONE.store(true, Ordering::Relaxed);
+    Migrator::new(&db, one()).down(1).await.unwrap();
+    assert!(!db.schema().table_exists("books").await.unwrap());
+}

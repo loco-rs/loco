@@ -404,3 +404,21 @@ async fn a_table_is_made_from_a_query() {
         assert_eq!(name.as_deref(), Some("it's Ann"));
     }
 }
+
+/// A query one database cannot run makes the table in the other.
+#[tokio::test]
+async fn a_table_from_a_query_is_made_where_the_query_runs() {
+    let call: fn(&mut Schema) = |s| {
+        s.create_table_as_query(
+            "firsts",
+            &Author::filter(Author::name.ne("")).distinct_on(Author::name),
+        );
+    };
+    let made = sql(call, Dialect::Postgres).await.unwrap();
+    assert!(made[0].contains("DISTINCT ON"), "{made:?}");
+    let refused = sql(call, Dialect::Sqlite).await.unwrap_err();
+    assert!(
+        matches!(refused, loco_orm::Error::Unsupported { .. }),
+        "{refused:?}"
+    );
+}

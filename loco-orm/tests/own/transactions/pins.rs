@@ -2,11 +2,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use loco_orm::exec::TxStep;
+use loco_orm::exec::{Deferred, TxStep};
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Primary, Protection, TxOptions};
 
 use super::connections::Line;
+use super::handles::Entry;
 use super::{count, dbs, run, statements, File};
 
 async fn insert(on: &impl Primary) {
@@ -283,4 +284,233 @@ async fn a_failed_rollback_names_the_connection_of_the_pin() {
         drop(reader);
     }
     assert_ne!(slots[0], slots[1]);
+}
+
+/// A pinned handle has one connection: asking for another is refused at once, instead of waiting for ever.
+#[tokio::test]
+async fn a_pinned_handle_lends_no_connection() {
+    for db in dbs("own_tx_pin_lend").await {
+        let pinned = db.pinned().await.unwrap();
+        let refused = pinned.acquire().await.err().unwrap();
+        assert!(matches!(refused, Error::Configuration(_)), "{refused}");
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// An outer transaction rolled back takes the inner one with it: what the inner one does next is an error, and
+/// dropping it leaves the pin usable.
+#[tokio::test]
+async fn an_outer_rollback_takes_the_inner_transaction_with_it() {
+    for db in dbs("own_tx_pin_outer").await {
+        for ask in [true, false] {
+            let pinned = db.pinned().await.unwrap();
+            insert(&pinned).await;
+            let outer = pinned.begin().await.unwrap();
+            insert(&outer).await;
+            let inner = pinned.begin().await.unwrap();
+            insert(&inner).await;
+            outer.rollback().await.unwrap();
+            if ask {
+                let gone = raw::execute("SELECT 1").run().on(&inner).await;
+                let gone = gone.unwrap_err().to_string();
+                assert!(gone.contains("has rolled back"), "{gone}");
+                inner.commit().await.unwrap_err();
+            } else {
+                drop(inner);
+            }
+            assert_eq!(count(&pinned, "rows_of").await, 1);
+            insert(&pinned).await;
+            assert_eq!(count(&pinned, "rows_of").await, 2);
+            pinned.unpin().await.unwrap();
+        }
+        db.close().await;
+    }
+}
+
+/// A transaction dropped on a pin is rolled back, and nothing else is.
+#[tokio::test]
+async fn a_dropped_transaction_on_a_pin_is_undone() {
+    for db in dbs("own_tx_pin_dropped").await {
+        let pinned = db.pinned().await.unwrap();
+        insert(&pinned).await;
+        let inner = pinned.begin().await.unwrap();
+        insert(&inner).await;
+        drop(inner);
+        assert_eq!(count(&pinned, "rows_of").await, 1);
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// A savepoint inside a transaction on a pin takes back its own rows only.
+#[tokio::test]
+async fn a_savepoint_in_a_transaction_on_a_pin_takes_back_its_own() {
+    for db in dbs("own_tx_pin_spot").await {
+        let pinned = db.pinned().await.unwrap();
+        let tx = pinned.begin().await.unwrap();
+        insert(&tx).await;
+        let spot = tx.savepoint("spot").await.unwrap();
+        insert(&spot).await;
+        spot.rollback().await.unwrap();
+        assert_eq!(count(&pinned, "rows_of").await, 1);
+        tx.commit().await.unwrap();
+        assert_eq!(count(&pinned, "rows_of").await, 1);
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// A write of the ORM that fails on a pin takes nothing with it, and the pin goes on; one that works leaves no
+/// savepoint behind.
+#[tokio::test]
+async fn a_failed_write_leaves_the_pin_usable() {
+    for db in dbs("own_tx_pin_write").await {
+        run(&db, "CREATE UNIQUE INDEX one_title ON rows_of (title)").await;
+        let pinned = db.pinned().await.unwrap();
+        let sent = statements(&db);
+        for title in ["a", "b"] {
+            Entry::new()
+                .set(Entry::title, title)
+                .create()
+                .on(&pinned)
+                .await
+                .unwrap();
+        }
+        assert_eq!(sent.count("SAVEPOINT "), 2);
+        assert_eq!(sent.count("RELEASE SAVEPOINT "), 2);
+        let taken = Entry::new().set(Entry::title, "a").create().on(&pinned);
+        assert!(matches!(taken.await, Err(Error::UniqueViolation { .. })));
+        let all = Entry::query()
+            .filter(Entry::title.ne("z"))
+            .change()
+            .set(Entry::title, "c")
+            .update_all();
+        let all = all.on(&pinned).await;
+        assert!(matches!(all, Err(Error::UniqueViolation { .. })), "{all:?}");
+        assert_eq!(sent.count("ROLLBACK TO SAVEPOINT "), 2, "{:?}", sent.all());
+        assert_eq!(count(&pinned, "rows_of").await, 2);
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// A job queued in a transaction on a pin gets a handle on the pin: it sees the rows, and is undone with them.
+#[tokio::test]
+async fn a_job_of_a_pin_writes_on_the_pin() {
+    for db in dbs("own_tx_pin_job").await {
+        let pinned = db.pinned().await.unwrap();
+        let tx = pinned.begin().await.unwrap();
+        insert(&tx).await;
+        tx.__defer(Deferred::enqueue(|_op, db| {
+            Box::pin(async move {
+                assert_eq!(count(db, "rows_of").await, 1);
+                insert(db).await;
+                Ok(())
+            })
+        }))
+        .unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(count(&pinned, "rows_of").await, 2);
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&db, "rows_of").await, 0);
+        db.close().await;
+    }
+}
+
+/// A protected session of a file or a server has a connection of its own; the database goes on without it.
+#[tokio::test]
+async fn a_protected_session_has_its_own_connection() {
+    let file = File::new("own-session");
+    let options = ConnectOptions::new(file.url())
+        .pragma("cache_size", "-4321")
+        .max_connections(1);
+    let db = Db::connect_with(options).await.unwrap();
+    run(
+        &db,
+        "CREATE TABLE rows_of (id INTEGER PRIMARY KEY, title TEXT)",
+    )
+    .await;
+    let mut all: Vec<Db> = dbs("own_tx_pin_apart").await.into_iter().skip(1).collect();
+    all.push(db);
+    for db in all {
+        for protection in [Protection::Sandbox, Protection::ReadOnly] {
+            let session = db.pinned_protected(protection).await.unwrap();
+            assert_eq!(session.protection(), Some(protection));
+            assert_eq!(session.protection_lost(), None);
+            assert_eq!(db.protection(), None);
+            assert_eq!(count(&session, "rows_of").await, 0);
+            if db.dialect() == Dialect::Sqlite {
+                let size: (i64,) = raw::query("PRAGMA cache_size")
+                    .one()
+                    .on(&session)
+                    .await
+                    .unwrap();
+                assert_eq!(size.0, -4321, "it is set up as the others are");
+            }
+            drop(db.acquire().await.unwrap());
+            session.unpin().await.unwrap();
+        }
+        db.close().await;
+    }
+}
+
+/// A sandbox over a database opened read-only cannot write either.
+#[tokio::test]
+async fn a_sandbox_of_a_read_only_database_cannot_write() {
+    let file = File::new("read-only");
+    let db = Db::connect(&file.url()).await.unwrap();
+    run(
+        &db,
+        "CREATE TABLE rows_of (id INTEGER PRIMARY KEY, title TEXT)",
+    )
+    .await;
+    let options = ConnectOptions::new(file.url()).read_only(true);
+    let reader = Db::connect_with(options).await.unwrap();
+    let refused = match reader.pinned_protected(Protection::Sandbox).await {
+        Ok(session) => raw::execute("DELETE FROM rows_of").run().on(&session).await,
+        Err(error) => Err(error),
+    };
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("readonly database"), "{refused}");
+}
+
+/// PostgreSQL: a protected session whose connection is cut says so, and runs nothing more.
+#[tokio::test]
+async fn a_protected_session_says_when_it_is_lost() {
+    for db in dbs("own_tx_pin_lost").await.into_iter().skip(1) {
+        let session = db.pinned_protected(Protection::Sandbox).await.unwrap();
+        let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()")
+            .one()
+            .on(&session)
+            .await
+            .unwrap();
+        run(&db, &format!("SELECT pg_terminate_backend({pid})")).await;
+        let select = || raw::execute("SELECT 1").run();
+        select().on(&session).await.unwrap_err();
+        let lost = session.protection_lost().unwrap();
+        assert!(lost.contains("nothing more is run"), "{lost}");
+        let refused = select().on(&session).await;
+        assert!(matches!(refused, Err(Error::Refused(_))), "{refused:?}");
+        db.close().await;
+    }
+}
+
+/// A pin can be ended where nothing can be awaited (a test that panicked): its rows are gone, its connection is
+/// free, and its handles refuse.
+#[tokio::test]
+async fn a_pin_can_be_ended_without_waiting() {
+    for db in dbs("own_tx_pin_now").await {
+        let pinned = db.pinned().await.unwrap();
+        insert(&pinned).await;
+        pinned.__end_pin();
+        let ended = raw::execute("SELECT 1").run().on(&pinned).await;
+        let ended = ended.unwrap_err().to_string();
+        assert!(ended.contains("has ended"), "{ended}");
+        assert!(!pinned.unpin().await.unwrap_or(false));
+        if db.dialect() == Dialect::Postgres {
+            assert_eq!(count(&db, "rows_of").await, 0);
+        }
+        db.close().await;
+    }
 }

@@ -1,0 +1,455 @@
+//! `if_exists` and `if_not_exists`: a step skipped on the way up is not undone on the way down, and
+//! what a migration sees of the schema while it is written.
+use std::cell::RefCell;
+
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::reflect::Reflect;
+use loco_orm::Db;
+
+use super::common::{dbs, pg, sqlite, F};
+use super::{down, up};
+
+thread_local! {
+    static SEEN: RefCell<Vec<(&'static str, bool)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn wrong() -> Vec<&'static str> {
+    let seen = SEEN.take();
+    assert!(!seen.is_empty());
+    let wrong = seen.into_iter().filter(|(_, ok)| !ok);
+    wrong.map(|(what, _)| what).collect()
+}
+
+/// `books` with a column, its index and a foreign key.
+fn library(s: &mut Schema) {
+    s.create_table("authors", |t| {
+        t.id();
+    });
+    s.create_table("books", |t| {
+        t.id();
+        t.string("title").null();
+        t.index("title");
+        t.references("author_id", "authors")
+            .null()
+            .foreign_key(true);
+        t.index(["title", "author_id"]);
+    });
+}
+
+/// What is on `books`: its columns, its indexes, its foreign keys.
+async fn books(db: &Db) -> (Vec<String>, Vec<Vec<String>>, usize) {
+    let schema = db.schema();
+    let columns = schema.columns("books").await.unwrap();
+    let mut columns: Vec<_> = columns.into_iter().map(|c| c.name.to_string()).collect();
+    columns.sort();
+    let indexes = schema.indexes("books").await.unwrap();
+    let mut indexes: Vec<Vec<String>> = indexes
+        .into_iter()
+        .map(|i| i.columns.iter().map(ToString::to_string).collect())
+        .collect();
+    indexes.sort();
+    let keys = schema.foreign_keys("books").await.unwrap().len();
+    (columns, indexes, keys)
+}
+
+/// Each change finds its work done already, so neither way changes anything.
+#[tokio::test]
+async fn a_step_that_was_skipped_is_not_undone() {
+    type Call = (&'static str, fn(&mut Schema));
+    let calls: [Call; 8] = [
+        ("add_column", |s| {
+            s.add_column_if_not_exists("books", "title", |c| {
+                c.string().null().index();
+            });
+        }),
+        ("add_index", |s| {
+            s.add_index("books", "title").if_not_exists();
+        }),
+        ("add_foreign_key", |s| {
+            s.add_foreign_key("books", "authors").if_not_exists();
+        }),
+        ("add_reference", |s| {
+            s.add_reference("books", "author_id", "authors")
+                .foreign_key(true)
+                .if_not_exists();
+        }),
+        ("create_table", |s| {
+            s.create_table_if_not_exists("books", |t| {
+                t.id();
+            });
+        }),
+        ("remove_index", |s| {
+            s.remove_index("books", "author_id_2").if_exists();
+        }),
+        ("remove_foreign_key", |s| {
+            s.remove_foreign_key("books", "shops").if_exists();
+        }),
+        ("remove_reference", |s| {
+            s.remove_reference("books", "shop_id", "shops")
+                .foreign_key(true)
+                .if_exists();
+        }),
+    ];
+    for db in dbs("own_mg_skipped").await {
+        up(&db, 1, library).await.unwrap();
+        let before = books(&db).await;
+        for (version, (name, call)) in (2..).zip(calls) {
+            let both = || {
+                Migrations::new()
+                    .add(1, "library", F(library))
+                    .add(version, "again", F(call))
+            };
+            let done = Migrator::new(&db, both()).up().await;
+            assert_eq!(done.unwrap().len(), 1, "{name}");
+            assert_eq!(books(&db).await, before, "{:?}: {name} up", db.dialect());
+            let undone = Migrator::new(&db, both()).down(1).await;
+            assert_eq!(undone.unwrap().len(), 1, "{name}");
+            assert_eq!(books(&db).await, before, "{:?}: {name} down", db.dialect());
+        }
+    }
+}
+
+/// The same calls on a table without those parts add them, and the way back removes them again.
+#[tokio::test]
+async fn a_step_that_was_not_skipped_is_undone() {
+    fn bare(s: &mut Schema) {
+        s.create_table("authors", |t| {
+            t.id();
+        });
+        s.create_table("books", |t| {
+            t.id();
+        });
+    }
+    fn more(s: &mut Schema) {
+        s.add_column_if_not_exists("books", "title", |c| {
+            c.string().null().index();
+        });
+        s.add_reference("books", "author_id", "authors")
+            .null()
+            .foreign_key(true)
+            .if_not_exists();
+        s.add_index("books", ["title", "author_id"]).if_not_exists();
+    }
+    for db in dbs("own_mg_unskipped").await {
+        up(&db, 1, bare).await.unwrap();
+        let before = books(&db).await;
+        let both = || {
+            Migrations::new()
+                .add(1, "bare", F(bare))
+                .add(2, "more", F(more))
+        };
+        Migrator::new(&db, both()).up().await.unwrap();
+        let (columns, indexes, keys) = books(&db).await;
+        assert_eq!(columns, ["author_id", "id", "title"]);
+        assert_eq!(
+            indexes,
+            [vec!["author_id"], vec!["title"], vec!["title", "author_id"]]
+        );
+        assert_eq!(keys, 1);
+        Migrator::new(&db, both()).down(1).await.unwrap();
+        assert_eq!(books(&db).await, before, "{:?}", db.dialect());
+    }
+}
+
+/// `if_exists` and `if_not_exists` do nothing inside `change_table`, so they are refused with a hint.
+#[test]
+fn change_table_refuses_a_conditional_option() {
+    let refused = |call: fn(&mut Schema)| {
+        let one = Migrations::new().add(1, "one", F(call));
+        one.recorded(1, Direction::Up).unwrap_err().to_string()
+    };
+    let adds: [fn(&mut Schema); 3] = [
+        |s| {
+            s.change_table("books", |t| {
+                t.references("author_id", "authors").if_not_exists();
+            });
+        },
+        |s| {
+            s.change_table("books", |t| {
+                t.index("a").if_not_exists();
+            });
+        },
+        |s| {
+            s.change_table("books", |t| {
+                t.foreign_key("authors").if_not_exists();
+            });
+        },
+    ];
+    let removes: [fn(&mut Schema); 3] = [
+        |s| {
+            s.change_table("books", |t| {
+                t.remove_reference("author_id", "authors").if_exists();
+            });
+        },
+        |s| {
+            s.change_table("books", |t| {
+                t.remove_index("a").if_exists();
+            });
+        },
+        |s| {
+            s.change_table("books", |t| {
+                t.remove_foreign_key("authors").if_exists();
+            });
+        },
+    ];
+    for (calls, option, word) in [
+        (adds, "if_not_exists", "unless"),
+        (removes, "if_exists", "if"),
+    ] {
+        for call in calls {
+            let said = refused(call);
+            assert!(
+                said.contains(&format!("Option {option} will be ignored")),
+                "{said}"
+            );
+            assert!(
+                said.contains(&format!("`t.column(..) {word} t.column_exists?(..)`")),
+                "{said}"
+            );
+        }
+    }
+    let plain = Migrations::new().add(
+        1,
+        "one",
+        F(|s| {
+            s.change_table("books", |t| {
+                t.references("author_id", "authors");
+                t.index("a");
+                t.foreign_key("shops");
+            });
+        }),
+    );
+    plain.recorded(1, Direction::Up).unwrap();
+}
+
+/// `t.column_exists` answers for the columns the block added, removed and renamed so far.
+#[tokio::test]
+async fn a_block_knows_the_columns_it_changed() {
+    for db in dbs("own_mg_block_columns").await {
+        up(&db, 1, |s| {
+            s.create_table("books", |t| {
+                t.id();
+                t.string("title").null();
+                t.timestamps();
+                t.references("author_id", "authors")
+                    .null()
+                    .foreign_key(false);
+                t.morph("owner").null();
+            });
+        })
+        .await
+        .unwrap();
+        up(&db, 2, |s| {
+            s.change_table("books", |t| {
+                let mut seen = Vec::new();
+                t.integer("pages").null();
+                seen.push(("a new column", t.column_exists("pages")));
+                t.rename("title", "name");
+                seen.push(("the new name", t.column_exists("name")));
+                seen.push(("not the old name", !t.column_exists("title")));
+                t.rename("nothing", "something");
+                seen.push(("no name for nothing", !t.column_exists("something")));
+                t.remove_reference("author_id", "authors")
+                    .foreign_key(false);
+                seen.push(("no reference", !t.column_exists("author_id")));
+                t.references("shop_id", "shops").null().foreign_key(false);
+                seen.push(("a new reference", t.column_exists("shop_id")));
+                t.remove_morph("owner");
+                seen.push(("no owner", !t.column_exists("owner_id")));
+                seen.push(("no kind of owner", !t.column_exists("owner_type")));
+                t.morph("place").null();
+                seen.push(("a place", t.column_exists("place_id")));
+                seen.push(("a kind of place", t.column_exists("place_type")));
+                t.remove("pages");
+                seen.push(("no pages again", !t.column_exists("pages")));
+                t.remove_timestamps();
+                seen.push(("no created_at", !t.column_exists("created_at")));
+                seen.push(("no updated_at", !t.column_exists("updated_at")));
+                SEEN.set(seen);
+                t.rename("something", "nothing");
+            });
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+        up(&db, 2, |s| {
+            s.create_table("shops", |t| {
+                t.id();
+                let before = t.column_exists("created_at");
+                t.timestamps();
+                SEEN.set(vec![
+                    ("not yet", !before),
+                    ("created_at", t.column_exists("created_at")),
+                    ("updated_at", t.column_exists("updated_at")),
+                ]);
+            });
+        })
+        .await
+        .unwrap();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+    }
+}
+
+/// So do `t.index_exists` and `t.foreign_key_exists`.
+#[tokio::test]
+async fn a_block_knows_the_indexes_and_keys_it_changed() {
+    for db in dbs("own_mg_block_indexes").await {
+        up(&db, 1, library).await.unwrap();
+        up(&db, 2, |s| {
+            s.create_table("shops", |t| {
+                t.id();
+            });
+            s.change_table("books", |t| {
+                let mut seen = Vec::new();
+                t.remove_index("title");
+                seen.push(("title gone", !t.index_exists("title")));
+                seen.push(("both stay", t.index_exists(["title", "author_id"])));
+                t.index(["author_id", "title"]);
+                seen.push(("the other way", t.index_exists(["author_id", "title"])));
+                t.references("shop_id", "shops").null().foreign_key(true);
+                seen.push(("the index of a reference", t.index_exists("shop_id")));
+                seen.push(("its key", t.foreign_key_exists("shops")));
+                seen.push(("on its column", t.foreign_key_exists_on("shop_id")));
+                t.references("town_id", "towns")
+                    .null()
+                    .index(false)
+                    .foreign_key(false);
+                seen.push(("no index when told", !t.index_exists("town_id")));
+                seen.push(("no key when told", !t.foreign_key_exists("towns")));
+                t.remove_reference("author_id", "authors").foreign_key(true);
+                seen.push(("nor its index", !t.index_exists("author_id")));
+                seen.push(("others stay", t.index_exists("shop_id")));
+                seen.push(("nor its key", !t.foreign_key_exists("authors")));
+                seen.push(("the other key stays", t.foreign_key_exists("shops")));
+                t.remove_foreign_key("shops");
+                seen.push(("the key gone", !t.foreign_key_exists("shops")));
+                t.foreign_key("shops").column("shop_id");
+                seen.push(("and back", t.foreign_key_exists_on("shop_id")));
+                SEEN.set(seen);
+            });
+        })
+        .await
+        .ok();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+    }
+}
+
+/// And `t.check_constraint_exists`, by the name given or the one made from the expression.
+#[tokio::test]
+async fn a_block_knows_the_checks_it_changed() {
+    for db in dbs("own_mg_block_checks").await {
+        up(&db, 1, |s| {
+            s.create_table("books", |t| {
+                t.id();
+                t.integer("pages").null();
+                t.check_constraint("some_pages", "pages > 0");
+                t.check_constraint("not_too_many", "pages < 9999");
+            });
+        })
+        .await
+        .unwrap();
+        up(&db, 2, |s| {
+            s.change_table("books", |t| {
+                let mut seen = vec![
+                    ("there before", t.check_constraint_exists("some_pages")),
+                    ("another", !t.check_constraint_exists("no_pages")),
+                ];
+                t.remove_check_constraint("some_pages", "pages > 0");
+                seen.push(("gone", !t.check_constraint_exists("some_pages")));
+                seen.push(("others stay", t.check_constraint_exists("not_too_many")));
+                t.check_constraint("", "pages > 1");
+                let made = "chk_rails_3271131d03";
+                seen.push(("made name", t.check_constraint_exists(made)));
+                SEEN.set(seen);
+            });
+        })
+        .await
+        .unwrap();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+    }
+}
+
+/// `s.column_exists` and `s.index_exists` count what the migration did above.
+#[tokio::test]
+async fn a_migration_knows_what_it_did() {
+    for db in dbs("own_mg_schema_state").await {
+        up(&db, 1, library).await.unwrap();
+        up(&db, 2, |s| {
+            let mut seen = vec![
+                ("title", s.column_exists("books", "title")),
+                ("no pages", !s.column_exists("books", "pages")),
+                ("no table", !s.column_exists("shops", "id")),
+                ("title index", s.index_exists("books", "title")),
+                ("no id index", !s.index_exists("books", "id")),
+            ];
+            s.add_column("books", "pages", |c| {
+                c.integer().null().index();
+            });
+            s.remove_index("books", "title");
+            s.create_table("shops", |t| {
+                t.id();
+            });
+            seen.push(("pages", s.column_exists("books", "pages")));
+            seen.push(("pages index", s.index_exists("books", "pages")));
+            seen.push(("title index gone", !s.index_exists("books", "title")));
+            seen.push(("shops", s.column_exists("shops", "id")));
+            SEEN.set(seen);
+        })
+        .await
+        .unwrap();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+    }
+}
+
+/// A name that says its schema is the same table as the one on the search path.
+#[tokio::test]
+async fn a_key_is_found_whatever_way_its_table_is_named() {
+    let Some(db) = pg("own_mg_named_key").await else {
+        return;
+    };
+    up(&db, 1, library).await.unwrap();
+    up(&db, 2, |s| {
+        s.change_table("books", |t| {
+            SEEN.set(vec![
+                ("plain", t.foreign_key_exists("authors")),
+                ("not another", !t.foreign_key_exists("books")),
+            ]);
+        });
+    })
+    .await
+    .unwrap();
+    assert_eq!(wrong(), [""; 0]);
+    down(&db, 1, library).await.unwrap_err();
+}
+
+/// A key added in the block and removed again by its name is not there.
+#[tokio::test]
+async fn a_key_removed_by_its_name_is_gone() {
+    thread_local!(static THERE: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) });
+    let db = sqlite().await;
+    up(&db, 1, |s| {
+        s.create_table("authors", |t| _ = t.id());
+        s.create_table("books", |t| _ = t.bigint("author_id"));
+    })
+    .await
+    .unwrap();
+    up(&db, 2, |s| {
+        s.change_table("books", |t| {
+            let mut seen = vec![t.foreign_key_exists("authors")];
+            t.foreign_key("authors").name("by_author");
+            seen.push(t.foreign_key_exists("authors"));
+            t.remove_foreign_key("authors")
+                .name("by_author")
+                .column("other_id");
+            seen.push(t.foreign_key_exists("authors"));
+            t.references("editor_id", "authors").foreign_key(true);
+            seen.push(t.foreign_key_exists("authors"));
+            t.remove_reference("editor_id", "authors");
+            seen.push(t.foreign_key_exists("authors"));
+            THERE.set(seen);
+        });
+    })
+    .await
+    .ok();
+    assert_eq!(THERE.take(), [false, true, false, true, false]);
+}
