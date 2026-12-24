@@ -1,12 +1,7 @@
 //! `loco new`, replayed: the operations its script makes (recorded from the
 //! `loco` crate) over its templates, with the settings they read.
 
-use std::{
-    borrow::Cow,
-    collections::{BTreeMap, HashMap},
-    fs,
-    path::Path,
-};
+use std::{borrow::Cow, collections::BTreeMap, fs, path::Path};
 
 use rand::{distr::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
@@ -98,7 +93,9 @@ impl Features {
 /// choice (`loco_new::generator::operations`).
 #[derive(Debug, Default, Deserialize)]
 pub struct Templates {
-    pub lists: Vec<Vec<Vec<String>>>,
+    pub operations: Vec<Vec<String>>,
+    /// By index in `operations`.
+    pub lists: Vec<Vec<usize>>,
     pub keys: BTreeMap<String, usize>,
     #[serde(skip)]
     pub files: BTreeMap<String, Cow<'static, [u8]>>,
@@ -132,25 +129,21 @@ fn template_error(error: impl std::fmt::Display) -> Error {
 pub type Rendered = BTreeMap<String, Vec<u8>>;
 
 fn render_template(source: &str, settings: &Settings) -> Result<String> {
-    let mut tera = tera1::Tera::default();
+    let mut tera = tera::Tera::default();
     tera.register_filter(
         "random_string",
-        |value: &tera1::Value, _: &HashMap<String, tera1::Value>| {
-            let length = value
-                .as_u64()
-                .and_then(|n| usize::try_from(n).ok())
-                .ok_or_else(|| tera1::Error::msg("arg must be a number"))?;
-            let random: String = rand::rng()
+        |length: u64, _: tera::Kwargs, _: &tera::State<'_>| -> String {
+            rand::rng()
                 .sample_iter(Alphanumeric)
-                .take(length)
+                .take(usize::try_from(length).unwrap_or_default())
                 .map(char::from)
-                .collect();
-            Ok(tera1::Value::String(random))
+                .collect()
         },
     );
-    let mut context = tera1::Context::new();
+    let mut context = tera::Context::new();
     context.insert("settings", settings);
-    tera.render_str(source, &context).map_err(template_error)
+    tera.render_str(source, &context, false)
+        .map_err(template_error)
 }
 
 /// Puts the template at `source` into `out` as `to`; a `.t` file is rendered and
@@ -225,7 +218,11 @@ pub fn render(templates: &Templates, settings: &Settings) -> Result<Rendered> {
 
     let mut out = Rendered::new();
     let mut authentication = false;
-    for op in list {
+    for at in list {
+        let op = templates
+            .operations
+            .get(*at)
+            .ok_or_else(|| template_error(format!("no operation {at}")))?;
         let arg = |n: usize| op.get(n).map_or("", String::as_str);
         match arg(0) {
             "file" | "template" => put(

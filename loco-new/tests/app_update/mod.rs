@@ -13,7 +13,7 @@ use loco::{
     generator::{executer::FileSystem, extract_default_template, operations, Generator},
     settings,
     wizard::{AssetsOption, BackgroundOption, DBOption},
-    OS,
+    OPERATIONS, OS,
 };
 use loco_gen::app_update::{format_rust, plan, settle_migrations, template, FileUpdate};
 
@@ -41,11 +41,19 @@ fn templates() -> template::Templates {
         .map(|(path, content)| (path, Cow::Owned(content)))
         .collect();
     fs::remove_dir_all(&source.root).ok();
-    let operations = operations::record().unwrap();
-    template::Templates {
-        lists: operations.lists,
-        keys: operations.keys,
-        files,
+    template::Templates::new(OPERATIONS, files).unwrap()
+}
+
+/// `loco-rs` replays the recorded operations. After a change of `setup.rhai`:
+/// `UPDATE_OPERATIONS=1 cargo test recorded_operations`.
+#[test]
+fn the_recorded_operations_are_what_the_script_does() {
+    let found = serde_json::to_string(&operations::record().unwrap()).unwrap();
+    if std::env::var_os("UPDATE_OPERATIONS").is_some() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("operations.json");
+        fs::write(path, found).unwrap();
+    } else {
+        assert!(found == OPERATIONS, "operations.json is stale");
     }
 }
 
