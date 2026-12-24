@@ -75,7 +75,7 @@ Prefix Verb URI Pattern        Controller#Action
 
 2. Declare the module in `src/controllers/mod.rs`:
 
-   ```rust
+   ```rust no-syntax-check="declares the files of the steps before"
    pub mod example;
    ```
 

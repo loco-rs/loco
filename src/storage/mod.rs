@@ -634,7 +634,6 @@ impl Storage {
     /// # Errors
     ///
     /// Return an error if the given store name not exists
-    // REVIEW(nd): not sure bout the name 'as_store_err' -- it returns result
     pub fn as_store_err(&self, name: &str) -> StorageResult<&dyn StoreDriver> {
         self.as_store(name)
             .ok_or(StorageError::StoreNotFound(name.to_string()))

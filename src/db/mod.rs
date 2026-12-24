@@ -290,6 +290,18 @@ pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
     }))
 }
 
+/// An error when the URI names a SQLite file that is not there: connecting would create it.
+#[cfg(any(test, feature = "cli"))]
+pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
+    if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
+        return Err(Error::string(&format!(
+            "the database '{}' does not exist. Run `cargo loco db prepare` to create it",
+            DbConfig::primary(db_uri).database()
+        )));
+    }
+    Ok(())
+}
+
 /// Create the queue's database unless it is there or is the app's own.
 ///
 /// # Errors
@@ -305,18 +317,6 @@ pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Opt
         Some(uri) if uri != config.database.uri => create_if_missing(uri).await,
         _ => Ok(None),
     }
-}
-
-/// An error when the URI names a SQLite file that is not there: connecting would create it.
-#[cfg(any(test, feature = "cli"))]
-pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
-    if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
-        return Err(Error::string(&format!(
-            "the database '{}' does not exist. Run `cargo loco db prepare` to create it",
-            DbConfig::primary(db_uri).database()
-        )));
-    }
-    Ok(())
 }
 
 /// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
@@ -754,7 +754,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 ///
 /// One `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
 /// tables. It imports the DSL from `loco_rs::orm` and names the migrations it holds. Loco's
-/// own tables ([`IGNORED_TABLES`]) are left out; `not_dumped` names what the file cannot hold.
+/// own tables (`IGNORED_TABLES`) are left out; `not_dumped` names what the file cannot hold.
 ///
 /// # Errors
 ///

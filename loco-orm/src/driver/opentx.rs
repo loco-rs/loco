@@ -210,7 +210,7 @@ open_tx!(
     "sqlite",
     SqliteTx,
     super::SqliteLease,
-    sqlx::SqliteConnection,
+    super::SqliteLink,
     super::write_queue::Writer
 );
 open_tx!("postgres", PgTx, super::PgLease, super::PgLink, ());

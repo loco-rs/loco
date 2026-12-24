@@ -643,7 +643,7 @@ fn rustc_minor() -> Option<u32> {
         .ok()
 }
 
-/// Warns when the toolchain's default linker is slow. See [`linker_advice`].
+/// Warns when the toolchain's default linker is slow. See `linker_advice`.
 #[must_use]
 pub fn check_linker() -> Option<Check> {
     linker_advice(std::env::consts::OS, std::env::consts::ARCH, rustc_minor()).map(|advice| Check {

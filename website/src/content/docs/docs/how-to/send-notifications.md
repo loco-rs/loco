@@ -79,12 +79,13 @@ impl Notifier for DeployPaused {
 ```rust
 async fn pause(
     State(ctx): State<AppContext>,
+    CurrentUser(user): CurrentUser<User>,
     Json(params): Json<PauseParams>,
 ) -> Result<Response> {
     // .. pause deploys ..
     DeployPaused {
         project: params.project,
-        by: current_user.name,
+        by: user.email,
         reason: params.reason,
     }
     .deliver_later(&ctx)
@@ -141,7 +142,10 @@ pub struct DeployPaused {
 }
 
 impl Notifier for DeployPaused {
-    // message() as before
+    fn message(&self) -> Message {
+        // as before
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
 
     fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
         vec![
@@ -251,6 +255,13 @@ Each channel has a default rendering of the `Message`, and each one can be overr
 ```rust
 impl Notifier for DeployPaused {
     // ..
+    fn message(&self) -> Message {
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
+
+    fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
+        vec![Channel::slack(), Channel::webhook(), Channel::email()]
+    }
 
     // Slack Block Kit instead of the default `text` message.
     fn slack_payload(&self, message: &Message) -> serde_json::Value {
@@ -271,7 +282,7 @@ impl Notifier for DeployPaused {
 
     // Render mailer templates (subject.t, text.t, html.t) with the notifier as locals.
     fn email(&self, _message: &Message) -> Result<loco_rs::notifications::EmailContent> {
-        loco_rs::notifications::EmailContent::from_template(&deploy_paused_email, self)
+        loco_rs::notifications::EmailContent::from_template(&DEPLOY_PAUSED_EMAIL, self)
     }
 
     // Webhook event name; defaults to the type name in snake_case.
@@ -280,6 +291,8 @@ impl Notifier for DeployPaused {
     }
 }
 ```
+
+`DEPLOY_PAUSED_EMAIL` is the directory of the three templates, built in with the [`include_dir`](https://docs.rs/include_dir) crate: `static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/notifiers/deploy_paused");`.
 
 The default Slack message escapes `&`, `<` and `>` in the title, body and fields, so user text cannot inject `<!channel>` mentions. If you build your own payload, escape user text with `loco_rs::notifications::slack::escape`.
 

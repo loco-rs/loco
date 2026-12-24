@@ -63,7 +63,7 @@ A response body that does not serialize is one of these. The log names the type 
 ```rust
 let response = transaction(async |_tx| {
     let post = Post::new().set(Post::title, "Hello").create().await?;
-    format::json(PostView::from(post))
+    format::json(PostView::new(&post))
 })
 .await?;
 ```

@@ -37,7 +37,7 @@ impl StoreDriver for OpendalAdapter {
         self.opendal_impl
             .write(&path.display().to_string(), content.clone())
             .await?;
-        // TODO: opendal will return the e_tag and version in the future
+        // OpenDAL reports neither on a write.
         Ok(UploadResponse {
             e_tag: None,
             version: None,

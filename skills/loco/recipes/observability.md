@@ -63,9 +63,9 @@ switched on by name in `errors.sinks` (`[log]` when unset).
 `#[model(strict_loading_by_default)]`, or `.strict_loading()` on a query) makes a
 lazy read of an association's rows an error, for a single record too. Load with
 `includes(..)`; `count`, `exists`, `find`, `sum` and a query built on the
-association (`.filter(..)`, `.order(..)`, `.limit(..)`) still run. It is off by
-default; set it the same in `development.yaml` and `test.yaml`, or a green test
-hides a development 500.
+association (`.filter(..)`, `.order(..)`, `.limit(..)`) still run. Off by default; set
+it the same in `development.yaml` and `test.yaml`, or a green test hides a
+development 500.
 
 ## Production writes
 

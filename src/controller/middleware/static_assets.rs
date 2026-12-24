@@ -64,6 +64,11 @@ fn default_precompressed() -> bool {
     false
 }
 
+/// Marks the answer to a request for a file that is not there, also when it is
+/// the app shell with status 200.
+#[derive(Clone, Copy)]
+struct IsFallback;
+
 fn default_fallback() -> PathBuf {
     PathBuf::from("assets").join("static").join("404.html")
 }
@@ -139,6 +144,7 @@ impl MiddlewareLayer for StaticAssets {
                 if !is_route && res.status() == StatusCode::OK {
                     *res.status_mut() = StatusCode::NOT_FOUND;
                 }
+                res.extensions_mut().insert(IsFallback);
                 Ok::<_, Infallible>(res)
             }
         });
@@ -151,8 +157,10 @@ impl MiddlewareLayer for StaticAssets {
             // A missing file is not cached: it may exist after the next deploy.
             let cache_header_layer =
                 SetResponseHeaderLayer::overriding(CACHE_CONTROL, move |res: &Response| {
-                    (!res.status().is_client_error() && !res.status().is_server_error())
-                        .then(|| cache_control.clone())
+                    (!res.status().is_client_error()
+                        && !res.status().is_server_error()
+                        && res.extensions().get::<IsFallback>().is_none())
+                    .then(|| cache_control.clone())
                 });
 
             let base_service = if self.precompressed {

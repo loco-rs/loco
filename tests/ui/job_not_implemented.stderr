@@ -13,7 +13,12 @@ help: the trait `loco_rs::prelude::Job` is not implemented for `NotAJob`
   | ^^^^^^^^^^^^^^
   = note: generate one with `cargo loco generate job <name>`
 help: the following other types implement trait `loco_rs::prelude::Job`
- --> src/mailer/mod.rs
+ --> src/notifications/mod.rs
+  |
+  | impl Job for NotificationWorker {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `NotificationWorker`
+  |
+ ::: src/mailer/mod.rs
   |
   | impl Job for MailerWorker {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `MailerWorker`

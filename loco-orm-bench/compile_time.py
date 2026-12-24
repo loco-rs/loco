@@ -37,7 +37,7 @@ def cargo(*args):
 
 def target_dir():
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    return os.path.join(top or "/home/user/loco", "target")
+    return os.path.join(top or ROOT, "target")
 
 
 def unit_seconds(html_path):

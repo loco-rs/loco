@@ -94,8 +94,8 @@ For credentials that aren't in the environment/instance profile, pass them expli
 use loco_rs::storage::drivers::aws::{self, Credential};
 
 let credential = Credential {
-    key_id: std::env::var("AWS_ACCESS_KEY_ID")?,
-    secret_key: std::env::var("AWS_SECRET_ACCESS_KEY")?,
+    key_id: std::env::var("AWS_ACCESS_KEY_ID").map_err(Error::wrap)?,
+    secret_key: std::env::var("AWS_SECRET_ACCESS_KEY").map_err(Error::wrap)?,
     token: None,
 };
 let store = aws::with_credentials("my-app-uploads", "us-east-1", credential)?;
@@ -139,7 +139,10 @@ let storage = Storage::new(
 **Backup** — the primary must always succeed for writes; secondary failures are governed by a separate failure policy, and downloads *always* come from the primary only. This is `ReplicatedStrategy::backup`.
 
 ```rust
-use loco_rs::storage::strategies::replicated::{ReplicatedStrategy, FailurePolicy};
+use loco_rs::storage::strategies::{
+    replicated::{FailurePolicy, ReplicatedStrategy},
+    StorageStrategy,
+};
 
 let strategy: Box<dyn StorageStrategy> = Box::new(ReplicatedStrategy::backup(
     "primary",
@@ -270,16 +273,11 @@ let ttl = Duration::from_secs(300);
 let download = ctx.storage.presign_get(Path::new("exports/checkpoint.bin"), ttl).await?;
 println!("GET {}", download.url());
 
+let mut options = PresignPutOptions::default();
+options.content_type = Some("application/pdf".to_string());
 let upload = ctx
     .storage
-    .presign_put(
-        Path::new("uploads/report.pdf"),
-        ttl,
-        PresignPutOptions {
-            content_type: Some("application/pdf".to_string()),
-            ..Default::default()
-        },
-    )
+    .presign_put(Path::new("uploads/report.pdf"), ttl, options)
     .await?;
 println!("{} {}", upload.method, upload.url());
 ```
@@ -304,9 +302,12 @@ cargo test -p loco-rs presign_s3_roundtrip --features storage-s3 -- --ignored
 
 ## 9. Verify
 
+With `axum-test` in your `[dev-dependencies]`:
+
 ```rust
 use axum_test::multipart::{MultipartForm, Part}; // not re-exported by the testing prelude
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
 async fn can_upload_and_download() -> Result<()> {

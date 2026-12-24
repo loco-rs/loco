@@ -15,7 +15,12 @@
     reason = "bench counts"
 )]
 #![allow(clippy::doc_markdown, reason = "env var names in prose")]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::print_stdout,
+    reason = "a benchmark reports on stdout and stops at the first error"
+)]
 
 use std::collections::HashMap;
 use std::hint::black_box;

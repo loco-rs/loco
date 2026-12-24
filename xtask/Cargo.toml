@@ -2,6 +2,8 @@
 name = "xtask"
 version = "0.2.0"
 edition = "2024"
+rust-version.workspace = true
+publish = false
 
 [lib]
 name = "xtask"
@@ -22,7 +24,6 @@ regex = { version = "1.10.2" }
 thiserror = "2"
 serde_json = { workspace = true, features = ["unbounded_depth"] }
 tabled = "0.21"
-colored = { version = "3.0" }
 # Parses the ```rust blocks in the docs tree (see `docs_syntax`). `full` is
 # required — snippets are whole items and statements, not just expressions.
 syn = { version = "2", features = ["full", "parsing"] }

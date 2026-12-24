@@ -61,7 +61,7 @@ Create an empty `src/models/mod.rs`. `cargo loco generate model` adds a `pub mod
 
 Then declare both modules in `src/lib.rs`:
 
-```rust
+```rust no-syntax-check="declares the files of the steps before"
 pub mod migrations;
 pub mod models;
 pub mod views;
@@ -83,7 +83,7 @@ The feature also adds `truncate` and `seed` hooks. Both have defaults too (`trun
 
 And `tests/mod.rs` gains its models module once you have model tests:
 
-```rust
+```rust no-syntax-check="declares the files of the steps before"
 mod models;
 ```
 

@@ -257,9 +257,8 @@ async fn home(MaybeCurrentUser(user_id): MaybeCurrentUser<String>) -> Result<Res
 To get a model instead, implement `SessionUser` for it. The generated `User` does, looking up the user of a session token:
 
 ```rust
+// src/models/user.rs
 use loco_rs::{auth::session::SessionUser, prelude::*};
-
-use crate::models::{session::Session, user::User};
 
 #[async_trait]
 impl SessionUser for User {
@@ -417,6 +416,7 @@ Most tests only need someone signed in, not the sign-in itself. `sign_in` from `
 
 ```rust
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
 async fn shows_the_dashboard() -> Result<()> {

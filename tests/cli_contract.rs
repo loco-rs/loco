@@ -1330,6 +1330,8 @@ fn a_task_ends_after_the_jobs_it_started() {
             .env("LOCO_CONFIG_FOLDER", &config)
             .env("ORM_PG_URL", "sqlite://jobs.sqlite?mode=rwc")
             .env_remove("LOCO_MASTER_KEY")
+            // The stack an app's threads get: this repository's cargo config raises it.
+            .env("RUST_MIN_STACK", "2097152")
             .stdin(Stdio::null())
             .output()
             .unwrap();

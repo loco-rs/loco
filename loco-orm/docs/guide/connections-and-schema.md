@@ -199,7 +199,7 @@ DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).aw
 # Ok(()) }
 ```
 
-The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
+The tested version is `guide_dump` and `tasks` in `loco-orm/tests/suite_d/grp_x1_xb/x1_features.rs`.
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`
 
@@ -207,7 +207,7 @@ The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs
 statement is atomic by itself; a list that needs several (more rows than the bind limit
 allows, or rows that set different optional columns) opens a transaction of its own on a
 pool and joins yours inside one, so it is all or nothing either way. A `Connection` does not
-compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features.rs` is the
+compile. The examples use this model; `guide_67` in `loco-orm/tests/suite_i/grp_aw_correlate/b7w_features.rs` is the
 tested version, verbatim.
 
 ```rust
@@ -360,7 +360,7 @@ written nothing takes no savepoint; if it rolls back, the parent restarts (Rails
 sends it now. A block that joins its parent in Rails is the parent's handle here; a block you
 want undone separately is `tx.transaction(..)`.
 
-`tests/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).
+`tests/suite_d/grp_st_w4/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).
 
 ## 118. Reflection is a value, and an extension is a trait
 
@@ -467,7 +467,7 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 # Ok(()) }
 ```
 
-`tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
+`tests/suite_j/grp_fixtures_ij/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
 
 ## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations
 
@@ -546,7 +546,7 @@ is there when one fails; `InternalMetadata` reads and writes the table (`get`, `
 `create_table`, `drop_table`), `.enabled(false)` keeps none, and `Migrator::internal_metadata(..)` says
 where it lives.
 
-`loco-orm/tests/mg_features.rs` runs this page on SQLite and PostgreSQL
+`loco-orm/tests/suite_i/grp_misc_4/mg_features.rs` runs this page on SQLite and PostgreSQL
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
 `guide_bulk_change_table`, `guide_table_names_and_metadata`).
 
@@ -615,7 +615,7 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 (an internal read, not reported to `on_statement`) and forgotten by `db.clear_schema_cache()`. A
 `conditions = f`, a `case_insensitive` or an explicit `case_sensitive` always asks.
 
-`tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
+`tests/suite_a/grp_qgen_sr/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
 
 ## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL
@@ -683,7 +683,7 @@ names the key `t.id()` makes for the tables after it (`testing_id`; `TableName` 
 key stays `version`. `migrator.up_matching(|version, name| name == "add_last_name")` and `down_matching(..)`
 run only the migrations the closure accepts.
 
-`loco-orm/tests/m2_features.rs` runs this page on SQLite and PostgreSQL (`guide_rename_index`,
+`loco-orm/tests/suite_c/grp_m2_q5/m2_features.rs` runs this page on SQLite and PostgreSQL (`guide_rename_index`,
 `guide_rename_enum`, `migration_versions_are_checked_as_timestamps`, `guide_extensions_and_schemas`,
 `guide_validate_check_in_change_table`, `guide_virtual_tables`, `guide_include_index_reflects`,
 `guide_reference_key_type`, `guide_create_table_as`, `guide_force_cascade`, `guide_primary_key_prefix`,
@@ -765,7 +765,7 @@ matches the term literally (Rails `sanitize_sql_like(term, "!")`).
 with Rails' sentence: use `foreign_key = (a, b)` instead. `RelationInfo::describe(rel).foreign_key` names the one column of
 an ordinary link, and `foreign_key_columns(rel)` every column of a composite one.
 
-`tests/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
+`tests/suite_f/grp_d1838_dy/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
 `guide_raw_connection`, `guide_hints_and_like`).
 
 ## 138. Migration files on disk: `from_dir` and `copy_migrations`
@@ -807,7 +807,7 @@ is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext
 `coding` magic comment. A name the destination has already is left out; `on_skip` runs when that name
 came from another scope. Two files with one version or one name are `Error::Configuration`.
 
-`tests/mi_features.rs` runs this page (`guide_migration_files`).
+`tests/suite_c/grp_m2_q5/mi_features.rs` runs this page (`guide_migration_files`).
 
 ## 153. Statement names, cache events and the SQL log
 
@@ -1017,7 +1017,7 @@ HTTP 500, as Rails does for an unrescued `ActiveRecord::Deadlocked` or `ActiveRe
 
 SQLite takes one database-wide write
 lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
-Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
+Test: `tests/suite_a/grp_qgen_sr/sr_deadlock.rs` (`guide_stock_transfer`).
 
 ## 192. Generated columns, `#[column(generated)]`
 
@@ -1055,7 +1055,7 @@ or the changeset (so `Line::new().set(Line::total, ..)` does not compile), leave
 `new_from` does not copy it; a create does not ask for it, and the row that comes back carries the computed value.
 `generated` is a stored column on both databases; `generated_virtual` is computed on read and exists on SQLite only,
 so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
-Test: `tests/sr_generated.rs` (`guide_generated`).
+Test: `tests/suite_a/grp_qgen_sr/sr_generated.rs` (`guide_generated`).
 
 ## 193. Collation inside a query, `sql::collate`
 
@@ -1086,7 +1086,7 @@ let one = Name::query()
 form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
 (compare `lower(col)` instead), the same answer the column form gives.
-Test: `tests/sr_generated.rs` (`guide_collate`).
+Test: `tests/suite_a/grp_qgen_sr/sr_generated.rs` (`guide_collate`).
 
 ## 195. SQLite connection options: directories, `database_exists`, shared cache
 
@@ -1339,7 +1339,7 @@ SQLite has no row locks or serializable conflicts; a busy database is `LockTimeo
 `EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
 (`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
 The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite rejects `extract`; that was wrong, and it was
-the cause of a failure the first workload found ("near FROM: syntax error"). `tests/cw_extract.rs` runs the same
+the cause of a failure the first workload found ("near FROM: syntax error"). `tests/suite_e/grp_correlated_d176/cw_extract.rs` runs the same
 values on both dialects.
 
 Notes (`loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
@@ -1396,7 +1396,7 @@ statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a b
 
 Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
 `database_exists?` tests have no Rails recording, so their behaviour is
-tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
+tested in `tests/suite_l/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
 
 - **`CreateDatabase`** is the typed form of `create_database(name, encoding:, collation:, ctype:, locale_provider:,
   locale:, owner:, template:, tablespace:, connection_limit:)`. The encoding defaults to `utf8`; `.sql(name)` is the
@@ -1430,7 +1430,7 @@ println!("{}", DatabaseTasks::create_reported(&config).await?); // Created datab
 query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
 (a dot or a capital inside the quotes is part of the name). The migration side already did this. Qualified
 `has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
-`deferred(pg-schema-qualified)` rows have no trace, so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
+`deferred(pg-schema-qualified)` rows have no trace, so they stay deferred; `tests/suite_d/grp_st_w4/st_pg_schema_rows.rs` (PostgreSQL)
 covers the model side and the `m2_features` tests cover the migration side.
 
 ## 308. Roles and shards
@@ -1463,7 +1463,7 @@ let audit = registry.route(SECONDARY, &scope)?;   // still writing on its defaul
 
 `on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
 `prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
-Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
+Per-model swapping is choosing which `Routed` you pass to a call. `tests/suite_d/grp_st_w4/st_roles.rs` runs the
 `connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
 
 ## 309. Structure dump: schema selection and per-driver flags
@@ -1490,7 +1490,7 @@ structure::dump(&url, &path, &options).await?;
 # Ok(()) }
 ```
 
-`tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
+`tests/suite_d/grp_st_w4/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
 PostgreSQL-only option.
 
 ## 370. Typed `CREATE DATABASE` options
@@ -1567,11 +1567,11 @@ Note::new().set(Note::body, "b").create().on(guard.allowing_writes()).await?; //
 ```
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
-everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
+everything sent through it. Test: `loco-orm/tests/suite_a/grp_qgen_sr/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
 (`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
-preload is `includes(rel.with_count(..))` ([associations-loading, section 357](associations-loading.md#357-count_for-a-filtered-with_count-and-a-nested-with_count)). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+preload is `includes(rel.with_count(..))` ([associations-loading, section 357](associations-loading.md#357-count_for-a-filtered-with_count-and-a-nested-with_count)). `tests/suite_b/grp_a1_au/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
 ## 481. Pool preconnect and max_age jitter
@@ -1595,7 +1595,7 @@ assert!(db.pool_status().size >= 3);
 # }
 ```
 
-The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.
+The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/suite_l/sr_pool_preconnect.rs`.
 
 ## 482. connected_to(role)
 
@@ -1616,7 +1616,7 @@ let n = Post::query().count().on(&reading).await?; // answered by the replica
 # }
 ```
 
-Test: `loco-orm/tests/sr_connected_to.rs`.
+Test: `loco-orm/tests/suite_a/grp_qgen_sr/sr_connected_to.rs`.
 
 ## 483. Per-role pool sizes
 
@@ -1635,7 +1635,7 @@ let stat = db.replica_pool_status(); // Some(PoolStatus { size, idle, .. })
 # }
 ```
 
-Test: `loco-orm/tests/sr_role_pool_size.rs`.
+Test: `loco-orm/tests/suite_l/sr_role_pool_size.rs`.
 
 ## 490. Locale switching for validation and error messages
 
@@ -1676,7 +1676,7 @@ let text = with_locale("es", async { locales.translate::<Post>(&errors) }).await
 * An unregistered tag is `UnknownLocale` (Rails `I18n::InvalidLocale`), never a silent fallback to the
   default. A fallback cycle ends where it closes.
 
-`be_locale` (`tests/be_locale.rs`) runs it against validation errors that come from a real `create` on
+`be_locale` (`tests/suite_i/grp_aw_correlate/be_locale.rs`) runs it against validation errors that come from a real `create` on
 SQLite and PostgreSQL.
 
 ## 500. Adapter odds and ends
@@ -1693,7 +1693,7 @@ SQLite and PostgreSQL.
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its
 strictness: a `String` against an integer still does not compile.
-`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+`tests/suite_e/grp_correlated_d176/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
 
 ## 511. Truncating tables
 
@@ -1718,7 +1718,7 @@ shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
 ## 519. Reflection round trip
 
-A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/suite_h/rf_reflect_roundtrip.rs`
 builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
 checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
 migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
@@ -1773,7 +1773,7 @@ assert_eq!(db.default_timezone(), DefaultTimezone::Local); // a transaction take
 Differences from Rails: the setting is per connection (no ambient state); on PostgreSQL Rails keeps the *server's* zone as the
 session zone and Loco sets the *process* zone, so a wall-time literal means the same instant in the database and in the process.
 
-`loco-orm/tests/xf_default_timezone.rs` runs each row on SQLite and PostgreSQL with `TZ=America/New_York`, summer and winter
+`loco-orm/tests/suite_j/xf_default_timezone.rs` runs each row on SQLite and PostgreSQL with `TZ=America/New_York`, summer and winter
 instants and both daylight-saving edges.
 
 ## 523. A ledger of text versions
@@ -1803,7 +1803,7 @@ assert!(!ledger.table_exists(&db).await?);
 
 `db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
 
-`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
+`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/suite_f/grp_d1838_dy/d1906_columns_hash.rs` pins the API.
 
 ## 582. Copying a SQLite table: `copy_table`
 

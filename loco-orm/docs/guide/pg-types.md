@@ -289,7 +289,7 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
 (compare `lower(col)` instead), the same answer the column form gives.
-Test: `tests/sr_generated.rs` (`guide_collate`).
+Test: `tests/suite_a/grp_qgen_sr/sr_generated.rs` (`guide_collate`).
 
 ## 201. PostgreSQL value types
 
@@ -706,7 +706,7 @@ SQLite has no arrays: reading or binding one is `Unsupported`.
 Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
 does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
 and raises `Configuration` otherwise, which both dialects do alike.
-Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
+Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test suite_a qgen_kpi14c -- --test-threads=1`.
 
 ## 320. Listings: ranges, exclusion constraints, geometry and saved searches
 
@@ -1115,7 +1115,7 @@ change.attribute_change_key(LANGUAGE);           // Rails language_change
 # Ok(()) }
 ```
 
-`tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
+`tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
 there is no Rails recording for hstore, so they are native tests like `py_pg_xml`.
 
 ## 423. Geometric columns read as Rails reads them
@@ -1125,7 +1125,7 @@ there is no Rails recording for hstore, so they are native tests like `py_pg_xml
 `Point::from([x, y])` is the array form. A blank string is no value (`parse_blank_as_none`). PostgreSQL
 stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
 points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
-the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
+the type and the default. `tests/suite_h/grp_e3_filter/ea_pg_geometric.rs` runs this on PostgreSQL.
 
 ## 424. Hstore values cast, serialize and take a coder
 
@@ -1134,7 +1134,7 @@ the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
 round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
 typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
 `CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
-`Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+`Point { x, y }` literal or `Point::from((x, y))`. `tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
 
 ## 425. Range columns read and write as Rails' do
 
@@ -1143,7 +1143,7 @@ typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and d
 empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
 `1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
 `Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
-`tests/ea_pg_range.rs` runs this.
+`tests/suite_h/grp_e3_filter/ea_pg_range.rs` runs this.
 
 ## 428. Range text and time zones
 
@@ -1444,7 +1444,7 @@ errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_orde
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
 
-> Syntax sketch, not compiled (the bookstore has no array column); `tests/st_array_mutate.rs` runs it.
+> Syntax sketch, not compiled (the bookstore has no array column); `tests/suite_d/grp_st_w4/st_array_mutate.rs` runs it.
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}

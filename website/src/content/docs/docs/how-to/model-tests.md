@@ -34,7 +34,7 @@ A row's id comes from its label, so another file refers to it by name (`user: an
 ## 3. Write the test
 
 ```rust
-use demo::{app::App, models::user::User};
+use myapp::{app::App, models::user::User};
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]

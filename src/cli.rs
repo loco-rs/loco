@@ -1987,7 +1987,7 @@ fn watch(
         cmd_str.push_str(" --scheduler");
     }
 
-    cmd("cargo-watch", &["-s", &cmd_str]).run().map_err(|err| {
+    cmd("cargo-watch", ["-s", &cmd_str]).run().map_err(|err| {
         Error::Message(format!(
             "failed to start with `cargo-watch`. Did you `cargo install \
                  cargo-watch`?. error details: `{err}`",
@@ -2689,7 +2689,14 @@ fn handle_generate_command<H: Hooks>(
 
 /// `cargo loco destroy`: takes back a recorded `generate`.
 #[cfg(debug_assertions)]
-#[cfg_attr(not(loco_db), allow(clippy::unused_async, unused_variables))]
+#[cfg_attr(
+    not(loco_db),
+    allow(
+        clippy::unused_async,
+        clippy::extra_unused_type_parameters,
+        unused_variables
+    )
+)]
 async fn destroy_generated<H: Hooks>(
     generator: &str,
     name: Option<&str>,
@@ -3516,23 +3523,26 @@ mod tests {
             assert!(cmd["output"].is_object(), "{cmd}");
             assert!(cmd["args"].is_array());
         }
-        let migrate = doc["commands"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|c| c["name"] == "db seed")
-            .unwrap();
-        let args: Vec<&str> = migrate["args"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|a| a["long"].as_str())
-            .collect();
-        assert!(
-            args.contains(&"reset") && args.contains(&"from"),
-            "{args:?}"
-        );
-        assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+        #[cfg(loco_db)]
+        {
+            let migrate = doc["commands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["name"] == "db seed")
+                .unwrap();
+            let args: Vec<&str> = migrate["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|a| a["long"].as_str())
+                .collect();
+            assert!(
+                args.contains(&"reset") && args.contains(&"from"),
+                "{args:?}"
+            );
+            assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+        }
     }
 
     #[test]

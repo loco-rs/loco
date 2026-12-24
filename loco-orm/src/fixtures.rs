@@ -2237,7 +2237,7 @@ impl TableSet {
             .iter()
             .find(|c| c.name == key)
             .ok_or_else(|| at(format!("`{key}` is not a column of {}", self.model)))?;
-        let mut value = interpolate(value, &row.label).map_err(&at)?;
+        let mut value = interpolate(value, &row.label).map_err(at)?;
         if let (Some((_, names)), Some(text)) = (
             self.enums.iter().find(|(c, _)| *c == column.name),
             value.as_str(),
@@ -2441,7 +2441,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
             sql.push_str(", ");
         }
         sql.push('(');
-        for i in 0..row.names.len() {
+        for (i, bind) in row.binds.iter().enumerate() {
             if i > 0 {
                 sql.push_str(", ");
             }
@@ -2451,7 +2451,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
                     let _ = write!(sql, "${}", binds.len() + 1);
                 }
             }
-            binds.push(row.binds[i].clone());
+            binds.push(bind.clone());
         }
         sql.push(')');
     }

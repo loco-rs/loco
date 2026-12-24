@@ -2,7 +2,7 @@ use std::{env, path::PathBuf};
 
 use cargo_metadata::{semver::Version, MetadataCommand, Package};
 use clap::{ArgAction::SetTrue, Parser, Subcommand};
-use xtask::versions;
+use xtask::{agent_skill::snippets, versions};
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -42,6 +42,12 @@ enum Commands {
     /// Compile every Rust snippet of the skill in a new app. See
     /// `xtask::agent_skill::snippets`.
     AgentSkillSnippets,
+    /// Compile every Rust snippet of the website's docs in a new app. See
+    /// `xtask::agent_skill::snippets`.
+    DocsSnippets {
+        /// Only the pages whose path contains this.
+        page: Option<String>,
+    },
     /// Measure whether an agent writes idiomatic Loco. See `xtask::eval`.
     Eval {
         /// List the task corpus and exit.
@@ -116,8 +122,12 @@ fn main() -> eyre::Result<()> {
             xtask::CmdExit::ok_with_message("every indexed path can be imported")
         }
         Commands::AgentSkillSnippets => {
-            xtask::agent_skill::snippets::check(&project_dir)?;
+            snippets::check(&project_dir, &snippets::SKILL, None)?;
             xtask::CmdExit::ok_with_message("every snippet compiles in a new app")
+        }
+        Commands::DocsSnippets { page } => {
+            snippets::check(&project_dir, &snippets::DOCS, page.as_deref())?;
+            xtask::CmdExit::ok_with_message("every docs snippet compiles in a new app")
         }
         Commands::Eval {
             list,

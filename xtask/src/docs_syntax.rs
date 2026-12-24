@@ -2,10 +2,9 @@
 //! are not Rust.
 //!
 //! **This checks syntax, not types.** It will not tell you a snippet calls a
-//! method that no longer exists — for that a block would have to compile
-//! inside a real app, since almost every snippet names app-local types
-//! (`Model`, `App`, `posts::Entity`) that do not exist in `loco-rs`. What it
-//! does catch is the failure mode that actually shows up in a docs tree this
+//! method that no longer exists: `docs-snippets` compiles the blocks in a new
+//! app for that, and takes minutes. What this catches in a second is the
+//! failure mode that actually shows up in a docs tree this
 //! size: a snippet truncated mid-expression, an unbalanced brace from an
 //! edit, a paste that lost its first line. Those render fine and are wrong.
 //!

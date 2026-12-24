@@ -1433,7 +1433,7 @@ async fn j42(db: &Db) -> Value {
     json!({"outcomes": outcomes, "rows": rows})
 }
 
-/// J43 crash_mid_claim. SQLite: the network cut is n/a (SPEC [D]); the transaction is abandoned
+/// J43 crash_mid_claim. SQLite: the network cut is n/a (SPEC, note D); the transaction is abandoned
 /// (rolled back) after the claim, then a second read sees the untouched job.
 async fn j43(db: &Db) -> Value {
     let r = db
@@ -1472,7 +1472,7 @@ async fn j43(db: &Db) -> Value {
     json!({"status": j.status, "attempts": j.attempts, "executions": executions, "pool_ok": pool_ok})
 }
 
-/// J44 lock_timeout_vs_skip (PG only, SPEC [D]: n/a on SQLite). A holds `FOR UPDATE` on
+/// J44 lock_timeout_vs_skip (PG only, SPEC, note D: n/a on SQLite). A holds `FOR UPDATE` on
 /// `anchor:ready-1`; B (200 ms lock timeout) fails a plain update on it, then claims the first
 /// other ready `default` job with `FOR UPDATE SKIP LOCKED`.
 async fn j44(db: &Db) -> Value {

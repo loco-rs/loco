@@ -372,7 +372,7 @@ Classes:
 
 | Step | Name | Class | Loco API |
 |---|---|:-:|---|
-| L01 | `find_customer_padded_key` | A | `Customer::find("ACME", db)` with `#[column(char = 8)]`: the key is padded on bind, trimmed on read; `tests/sr_char.rs` |
+| L01 | `find_customer_padded_key` | A | `Customer::find("ACME", db)` with `#[column(char = 8)]`: the key is padded on bind, trimmed on read; `tests/suite_a/grp_qgen_sr/sr_char.rs` |
 | L02 | `find_customer_missing` | A | `Error::NotFound` |
 | L03 | `wide_row_read` | A | `Customer::find`; 120 `#[column(name = "..")]` fields |
 | L04 | `customers_by_state` | A | `filter(status.eq("A")).group_by(state)` + `count()` |
@@ -414,7 +414,7 @@ Classes:
 | L40 | `user_login` | A | `#[model(table_name = "user")]`; `change().last_login(today).update`; `count` |
 | L41 | `update_one_wide_column` | A | `change().bal03(..).udf17(..).update`: only the two changed columns are in the SET list |
 | L42 | `counter_race` | A | L28 on eight tasks; the counter row lock serialises (SQLite: `immediate()`) |
-| L43 | `stock_transfer_race` | A | `transaction_with(TxOptions::new().retry(..), ..)`; a real PostgreSQL deadlock (`tests/sr_deadlock.rs`) aborts one transfer with `Error::Deadlock` and the retry lands it. SQLite has no row locks: dialect skip, the corpus step runs the two transfers back to back |
+| L43 | `stock_transfer_race` | A | `transaction_with(TxOptions::new().retry(..), ..)`; a real PostgreSQL deadlock (`tests/suite_a/grp_qgen_sr/sr_deadlock.rs`) aborts one transfer with `Error::Deadlock` and the retry lands it. SQLite has no row locks: dialect skip, the corpus step runs the two transfers back to back |
 
 ## messaging
 
