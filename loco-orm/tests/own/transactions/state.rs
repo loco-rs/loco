@@ -222,29 +222,30 @@ async fn deferred_transactions_write_in_the_order_they_asked() {
     let (_file, mut all) = wide("own_st_turns", 10).await;
     let db = all.remove(0);
     let log = Log::default();
+    let deferred = || TxOptions::new().deferred();
     let write = async |tx: &loco_orm::Transaction<'_>, id: u32| {
         let sql = format!("INSERT INTO rows_of VALUES ({id}, 'x')");
         raw::execute(&sql).run().on(tx).await.unwrap();
     };
-    let deferred = || db.begin_with(TxOptions::new().deferred());
-    let first = deferred().await.unwrap();
+    let first = db.begin_with(deferred()).await.unwrap();
     write(&first, 0).await;
-    let waiting = (1_u32..9).map(|id| {
-        let (log, write, deferred) = (log.clone(), &write, &deferred);
-        async move {
+    let mut waiting = tokio::task::JoinSet::new();
+    for id in 1_u32..9 {
+        let (db, log) = (db.clone(), log.clone());
+        waiting.spawn(async move {
             tokio::time::sleep(30 * Duration::from_millis(u64::from(id))).await;
-            let tx = deferred().await.unwrap();
+            let tx = db.begin_with(deferred()).await.unwrap();
             write(&tx, id).await;
             log.push(id.to_string());
             tx.commit().await.unwrap();
-        }
-    });
-    let end = async {
-        tokio::time::sleep(Duration::from_millis(400)).await;
-        assert_eq!(log.all(), [""; 0]);
-        first.commit().await.unwrap();
-    };
-    tokio::join!(futures_util::future::join_all(waiting), end);
+        });
+    }
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(log.all(), [""; 0]);
+    first.commit().await.unwrap();
+    while let Some(done) = waiting.join_next().await {
+        done.unwrap();
+    }
     assert_eq!(log.all(), ["1", "2", "3", "4", "5", "6", "7", "8"]);
     db.close().await;
 }
