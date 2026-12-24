@@ -34,6 +34,8 @@ pub struct Vars {
 pub(crate) enum Consent {
     #[default]
     NobodyToAsk,
+    /// Set by the command line alone.
+    #[cfg_attr(not(feature = "cli"), allow(dead_code))]
     Ask,
     /// `--yes` was given.
     Given,

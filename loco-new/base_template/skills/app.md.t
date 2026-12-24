@@ -65,8 +65,8 @@ Read from the compiled app. `cargo loco describe --json` prints the same as JSON
 ## Jobs
 
 {% if settings.auth and settings.background -%}
-- `PasswordResetJob`
 - `DownloadJob`
+- `PasswordResetJob`
 {%- elif settings.auth -%}
 - `PasswordResetJob`
 {%- elif settings.background -%}
