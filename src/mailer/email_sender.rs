@@ -123,6 +123,15 @@ impl EmailSender {
         }
     }
 
+    /// How many mails the test transport has taken; none for any other.
+    #[cfg(feature = "console")]
+    pub(crate) fn taken(&self) -> usize {
+        match &self.transport {
+            EmailTransport::Test(stub) => stub.messages().len(),
+            _ => 0,
+        }
+    }
+
     #[cfg(feature = "testing")]
     #[must_use]
     pub fn deliveries(&self) -> Deliveries {

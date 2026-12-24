@@ -11,7 +11,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use loco_orm::{
-    migrate::{DatabaseTasks, DbConfig, Migrator, Status},
+    migrate::{DatabaseTasks, DbConfig, MigrationState, Migrator, Status},
     Db, Writable,
 };
 
@@ -535,6 +535,23 @@ pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Resul
     say_unconverted_values(db).await
 }
 
+/// `migrate <version>_<name>` for each migration that has not run.
+fn pending(all: &[Status]) -> Vec<String> {
+    all.iter()
+        .filter(|migration| migration.state == MigrationState::Pending)
+        .map(|migration| format!("migrate {}_{}", migration.version, migration.name))
+        .collect()
+}
+
+/// Adds what boot does to a production database to the audit file. Without the
+/// `cli` feature there is none.
+fn record_start(ctx: &AppContext, changes: impl FnOnce() -> Vec<String>) {
+    #[cfg(feature = "cli")]
+    crate::cli::record_start(&ctx.environment, &changes());
+    #[cfg(not(feature = "cli"))]
+    let _ = (ctx, changes);
+}
+
 /// Boot-time convergence, with the config switches Loco has always had.
 ///
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
@@ -547,6 +564,7 @@ pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Resul
 /// When a migration or the app's `truncate` fails.
 pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> Result<()> {
     if config.dangerously_recreate {
+        record_start(ctx, || vec!["recreate the schema".to_string()]);
         tracing::info!("recreating schema");
         reset::<H>(&ctx.db).await?;
         return Ok(());
@@ -555,12 +573,19 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
     if config.auto_migrate {
         tracing::info!("auto migrating");
         crate::doctor::check_migrations::<H>()?;
+        // `migrate` says what is wrong when the status cannot be read.
+        if ctx.environment == Environment::Production
+            && let Ok(all) = status::<H>(&ctx.db).await
+        {
+            record_start(ctx, || pending(&all));
+        }
         migrate::<H>(&ctx.db).await?;
     }
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
         check_imported::<H>(&ctx.db).await?;
+        record_start(ctx, || vec!["truncate the tables".to_string()]);
         ctx.db_scope(|| H::truncate(ctx)).await?;
     }
 

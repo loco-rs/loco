@@ -57,7 +57,8 @@ In production, a command that changes something (`db`, `jobs`, `task <name>`,
 `--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
 recorded in `log/audit.jsonl` (or the file in `LOCO_AUDIT_LOG`), and does not run
 if that fails. Never add `--write` to a command the user has not asked you to run
-against production.
+against production. A `start` that applies migrations (`database.auto_migrate`)
+needs no flag, and is recorded there too, with their names in `changes`.
 
 `eval` and `console` without `--write` read only: the database refuses writes,
 `app` sends only GET, HEAD and OPTIONS, and mail, jobs, `ctx.storage` and

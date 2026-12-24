@@ -59,10 +59,11 @@ pub(super) fn run<H: Hooks>(
         &mut |line| audit.map_or(Ok(()), |audit| audit.record(Some(line))),
         &mut std::io::stdout(),
     );
-    let refused = session.refused();
+    let refused =
+        session.refused() || crate::env_vars::var(crate::env_vars::CONSOLE_REFUSED).is_some();
     session.close();
     match (end?, binary) {
-        (End::Restart, Some(binary)) => Err(binary.restart().into()),
+        (End::Restart, Some(binary)) => Err(binary.restart(refused).into()),
         (End::NotRecorded(refusal), _) => Err(refusal),
         (End::ProtectionLost(why), _) => Err(super::protection_lost(&why)),
         _ if refused => Err(super::refused(
@@ -161,6 +162,9 @@ pub(super) fn read_lines(
             for refusal in &done.refusals {
                 writeln!(out, "{}", format!("refused: {refusal}").red())?;
             }
+        }
+        if let Some(notice) = &done.held_mail {
+            writeln!(out, "{}", notice.dimmed())?;
         }
         match done.value {
             Ok(Some(shown)) => {

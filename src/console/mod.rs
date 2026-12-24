@@ -94,6 +94,9 @@ pub async fn eval<H: Hooks>(
                 })
             }
         });
+        if let Some(notice) = &done.held_mail {
+            eprintln!("{notice}");
+        }
         let lost = session.protection_lost();
         session.close();
         if let Some(why) = lost {

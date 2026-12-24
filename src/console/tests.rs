@@ -567,6 +567,13 @@ async fn a_get_leaves_mail_jobs_files_and_the_cache_alone() {
         ctx.storage.upload(path, &"old".into()).await.unwrap();
         ctx.cache.insert("kept", &"old").await.unwrap();
         with_session(&ctx, Mode::ReadOnly, |s| {
+            // The handler was told that the mail is sent.
+            let done = s.eval(r#"app.get("/report/mail").status"#, console::json);
+            assert_eq!(
+                done.held_mail.as_deref(),
+                Some("the session is read-only: 1 mail was not sent")
+            );
+            assert_eq!(s.eval("1", console::json).held_mail, None);
             let mut get = |what: &str| {
                 let line = format!(r#"app.get("/report/{what}")"#);
                 let status = s.eval(&format!("{line}.status"), console::json);

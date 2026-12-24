@@ -879,6 +879,77 @@ fn the_code_that_writes_to_production_is_recorded() {
     }
 }
 
+#[test]
+fn a_console_that_refused_a_line_says_so_after_a_reload() {
+    let app = Production::each("reload").remove(0);
+    let write = "sql(\"DELETE FROM users\")\n";
+    let console = |input: &str| {
+        use std::io::Write;
+        let mut child = app
+            .command(&["console"])
+            // The build of `reload()`: the binary stays as it is.
+            .env("CARGO", "true")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        Production::ran(child.wait_with_output().unwrap())
+    };
+    assert_eq!(console(&format!("{write}reload()\n")).code, 3);
+    assert_eq!(console("1 + 1\nreload()\n").code, 0);
+}
+
+/// Nobody typed `--write`, so the record is how a migration at boot is noticed.
+#[test]
+fn a_start_that_migrates_production_is_recorded() {
+    const STARTS: &str = "logger: { enable: true, level: info, format: json }";
+    let config = PRODUCTION
+        .replace(
+            "logger: { enable: false, level: error, format: json }",
+            STARTS,
+        )
+        .replace(
+            "  connect_timeout",
+            "  auto_migrate: true\n  connect_timeout",
+        );
+    let args = ["start", "--no-banner", "--environment", "production"];
+    let start = |dir: &str| {
+        let (_, said) = production(dir, &config, SESSION_SECRET, &args);
+        let file = scratch().join(format!("production-{dir}/log/audit.jsonl"));
+        let records: Vec<Value> = std::fs::read_to_string(file)
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        (records, said)
+    };
+    let (records, said) = start("start-audit");
+    assert_eq!(records.len(), 1, "{said}");
+    assert_eq!(records[0]["actor"], "cli contract");
+    assert_eq!(
+        records[0]["command"],
+        "start --no-banner --environment production"
+    );
+    let changes = records[0]["changes"].as_array().unwrap();
+    assert!(!changes.is_empty());
+    for change in changes {
+        assert!(
+            change.as_str().unwrap().starts_with("migrate 2"),
+            "{change}"
+        );
+    }
+    assert!(said.contains("audit: actor="), "{said}");
+    // Nothing is pending the second time.
+    assert_eq!(start("start-audit").0.len(), 1);
+}
+
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
 /// It needs a terminal, which `script` gives it (Linux has it everywhere, and
 /// other systems take other arguments).

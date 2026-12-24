@@ -27,6 +27,8 @@ mod spelling;
 mod tree;
 mod write_gate;
 
+#[cfg(loco_db)]
+pub(crate) use write_gate::record_start;
 use write_gate::Effect;
 pub use write_gate::{require_write, Audit};
 
