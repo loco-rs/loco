@@ -21,7 +21,7 @@ use loco_orm::{has_inverse, inverse_of, raw, RelationInfo, StatementEvent};
 #[model(table_name = "i1_posts")]
 #[has_many(comments: Comment, inverse_of = post)]
 #[has_one(profile: Profile, inverse_of = post)]
-#[has_many(plain: Comment)]
+#[has_many(plain: Comment, inverse_of = false)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

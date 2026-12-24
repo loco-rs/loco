@@ -22,6 +22,8 @@ pub(crate) struct Facts {
     pub(crate) implicit_order: &'static [&'static str],
     pub(crate) implicit_order_only: bool,
     pub(crate) composite_order: &'static [&'static str],
+    pub(crate) required: &'static [&'static str],
+    pub(crate) required_as: &'static [(&'static str, &'static str, bool)],
     pub(crate) static_sql: fn() -> Option<&'static StaticSql>,
     pub(crate) type_id: TypeId,
 }
@@ -41,6 +43,8 @@ impl Facts {
             implicit_order: M::IMPLICIT_ORDER,
             implicit_order_only: M::IMPLICIT_ORDER_ONLY,
             composite_order: M::COMPOSITE_ORDER,
+            required: M::REQUIRED,
+            required_as: M::REQUIRED_AS,
             static_sql: M::__static_sql,
             type_id: TypeId::of::<M>(),
         }

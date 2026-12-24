@@ -190,6 +190,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// is read in descending implicit-order, then primary-key order; with neither, rendering returns
     /// `Error::IrreversibleOrder` (Rails `IrreversibleOrderError`).
     pub fn reverse_order(mut self) -> Self {
+        self.ast.refined();
         self.ast.reverse_fallback = Some((M::NAME, Vec::new()));
         reverse_terms(&mut self.ast, |ast| {
             default_order(crate::facts::facts::<M>(), ast);
@@ -320,26 +321,31 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
     /// primary executor runs it. SQLite has no row locks and renders no clause (as Rails does).
-    pub const fn lock(self) -> Locked<M, S, L> {
+    pub const fn lock(mut self) -> Locked<M, S, L> {
+        self.ast.refined();
         self.locked(LockStrength::Update)
     }
 
     /// `FOR NO KEY UPDATE` (PostgreSQL).
-    pub const fn for_no_key_update(self) -> Locked<M, S, L> {
+    pub const fn for_no_key_update(mut self) -> Locked<M, S, L> {
+        self.ast.refined();
         self.locked(LockStrength::NoKeyUpdate)
     }
 
     /// `FOR SHARE`: other transactions may read and share-lock, not write.
-    pub const fn for_share(self) -> Locked<M, S, L> {
+    pub const fn for_share(mut self) -> Locked<M, S, L> {
+        self.ast.refined();
         self.locked(LockStrength::Share)
     }
 
     /// `FOR KEY SHARE` (PostgreSQL).
-    pub const fn for_key_share(self) -> Locked<M, S, L> {
+    pub const fn for_key_share(mut self) -> Locked<M, S, L> {
+        self.ast.refined();
         self.locked(LockStrength::KeyShare)
     }
 
-    fn set_op<N, S2, L2>(self, op: SetOp, other: Query<N, S2, L2>) -> Query<M, M, L> {
+    fn set_op<N, S2, L2>(mut self, op: SetOp, other: Query<N, S2, L2>) -> Query<M, M, L> {
+        self.ast.refined();
         let combined = combine(self.ast, op, other.ast);
         Query {
             ast: combined.wrapped(M::TABLE, model_columns(crate::facts::facts::<M>())),
@@ -373,6 +379,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Also define the common tables of `other` here, so this query can join them.
     pub fn with_cte<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+        self.ast.refined();
         for cte in &other.ast.ctes {
             if !self.ast.ctes.iter().any(|own| own.name == cte.name) {
                 self.ast.ctes.push(cte.clone());
@@ -386,6 +393,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// still name `table.col`. A model with `ignored_columns` lists its columns.
     #[must_use]
     pub const fn from_table(mut self, name: &'static str) -> Self {
+        self.ast.refined();
         self.ast.from_table = Some(name);
         self
     }
@@ -396,6 +404,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// model's own table, so the text must read that table.
     #[must_use]
     pub fn from_raw(mut self, source: &'static str) -> Self {
+        self.ast.refined();
         self.ast.from_raw = Some(source.to_owned());
         self
     }
@@ -411,6 +420,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// request data: the text is written into the statement as it is.
     #[must_use]
     pub fn from_text(mut self, source: impl Into<String>) -> Self {
+        self.ast.refined();
         self.ast.from_raw = Some(source.into());
         self
     }
@@ -422,6 +432,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// columns the query reads; the database reports one it lacks.
     #[must_use]
     pub fn from_cte<N: Model, S2, L2>(mut self, cte: &Query<N, S2, L2>) -> Self {
+        self.ast.refined();
         for def in &cte.ast.ctes {
             if !self.ast.ctes.iter().any(|own| own == def) {
                 self.ast.ctes.push(def.clone());

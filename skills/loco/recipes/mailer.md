@@ -95,6 +95,9 @@ the request; `deliver_now` waits for it, for a task or a console.
 token, queue the record (or the address) and make the token in the job, as the generated `src/jobs/password_reset_job.rs` does: the queue table
 then never holds it.
 
+In a model callback, take the `ctx` from `AppContext::current()`; see
+`background-job.md`, "From a model callback".
+
 ## Configuration
 
 `config/<env>.yaml` — never `std::env::var` in mailer code:

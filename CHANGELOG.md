@@ -176,6 +176,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
+- `app.scope(..)`, `db.scope(..)` and `tx.scope(..)` take a model call without `async` around it: `app.scope(Post::count()).await`.
 - `cargo loco destroy scaffold post` undoes a `generate`, and stops when a file was edited since, unless `--force` is given.
 - Rails' spellings: `cargo loco s`, `g` and `d`, `generate migration AddSlugToPosts slug:string:uniq`, and Rails' names for field types.
 - `transaction(async |tx| { .. })` in the prelude runs on the database in scope, and `tx.transaction(..)` inside it is a savepoint.
@@ -280,6 +282,23 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
+- Every bulk change of a child row moves its `lock_version` where Rails moves it: `dependent = nullify`, a nullified `through`, a soft `delete_all` and `cascade` of a changed key. An edit made on a stale copy is refused instead of undoing the change.
+- A create names every failed rule at once, in Rails' order: missing parents (`User must exist`) first, then the columns, then your own checks. Unset required columns are listed too, and a message about `user_id` starts with `User`.
+- A `before_create`, `before_save` or `before_validation` callback may set a required column.
+- `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails, and so does a query built on the association (`filter`, `order`, `limit`, `select`, ..). Only reading the association itself is refused.
+- `parameterize` gives Rails' result for repeated, leading and trailing separators.
+- `#[validate(inclusion([..], message = ".."))]` compiles; `exclusion` and ranges too.
+- `in_list`, `not_in_list` and `find_many` take a list longer than the driver's bind limit for every value type (dates, UUIDs, floats, decimals, bytes), not only integers and text; `query.find_many` names the missing ids, as `Model::find_many` does.
+- More than 2000 composite keys or rows in one list (`filter_keys`, a preload, `(a, b).in_list(..)`) are written `IN (VALUES ..)`: PostgreSQL could take minutes to plan the `OR` of that length.
+- SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
+- A relation with no `inverse_of` has the inverse Rails finds, by the other model's name and the same foreign key, composite keys included; `inverse_of = false` turns it off. `has_inverse`, nested children and `Graph` use it. Filling the loaded parent still takes a written `inverse_of`.
+- `#[model(lock_optimistically = false)]` makes the `#[lock_version]` column a plain one, as in Rails.
+- A debug build warns in the log, with the place, when a write is built and dropped without `.await` (`let _ = post.destroy();`), and the compiler's message says to add `.await`.
+- The place an error names is the app's own call when the ORM ran it through a trait method such as `post.reload()`.
+- Not-found errors of a deleted record name the model and the key (`Couldn't find Post with 'id'=1`): `update`, `update_columns`, `reload`, counters and `set_.._ids`. A job whose record is gone fails with that error too, not with a bare `Error::NotFound`.
+- A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
+- `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
+- `loco-orm` builds without its `encryption` feature.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.

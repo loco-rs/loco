@@ -40,14 +40,19 @@ pub fn validation_response() -> ValidationResponse {
         .unwrap_or_default()
 }
 
-/// Runs `future` with `ctx` as the app a layer on a route belongs to.
+/// Runs `future` with `ctx` as the app it belongs to.
 #[allow(clippy::future_not_send)]
 pub async fn with_context<F: Future>(ctx: Arc<AppContext>, future: F) -> F::Output {
     CONTEXT.scope(ctx, future).await
 }
 
-/// The app serving this request; `None` outside a request. A tower layer on a
-/// route has no other way to it.
+/// Runs `f` with `ctx` as the app running: the synchronous [`with_context`].
+pub fn sync_with_context<R>(ctx: Arc<AppContext>, f: impl FnOnce() -> R) -> R {
+    CONTEXT.sync_scope(ctx, f)
+}
+
+/// The app running this request, job or task; `None` outside them. A tower layer
+/// on a route and a model callback have no other way to it.
 pub fn context() -> Option<Arc<AppContext>> {
     CONTEXT.try_with(Clone::clone).ok()
 }

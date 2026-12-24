@@ -581,6 +581,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const REQUIRED: &'static [&'static str] = &[];
 
+    /// The name a `REQUIRED` column's error is filed under when it is not the column's own: `(key column,
+    /// belongs_to, true)`, which `must exist`, and `(digest column, virtual password, false)`.
+    #[doc(hidden)]
+    const REQUIRED_AS: &'static [(&'static str, &'static str, bool)] = &[];
+
     /// The bit of a validation context of this model, by name (0 for none it knows).
     #[doc(hidden)]
     #[must_use]
@@ -1873,13 +1878,7 @@ pub trait Keyed: Ordered {
                     unique.push(key.clone());
                 }
             }
-            // A composite key binds one value per column, so a long list is sent in chunks that
-            // keep each statement under the driver's variable limit.
-            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
-                unique.len()
-            } else {
-                crate::load::chunk_of(Self::KEY_COLUMNS.len())
-            };
+            let per_statement = keys_per_statement::<Self>(unique.len());
             let mut by_key = std::collections::HashMap::new();
             for chunk in unique.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
@@ -1921,11 +1920,7 @@ pub trait Keyed: Ordered {
             if unique.is_empty() {
                 return Ok(Vec::new());
             }
-            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
-                unique.len()
-            } else {
-                crate::load::chunk_of(Self::KEY_COLUMNS.len())
-            };
+            let per_statement = keys_per_statement::<Self>(unique.len());
             let mut found = Vec::new();
             for chunk in unique.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
@@ -1967,6 +1962,23 @@ pub(crate) fn key_not_found_where<M: Keyed>(
     found: usize,
     conditions: Option<String>,
 ) -> Error {
+    let asked: Vec<Bind> = asked.iter().map(|k| k.to_bind()).collect();
+    values_not_found(M::NAME, M::KEY_COLUMNS.to_vec(), &asked, found, conditions)
+}
+
+/// The error of a write to, or a reload of, a record whose row is gone: it names the key.
+pub(crate) fn record_gone<M: Keyed>(record: &M) -> Error {
+    key_not_found::<M>(&[&record.key()], 0)
+}
+
+/// `Couldn't find Book with 'id'=1`, for `asked` values of `columns`.
+pub(crate) fn values_not_found(
+    model: &'static str,
+    columns: Vec<&'static str>,
+    asked: &[Bind],
+    found: usize,
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -1982,10 +1994,10 @@ pub(crate) fn key_not_found_where<M: Keyed>(
         }
     }
     Error::NotFound {
-        model: M::NAME,
+        model,
         lookup: Some(Box::new(crate::error::KeyLookup {
-            columns: M::KEY_COLUMNS.to_vec(),
-            ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
+            columns,
+            ids: asked.iter().map(inspect).collect(),
             found,
             conditions,
         })),
@@ -2038,9 +2050,19 @@ pub(crate) fn keys_excluded<M: Keyed>(keys: &[M::Key]) -> Option<Node> {
     }
 }
 
+/// How many of `total` keys go out in one statement: all of a one-column key (one `IN` list), a
+/// chunk of a composite one, which binds a value per column.
+pub(crate) fn keys_per_statement<M: Keyed>(total: usize) -> usize {
+    match M::KEY_COLUMNS.len() {
+        1 => total.max(1),
+        width => crate::load::chunk_of(width),
+    }
+}
+
 /// The rows with any of these keys: `key IN (..)`; for a composite key
 /// `(a = ? AND b = ?) OR (..)`, the text Rails writes (a row-value `IN` is `in_list` on a tuple of
-/// columns).
+/// columns). A long list is `(a, b) IN (VALUES ..)`, see
+/// [`LONG_ROW_LIST`](crate::render::LONG_ROW_LIST).
 pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Key>) -> Node {
     let keys: Vec<&M::Key> = keys.into_iter().collect();
     if M::KEY_COLUMNS.len() == 1 {
@@ -2049,6 +2071,10 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
             list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
             negated: false,
         };
+    }
+    if keys.len() > crate::render::LONG_ROW_LIST {
+        let columns = Node::Row(key_select_columns::<M>());
+        return crate::load::in_keys(columns, keys.iter().map(|k| k.to_bind()));
     }
     crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }
@@ -3055,6 +3081,7 @@ pub trait Record: Keyed {
 
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
             // A default scope reaches a reload only when it is `all_queries`.
@@ -3071,13 +3098,14 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::not_found(Self::NAME))
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 
     /// Read this row again without any default scope, even an `all_queries` one
     /// (Rails `reload(unscoped: true)`).
     fn reload_unscoped<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
@@ -3088,7 +3116,7 @@ pub trait Record: Keyed {
                 .await?
                 .into_iter()
                 .next()
-                .ok_or(Error::not_found(Self::NAME))
+                .ok_or_else(|| key_not_found::<Self>(&[&key], 0))
         }
     }
 

@@ -99,6 +99,7 @@ pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// `#[derive(Row)]` on a struct of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
 /// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
+/// `#[row(crate = loco_rs::orm)]` on the struct names the ORM crate, as on a model.
 #[proc_macro_derive(Row, attributes(row))]
 pub fn derive_row(input: TokenStream) -> TokenStream {
     match derive_row_impl(input.into()) {
@@ -458,6 +459,50 @@ mod tests {
         assert!(out.contains("my_reexport :: orm"));
         let default = expand("", POST);
         assert!(default.contains(":: loco_orm"));
+    }
+
+    /// The same for the attributes a generated model writes on its fields, and for a model with
+    /// relations, a lock and a password.
+    #[test]
+    fn crate_path_replaces_loco_orm_in_field_attributes() {
+        for field in [
+            "#[column(decimal(19, 4))] pub f: Decimal",
+            "#[column(decimal(19, 4))] pub f: Option<Decimal>",
+            "#[column(precision = 0)] pub f: Timestamp",
+            "#[column(precision = 0)] pub f: Option<Timestamp>",
+            "#[column(char = 3)] pub f: String",
+            "#[column(char = 3)] pub f: Option<String>",
+            "#[column(normalize = squish)] pub f: String",
+            "#[column(secure_token)] pub f: String",
+            "#[lock_version] pub f: i32",
+            "#[soft_delete] pub f: Option<Timestamp>",
+            "#[timestamp(created)] pub f: Timestamp",
+            "#[validate(presence, numericality(greater_than = 0))] pub f: Decimal",
+            "#[param(skip)] pub f: String",
+            "#[transient] pub f: String",
+            "pub f: Json<Value>",
+        ] {
+            let item = format!(
+                "#[belongs_to(owner: Owner, foreign_key = owner_id)] \
+                 #[has_many(parts: Part, foreign_key = post_id, dependent = delete)] \
+                 pub struct Post {{ pub id: Id<Post>, pub owner_id: Id<Owner>, {field} }}"
+            );
+            let out = expand("crate = my_reexport::orm, params, callbacks", &item);
+            assert!(!out.contains("loco_orm"), "{field}: {out}");
+        }
+    }
+
+    #[test]
+    fn a_named_row_takes_a_crate_path() {
+        let out = row::derive_row_impl(
+            "#[row(crate = my_reexport::orm)] pub struct Line { pub title: String }"
+                .parse()
+                .unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains("loco_orm"), "{out}");
+        assert!(out.contains("my_reexport :: orm :: raw :: FromRow"));
     }
 
     #[test]

@@ -32,10 +32,8 @@ DSL and a migration runner. Loco's own SQL writer (`render`) renders SQL and `sq
 neither appears in any public signature.
 
 In scope: the features the sections below describe.
-Out of scope, permanently: lazy loading, dynamic finders,
-string or hash conditions, single-table inheritance, `default_scope`, an implicit
-transaction per save, autosave and nested attributes, runtime schema reflection as a
-source of model structure, a connection found through a task-local or a global.
+Out of scope, permanently: lazy loading behind a field access, dynamic finders,
+string or hash conditions, runtime schema reflection as a source of model structure.
 
 ### 1.2 Crates and features
 
@@ -1283,8 +1281,9 @@ so `comment.post()` after `Post::query().with(Post::comments)` reads from memory
 statement and no lazy load. The slot is filled when the inverse reaches one row (a `belongs_to`
 or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_inversing` is off
 by default). It does not combine with `through`. On an `as =` relation it is declarative (`has_inverse` true, nothing seeded, `PolymorphicInverse`); a `#[polymorphic]` declares none. The other model's relation is named
-explicitly, since a macro cannot see another model's declarations: there is no automatic
-detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
+explicitly, since a macro cannot see another model's declarations. Without it the inverse Rails finds
+(the target's relation named after the source, over the same foreign key; `inverse_of = false` turns it off)
+is looked up at run time: it is reported and counts for nested children, and fills no slot. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
 A polymorphic reference is `#[polymorphic]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
@@ -3295,7 +3294,7 @@ Eloquent (and the Rust framework modelled on it).
 | `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
 | `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |
-| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | not provided — there is no unsaved-record state to initialise | |
+| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | the same names, answering `OrNew<M>` | shipped | `Found(row)` or `New(built)` |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | shipped | chunked under the bind limit |
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | shipped |  |
 | `insert_all` / `upsert_all` on a has-many-through association | not provided | not provided — a through proxy has no `insert_many` / `upsert_many`, so Rails' `ArgumentError` does not compile | |

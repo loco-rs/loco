@@ -86,6 +86,8 @@ pub struct RelationDecl {
     pub(crate) morph_key: Option<Ident>,
     /// `inverse_of = relation`: the target's relation that points back here.
     pub(crate) inverse_of: Option<Ident>,
+    /// `inverse_of = false`: none, and none is looked up.
+    pub(crate) inverse_off: bool,
     /// `dependent = delete | delete_all | nullify | restrict`.
     pub(crate) dependent: Option<Ident>,
     /// `ensuring_owner_was = path` (with `dependent = destroy_async`): the key it was written with and the
@@ -242,6 +244,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         morph_type: None,
         morph_key: None,
         inverse_of: None,
+        inverse_off: false,
         dependent: None,
         ensuring_owner_was: None,
         autosave: None,
@@ -643,9 +646,13 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                     _ => option_ident(&key, value)?,
                 });
             }
-            "inverse_of" | "inverse" => {
-                decl.inverse_of = Some(option_ident(&key, value)?);
-            }
+            "inverse_of" | "inverse" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) if !flag.value => decl.inverse_off = true,
+                value => decl.inverse_of = Some(option_ident(&key, value)?),
+            },
             "polymorphic" => {
                 return Err(Error::new(
                     key.span(),

@@ -933,6 +933,15 @@ pub(super) const fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>
 }
 
 pub(super) fn get_json(row: &SRow, index: usize) -> Result<Option<serde_json::Value>> {
+    // A `json` column has numeric affinity: a document that is one float is stored as a REAL.
+    let real = row
+        .kind_at(index)?
+        .is_some_and(|k| k.eq_ignore_ascii_case("REAL"));
+    if real && let Some(f) = get_f64(row, index)? {
+        return serde_json::Number::from_f64(f)
+            .map(|n| Some(serde_json::Value::Number(n)))
+            .ok_or_else(|| fail(index, format!("`{f}` is not a JSON number")));
+    }
     match get_string(row, index)? {
         None => Ok(None),
         Some(value) => serde_json::from_str(&value)

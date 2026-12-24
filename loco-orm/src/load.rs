@@ -1249,28 +1249,44 @@ pub(crate) fn balanced_or(mut terms: Vec<Node>) -> Node {
 }
 
 /// `first IN (keys)`; for a composite `first` (a row) `(a = ? AND b = ?) OR (..)`, the text
-/// Rails writes for a composite key.
+/// Rails writes for a composite key. A long list of rows is `(a, b) IN (VALUES ..)`, which the
+/// database plans quickly; a key with a NULL part needs its `IS NULL`.
 pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
+    let keys: Vec<Bind> = keys.collect();
+    let null_part = |key: &Bind| matches!(key, Bind::Row(parts) if parts.iter().any(|p| matches!(p, Bind::Null(_))));
     match first {
+        Node::Row(_)
+            if keys.len() > crate::render::LONG_ROW_LIST && !keys.iter().any(null_part) =>
+        {
+            Node::In {
+                expr: Box::new(first),
+                list: keys
+                    .into_iter()
+                    .map(|key| Node::Row(split_bind(key).into_iter().map(Node::Bind).collect()))
+                    .collect(),
+                negated: false,
+            }
+        }
         Node::Row(columns) => balanced_or(
-            keys.map(|key| {
-                columns
-                    .iter()
-                    .cloned()
-                    .zip(split_bind(key))
-                    .map(|(c, b)| match b {
-                        // A nullable key component holding NULL is `IS NULL`.
-                        Bind::Null(_) => Node::IsNull(Box::new(c)),
-                        b => c.binary(BinOp::Eq, Node::Bind(b)),
-                    })
-                    .reduce(Node::and)
-                    .unwrap_or(Node::Bind(Bind::Bool(true)))
-            })
-            .collect(),
+            keys.into_iter()
+                .map(|key| {
+                    columns
+                        .iter()
+                        .cloned()
+                        .zip(split_bind(key))
+                        .map(|(c, b)| match b {
+                            // A nullable key component holding NULL is `IS NULL`.
+                            Bind::Null(_) => Node::IsNull(Box::new(c)),
+                            b => c.binary(BinOp::Eq, Node::Bind(b)),
+                        })
+                        .reduce(Node::and)
+                        .unwrap_or(Node::Bind(Bind::Bool(true)))
+                })
+                .collect(),
         ),
         one => Node::In {
             expr: Box::new(one),
-            list: keys.map(Node::Bind).collect(),
+            list: keys.into_iter().map(Node::Bind).collect(),
             negated: false,
         },
     }
@@ -2076,6 +2092,11 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// Declared with `through = ..`.
     #[doc(hidden)]
     const THROUGH: bool = false;
+    /// Whether another relation may take this one as its inverse without naming it: no `through`,
+    /// no `foreign_key` of one column, no scope and no `inverse_of = false` (Rails
+    /// `can_find_inverse_of_automatically?(reflection, true)`).
+    #[doc(hidden)]
+    const INVERTIBLE: bool = false;
     /// Declared with `disable_joins`: read one statement per link, no join.
     #[doc(hidden)]
     const DISABLE_JOINS: bool = false;
@@ -2342,6 +2363,37 @@ pub struct NoInverse;
 
 impl<R: Relation> Inverse<R> for NoInverse {
     unseeded_inverse!(None);
+}
+
+/// No `inverse_of` on a relation Rails looks one up for (`automatic_inverse_of`): the target's
+/// relation named after the source model, over the same foreign key. It is found by name at run
+/// time, so it describes the pair and fills no slot: a slot is part of the row's type.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct AutoInverse;
+
+impl<R: Relation> Inverse<R> for AutoInverse {
+    unseeded_inverse!(automatic_inverse::<R>());
+}
+
+/// Rails `automatic_inverse_of` and `valid_inverse_reflection?`, without
+/// `automatically_invert_plural_associations` (off in Rails too).
+fn automatic_inverse<R: Relation>() -> Option<RelationInfo> {
+    let source = <R::Source as Model>::NAME;
+    let source = source.rsplit("::").next().unwrap_or(source);
+    let name = crate::model::naming::underscore(source);
+    let same_model = std::any::type_name::<R::Source>() == std::any::type_name::<R::Target>();
+    let this = RelationInfo::of::<R>();
+    <R::Target as Model>::__relation_infos()
+        .into_iter()
+        .find(|other| other.name == name)
+        .filter(|other| {
+            other.invertible
+                && !(same_model && other.name == R::NAME)
+                && other.target_path == std::any::type_name::<R::Source>()
+                && other.foreign_key == this.foreign_key
+                && other.foreign_key_rest().eq(this.foreign_key_rest())
+        })
 }
 
 /// `inverse_of = I`: `I` is a relation from the target back to the source.
@@ -3097,6 +3149,12 @@ pub struct RelationInfo {
     pub validates: bool,
     /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
     pub scoped: bool,
+    /// [`Relation::INVERTIBLE`].
+    #[doc(hidden)]
+    pub invertible: bool,
+    /// The further `(from column, to column)` pairs of a composite link.
+    #[doc(hidden)]
+    pub rest: &'static [(&'static str, &'static str)],
 }
 
 /// What [`RelationInfo::of`] reads of a relation, as plain data: one copy of the code serves
@@ -3111,6 +3169,7 @@ struct RelationFacts {
     target_path: fn() -> &'static str,
     counter_active: bool,
     autosave: Option<bool>,
+    invertible: bool,
     hops: fn() -> Vec<Hop>,
     source_primary_key: fn() -> Option<RelColumn>,
     association_primary_key: fn() -> Option<RelColumn>,
@@ -3158,11 +3217,21 @@ impl RelationFacts {
             autosave: self.autosave,
             validates: (self.validates)(),
             scoped: hops.iter().any(|h| !h.scope.is_empty()),
+            invertible: self.invertible,
+            rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
         }
     }
 }
 
 impl RelationInfo {
+    /// The columns of a composite foreign key after the first.
+    fn foreign_key_rest(&self) -> impl Iterator<Item = &'static str> + use<> {
+        let own = self.kind == "belongs_to";
+        self.rest
+            .iter()
+            .map(move |(from, to)| if own { *from } else { *to })
+    }
+
     #[doc(hidden)]
     #[must_use]
     pub fn of<R: Relation>() -> Self {
@@ -3177,6 +3246,7 @@ impl RelationInfo {
                 target_path: std::any::type_name::<R::Target>,
                 counter_active: R::COUNTER_ACTIVE,
                 autosave: R::AUTOSAVE,
+                invertible: R::INVERTIBLE,
                 hops: R::hops,
                 source_primary_key: R::source_primary_key,
                 association_primary_key: R::association_primary_key,
@@ -3365,7 +3435,8 @@ pub fn before_add_count<R: Relation>(_relation: R) -> usize {
     R::BEFORE_ADD.len()
 }
 
-/// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
+/// Whether the relation has an inverse (Rails `reflection.has_inverse?`): declared with `inverse_of`,
+/// or found as Rails does, by the source model's name over the same foreign key.
 // The relation is a zero-sized witness that names the type: it is passed, never read.
 #[allow(clippy::needless_pass_by_value)]
 pub fn has_inverse<R: Reflected>(relation: R) -> bool {
@@ -3376,9 +3447,9 @@ pub fn has_inverse<R: Reflected>(relation: R) -> bool {
 /// (a polymorphic `belongs_to`, which declares no inverse).
 #[doc(hidden)]
 pub trait Reflected {
-    /// Whether an inverse is declared.
+    /// Whether there is an inverse.
     fn __has_inverse(&self) -> bool;
-    /// The declared inverse (`None` for a polymorphic `belongs_to`).
+    /// The inverse (`None` for a polymorphic `belongs_to`).
     fn __inverse_of(&self) -> Option<RelationInfo>;
     /// The target model's name; an error for a polymorphic `belongs_to`.
     fn __klass(&self) -> Result<&'static str>;
@@ -3407,7 +3478,7 @@ pub fn klass_of<R: Reflected>(relation: R) -> Result<&'static str> {
     relation.__klass()
 }
 
-/// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
+/// The inverse of a relation (Rails `reflection.inverse_of`), declared or found by name, or `None`.
 // The relation is a zero-sized witness that names the type: it is passed, never read.
 #[allow(clippy::needless_pass_by_value)]
 pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {

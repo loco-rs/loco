@@ -79,6 +79,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// made in, is read through it. The alias must name this model's own table.
     #[must_use]
     pub const fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+        self.ast.refined();
         self.ast.alias = Some(A::NAME);
         self
     }
@@ -92,6 +93,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(aliased_on::<A>(condition.node()));
         self.rescope()
     }
@@ -104,6 +106,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             left: true,
             ..aliased_on::<A>(condition.node())
@@ -120,6 +123,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             right: true,
             ..aliased_on::<A>(condition.node())
@@ -135,6 +139,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             full: true,
             ..aliased_on::<A>(condition.node())
@@ -155,6 +160,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, false);
         self.rescope()
     }
@@ -167,6 +173,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
         self.rescope()
     }
@@ -183,6 +190,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         F: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, F::NAME, A::NAME, false);
         self.rescope()
     }
@@ -199,6 +207,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
         Query {
             ast: self.ast,
@@ -222,6 +231,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         A: TableAlias,
         S: Scope,
     {
+        self.ast.refined();
         let joined = self
             .ast
             .joins
@@ -247,6 +257,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         F: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
         self.rescope()
     }

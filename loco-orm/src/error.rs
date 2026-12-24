@@ -818,6 +818,9 @@ pub enum Error {
         /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
         errors: Box<ValidationErrors>,
     },
+    /// An error that is not the database's, from a callback or a block that answers this type
+    /// ([`Error::other`]): `error.downcast_ref::<MyError>()`. Labelled `other`.
+    Other(std::sync::Arc<dyn std::error::Error + Send + Sync>),
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
         /// The model whose row was being read.
@@ -1216,6 +1219,15 @@ impl Error {
         matches!(self, Self::UniqueViolation(_))
     }
 
+    /// Any other error as this one, for a callback that calls something fallible:
+    /// `job.perform_later(..).await.map_err(Error::other)?`.
+    ///
+    /// An explicit conversion, not a `From` impl, as [`ValidationErrors::into_error`].
+    #[must_use]
+    pub fn other(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Other(std::sync::Arc::new(error))
+    }
+
     /// The validation failures, when validation stopped the write.
     #[must_use]
     pub const fn validation(&self) -> Option<&ValidationErrors> {
@@ -1287,6 +1299,7 @@ impl Error {
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
             Self::StrictCustom { .. } => "strict_custom",
+            Self::Other(_) => "other",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
             Self::ForeignKeyViolation(_) => "foreign_key_violation",
@@ -1445,7 +1458,7 @@ impl fmt::Display for Error {
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::StrictValidation { message, .. } => f.write_str(message),
-            Self::StrictCustom { error, .. } => error.fmt(f),
+            Self::StrictCustom { error, .. } | Self::Other(error) => error.fmt(f),
             Self::Decode {
                 model,
                 column,

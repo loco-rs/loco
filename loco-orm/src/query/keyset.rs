@@ -207,7 +207,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Page through the query in the keyset's order. The keyset's order replaces any other;
     /// the filter stays. `after` seeks past a cursor; `page` reads a page and the cursor of
     /// the next one.
-    pub fn keyset<C: Clone + Send + Sync>(self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C> {
+    pub fn keyset<C: Clone + Send + Sync>(
+        mut self,
+        keyset: &Keyset<M, C>,
+    ) -> KeysetQuery<M, S, L, C> {
+        self.ast.refined();
         KeysetQuery {
             query: self,
             keyset: keyset.clone(),

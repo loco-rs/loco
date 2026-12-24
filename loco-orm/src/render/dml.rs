@@ -144,9 +144,7 @@ fn finish<D: SqlDialect>(f: impl Fn(&mut SqlBuf<D>) -> Out<()>) -> Out<Statement
     }
     if out.bind_count() > D::BIND_LIMIT {
         // More variables than the driver takes: the `IN` lists become literals.
-        let mut again = SqlBuf::<D>::inlining();
-        f(&mut again)?;
-        return Ok(again.finish());
+        return super::sql::within_limit::<D>(f);
     }
     Ok(out.finish())
 }

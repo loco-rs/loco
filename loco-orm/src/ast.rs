@@ -935,9 +935,9 @@ pub struct SelectAst {
     /// The query was built wrongly (`or` over structurally different queries);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
-    /// The query is a lazy association read of a strict-loading record (Rails
-    /// `StrictLoadingViolationError`): the model and the association; rendering reports
-    /// `Error::StrictLoading` and no statement is sent.
+    /// The query is the association itself of a strict-loading record, nothing added (Rails
+    /// `StrictLoadingViolationError`): the model and the association; running it reports
+    /// `Error::StrictLoading` and no statement is sent. See [`SelectAst::refined`].
     pub strict_violation: Option<(&'static str, &'static str, &'static str)>,
     /// An explicit `joins` / `left_joins` followed a collection relation: an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
@@ -1238,9 +1238,17 @@ impl SelectAst {
         outer
     }
 
+    /// A builder method was called: the query is a relation built on the association (Rails
+    /// `AssociationRelation`), which a strict record may read. Only the load of the association
+    /// itself is refused (Rails `Association#find_target`).
+    pub const fn refined(&mut self) {
+        self.strict_violation = None;
+    }
+
     /// `SELECT <columns> FROM (self) AS <alias>`.
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
+        outer.strict_violation = self.strict_violation;
         outer.skip_cache = self.skip_cache;
         outer.model = self.model;
         outer.from = Some(Box::new(self));

@@ -30,12 +30,26 @@ fn reports() -> &'static Mutex<Seen> {
     })
 }
 
+/// Whether `place` is in `function`: by its name, or by the line when the compiler inlined it
+/// and the backtrace has no name.
+fn is_in(place: &str, function: &str) -> bool {
+    let source = include_str!("unseen_scope_error.rs");
+    let start = source.find(&format!("async fn {function}(")).unwrap();
+    let end = start + source[start..].find("\n}").unwrap();
+    let line = |at: usize| source[..at].lines().count();
+    place.contains(function)
+        || place
+            .split_once("unseen_scope_error.rs:")
+            .and_then(|(_, n)| n.trim_end_matches(')').parse().ok())
+            .is_some_and(|n: usize| (line(start)..=line(end) + 1).contains(&n))
+}
+
 fn reported_in(function: &str) -> Vec<String> {
     reports()
         .lock()
         .unwrap()
         .iter()
-        .filter(|(_, place)| place.as_deref().is_some_and(|p| p.contains(function)))
+        .filter(|(_, place)| place.as_deref().is_some_and(|p| is_in(p, function)))
         .map(|(message, _)| message.clone())
         .collect()
 }
@@ -91,4 +105,18 @@ async fn a_dropped_miss_of_an_open_guard_is_reported() {
     let found = reported_in("dropped_beside_a_guard");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains(".on(&tx)"), "{found:?}");
+}
+
+async fn dropped_provided_method() -> loco_orm::Result<()> {
+    UseMark::count().await?;
+    Ok(())
+}
+
+/// `count` is a method of the `Model` trait on the app's own type: the place is its caller.
+#[tokio::test]
+async fn the_place_is_the_caller_of_a_provided_method() {
+    reports();
+    let _ = tokio::spawn(dropped_provided_method()).await;
+    let found = reported_in("dropped_provided_method");
+    assert_eq!(found.len(), 1, "{:?}", reports().lock().unwrap());
 }

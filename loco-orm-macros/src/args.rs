@@ -50,6 +50,9 @@ pub struct ModelArgs {
     pub(crate) default_eager: Vec<Ident>,
     /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`).
     pub(crate) strict_by_default: bool,
+    /// `#[model(lock_optimistically = false)]` (Rails `self.lock_optimistically = false`): the
+    /// `#[lock_version]` field is a plain column.
+    pub(crate) lock_off: bool,
     /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take.
@@ -457,6 +460,18 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     return Err(Error::new(
                         pair.value.span(),
                         "`strict_loading_by_default` takes `true` or `false`",
+                    ))
+                }
+            },
+            ("lock_optimistically", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => out.lock_off = !b.value,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`lock_optimistically` takes `true` or `false`",
                     ))
                 }
             },

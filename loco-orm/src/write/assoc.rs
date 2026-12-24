@@ -373,15 +373,33 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
+/// A child link [`cascade_values`] rewrites, with the `SET` that moves the child's lock version.
+#[derive(Clone, Debug)]
+pub(super) struct KeyCascade {
+    hop: Hop,
+    lock: Option<(&'static str, Node)>,
+}
+
+impl KeyCascade {
+    pub(super) fn of<R: Relation>() -> Self {
+        Self {
+            hop: one_hop::<R>(),
+            lock: super::lock_moved(crate::facts::facts::<R::Target>()),
+        }
+    }
+}
+
 /// The values of the link's columns `before` and `after` the write that changed them
 /// (`Changes::cascade`).
 pub(super) fn cascade_keys(
     model: &crate::facts::Facts,
-    hop: &Hop,
+    cascade: &KeyCascade,
     before: &dyn Fn(usize) -> Option<Bind>,
     after: &dyn Fn(usize) -> Option<Bind>,
 ) -> Vec<(Option<Bind>, Option<Bind>)> {
-    hop.source_cols()
+    cascade
+        .hop
+        .source_cols()
         .iter()
         .map(|column| {
             let at = crate::model::column_index(model.columns, column);
@@ -394,15 +412,15 @@ pub(super) fn cascade_keys(
 /// changed, from their [`cascade_keys`].
 pub(super) fn cascade_values<'a>(
     keys: Vec<(Option<Bind>, Option<Bind>)>,
-    hop: &'a Hop,
+    to: &'a KeyCascade,
     db: &'a crate::exec::Erased<'_>,
 ) -> super::TxFuture<'a> {
-    Box::pin(cascade(keys, hop, db))
+    Box::pin(cascade(keys, to, db))
 }
 
 async fn cascade(
     keys: Vec<(Option<Bind>, Option<Bind>)>,
-    hop: &Hop,
+    KeyCascade { hop, lock }: &KeyCascade,
     db: &crate::exec::Erased<'_>,
 ) -> Result<()> {
     let (table, to) = (hop.to_table, hop.to_cols());
@@ -438,6 +456,7 @@ async fn cascade(
     if let Some(scope) = hop.scope.filter.clone() {
         filter = filter.map(|f| f.and(scope));
     }
+    sets.extend(lock.clone());
     let ast = crate::ast::UpdateAst {
         table,
         sets,
@@ -2179,16 +2198,7 @@ where
             )
         })
         .collect();
-    if let Some(column) = <R::Join as Model>::LOCK_VERSION {
-        sets.push((
-            column,
-            super::bumped(
-                crate::facts::facts::<R::Join>(),
-                column,
-                &Bind::Null(LogicalType::Integer),
-            ),
-        ));
-    }
+    sets.extend(super::lock_moved(crate::facts::facts::<R::Join>()));
     let statement = crate::render::update(
         &UpdateAst {
             table: <R::Join as Model>::TABLE,
@@ -2942,7 +2952,13 @@ where
         });
         let rows = fetch_models::<R::Target, E>(ast, db).await?;
         if rows.len() != binds.len() {
-            return Err(Error::not_found(<R::Target as Model>::NAME));
+            return Err(crate::model::values_not_found(
+                <R::Target as Model>::NAME,
+                vec![C::NAME],
+                &binds,
+                rows.len(),
+                None,
+            ));
         }
         self.__in_replace(&rows, db).await
     }

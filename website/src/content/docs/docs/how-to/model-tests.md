@@ -49,7 +49,7 @@ async fn finds_a_user_by_email() -> Result<()> {
 }
 ```
 
-A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`. `scope` takes a future; wrap a query, or several statements, in an `async` block: `app.scope(async { User::count().await }).await?`.
+A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`. A single call goes in as it is, `app.scope(User::count()).await?`; wrap several statements in `app.scope(async { .. })`.
 
 ## 4. Options
 

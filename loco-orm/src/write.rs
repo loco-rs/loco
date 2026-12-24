@@ -144,6 +144,21 @@ fn bumped(model: &crate::facts::Facts, column: &'static str, current: &Bind) -> 
     base.binary(BinOp::Add, Node::Bind(one))
 }
 
+/// The `SET` a write of rows it has not read adds for a locked model, as Rails' `update_all` does
+/// (`COALESCE(lock, 0) + 1`; the `COALESCE` only when the column can hold NULL). `None` for a
+/// model without `#[lock_version]`.
+fn lock_moved(model: &crate::facts::Facts) -> Option<(&'static str, Node)> {
+    let column = model.lock_version?;
+    let info = crate::model::column_info(model.columns, column);
+    let logical = info.map_or(LogicalType::Integer, |c| c.logical);
+    let current = match (info.is_some_and(|c| c.nullable), logical) {
+        (true, logical) => Bind::Null(logical),
+        (false, LogicalType::BigInt) => Bind::I64(0),
+        _ => Bind::I32(0),
+    };
+    Some((column, bumped(model, column, &current)))
+}
+
 /// The value [`bumped`] leaves in a lock column that held `current` (NULL counts as 0); `None`
 /// when it would overflow.
 fn bumped_value(current: &Bind) -> Option<Bind> {
@@ -890,25 +905,42 @@ fn pool_of<M: Model, E: Executor>(db: &E) -> Result<Option<&crate::exec::Db>> {
 #[doc(hidden)]
 pub const SKIP_VALIDATION: &str = "\0skip_validation";
 
-/// Take the markers (`skip_validation()`, `context(..)`) out of a create's values: whether
-/// validation is skipped, and the contexts asked for (0 when none).
-fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
-    let mut skip = false;
-    let mut contexts = 0_u64;
+/// The marker of a row made from the model's own create shape: every required column must have a value
+/// by the time of the `INSERT`. A row made through a query, an association or a graph leaves an unset
+/// column to the database's default.
+pub(crate) const REQUIRED: &str = "\0required";
+
+/// The markers of a create's values.
+#[derive(Default)]
+struct Marks {
+    /// `skip_validation()` was called.
+    skip: bool,
+    /// The contexts asked for (0 when none).
+    contexts: u64,
+    /// [`REQUIRED`].
+    required: bool,
+}
+
+/// Take the markers (`skip_validation()`, `context(..)`, [`REQUIRED`]) out of a create's values.
+fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> Marks {
+    let mut marks = Marks::default();
     given.retain(|(name, bind)| {
         if *name == SKIP_VALIDATION {
-            skip = true;
+            marks.skip = true;
+            false
+        } else if *name == REQUIRED {
+            marks.required = true;
             false
         } else if *name == crate::validate::CONTEXT {
             if let Bind::I64(mask) = bind {
-                contexts |= mask.cast_unsigned();
+                marks.contexts |= mask.cast_unsigned();
             }
             false
         } else {
             true
         }
     });
-    (skip, contexts)
+    marks
 }
 
 /// Whether a create with these values passes the model's `#[validate]` rules (Rails
@@ -918,7 +950,7 @@ pub fn validate_new<M: Model>(
     given: &[(&'static str, Bind)],
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
 }
 
@@ -929,7 +961,7 @@ pub fn validate_new_rules<M: Model>(
     given: &[(&'static str, Bind)],
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     rule_errors(check_rules::<M>(
         &Draft::creating(&mut values).in_contexts(contexts),
     ))
@@ -978,7 +1010,7 @@ pub async fn validate_new_with<M: Model, E: Executor>(
     db: &E,
 ) -> Result<()> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
@@ -1319,7 +1351,7 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     // The first row's keys, as a set and in the order it names them.
     let mut first: Option<(std::collections::BTreeSet<&'static str>, Vec<&'static str>)> = None;
     for row in rows {
-        let (skip, contexts) = take_marks(row);
+        let Marks { skip, contexts, .. } = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (there is no per-row DEFAULT).
         // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
@@ -1353,6 +1385,41 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     Ok(())
 }
 
+/// The outcome of a create's rules, with the required columns it leaves unset among the failures, so that one
+/// answer names everything to fix. Not when a callback that runs after the rules may still set them
+/// ([`may_fill`], asked only when a rule failed).
+fn with_missing(
+    model: &crate::facts::Facts,
+    given: &[(&'static str, Bind)],
+    checked: Result<()>,
+    may_fill: fn() -> bool,
+) -> Result<()> {
+    match checked {
+        Err(Error::Validation(errors)) if !errors.is_empty() && !may_fill() => {
+            Err(Error::Validation(build::add_missing(model, given, errors)))
+        }
+        other => other,
+    }
+}
+
+/// Whether a callback that runs after the rules may set a column.
+fn may_fill<M: Model>() -> bool {
+    M::HOOKED && M::__chain().is_some_and(callbacks::Chain::fills_after_validation)
+}
+
+/// The last look at a new row, after every callback that may set a column (Rails runs `before_save` and
+/// `before_create` before the `INSERT` that a NOT NULL column refuses).
+fn check_filled(
+    model: &crate::facts::Facts,
+    given: &[(&'static str, Bind)],
+    required: bool,
+) -> Result<()> {
+    match build::missing(model, given) {
+        Some(errors) if required => Err(Error::Validation(errors)),
+        _ => Ok(()),
+    }
+}
+
 async fn insert_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
@@ -1378,8 +1445,13 @@ where
     K: callbacks::Interleaved<M>,
 {
     // For a row that reaches a transaction unhashed; the others are settled already.
+    let model = crate::facts::facts::<M>();
     let mut given = crate::password::settled::<M, _>(given).await?;
-    let (skip, contexts) = take_marks(&mut given);
+    let Marks {
+        skip,
+        contexts,
+        required,
+    } = take_marks(&mut given);
     if M::HOOKED {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
         // reads them (`self.born_at = created_at`).
@@ -1393,11 +1465,18 @@ where
         .await?;
     }
     if !skip {
-        let mut draft = Draft::<M>::creating(&mut given).in_contexts(contexts);
-        if const { steps::validates::<M>() } {
-            steps::validation(&mut draft, Erased::new(db)).await?;
+        let checked = {
+            let mut draft = Draft::<M>::creating(&mut given).in_contexts(contexts);
+            if const { steps::validates::<M>() } {
+                steps::validation(&mut draft, Erased::new(db)).await
+            } else {
+                plain_validation(&draft)
+            }
+        };
+        if required {
+            with_missing(model, &given, checked, may_fill::<M>)?;
         } else {
-            plain_validation(&draft)?;
+            checked?;
         }
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
@@ -1412,15 +1491,11 @@ where
         }
         return Err(Error::aborted::<M>(Op::Create));
     }
+    check_filled(model, &given, required)?;
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
-    let (columns, binds) = stored_row(
-        crate::facts::facts::<M>(),
-        given,
-        db.now(),
-        M::RECORD_TIMESTAMPS,
-    );
+    let (columns, binds) = stored_row(model, given, db.now(), M::RECORD_TIMESTAMPS);
     let kept = kept_decimals(&columns, &binds, db.dialect());
     let statement = create_statement(crate::facts::facts::<M>(), columns, binds, db.dialect())?;
     let rows = db.__fetch(statement).await?;
@@ -1463,7 +1538,7 @@ pub(crate) async fn create_within<M: Model>(
     given: Vec<(&'static str, Bind)>,
     db: Erased<'_>,
 ) -> Result<M> {
-    let mut given = Build::<M>::__start(given).finished().await?;
+    let mut given = Build::<M>::__start(given).finished();
     crate::encryption::declare_encrypted_attributes::<M>();
     scope_defaults::<M>(&mut given);
     if db.__suppressed(M::TABLE) {
@@ -1821,13 +1896,7 @@ where
             ));
         }
     }
-    if let Some(lock) = P::LOCK_VERSION {
-        let wide = P::COLUMNS
-            .iter()
-            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
-        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
-        sets.push((lock, bumped(crate::facts::facts::<P>(), lock, &current)));
-    }
+    sets.extend(lock_moved(crate::facts::facts::<P>()));
     let listens = P::HOOKED || P::TOUCHES;
     let ast = UpdateAst {
         table: P::TABLE,
@@ -2031,14 +2100,10 @@ where
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
-    if let Some(lock) = P::LOCK_VERSION
-        && lock != column
+    if let Some(moved) = lock_moved(crate::facts::facts::<P>())
+        && moved.0 != column
     {
-        let wide = P::COLUMNS
-            .iter()
-            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
-        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
-        sets.push((lock, bumped(crate::facts::facts::<P>(), lock, &current)));
+        sets.push(moved);
     }
     if stamp {
         let now = db.now();
@@ -2211,7 +2276,9 @@ where
                 hop.to_table,
                 filter,
                 how,
-                soft.map(|marker| soft_sets(crate::facts::facts::<R::Target>(), marker, db.now())),
+                soft.map(|marker| {
+                    soft_all_sets(crate::facts::facts::<R::Target>(), marker, db.now())
+                }),
                 || {
                     let mut sets: Vec<(&'static str, Node)> = hop
                         .to_cols()
@@ -2228,6 +2295,11 @@ where
                         && table == hop.to_table
                     {
                         sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
+                    }
+                    // A `has_many` is `update_all`, which moves the version; a `has_one` is
+                    // `update_columns`, which does not.
+                    if R::KIND != "has_one" {
+                        sets.extend(lock_moved(crate::facts::facts::<R::Target>()));
                     }
                     sets
                 },
@@ -2356,13 +2428,15 @@ where
             how,
             soft_join
                 .filter(|_| softly)
-                .map(|marker| soft_sets(crate::facts::facts::<T::Target>(), marker, db.now())),
+                .map(|marker| soft_all_sets(crate::facts::facts::<T::Target>(), marker, db.now())),
             || {
                 let logical = <T::Target as Model>::COLUMNS
                     .iter()
                     .find(|c| c.name == first.from_col)
                     .map_or(LogicalType::BigInt, |c| c.logical);
-                vec![(first.from_col, Node::Bind(Bind::Null(logical)))]
+                let mut sets = vec![(first.from_col, Node::Bind(Bind::Null(logical)))];
+                sets.extend(lock_moved(crate::facts::facts::<T::Target>()));
+                sets
             },
             db.dialect(),
         )?;
@@ -2529,23 +2603,35 @@ fn no_callback<'a>() -> TxFuture<'a> {
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
 /// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
+    defer_write(record, op, None, db)
+}
+
+/// [`defer_settled`], for a write queued before its statement: `written` is set once that ran.
+fn defer_write<M: Model, E: Executor>(
+    record: &M,
+    op: Op,
+    written: Option<crate::exec::Written>,
+    db: &E,
+) -> Result<()> {
     defer_written(
         std::sync::Arc::new(record.clone()),
         std::any::TypeId::of::<M>(),
         record.__key_bind().map(|(_, key)| key),
         M::HOOKED && M::__chain().is_some_and(callbacks::Chain::has_before_commit),
         op,
+        written,
         &Erased::new(db),
     )
 }
 
-/// [`defer_settled`] for the record as [`Written`]: one copy for every model.
+/// [`defer_write`] for the record as [`Written`]: one copy for every model.
 fn defer_written(
     shared: std::sync::Arc<dyn Written>,
     model: std::any::TypeId,
     key: Option<Bind>,
     before_commit: bool,
     op: Op,
+    written: Option<crate::exec::Written>,
     db: &Erased<'_>,
 ) -> Result<()> {
     let (committed, undone) = (shared.clone(), shared.clone());
@@ -2576,6 +2662,9 @@ fn defer_written(
     );
     if let Some(key) = identity {
         deferred = deferred.of(model, key);
+    }
+    if let Some(written) = written {
+        deferred = deferred.once(written);
     }
     deferred = deferred.first(db.__hooks().is_some_and(|h| h.commit_first()));
     let (writing_before, writing_after) = (shared.clone(), shared.clone());
@@ -2617,20 +2706,26 @@ where
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
     crate::encryption::declare_encrypted_attributes::<M>();
+    let model = crate::facts::facts::<M>();
     let mut given = crate::password::settled::<M, _>(given).await?;
-    let (skip, contexts) = take_marks(&mut given);
+    let Marks {
+        skip,
+        contexts,
+        required,
+    } = take_marks(&mut given);
     if !skip {
-        check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
+        let checked = check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts));
+        if required {
+            with_missing(model, &given, checked, may_fill::<M>)?;
+        } else {
+            checked?;
+        }
     }
+    check_filled(model, &given, required)?;
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
-    let (columns, binds) = stored_row(
-        crate::facts::facts::<M>(),
-        given,
-        db.now(),
-        M::RECORD_TIMESTAMPS,
-    );
+    let (columns, binds) = stored_row(model, given, db.now(), M::RECORD_TIMESTAMPS);
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -3213,7 +3308,7 @@ pub struct Changes<M, T> {
     /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
-    cascades: Vec<crate::load::Hop>,
+    cascades: Vec<assoc::KeyCascade>,
     /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
     scope: Option<Node>,
     _target: PhantomData<fn() -> T>,
@@ -3641,7 +3736,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         if rows.is_empty() {
-            return Err(Error::not_found(M::NAME));
+            return Err(crate::model::record_gone(&record));
         }
         decode_returned::<M>(&rows)
     }
@@ -3975,7 +4070,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         mut self,
         _relation: R,
     ) -> Self {
-        self.cascades.push(assoc::one_hop::<R>());
+        self.cascades.push(assoc::KeyCascade::of::<R>());
         self
     }
 
@@ -4185,14 +4280,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = if let Some(applied) = applied {
             match db.__execute(statement).await? {
                 0 if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
-                0 => return Err(Error::not_found(M::NAME)),
+                0 => return Err(crate::model::record_gone(&record)),
                 _ => applied,
             }
         } else {
             let rows = db.__fetch(statement).await?;
             match rows.first() {
                 None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
-                _ => decode_returned::<M>(&rows)?,
+                None => return Err(crate::model::record_gone(&record)),
+                Some(_) => decode_returned::<M>(&rows)?,
             }
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
@@ -4211,14 +4307,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             steps::count_parents(&stored, Some(&record), 0, !no_touch, Erased::new(db)).await?;
         }
-        for hop in &cascades {
+        for cascade in &cascades {
             let keys = assoc::cascade_keys(
                 crate::facts::facts::<M>(),
-                hop,
+                cascade,
                 &|at| record.__bind_at(at),
                 &|at| stored.__bind_at(at),
             );
-            assoc::cascade_values(keys, hop, &Erased::new(db)).await?;
+            assoc::cascade_values(keys, cascade, &Erased::new(db)).await?;
         }
         if settles::<M, E>(db) {
             steps::settle(&stored, Op::Update, Erased::new(db), pending, kids).await?;
@@ -4471,14 +4567,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        if let Some(column) = M::LOCK_VERSION
+        if let Some(moved) = lock_moved(crate::facts::facts::<M>())
             && !keep_lock
-            && !sets.iter().any(|(name, _)| *name == column)
+            && !sets.iter().any(|(name, _)| *name == moved.0)
         {
-            sets.push((
-                column,
-                bumped(crate::facts::facts::<M>(), column, &Bind::I32(0)),
-            ));
+            sets.push(moved);
         }
         if let Some(mut select) = from_join {
             // The aliased target row is the `FROM` copy that matched the filter.
@@ -4658,7 +4751,7 @@ pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
     )?
     .labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
-        0 => Err(Error::not_found(M::NAME)),
+        0 => Err(crate::model::record_gone(record)),
         _ => Ok(()),
     }
 }
@@ -4891,8 +4984,8 @@ async fn delete_body<M: Keyed>(
     let mut pending = callbacks::Staged::none();
     // Rails adds the record to the transaction when its destroy starts, before its dependents
     // are destroyed: its commit and rollback callbacks come before theirs. A halted
-    // `before_destroy` still runs none (the record is queued once the callbacks before the cascade pass).
-    let mut deferred = false;
+    // `before_destroy`, or a `DELETE` that failed, still runs none: `deferred` says whether the row went.
+    let mut deferred: Option<crate::exec::Written> = None;
     if M::HOOKED {
         record.__before_delete().map_err(not_destroyed)?;
         steps::before_delete_in(record, *db)
@@ -4940,8 +5033,9 @@ async fn delete_body<M: Keyed>(
     }
 
     if M::HOOKED && M::DEPENDENTS {
-        defer_settled::<M, _>(record, Op::Delete, db)?;
-        deferred = true;
+        let written = crate::exec::Written::default();
+        defer_write::<M, _>(record, Op::Delete, Some(written.clone()), db)?;
+        deferred = Some(written);
     }
     if checked {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
@@ -4997,8 +5091,11 @@ async fn delete_body<M: Keyed>(
     )?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
-        0 => Err(Error::not_found(M::NAME)),
+        0 => Err(crate::model::record_gone(record)),
         _ => {
+            if let Some(written) = &deferred {
+                written.store(true, std::sync::atomic::Ordering::Release);
+            }
             if soft.is_none()
                 && let Some(rows) = db.__destroyed()
             {
@@ -5014,7 +5111,7 @@ async fn delete_body<M: Keyed>(
             if M::DEPENDENTS_AFTER {
                 steps::dependents_after(record, *db).await?;
             }
-            steps::settle_deleted(record, *db, pending, deferred).await?;
+            steps::settle_deleted(record, *db, pending, deferred.is_some()).await?;
             // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
             // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
             if M::TOUCHES {
@@ -5308,6 +5405,17 @@ fn soft_sets(
     sets
 }
 
+/// [`soft_sets`] for rows the write has not read: a lock version moves too.
+fn soft_all_sets(
+    model: &crate::facts::Facts,
+    marker: &'static str,
+    now: Timestamp,
+) -> Vec<(&'static str, Node)> {
+    let mut sets = soft_sets(model, marker, now);
+    sets.extend(lock_moved(model));
+    sets
+}
+
 /// `delete_all`: `DELETE … WHERE`, or on a `#[soft_delete]` model one `UPDATE` setting
 /// the marker (and `updated_at`, and bumping a lock version) of the rows not yet marked.
 pub(crate) async fn delete_matching<M: Model, E: Executor>(
@@ -5363,10 +5471,7 @@ async fn delete_rows(
     let filter = bulk_filter(model, query, "delete_all", db.dialect())?;
     let statement = match model.soft_delete.filter(|_| !force) {
         Some(marker) => {
-            let mut sets = soft_sets(model, marker, db.now());
-            if let Some(column) = model.lock_version {
-                sets.push((column, bumped(model, column, &Bind::I32(0))));
-            }
+            let sets = soft_all_sets(model, marker, db.now());
             crate::render::update(
                 &UpdateAst {
                     table: model.table,

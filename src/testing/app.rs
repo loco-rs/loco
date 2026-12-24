@@ -95,19 +95,20 @@ impl Drop for ReleaseHandlers {
 impl TestApp {
     /// Run `fut` as app code runs: this test's database is the one statements
     /// use when none is named, and attachments go to this app's storage:
-    /// `app.scope(async { Post::published().count().await })`.
+    /// `app.scope(async { Post::published().count().await })`, or for one call
+    /// `app.scope(Post::count())`.
     #[cfg(loco_db)]
-    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
         // Boxed before anything wraps it: a test body is one large future, and
         // its layout counts toward the test crate's `recursion_limit`.
-        let fut = Box::pin(fut);
+        let fut = Box::pin(fut.into_future());
         async move { self.ctx.db_scope(|| fut).await }
     }
 
     /// Without a database there is nothing to scope: `fut` runs as it is, so
     /// one test reads the same in every app.
     #[cfg(not(loco_db))]
-    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
+    pub async fn scope<F: IntoFuture>(&self, fut: F) -> F::Output {
         fut.await
     }
 

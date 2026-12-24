@@ -93,6 +93,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(seen.lock().unwrap().len(), 1);
     // ... and the rows a lazily read has_many returns are strict: the N+1 one level down.
     assert!(books.iter().all(LoadedBook::is_strict_loading));
+    // A query built on the association hands the mode on as well.
+    let books = author.related(Author::books).order(Book::id).all();
+    let books = books.on(db).await?;
+    assert!(!books.is_empty());
+    assert!(books.iter().all(LoadedBook::is_strict_loading));
     seen.lock().unwrap().clear();
     let error = books[0]
         .related(Book::reviews)

@@ -149,6 +149,11 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "a model has one `#[lock_version]` field",
         ));
     }
+    if args.lock_off {
+        for field in &mut fields {
+            field.lock_version = false;
+        }
+    }
 
     if args.view && args.keyless {
         return Err(Error::new(
