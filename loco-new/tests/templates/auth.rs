@@ -1,4 +1,7 @@
-use loco::{settings, wizard::DBOption};
+use loco::{
+    settings,
+    wizard::{AssetsOption, DBOption},
+};
 use rstest::rstest;
 
 use super::*;
@@ -77,6 +80,42 @@ fn the_starter_ships_what_the_generator_writes() {
         let config = std::fs::read_to_string(generator.path(&format!("config/{env}.yaml")))
             .expect("a config file");
         assert!(config.contains("strategies: [jwt]"), "{env}:\n{config}");
+    }
+}
+
+/// Production does not start without `auth.session.secret`, and must not carry
+/// one in the file.
+#[rstest]
+fn a_production_app_with_sign_in_reads_its_secrets(
+    #[values(
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia,
+        AssetsOption::None
+    )]
+    asset: AssetsOption,
+) {
+    let generator = TestGenerator::generate(settings::Settings {
+        package_name: "loco-app-test".to_string(),
+        module_name: "loco_app_test".to_string(),
+        auth: true,
+        db: DBOption::Sqlite.into(),
+        asset: asset.into(),
+        ..Default::default()
+    });
+    let config = std::fs::read_to_string(generator.path("config/production.yaml"))
+        .expect("config/production.yaml");
+    let auth = config.split("\nauth:").nth(1).expect("an auth block");
+    for (block, variable) in [("session", "SESSION_SECRET"), ("jwt", "JWT_SECRET")] {
+        let secret = auth
+            .split(&format!("\n  {block}:"))
+            .nth(1)
+            .and_then(|rest| {
+                rest.lines()
+                    .find_map(|line| line.trim().strip_prefix("secret: "))
+            });
+        let expected = format!("<%= get_env(name=\"{variable}\") %>");
+        assert_eq!(secret, Some(expected.as_str()), "{config}");
     }
 }
 

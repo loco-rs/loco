@@ -202,8 +202,6 @@ database:
   # writer, and a second pooled connection only waits on `busy_timeout`.
   max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
 {%- endif %}
-  # A lazy association read is an error, so an N+1 shows up here.
-  strict_loading_by_default: true
   # End each statement with a comment naming the controller and action.
   query_log_tags: true
   # Run migration up when application loaded

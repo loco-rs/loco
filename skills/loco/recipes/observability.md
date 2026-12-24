@@ -48,7 +48,9 @@ switched on by name in `errors.sinks` (`[log]` when unset).
 
 `database.strict_loading_by_default: true` (or
 `#[model(strict_loading_by_default)]`, or `.strict_loading()` on a query) makes a
-lazy association read an error. Load with `includes(..)`.
+lazy association read an error. Load with `includes(..)`. Off by default; set it
+in `config/development.yaml` and `config/test.yaml` alike, or tests pass on a
+page that fails in development.
 
 ## Production writes
 

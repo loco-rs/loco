@@ -106,15 +106,15 @@ errors:
 
 ## 7. Catch N+1 queries
 
-Rails' strict loading: a lazy association read is an error, so you load with `includes(..)` instead.
+Rails' strict loading: a lazy association read is an error, so you load with `includes(..)` instead. It is off by default, as in Rails.
 
 ```yaml
-# config/development.yaml
+# config/development.yaml and config/test.yaml
 database:
   strict_loading_by_default: true
 ```
 
-It applies to the whole process. For one model use `#[model(strict_loading_by_default)]`, for one query `.strict_loading()`, and to allow a lazy read on one record `record.strict_loading_off()`.
+Set it the same in both files: with it in development alone, a test passes on a page that then fails in the browser. It applies to the whole process. For one model use `#[model(strict_loading_by_default)]`, for one query `.strict_loading()`, and to allow a lazy read on one record `record.strict_loading_off()`.
 
 ## 8. Run a write command in production
 
