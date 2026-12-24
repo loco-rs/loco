@@ -6398,23 +6398,35 @@ mod tests {
         let k = KillDb::new().await?;
         let a = k.cat("a").await?;
         let b = k.cat("b").await?;
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &k.db).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, Some("a".into()), None, &k.db).await?;
         let sent = k.take(KILL_CAT_UPDATE);
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(sent[0].contains("updated_at") && sent[0].contains("lock_version"));
         assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
         assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 0);
         // the reference moved: both the new and the old parent are stamped
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("b".into()), &k.db)
-            .await?;
+        touch_parent_on::<KillCat, String, _>(
+            "name",
+            None,
+            Some("a".into()),
+            Some("b".into()),
+            &k.db,
+        )
+        .await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 2);
         assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 1);
         // the same key twice is one parent, not two stamps
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("a".into()), &k.db)
-            .await?;
+        touch_parent_on::<KillCat, String, _>(
+            "name",
+            None,
+            Some("a".into()),
+            Some("a".into()),
+            &k.db,
+        )
+        .await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
         // no key, no statement
-        touch_parent_on::<KillCat, String, _>("name", None, None, &k.db).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, None, None, &k.db).await?;
         assert!(k.take("UPDATE").is_empty());
         Ok(())
     }
@@ -6423,13 +6435,13 @@ mod tests {
     async fn kill_touch_parent_stamps_the_key() -> Result<()> {
         let k = KillDb::new().await?;
         let a = k.cat("a").await?;
-        touch_parent::<KillCat, _>(Some(a.id), None, &k.db).await?;
+        touch_parent::<KillCat, _>(None, Some(a.id), None, &k.db).await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
         assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
         // a parent this transaction deleted is not stamped, when its queued touch is sent
         k.db.transaction(async |tx| {
             KillCat::find(a.id).on(tx).await?.destroy().on(tx).await?;
-            touch_parent::<KillCat, _>(Some(a.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(a.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6442,8 +6454,8 @@ mod tests {
         let k = KillDb::new().await?;
         let cat = k.cat("a").await?;
         k.db.transaction(async |tx| {
-            touch_parent_cols::<KillCat, _>(&["pinned_at"], Some(cat.id), None, tx).await?;
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            touch_parent_cols::<KillCat, _>(&["pinned_at"], None, Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6462,7 +6474,7 @@ mod tests {
         let k = KillDb::new().await?;
         k.cat("a").await?;
         let quiet = k.db.no_touching::<KillCat>();
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &quiet).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, Some("a".into()), None, &quiet).await?;
         assert!(k.take("UPDATE").is_empty());
         // a model with no `updated_at` has nothing to stamp
         KillBare::new()
@@ -6471,7 +6483,7 @@ mod tests {
             .on(&k.db)
             .await?;
         k.take("");
-        touch_parent_on::<KillBare, String, _>("name", Some("x".into()), None, &k.db).await?;
+        touch_parent_on::<KillBare, String, _>("name", None, Some("x".into()), None, &k.db).await?;
         assert!(k.take("UPDATE").is_empty());
         Ok(())
     }
@@ -6482,8 +6494,8 @@ mod tests {
         let cat = k.cat("a").await?;
         // a plain parent touched twice in a transaction: one statement at its end
         k.db.transaction(async |tx| {
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6496,8 +6508,8 @@ mod tests {
             .await?;
         k.take("");
         k.db.transaction(async |tx| {
-            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
-            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
+            touch_parent::<KillHooked, _>(None, Some(hooked.id), None, tx).await?;
+            touch_parent::<KillHooked, _>(None, Some(hooked.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6510,8 +6522,8 @@ mod tests {
             .await?;
         k.take("");
         k.db.transaction(async |tx| {
-            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
-            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
+            touch_parent::<KillLeaf, _>(None, Some(leaf.id), None, tx).await?;
+            touch_parent::<KillLeaf, _>(None, Some(leaf.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
