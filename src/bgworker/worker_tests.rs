@@ -508,3 +508,78 @@ fn a_job_can_be_queued_before_a_worker_ever_ran() {
         });
     }
 }
+
+/// Runs `test` on every backend at the same time, each on one thread, whose log
+/// a test can capture.
+fn on_each_thread<F: std::future::Future<Output = ()>>(test: impl Fn(Backend) -> F + Sync) {
+    std::thread::scope(|scope| {
+        for &kind in KINDS {
+            let test = &test;
+            std::thread::Builder::new()
+                .name(format!("{kind:?}"))
+                .spawn_scoped(scope, move || {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .unwrap();
+                    runtime.block_on(async { test(Backend::new(kind).await).await });
+                })
+                .unwrap();
+        }
+    });
+}
+
+#[test]
+fn every_failed_run_is_logged_and_reported_once() {
+    use super::execution::tests::{fail_later, FailingJob, Seen, FAILURES};
+
+    on_each_thread(|backend| async move {
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        let (seen, _guard) = Seen::by(&mut ctx);
+        let queue = Arc::new(backend.queue(&serde_json::Value::Null).await);
+        ctx.queue_provider = Some(queue.clone());
+        queue.scope_jobs_to(&ctx);
+        queue.register_job::<FailingJob>(&ctx).await.unwrap();
+        let retry = super::RetryPolicy {
+            max_retries: 1,
+            backoff: Duration::ZERO,
+        };
+        let retried = queue
+            .0
+            .set_retry_policy("FailingJob".to_string(), retry)
+            .await
+            .is_ok();
+        let attempts = if retried { 2 } else { 1 };
+
+        let mut ids = Vec::new();
+        for (how, error) in FAILURES {
+            ids.push((fail_later(&ctx, how).await.unwrap(), error));
+        }
+        let unknown = enqueue(&queue, "UnknownJob").await;
+        let running = queue.clone();
+        let run = tokio::spawn(async move { running.run(vec![]).await });
+        until("the jobs fail", async || {
+            let mut failed = true;
+            for id in ids.iter().map(|(id, _)| id).chain([&unknown]) {
+                failed &= job(&queue, id).await.status == JobStatus::Failed;
+            }
+            failed
+        })
+        .await;
+        queue.shutdown().unwrap();
+        run.await.unwrap().unwrap();
+
+        for (id, error) in ids {
+            for attempt in 1..=attempts {
+                seen.assert_failed_once("FailingJob", &id, attempt, error);
+            }
+        }
+        let count = 2 * attempts as usize + 1;
+        assert_eq!(seen.errors().len(), count, "{:?}", seen.errors());
+        assert_eq!(seen.reports().len(), count, "{:?}", seen.reports());
+        let mut reports = seen.reports();
+        reports.retain(|report| report.context["job"] == "UnknownJob");
+        assert_eq!(reports.len(), 1);
+    });
+}

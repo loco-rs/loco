@@ -32,7 +32,9 @@ middleware: both are built in.
 
 ## Reporting errors
 
-A server error reports itself. For one you rescue:
+A server error reports itself. So does every failed run of a job, an error or a
+panic, next to one `Job failed` line (`job`, `job_id`, `attempt`,
+`request_id`). For one you rescue:
 
 ```rust
 if let Err(err) = charge(&post).await {

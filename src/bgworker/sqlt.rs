@@ -295,6 +295,10 @@ impl QueueProvider for SqliteQueue {
         Ok(())
     }
 
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
+    }
+
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
         let mut registry = self.registry.lock().await;
         registry.insert_handler(name, handler)
@@ -700,18 +704,21 @@ async fn release(conn: &mut SqliteConnection, id: &str, recovered: i64) -> Resul
 /// Fails a job whose workers keep dying.
 async fn give_up(conn: &mut SqliteConnection, id: &str, recoveries: u32) -> Result<()> {
     let message = process::gave_up_message(recoveries);
-    tracing::error!(job_id = %id, error = %message, "Job failed");
-    sqlx::query(
+    let failed: Option<(String, Option<String>)> = sqlx::query_as(
         "UPDATE sqlt_loco_queue SET status = 'failed', process_id = NULL, last_error = $2, \
          backtrace = NULL, updated_at = CURRENT_TIMESTAMP, task_data = CASE WHEN \
          json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $3) ELSE task_data \
-         END WHERE id = $1 AND status = 'processing'",
+         END WHERE id = $1 AND status = 'processing' RETURNING name, \
+         json_extract(task_data, '$.request_id')",
     )
     .bind(id)
     .bind(&message)
     .bind(serde_json::json!({ "error": message }))
-    .execute(conn)
+    .fetch_optional(conn)
     .await?;
+    if let Some((job, request_id)) = failed {
+        tracing::error!(job, job_id = %id, request_id, error = %message, "Job failed");
+    }
     Ok(())
 }
 
@@ -954,7 +961,7 @@ async fn dequeue(
     let mut tx = client.begin_with("BEGIN IMMEDIATE").await?;
 
     let mut query = format!(
-        "SELECT id, name, task_data, status, run_at, interval, tags, priority
+        "SELECT id, name, task_data, status, run_at, interval, tags, priority, attempts
         FROM sqlt_loco_queue
         WHERE
             status = 'queued' AND

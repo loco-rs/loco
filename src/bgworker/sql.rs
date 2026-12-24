@@ -10,12 +10,16 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use chrono::{DateTime, Utc};
 use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, trace};
+use tracing::{debug, error, info, trace};
 
-use super::process::{self, ProcessId};
+use super::{
+    execution::Execution,
+    process::{self, ProcessId},
+};
 pub use super::{Job, JobData, JobHandler, JobId, RetryPolicy};
 use crate::{
     config::{ReaperConfig, RetentionConfig, WorkerProcessConfig},
+    error_reporter::ErrorReporter,
     Error, Result,
 };
 
@@ -362,13 +366,13 @@ impl<D: Driver> Held<'_, D> {
         {
             let delay = chrono::Duration::from_std(policy.delay(attempts))
                 .unwrap_or_else(|_| chrono::Duration::hours(1));
-            debug!(
+            info!(
+                job = %job.name,
                 job_id = %job.id,
-                job_name = %job.name,
-                attempt = attempts,
+                failed_attempts = attempts,
                 max_retries = policy.max_retries,
-                error = %err,
-                "Job failed, retrying"
+                wait_seconds = delay.num_seconds(),
+                "Retrying job"
             );
             self.persist(|| D::retry_job(pool, &job.id, Utc::now() + delay, claim))
                 .await
@@ -390,6 +394,7 @@ impl<D: Driver> Held<'_, D> {
 pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
+    errors: Option<ErrorReporter>,
 }
 
 impl JobRegistry {
@@ -399,6 +404,7 @@ impl JobRegistry {
         Self {
             handlers: Arc::new(HashMap::new()),
             retry_policies: Arc::new(HashMap::new()),
+            errors: None,
         }
     }
 
@@ -423,6 +429,11 @@ impl JobRegistry {
             .ok_or_else(|| Error::string("cannot register worker"))?
             .insert(name, handler);
         Ok(())
+    }
+
+    /// Sets where failed jobs are reported.
+    pub fn report_failures_to(&mut self, errors: ErrorReporter) {
+        self.errors = Some(errors);
     }
 
     /// Returns a reference to the job handlers.
@@ -450,6 +461,7 @@ impl JobRegistry {
                     pool: pool.clone(),
                     handlers: self.handlers.clone(),
                     retry_policies: self.retry_policies.clone(),
+                    errors: self.errors.clone(),
                     token: token.clone(),
                     tags: tags.to_vec(),
                     process: process.cloned(),
@@ -469,6 +481,7 @@ struct Worker<D: Driver> {
     pool: D::Pool,
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
+    errors: Option<ErrorReporter>,
     token: CancellationToken,
     tags: Vec<String>,
     process: Option<ProcessId>,
@@ -537,11 +550,18 @@ impl<D: Driver> Worker<D> {
             claim,
             token: &self.token,
         };
+        let execution = Execution {
+            name: &job.name,
+            id: &job.id,
+            // The runs before this one that failed.
+            attempt: u32::try_from(job.attempts).unwrap_or(0).saturating_add(1),
+            request_id: crate::jobs::envelope_request_id(&job.data),
+        };
         let Some(handler) = self.handlers.get(&job.name) else {
             // Retrying a job no registered job is named after cannot help, so the
             // first failure is final.
             let err = super::unregistered(&job.name);
-            error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
+            execution.failed(self.errors.as_ref(), &err);
             held.fail(None, &err).await;
             return true;
         };
@@ -555,7 +575,7 @@ impl<D: Driver> Worker<D> {
         match process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await {
             Some(Ok(())) => held.complete().await,
             Some(Err(err)) => {
-                debug!(job_id = %job.id, error = %err, "Job execution failed");
+                execution.failed(self.errors.as_ref(), &err);
                 held.fail(self.retry_policies.get(&job.name), &err).await;
             }
             None => {

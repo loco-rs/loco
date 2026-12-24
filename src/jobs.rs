@@ -36,7 +36,7 @@
 //! environment runs it inline or keeps it in an in-memory queue for
 //! assertions. `perform` runs with the app's database in scope.
 
-use std::{any::type_name, future::Future, pin::Pin, time::Duration};
+use std::{any::type_name, future::Future, pin::Pin, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use serde::{de::DeserializeOwned, Serialize};
@@ -44,7 +44,10 @@ use serde_json::Value;
 
 use crate::{
     app::AppContext,
-    bgworker::{in_process, performing, Queue},
+    bgworker::{
+        execution::{self, Execution},
+        in_process, performing, Queue,
+    },
     config::WorkerMode,
     instrumentation::{self, scrub},
     Error, Result,
@@ -56,6 +59,8 @@ pub const DEFAULT_QUEUE: &str = "default";
 const JOB_CLASS: &str = "job_class";
 const QUEUE_NAME: &str = "queue_name";
 const ARGUMENTS: &str = "arguments";
+/// The request the job was queued by, when one was being served.
+const REQUEST_ID: &str = "request_id";
 #[cfg(loco_db)]
 const GLOBAL_ID: &str = "_aj_globalid";
 
@@ -496,14 +501,15 @@ impl<J: Job> ConfiguredJob<J> {
         run_at: Option<DateTime<Utc>>,
     ) -> Result<String> {
         let described = describe::<J>(&data);
-        let mut id = None;
+        // The id of a job no queue gives one.
+        let own_id = uuid::Uuid::new_v4().to_string();
         match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 let provider = provider(ctx)?;
                 let name = J::job_name().to_string();
                 let queue = Some(self.queue_name().to_string());
                 let tags = tags_of::<J>();
-                id = if let Some(key) = &self.unique {
+                let id = if let Some(key) = &self.unique {
                     provider
                         .enqueue_unique(name, queue, data, tags, priority, key.clone())
                         .await?
@@ -515,16 +521,29 @@ impl<J: Job> ConfiguredJob<J> {
                     provider.enqueue(name, queue, data, tags, priority).await?
                 };
                 instrumentation::job_enqueued(described);
+                return Ok(id.unwrap_or(own_id));
             }
             WorkerMode::ForegroundBlocking => {
                 instrumentation::job_enqueued(described);
                 let arguments = arguments_of(&data);
-                let run = || performing(J::job_name(), "inline", run_queued::<J>(ctx, data));
-                scrub::with_arguments(&arguments, ctx.job_scope(run)).await?;
+                let request_id = envelope_request_id(&data).map(Arc::<str>::from);
+                let execution = Execution {
+                    name: J::job_name(),
+                    id: &own_id,
+                    attempt: 1,
+                    request_id: request_id.as_deref(),
+                };
+                let run = || {
+                    let job = run_queued::<J>(ctx, data);
+                    performing(J::job_name(), &own_id, request_id.clone(), job)
+                };
+                let run = in_process::run_inline(execution, &ctx.errors, ctx.job_scope(run));
+                scrub::with_arguments(&arguments, run).await?;
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
                 let ctx = ctx.clone();
+                let id = own_id.clone();
                 let job = move |unfinished: in_process::Unfinished| async move {
                     if let Some(run_at) = run_at
                         && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
@@ -533,17 +552,24 @@ impl<J: Job> ConfiguredJob<J> {
                     }
                     unfinished.start();
                     let arguments = arguments_of(&data);
-                    let run = || performing(J::job_name(), "async", run_queued::<J>(&ctx, data));
-                    scrub::with_arguments(
-                        &arguments,
-                        in_process::run(J::job_name(), ctx.job_scope(run)),
-                    )
-                    .await;
+                    let request_id = envelope_request_id(&data).map(Arc::<str>::from);
+                    let execution = Execution {
+                        name: J::job_name(),
+                        id: &id,
+                        attempt: 1,
+                        request_id: request_id.as_deref(),
+                    };
+                    let run = || {
+                        let job = run_queued::<J>(&ctx, data);
+                        performing(J::job_name(), &id, request_id.clone(), job)
+                    };
+                    let run = in_process::run(execution, &ctx.errors, ctx.job_scope(run));
+                    scrub::with_arguments(&arguments, run).await;
                 };
                 spawn_after_commit(move || job(in_process::add(J::job_name(), run_at.is_none())))?;
             }
         }
-        Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
+        Ok(own_id)
     }
 }
 
@@ -588,13 +614,17 @@ fn describe<J: Job>(data: &Value) -> Option<String> {
 }
 
 /// What the queue stores for a job: its class, queue and serialized
-/// arguments (Rails' job data).
+/// arguments (Rails' job data), and the id of the request that queues it.
 fn envelope<J: Job>(queue: &str, arguments: &Value) -> Value {
-    serde_json::json!({
+    let mut data = serde_json::json!({
         JOB_CLASS: J::job_name(),
         QUEUE_NAME: queue,
         ARGUMENTS: arguments,
-    })
+    });
+    if let Some(request_id) = execution::request_id() {
+        data[REQUEST_ID] = Value::String(request_id.to_string());
+    }
+    data
 }
 
 /// The serialized arguments of a job [`Job::perform_later`] queued, or
@@ -612,6 +642,12 @@ pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
 pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
     envelope_arguments(data)?;
     data.get(QUEUE_NAME).and_then(Value::as_str)
+}
+
+/// The id of the request a job was queued by, or by whose job.
+pub(crate) fn envelope_request_id(data: &Value) -> Option<&str> {
+    envelope_arguments(data)?;
+    data.get(REQUEST_ID).and_then(Value::as_str)
 }
 
 /// Runs `J` on queued `data`: finds its arguments again, then performs. Bare
@@ -944,7 +980,7 @@ pub(crate) mod record_tests {
             .db_scope(|| async { Post::find(1).await.unwrap().serialize_args() })
             .await
             .unwrap();
-        let job = performing("large", "1", run_queued::<LargeJob>(&ctx, data));
+        let job = performing("large", "1", None, run_queued::<LargeJob>(&ctx, data));
         assert!(size_of_val(&job) < 4096, "{} bytes", size_of_val(&job));
         ctx.db_scope(|| job).await.unwrap();
     }

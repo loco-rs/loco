@@ -6,12 +6,14 @@ use std::{
 };
 
 use super::{
+    execution::Execution,
     process::{self, ProcessId, Processes},
     JobHandler, JobStatus, NewJob, Queue, QueueProvider,
 };
 pub use super::{Job, JobData, JobId};
 use crate::{
     config::{ReaperConfig, RedisQueueConfig, WorkerProcessConfig},
+    error_reporter::ErrorReporter,
     Error, Result,
 };
 use async_trait::async_trait;
@@ -72,6 +74,7 @@ impl Job {
 
 pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
 }
 
 impl JobRegistry {
@@ -80,6 +83,7 @@ impl JobRegistry {
     pub fn new() -> Self {
         Self {
             handlers: Arc::new(HashMap::new()),
+            errors: None,
         }
     }
 
@@ -94,6 +98,11 @@ impl JobRegistry {
             .ok_or_else(|| Error::string("cannot register worker"))?
             .insert(name, handler);
         Ok(())
+    }
+
+    /// Sets where failed jobs are reported.
+    pub fn report_failures_to(&mut self, errors: ErrorReporter) {
+        self.errors = Some(errors);
     }
 
     /// Returns a reference to the job handlers.
@@ -118,6 +127,7 @@ impl JobRegistry {
                     idx,
                     client: client.clone(),
                     handlers: self.handlers.clone(),
+                    errors: self.errors.clone(),
                     token: token.clone(),
                     queues: get_queues(&opts.queues),
                     tags: tags.to_owned(),
@@ -136,6 +146,7 @@ struct Worker {
     idx: u32,
     client: RedisPool,
     handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
     token: CancellationToken,
     queues: Vec<String>,
     tags: Vec<String>,
@@ -227,10 +238,18 @@ impl Worker {
             };
             result
         } else {
-            let err = super::unregistered(&job.name);
-            error!(job_id = job.id, name = job.name, err = %err, "job failed");
-            Err(err)
+            Err(super::unregistered(&job.name))
         };
+        if let Err(err) = &result {
+            Execution {
+                name: &job.name,
+                id: &job.id,
+                // This queue runs a job once.
+                attempt: 1,
+                request_id: crate::jobs::envelope_request_id(&job.data),
+            }
+            .failed(self.errors.as_ref(), err);
+        }
 
         let first = std::sync::atomic::AtomicBool::new(true);
         let recorded = process::persist(&self.token, is_transient, || async {
@@ -732,9 +751,10 @@ impl Processes for RedisProcesses {
 fn mark_given_up(job: &mut Job, recoveries: u32) {
     let message = process::gave_up_message(recoveries);
     error!(
+        job = job.name,
         job_id = job.id,
-        name = job.name,
-        err = message,
+        request_id = crate::jobs::envelope_request_id(&job.data),
+        error = message,
         "Job failed"
     );
     mark_failed(job, message, None);
@@ -1564,6 +1584,10 @@ impl QueueProvider for RedisQueue {
         }
         pipe.query_async::<()>(&mut conn).await?;
         Ok(())
+    }
+
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {

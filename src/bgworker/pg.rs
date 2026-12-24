@@ -297,6 +297,10 @@ impl QueueProvider for PgQueue {
         Ok(())
     }
 
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
+    }
+
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
         let mut registry = self.registry.lock().await;
         registry.insert_handler(name, handler)
@@ -668,18 +672,20 @@ async fn release(conn: &mut PgConnection, id: &str, recovered: i32) -> Result<()
 /// Fails a job whose workers keep dying.
 async fn give_up(conn: &mut PgConnection, id: &str, recoveries: u32) -> Result<()> {
     let message = process::gave_up_message(recoveries);
-    tracing::error!(job_id = %id, error = %message, "Job failed");
-    sqlx::query(
+    let failed: Option<(String, Option<String>)> = sqlx::query_as(
         "UPDATE pg_loco_queue SET status = 'failed', process_id = NULL, last_error = $2, backtrace \
          = NULL, updated_at = NOW(), task_data = CASE WHEN jsonb_typeof(task_data) IN ('object', \
          'null') THEN task_data || $3::jsonb ELSE task_data END WHERE id = $1 AND status = \
-         'processing'",
+         'processing' RETURNING name, task_data->>'request_id'",
     )
     .bind(id)
     .bind(&message)
     .bind(serde_json::json!({ "error": message }))
-    .execute(conn)
+    .fetch_optional(conn)
     .await?;
+    if let Some((job, request_id)) = failed {
+        tracing::error!(job, job_id = %id, request_id, error = %message, "Job failed");
+    }
     Ok(())
 }
 
@@ -951,7 +957,7 @@ async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> R
     // `status` is a literal, not a bind: a generic plan cannot prove a bound
     // value matches the partial index behind this query.
     let mut query = String::from(
-        "SELECT id, name, task_data, status, run_at, interval, tags, priority FROM pg_loco_queue WHERE status = 'queued' AND run_at <= NOW() ",
+        "SELECT id, name, task_data, status, run_at, interval, tags, priority, attempts FROM pg_loco_queue WHERE status = 'queued' AND run_at <= NOW() ",
     );
 
     // An untagged worker takes only untagged jobs; a tagged one takes any job

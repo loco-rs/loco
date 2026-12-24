@@ -70,7 +70,7 @@ cargo loco logs --level error --json
 
 ## 6. Report errors
 
-A server error is reported by itself. Report one you rescued with `ctx.errors.report`, as with `Rails.error.report`:
+A server error is reported by itself, and so is every run of a job that returns an error or panics, also when the job will be retried. The log has one `Job failed` line for it with `job`, `job_id`, `attempt` and `request_id`. Report one you rescued with `ctx.errors.report`, as with `Rails.error.report`:
 
 ```rust,ignore
 if let Err(err) = charge(&post).await {
