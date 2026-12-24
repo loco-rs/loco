@@ -27,7 +27,7 @@ use crate::exec::{Dialect, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
 use crate::model::{ColumnInfo, Keyed};
 use crate::render::quote::{ident, ident_list};
-use crate::types::{Bind, Id, LogicalType, Timestamp};
+use crate::types::{Bind, Element, Id, LogicalType, Timestamp};
 
 /// Every fixture file of a folder; see the [module docs](self).
 #[derive(Clone, Debug, Default)]
@@ -362,6 +362,27 @@ fn key_bind(column: &DbColumn, label: &str) -> Bind {
     }
 }
 
+/// What an array column of `ty` holds.
+const fn element(ty: DbColumnType) -> Element {
+    match ty {
+        DbColumnType::Boolean => Element::Bool,
+        DbColumnType::SmallInt => Element::SmallInt,
+        DbColumnType::Integer => Element::Integer,
+        DbColumnType::BigInt => Element::BigInt,
+        DbColumnType::Real => Element::Real,
+        DbColumnType::Double => Element::Double,
+        DbColumnType::Numeric => Element::Decimal,
+        DbColumnType::Blob => Element::Bytes,
+        DbColumnType::Day => Element::Date,
+        DbColumnType::TimeOfDay => Element::Time,
+        DbColumnType::Moment => Element::NaiveDateTime,
+        DbColumnType::MomentTz => Element::Timestamp,
+        DbColumnType::Guid => Element::Uuid,
+        DbColumnType::JsonPlain | DbColumnType::JsonBinary => Element::Json,
+        DbColumnType::Varchar | DbColumnType::LongText | DbColumnType::Other => Element::Text,
+    }
+}
+
 /// A live column as the typed binder sees one.
 const fn info(column: &DbColumn) -> ColumnInfo {
     let logical = match column.ty {
@@ -384,7 +405,11 @@ const fn info(column: &DbColumn) -> ColumnInfo {
     ColumnInfo {
         name: "",
         field: "",
-        logical,
+        logical: if column.array {
+            LogicalType::Array(element(column.ty))
+        } else {
+            logical
+        },
         nullable: column.null,
         has_default: column.default.is_some(),
         primary_key: column.primary_key,
