@@ -225,7 +225,7 @@ pub(super) async fn connect(
     lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<super::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
-    // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
+    // them from its first statement; a transaction narrows them with `SET LOCAL`.
     let started = std::time::Instant::now();
     let mut startup = vec![
         ("standard_conforming_strings".to_owned(), "on".to_owned()),

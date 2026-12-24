@@ -1,5 +1,5 @@
 //! Pools, connections, statement execution, row access and error translation. The
-//! only module that names `sqlx` (SPEC §1.3).
+//! only module that names `sqlx`.
 
 use std::time::Duration;
 
@@ -579,7 +579,7 @@ pub enum Tx {
     #[cfg(feature = "postgres")]
     Postgres(Option<opentx::PgTx>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
-    /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
+    /// on the database yet (lazy transactions). Dropping it sends nothing.
     Pending(Conn),
     /// A savepoint on the connection of a pinned [`Db`](crate::Db), in place of a `BEGIN` on one
     /// of its own.
@@ -1439,7 +1439,7 @@ pub fn is_read(sql: &str) -> bool {
         .is_some_and(|w| w.eq_ignore_ascii_case("select"))
 }
 
-/// Map a driver error to the one error type (SPEC §8).
+/// Map a driver error to the one error type.
 pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
     translate_for(error, dialect, false)
 }

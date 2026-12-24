@@ -3453,8 +3453,7 @@ impl Db {
     }
 
     /// A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a
-    /// `replica_url` reads from its primary), two numbers when the reading role has a pool of its own. The conformance
-    /// stand-in for comparing Rails connection objects.
+    /// `replica_url` reads from its primary), two numbers when the reading role has a pool of its own.
     #[must_use]
     pub fn pool_id(&self, role: Role) -> u64 {
         let base = Arc::as_ptr(&self.inner) as usize as u64;

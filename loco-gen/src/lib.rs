@@ -1,6 +1,4 @@
-// this is because not using with-db renders some of the structs below unused
-// TODO: should be more properly aligned with extracting out the db-related gen
-// code and then feature toggling it
+// Without `with-db` some of the items below are unused.
 #![allow(dead_code)]
 mod rrgen;
 pub use rrgen::{set_stdout_to_stderr, GenResult, RRgen};
@@ -223,13 +221,6 @@ pub fn new_generator() -> RRgen {
 ///
 /// This function will return an error if it fails
 pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Result<GenerateResults> {
-    /*
-    (1)
-    XXX: remove hooks generic from child generator, materialize it here and pass it
-         means each generator accepts a [component, config, context] tuple
-         this will allow us to test without an app instance
-    (2) proceed to test individual generators
-     */
     let get_result = match component {
         #[cfg(feature = "with-db")]
         Component::Model {

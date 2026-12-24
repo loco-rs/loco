@@ -113,7 +113,7 @@ impl<M: Model> Built<M> {
     }
 
     /// The columns the shape sets and their values, in the order set: what an unsaved record
-    /// holds before the database fills its defaults (the conformance harness reads it).
+    /// holds before the database fills its defaults.
     #[doc(hidden)]
     #[must_use]
     pub fn __set_values(&self) -> &[(&'static str, Bind)] {

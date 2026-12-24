@@ -775,7 +775,7 @@ pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
     }
 }
 
-/// SQLite has no array type (SPEC §13).
+/// SQLite has no array type.
 const NO_ARRAYS: Error = Error::Unsupported {
     feature: "array columns",
     dialect: Dialect::Sqlite,

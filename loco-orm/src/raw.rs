@@ -351,7 +351,7 @@ impl<T: FromRow> RawQuery<T> {
     }
 }
 
-// ---- the result object (SPEC §4.12) -------------------------------------------
+// ---- the result object ---------------------------------------------------------
 
 /// One value of a [`ResultSet`] row.
 #[derive(Clone, Debug, PartialEq)]

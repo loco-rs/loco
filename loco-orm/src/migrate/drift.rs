@@ -54,7 +54,7 @@ impl Db {
     /// model and the table agree.
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>> {
         let dialect = self.dialect();
-        // SQLite has no arrays (SPEC §13): the model cannot be stored there at all.
+        // SQLite has no arrays: the model cannot be stored there at all.
         let arrays = M::COLUMNS
             .iter()
             .any(|column| matches!(column.logical, LogicalType::Array(_)));

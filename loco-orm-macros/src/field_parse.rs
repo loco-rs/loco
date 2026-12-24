@@ -669,7 +669,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     });
     let managed = stamp.is_some();
     if timestamp_name && !unmanaged && declared.is_none() && !managed {
-        // SPEC §2.3: only a `Timestamp` field of that name is managed. Any other
+        // Only a `Timestamp` field of that name is managed. Any other
         // type would be written with the clock's timestamp, so it is refused.
         return Err(Error::new_spanned(
             &field.ty,
@@ -747,7 +747,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {
-        // `Option<Morph>`: both columns are NULL together (SPEC §5.5).
+        // `Option<Morph>`: both columns are NULL together.
         Some(attr) => FieldKind::Morph(Box::new(parse_morph(&attr, &ty)?)),
         None => FieldKind::Plain,
     };
