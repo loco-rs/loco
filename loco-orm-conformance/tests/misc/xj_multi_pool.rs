@@ -47,7 +47,7 @@ async fn connection_adapters__connection_handlers_multi_pool_config__test_establ
             .map(|shard| reg.route(PRIMARY, &Scope::new().shard(shard)).unwrap())
             .iter()
             .find(|routed| routed.pool_id() == id)
-            .map(|routed| loco_orm_conformance::ser::pool(routed))
+            .map(loco_orm_conformance::ser::pool)
     };
     check("L40", &pool(other_pool));
     // `:default` if passed with no key.

@@ -85,7 +85,7 @@ async fn connection_adapters__standalone_connection__test_async_fallback() {
         .await
         .unwrap()
         .iter()
-        .map(|id| vec![id.clone()])
+        .map(|id| vec![*id])
         .collect();
     check("L30", &rows);
 }
