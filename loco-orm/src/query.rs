@@ -204,7 +204,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
 
 /// [`fetch_models`] for code that knows the model only by its functions: `found` builds a record
 /// from its row and `bind` reads a column of it.
-#[cfg(all(feature = "console", not(trybuild)))]
+#[cfg(feature = "console")]
 pub(crate) async fn fetch_as<T, E: Executor>(
     mut ast: SelectAst,
     model: &'static str,
