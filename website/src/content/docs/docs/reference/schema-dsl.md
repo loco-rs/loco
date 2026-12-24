@@ -122,7 +122,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
 | `change_column_default(table, name, from, to)` | always reversible; `change_column_default_to(table, name, v)` is not |
 | `add_reference(table, column, ref_table)` / `remove_reference(..)` | a foreign key column on an existing table |
-| `add_index(table, columns)` / `remove_index(..)` | returns an `IndexBuilder` (`.unique()`, `.name(..)`, `.where_(..)`, …) |
+| `add_index(table, columns)` / `remove_index(..)` | returns an `IndexBuilder` (`.unique()`, `.name(..)`, `.where_(..)`, …); `.concurrently()` builds or drops it on PostgreSQL without blocking writes, and takes the migration out of its transaction |
 | `add_foreign_key(table, ref_table)` (`.column(..)`, `.primary_key(..)`) | an explicit constraint |
 | `add_timestamps(table)` / `remove_timestamps(table)` | `created_at` and `updated_at` |
 | `rename_table(from, to)` | renames, along with conventionally named indexes |

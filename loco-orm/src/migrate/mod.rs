@@ -41,7 +41,7 @@ mod tasks;
 
 use std::sync::Arc;
 
-use crate::ast::ddl::DdlOp;
+use crate::ast::ddl::{DdlOp, ForeignKeyDef};
 use crate::error::{Dialect, Error, Result};
 
 pub use crate::ast::ddl::{ColType, Precision};
@@ -64,7 +64,7 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{
     advisory_lock_id, AdvisoryLock, Applied, Event, ImportedMigration, Mark, MigrationImport,
-    MigrationState, Migrator, Prepared, Status,
+    MigrationState, Migrator, Prepared, Status, StoppedMigration,
 };
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
@@ -504,6 +504,20 @@ struct Planned {
     rebuilds: Vec<TableRebuild>,
     /// Data steps, each with the index of the statement it runs before.
     data: Vec<(usize, DataStep)>,
+    /// The indexes it adds or removes `CONCURRENTLY`.
+    concurrent_indexes: Vec<String>,
+    /// The foreign keys it removes or validates on PostgreSQL, each with the index of its
+    /// statement: the database may hold the key under another name.
+    named_keys: Vec<(usize, ForeignKeyDef)>,
+}
+
+/// The foreign keys `step` removes or validates.
+fn named_keys(step: &DdlOp) -> Vec<&ForeignKeyDef> {
+    match step {
+        DdlOp::RemoveForeignKey(fk) | DdlOp::ValidateForeignKey(fk) => vec![fk],
+        DdlOp::Bulk { ops, .. } => ops.iter().flat_map(named_keys).collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// The statements that rebuild one SQLite table: `statements[first..end]` of a [`Planned`].
@@ -571,6 +585,8 @@ fn plan_entry(
         let mut statements = Vec::new();
         let mut rebuilds = Vec::new();
         let mut data = Vec::new();
+        let mut concurrent_indexes = Vec::new();
+        let mut keys = Vec::new();
         for step in &op.steps {
             if let DdlOp::Data { id } = step {
                 let found = op.data.iter().find(|d| d.id == *id).ok_or_else(|| {
@@ -599,6 +615,16 @@ fn plan_entry(
             for step in &flat {
                 let first = statements.len();
                 statements.extend(crate::render::ddl::render(step, dialect)?);
+                if dialect == Dialect::Postgres {
+                    for fk in named_keys(step) {
+                        keys.extend((first..statements.len()).map(|at| (at, fk.clone())));
+                    }
+                }
+                if let DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) = step
+                    && index.concurrently
+                {
+                    concurrent_indexes.push(index.name.clone());
+                }
                 if let DdlOp::Rebuild { def, .. } = step {
                     rebuilds.push(TableRebuild {
                         table: def.name.clone(),
@@ -613,6 +639,8 @@ fn plan_entry(
             statements,
             rebuilds,
             data,
+            concurrent_indexes,
+            named_keys: keys,
         });
     }
     Ok(out)

@@ -1601,7 +1601,9 @@ impl fmt::Display for Error {
                 completed_operations,
             } => write!(
                 f,
-                "migration {version} stopped after {completed_operations} operations"
+                "migration {version} stopped half way, after {completed_operations} of its \
+                 operations, and no migration runs until that is settled. Run `cargo loco db \
+                 migrations repair`"
             ),
             Self::UnknownMigrationVersion { version } => {
                 write!(f, "no migration with version number {version}")

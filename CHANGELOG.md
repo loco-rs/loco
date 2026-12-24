@@ -238,9 +238,18 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Opening connections under load no longer causes rare pool timeouts.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 - SQLite: a change inside `change_table` or `timestamps` that rebuilds the table no longer deletes the rows of other tables that refer to it with `ON DELETE CASCADE`. A rebuild also keeps rowids, the `AUTOINCREMENT` counter, generated columns, and triggers and views made with `execute`.
+- A schema dump writes the name of a foreign key when its table or a column was renamed since, so a database built from it has the same names as a migrated one. `remove_foreign_key` by table or column finds the key in the database whatever its name.
+- `db rollback` right after a failed migration no longer reverts the good migration before it. `cargo loco db rollback 1` still does.
+- PostgreSQL: `statement_timeout` no longer cuts a migration.
+- `db prepare` works with a role that may not create databases, when the database exists. Processes that create or migrate one database at the same time no longer fail.
+- `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
 
 ### Changed
 
+- The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
+- The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
+- `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
+- `RunDbCommand::Down` holds an `Option<u32>`: `None` is `db rollback` without a number.
 - `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
 - A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
 - `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.

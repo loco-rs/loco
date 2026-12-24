@@ -2313,6 +2313,12 @@ impl Db {
                     Err(Error::Database(error)) if error.code.as_deref() == Some("42P04") => {
                         Ok(false)
                     }
+                    // Another session created it at the same moment.
+                    Err(Error::UniqueViolation(violation))
+                        if violation.constraint.as_deref() == Some("pg_database_datname_index") =>
+                    {
+                        Ok(false)
+                    }
                     other => other,
                 }
             }

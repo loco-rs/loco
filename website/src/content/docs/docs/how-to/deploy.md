@@ -151,6 +151,18 @@ scp target/release/myapp-cli config/ user@server:/opt/myapp/
 ssh user@server 'LOCO_ENV=production /opt/myapp/myapp-cli start'
 ```
 
+## 8. Migrate the database
+
+`myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. The database role needs `CREATEDB` only when there is a database to create.
+
+An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
+
+While a new version is rolled out, the old one still runs against the migrated database. Three changes need more than one deploy, or a concurrent index:
+
+- **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
+- **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
+- **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
+
 ## Verify
 
 - `myapp-cli doctor --environment production` exits 0 and reports all checks passing.

@@ -1,8 +1,10 @@
 //! The runner: `schema_migrations`, the lock, one transaction per
 //! migration, the dirty state for non-transactional ones.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,7 +20,9 @@ use crate::render::quote::text;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
 mod import;
+mod stopped;
 pub use import::{ImportedMigration, MigrationImport};
+pub use stopped::StoppedMigration;
 
 /// Rails' `Migrator::MIGRATOR_SALT`.
 const MIGRATOR_SALT: i64 = 2_053_462_845;
@@ -173,6 +177,19 @@ pub enum Event {
     },
     /// A migration ran (Rails' `migrated` / `reverted` banner).
     MigrationFinished(Applied),
+    /// A migration failed. The run ends there, with the error the migration ended with.
+    MigrationFailed {
+        /// The migration's version number.
+        version: i64,
+        /// The migration's name (`create_posts`).
+        name: String,
+        /// Whether it was being applied or reverted.
+        direction: Direction,
+        /// What the operations that ran before the error did is still in the database, and the
+        /// migration is recorded as stopped half way ([`Migrator::stopped`]). `false` when all
+        /// of it was undone.
+        stopped: bool,
+    },
     /// One operation of a migration is about to run (Rails' `-- create_table(:posts)` line).
     OperationStarted {
         /// The migration's version number.
@@ -279,6 +296,8 @@ struct Session {
     dialect: Dialect,
     /// SQLite: the `busy_timeout` to restore.
     busy_timeout: Option<i64>,
+    /// PostgreSQL: the `statement_timeout` to restore.
+    statement_timeout: Option<String>,
     /// The ledger table, with the table-name affixes.
     table: String,
     /// Set once the lock is released; a session dropped before that was cancelled mid-run.
@@ -639,6 +658,11 @@ impl Session {
         let mut outcome = Ok(());
         match self.dialect {
             Dialect::Postgres => {
+                if let Some(limit) = &self.statement_timeout {
+                    let _ = self
+                        .execute(format!("SET statement_timeout = {}", text(limit)))
+                        .await;
+                }
                 if self.lock_id != 0 {
                     let unlocked = self.unlock().await;
                     if !unlocked.unwrap_or(true) {
@@ -685,6 +709,13 @@ impl AdvisoryLock {
     pub async fn release(&self) -> Result<bool> {
         self.0.unlock().await
     }
+}
+
+/// Whether `applied` starts with the first of `entries`: no other process ran it.
+fn begins(entries: &[&Entry], applied: &[Applied]) -> bool {
+    entries
+        .first()
+        .is_none_or(|first| applied.first().is_some_and(|a| a.version == first.version))
 }
 
 fn dirty_error(rows: &BTreeMap<i64, Recorded>) -> Result<()> {
@@ -884,46 +915,77 @@ impl<'a> Migrator<'a> {
     /// from, with the ledger table in place.
     async fn open(&self) -> Result<Session> {
         let session = self.connect().await?;
-        if let Err(e) = session.refuse_unimported().await {
-            session.release().await;
-            return Err(e);
-        }
-        let created = session
-            .execute(ledger_ddl(&self.ledger, session.dialect))
-            .await;
-        match created {
-            Ok(_) => Ok(session),
-            Err(Error::LockTimeout | Error::StatementTimeout { .. }) => {
-                session.release().await;
-                Err(Error::MigrationLocked)
-            }
+        match self.ensure_ledger(&session).await {
+            Ok(()) => Ok(session),
             Err(e) => {
                 session.release().await;
-                Err(e)
+                Err(match e {
+                    Error::LockTimeout | Error::StatementTimeout { .. } => Error::MigrationLocked,
+                    e => e,
+                })
             }
         }
     }
 
+    /// Create the ledger table unless it is there: PostgreSQL refuses `CREATE TABLE IF NOT
+    /// EXISTS` to a role that may not create tables, whether or not there is one to create.
+    async fn ensure_ledger(&self, session: &Session) -> Result<()> {
+        session.refuse_unimported().await?;
+        if !session.has_ledger().await? {
+            session
+                .execute(ledger_ddl(&self.ledger, session.dialect))
+                .await?;
+        }
+        Ok(())
+    }
+
     /// A connection of its own that holds the lock; nothing in the database has changed.
     async fn connect(&self) -> Result<Session> {
+        let mut session = self.reader().await?;
+        match session.dialect {
+            Dialect::Postgres => {
+                self.lift_statement_timeout(&mut session).await?;
+                if self.db.advisory_locks_enabled() {
+                    self.take_advisory_lock(&mut session).await?;
+                }
+            }
+            Dialect::Sqlite => self.set_busy_timeout(&mut session).await?,
+        }
+        Ok(session)
+    }
+
+    /// A connection of its own, without the lock.
+    async fn reader(&self) -> Result<Session> {
         let conn = self.db.acquire().await?;
         let dialect = conn.dialect();
         let cancel = conn.cancel_key().await;
-        let mut session = Session {
+        Ok(Session {
             conn,
             dialect,
             busy_timeout: None,
+            statement_timeout: None,
             table: self.ledger.clone(),
             released: false,
             lock_id: 0,
             cancel,
+        })
+    }
+
+    /// `connect` on PostgreSQL: the limit the app puts on a query is not one for a migration,
+    /// which can copy a table or build an index.
+    async fn lift_statement_timeout(&self, session: &mut Session) -> Result<()> {
+        let rows = session
+            .fetch("SELECT current_setting('statement_timeout')", Vec::new())
+            .await?;
+        let limit = match rows.first() {
+            Some(row) => row.get_string(0)?.filter(|limit| limit != "0"),
+            None => None,
         };
-        if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
-            self.take_advisory_lock(&mut session).await?;
-        } else {
-            self.set_busy_timeout(&mut session).await?;
+        if limit.is_some() {
+            session.execute("SET statement_timeout = 0").await?;
+            session.statement_timeout = limit;
         }
-        Ok(session)
+        Ok(())
     }
 
     /// `open` on PostgreSQL: wait for the database's advisory lock, up to the lock timeout.
@@ -990,6 +1052,19 @@ impl<'a> Migrator<'a> {
         F: AsyncFnOnce(&Session) -> Result<T>,
     {
         Self::finish(self.connect().await?, f).await
+    }
+
+    /// Run `f` with what the ledger records, without the lock: it waits for no other run,
+    /// creates nothing, and works for a role that may only read.
+    async fn with_rows<T>(
+        &self,
+        f: impl FnOnce(&BTreeMap<i64, Recorded>) -> Result<T>,
+    ) -> Result<T> {
+        Self::finish(self.reader().await?, async |s| {
+            s.refuse_unimported().await?;
+            f(&s.rows_if_any().await?)
+        })
+        .await
     }
 
     async fn finish<T, F>(session: Session, f: F) -> Result<T>
@@ -1111,12 +1186,12 @@ impl<'a> Migrator<'a> {
 
     /// `Error::PendingMigrations` when a migration in the code is not applied (Rails
     /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
-    /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema.
+    /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema. It reads
+    /// only, and does not wait for another process that is migrating.
     pub async fn check_pending(&self) -> Result<()> {
         let entries = self.entries()?;
-        self.with_session(async |s| {
-            let rows = s.rows().await?;
-            dirty_error(&rows)?;
+        self.with_rows(|rows| {
+            dirty_error(rows)?;
             let versions: Vec<i64> = entries
                 .iter()
                 .map(|e| e.version)
@@ -1203,11 +1278,11 @@ impl<'a> Migrator<'a> {
                 Some((self.loader(schema, versions)?, named))
             }
         };
+        let entries = self.entries()?;
         self.with_session(async |s| {
-            let first = s.rows().await?.is_empty();
+            let (first, tables) = self.found(s, own_tables).await?;
             let mut from_schema = false;
             if first {
-                let tables = self.user_tables(s, own_tables).await?;
                 if !tables.is_empty() {
                     return Err(Error::UnrecordedDatabase { tables });
                 }
@@ -1220,18 +1295,40 @@ impl<'a> Migrator<'a> {
                                 .to_owned(),
                         ));
                     }
-                    loader.up_in(s, i64::MAX, None).await?;
-                    from_schema = true;
+                    from_schema = !loader.up_in(s, i64::MAX, None).await?.is_empty();
                 }
             }
             let applied = self.up_in(s, i64::MAX, None).await?;
             Ok(Prepared {
-                first,
+                // On SQLite another process can have set the database up since `rows` was read.
+                first: first && (from_schema || begins(&entries, &applied)),
                 loaded: from_schema,
                 applied,
             })
         })
         .await
+    }
+
+    /// Whether no migration is recorded, and the tables there are then. SQLite has no lock for a
+    /// whole run, so both are read in one transaction: another process can be setting the
+    /// database up.
+    async fn found(&self, s: &Session, own: &[&str]) -> Result<(bool, Vec<String>)> {
+        let sqlite = s.dialect == Dialect::Sqlite;
+        if sqlite {
+            s.execute("BEGIN").await?;
+        }
+        let read = async {
+            if s.rows().await?.is_empty() {
+                Ok((true, self.user_tables(s, own).await?))
+            } else {
+                Ok((false, Vec::new()))
+            }
+        }
+        .await;
+        if sqlite {
+            s.rollback().await;
+        }
+        read
     }
 
     /// The migrator that builds the database from `schema` and records `versions`, or every
@@ -1333,8 +1430,7 @@ impl<'a> Migrator<'a> {
     /// Every migration in the code or the database, in version order.
     pub async fn status(&self) -> Result<Vec<Status>> {
         let entries = self.entries()?;
-        self.with_session(async |s| {
-            let rows = s.rows().await?;
+        self.with_rows(|rows| {
             let mut out: Vec<Status> = entries
                 .iter()
                 .map(|e| match rows.get(&e.version) {
@@ -1356,7 +1452,7 @@ impl<'a> Migrator<'a> {
                     },
                 })
                 .collect();
-            for (version, r) in &rows {
+            for (version, r) in rows {
                 if !entries.iter().any(|e| e.version == *version) {
                     out.push(Status {
                         version: *version,
@@ -1380,8 +1476,7 @@ impl<'a> Migrator<'a> {
     /// `current_version`), whether or not it is still in the code; `None` when nothing
     /// is applied. A dirty row is not applied and does not count.
     pub async fn current_version(&self) -> Result<Option<i64>> {
-        self.with_session(async |s| {
-            let rows = s.rows().await?;
+        self.with_rows(|rows| {
             Ok(rows
                 .iter()
                 .rev()
@@ -1572,13 +1667,36 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
-    /// Run one migration. `None` when another runner got there first.
+    /// Run one migration, reporting it when it fails. `None` when another runner got there first.
     async fn run_entry(
         &self,
         s: &Session,
         entry: &Entry,
         direction: Direction,
     ) -> Result<Option<Applied>> {
+        let stopped = AtomicBool::new(false);
+        let result = self.attempt_entry(s, entry, direction, &stopped).await;
+        if result
+            .as_ref()
+            .is_err_and(|e| !matches!(e, Error::MigrationLocked))
+        {
+            self.emit(&Event::MigrationFailed {
+                version: entry.version,
+                name: entry.name.clone(),
+                direction,
+                stopped: stopped.into_inner(),
+            });
+        }
+        result
+    }
+
+    /// The operations of `entry` with their statements, for the database as it is.
+    async fn planned(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+    ) -> Result<(Vec<Planned>, bool)> {
         let dialect = s.dialect;
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
         let ops = entry.live_ops(&s.conn, direction, dialect).await?;
@@ -1601,6 +1719,20 @@ impl<'a> Migrator<'a> {
             dialect,
             self.db.foreign_keys_enabled(),
         )?;
+        Ok((planned, entry.transactional(&ops, dialect)))
+    }
+
+    /// [`run_entry`](Self::run_entry); `stopped` is set while the migration is recorded as
+    /// stopped half way.
+    async fn attempt_entry(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        stopped: &AtomicBool,
+    ) -> Result<Option<Applied>> {
+        let dialect = s.dialect;
+        let (planned, transactional) = self.planned(s, entry, direction).await?;
         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| !p.rebuilds.is_empty());
         let started = Instant::now();
         self.emit(&Event::MigrationStarted {
@@ -1611,9 +1743,9 @@ impl<'a> Migrator<'a> {
         if fk_off {
             s.foreign_keys_off().await?;
         }
-        let transactional = entry.transactional(&ops, dialect);
+        let dirty = (!transactional).then_some(stopped);
         let ran = self
-            .run_planned(s, entry, direction, &planned, fk_off, transactional)
+            .run_planned(s, entry, direction, &planned, fk_off, dirty)
             .await;
         if fk_off {
             Self::restore_foreign_keys(s, ran.is_ok()).await?;
@@ -1633,7 +1765,8 @@ impl<'a> Migrator<'a> {
         Ok(Some(applied))
     }
 
-    /// Run the planned statements, in one transaction when the migration allows it.
+    /// Run the planned statements, in one transaction unless `dirty` is there to say that the
+    /// migration has stopped half way.
     async fn run_planned(
         &self,
         s: &Session,
@@ -1641,13 +1774,14 @@ impl<'a> Migrator<'a> {
         direction: Direction,
         planned: &[Planned],
         fk_off: bool,
-        transactional: bool,
+        dirty: Option<&AtomicBool>,
     ) -> Result<bool> {
-        if transactional {
-            self.run_transactional(s, entry, direction, planned, fk_off)
+        if let Some(stopped) = dirty {
+            self.run_dirty(s, entry, direction, planned, fk_off, stopped)
                 .await
         } else {
-            self.run_dirty(s, entry, direction, planned, fk_off).await
+            self.run_transactional(s, entry, direction, planned, fk_off)
+                .await
         }
     }
 
@@ -1693,6 +1827,38 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
+    /// `sql`, with each foreign key it drops or validates under the name the key has in this
+    /// database (Rails `foreign_key_for!` reads it too): the migrations cannot know it when the
+    /// key came from a loaded schema or was renamed by hand.
+    async fn with_key_names<'s>(
+        s: &Session,
+        op: &Planned,
+        at: usize,
+        sql: &'s str,
+    ) -> Result<Cow<'s, str>> {
+        let mut out = Cow::Borrowed(sql);
+        for (_, fk) in op.named_keys.iter().filter(|(i, _)| *i == at) {
+            let held = super::reflect::SchemaReader::internal(&s.conn)
+                .foreign_keys(&fk.table)
+                .await?;
+            if held.iter().any(|k| k.name.as_ref() == Some(&fk.name)) {
+                continue;
+            }
+            let found = held
+                .iter()
+                .find(|k| k.to_table == fk.ref_table && k.columns == fk.columns)
+                .or_else(|| {
+                    held.iter()
+                        .find(|k| fk.any_column && k.to_table == fk.ref_table)
+                });
+            if let Some(name) = found.and_then(|k| k.name.as_deref()) {
+                let clause = |name: &str| format!(" CONSTRAINT {}", quote(name));
+                out = Cow::Owned(out.replace(&clause(&fk.name), &clause(name)));
+            }
+        }
+        Ok(out)
+    }
+
     async fn run_ops(
         &self,
         s: &Session,
@@ -1721,7 +1887,8 @@ impl<'a> Migrator<'a> {
                         s.execute(sql).await?;
                     }
                 }
-                s.execute(sql.as_str()).await?;
+                let sql = Self::with_key_names(s, op, at, sql).await?;
+                s.execute(sql.as_ref()).await?;
                 if op.rebuilds.iter().any(|r| r.end == at + 1) {
                     for sql in dependents.creates() {
                         s.execute(sql).await?;
@@ -1792,6 +1959,7 @@ impl<'a> Migrator<'a> {
         direction: Direction,
         planned: &[Planned],
         fk_check: bool,
+        stopped: &AtomicBool,
     ) -> Result<bool> {
         match direction {
             Direction::Up => {
@@ -1807,6 +1975,7 @@ impl<'a> Migrator<'a> {
                 s.set_progress(entry.version, 0, true).await?;
             }
         }
+        stopped.store(true, Ordering::Relaxed);
         self.run_ops(s, entry, planned, true).await?;
         if fk_check {
             s.foreign_key_check().await?;
@@ -1818,6 +1987,7 @@ impl<'a> Migrator<'a> {
             }
             Direction::Down => s.delete_row(entry.version).await?,
         }
+        stopped.store(false, Ordering::Relaxed);
         Ok(true)
     }
 

@@ -312,7 +312,8 @@ does), `if_not_exists()` and `if_exists()`. Deferrable keys work on both databas
 `.column(..)` and `.primary_key(..)` name either side; for a composite key,
 `.primary_key(["tenant_id", "id"])` alone infers `author_tenant_id` and `author_id`.
 `s.remove_foreign_key("books", "authors")` removes it; if the key to `authors` is
-on other columns, it is still the one removed.
+on other columns, it is still the one removed. The key is looked up by its columns in
+the database, so it is found when its name there is not the one it was created with.
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -853,6 +854,16 @@ async fn main() -> Result<()> {
 Each migration runs in its own transaction, together with its `schema_migrations`
 row: a failing migration leaves no trace and the ones before it stay applied.
 
+A failure is reported as `Event::MigrationFailed`, with the version, the name, the
+direction and whether the migration stopped half way. In a Loco app the error of
+`cargo loco db migrate` names the migration, and `cargo loco db rollback` without a
+number is then refused: the last migration *applied* is the one before the failed one.
+`cargo loco db rollback 1` reverts that one.
+
+The `statement_timeout` of the connection does not apply to a migration: building an
+index on a large table may take longer than any request should. Set one for a single
+migration with `s.execute("SET LOCAL statement_timeout = '15min'")`.
+
 ### 6.2 Non-transactional migrations
 
 `fn transactional(&self) -> bool { false }` on a `Change` runs it statement by
@@ -862,10 +873,26 @@ statement, recording progress in `schema_migrations`. If one fails, the version 
 hand and recorded with `repair(version, Mark::Applied)` or
 `repair(version, Mark::Reverted)`.
 
+In a Loco app that is `cargo loco db migrations repair`:
+
+| Command | When |
+|---|---|
+| `db migrations repair` | nothing the migration did is in the database; an invalid index it left is dropped first |
+| `db migrations repair --reverted` | you undid what it did by hand |
+| `db migrations repair --applied` | you did the rest of it by hand |
+
+`Migrator::stopped(direction)` is the migration in question, with the operations that
+completed and the invalid indexes it left.
+
 ### 6.3 Concurrent indexes
 
 `.concurrently()` on an index makes the migration non-transactional on PostgreSQL
 (where `CREATE INDEX CONCURRENTLY` cannot run in a transaction). SQLite ignores it.
+
+A concurrent index that fails, for example a unique one over duplicate rows, stays in
+the table as an `INVALID` index, and the migration stops half way. Correct the rows, run
+`cargo loco db migrations repair`, which drops the invalid index, then `cargo loco db
+migrate`.
 
 ### 6.4 The lock
 
@@ -1188,7 +1215,9 @@ its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `c
 ## 538. Constraint names are Rails'
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
-`rename_column`, as in Rails; `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
+`rename_column`, as in Rails. The schema dump writes `.name(..)` for a key whose name is not the one its table and columns
+give today, so a database built from the dump has the names a migrated one has. (Rails leaves out every `fk_rails_` name, and
+the two differ after a rename.) `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).
 
 ## 541. `references` types and `change_column` nullability

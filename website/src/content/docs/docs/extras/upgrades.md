@@ -242,8 +242,9 @@ JSON and text are the same in both.
 
 **The app tells you which columns are left.** Once the migration records are
 carried over (step 13), it prints a warning that names every column with such
-values: at start, after `cargo loco db migrate`, `db status` and `db migrations
-import`, and in `cargo loco doctor`:
+values: at start (as an error in the log; users whose `pid` is one of these
+values cannot sign in), after `cargo loco db migrate`, `db status` and `db
+migrations import`, and in `cargo loco doctor`:
 
 ```text
 Warning: posts.published_at, users.pid hold values written by Loco 1.x. ..
@@ -964,7 +965,10 @@ SeaORM recorded applied migrations in `seaql_migrations`; loco-orm uses
 `schema_migrations`. Until the records are carried over, `cargo loco db
 migrate`, the other `db` commands that change the schema or empty tables, and
 `auto_migrate` at boot stop with an error that names this command, before they
-change anything. `cargo loco db status` stops with it too.
+change anything. `cargo loco db status` stops with it too, and so does the
+start of the app, with or without `auto_migrate`. Do not drop
+`seaql_migrations` first: the import reads it, and without it `db migrate`
+fails with `relation "users" already exists`.
 
 ```sh
 cargo loco db migrations import --dry-run   # shows what it would record
