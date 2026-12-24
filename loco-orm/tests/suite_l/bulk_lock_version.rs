@@ -209,12 +209,21 @@ async fn a_nullified_join_row_moves_its_version() {
                 .await
                 .unwrap();
             if clear {
-                owner.assoc(BlvOwner::targets).clear().on(&db).await.unwrap();
+                owner
+                    .assoc(BlvOwner::targets)
+                    .clear()
+                    .on(&db)
+                    .await
+                    .unwrap();
             } else {
                 owner.destroy().on(&db).await.unwrap();
             }
             let now = BlvJoin::find(stale.id).on(&db).await.unwrap();
-            assert_eq!((now.target_id, now.lock_version), (None, 1), "clear: {clear}");
+            assert_eq!(
+                (now.target_id, now.lock_version),
+                (None, 1),
+                "clear: {clear}"
+            );
             let saved = stale
                 .change()
                 .set(BlvJoin::name, "stale")
@@ -243,7 +252,12 @@ async fn a_soft_dependent_delete_all_moves_the_version() {
             .await
             .unwrap();
         owner.destroy().on(&db).await.unwrap();
-        let now = BlvNote::query().with_deleted().find(note.id).on(&db).await.unwrap();
+        let now = BlvNote::query()
+            .with_deleted()
+            .find(note.id)
+            .on(&db)
+            .await
+            .unwrap();
         assert!(now.deleted_at.is_some());
         assert_eq!(now.lock_version, 1);
     }
@@ -261,13 +275,7 @@ async fn a_null_version_counts_as_zero() {
             .on(&db)
             .await
             .unwrap();
-        let version = async || {
-            BlvLine::find(line.id)
-                .on(&db)
-                .await
-                .unwrap()
-                .lock_version
-        };
+        let version = async || BlvLine::find(line.id).on(&db).await.unwrap().lock_version;
         let forget = async || {
             raw::execute("UPDATE blv_lines SET lock_version = NULL")
                 .run()

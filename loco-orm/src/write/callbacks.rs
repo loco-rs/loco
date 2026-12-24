@@ -1262,6 +1262,17 @@ impl<M: Model> Chain<M> {
         }
     }
 
+    /// Whether a callback that runs after the rules of a create, and before its `INSERT`, may set a column.
+    pub(crate) fn fills_after_validation(&self) -> bool {
+        !(self.after_validation.is_empty()
+            && self.before_save.is_empty()
+            && self.before_save_kids.is_empty()
+            && self.around_save.is_empty()
+            && self.before_create.is_empty()
+            && self.before_create_kids.is_empty()
+            && self.around_create.is_empty())
+    }
+
     /// Whether a create (`Op::Create`) or update of this chain runs nothing after its
     /// statement: no `around_*`, `after_*`, commit or rollback callback, no children built
     /// in a `before_*` and no `autosave` marker. Only then can its write go without a

@@ -785,25 +785,42 @@ fn pool_of<M: Model, E: Executor>(db: &E) -> Result<Option<&crate::exec::Db>> {
 #[doc(hidden)]
 pub const SKIP_VALIDATION: &str = "\0skip_validation";
 
-/// Take the markers (`skip_validation()`, `context(..)`) out of a create's values: whether
-/// validation is skipped, and the contexts asked for (0 when none).
-fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
-    let mut skip = false;
-    let mut contexts = 0_u64;
+/// The marker of a row made from the model's own create shape: every required column must have a value
+/// by the time of the `INSERT`. A row made through a query, an association or a graph leaves an unset
+/// column to the database's default.
+pub(crate) const REQUIRED: &str = "\0required";
+
+/// The markers of a create's values.
+#[derive(Default)]
+struct Marks {
+    /// `skip_validation()` was called.
+    skip: bool,
+    /// The contexts asked for (0 when none).
+    contexts: u64,
+    /// [`REQUIRED`].
+    required: bool,
+}
+
+/// Take the markers (`skip_validation()`, `context(..)`, [`REQUIRED`]) out of a create's values.
+fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> Marks {
+    let mut marks = Marks::default();
     given.retain(|(name, bind)| {
         if *name == SKIP_VALIDATION {
-            skip = true;
+            marks.skip = true;
+            false
+        } else if *name == REQUIRED {
+            marks.required = true;
             false
         } else if *name == crate::validate::CONTEXT {
             if let Bind::I64(mask) = bind {
-                contexts |= mask.cast_unsigned();
+                marks.contexts |= mask.cast_unsigned();
             }
             false
         } else {
             true
         }
     });
-    (skip, contexts)
+    marks
 }
 
 /// Whether a create with these values passes the model's `#[validate]` rules (Rails
@@ -813,7 +830,7 @@ pub fn validate_new<M: Model>(
     given: &[(&'static str, Bind)],
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
 }
 
@@ -824,7 +841,7 @@ pub fn validate_new_rules<M: Model>(
     given: &[(&'static str, Bind)],
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     rule_errors(check_rules::<M>(
         &Draft::creating(&mut values).in_contexts(contexts),
     ))
@@ -873,7 +890,7 @@ pub async fn validate_new_with<M: Model, E: Executor>(
     db: &E,
 ) -> Result<()> {
     let mut values = given.to_vec();
-    let (_, contexts) = take_marks(&mut values);
+    let contexts = take_marks(&mut values).contexts;
     validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
@@ -1218,7 +1235,7 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     // The first row's keys, as a set and in the order it names them.
     let mut first: Option<(std::collections::BTreeSet<&'static str>, Vec<&'static str>)> = None;
     for row in rows {
-        let (skip, contexts) = take_marks(row);
+        let Marks { skip, contexts, .. } = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (there is no per-row DEFAULT).
         // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
@@ -1252,6 +1269,30 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     Ok(())
 }
 
+/// The outcome of a create's rules, with the required columns it leaves unset among the failures, so that one
+/// answer names everything to fix. Not when a callback that runs after the rules may still set them.
+fn with_missing<M: Model>(given: &[(&'static str, Bind)], checked: Result<()>) -> Result<()> {
+    let may_fill = M::HOOKED && M::__chain().is_some_and(callbacks::Chain::fills_after_validation);
+    match checked {
+        Err(Error::Validation(errors)) if !may_fill && !errors.is_empty() => {
+            Err(Error::Validation(build::add_missing::<M>(given, errors)))
+        }
+        other => other,
+    }
+}
+
+/// The last look at a new row, after every callback that may set a column (Rails runs `before_save` and
+/// `before_create` before the `INSERT` that a NOT NULL column refuses).
+fn check_filled<M: Model>(given: &mut Vec<(&'static str, Bind)>, required: bool) -> Result<()> {
+    if required && let Some(errors) = build::missing::<M>(given) {
+        return Err(Error::Validation(errors));
+    }
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(given))?;
+    }
+    Ok(())
+}
+
 async fn insert_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
@@ -1278,7 +1319,11 @@ where
 {
     // For a row that reaches a transaction unhashed; the others are settled already.
     let mut given = crate::password::settled::<M, _>(given).await?;
-    let (skip, contexts) = take_marks(&mut given);
+    let Marks {
+        skip,
+        contexts,
+        required,
+    } = take_marks(&mut given);
     if M::HOOKED {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
         // reads them (`self.born_at = created_at`).
@@ -1292,7 +1337,14 @@ where
         .await?;
     }
     if !skip {
-        validate_write::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
+        let checked =
+            validate_write::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
+                .await;
+        if required {
+            with_missing::<M>(&given, checked)?;
+        } else {
+            checked?;
+        }
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
     if pending.skipped().is_some() {
@@ -1304,9 +1356,7 @@ where
         }
         return Err(Error::aborted::<M>(Op::Create));
     }
-    if M::GENERATED {
-        M::__check_generated(&Draft::creating(&mut given))?;
-    }
+    check_filled::<M>(&mut given, required)?;
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let kept = kept_decimals(&columns, &binds, db.dialect());
     let statement = create_statement::<M>(columns, binds, db.dialect())?;
@@ -2341,13 +2391,20 @@ where
     }
     crate::encryption::declare_encrypted_attributes::<M>();
     let mut given = crate::password::settled::<M, _>(given).await?;
-    let (skip, contexts) = take_marks(&mut given);
+    let Marks {
+        skip,
+        contexts,
+        required,
+    } = take_marks(&mut given);
     if !skip {
-        check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
+        let checked = check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts));
+        if required {
+            with_missing::<M>(&given, checked)?;
+        } else {
+            checked?;
+        }
     }
-    if M::GENERATED {
-        M::__check_generated(&Draft::creating(&mut given))?;
-    }
+    check_filled::<M>(&mut given, required)?;
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let ast = InsertAst {
         table: M::TABLE,

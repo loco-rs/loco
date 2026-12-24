@@ -198,7 +198,7 @@ const fn lower_latin(c: char) -> Option<&'static str> {
     })
 }
 
-/// Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`,
+/// Rails `String#parameterize`: lower case, each run outside `a-z 0-9 _` becomes one `-`,
 /// no leading or trailing `-`.
 #[must_use]
 pub fn parameterize(text: &str) -> String {
@@ -213,16 +213,12 @@ pub fn parameterize(text: &str) -> String {
     let mut out = String::with_capacity(ascii.len());
     let mut pending = false;
     for c in ascii.chars() {
-        if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+        if c.is_ascii_alphanumeric() || c == '_' {
             if pending && !out.is_empty() {
                 out.push('-');
             }
             pending = false;
-            if c == '-' {
-                pending = true;
-            } else {
-                out.push(c.to_ascii_lowercase());
-            }
+            out.push(c.to_ascii_lowercase());
         } else {
             pending = true;
         }

@@ -935,7 +935,7 @@ slug made from the title), and a row still without it when it is written fails w
 Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
 `kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
 takes the list form to carry a message: `format(with = f, message = "..")`,
-`inclusion(list = [..], message = "..")`, `custom(with = f, message = "..")`.
+`inclusion([..], message = "..")`, `custom(with = f, message = "..")`.
 
 ```rust
 # fn main() {}
@@ -1700,7 +1700,7 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 | `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
 | `numericality` | `numericality`, `numericality(only_integer, greater_than = 0)` | a number column or a text; a NULL is `NotANumber` |
 | `comparison` | `comparison(greater_than = ..)`: a constant, or a function of the record for another column | `range(min = .., max = ..)` checks both ends with one rule |
-| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
+| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, `inclusion([..], message = "..")`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
 | `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `without` for the opposite, `with_by`/`without_by = f` for a regex per record; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z`; NULL is matched as `""` |
 | `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
 | `acceptance` | `acceptance`, `acceptance(accept = "yes")` | a tick that is not stored is a `#[transient]` field; NULL passes unless `allow_nil = false` |

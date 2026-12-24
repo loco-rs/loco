@@ -810,10 +810,12 @@ pub terms: Option<bool>,
 # }
 ```
 
-Errors are listed in declaration order, as Rails lists them: a `uniqueness` failure appears where its rule stands among
-the other rules of the model, not after all of them. `errors.details()` and `errors.full_messages()` therefore
+Errors are listed in declaration order, as Rails lists them: a required `belongs_to` first (`Writer must exist`), then
+the rules of the fields from the top down, a `uniqueness` failure where its rule stands. A required column nothing set
+is reported last (`Slug can't be blank`), beside the other failures. It is looked at just before the `INSERT`, so a
+`before_validation`, `before_save` or `before_create` callback may set it. `errors.details()` and `errors.full_messages()` therefore
 match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
-implicit (`owner_id`) is checked; its error type is `blank` and its text `must exist`, as Rails' `required`
+implicit (`owner_id`) is checked; its text is `must exist`, as Rails' `required`
 (`validates_presence_of`, `message: :required`).
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.

@@ -294,6 +294,10 @@ let posts = Post::query().includes(Post::comments).all().await?; // then post.co
 let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
 ```
 
+With `database.strict_loading_by_default: true` the first line is an error on a
+loaded `post`: read the rows with `includes`, or from `Comment::query()`.
+`count`, `sum`, `exists` and `find` through `related` still run.
+
 - A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
   is `t.morph("attachable")` in the migration, written by hand: the generator
   has no field type for it. The generated `Attachable` enum is not

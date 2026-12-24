@@ -91,6 +91,8 @@ let commented = Post::query()
     .await?;
 ```
 
+To have a forgotten `includes` reported, turn on strict loading: `strict_loading()` on a query, `strict_loading` on a relation, or `database.strict_loading_by_default: true` for every loaded record. As in Rails it is off by default. On a strict record `post.related(Post::comments).all()` is refused; `count`, `sum`, `exists` and `find` load no collection and run. Use the same setting in development and test, so that a test finds what development refuses.
+
 More loading options (eager loading in one joined statement, strict loading, preloading rows you already hold) are in `loco-orm/docs/guide/associations-loading.md`.
 
 ## 4. Keep a counter cache

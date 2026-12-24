@@ -581,6 +581,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const REQUIRED: &'static [&'static str] = &[];
 
+    /// The name a `REQUIRED` column's error is filed under when it is not the column's own: `(key column,
+    /// belongs_to, true)`, which `must exist`, and `(digest column, virtual password, false)`.
+    #[doc(hidden)]
+    const REQUIRED_AS: &'static [(&'static str, &'static str, bool)] = &[];
+
     /// The bit of a validation context of this model, by name (0 for none it knows).
     #[doc(hidden)]
     #[must_use]

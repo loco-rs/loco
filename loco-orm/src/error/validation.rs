@@ -337,7 +337,7 @@ impl ValidationErrors {
     }
 
     /// Rails' `errors.full_messages`: the column humanized, then the message
-    /// (`"Author name can't be blank"`).
+    /// (`"Author name can't be blank"`; `author_id` is `"Author has already been taken"`).
     #[must_use]
     pub fn full_messages(&self) -> Vec<String> {
         self.errors
@@ -363,10 +363,7 @@ impl ValidationErrors {
         // A child's error on its own base (`references[1].base`) names the association only
         // (`References[1] should be favorite`).
         let named = name.strip_suffix(".base").unwrap_or(name);
-        let mut words = named.replace(['_', '.'], " ");
-        if let Some(first) = words.get_mut(..1) {
-            first.make_ascii_uppercase();
-        }
+        let words = super::humanize(&named.replace('.', "_"));
         format!("{words} {message}")
     }
 

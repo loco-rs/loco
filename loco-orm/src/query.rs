@@ -405,6 +405,7 @@ async fn count_distinct_key<E: Executor>(
     key: &'static str,
     db: &E,
 ) -> Result<i64> {
+    ast.strict_violation = None;
     ast.columns = vec![Node::Func(
         crate::ast::Func::CountDistinct,
         vec![Node::column(table, key)],
@@ -423,6 +424,8 @@ async fn count_distinct_key<E: Executor>(
 }
 
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+    // Rails counts and probes an association of a strict record; only its rows are refused.
+    ast.strict_violation = None;
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(0);
@@ -464,6 +467,8 @@ pub(crate) async fn exists_rows<E: Executor>(
     keep_columns: bool,
     db: &E,
 ) -> Result<bool> {
+    // Rails counts and probes an association of a strict record; only its rows are refused.
+    ast.strict_violation = None;
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(false);
@@ -2566,7 +2571,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
         L: LoadSet<M>,
     {
-        self.filter(condition).__in_take(db).await
+        let mut query = self.filter(condition);
+        // Rails `record.assoc.find_by(..)` reads one row of a strict record's association.
+        query.ast.strict_violation = None;
+        query.__in_take(db).await
     }
 
     /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
@@ -2754,6 +2762,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         // One aggregate over the matching rows: a limit, offset or order would change
         // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
+        self.ast.strict_violation = None;
         // Rails keeps the limit and offset on the statement, where they bound the single
         // aggregate row: `limit(0)` and any offset leave no row, a larger limit all of them
         // (`SELECT SUM(x) FROM t LIMIT 0` / `OFFSET 1`, calculations.rb `execute_simple_calculation`).
@@ -3050,6 +3059,8 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
         self.loads.single();
+        // Rails `record.assoc.find(id)` reads one row of a strict record's association.
+        self.ast.strict_violation = None;
         self.__in_all(db)
             .await?
             .into_iter()
@@ -3155,6 +3166,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
         let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
+        ast.strict_violation = None;
         ast.kind = crate::ast::StatementKind::Pluck;
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
@@ -4223,6 +4235,7 @@ impl<S, T> Select<S, T> {
         // `group(:status).count` is a `Count`; every other projection is a `pluck`.
         self.ast.kind =
             if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
+                self.ast.strict_violation = None;
                 crate::ast::StatementKind::Count
             } else {
                 crate::ast::StatementKind::Pluck
@@ -4300,6 +4313,7 @@ impl<S, T> Select<S, T> {
         if self.ast.is_empty_set() {
             return Ok(0);
         }
+        self.ast.strict_violation = None;
         let mut counted = self.ast.counted_values();
         counted.kind = crate::ast::StatementKind::Count;
         let statement = crate::render::select(&counted, db.dialect())?;

@@ -546,6 +546,28 @@ pub fn is_string(ty: &Type) -> bool {
     last_ident(inner).is_some_and(|name| name == "String")
 }
 
+/// `inclusion([..], message = "..")` as `inclusion(list = [..], message = "..")`; `exclusion` too.
+fn list_first(meta: Meta) -> Result<Meta> {
+    let Meta::List(mut list) = meta else {
+        return Ok(meta);
+    };
+    if !(list.path.is_ident("inclusion") || list.path.is_ident("exclusion")) {
+        return Ok(Meta::List(list));
+    }
+    list.tokens = list.parse_args_with(|input: syn::parse::ParseStream<'_>| {
+        // An option is `name`, `name = ..` or `name(..)`; anything else is the list.
+        let ahead = input.fork();
+        let option = ahead.parse::<Meta>().is_ok() && (ahead.is_empty() || ahead.peek(Token![,]));
+        if input.is_empty() || option {
+            return input.parse::<Tokens>();
+        }
+        let values: Expr = input.parse()?;
+        let rest: Tokens = input.parse()?;
+        Ok(quote!(list = #values #rest))
+    })?;
+    Ok(Meta::List(list))
+}
+
 /// `#[validate(presence, length(minimum = 3, maximum = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]`: each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
@@ -577,7 +599,10 @@ pub fn parse_validate(
     }
     // The options beside the rules (Rails `validates :a, length: .., on: :create, allow_blank: true`)
     // are the default of every rule of this attribute; a rule's own list may repeat one.
-    let metas: Vec<Meta> = metas.into_iter().collect();
+    let metas = metas
+        .into_iter()
+        .map(list_first)
+        .collect::<Result<Vec<Meta>>>()?;
     let shared_metas: Vec<Meta> = metas
         .iter()
         .filter(|meta| rule_options::is_shared(meta.path()))
@@ -822,9 +847,10 @@ pub fn parse_validate(
                 }
             }
             ("inclusion" | "exclusion", Meta::NameValue(_) | Meta::List(_)) => {
-                // `inclusion = [..]`, or `inclusion(list = [..], message = "..")`; `list_by = f` asks
+                // `inclusion = [..]`, or `inclusion([..], message = "..")`; `list_by = f` asks
                 // `f: fn(&Draft<Self>) -> list` (Rails `in: ->(topic) { .. }`).
-                let expected = "expected `list = ..`, `list_by = f` or `message = \"..\"`";
+                let expected =
+                    "expected `[..]` or `list = ..`, `list_by = f` or `message = \"..\"`";
                 let (mut list, mut by, mut message) = (None, None, None);
                 match &meta {
                     Meta::NameValue(pair) => list = Some(pair.value.clone()),
