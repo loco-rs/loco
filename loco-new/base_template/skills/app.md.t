@@ -81,9 +81,9 @@ None listed in `Hooks::jobs`.
 - `user:create`: Create a user who can sign in.
 Usage:
 cargo loco task user:create email:user@example.com password:securepassword
-- `user:delete`: Delete a user and end their sessions. Asks first unless force:true is given.
+- `user:delete`: Delete a user and end their sessions. Asks first unless --yes is given.
 Usage:
-cargo loco task user:delete email:user@example.com force:true
+cargo loco task user:delete email:user@example.com --yes
 {%- else -%}
 None.
 {%- endif %}

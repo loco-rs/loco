@@ -1,12 +1,12 @@
 use crate::models::user::User;
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct UserDelete;
 impl Task for UserDelete {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:delete".to_string(),
-            detail: "Delete a user by pid. Prompts for confirmation unless force:true is given.\nUsage:\ncargo run task user:delete pid:01H0... force:true".to_string(),
+            detail: "Delete a user by pid. Asks first unless --yes is given.\nUsage:\ncargo loco task user:delete pid:01H0... --yes".to_string(),
         }
     }
     async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
@@ -19,36 +19,13 @@ impl Task for UserDelete {
 
         let user_to_delete = User::find_by_pid(input).await?;
 
-        println!(
+        say_args(format_args!(
             "User to delete:\nUsername: {}\nEmail: {}\nPID: {}",
             user_to_delete.name, user_to_delete.email, user_to_delete.pid
-        );
+        ));
 
         if !force_flag {
-            println!(
-                "Are you sure you want to delete the user {}\n({})\nwith pid '{}'?\nType 'yes' and hit enter to confirm",
-                user_to_delete.name, user_to_delete.email, user_to_delete.pid
-            );
-            // Read on a blocking thread: this is an async context, and stdin
-            // blocks until the user types. Doing it inline stalls the runtime.
-            let confirm = tokio::task::spawn_blocking(|| {
-                let mut line = String::new();
-                std::io::stdin().read_line(&mut line).map(|_| line)
-            })
-            .await
-            .map_err(|err| Error::string(&format!("Failed to read confirmation. err: {err}")))?
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    "could not read confirmation input"
-                );
-                Error::string(&format!("Failed to read confirmation input. err: {err}"))
-            })?;
-
-            if confirm.trim().to_lowercase() != "yes" {
-                println!("User deletion cancelled - nothing has been deleted!");
-                return Ok(());
-            }
+            vars.confirm("Delete this user?").await?;
         }
 
         let user_name = user_to_delete.name.clone();
@@ -59,7 +36,7 @@ impl Task for UserDelete {
             tracing::error!(message = err.to_string(), "could not delete user");
             Error::string(&format!("Failed to delete user. err: {err}"))
         })?;
-        println!("User deleted successfully!");
+        say_args(format_args!("User deleted successfully!"));
         tracing::info!(
             pid = user_pid.to_string(),
             username = user_name,

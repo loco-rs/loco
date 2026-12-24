@@ -71,8 +71,8 @@ pub const SPECS: &[Spec] = &[
     spec("routes", &[("routes", "array"), ("unlisted", "array")]),
     spec("middleware", &[("middleware", "array")]),
     // A task's own `println!` is stdout, not `say!`: under `--json` it comes
-    // before the object. A task that must be scriptable prints nothing, or
-    // to stderr; `--json` goes before the task's arguments or after.
+    // before the object. A task prints with `cli::output::say_args`, which
+    // goes to stderr under `--json`; `--json` goes before the task's arguments or after.
     mutating("task", OUTPUT),
     mutating("jobs *", OUTPUT),
     mutating("generate *", OUTPUT),

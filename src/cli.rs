@@ -1590,7 +1590,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         Commands::Eval { expression, .. } => {
             crate::console::eval::<H>(app_context, expression, console_mode, format).await
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await,
+        command => dispatch_common::<H>(command, &environment, app_context, cli.output.yes).await,
     }
 }
 
@@ -1641,6 +1641,7 @@ async fn dispatch_common<H: Hooks>(
     command: Commands,
     environment: &Environment,
     app_context: AppContext,
+    yes: bool,
 ) -> Result<Reply, CliError> {
     match command {
         Commands::Routes {
@@ -1666,7 +1667,12 @@ async fn dispatch_common<H: Hooks>(
             ));
         }
         Commands::Task { name, params } => {
-            let vars = task::Vars::from_args(params);
+            let mut vars = task::Vars::from_args(params);
+            vars.consent = if yes {
+                task::Consent::Given
+            } else {
+                task::Consent::Ask
+            };
             run_task::<H>(&app_context, name.as_ref(), &vars).await?;
         }
         Commands::Jobs { command } => {
@@ -1969,7 +1975,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             exit_despite_stopped_jobs();
             Ok(Reply::silent())
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await,
+        command => dispatch_common::<H>(command, &environment, app_context, cli.output.yes).await,
     }
 }
 
@@ -1987,6 +1993,7 @@ impl From<Error> for CliError {
                 Self::not_found("task_not_found", format!("no task named `{name}`"))
                     .hint("run `cargo loco task` to list the tasks")
             }
+            Error::NeedsConfirmation(question) => Self::needs_confirmation(question),
             Error::IO(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 Self::not_found("not_found", e.to_string())
                     .hint("check the path, or the name you gave")
@@ -3042,6 +3049,7 @@ mod tests {
         for err in [
             CliError::from(Error::TaskNotFound("x".into())),
             CliError::from(Error::string("boom")),
+            CliError::from(Error::NeedsConfirmation("q".into())),
             CliError::needs_confirmation("q"),
         ] {
             let pattern_ok = err

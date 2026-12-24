@@ -450,6 +450,7 @@ impl IntoResponse for Error {
             | Self::InternalServerError
             | Self::QueueProviderMissing
             | Self::TaskNotFound(_)
+            | Self::NeedsConfirmation(_)
             | Self::Scheduler(_)
             | Self::Axum(_)
             | Self::Tera(_)
