@@ -185,11 +185,13 @@ run_tests() {
 
 # What a test prints when it leaves something out.
 SKIP_PATTERN='^(skip|skipped|skipping)( [A-Za-z]+( tests)?)?[:;]|_URL (is )?not set|(is |are )?skipped$|; skipped|: skipped|^oracle: .* skipped:'
-skipped_tests() { # skipped_tests <log>; what other commands print is not looked at
+# skipped_tests <log>: neither what other commands print nor the names of the
+# tests that passed, which stand alone on a line, are looked at.
+skipped_tests() {
   local allowed='^$'
   [ -n "${GATE_WITHOUT_PG18:-}" ] && allowed='needs the PostgreSQL 18 server'
   awk '/^\+ \(cd .*\) cargo test /{on = 1} /^== end of these tests$/{on = 0} on' "$1" |
-    grep -E "$SKIP_PATTERN" | grep -vE "$allowed" | sort | uniq -c
+    grep -vE '^    [A-Za-z0-9_:]+$' | grep -E "$SKIP_PATTERN" | grep -vE "$allowed" | sort | uniq -c
 }
 
 stage_check() {

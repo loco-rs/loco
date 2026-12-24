@@ -263,6 +263,7 @@ fn a_test_that_skips_itself_fails_the_stage() {
     }
     for said in [
         "test the_row_is_skipped ... ok",
+        "    rows::the_row_is_skipped",
         "test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 2 filtered out",
     ] {
         let run = scratch.gate(&["tests"], &[("SAY", said)]);
