@@ -1191,7 +1191,11 @@ fn a_decimal_in_the_request_test_reads_back_as_written() {
         ("c", "decimal_len:4:0!"),
     ];
     let (_, test, _) = scaffold_with(&fields, false);
-    for line in [r#""a": "1.0001","#, r#""b": "0.001","#, r#""c": "1","#] {
+    for line in [
+        r#"("a", json!("1.0001")),"#,
+        r#"("b", json!("0.001")),"#,
+        r#"("c", json!("1")),"#,
+    ] {
         assert!(test.contains(line), "{line}: {test}");
     }
 }
@@ -1253,4 +1257,17 @@ fn an_array_column_has_the_element_type_of_the_model() {
         migration.contains(r#"t.array("b", |e| { e.double(); })"#),
         "{migration}"
     );
+}
+
+/// `serde_json::json!` takes one key after another and reaches the compiler's recursion limit
+/// after 41, so the test of a wide table must not hand it the whole body.
+#[test]
+fn the_request_test_of_a_wide_table_gives_no_macro_the_whole_body() {
+    let names: Vec<String> = (1..=60).map(|n| format!("column_{n}")).collect();
+    let columns: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "string!")).collect();
+    let (_, _, tree) = scaffold_with(&columns, false);
+    let test = fs::read_to_string(tree.root.join("tests/requests/posts.rs")).unwrap();
+    for name in &names {
+        assert!(test.contains(&format!("(\"{name}\", json!(")), "{test}");
+    }
 }

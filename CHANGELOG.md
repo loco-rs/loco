@@ -253,6 +253,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The React pages of a scaffold with a nullable column pass `npm run build`, and the view of a nullable reference compiles. `New` and `Edit` share a new `Form.tsx`.
 - A request body that a generated Inertia action cannot read redirects back to the form with the error. It answered plain JSON, which the Inertia client cannot show.
 - Generated request tests check every key of the JSON, and every generated test reaches the database through `app.scope(..)`.
+- The request test of a scaffold with more than 40 columns compiles. Its body was one `json!`, which reached the compiler's recursion limit.
 - PostgreSQL array columns convert as single values do: `Vec<f32>` reads a `double precision[]` column, `Vec<i32>` and `Vec<i64>` read narrower integer arrays, and `Vec<Timestamp>` reads `timestamp[]`.
 - A client that sends a body over the limit, or to a request that is refused, can read the answer. The connection was reset while it was still sending. The rest of the body is now read and thrown away for up to 30 seconds.
 - A multipart form over the body limit answers `413`, not `400`: `Error::Multipart` takes the error of `next_field()` and `bytes()` with `?`, and `Upload::from_field` returns it.

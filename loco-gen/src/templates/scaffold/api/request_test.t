@@ -9,13 +9,15 @@ injections:
 {% if auth %}use super::prepare_data;
 {% endif %}use {{ pkg_name }}::app::App;
 use loco_rs::testing::prelude::*;
-{% if crud_test %}
+{% if crud_test %}use serde_json::json;
+
 fn payload() -> serde_json::Value {
-    serde_json::json!({
+    let fields: Vec<(&str, serde_json::Value)> = vec![
 {%- for f in fields %}{% if not f.owner %}
-        "{{ f.field_name }}": {{ f.sample }},
+        ("{{ f.field_name }}", json!({{ f.sample }})),
 {%- endif %}{% endfor %}
-    })
+    ];
+    fields.into_iter().collect()
 }
 
 /// The JSON of a row made from `payload()`: every key is there, and no other.
