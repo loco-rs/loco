@@ -3,7 +3,7 @@
 # Loco reads `.env`, `.env.<env>` and `.env.<env>.local` at boot in every
 # environment except production (later files win; the real environment always
 # wins). Production reads only the real environment, unless LOCO_DOTENV=1.
-# `.env` and `.env.*.local` are gitignored: never commit real secrets.
+# Every `.env` file but this one is gitignored: never commit real secrets.
 #
 # The variables below are the ones `config/production.yaml` requires (a
 # `get_env` with no `default=`). A missing one fails boot, and every missing

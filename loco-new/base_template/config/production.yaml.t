@@ -8,7 +8,8 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, SUPPORT_EMAIL, and the
+#   MAILER_* / QUEUE_URL / REDIS_URL set below,
 #   depending on which features you generated.
 
 # Application logging configuration

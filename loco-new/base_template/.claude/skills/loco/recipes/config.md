@@ -172,7 +172,7 @@ files winning:
 They feed `get_env` in every `config/*.yaml`. **The real environment always
 wins**, and production skips the files entirely unless `LOCO_DOTENV=1` is set in
 the real environment. `loco new` writes `.env.example` (the variables
-`production.yaml` requires) and gitignores `.env` and `.env.*.local`.
+`production.yaml` requires) and gitignores every other `.env` file.
 `cargo loco doctor` lists the files it loaded and warns when `.env` is not
 gitignored.
 

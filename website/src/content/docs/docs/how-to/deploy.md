@@ -15,7 +15,16 @@ cargo build --release
 
 Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suffix, e.g. `myapp-cli`), and lands in `./target/release/`.
 
-## 2. Generate a Dockerfile (optional)
+## 2. Build an image (optional)
+
+An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles a static binary on `rust:1.98-alpine`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `alpine:3.22` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
+
+```sh
+docker build -t myapp .
+docker run -p 5150:5150 --stop-timeout 30 --env-file .env.production myapp
+```
+
+An app without a `Dockerfile` gets one from the generator; it leaves a file that exists alone:
 
 ```sh
 cargo loco generate deployment docker
@@ -25,15 +34,10 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:slim` builder stage, then copies just the compiled binary and `config/` into a slim `debian:bookworm-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
-- `.dockerignore` — excludes `target/`, `.git`, and other build artifacts from the Docker build context.
+- `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:1.95.0-slim` builder stage, then copies just the compiled binary and `config/` into a slim `debian:bookworm-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
+- `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
 
-Build and run it like any other image:
-
-```sh
-docker build -t myapp .
-docker run -p 5150:5150 --env-file .env myapp
-```
+This image starts the binary itself, so run `db prepare` as a step of your release.
 
 ## 3. Generate an nginx config (optional)
 
@@ -100,11 +104,12 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | --- | --- | --- |
 | `DATABASE_URL` | Database connection | yes, with a database |
 | `JWT_SECRET` | Signing and verifying tokens | yes, with auth |
-| `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth |
+| `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth or Inertia |
 | `LOCO_MASTER_KEY` | Opens the encrypted credentials; keys `#[encrypts]` columns | only if the app has either |
 | `LOCO_ACTOR` | Who runs a command with `--write` | for those commands |
 | `LOCO_AUDIT_LOG` | The [audit file](/docs/how-to/see-what-a-request-did#the-audit-file), instead of `log/audit.jsonl` | no |
 | `HOST` | The public URL, with `https://`, that links in outgoing mail point to, and the host requests are accepted for | yes |
+| `SUPPORT_EMAIL` | The address users write to for help, in `settings:` | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
@@ -116,11 +121,12 @@ export DATABASE_URL='postgres://user:password@db-host:5432/myapp_production'
 export JWT_SECRET="$(openssl rand -hex 32)"
 export SESSION_SECRET="$(openssl rand -hex 64)"
 export HOST='https://myapp.example.com'
+export SUPPORT_EMAIL='support@example.com'
 ```
 
 In production a request for a host other than the one in `HOST` gets `403`. Set it to the public URL: with `http://localhost` and no `server.hosts` the app does not start. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
-At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10: use `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
+At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10, also under Kamal: the `config/deploy.yml` of `loco new --kamal` sets `stop-timeout: 30`, and elsewhere use `docker run --stop-timeout 30`, `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
 
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 

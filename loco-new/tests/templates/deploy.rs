@@ -11,6 +11,17 @@ fn read(generator: &TestGenerator, path: &str) -> String {
     std::fs::read_to_string(generator.path(path)).expect(path)
 }
 
+fn generate(kamal: bool) -> TestGenerator {
+    let selections = Selections {
+        db: DBOption::Postgres,
+        background: BackgroundOption::Async,
+        asset: AssetsOption::None,
+    };
+    let mut settings = Settings::from_wizard("my_app", &selections, OS::Linux);
+    settings.kamal = kamal;
+    TestGenerator::generate(settings)
+}
+
 #[rstest]
 fn deploy_files(
     #[values(DBOption::Sqlite, DBOption::Postgres, DBOption::None)] db: DBOption,
@@ -103,4 +114,60 @@ fn deploy_files(
     }
     let sqlite = db == DBOption::Sqlite || background == BackgroundOption::QueueSqlite;
     assert_eq!(deploy.get("volumes").is_some(), sqlite);
+}
+
+/// `docker stop` kills a container after 10 seconds unless it is told otherwise,
+/// in the middle of the shutdown the app gives its requests and jobs.
+#[test]
+fn a_container_is_not_killed_before_the_app_has_shut_down() {
+    let generator = generate(true);
+    let deploy: serde_yaml::Value =
+        serde_yaml::from_str(&read(&generator, "config/deploy.yml")).expect("deploy.yml is YAML");
+    let stop_timeout = deploy["servers"]["web"]["options"]["stop-timeout"]
+        .as_u64()
+        .expect("a stop timeout");
+    let production = read(&generator, "config/production.yaml");
+    let shutdown_timeout: u64 = production
+        .lines()
+        .find_map(|line| line.strip_prefix("shutdown_timeout: "))
+        .expect("a shutdown timeout")
+        .parse()
+        .expect("milliseconds");
+    assert!(stop_timeout * 1000 > shutdown_timeout);
+}
+
+/// No file with secrets is committed, whatever directory or environment it is
+/// for; the example is.
+#[test]
+fn git_ignores_every_env_file() {
+    let generator = generate(false);
+    let root = generator.path("");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(&root)
+            .status()
+            .expect("git")
+            .success()
+    };
+    assert!(git(&["init", "--quiet"]));
+    for ignored in [
+        ".env",
+        ".env.production",
+        ".env.development.local",
+        "frontend/.env.local",
+    ] {
+        assert!(git(&["check-ignore", "--quiet", ignored]), "{ignored}");
+    }
+    assert!(!git(&["check-ignore", "--quiet", ".env.example"]));
+}
+
+/// A pattern of .dockerignore without `**/` matches in the root alone.
+#[test]
+fn docker_ignores_secrets_in_every_directory() {
+    let dockerignore = read(&generate(false), ".dockerignore");
+    let lines: Vec<&str> = dockerignore.lines().collect();
+    for pattern in ["**/.env*", "**/config/*.local.yaml", "**/*.sqlite"] {
+        assert!(lines.contains(&pattern), "{pattern}: {dockerignore}");
+    }
 }
