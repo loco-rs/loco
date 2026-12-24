@@ -37,6 +37,8 @@ where
     F: Future + Send + 'static,
     F::Output: Send + 'static,
 {
+    // Each scope below would hold a copy of it on the stack of the worker.
+    let fut = Box::pin(fut);
     let clock = crate::clock::current();
     #[cfg(loco_db)]
     let db = loco_orm::Current::db();
@@ -131,5 +133,31 @@ mod tests {
             .await;
         assert_eq!(spawned, at, "loco_rs::spawn keeps the travelled clock");
         assert_ne!(bare, at, "a bare tokio::spawn reads the wall clock");
+    }
+
+    /// A job that updates one row is a future of 24 KB in a debug build. The
+    /// scopes around it may not each copy it: a worker has 2 MB of stack.
+    #[test]
+    fn spawn_needs_little_stack_for_a_large_future() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .thread_stack_size(512 * 1024)
+            .enable_all()
+            .build()
+            .unwrap();
+        let sum = runtime.block_on(async {
+            Clock::default()
+                .scope(async {
+                    super::spawn(async {
+                        let row = std::hint::black_box([1_u8; 24 * 1024]);
+                        tokio::task::yield_now().await;
+                        row.iter().map(|b| usize::from(*b)).sum::<usize>()
+                    })
+                })
+                .await
+                .await
+                .expect("join")
+        });
+        assert_eq!(sum, 24 * 1024);
     }
 }
