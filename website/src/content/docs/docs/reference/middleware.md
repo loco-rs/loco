@@ -169,7 +169,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 | `folder.path` | `PathBuf` | `"assets/static"` |
 | `fallback` | `PathBuf` | `"assets/static/404.html"`: the page for a missing file, sent with `404`. An `index.html` read from disk answers a path without a file extension with `200` |
 | `precompressed` | `bool` | `false` (serves `.gz` variants when `true`) |
-| `cache_control` | `Option<String>` | `None` (e.g. `"max-age=31536000"`) |
+| `cache_control` | `Option<String>`, not sent with an error or the `fallback` file | `None` (e.g. `"max-age=31536000"`) |
 
 > Under the `embedded-assets` feature, this swaps at compile time for `static_assets_embedded::StaticAssets` (`mod.rs:21-27`) — same config key (`"static"`) and knob surface, assets baked into the binary instead of read from disk.
 

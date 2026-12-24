@@ -9,21 +9,23 @@ error[E0599]: no associated function or constant named `new` found for struct `P
    |
    = help: items from traits can only be used if the trait is implemented and in scope
    = note: the following traits define an item `new`, perhaps you need to implement one of them:
-           candidate #1: `crypto_common::KeyInit`
-           candidate #2: `crypto_common::KeyInit`
-           candidate #3: `crypto_common::KeyIvInit`
-           candidate #4: `crypto_common::KeyIvInit`
-           candidate #5: `crypto_common::TryKeyInit`
-           candidate #6: `digest::VariableOutput`
-           candidate #7: `digest::block_api::VariableOutputCore`
-           candidate #8: `digest::core_api::VariableOutputCore`
-           candidate #9: `digest::digest::Digest`
-           candidate #10: `digest::digest::Digest`
-           candidate #11: `digest::mac::Mac`
-           candidate #12: `futures_intrusive::buffer::ring_buffer::RingBuf`
-           candidate #13: `parking_lot_core::thread_parker::ThreadParkerT`
-           candidate #14: `rand::distr::uniform::UniformSampler`
-           candidate #15: `typenum::marker_traits::Bit`
+           candidate #1: `ahash::HashMapExt`
+           candidate #2: `ahash::HashSetExt`
+           candidate #3: `crypto_common::KeyInit`
+           candidate #4: `crypto_common::KeyInit`
+           candidate #5: `crypto_common::KeyIvInit`
+           candidate #6: `crypto_common::KeyIvInit`
+           candidate #7: `crypto_common::TryKeyInit`
+           candidate #8: `digest::VariableOutput`
+           candidate #9: `digest::block_api::VariableOutputCore`
+           candidate #10: `digest::core_api::VariableOutputCore`
+           candidate #11: `digest::digest::Digest`
+           candidate #12: `digest::digest::Digest`
+           candidate #13: `digest::mac::Mac`
+           candidate #14: `futures_intrusive::buffer::ring_buffer::RingBuf`
+           candidate #15: `parking_lot_core::thread_parker::ThreadParkerT`
+           candidate #16: `rand::distr::uniform::UniformSampler`
+           candidate #17: `typenum::marker_traits::Bit`
 help: there is a method `ne` with a similar name, but with different arguments
   --> $RUST/core/src/cmp.rs
 

@@ -119,11 +119,13 @@ pub enum SortDirection {
     Desc,
 }
 
-let order = match direction {
-    SortDirection::Asc => Post::created_at.asc(),
-    SortDirection::Desc => Post::created_at.desc(),
-};
-let posts = Post::query().order(order).all().on(&db).await?;
+async fn sorted(direction: SortDirection, db: &Db) -> orm::Result<Vec<Post>> {
+    let order = match direction {
+        SortDirection::Asc => Post::created_at.asc(),
+        SortDirection::Desc => Post::created_at.desc(),
+    };
+    Post::query().order(order).all().on(db).await
+}
 ```
 
 ## 6. Name a query with a scope
@@ -134,7 +136,7 @@ A filter you use in more than one place belongs on the model. Mark it `#[scope]`
 #[scopes(crate = loco_rs::orm)]
 impl Post {
     #[scope]
-    pub fn published(q: ModelQuery<Post>) -> ModelQuery<Post> {
+    pub fn visible(q: ModelQuery<Post>) -> ModelQuery<Post> {
         q.filter(Post::status.eq(PostStatus::Published))
     }
 
@@ -148,9 +150,9 @@ impl Post {
 ```rust
 use crate::models::post::PostScopes; // brings the chaining methods into scope
 
-let latest = Post::published().newest().limit(5).all().on(&db).await?;
+let latest = Post::visible().newest().limit(5).all().on(&db).await?;
 let mine = Post::filter(Post::user_id.eq(user.id))
-    .published()
+    .visible()
     .count()
     .on(&db)
     .await?;

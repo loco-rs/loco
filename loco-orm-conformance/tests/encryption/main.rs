@@ -7,7 +7,8 @@
     unused_imports,
     clippy::unwrap_used,
     clippy::expect_used,
-    clippy::panic
+    clippy::panic,
+    reason = "a test is named after its Rails test, and a port keeps the statements of that test"
 )]
 #![allow(
     clippy::too_many_lines,

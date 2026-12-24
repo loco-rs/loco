@@ -137,7 +137,7 @@ impl Callbacks for Note {
 # Ok(()) }
 ```
 
-The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
+The tested version is `guide_example` in `loco-orm/tests/suite_i/grp_aw_correlate/callbacks_chain.rs`.
 
 **Callbacks on a type that is not a model.** `ModelCallbacks` is Rails' `ActiveModel::Callbacks`: name a step with
 `define`, register callbacks around it, and run the step between them. An `around` callback gets the `Rest` of the chain and calls it.
@@ -260,7 +260,7 @@ pub struct Propeller {
 # Ok(()) }
 ```
 
-`tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
+`tests/suite_b/grp_a1_au/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
 
 ## 110. `through` in a graph, where an autosave runs, association callbacks
 
@@ -377,11 +377,11 @@ and before anything is written, with `Owner::New` and `Member::New` (a stored re
 (`category.categorizations.size` of the join records a through attach builds) before it is saved, and `Graph::detach(rel, shape)` takes back a
 record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
-`tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+`tests/suite_b/grp_a1_au/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
 
 ## 120. What loco-orm refuses that Rails refuses
 
-Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
+Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/suite_a/grp_qgen_sr/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
 
 **A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order_column`. A model with neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first().on(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
 
@@ -512,7 +512,7 @@ let errors = messages.translate::<Topic>(&errors);   // attribute, model, record
 # Ok(()) }
 ```
 
-`messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
+`messages_and_human_names` in `tests/suite_d/grp_st_w4/va_features.rs` runs it. One `Messages` is one locale; locale
 fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
 
 ### `validates_associated` and `validates_size_of` on a relation
@@ -541,7 +541,7 @@ shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
 ```
 
 A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
-over what is attached when it validates. `declarative_children` in `tests/va_features.rs` runs it.
+over what is attached when it validates. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
 
 ## 121. Model-level validation, `valid()` and `validates_associated`
 
@@ -591,12 +591,12 @@ let _outcome: Result<(), loco_orm::error::ValidationErrors> = book.valid_without
 # }
 ```
 
-`tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
+`tests/suite_d/grp_st_w4/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
 `associated_validation`, `generated_uuid_key`).
 
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
-`unique_conditions` in `tests/va_features.rs` runs it.
+`unique_conditions` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
 
 ## 137. Decimal transients, `find` messages, validating children in a context
 
@@ -642,7 +642,7 @@ held (Rails' duck-typed `valid?`).
 scope (attribute, model, record-wide, global) is asked of the whole chain before the next, wider scope is, as
 `I18n::Backend::Fallbacks` does. A catalogue is still a value you pass, never ambient state.
 
-`tests/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
+`tests/suite_d/grp_st_w4/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
 `guide_associated_contexts`, `duck_typed_children`, `message_locale_chain`).
 
 ## 149. Updating each row of a query through its callbacks
@@ -711,7 +711,7 @@ graph.save().on(db).await?;
 `before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
 destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
 inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
-save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
+save and nothing is written (`tests/suite_b/grp_a1_au/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
 that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key
@@ -818,7 +818,7 @@ match Rails' `errors.details` and `errors.full_messages` entry for entry. A `bel
 implicit (`owner_id`) is checked; its text is `must exist`, as Rails' `required`
 (`validates_presence_of`, `message: :required`).
 
-`loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+`loco-orm/tests/suite_k/grp_xf_z1/xf_validations.rs` runs this page on SQLite and Postgres.
 
 ## 533. Callback order, `prepend`, and halting
 
@@ -904,7 +904,7 @@ and `after_build` are not inherited.
 association is declared first; a callback that halts takes them back. `chain.destroy_hooks_before_dependents()` puts the hooks
 first (Rails `before_destroy ..., prepend: true`).
 
-`loco-orm/tests/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
+`loco-orm/tests/suite_k/grp_xf_z1/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
 `callbackscope` (21 steps) diffs it against ActiveRecord.
 
 ## 544. Rollback callbacks run once per row
@@ -939,7 +939,7 @@ impl Callbacks for Project {
 
 A destroy that does not delete its row (a callback halted it, or the `DELETE` failed) runs neither. A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
-`tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
+`tests/suite_f/grp_xc_xe/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
 
 ## 551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names
 
@@ -987,7 +987,7 @@ m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attr
 A typed-API difference, intentional: Rails finds `lookup_ancestors` from the class tree, here a single-table-inheritance subtype lists
 its base once in the catalog (`inherits`).
 
-`loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
+`loco-orm/tests/suite_k/grp_xf_z1/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
 
 ## 552. Errors as objects
 
@@ -1109,7 +1109,7 @@ match Member::new().create().on(&db).await { Err(Error::StrictValidation { messa
 
 Not mirrored: Rails runs a model's validators in the order of the
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
-`loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
+`loco-orm/tests/suite_k/grp_xf_z1/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
 (`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.
 
 ## 594. Reference: the remaining public names

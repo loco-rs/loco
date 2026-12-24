@@ -297,7 +297,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 }
             },
             "default" if kind == RelationKind::BelongsTo => match value {
-                Expr::Path(path) => decl.default = Some(path.path.clone()),
+                Expr::Path(path) => decl.default = Some(path.path),
                 other => {
                     return Err(Error::new(
                         other.span(),
@@ -466,7 +466,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 decl.dependent = Some(how);
             }
             "ensuring_owner_was" if has => match value {
-                Expr::Path(path) => decl.ensuring_owner_was = Some((key.clone(), path.path)),
+                Expr::Path(path) => decl.ensuring_owner_was = Some((key, path.path)),
                 other => {
                     return Err(Error::new(
                         other.span(),

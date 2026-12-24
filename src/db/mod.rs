@@ -754,7 +754,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 ///
 /// One `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
 /// tables. It imports the DSL from `loco_rs::orm` and names the migrations it holds. Loco's
-/// own tables ([`IGNORED_TABLES`]) are left out; `not_dumped` names what the file cannot hold.
+/// own tables (`IGNORED_TABLES`) are left out; `not_dumped` names what the file cannot hold.
 ///
 /// # Errors
 ///

@@ -29,7 +29,8 @@ use crate::model::{ColumnInfo, Keyed};
 use crate::render::quote::{ident, ident_list};
 use crate::types::{Bind, Element, Id, LogicalType, Timestamp};
 
-/// Every fixture file of a folder; see the [module docs](self).
+/// Every fixture file of a folder, read without models (Rails' `fixtures :all`). Each `*.yml` is
+/// one table, named after the file.
 #[derive(Clone, Debug, Default)]
 pub struct FixtureFolder {
     tables: Vec<FolderTable>,

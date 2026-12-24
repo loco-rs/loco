@@ -2958,7 +2958,7 @@ fn column_slots(
 /// [`InsertMany`]. `#[model]` implements it for `NewPost`; it is what
 /// `Post::create` and `Post::insert_all` take.
 /// The `NewPost` struct `#[model]` generates: the columns it was given are what
-/// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.
+/// [`Model::find_or_create_by`] matches on.
 pub trait NewRecord<M: Model>: NewRow<M> + crate::write::assoc::PartialRow<M> {
     #[doc(hidden)]
     fn __given(&self) -> Vec<(&'static str, Bind)>;

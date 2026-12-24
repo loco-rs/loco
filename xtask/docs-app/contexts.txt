@@ -1,0 +1,672 @@
+What surrounds a snippet of the website's docs that is not a file of its own.
+The format is the one of `xtask/skill-app/contexts.txt`: `{{snippet}}` is the
+snippet, and a block starts with `=== <file>: <text only that snippet has>`.
+
+`=== <file>` alone is for every other snippet of the page. `=== *` is put before
+every snippet that does not import the prelude itself; one that does is shown as
+a whole file, and has to import the app's items too. A few statements are put in
+a function whose arguments `=== *: values` lists; `{{body name: Type}}` instead
+of `{{snippet}}` adds arguments, or changes the type of one.
+
+Only what the page has already shown or says in words may come from here: the
+app's own items and the values a handler, a migration or a test holds. Anything
+else a reader has to add belongs in the snippet.
+
+=== *
+use crate::{models::{category::*, comment::*, post::*, tag::*, user::*}, views::{posts::*, users::*}, *};
+use serde::*;
+use std::sync::Arc;
+=== *: values
+ctx: AppContext
+db: Db
+routes: &mut RouteSet
+s: &mut loco_rs::orm::migrate::Schema
+post: Post
+user: User
+id: Id<Post>
+=== * [test]
+use loco_rs::testing::prelude::*;
+use myapp::{app::App, models::{category::*, comment::*, post::*, tag::*, user::*}, views::{posts::*, users::*}, *};
+use serde::*;
+use std::sync::Arc;
+=== *: values [test]
+mut app: TestApp
+=== docs/explanation/appcontext-and-di.md: pub struct AppContext {
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use axum::extract::FromRef;
+{{snippet}}
+=== docs/reference/app-context.md: pub struct AppContext {
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use axum::extract::FromRef;
+{{snippet}}
+=== docs/explanation/appcontext-and-di.md: "api key: {}"
+#[derive(Clone)]
+struct MyService { api_key: String }
+{{snippet}}
+=== docs/explanation/finding-the-database.md: archive_db
+{{body archive_db: Db}}
+=== docs/explanation/finding-the-database.md: first.ctx.db [test]
+{{body first: TestApp, second: TestApp}}
+=== docs/reference/app-context.md: .into_builder()
+use loco_rs::storage::{self, Storage};
+{{hooks}}
+{{snippet}}
+}
+=== docs/reference/generators.md: pub enum DeploymentKind
+use std::path::PathBuf;
+{{snippet}}
+=== docs/reference/hooks.md: .into_builder()
+use loco_rs::storage::{drivers, Storage};
+{{hooks}}
+{{snippet}}
+}
+=== docs/reference/hooks.md: Tenant::layer()
+struct Tenant;
+impl Tenant { fn layer() -> Self { Self } }
+impl loco_rs::controller::middleware::MiddlewareLayer for Tenant {
+    fn name(&self) -> &'static str { "tenant" }
+    fn config(&self) -> serde_json::Result<serde_json::Value> { Ok(serde_json::Value::Null) }
+    fn apply(&self, app: axum::Router<AppContext>) -> Result<axum::Router<AppContext>> { Ok(app) }
+}
+{{hooks}}
+{{snippet}}
+}
+=== docs/reference/middleware.md: pub trait MiddlewareLayer
+use axum::Router as AXRouter;
+{{snippet}}
+=== docs/reference/middleware.md: swap::<Fallback>
+use loco_rs::controller::middleware::{fallback::Fallback, MiddlewareLayer};
+macro_rules! layer {
+    ($name:ident) => {
+        struct $name;
+        impl $name { fn layer() -> Self { Self } }
+        impl MiddlewareLayer for $name {
+            fn name(&self) -> &'static str { stringify!($name) }
+            fn config(&self) -> serde_json::Result<serde_json::Value> { Ok(serde_json::Value::Null) }
+            fn apply(&self, app: axum::Router<AppContext>) -> Result<axum::Router<AppContext>> { Ok(app) }
+        }
+    };
+}
+layer!(Tenant);
+layer!(Audit);
+layer!(MyFallback);
+{{hooks}}
+{{snippet}}
+}
+=== docs/reference/query-pagination.md: pub enum ModelError
+use loco_rs::{auth, orm as loco_orm, validation::ModelValidationErrors};
+{{snippet}}
+=== docs/reference/query-pagination.md: LikePattern::new
+{{body term: &str}}
+=== docs/reference/query-pagination.md: .eq(me)
+{{body me: Id<User>}}
+=== docs/reference/schema-dsl.md: "editor_id"
+use loco_rs::orm::migrate::OnDelete;
+{{body t: &mut loco_rs::orm::migrate::TableBuilder}}
+=== docs/how-to/add-controller.md: resize(&body)
+fn resize(image: &[u8]) -> String { image.len().to_string() }
+{{snippet}}
+=== docs/how-to/add-controller.md: my_tower_layer()
+fn my_tower_layer() -> axum::Extension<()> { axum::Extension(()) }
+fn my_other_layer() -> axum::Extension<()> { axum::Extension(()) }
+{{body}}
+=== docs/how-to/add-middleware.md: pub trait MiddlewareLayer
+use axum::Router as AXRouter;
+{{snippet}}
+=== docs/how-to/add-middleware.md: middlewares::hello::HelloHeader { enable: true }
+mod middlewares {
+    pub mod hello {
+        use loco_rs::prelude::*;
+        pub struct HelloHeader { pub enable: bool }
+        impl loco_rs::controller::middleware::MiddlewareLayer for HelloHeader {
+            fn name(&self) -> &'static str { "hello" }
+            fn config(&self) -> serde_json::Result<serde_json::Value> { Ok(serde_json::Value::Null) }
+            fn apply(&self, app: axum::Router<AppContext>) -> Result<axum::Router<AppContext>> { Ok(app) }
+        }
+    }
+}
+{{snippet}}
+=== docs/how-to/add-model.md: post.assoc(Post::tags).push(&tag)
+{{body tag: Tag}}
+=== docs/how-to/add-worker.md: impl Job for ReportJob
+struct ReportJob;
+async fn build_report(_ctx: &AppContext, _month: &str) -> Result<()> { Ok(()) }
+{{snippet}}
+=== docs/how-to/add-worker.md: jobs.register::<NotifyCommentersJob>()
+use crate::jobs::notify_commenters::NotifyCommentersJob;
+{{snippet}}
+=== docs/how-to/add-worker.md: ReportJob::perform_later
+use crate::jobs::notify_commenters::NotifyCommentersJob;
+#[derive(FilteredDebug, Deserialize, Serialize)]
+struct ReportArgs { month: String }
+struct ReportJob;
+impl Job for ReportJob {
+    type Args = Json<ReportArgs>;
+    async fn perform(_ctx: &AppContext, _args: Json<ReportArgs>) -> Result<()> { Ok(()) }
+}
+{{body}}
+=== docs/how-to/add-worker.md: app.assert_enqueued_jobs(1) [test]
+{{body}}
+=== docs/how-to/add-worker.md: ReceiptJob::perform_later
+#[model(crate = loco_rs::orm)]
+#[derive(Deserialize)]
+struct Order { id: Id<Order>, total: i64 }
+struct ReceiptJob;
+impl Job for ReceiptJob {
+    type Args = Order;
+    async fn perform(_ctx: &AppContext, _order: Order) -> Result<()> { Ok(()) }
+}
+struct Stock;
+impl Stock { async fn reserve(_order: &Order) -> Result<()> { Ok(()) } }
+{{body}}
+=== docs/how-to/add-worker.md: DownloadJob::set().wait
+use crate::jobs::download_job::DownloadJob;
+use std::time::Duration;
+type Args = <DownloadJob as Job>::Args;
+{{body args: Args, args_list: Vec<Args>}}
+=== docs/how-to/build-a-spa.md: pub struct PostView {
+#[derive(Serialize, Deserialize, ts_rs::TS)]
+pub enum PostStatus { Draft, Published }
+{{snippet}}
+=== docs/how-to/build-a-spa.md: pub fn new(post: &Post)
+pub struct PostStatus(String);
+impl From<String> for PostStatus { fn from(status: String) -> Self { Self(status) } }
+pub struct PostView { pub id: i64, pub title: String, pub status: PostStatus, pub price: Decimal, pub published_at: Option<Timestamp> }
+#[model(crate = loco_rs::orm)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+    pub status: String,
+    pub price: Decimal,
+    pub published_at: Option<Timestamp>,
+}
+{{snippet}}
+=== docs/how-to/build-an-inertia-app.md: form: Result<Valid<Json<GreetingParams>>
+#[derive(FilteredDebug, Deserialize, Validate)]
+pub struct GreetingParams { pub name: String }
+{{snippet}}
+=== docs/tutorials/the-tour.md: controllers::posts::comments_for_post
+mod controllers {
+    pub mod comments {
+        pub use crate::controllers::comments::*;
+    }
+    pub mod posts {
+        pub use crate::controllers::posts::*;
+        pub async fn comments_for_post() -> Result<Response> { format::empty() }
+        use loco_rs::prelude::*;
+    }
+}
+{{snippet}}
+=== docs/tutorials/the-tour.md: AnnouncePostJob::perform_later
+#[derive(Deserialize)]
+struct PostParams { title: String, content: Option<String> }
+{{snippet}}
+=== docs/how-to/choose-queue-backend.md: DownloadJob::set().priority(100)
+use crate::jobs::download_job::DownloadJob;
+{{body args: <DownloadJob as Job>::Args}}
+=== docs/how-to/fixtures-snapshots.md [test]
+use insta::{assert_debug_snapshot, with_settings};
+{{snippet}}
+=== docs/how-to/fixtures-snapshots.md: response.text() [test]
+{{body response: axum_test::TestResponse}}
+=== docs/how-to/fixtures-snapshots.md: select(&html, ".item") [test]
+use insta::assert_debug_snapshot;
+{{body html: String}}
+=== docs/how-to/handle-errors.md: async fn login(
+use crate::models::{item::Item, user::User};
+#[derive(serde::Serialize)]
+struct Found { id: i64 }
+#[derive(serde::Deserialize)]
+struct LoginParams { email: String }
+#[derive(serde::Deserialize)]
+struct CreateParams { title: String }
+async fn find_item(_ctx: &AppContext, _id: i64) -> Result<Option<Found>> { Ok(None) }
+async fn find_user(_ctx: &AppContext, _email: &str) -> Result<Found> { Err(Error::NotFound) }
+{{snippet}}
+=== docs/how-to/handle-errors.md: already_exists(&params)
+#[derive(serde::Deserialize)]
+struct CreateParams { title: String }
+async fn already_exists(_params: &CreateParams) -> Result<bool> { Ok(false) }
+{{snippet}}
+=== docs/how-to/handle-errors.md: let parsed: MyType
+#[derive(Deserialize)]
+struct MyType { name: String }
+{{body raw: String}}
+=== docs/how-to/handle-errors.md: AuthUrl::new(
+struct AuthUrl;
+impl AuthUrl { fn new(_url: String) -> std::result::Result<Self, std::net::AddrParseError> { Ok(Self) } }
+struct Provider { auth_url: String }
+{{body cfg: Provider, users: Vec<User>}}
+=== docs/how-to/hash-passwords.md: &submitted_password
+struct User { password_hash: String }
+{{body submitted_password: String}}
+=== docs/how-to/live-updates.md: use loco_rs::controller::turbo::{Broadcaster, TurboStream};
+{{body v: TeraView}}
+=== docs/how-to/live-updates.md: TurboStreams::new()
+use loco_rs::controller::turbo::TurboStream;
+async fn body(post: Post, count: i64) -> Result<Response> {
+let id = post.id;
+{{snippet}}
+}
+=== docs/how-to/live-updates.md: async fn after_routes(
+use axum::{Extension, Router as AxumRouter};
+use loco_rs::controller::views::engines;
+struct ViewEngineInitializer;
+#[async_trait]
+impl Initializer for ViewEngineInitializer {
+    fn name(&self) -> String { "view-engine".to_string() }
+{{snippet}}
+}
+=== docs/how-to/live-updates.md: .get::<engines::TeraView>()
+use loco_rs::controller::{turbo::{Broadcaster, TurboStream}, views::engines};
+{{body}}
+=== docs/how-to/model-associations.md: Attachment::attachable
+#[model(crate = loco_rs::orm)]
+#[has_many(attachments: Attachment, as = attachable)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+#[model(crate = loco_rs::orm)]
+#[has_many(attachments: Attachment, as = attachable)]
+pub struct Comment { pub id: Id<Comment>, pub body: String }
+#[model(crate = loco_rs::orm)]
+pub struct Attachment {
+    pub id: Id<Attachment>,
+    pub name: String,
+    #[polymorphic(Post, Comment)]
+    pub attachable: Attachable,
+}
+{{body post: Post, comment: Comment}}
+=== docs/how-to/multi-tenancy.md: impl TenantModel for Document
+use crate::models::document::*;
+#[model(crate = loco_rs::orm)]
+#[belongs_to(tenant: Tenant)]
+pub struct Document { pub id: Id<Document> }
+{{snippet}}
+=== docs/how-to/multi-tenancy.md
+use crate::models::document::*;
+{{body tenant_id: Id<Tenant>, document_id: i64, params: DocumentParams}}
+=== docs/how-to/query-data.md: sanitize_like(term
+{{body term: &str}}
+=== docs/how-to/query-data.md: params.min_views
+struct Params { title: Option<String>, min_views: Option<i64> }
+{{body params: Params}}
+=== docs/how-to/query-data.md: let recent = Post::filter(cond)
+{{body cond: loco_rs::orm::Cond<Post>}}
+=== docs/how-to/query-data.md: pub async fn find_by_email
+#[model(crate = loco_rs::orm)]
+pub struct User { pub id: Id<User>, pub email: String }
+{{snippet}}
+=== docs/how-to/query-data.md: pub fn newest(
+#[model(crate = loco_rs::orm, timestamps)]
+pub struct Post { pub id: Id<Post>, pub status: PostStatus }
+{{snippet}}
+=== docs/how-to/query-data.md: reindex(&post)
+async fn reindex(_post: &Post) -> loco_rs::orm::Result<()> { Ok(()) }
+{{body}}
+=== docs/how-to/oauth-sign-in.md: async fn profile(CurrentUser(user)
+#[model(crate = loco_rs::orm)]
+#[has_many(sessions: Session)]
+pub struct User { pub id: Id<User>, pub email: String }
+#[model(crate = loco_rs::orm)]
+#[belongs_to(user: User)]
+pub struct Session { pub id: Id<Session>, pub token: String }
+{{snippet}}
+=== docs/how-to/oauth-sign-in.md: session::signed_out(parts, ctx)
+#[model(crate = loco_rs::orm)]
+#[has_many(sessions: SignedIn)]
+pub struct User { pub id: Id<User>, pub email: String }
+#[model(crate = loco_rs::orm)]
+#[belongs_to(user: User)]
+pub struct SignedIn { pub id: Id<SignedIn>, pub user_id: Id<User>, pub token: String }
+type Session = SignedIn;
+{{snippet}}
+=== docs/how-to/oauth-sign-in.md: session.renew().set_user_id(pid)
+{{body session: Session, pid: &str}}
+=== docs/how-to/paginate.md: pub async fn list(Query(params): Query<ListQueryParams>)
+#[derive(Deserialize)]
+struct ListQueryParams { title: Option<String>, #[serde(flatten)] pagination: PaginationQuery }
+{{snippet}}
+=== docs/how-to/paginate.md: Post::user_id.eq(user_id)
+{{body user_id: Id<User>}}
+=== docs/how-to/paginate.md: .after(cursor)
+struct Params { pagination: PaginationQuery }
+{{body cursor: Option<(Timestamp, Id<Post>)>, params: Params}}
+=== docs/how-to/request-tests.md: pub async fn sign_in_ann( [test]
+use loco_rs::testing::prelude::*;
+use myapp::models::{session::Session, user::User};
+{{snippet}}
+=== docs/how-to/request-tests.md: use super::prepare_data::sign_in_ann; [test]
+mod prepare_data {
+    use loco_rs::testing::prelude::*;
+    use myapp::models::user::User;
+    pub async fn sign_in_ann(app: &mut TestApp) -> Result<User> { app.fixture::<User>("ann").await }
+}
+mod posts {
+use loco_rs::testing::prelude::*;
+use myapp::app::App;
+{{snippet}}
+}
+=== docs/how-to/request-tests.md: app.assert_emails(1); [test]
+{{body}}
+=== docs/how-to/request-tests.md: app.ctx.clock.travel( [test]
+{{body}}
+=== docs/how-to/request-tests.md: let body: serde_json::Value = res.json(); [test]
+{{body res: axum_test::TestResponse}}
+=== docs/how-to/request-tests.md: RequestConfigBuilder::new() [test]
+{{body}}
+=== docs/how-to/model-tests.md: .fixture_path( [test]
+{{body}}
+=== docs/how-to/respond-formats.md: .json(load_item(&ctx).await?)
+async fn load_item(_ctx: &AppContext) -> Result<serde_json::Value> { Err(Error::NotFound) }
+{{snippet}}
+=== docs/how-to/respond-formats.md: let item = load_item(&ctx, id).await?;
+#[derive(serde::Serialize)]
+struct Item { title: String }
+async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
+{{snippet}}
+=== docs/how-to/respond-formats.md: let res = load_item(&ctx, id).await;
+#[derive(Serialize)]
+struct Item { title: String }
+async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
+{{snippet}}
+=== docs/how-to/respond-formats.md: format::respond_with(&v
+fn body(v: TeraView, respond_to: RespondTo, post: Post) -> Result<Response> {
+{{snippet}}
+}
+=== docs/how-to/see-what-a-request-did.md: = charge(&post).await
+async fn charge(_post: &Post) -> Result<()> { Ok(()) }
+{{body}}
+=== docs/how-to/send-email.md: MailerOpts { priority: 200
+struct UserMailer;
+{{snippet}}
+=== docs/how-to/send-email.md: Json(params): Json<RegisterParams>
+#[derive(Deserialize)]
+struct RegisterParams { email: String, password: String }
+{{snippet}}
+=== docs/how-to/send-email.md: Self::mail("reply", locals)
+struct UserMailer;
+impl Mailer for UserMailer {}
+impl UserMailer {
+fn reply(user: &User, locals: serde_json::Value, original_message_id: String) -> Mail<serde_json::Value> {
+{{snippet}}
+}
+}
+=== docs/how-to/send-notifications.md: Json(params): Json<PauseParams>
+use loco_rs::notifications::{Channel, Message};
+#[derive(Debug, Clone, Serialize)]
+pub struct DeployPaused { pub project: String, pub by: String, pub reason: String }
+impl Notifier for DeployPaused {
+    fn message(&self) -> Message { Message::new(&self.reason) }
+    fn channels(&self, _ctx: &AppContext) -> Vec<Channel> { vec![Channel::slack()] }
+}
+#[derive(Deserialize)]
+struct PauseParams { project: String, reason: String }
+{{snippet}}
+=== docs/how-to/send-notifications.md: Channel::slack_for(&self.project_pid)
+use loco_rs::notifications::{Channel, Message};
+{{snippet}}
+=== docs/how-to/send-notifications.md: impl Destinations for ProjectHooks
+#[model(crate = loco_rs::orm)]
+struct Project {
+    id: Id<Project>,
+    pid: Uuid,
+    slack_url: Option<String>,
+    hook_url: Option<String>,
+    hook_secret: Option<String>,
+}
+{{snippet}}
+=== docs/how-to/send-notifications.md: OutboundGuard::default()
+async fn body(url: String) -> std::result::Result<(), Box<dyn std::error::Error>> {
+{{snippet}}
+Ok(())
+}
+=== docs/how-to/send-notifications.md: fn slack_payload(&self
+use loco_rs::notifications::{Channel, Message};
+#[derive(Debug, Clone, Serialize)]
+pub struct DeployPaused { pub project: String, pub by: String, pub reason: String }
+use include_dir::{include_dir, Dir};
+static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers");
+{{snippet}}
+=== docs/how-to/send-notifications.md: testing::deliveries(ctx) [test]
+use loco_rs::{notifications::{Channel, Message}, prelude::*, testing::prelude::*};
+#[derive(Debug, Clone, serde::Serialize)]
+struct DeployPaused { project: String, by: String, reason: String }
+impl Notifier for DeployPaused {
+    fn message(&self) -> Message { Message::new(&self.reason) }
+    fn channels(&self, _ctx: &AppContext) -> Vec<Channel> { vec![Channel::slack()] }
+}
+{{snippet}}
+=== docs/how-to/transactions-locking.md: tx.savepoint("first")
+{{body post_id: Id<Post>}}
+=== docs/how-to/use-cache.md: .get_or_insert::<Report, _>
+#[derive(Deserialize, Serialize)]
+struct Report;
+async fn build_daily_report(_ctx: &AppContext) -> Result<Report> { Ok(Report) }
+{{body ctx: &AppContext}}
+=== docs/how-to/use-cache.md: .get_or_insert_with_expiry::<Report, _>
+#[derive(Deserialize, Serialize)]
+struct Report;
+async fn build_daily_report(_ctx: &AppContext) -> Result<Report> { Ok(Report) }
+{{body ctx: &AppContext}}
+=== docs/how-to/use-cache.md: lock.extend(
+#[derive(Deserialize, Serialize)]
+struct Report;
+async fn rebuild(_ctx: &AppContext) -> Result<Report> { Ok(Report) }
+{{body}}
+=== docs/how-to/use-cache.md: .with_lock(
+#[derive(Deserialize, Serialize)]
+struct Report;
+async fn rebuild(_ctx: &AppContext) -> Result<Report> { Ok(Report) }
+{{body}}
+=== docs/how-to/use-cache.md: Feed::build(&ctx.db)
+#[derive(Deserialize, Serialize)]
+struct Feed;
+impl Feed { async fn build(_db: &Db) -> Result<Self> { Ok(Self) } }
+{{body}}
+=== docs/how-to/use-cache.md: get_app_context() [test]
+use loco_rs::app::AppContext;
+async fn get_app_context() -> AppContext { todo!() }
+{{snippet}}
+=== docs/how-to/use-cache.md: .insert_with_expiry("session:abc", &token
+{{body token: String}}
+=== docs/how-to/use-the-console.md: arguments {args:?} [test]
+{{body args: Vec<String>}}
+=== docs/how-to/use-the-console.md: fn models(models: &mut Models)
+use loco_rs::describe::Models;
+{{hooks}}
+{{snippet}}
+}
+=== docs/how-to/validate-requests.md: form: Result<Valid<Form<CreateNote>>, Invalid>
+#[derive(FilteredDebug, serde::Deserialize, Validate)]
+pub struct CreateNote { pub title: String, pub email: String }
+{{snippet}}
+=== docs/how-to/validate-requests.md: Valid(Json(params)): Valid<Json<CreateNote>>
+#[derive(FilteredDebug, serde::Deserialize, Validate)]
+pub struct CreateNote { pub title: String, pub email: String }
+{{snippet}}
+=== docs/how-to/validate-requests.md: impl ValidateWith for CreatePost
+use crate::models::{category::Category, post::Post};
+#[derive(serde::Deserialize, Validate)]
+pub struct CreatePost { pub title: String, pub slug: String, pub category_id: i64 }
+{{snippet}}
+=== docs/how-to/validate-requests.md: .unique_except("slug"
+struct Params { slug: String }
+{{body params: Params, id: i64}}
+=== docs/how-to/verify-webhooks.md: hook: SignedWebhook<GitHub>
+pub struct GitHub;
+impl WebhookSource for GitHub { const NAME: &'static str = "github"; }
+{{snippet}}
+=== docs/how-to/verify-webhooks.md: sign(&config, body.as_bytes() [test]
+{{body server: axum_test::TestServer}}
+=== docs/how-to/write-task.md: fn tasks(tasks: &mut Tasks)
+use crate::tasks;
+use loco_rs::task::Tasks;
+{{snippet}}
+=== docs/how-to/fixtures-snapshots.md: filters => cleanup_email() [test]
+use insta::{assert_debug_snapshot, with_settings};
+use loco_rs::testing::prelude::*;
+fn body(ctx: &loco_rs::app::AppContext) {
+{{snippet}}
+}
+=== docs/extras/upgrades.md: multi_db.get("<name>")?
+{{body multi_db: loco_rs::db::MultiDb}}
+=== docs/extras/upgrades.md: AppContext::builder(environment, db, config)
+use loco_rs::{bgworker::Queue, config::Config, environment::Environment, storage::Storage};
+fn body(environment: Environment, db: Db, config: Config, queue: Arc<Queue>, mailer: loco_rs::mailer::EmailSender, storage: Arc<Storage>) {
+{{snippet}}
+}
+=== docs/extras/upgrades.md: _ => { /* fallback */ }
+{{body err: Error}}
+=== docs/extras/upgrades.md: let total = page.meta.total_pages;
+struct Page { total_pages: u64, meta: PagerMeta }
+{{body page: Page}}
+=== docs/extras/upgrades.md: ReplicatedStrategy::mirror(p, s, FailurePolicy::FailIfAny)
+use loco_rs::storage::strategies::replicated::{FailurePolicy, ReplicatedStrategy};
+fn body(p: &str, s: Option<Vec<String>>) -> ReplicatedStrategy {
+{{snippet}}
+}
+=== docs/extras/upgrades.md: ReplicatedStrategy::backup(p, s, FailurePolicy::FailIfAny)
+use loco_rs::storage::strategies::replicated::{FailurePolicy, ReplicatedStrategy};
+fn body(p: &str, s: Option<Vec<String>>) -> ReplicatedStrategy {
+{{snippet}}
+}
+=== docs/extras/upgrades.md: local::new_with_prefix("/your/root")
+use loco_rs::storage::{drivers::{local, StoreDriver}, StorageResult};
+fn body() -> StorageResult<Box<dyn StoreDriver>> {
+{{snippet}}
+}
+=== docs/extras/upgrades.md: // Get a string value from cache - specify the type
+use std::time::Duration;
+{{body cache: &loco_rs::cache::Cache, app_ctx: AppContext}}
+=== docs/extras/upgrades.md: let user = transaction(async |_tx| {
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub email: String,
+    pub name: String,
+    pub api_key: String,
+    pub email_verified_at: Option<Timestamp>,
+}
+{{body user: User, name: String}}
+=== docs/extras/upgrades.md: pub async fn verified(self) -> ModelResult<Self>
+use chrono::Utc;
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub email: String,
+    pub name: String,
+    pub api_key: String,
+    pub email_verified_at: Option<Timestamp>,
+}
+{{body user: User}}
+=== docs/extras/upgrades.md: async fn find_by_session_id(_ctx: &AppContext, pid: &str)
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub email: String,
+    pub name: String,
+    pub api_key: String,
+    pub email_verified_at: Option<Timestamp>,
+}
+{{snippet}}
+=== docs/extras/upgrades.md: pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostDto>>>
+use crate::models::post::Post;
+use loco_rs::{orm::Page as OrmPage, prelude::{Page as _, *}};
+#[derive(Serialize)]
+pub struct PostDto { id: i64 }
+impl From<Post> for PostDto { fn from(m: Post) -> Self { Self { id: m.id.into_inner() } } }
+#[derive(Serialize)]
+pub struct Page<T> { items: Vec<T> }
+impl<T> Page<T> {
+    fn from_query<M: Into<T>>(res: OrmPage<M>) -> Self {
+        Self { items: res.items.into_iter().map(Into::into).collect() }
+    }
+}
+{{snippet}}
+=== docs/extras/upgrades.md: use chrono::NaiveDate;
+#[model(crate = loco_rs::orm)]
+pub struct Post { pub id: Id<Post>, pub user_id: Id<User>, pub created_at: Timestamp }
+pub struct PostDto { id: i64, user_id: i64, created_at: Timestamp }
+{{snippet}}
+=== docs/extras/upgrades.md: type Args = Json<ReportArgs>;
+#[derive(Deserialize, Serialize)]
+pub struct ReportArgs {}
+{{body}}
+=== docs/extras/upgrades.md: async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> { todo!() }
+struct UserDelete;
+{{snippet}}
+=== docs/extras/upgrades.md: jobs.register::<Report>();
+use std::path::Path;
+use loco_rs::{
+    boot::{create_app, BootResult, StartMode},
+    config::Config,
+    db,
+    environment::Environment,
+    task::Tasks,
+};
+use crate::{jobs::notify_commenters::NotifyCommentersJob as Report, routes, tasks};
+{{snippet}}
+=== docs/how-to/query-data.md: .between(from, to);
+{{body from: Timestamp, to: Timestamp}}
+=== docs/how-to/api-key-auth.md: pub api_key: Option<String>,
+#[model(crate = loco_rs::orm)]
+pub struct Account {
+pub id: Id<Account>,
+{{snippet}}
+}
+=== docs/how-to/api-key-auth.md: loco_rs::hash::random_string(40)
+{{body}}
+=== docs/how-to/api-key-auth.md: async fn find_by_api_key(
+#[model(crate = loco_rs::orm)]
+pub struct Account { pub id: Id<Account>, pub api_key: Option<String> }
+#[async_trait]
+impl SessionUser for Account {
+async fn find_by_session_id(_ctx: &AppContext, _id: &str) -> Result<Option<Self>> { Ok(None) }
+{{snippet}}
+}
+=== docs/how-to/jwt-auth.md: fn authentication() ->
+{{hooks}}
+{{snippet}}
+}
+=== docs/how-to/jwt-auth.md: async fn find_by_claims(
+#[model(crate = loco_rs::orm)]
+pub struct Account { pub id: Id<Account>, pub email: String }
+#[async_trait]
+impl SessionUser for Account {
+async fn find_by_session_id(_ctx: &AppContext, _id: &str) -> Result<Option<Self>> { Ok(None) }
+{{snippet}}
+}
+=== docs/how-to/jwt-auth.md: ctx.config.get_jwt_config()?
+{{body session: crate::models::session::Session}}
+=== docs/how-to/add-model.md: pub ssn: Option<String>,
+#[model(crate = loco_rs::orm)]
+pub struct Person {
+pub id: Id<Person>,
+{{snippet}}
+}
+=== docs/how-to/add-model.md: pub views: Option<i64>,
+#[model(crate = loco_rs::orm)]
+pub struct Page {
+pub id: Id<Page>,
+{{snippet}}
+}
+=== docs/how-to/transactions-locking.md: pub lock_version: i64,
+#[model(crate = loco_rs::orm)]
+pub struct Page {
+pub id: Id<Page>,
+{{snippet}}
+}
+=== docs/how-to/build-an-inertia-app.md: Err(orm::Error::Validation(errors)) => {
+use crate::controllers::posts::new;
+fn body(session: Session, res: orm::Result<Session>) -> Result<(Session, String)> {
+Ok(match res {
+Ok(session) => (session, path(new, ())?),
+{{snippet}}
+Err(err) => return Err(err.into()),
+})
+}

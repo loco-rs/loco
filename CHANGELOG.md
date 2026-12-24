@@ -123,6 +123,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `console` and `eval` without `--write` also refuse requests other than `GET`, `HEAD` and `OPTIONS`, SQL functions that act outside the transaction, enqueues, and storage and cache writes.
 - In `console` and `eval`, the transactions, sessions, cache writes and in-process jobs of a handler called with `app.` stay inside the sandbox, and read-only mode refuses them. `ctx.db.acquire()` is refused there. Both show why a request was refused.
 - Ctrl-C in `cargo loco console` stops the running line and keeps the session. `Post::pluck("title")` and `delete()` are callable.
+- `loco_rs::orm::console::rhai` holds the parts of Rhai that a console extension is written with, no longer the whole crate; add `rhai` to your `Cargo.toml` for the rest. The `console` feature without `sqlite` or `postgres` is a build error that says so.
 - loco-orm: `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running.
 - A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
 - `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them.
@@ -298,6 +299,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `find_each`, `find_in_batches`, `in_batches`, `transaction_with`, `cached` and `uncached` compile in handlers, jobs, tasks and `loco_rs::spawn`.
 - Jobs and tasks run on their own app's database in every worker mode.
 - Delayed jobs never start early.
+- A job that runs in the app's own process (`BackgroundAsync`), and any future given to `loco_rs::spawn`, no longer overflows the 2 MB stack of its thread in a debug build.
 - An isolated test (`request`, `boot_test` and the test macros) keeps all its database work on one rolled-back connection. Work it spawns runs there too, `begin()` opens a savepoint and runs `after_commit` and `after_rollback`, and a failed write no longer aborts the test on PostgreSQL. Named databases and read replicas roll back as well, and SQLite files are copied. An isolation level is checked, then ignored. Checking a connection out of the pool is refused, and so is a query after the test ended.
 - Isolated tests with a `postgresql://` URL no longer run in the shared database, and the databases of killed test runs are removed.
 - A fixture that refers to an unknown label fails with the file, row and label. Folder fixtures check foreign keys.
@@ -360,7 +362,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
-- The `static` middleware no longer sends `cache_control` with a `404` or another error response, so a missing file is not cached.
+- The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
 
 ## 1.4.0 - 2026-11-30
 

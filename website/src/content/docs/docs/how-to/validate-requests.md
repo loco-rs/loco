@@ -66,10 +66,11 @@ impl ValidateWith for CreatePost {
 
 #[debug_handler]
 pub async fn create(
-    State(ctx): State<AppContext>,
+    State(_ctx): State<AppContext>,
     ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
 ) -> Result<Response> {
-    // ...
+    // every rule passed
+    format::json(params.title)
 }
 ```
 
@@ -136,7 +137,8 @@ async fn create(
             return format::render().session(invalid.flash(session)?)?.redirect("/notes/new")
         }
     };
-    // ...
+    // save the note
+    format::redirect(&format!("/notes?title={}", params.title))
 }
 ```
 

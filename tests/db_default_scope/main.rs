@@ -4,7 +4,12 @@
 //!
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set.
 #![cfg(loco_db)]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a command-line test tool stops at the first error"
+)]
 
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};

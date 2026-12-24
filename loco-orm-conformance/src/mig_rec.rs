@@ -1,7 +1,7 @@
-//! Rails' `CommandRecorder` commands, projected from loco-orm's [`RecordedOp`]s.
+//! Rails' `CommandRecorder` commands, projected from loco-orm's `RecordedOp`s.
 //!
 //! Rails records `[:verb, [args…], block]` (some verbs a two-element pair). loco-orm
-//! records typed operations (`Schema::recorded`, D76.1). [`Rec`] turns the second
+//! records typed operations (`Schema::recorded`, D76.1). `Rec` turns the second
 //! into the first: names become symbols (or strings), an option hash holds what is
 //! not Rails' default (`column:` when it is not `<to_table singular>_id`, `name:`
 //! when it is not the generated one, …), and a table definition is the block.

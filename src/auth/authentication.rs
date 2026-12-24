@@ -109,8 +109,8 @@ impl<U: SessionUser> Authenticator for By<U> {
     }
 }
 
-/// Answers a signed-out request instead of the routes it is layered on. See
-/// the [module docs](self).
+/// Answers a signed-out request instead of the routes it is layered on: the
+/// sign-in page for a browser, `401` for the rest.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RequireAuthentication;
 

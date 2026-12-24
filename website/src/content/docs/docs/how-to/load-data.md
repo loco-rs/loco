@@ -38,7 +38,7 @@ Replace it with a struct matching the real shape of `data/stocks/data.json` (too
 
 Under the hood, the generated module calls into `loco_rs::data`, which exposes two loader functions:
 
-```rust
+```rust no-syntax-check="signature listing, no body by design"
 // asynchronous — use from controllers, workers, tasks
 pub async fn load_json_file<T: DeserializeOwned>(path: &str) -> Result<T>;
 

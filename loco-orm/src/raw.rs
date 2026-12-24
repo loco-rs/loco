@@ -351,7 +351,7 @@ impl<T: FromRow> RawQuery<T> {
     }
 }
 
-// ---- the result object (SPEC §4.12) -------------------------------------------
+// ---- the result object ---------------------------------------------------------
 
 /// One value of a [`ResultSet`] row.
 #[derive(Clone, Debug, PartialEq)]
@@ -594,7 +594,7 @@ impl ResultSet {
     }
 
     /// Each row as a row hash (`each`); the iterator knows its length (a sized enumerator).
-    #[must_use]
+    #[must_use = "the iterator is lazy"]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = ResultRow> + '_ {
         self.rows.iter().map(|r| self.row_hash(r))
     }
@@ -1574,7 +1574,7 @@ impl RawSelect {
         self
     }
 
-    /// [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
+    /// `to_sql_for`, refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
     ///
     /// # Errors
     /// `Unsupported` for `DISTINCT ON` on SQLite.

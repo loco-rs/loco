@@ -3,8 +3,9 @@
 ## Ruby on Rails
 
 The sign-in templates in `src/templates/authentication/` contain wording and
-structure of the authentication generator of Ruby on Rails
-(<https://github.com/rails/rails>), under the MIT licence:
+structure of the authentication generator of Ruby on Rails, and
+`src/templates/attachments/migration.t` has the tables and columns of Active
+Storage (<https://github.com/rails/rails>), under the MIT licence:
 
 ```text
 Copyright (c) David Heinemeier Hansson

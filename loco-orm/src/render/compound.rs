@@ -136,7 +136,7 @@ pub fn lock_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     let Some(lock) = ast.lock else {
         return Ok(());
     };
-    // SPEC §4.9: SQLite has no row locks (a write transaction locks the whole database),
+    // SQLite has no row locks (a write transaction locks the whole database),
     // so the clause renders as nothing, as in Rails, and `with_lock` stays portable.
     if D::DIALECT == Dialect::Sqlite {
         return Ok(());

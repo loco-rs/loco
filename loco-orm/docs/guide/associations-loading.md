@@ -694,7 +694,7 @@ Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")]).run().on(&tx).await?;   
 ```
 
 `widen` to a model over another table is `Error::Configuration` when the query runs.
-<!-- tested by `guide_sti_associations` in `loco-orm/tests/t3_features.rs` -->
+<!-- tested by `guide_sti_associations` in `loco-orm/tests/suite_d/grp_st_w4/t3_features.rs` -->
 
 ## 63. Collection writes and many-to-many
 
@@ -751,13 +751,13 @@ club.assoc(Club::members)
 
 On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
 `delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter.
-<!-- tested by `guide_example` in `loco-orm/tests/c2_features.rs` -->
+<!-- tested by `guide_example` in `loco-orm/tests/suite_i/grp_aw_correlate/c2_features.rs` -->
 
 ## 66. Deprecated associations, scoping blocks and events
 
 `deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not
 a block; transactions and explainable statements are events you subscribe to. The tested version is
-`guide_section_66` in `loco-orm/tests/z1_features.rs`.
+`guide_section_66` in `loco-orm/tests/suite_k/grp_xf_z1/z1_features.rs`.
 
 The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
 `association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
@@ -987,7 +987,7 @@ let first = Shop::query().eager_load(Shop::items).first().on(db).await?;
 
 Limits: `eager_load` does not nest (`.includes(..)` on the loaded rows is a preload), a table joined
 to itself needs an alias (`eager_load` has none), and an order on a joined column under a
-`limit` over a `has_many` is refused by Postgres (use `includes`). `tests/e4_features.rs` runs this page
+`limit` over a `has_many` is refused by Postgres (use `includes`). `tests/suite_h/grp_e3_filter/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
 ## 80. `destroy` on a has_many collection
@@ -1025,7 +1025,7 @@ clients.delete(&client).on(&tx).await?;                  // dependent: clear the
 ```
 
 A `before_destroy` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
-`tests/d176_features.rs` runs this page on SQLite and Postgres.
+`tests/suite_e/grp_correlated_d176/d176_features.rs` runs this page on SQLite and Postgres.
 
 ## 82. Through collections: the key a join row stores, and a scope over a default scope
 
@@ -1080,7 +1080,7 @@ let both = board.related(Board::all_entries).all().on(db).await?; // default_sco
 `set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
 column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
 
-`tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
+`tests/suite_d/grp_st_w4/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
 
 ## 85. Counting and listing over an eager load
 
@@ -1101,7 +1101,7 @@ Shop::query().left_joins(Shop::items).distinct().count().on(db).await?; // 2
 # Ok(()) }
 ```
 
-`tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
+`tests/suite_i/grp_aw_correlate/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
 
 ## 86. A delete with dependents is all or nothing
 
@@ -1124,7 +1124,7 @@ db.transaction(async |tx| {
 # Ok(()) }
 ```
 
-`tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
+`tests/suite_i/grp_aw_correlate/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
 
 ## 87. Preloading rows you already hold
 
@@ -1247,7 +1247,7 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 # Ok(()) }
 ```
 
-`tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
+`tests/suite_j/grp_fixtures_ij/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
 `greatest_and_least`, `graph_parents`).
 
 ## 90. Dependent cascades that come back, and batches with a bound
@@ -1279,7 +1279,7 @@ landlord.destroy().on(db).await;            // Err(NotFound { model: "User" })
 # Ok(()) }
 ```
 
-`tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
+`tests/suite_j/grp_fixtures_ij/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
 
 Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
 the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
@@ -1353,7 +1353,7 @@ wheel.change().set(Wheel::wheelable, WheelWheelable::from(toy.id)).update().on(t
 # Ok(()) }
 ```
 
-A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/suite_g/grp_in_m/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
 
 ## 96. A through writer reads its link with the link's scope
 
@@ -1395,7 +1395,7 @@ already has its owner when its rules run (Rails sets the inverse while building)
 `#[validate(presence)]` on the child's foreign key holds although the owner has no key yet; the same
 relation with `inverse_of = false` fails with `Plain items owner can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
 
-`tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+`tests/suite_c/grp_m2_q5/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
 ## 99. Counters on a polymorphic reference, merged `from` and aliased joins
 
@@ -1471,7 +1471,7 @@ An aggregate-only select over a set that is empty by construction (an empty `IN`
 row (`COUNT(*)` is `0`). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
 over an empty set.
 
-`tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
+`tests/suite_i/grp_aw_correlate/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
 ## 104. A relation scope that removes the default scope
@@ -1504,7 +1504,7 @@ Car::query().includes(Car::all_bulbs).first().on(db).await?;            // the p
 # Ok(()) }
 ```
 
-`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `includes`, `eager_load` and `joins` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `includes`, `eager_load` and `joins` read the same scope. `tests/suite_j/grp_fixtures_ij/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
 
 ## 105. A through that keeps a count, writes a polymorphic source, and unscopes
 
@@ -1571,7 +1571,7 @@ A relation scope that unscopes a column takes the target's default-scope conditi
 link; one that unscopes `Clause::Order` drops the order of the links before it (a `DISTINCT`
 through over an ordered first link would otherwise sort by a column that is not selected).
 
-`tests/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
+`tests/suite_j/grp_fixtures_ij/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
 `a_scope_that_unscopes_reads_past_the_default_scope`).
 
 ## 107. Preloading rows you already hold, and what a preloader here does not do
@@ -1668,7 +1668,7 @@ Pin::query().includes(Pin::target).all().on(db).await?;                // pin.ta
 # Ok(()) }
 ```
 
-A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
+A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/suite_c/grp_m2_q5/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
 ## 114. A table read twice by `eager_load`, and joins inside relation scopes
 
@@ -1727,7 +1727,7 @@ let any = Shop::query().filter(Shop::hot_items.exists()).all().on(db).await?;
 # Ok(()) }
 ```
 
-`tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
+`tests/suite_g/grp_in_m/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
 statements. A `default_scope` that joins (`joins(..)`) is built: see [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model). Only the same-statement eager default
 (`includes(..).references(..)` that also loads the association) is not, for the reason given there.
 
@@ -1823,7 +1823,7 @@ and `allow_nil`. `counter_cache(column = col, active = false)` on a `has_many` i
 and `try_active_record_primary_key()` raise `Error::UnknownPrimaryKey { model, table }` for a model
 without a key, as Rails' readers do.
 
-`tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
+`tests/suite_j/grp_fixtures_ij/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
 `guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
 
 ## 127. `disable_joins`: a `through` read one statement per link
@@ -1880,7 +1880,7 @@ statement, and the relation's own scope the last one, as it does for a joined re
   links as row values (`(shop_id, order_id) IN ..`).
 - `disable_joins` without `through` is a compile error.
 
-`tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+`tests/suite_f/grp_d1838_dy/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
 
 ## 133. Composite keys end to end: key order and `through` writers
 
@@ -1940,7 +1940,7 @@ post.assoc(Post::tags).clear().on(db).await?;
 Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64).on(db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
-`tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
+`tests/suite_i/grp_aw_correlate/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
 ## 135. Partial records, a common table or a select read as the model's table, loaded `pluck`
 
@@ -2040,7 +2040,7 @@ let rows = Post::query()
 `loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
 const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
-`tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
+`tests/suite_c/grp_m2_q5/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
 
 ## 136. Eager loading and preload statement shape
 
@@ -2097,7 +2097,7 @@ read from its own join).
 A typed column names the first visit; a filter on the second visit is not addressable (use `eager_load_as` for a
 self-join of the root).
 
-`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
+`tests/suite_h/grp_e3_filter/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
 `limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
 
 ## 140. Association writers over a held target
@@ -2160,7 +2160,7 @@ impl Callbacks for Lesson {
 # Ok(()) }
 ```
 
-`tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
+`tests/suite_i/grp_aw_correlate/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
 ### Joining without the target's default scope
 
@@ -2184,7 +2184,7 @@ let eager = Post::query().includes(Post::special_comments.unscoped()).all().on(d
 # Ok(()) }
 ```
 
-The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` a `LEFT` one; both also drop the scope's own joins ([querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model)). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` a `LEFT` one; both also drop the scope's own joins ([querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model)). `tests/suite_d/grp_st_w4/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ### 140.5 Collection counters and commit-callback dedupe
 
@@ -2263,7 +2263,7 @@ assert_eq!(
 ```
 
 `dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
-association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
+association the check runs on the target rows the join reaches, as for `restrict` (`tests/suite_b/grp_a1_au/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
 
 ## 148. A scope on one link of a `through`
@@ -3057,7 +3057,7 @@ memo.assoc(Memo::main_tag).clear().on(db).await?;    // DELETE of the join row
 # Ok(()) }
 ```
 
-`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+`tests/suite_i/grp_aw_correlate/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
 
 ## 352. `limit_per_parent`: the first `n` rows of each parent in one preload
 
@@ -3097,7 +3097,7 @@ let books = Book::query()
 ```
 
 `Query::limit_per(partition, order, n)` is the same window on a query of the child model itself.
-`tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
+`tests/suite_b/grp_a1_au/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
 SQLite and Postgres.
 
 ## 353. `strict_loading`: rows that refuse a lazy association query
@@ -3243,7 +3243,7 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 - **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model) (a key subselect); the
   eager `LEFT JOIN` is not part of a write.
 
-`tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
+`tests/suite_b/grp_a1_au/ar_default_eager.rs` and `tests/suite_b/grp_a1_au/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
 
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count`
 
@@ -3287,7 +3287,7 @@ Pass the plain model rows (`Post::query().all().on(db)`); rows that carry other 
 `into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
 `count_for_keyed` is the map to look a parent up by. A composite-key parent is keyed by
 `CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
-null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
+null is left out of the map. `tests/suite_b/grp_a1_au/ar_count_keyed.rs` runs both on SQLite and Postgres.
 
 **A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
@@ -3347,7 +3347,7 @@ for post in &posts {
 # Ok(()) }
 ```
 
-`tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
+`tests/suite_b/grp_a1_au/ar_count_for.rs`, `tests/suite_b/grp_a1_au/ar_count_filtered.rs` and `tests/suite_b/grp_a1_au/ar_count_twice.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
 
 ## 358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes
@@ -3397,7 +3397,7 @@ assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
 **Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
 the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).
 
-`tests/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
+`tests/suite_b/grp_a1_au/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
 for a refused read.
 
 ## 420. `unscope(:group)` on a grouped query, and a relation scope that groups
@@ -3440,13 +3440,13 @@ let heavy = nest.related(Nest::big_birds).all().on(db).await?;
 # Ok(()) }
 ```
 
-`tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
+`tests/suite_h/grp_e3_filter/ea_scope_group.rs` and `tests/suite_a/grp_qgen_sr/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
 
 ## 421. A scoped link read twice by a `through` chain
 
 `related` of a `has_many … through` that reads a scoped table twice (Rails'
 `test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
-earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
+earlier read is the alias `<table>_1` and its scope names the alias. `tests/suite_h/grp_e3_filter/ea_through_alias.rs` runs
 `users[0].family_members` on SQLite and PostgreSQL.
 
 ## 427. A counter cache over a composite foreign key
@@ -3528,7 +3528,7 @@ Book::query().includes(Book::reviews).all().on(db).await?;
 # Ok(()) }
 ```
 
-`tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
+`tests/suite_f/grp_xc_xe/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
 
 ## 549. `has_many :through` writes and `source_type` as Rails
 
@@ -3539,7 +3539,7 @@ per-row path. The `source_type` test of a polymorphic through is written in the 
 (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`), as Rails writes it, so `Tag::videos.missing()` is a tag with
 no video tagging at all and not one with any other type. To filter on the join table's columns, read through `record.related_through(rel)`: the
 join model is in that query's scope. A nested through (`Country::pets`) reads and joins; it has no write methods (Rails raises
-`HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
+`HasManyThroughNestedAssociationsAreReadonly`). `tests/suite_f/grp_xc_xe/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
 
 ## 524. Association corpus findings: guild, estate, archive
@@ -3550,21 +3550,21 @@ SQLite and PostgreSQL. What they added:
 - **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
   `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
   the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
-  (`tests/xi_self_exists.rs`).
+  (`tests/suite_k/grp_xf_z1/xi_self_exists.rs`).
 - **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().set(Badge::title, "x"), db)` is
   `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
   on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
-  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
+  as itself, also on PostgreSQL (`tests/suite_k/grp_xf_z1/xi_has_one_assign.rs`).
 - **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
-  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
+  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/suite_k/grp_xf_z1/xi_destroyed_by_assoc.rs`).
 - **`find_each` and `find_in_batches` with loaded relations.** `Document::query().includes(Document::reviews).batch_size(500).find_each(async |doc| ..).on(db)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
-  (`tests/xi_find_each_includes.rs`).
+  (`tests/suite_k/grp_xf_z1/xi_find_each_includes.rs`).
 - **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
-  nothing (`tests/xi_strict_assoc_option.rs`).
+  nothing (`tests/suite_k/grp_xf_z1/xi_strict_assoc_option.rs`).
 
 ## 527. Association extensions through the proxy, `size` of any collection
 
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 556. `reload` keeps strict loading
 

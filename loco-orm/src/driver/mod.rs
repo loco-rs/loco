@@ -1,5 +1,5 @@
 //! Pools, connections, statement execution, row access and error translation. The
-//! only module that names `sqlx` (SPEC §1.3).
+//! only module that names `sqlx`.
 
 use std::time::Duration;
 
@@ -104,7 +104,9 @@ pub fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
 #[cfg(feature = "sqlite")]
 pub type SqlitePool = sqlite::Handle;
 #[cfg(feature = "sqlite")]
-pub type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
+pub type SqliteLease = slots::Lease<SqliteLink>;
+#[cfg(feature = "sqlite")]
+pub type SqliteLink = crate::hidden::Hidden<sqlx::SqliteConnection>;
 #[cfg(feature = "postgres")]
 pub type PgPool = slots::SlotPool<PgLink>;
 #[cfg(feature = "postgres")]
@@ -114,7 +116,7 @@ pub type PgLease = slots::Lease<PgLink>;
 /// statements from outside.
 #[cfg(feature = "postgres")]
 pub struct PgLink {
-    conn: sqlx::PgConnection,
+    conn: crate::hidden::Hidden<sqlx::PgConnection>,
     pid: i64,
 }
 
@@ -142,9 +144,9 @@ pub trait Raw {
 }
 
 #[cfg(feature = "sqlite")]
-impl Raw for sqlx::SqliteConnection {
+impl Raw for SqliteLink {
     async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
-        let sent = sqlx::raw_sql(statement_text(sql)?).execute(self);
+        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut **self);
         sent.await.map(|_| ())
     }
 }
@@ -152,7 +154,7 @@ impl Raw for sqlx::SqliteConnection {
 #[cfg(feature = "postgres")]
 impl Raw for PgLink {
     async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
-        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut self.conn);
+        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut *self.conn);
         sent.await.map(|_| ())
     }
 }
@@ -207,11 +209,11 @@ macro_rules! slot_conn {
                 })
             }
             fn ping(&mut self) -> slots::Fut<'_, bool> {
-                Box::pin(async move { sqlx::Connection::ping(&mut (*self)$(.$link)?).await.is_ok() })
+                Box::pin(async move { sqlx::Connection::ping(&mut *(*self)$(.$link)?).await.is_ok() })
             }
             fn close(self) -> slots::Fut<'static, ()> {
                 Box::pin(async move {
-                    let _ = sqlx::Connection::close(self$(.$link)?).await;
+                    let _ = sqlx::Connection::close(self$(.$link)?.into_inner()).await;
                 })
             }
             $($extra)*
@@ -221,12 +223,12 @@ macro_rules! slot_conn {
 
 #[cfg(feature = "sqlite")]
 slot_conn!(
-    sqlx::SqliteConnection;
+    SqliteLink;
     Dialect::Sqlite,
     fn ask_cancel_key(&mut self) -> slots::Fut<'_, Option<i64>> {
         Box::pin(async move {
             sqlx::query_scalar("SELECT loco_orm_interrupt_token()")
-                .fetch_one(&mut *self)
+                .fetch_one(&mut **self)
                 .await
                 .ok()
         })
@@ -496,7 +498,7 @@ impl Pool {
                     Err(conn) => conn,
                 };
                 Some(tokio::spawn(async move {
-                    sqlite::stream_into(&mut *conn, statement, tx).await;
+                    sqlite::stream_into(&mut **conn, statement, tx).await;
                 }))
             }
             #[cfg(feature = "postgres")]
@@ -625,7 +627,7 @@ pub enum Tx {
     #[cfg(feature = "postgres")]
     Postgres(Option<opentx::PgTx>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
-    /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
+    /// on the database yet (lazy transactions). Dropping it sends nothing.
     Pending(Conn),
     /// A savepoint on the connection of a pinned [`Db`](crate::Db), in place of a `BEGIN` on one
     /// of its own.
@@ -681,7 +683,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                sqlite::fetch(&mut *conn, statement).await
+                sqlite::fetch(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -713,7 +715,7 @@ impl Pool {
                 let waited = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
+                Ok((sqlite::fetch(&mut **conn, statement).await?, waited))
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -743,7 +745,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                sqlite::fetch_first(&mut *conn, statement).await
+                sqlite::fetch_first(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -771,7 +773,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                sqlite::execute(&mut *conn, statement).await
+                sqlite::execute(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => {
@@ -1095,7 +1097,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn, _) => {
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
-                key.fetch_one(&mut **conn).await.ok()
+                key.fetch_one(&mut ***conn).await.ok()
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, _) => conn
@@ -1111,7 +1113,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
-                let out = sqlite::fetch(&mut **conn, statement).await;
+                let out = sqlite::fetch(&mut ***conn, statement).await;
                 writer.ran(&joined, out.is_ok());
                 out
             }
@@ -1136,7 +1138,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
-                let out = sqlite::execute(&mut **conn, statement).await;
+                let out = sqlite::execute(&mut ***conn, statement).await;
                 writer.ran(&joined, out.is_ok());
                 out
             }
@@ -1298,7 +1300,7 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = sqlite::fetch(&mut **tx, statement).await;
+                let out = sqlite::fetch(&mut ***tx, statement).await;
                 tx.place().ran(&joined, out.is_ok());
                 out
             }
@@ -1331,7 +1333,7 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = sqlite::execute(&mut **tx, statement).await;
+                let out = sqlite::execute(&mut ***tx, statement).await;
                 tx.place().ran(&joined, out.is_ok());
                 out
             }
@@ -1509,7 +1511,7 @@ pub fn is_read(sql: &str) -> bool {
         .is_some_and(|w| w.eq_ignore_ascii_case("select"))
 }
 
-/// Map a driver error to the one error type (SPEC §8).
+/// Map a driver error to the one error type.
 pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
     translate_for(error, dialect, false)
 }

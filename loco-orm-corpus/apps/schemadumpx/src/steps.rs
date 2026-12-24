@@ -16,7 +16,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 type CallChain = (String, Vec<String>, Vec<(String, String)>);
-/// `t.string("s").limit(20).default("x")` -> (`string`, [`"s"`], [(`limit`, `20`), (`default`, `"x"`)]).
+/// `t.string("s").limit(20).default("x")` -> `("string", ["s"], [("limit", 20), ("default", "x")])`.
 fn call_chain(line: &str) -> Option<CallChain> {
     let line = line.trim().trim_end_matches(';');
     let rest = line

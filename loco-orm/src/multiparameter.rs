@@ -64,7 +64,7 @@ pub fn extract<'a>(
         let position: u32 = digits.parse().unwrap_or(0);
         if position > MAX_POSITION {
             errors.push(AssignmentError {
-                attribute: name.clone(),
+                attribute: name,
                 message: "Multiparameter attribute index too large".to_owned(),
             });
             continue;

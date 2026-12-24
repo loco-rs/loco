@@ -30,6 +30,8 @@ Take `TurboStreamRequest` to learn whether the request came from Turbo. Answer T
 use loco_rs::controller::turbo::{TurboStream, TurboStreamRequest};
 use loco_rs::prelude::*;
 
+use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
@@ -138,8 +140,10 @@ The connection stays open, and the stream sends a keep-alive comment every 15 se
 Anything holding an `AppContext` can broadcast. In a handler, render the fragment with the `ViewEngine` you already extract:
 
 ```rust
+use loco_rs::controller::turbo::{Broadcaster, TurboStream};
+
 let stream = TurboStream::prepend("posts", "")
-    .render(&v, "posts/_post.html", data!({ "post": post }))?;
+    .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
 Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 ```
 
@@ -161,7 +165,7 @@ let v = ctx
     .get::<engines::TeraView>()
     .ok_or_else(|| Error::string("no view engine in the shared store"))?;
 let stream = TurboStream::prepend("posts", "")
-    .render(&v, "posts/_post.html", data!({ "post": post }))?;
+    .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
 Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 ```
 

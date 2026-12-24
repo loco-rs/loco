@@ -62,7 +62,13 @@ Keep views separate from your models and convert at the edge:
 ```rust
 impl PostView {
     pub fn new(post: &Post) -> Self {
-        Self { id: post.id.into_inner(), title: post.title.clone(), status: post.status.into(), .. }
+        Self {
+            id: post.id.into_inner(),
+            title: post.title.clone(),
+            status: PostStatus::from(post.status.clone()),
+            price: post.price,
+            published_at: post.published_at,
+        }
     }
 }
 ```

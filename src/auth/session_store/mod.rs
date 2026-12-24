@@ -16,7 +16,7 @@
 //! the user and a generation counter; the token of generation `g` is
 //! `HMAC-SHA256(cookie signing key, series | g)`, so a database dump alone
 //! cannot mint one, and the current token can be handed out again (see
-//! [`SessionStore::restore`]). On a request with no live session, a valid
+//! `SessionStore::restore`). On a request with no live session, a valid
 //! remember cookie re-establishes the session and rotates the token by
 //! bumping the generation, with a compare-and-swap so parallel requests agree
 //! on one winner. The series has a fixed lifetime (`remember_for` from the

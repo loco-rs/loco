@@ -141,7 +141,7 @@ A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when 
 When you need real Rust, put it in a file. `ctx`, `db` and `args` are in scope, and so is `?`:
 
 ```rust
-use my_app::models::post::Post;
+use myapp::models::post::Post;
 
 let count = Post::count().await?;
 println!("{count} posts, arguments {args:?}");
