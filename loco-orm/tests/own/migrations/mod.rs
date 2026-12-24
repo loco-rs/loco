@@ -23,6 +23,7 @@ mod keys;
 mod names;
 mod order;
 mod postgres;
+mod prepared;
 mod rebuilt;
 mod runs;
 mod spelling;
