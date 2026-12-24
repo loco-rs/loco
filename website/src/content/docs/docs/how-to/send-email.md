@@ -156,6 +156,8 @@ Mailer jobs enqueue at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) —
 ```rust
 use loco_rs::prelude::*;
 
+use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+
 pub struct PasswordResetMailJob;
 
 impl Job for PasswordResetMailJob {
@@ -206,6 +208,7 @@ If mail is dispatched through a worker, set `workers.mode: ForegroundBlocking` i
 
 ```rust
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
 async fn registering_sends_a_welcome() -> Result<()> {

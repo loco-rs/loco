@@ -40,7 +40,7 @@ The response's `page_size` is the size that was used. One endpoint can have its 
 // `?page_size=5000` gives 1000 rows.
 pub async fn export(Query(p): Query<PaginationUpTo<1000>>) -> Result<Response> {
     let page = Post::query().order(Post::id).paginate(p.page, p.page_size).await?;
-    format::json(Pager::from(page.map(PostView::from)))
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 ```
 

@@ -78,7 +78,10 @@ Turn callbacks on with `callbacks` in the `#[model(..)]` attribute and implement
 
 ```rust
 #[model(crate = loco_rs::orm, timestamps, callbacks)]
-pub struct Tag { /* .. */ }
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
 
 impl Callbacks for Tag {
     // Normalise, or halt the write with `Err`.

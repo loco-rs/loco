@@ -91,7 +91,7 @@ CLIPPY_FLAGS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-id
 QUICK_STAGES=(fmt clippy lib-tests)
 # Ordered so each stage reuses what the previous one compiled.
 FULL_STAGES=(fmt tests conformance clippy docs hack loco-gen loco-new starters golden
-             examples agent-skill docs-syntax eval-refs semver deny)
+             examples agent-skill docs-syntax snippets eval-refs semver deny)
 
 # ---------------------------------------------------------------- services
 
@@ -336,6 +336,11 @@ stage_examples() {
 
 stage_agent-skill() { run cargo run -q -p xtask -- agent-skill --check; }
 stage_docs-syntax() { run cargo run -q -p xtask -- docs-syntax; }
+# Every Rust block of the skill and of the website's docs, compiled in a new app.
+stage_snippets() {
+  run cargo run -q -p xtask -- agent-skill-snippets
+  run cargo run -q -p xtask -- docs-snippets
+}
 stage_eval-refs()   { run cargo run -q -p xtask -- eval --check-references; }
 
 stage_semver() {

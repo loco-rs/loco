@@ -19,7 +19,7 @@ loco-rs = { version = "*", features = ["testing"] }
 `boot_test::<App>()` boots the app in the `test` environment. `app.request` is an [axum-test](https://crates.io/crates/axum-test) `TestServer` over your routes, and everything the test writes is rolled back when it ends.
 
 ```rust
-use demo::app::App;
+use myapp::app::App;
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]

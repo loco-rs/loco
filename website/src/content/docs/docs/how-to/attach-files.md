@@ -18,7 +18,7 @@ This writes the migration for the `loco_blobs` and `loco_attachments` tables and
 
 ## 2. Declare the attachment
 
-```rust,ignore
+```rust
 #[model(crate = loco_rs::orm, timestamps)]
 #[has_one_attached(avatar)]
 #[has_many_attached(photos)]
@@ -30,8 +30,10 @@ pub struct User {
 
 ## 3. Take an upload
 
-```rust,ignore
+```rust
 use loco_rs::{attachments::Upload, prelude::*};
+
+use crate::models::user::User;
 
 pub async fn avatar(Path(id): Path<Id<User>>, mut form: axum::extract::Multipart) -> Result<Response> {
     let user = User::find(id).await?;
@@ -48,7 +50,7 @@ pub async fn avatar(Path(id): Path<Id<User>>, mut form: axum::extract::Multipart
 
 ## 4. Show and remove files
 
-```rust,ignore
+```rust
 if user.avatar().attached().await? {
     let src = user.avatar().url(&ctx)?;   // no query: safe in a list
 }
@@ -66,7 +68,7 @@ To send files straight to storage, draw the direct upload routes in `src/routes.
 
 Anyone who reaches that `POST` can store files, so draw them behind your authentication:
 
-```rust,ignore
+```rust
 routes.scope("/", |signed_in| {
     signed_in.layer(RequireAuthentication);
     loco_rs::attachments::direct_upload_routes(signed_in);

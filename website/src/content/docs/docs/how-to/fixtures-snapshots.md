@@ -90,7 +90,7 @@ async fn can_find_by_email() {
 
 ## HTML assertions with `select()`
 
-For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers (`src/testing/selector.rs`) instead. All of them panic with a descriptive message on failure, so they read like normal assertions:
+For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers (`src/testing/selector.rs`) instead. All of them panic with a descriptive message on failure, so they read like normal assertions. They need the `testing-html` feature: in `[dev-dependencies]`, give `loco-rs` `features = ["testing-html"]` in place of `["testing"]`:
 
 ```rust
 use loco_rs::testing::prelude::*;

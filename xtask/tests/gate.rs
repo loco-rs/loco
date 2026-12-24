@@ -360,6 +360,26 @@ fn lints_and_docs_are_the_commands_of_ci() {
     );
 }
 
+#[test]
+fn the_snippets_of_the_docs_and_of_the_skill_are_compiled() {
+    let run = Scratch::new("snippets").gate(&["snippets"], &[]);
+    let listed = Scratch::new("snippets-list").gate(&["--list"], &[]);
+    assert!(listed.text().contains("snippets"), "{}", listed.text());
+    for command in ["agent-skill-snippets", "docs-snippets"] {
+        workflow_command(
+            ".github/workflows/docs.yml",
+            &format!("cargo run -p xtask -- {command}"),
+        );
+        assert!(
+            run.calls
+                .iter()
+                .any(|c| c.ends_with(&format!("xtask -- {command}"))),
+            "{command}: {}",
+            run.text()
+        );
+    }
+}
+
 /// A feature list written down in the gate or in CI goes stale silently where
 /// nothing builds it; each name in one exists.
 #[test]

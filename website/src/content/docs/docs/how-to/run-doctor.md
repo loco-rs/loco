@@ -96,15 +96,27 @@ Some of these stop earlier. `perform_later` returns an error for a job that `Hoo
 If you ship a custom [`Initializer`](/docs/how-to/add-middleware), implement its `check` method and `doctor` will pick it up automatically — no extra wiring needed:
 
 ```rust
-use loco_rs::doctor::{Check, CheckStatus};
+use loco_rs::{
+    doctor::{Check, CheckStatus},
+    prelude::*,
+};
 
-async fn check(&self, app_context: &AppContext) -> loco_rs::Result<Option<Check>> {
-    // return None to opt out, or Some(Check { .. }) to report a result
-    Ok(Some(Check {
-        status: CheckStatus::Ok,
-        message: "connected".to_string(),
-        description: None,
-    }))
+pub struct SearchInitializer;
+
+#[async_trait]
+impl Initializer for SearchInitializer {
+    fn name(&self) -> String {
+        "search".to_string()
+    }
+
+    async fn check(&self, _ctx: &AppContext) -> Result<Option<Check>> {
+        // return None to opt out, or Some(Check { .. }) to report a result
+        Ok(Some(Check {
+            status: CheckStatus::Ok,
+            message: "connected".to_string(),
+            description: None,
+        }))
+    }
 }
 ```
 

@@ -31,6 +31,10 @@ It keeps going after a failure and lists every failure at the end. A test that s
 counts as a failure, because its stage says it ran. The head of the script lists the stages,
 the settings and the tools it needs.
 
+Every Rust block of the website's docs compiles in a new app. After editing a page, run
+`cargo run -p xtask -- docs-snippets <page>`; `xtask/docs-app/README.md` says how a block gets
+the names its page talks about.
+
 For one crate, `cargo test -p <crate> --all-features` is enough. Tests that need something
 outside the process say so with an environment variable, and skip themselves without it:
 

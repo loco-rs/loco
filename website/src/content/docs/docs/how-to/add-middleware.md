@@ -109,6 +109,8 @@ Then use the extractor for a middleware that exposes one, e.g. `RemoteIP`:
 ```rust
 use loco_rs::prelude::*;
 
+use crate::{models::post::Post, views::posts::PostView};
+
 #[debug_handler]
 pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");

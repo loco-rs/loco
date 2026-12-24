@@ -122,7 +122,7 @@ are matched in step 13. A file may contain the same steps written differently,
 because an applied migration does not run again; new databases (tests, a new
 laptop) are built from it, so it must describe the same tables.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before: migration/src/m20261222_101823_posts.rs
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
@@ -146,7 +146,9 @@ impl MigrationTrait for Migration {
         drop_table(m, "posts").await
     }
 }
+```
 
+```rust
 // after: src/migrations/m20261222_101823_posts.rs
 use loco_rs::orm::migrate::prelude::*;
 
@@ -213,7 +215,7 @@ work with the same models; nothing has to be converted on PostgreSQL.
 
 List the files, in order, in `src/migrations/mod.rs`:
 
-```rust
+```rust no-syntax-check="declares the files of the migrations"
 loco_rs::orm::migrations!(crate = loco_rs::orm;
     m20220101_000001_users,
     m20261222_101823_posts,
@@ -334,7 +336,7 @@ relations and validations on it. Its file is named after the struct, as in
 Rails: `src/models/user.rs`, not `users.rs`. The generators look for models
 under that name.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before: src/models/users.rs, beside the generated _entities/users.rs
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
 
@@ -365,7 +367,9 @@ impl ActiveModelBehavior for ActiveModel {
         }
     }
 }
+```
 
+```rust
 // after: src/models/user.rs
 fn new_api_key() -> String {
     format!("lo-{}", Uuid::new_v4())
@@ -442,7 +446,7 @@ Queries name no database: they run on the request's. Remove the `db` argument
 from your own finders too, and `users::Model` becomes `User` everywhere, in
 mailers, tasks and views as well.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 impl Model {
     pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
@@ -459,7 +463,9 @@ let mut user = user.into_active_model();
 user.name = Set(name);
 let user = user.update(&txn).await?;
 txn.commit().await?;
+```
 
+```rust
 // after
 impl User {
     pub async fn find_by_email(email: &str) -> ModelResult<Self> {
@@ -475,7 +481,7 @@ let user = transaction(async |_tx| {
 The methods of `impl ActiveModel` move to `impl User`, and their callers drop
 `.into_active_model()`:
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 impl ActiveModel {
     pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
@@ -484,7 +490,9 @@ impl ActiveModel {
     }
 }
 user.into_active_model().verified(&ctx.db).await?;
+```
 
+```rust
 // after
 impl User {
     pub async fn verified(self) -> ModelResult<Self> {
@@ -503,7 +511,7 @@ method can call it too. The block may return `ModelResult`.
 If the model signs users in, `Authenticable` becomes `SessionUser`, which names
 no database:
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 #[async_trait]
 impl Authenticable for Model {
@@ -514,7 +522,9 @@ impl Authenticable for Model {
         Self::find_by_pid(db, claims_key).await
     }
 }
+```
 
+```rust
 // after
 #[async_trait]
 impl SessionUser for User {
@@ -549,7 +559,7 @@ error. The full list is in [Query API mapping](#query-api-mapping).
 Controllers no longer have a `routes()` function. Handlers are `pub`, and
 `src/routes.rs` draws them all.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before: src/controllers/posts.rs
 async fn list(State(ctx): State<AppContext>) -> Result<Response> { /* .. */ }
 
@@ -569,7 +579,9 @@ fn routes(_ctx: &AppContext) -> AppRoutes {
         .add_route(controllers::posts::routes())
         .add_route(controllers::auth::routes())
 }
+```
 
+```rust
 // after: src/routes.rs
 use loco_rs::prelude::*;
 
@@ -585,7 +597,9 @@ pub fn draw(routes: &mut RouteSet) {
     });
     routes.get("/", controllers::page::index);
 }
+```
 
+```rust
 // after: src/app.rs
 fn routes(routes: &mut RouteSet) {
     routes::draw(routes);
@@ -609,7 +623,7 @@ each `PUT` of `resources!`, `/up` and `/_loco/jobs`.
 
 ### Step 7: controllers
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 #[debug_handler]
 async fn list(
@@ -625,7 +639,9 @@ async fn list(
     .await?;
     Ok(Json(Page::from_query(res)))
 }
+```
 
+```rust
 // after
 #[debug_handler(state = AppContext)]
 pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostDto>>> {
@@ -681,7 +697,7 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
 
 ### Step 8: views and DTOs
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 use sea_orm::prelude::{Date, DateTimeWithTimeZone};
 
@@ -690,7 +706,9 @@ impl From<posts::Model> for PostDto {
         Self { id: m.id, user_id: m.user_id, created_at: m.created_at }
     }
 }
+```
 
+```rust
 // after
 use chrono::NaiveDate;
 use loco_rs::orm::Timestamp;
@@ -714,14 +732,16 @@ The templates and `mail_template` are unchanged, and so is `impl Mailer`, with i
 `mail(action, locals)` now starts a message from a template. The model type in
 the arguments differs too:
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 use crate::models::users;
 pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> { /* .. */ }
+```
 
+```rust
 // after
-use crate::models::users::User;
-pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> { /* .. */ }
+use crate::models::user::User;
+pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> { todo!() }
 ```
 
 - `ctx.mailer` is no longer an `Option`: drop the `.unwrap()` or `if let`.
@@ -734,7 +754,7 @@ A job names the type in `Hooks::jobs`, and the queue finds it by its **name**.
 Jobs that 1.x queued run in 2.0 when a job with the same name takes the same
 arguments, so keep both.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before: src/workers/report.rs
 pub struct Worker {
     pub ctx: AppContext,
@@ -752,14 +772,16 @@ impl BackgroundWorker<WorkerArgs> for Worker {
 }
 
 Worker::perform_later(&ctx, WorkerArgs {}).await?;
+```
 
+```rust
 // after: src/jobs/report.rs
 pub struct Report;
 
 impl Job for Report {
     type Args = Json<ReportArgs>;
 
-    async fn perform(ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> { /* .. */ }
+    async fn perform(ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> { todo!() }
 }
 
 Report::perform_later(&ctx, &Json(ReportArgs {})).await?;
@@ -777,18 +799,23 @@ returned an empty list.
 
 Tasks lose `#[async_trait]` and are otherwise unchanged:
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 #[async_trait]
 impl Task for UserDelete { /* .. */ }
+```
 
+```rust
 // after
-impl Task for UserDelete { /* .. */ }
+impl Task for UserDelete {
+    fn task(&self) -> TaskInfo { todo!() }
+    async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> { todo!() }
+}
 ```
 
 ### Step 11: `app.rs`, `main.rs` and `lib.rs`
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before: src/app.rs
 #[async_trait]
 impl Hooks for App {
@@ -813,7 +840,9 @@ impl Hooks for App {
         Ok(())
     }
 }
+```
 
+```rust
 // after: src/app.rs
 impl Hooks for App {
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
@@ -872,7 +901,7 @@ impl Hooks for App {
 `serial_test`, `seed::<App>` and the `_with_create_db` variants are gone. Your
 model's queries run inside `app.scope(..)`, and inside `request` as they are.
 
-```rust no-syntax-check="before and after in one block"
+```rust no-syntax-check="code for Loco 1.x"
 // before
 #[tokio::test]
 #[serial]
@@ -882,7 +911,9 @@ async fn can_find_by_email() {
     let user = Model::find_by_email(&boot.app_context.db, "user1@example.com").await;
     assert!(user.is_ok());
 }
+```
 
+```rust
 // after
 #[tokio::test]
 async fn can_find_by_email() {
@@ -1187,7 +1218,7 @@ auth:
 
 `BackgroundWorker`, `Hooks::connect_workers` and `cargo loco generate worker` are gone. Before:
 
-```rust no-syntax-check="1.x code"
+```rust no-syntax-check="code for Loco 1.x"
 pub struct DownloadWorker { pub ctx: AppContext }
 
 #[async_trait]
@@ -1275,7 +1306,7 @@ There is no `src/models/_entities/` and no `cargo loco db entities`. For each
 `src/models/<name>.rs`:
 
 ```rust
-use super::users::User;
+use super::user::User;
 use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm)]
@@ -1314,7 +1345,7 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    `t.string(..).null()`, `t.timestamps()` and so on.
 2. List them in `src/migrations/mod.rs`:
 
-   ```rust
+   ```rust no-syntax-check="declares the files of the migrations"
    loco_rs::orm::migrations!(crate = loco_rs::orm;
        m20220101_000001_users,
        // inject-above (do not remove this comment)
@@ -1716,7 +1747,7 @@ if your tests asserted the old `500`s, update them to the corrected codes.
 Background jobs now support a **priority** (higher numbers run first). You can
 enqueue with an explicit priority:
 
-```rust
+```rust no-syntax-check="code for Loco 1.0"
 DownloadWorker::perform_later_with_priority(&ctx, args, Some(42)).await?;
 ```
 
@@ -1740,7 +1771,7 @@ Mailer jobs enqueue at priority `100` by default; override per mailer via
 .await?;` simply ignores the returned id. Capture it when you want to track
 status:
 
-```rust
+```rust no-syntax-check="code for Loco 1.0"
 let job_id = DownloadWorker::perform_later(&ctx, args).await?;
 ```
 
@@ -1774,9 +1805,12 @@ are now one `storage::strategies::replicated::ReplicatedStrategy` with a single
 
 ```rust
 // MirrorStrategy::new(p, s, MirrorAll)  ->
-ReplicatedStrategy::mirror(p, s, FailurePolicy::FailIfAny);
+ReplicatedStrategy::mirror(p, s, FailurePolicy::FailIfAny)
+```
+
+```rust
 // BackupStrategy::new(p, s, BackupAll)  ->
-ReplicatedStrategy::backup(p, s, FailurePolicy::FailIfAny);
+ReplicatedStrategy::backup(p, s, FailurePolicy::FailIfAny)
 ```
 
 Old `FailureMode` maps: `AllowMirrorFailure` / `AllowBackupFailure` → `AllowAll`,
@@ -1862,7 +1896,7 @@ Email templates render through a full Tera instance (so they support inheritance
 and shared templates). Standard usage via `Mailer::mail_template` is unchanged; if
 you called `Template::new(dir)` directly, add `?`:
 
-```rust
+```rust no-syntax-check="code for Loco 1.0"
 let tpl = Template::new(dir)?;
 ```
 
@@ -1979,7 +2013,7 @@ The cache API has been refactored to support storing and retrieving any serializ
 
 **Before:**
 
-```rust
+```rust no-syntax-check="code for Loco 0.15"
 // Get a string value from cache
 let value = cache.get("key").await?;
 
@@ -2053,7 +2087,7 @@ Client applications should be prepared to handle both 401 and 500 status codes d
 
 ### Server side rendering
 We had some changes in Tera template. go to `src/initializers/view_engine.rs` and replace the `after_routes` function with:
-```rust
+```rust no-syntax-check="code for Loco 0.16"
 async fn after_routes(&self, router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter> {
         let tera_engine = if std::path::Path::new(I18N_DIR).exists() {
             let arc = std::sync::Arc::new(
@@ -2162,7 +2196,7 @@ The `boot` hook function now accepts an additional Config parameter. The functio
 
 From
 
-```rust
+```rust no-syntax-check="code for Loco 0.13"
 async fn boot(mode: StartMode, environment: &Environment) -> Result<BootResult> {
      create_app::<Self, Migrator>(mode, environment).await
 }
@@ -2170,7 +2204,7 @@ async fn boot(mode: StartMode, environment: &Environment) -> Result<BootResult> 
 
 To:
 
-```rust
+```rust no-syntax-check="code for Loco 0.14"
 async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
      create_app::<Self, Migrator>(mode, environment, config).await
 }
@@ -2204,14 +2238,14 @@ The `truncate` and `seed` functions now receive `AppContext` instead of `Databas
 
 From
 
-```rust
+```rust no-syntax-check="code for Loco 0.13"
 async fn truncate(db: &DatabaseConnection) -> Result<()> {}
 async fn seed(db: &DatabaseConnection, base: &Path) -> Result<()> {}
 ```
 
 To
 
-```rust
+```rust no-syntax-check="code for Loco 0.14"
 async fn truncate(ctx: &AppContext) -> Result<()> {}
 async fn seed(_ctx: &AppContext, base: &Path) -> Result<()> {}
 ```
