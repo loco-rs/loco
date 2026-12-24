@@ -369,6 +369,11 @@ async fn sql_gives_rows_or_a_count() {
                 eval(s, r#"sql("UPDATE console_posts SET title = 'x'")"#).unwrap(),
                 json!(1)
             );
+            // Not the count of the statement before it.
+            assert_eq!(
+                eval(s, r#"sql("CREATE TABLE console_extra (id INTEGER)")"#).unwrap(),
+                json!(0)
+            );
         })
         .await;
     }

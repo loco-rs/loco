@@ -676,7 +676,6 @@ enum DbCommands {
     Migrate,
     /// Roll back the last migration, or add a number to roll back several
     /// (i.e. `rollback 2`)
-    #[command(alias = "down")]
     Rollback {
         /// The number of migrations to rollback
         #[arg(default_value_t = 1)]
@@ -1458,7 +1457,28 @@ async fn database_before_boot<H: Hooks>(
             }
             Ok(None)
         }
-        _ => Ok(None),
+        // These build a schema; SQLite makes the file they need.
+        DbCommands::Migrate | DbCommands::Reset | DbCommands::Seed { .. } => Ok(None),
+        DbCommands::Schema {
+            command: Some(SchemaCommands::Load),
+        } => Ok(None),
+        // To the others an empty database is no answer, and connecting would leave
+        // one behind. PostgreSQL refuses the connection by itself.
+        _ => {
+            let uri = &config.database.uri;
+            let exists = !uri.starts_with("sqlite:")
+                || loco_orm::Db::database_exists(uri)
+                    .await
+                    .map_err(Error::from)?;
+            if !exists {
+                return Err(
+                    CliError::new("database_unreachable", format!("{uri} does not exist")).hint(
+                        connect_hint(Some(loco_orm::error::ConnectReason::UnknownDatabase)),
+                    ),
+                );
+            }
+            Ok(None)
+        }
     }
 }
 
@@ -2218,6 +2238,14 @@ impl From<Error> for CliError {
                 Self::new("database_unreachable", err.to_string())
                     .hint(connect_hint(Some(UnknownDatabase)))
             }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::MigrationDirty { .. }) => {
+                Self::new("migration_dirty", err.to_string()).hint(
+                    "finish or undo its work in the database by hand, then record which: \
+                     `loco_rs::db::migrator::<App>(&ctx.db).repair(version, Mark::Applied)`, or \
+                     `Mark::Reverted`, in a script for `cargo loco runner`",
+                )
+            }
             Error::IO(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
                 Self::new("address_in_use", e.to_string()).hint(
                     "stop the other process, or pass `--port <PORT>` (`server.port` in \
@@ -2912,7 +2940,7 @@ mod tests {
             RunDbCommand::Down(1)
         ));
         assert!(matches!(
-            db_command(&["loco", "db", "down", "3"]),
+            db_command(&["loco", "db", "rollback", "3"]),
             RunDbCommand::Down(3)
         ));
         assert!(matches!(

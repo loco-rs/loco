@@ -161,7 +161,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 | `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
 | `reset` | — | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does |
-| `status` | — | Show migration status |
+| `status` | — | Show migration status. Ends with status 1 when a migration stopped half way |
 | `truncate` | — | Truncate table data without dropping tables |
 | `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
 | `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |

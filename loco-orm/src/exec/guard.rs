@@ -300,6 +300,16 @@ fn leading_keyword(sql: &str) -> &str {
     &rest[..end]
 }
 
+/// Whether SQLite counts the rows a statement changes: not those of a `CREATE`, a `PRAGMA`
+/// or a `BEGIN`.
+#[cfg(feature = "sqlite")]
+pub(crate) fn counts_changes(sql: &str) -> bool {
+    let word = leading_keyword(sql);
+    ["insert", "update", "delete", "replace", "with"]
+        .iter()
+        .any(|change| word.eq_ignore_ascii_case(change))
+}
+
 /// Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`,
 /// `EXPLAIN`, `SHOW`, `PRAGMA` and the transaction verbs. Everything else is a write.
 #[must_use]

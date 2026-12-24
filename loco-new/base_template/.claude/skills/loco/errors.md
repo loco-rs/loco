@@ -189,7 +189,7 @@ before that:
 | Said at boot | Then, at the first query |
 |---|---|
 | `` `SluggedPost.slug`: the table `posts` has no such column. Write the migration that adds it, or run `cargo loco db migrate` `` | `database error: no such column: posts.slug` on SQLite, `database error: column posts.slug does not exist` on PostgreSQL |
-| `` `Comment`: the table `comments` does not exist. Write the migration that creates it, or run `cargo loco db migrate` `` | `database error: no such table: comments` on SQLite, `database error: relation "comments" does not exist` on PostgreSQL |
+| `` `Comment`: the table `comments` does not exist. Run `cargo loco db prepare`, or write the migration that creates it `` | `database error: no such table: comments` on SQLite, `database error: relation "comments" does not exist` on PostgreSQL |
 | `` `Post.subtitle`: the column accepts NULL, and reading one fails. Declare the field as an `Option`, or make the column NOT NULL in a migration `` | `cannot decode Post.subtitle: NULL in a column declared NOT NULL`, at the first row that has a `NULL` |
 
 Related compile errors, all from the `#[model]` struct:

@@ -380,7 +380,7 @@ features = ["testing", "testing-html", "postgres", "oauth"]
 # or a program the command starts prints. Already in the tree through tokio's
 # and tempfile's dependencies.
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "stdio"], optional = true }
+rustix = { version = "1", default-features = false, features = ["std", "stdio", "process"], optional = true }
 
 [build-dependencies]
 # The `loco` CLI's library, for the templates `app update` compares with. Exactly

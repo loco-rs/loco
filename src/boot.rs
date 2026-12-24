@@ -514,6 +514,19 @@ async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
     Ok(())
 }
 
+/// Says so when fewer migrations than asked for could be rolled back.
+#[cfg(loco_db)]
+fn say_rolled_back(done: usize, asked: u32) {
+    if asked == 0 || done >= asked as usize {
+        return;
+    }
+    if done == 0 {
+        say!("nothing to roll back: no migration is applied");
+    } else {
+        say!("{done} of {asked} migrations rolled back: no other one is applied");
+    }
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -527,10 +540,13 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             crate::doctor::warn_of_schema::<H>(&app_context.db).await;
         }
         RunDbCommand::Down(steps) => {
-            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            say_rolled_back(migrator.down(steps).await?.len(), steps);
         }
         RunDbCommand::Redo(steps) => {
-            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            // Each one went down and up.
+            say_rolled_back(migrator.redo(steps).await?.len() / 2, steps);
         }
         RunDbCommand::Reset => {
             // Before the reset empties the database.
@@ -546,6 +562,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             crate::doctor::check_migrations::<H>()?;
             say!("{}", db::status_table::<H>(&app_context.db).await?);
             db::say_unconverted_values(&app_context.db).await?;
+            db::refuse_dirty::<H>(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");

@@ -27,6 +27,7 @@ fn fail(e: &crate::Error) -> CliError {
 
 /// `credentials show`: the decrypted YAML.
 pub fn show(env: &Environment) -> Result<Reply, CliError> {
+    remove_leftovers(None);
     let files = files_for(env);
     let yaml = files.decrypt().map_err(|e| fail(&e))?.ok_or_else(|| {
         CliError::not_found(
@@ -57,6 +58,10 @@ pub fn edit(env: &Environment, from_file: Option<&Path>, yes: bool) -> Result<Re
             "run it in a terminal, or pass the new contents with `--from-file <yaml>` (`-` \
              for stdin)",
         ));
+    }
+    // With an editor, `PrivateDir::create` does it.
+    if from_file.is_some() {
+        remove_leftovers(None);
     }
     let input = from_file.map(read_input).transpose()?;
     let created_key = files.ensure_key().map_err(|e| fail(&e))?;
@@ -151,59 +156,14 @@ impl PrivateDir {
             let lock = std::fs::File::open(&path)
                 .and_then(|lock| lock.try_lock().map(|()| lock).map_err(Into::into))
                 .inspect_err(|_| drop(std::fs::remove_dir(&path)))?;
-            let dir = Self { path, _lock: lock };
-            dir.remove_leftovers()?;
-            Ok(dir)
+            remove_leftovers(Some(&path));
+            Ok(Self { path, _lock: lock })
         }
         #[cfg(not(unix))]
         {
             std::fs::create_dir(&path)?;
             Ok(Self { path })
         }
-    }
-
-    /// Removes the folders that killed runs left behind. A folder goes only
-    /// when it is certainly one of them: the exact name, a real folder of the
-    /// same user with the same mode, no run holding its lock, and in it only
-    /// the credentials file and what editors put beside it.
-    #[cfg(unix)]
-    fn remove_leftovers(&self) -> std::io::Result<()> {
-        use std::os::unix::fs::MetadataExt;
-        let own = std::fs::symlink_metadata(&self.path)?;
-        let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
-            return Ok(());
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Ok(found) = std::fs::symlink_metadata(&path) else {
-                continue;
-            };
-            if path == self.path
-                || !is_temp_name(&entry.file_name())
-                || !found.is_dir()
-                || found.uid() != own.uid()
-                || found.mode() != own.mode()
-            {
-                continue;
-            }
-            let Ok(lock) = std::fs::File::open(&path) else {
-                continue;
-            };
-            if lock.try_lock().is_err() || !holds_only_credentials(&path) {
-                continue;
-            }
-            match std::fs::remove_dir_all(&path) {
-                Ok(()) => crate::say::say_err!(
-                    "removed {}, left by an earlier `credentials edit` that was killed",
-                    path.display()
-                ),
-                Err(e) => crate::say::say_err!(
-                    "warning: could not remove {}, which holds decrypted credentials: {e}",
-                    path.display()
-                ),
-            }
-        }
-        Ok(())
     }
 }
 
@@ -212,6 +172,53 @@ impl Drop for PrivateDir {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
+
+/// Removes the folders that killed runs left behind, except `own`. A folder
+/// goes only when it is certainly one of them: the exact name, a real folder of
+/// this user with the mode it was made with, no run holding its lock, and in it
+/// only the credentials file and what editors put beside it.
+#[cfg(unix)]
+fn remove_leftovers(own: Option<&Path>) {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    let user = rustix::process::geteuid().as_raw();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(found) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if own == Some(path.as_path())
+            || !is_temp_name(&entry.file_name())
+            || !found.is_dir()
+            || found.uid() != user
+            || found.mode() & 0o777 != 0o700
+        {
+            continue;
+        }
+        let Ok(lock) = std::fs::File::open(&path) else {
+            continue;
+        };
+        if lock.try_lock().is_err() || !holds_only_credentials(&path) {
+            continue;
+        }
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => crate::say::say_err!(
+                "removed {}, left by an earlier `credentials edit` that was killed",
+                path.display()
+            ),
+            Err(e) => crate::say::say_err!(
+                "warning: could not remove {}, which holds decrypted credentials: {e}",
+                path.display()
+            ),
+        }
+    }
+}
+
+/// Nothing tells a killed run's folder from a live one's here.
+#[cfg(not(unix))]
+const fn remove_leftovers(_own: Option<&Path>) {}
 
 #[cfg(unix)]
 fn is_temp_name(name: &std::ffi::OsStr) -> bool {
@@ -244,7 +251,7 @@ fn holds_only_credentials(dir: &Path) -> bool {
 }
 
 /// Removes `dir` when a signal is about to end the process, which would not
-/// run `Drop`. SIGKILL cannot be caught: [`PrivateDir::remove_leftovers`].
+/// run `Drop`. SIGKILL cannot be caught: [`remove_leftovers`].
 ///
 /// It has a thread of its own, since the command blocks on the editor.
 #[cfg(unix)]
@@ -329,7 +336,7 @@ fn run_editor(before: &str) -> Result<String, CliError> {
     } else {
         before
     };
-    crate::credentials::write_private(&path, template, true)
+    crate::credentials::write_private(&path, template)
         .map_err(|e| CliError::new("io_error", e.to_string()))?;
 
     loop {

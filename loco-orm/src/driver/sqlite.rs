@@ -565,7 +565,12 @@ where
         .execute(executor)
         .await
         .map_err(|e| failed(e, &sql, false, started))?;
-    Ok(done.rows_affected())
+    // `sqlite3_changes` is still that of the statement before one that changes no row.
+    Ok(if crate::exec::counts_changes(&sql) {
+        done.rows_affected()
+    } else {
+        0
+    })
 }
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {

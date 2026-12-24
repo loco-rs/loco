@@ -394,6 +394,21 @@ fn credentials_round_trip_and_config_masks_them() {
     assert_eq!(value["changed"], true);
     let (value, _) = run_in_copy(&["credentials", "show"]);
     assert_eq!(value["credentials"]["smtp"]["password"], "hunter2-hunter2");
+    // It is made to be committed and read by the server's user; the key is not.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |file: &str| {
+            let path = dir.join("config").join(file);
+            std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+        };
+        assert_eq!(
+            mode("credentials/test.yml.enc"),
+            mode("test.yaml") | 0o200,
+            "as any new file"
+        );
+        assert_eq!(mode("credentials/test.key"), 0o600);
+    }
     // The encrypted file does not hold the secret.
     let enc = std::fs::read_to_string(dir.join("config/credentials/test.yml.enc")).unwrap();
     assert!(!enc.contains("hunter2"));
@@ -1115,6 +1130,36 @@ fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
     assert!(!live[0].exists());
 }
 
+/// Every `credentials` command removes what a killed `edit` left, not only the
+/// one that opens an editor.
+#[cfg(target_os = "linux")]
+#[test]
+fn every_credentials_command_removes_a_leftover() {
+    let name = "leftover_any";
+    let dir = scratch().join(name);
+    for args in [&["show"][..], &["edit", "--from-file", "in.yml"]] {
+        let mut killed = Editing::start(name);
+        killed.stop("KILL");
+        let left = killed.folders();
+        assert_eq!(left.len(), 1, "nothing can clean up after SIGKILL");
+        std::fs::write(dir.join("in.yml"), "a: b\n").unwrap();
+        let out = Command::new(binary())
+            .arg("credentials")
+            .args(args)
+            .current_dir(&dir)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", dir.join("config"))
+            .env("TMPDIR", dir.join("tmp"))
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!left[0].exists(), "{args:?}: {said}");
+        assert!(said.contains(left[0].to_str().unwrap()), "{args:?}: {said}");
+    }
+}
+
 /// `BackgroundAsync` runs jobs inside the process, so a command that queues one
 /// must not end before it.
 #[test]
@@ -1605,6 +1650,64 @@ fn a_database_that_is_down_has_a_hint() {
     ] {
         let (value, code) = app.json(args);
         assert_eq!(code, 0, "{args:?}: {value}");
+    }
+}
+
+/// What is left undone is said, and `db status` fails on a migration that
+/// stopped half way, which blocks every other one.
+#[test]
+fn rollback_and_status_say_what_is_wrong() {
+    for app in AppCopy::each("rollback") {
+        let said = |args: &[&str]| {
+            let (value, code) = app.json(args);
+            (value.to_string(), code)
+        };
+        if app.uri.starts_with("sqlite:") {
+            let (text, code) = said(&["db", "status"]);
+            assert_eq!(code, 1, "{text}");
+            assert!(text.contains("db prepare"), "{text}");
+            assert!(!app.dir.join("app.sqlite").exists(), "`status` made it");
+        }
+        assert_eq!(said(&["db", "prepare"]).1, 0);
+        assert_eq!(said(&["db", "down"]).1, 2, "`down` is no command");
+
+        let (text, code) = said(&["db", "rollback", "2"]);
+        assert_eq!((text.matches("reverted").count(), code), (2, 0), "{text}");
+        assert!(!text.contains("nothing"), "{text}");
+        let (text, code) = said(&["db", "rollback", "50"]);
+        assert_eq!(code, 0, "{text}");
+        let reverted = text.matches("reverted").count();
+        assert!(
+            text.contains(&format!("{reverted} of 50 migrations rolled back")),
+            "{text}"
+        );
+        for command in ["rollback", "redo"] {
+            let (text, code) = said(&["db", command]);
+            assert_eq!(code, 0, "{text}");
+            assert!(text.contains("nothing to roll back"), "{command}: {text}");
+        }
+
+        // As in Rails, a migration without a file is no failure.
+        assert_eq!(said(&["db", "migrate"]).1, 0);
+        let sql = |text: &str| {
+            let (value, code) = app.json(&["eval", "--write", &format!("sql({text:?})")]);
+            assert_eq!(code, 0, "{value}");
+        };
+        sql("INSERT INTO schema_migrations (version, name, applied_at) \
+             VALUES ('20200101000000', 'gone', '2020-01-01 00:00:00')");
+        let (text, code) = said(&["db", "status"]);
+        assert_eq!(code, 0, "{text}");
+        assert!(text.contains("NO FILE"), "{text}");
+        sql("DELETE FROM schema_migrations WHERE version = '20200101000000'");
+        sql(
+            "UPDATE schema_migrations SET dirty = TRUE, completed_operations = 1 \
+             WHERE version = (SELECT MAX(version) FROM schema_migrations)",
+        );
+        let (value, code) = app.json(&["db", "status"]);
+        assert_eq!(code, 1, "{value}");
+        assert_eq!(value["error"]["code"], "migration_dirty", "{value}");
+        let hint = value["error"]["hint"].as_str().unwrap();
+        assert!(hint.contains("repair"), "{hint}");
     }
 }
 

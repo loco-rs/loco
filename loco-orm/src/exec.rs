@@ -52,6 +52,8 @@ pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEF
 pub(crate) use erased::Erased;
 pub use erased::{__listening, __source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
+#[cfg(feature = "sqlite")]
+pub(crate) use guard::counts_changes;
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{

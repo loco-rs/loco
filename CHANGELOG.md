@@ -44,7 +44,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A failed validation answers `422 {"error", "description", "errors": {field: [messages]}}`. In 1.x it was `400 {"errors": {field: [{code, message}]}}`. Adapt the clients, or set `errors: { validation_response: bad_request }` to keep the old answer.
 - The extractors `auth::JWT`, `auth::JWTWithUser` and `auth::ApiToken` and the trait `Authenticable` are gone. A handler takes `CurrentUser<User>`, `auth.strategies: [session, jwt, api_key]` says which credentials count, and `impl SessionUser for User` finds the user. `SessionId` is the session to end at sign-out.
 - `Hooks::middlewares`, `MiddlewareStackExt` and `default_middleware_stack` are gone. Change the default stack in `Hooks::middleware(stack)`, outermost layer first; `default_stack(&ctx)` returns it.
-- `cargo loco db down` is `cargo loco db rollback`; the old name still works. `cargo loco db reset` also seeds, as in Rails. `cargo loco doctor --production` is `cargo loco doctor --environment production`.
+- `cargo loco db down` is gone: use `cargo loco db rollback`. `cargo loco db reset` also seeds, as in Rails. `cargo loco doctor --production` is `cargo loco doctor --environment production`.
 - Generated code follows Rails' names: a model is in `src/models/post.rs`, its migration is `create_posts`, a mailer is `UserMailer` with templates in `assets/views/user_mailer/`.
 - `generate controller` and `generate scaffold` write actions that require sign-in when the app has a `User` model; `--no-auth` leaves it out. `--auth`, `--api`, `--html` and `--htmx` are gone: the scaffold writes HTML pages in an app with a view engine, and JSON in any other.
 - Generated list endpoints answer `{"results": [..], "pagination": {..}}` (`Pager`), in place of the starter's own `Page`.
@@ -208,6 +208,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `describe` reports `default: false` for `created_at` and `updated_at`, which have no default in the database.
 - `create_app` checks the middleware stack once before the database is converged, so `Hooks::middleware` runs once more at boot.
 - `cargo loco console`, like Rails' console: a [Rhai](https://rhai.rs) prompt over the models listed in the new `Hooks::models`. `--sandbox` rolls everything back on exit; `--read-only`, the default in production, makes the database refuse writes. `app.get("/posts/1").status` sends a request in-process, `reload()` rebuilds the app, and history is kept in `tmp/console_history`. `cargo loco eval '<expression>' --json` evaluates once (read-only unless `--write`), and `cargo loco runner file.rs` compiles and runs a Rust file with `ctx` and `db` in scope. All three are behind the new `console` feature.
+- `cargo loco db rollback` and `db redo` say when there was nothing, or less than asked for, to roll back. `db status` ends with status 1 and `migration_dirty` when a migration stopped half way. On SQLite, the `db` commands that need a database no longer create an empty one.
+- `credentials edit` writes the encrypted file with the mode of any new file, not one only its owner can read, and errors about the credentials name the file.
+- `sql("CREATE TABLE ..")` in the console, and `raw::execute` with such a statement, count 0 rows on SQLite. They gave the count of the statement before.
 - `eval` and the console print the first 100 rows of a value (10 records of a query) and then `N more rows, use --limit <N> (0 for all)`. With `--json`, `eval` has the number left out in `more`. `loco_orm::console` has `json_rows` and `inspect_rows` for it, and scripts can call `first_rows(n)` on a query.
 - A read-only session on PostgreSQL allows more functions that only read, such as `pg_stat_file` and `pg_ls_waldir`. `pg_read_file` and `pg_ls_dir` stay refused.
 - `cargo loco describe [--json]` prints the app's models (columns, associations, scopes), routes, jobs and tasks. `cargo loco skills [--check]` writes the agent skill files `cli.md` and `app.md` from the command line parser and that description.
@@ -231,7 +234,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 ### Fixed
 
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
-- `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
+- `credentials edit` removes its decrypted file when it is stopped by a signal, and the next `credentials` command removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
 - Boot logs an error when stored values cannot be decrypted with the configured keys.
 - `after_commit` callbacks are no longer lost when the caller goes away after `COMMIT` was sent.

@@ -461,6 +461,16 @@ pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
     Ok(migrator::<H>(db).status_table().await?)
 }
 
+/// Refuse a database in which a migration stopped half way: no other one runs until
+/// `Migrator::repair` says what became of it.
+pub(crate) async fn refuse_dirty<H: Hooks>(db: &Db) -> Result<()> {
+    match migrator::<H>(db).check_pending().await {
+        Err(dirty @ loco_orm::Error::MigrationDirty { .. }) => Err(dirty.into()),
+        Err(loco_orm::Error::PendingMigrations { .. }) | Ok(()) => Ok(()),
+        Err(other) => Err(other.into()),
+    }
+}
+
 /// Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
 /// carried over. The migrator checks this itself; what empties tables without it calls this.
 ///
