@@ -410,6 +410,7 @@ pub enum RunDbCommand {
     MigrationsImport { dry_run: bool },
     /// Clear the migration that stopped half way. Without a mark, only when nothing it did is
     /// in the database.
+    #[cfg(loco_db)]
     MigrationsRepair(Option<loco_orm::migrate::Mark>),
 }
 
