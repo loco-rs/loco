@@ -221,7 +221,7 @@ fn db_status_does_not_create_a_sqlite_file() {
         .expect("run the app");
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        out.status.success() && stdout.contains("pending"),
+        out.status.success() && stdout.contains("  down  "),
         "{stdout}{}",
         String::from_utf8_lossy(&out.stderr)
     );
