@@ -2,13 +2,13 @@
 
 Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 
-9732 tests reported, 478 of them with no other check on a database.
+9757 tests reported, 476 of them with no other check on a database.
 
 | the trace | tests | meaning |
 |---|---|---|
-| recorded | 100 | the trace holds a value and the port compares its own two values instead |
-| unrecorded | 82 | Rails compares a value the trace does not hold (an object, a volatile value) |
-| yes-no | 296 | Rails asserts a yes or a no, which is all the port has to answer |
+| recorded | 98 | the trace holds a value and the port compares its own two values instead |
+| unrecorded | 83 | Rails compares a value the trace does not hold (an object, a volatile value) |
+| yes-no | 295 | Rails asserts a yes or a no, which is all the port has to answer |
 
 ## recorded
 
@@ -77,7 +77,6 @@ Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 - `autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child`: L1258 assert_raises
 - `autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent`: L1332 assert_raises
 - `base__test_arel_attribute_normalization`: L125 assert_equal
-- `base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection`: L1970 assert_raises, L1974 assert_equal
 - `base__test_when_reload_called_ignored_columns_attribute_methods_are_not_defined`: L1868 refute_respond_to, L1869 refute_respond_to, L1873 refute_respond_to, L1874 refute_respond_to
 - `connection_adapters__schema_cache__test_encode_with_sorts_members`: L482 assert_equal, L483 assert_equal, L484 assert_equal, L485 assert_equal
 - `connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one`: L187 assert_queries_count, L195 assert_no_queries
@@ -110,7 +109,6 @@ Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 - `relation__predicate_builder__test_does_not_mutate`: L43 assert_equal
 - `serialization__test_include_root_in_json_is_false_by_default`: L29 assert_equal
 - `serialized_attribute__test_serialized_attribute_on_alias_attribute`: L62 assert_equal, L65 assert_equal
-- `token_for__test_finds_record_through_subclass`: L123 assert_equal
 - `validations__test_acceptance_validator_doesnt_require_db_connection`: L225 assert_no_queries
 
 ## unrecorded
@@ -196,6 +194,7 @@ Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 - `scoping__relation_scoping__test_reverse_order`: L42 assert_equal
 - `scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_strings`: L63 assert_equal
 - `secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found`: L47 assert_in_delta
+- `token_for__test_finds_record_through_subclass`: L123 assert_equal
 - `transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack`: L109 assert_equal
 
 ## yes-no
@@ -314,7 +313,6 @@ Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 - `connection_adapters__connection_handler__test_remove_connection_should_not_remove_parent`: L330 refute_nil, L331 assert_same
 - `connection_adapters__connection_handler__test_retrieve_connection`: L259 assert
 - `connection_adapters__connection_handler__test_retrieve_connection_pool`: L271 refute_nil
-- `connection_adapters__connection_handler__test_symbolized_configurations_assignment`: L246 assert_instance_of, L247 assert_instance_of, L248 assert_instance_of, L251 assert_instance_of
 - `connection_adapters__connection_handlers_multi_db__test_retrieve_connection`: L330 assert, L331 assert
 - `connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool`: L352 refute_nil, L353 refute_nil
 - `connection_adapters__connection_handlers_multi_pool_config__test_connected`: L90 assert, L91 assert, L92 refute
@@ -502,6 +500,7 @@ Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
 - `multiple_db__test_count_on_custom_connection` L101 assert_equal: a model has no connection of its own; the query names its database
 - `multiple_db__test_count_on_custom_connection` L102 refute_equal: a model has no connection of its own; the query names its database
 - `relation__test_initialize_single_values` L33 assert_predicate: frozen: the reader returns a copy
+- `relation__test_merging_a_hash_into_a_relation` L176 assert_equal: `merge` takes a `Query`, and `readonly()` gives a `ReadonlyQuery`: a read-only query is not merged
 - `relation__test_multi_value_initialize` L40 assert_equal: part of the query's type, not a value it holds
 - `relation__test_multi_value_initialize` L41 assert_predicate: frozen: the reader returns a copy
 - `relation__test_multi_values_deduplication_with_merge` L59 assert_equal: part of the query's type, not a value it holds
