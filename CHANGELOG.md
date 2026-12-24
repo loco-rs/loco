@@ -164,6 +164,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A password is hashed when its digest is read, or else by the write, off the async workers and before it takes a connection. Past a full queue the write fails with `Error::PasswordQueueFull` (`503` in a response). `hash_passwords()` hashes before a transaction of your own.
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
 
+- **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`.
+- **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
+- The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
+- A misspelled security header in `secure_headers.overrides`, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
+
 ### Added
 
 - `cargo loco destroy scaffold post` undoes a `generate`, and stops when a file was edited since, unless `--force` is given.
@@ -219,6 +224,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- `credentials edit` writes the encrypted file with ordinary permissions, not `0600`, so the app's own account can read it. A credentials file that cannot be read is named in the error.
+- Generated encryption keys are random in all of their bits. Six bits of every 16 bytes were fixed.
+- `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
+- `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
+- `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.

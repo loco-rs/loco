@@ -23,7 +23,7 @@ use std::{net::IpAddr, sync::Arc};
 
 use axum::{
     extract::Request,
-    http::{header, StatusCode, Uri},
+    http::{StatusCode, Uri},
     middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router as AXRouter,
@@ -276,23 +276,29 @@ fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
     if monitoring::PATHS.contains(&req.uri().path()) {
         return None;
     }
-    let header = |name| {
-        req.headers()
-            .get(name)
+    // A header sent twice is checked twice: what reads it later may take
+    // either one.
+    let headers = |name: &str| -> Vec<String> {
+        let values = req.headers().get_all(name).iter();
+        values
             .map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_string())
+            .collect()
     };
-    // HTTP/2 sends the host in the URI (`:authority`).
-    let host = header(header::HOST)
-        .or_else(|| req.uri().authority().map(|a| a.as_str().to_string()))
-        .unwrap_or_default();
-    if !allowed(permissions, &host) {
-        return Some(host);
+    let mut hosts = headers("host");
+    if hosts.is_empty() {
+        // HTTP/2 sends the host in the URI (`:authority`).
+        let authority = req.uri().authority().map(|a| a.as_str().to_string());
+        hosts.push(authority.unwrap_or_default());
     }
     // The nearest proxy's entry, the last one, as Rails reads it.
-    let forwarded = header(header::HeaderName::from_static("x-forwarded-host"))
-        .and_then(|list| list.rsplit(',').next().map(|h| h.trim().to_string()))
-        .filter(|host| !host.is_empty())?;
-    (!allowed(permissions, &forwarded)).then_some(forwarded)
+    let forwarded = headers("x-forwarded-host")
+        .into_iter()
+        .filter_map(|list| list.rsplit(',').next().map(|h| h.trim().to_string()))
+        .filter(|host| !host.is_empty());
+    hosts
+        .into_iter()
+        .chain(forwarded)
+        .find(|host| !allowed(permissions, host))
 }
 
 #[cfg(test)]
@@ -389,6 +395,13 @@ mod tests {
             .await,
             StatusCode::OK
         );
+        for second in ["host", "x-forwarded-host"] {
+            for (first, then) in [("example.com", "evil.net"), ("evil.net", "example.com")] {
+                let headers = [("host", "example.com"), (second, first), (second, then)];
+                let status = status(&hosts, &headers, "/").await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{headers:?}");
+            }
+        }
         assert_eq!(status(&hosts, &[], "/_ping").await, StatusCode::OK);
     }
 

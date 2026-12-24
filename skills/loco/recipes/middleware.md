@@ -71,7 +71,7 @@ server:
       enable: true
     secure_headers:
       enable: true
-      preset: github           # github | owasp | empty
+      preset: github           # rails (without this block) | github | owasp | empty
     static:
       enable: true
       must_exist: true
@@ -90,8 +90,8 @@ server:
 
 ## Forms and CSRF: `forgery_protection`
 
-Rails' `protect_from_forgery`. Off by default; the server-rendered starter turns
-it on. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
+Rails' `protect_from_forgery`. On by default when `auth.session` is configured;
+`enable: false` turns it off. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
 hand-write a CSRF layer or add a crate for it.
 
 ```yaml

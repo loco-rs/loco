@@ -167,7 +167,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 | `must_exist` | `bool` | `true` |
 | `folder.uri` | `String` | `"/static"` |
 | `folder.path` | `PathBuf` | `"assets/static"` |
-| `fallback` | `PathBuf` | `"assets/static/404.html"` |
+| `fallback` | `PathBuf` | `"assets/static/404.html"`: the page for a missing file, sent with `404`. An `index.html` read from disk answers a path without a file extension with `200` |
 | `precompressed` | `bool` | `false` (serves `.gz` variants when `true`) |
 | `cache_control` | `Option<String>` | `None` (e.g. `"max-age=31536000"`) |
 
@@ -198,20 +198,20 @@ This limits the app, not the client: how long the server waits for headers, a bo
 ### 10. `secure_headers`
 
 - **Config key:** `secure_headers` · **Struct:** `secure_headers::SecureHeader { enable, preset, overrides }` (`secure_headers.rs:78-86`)
-- **Default:** **disabled**.
-- **Purpose:** injects a preset bundle of security headers (CSP, X-Frame-Options, etc.), individually overridable.
+- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none.
+- **Purpose:** injects a preset bundle of security headers, individually overridable. A header the handler set itself is kept. `rails` sends `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-XSS-Protection: 0`; `github` adds a Content-Security-Policy, HSTS and `X-Download-Options`.
 - **Knobs:**
 
 | Name | Type | Default |
 |---|---|---|
-| `enable` | `bool` | `false` |
-| `preset` | `String` | `"github"` (`secure_headers.rs:94-96`) — other presets: `owasp`, `empty` (`secure_headers.json`) |
-| `overrides` | `Option<BTreeMap<String, String>>` | `None` |
+| `enable` | `bool` | `true` |
+| `preset` | `String` | `"github"` — other presets: `rails`, `owasp`, `empty` (`secure_headers.json`) |
+| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case; a misspelling of a known security header does not load |
 
 ### 11. `forgery_protection`
 
 - **Config key:** `forgery_protection` · **Struct:** `forgery_protection::ForgeryProtection { enable, mode, exempt, trusted_origins, field, header, cookie }` → `forgery_protection::Middleware` (`forgery_protection.rs`)
-- **Default:** **disabled**. The server-rendered starter turns it on.
+- **Default:** **enabled** when `auth.session` is configured, because only a cookie is sent along by another site; otherwise disabled. A written block is on unless it says `enable: false`.
 - **Purpose:** refuses cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Rails' `protect_from_forgery`. `GET`, `HEAD`, `OPTIONS` and `TRACE` are never checked.
 - **Modes:**
   - `header` (default): a request is cross-site when `Sec-Fetch-Site` is anything but `same-origin` or `none`; without that header, when `Origin` does not match `Host` (host case and default ports ignored; a proxy must pass `Host` through). A request with neither header (curl, a script, a server) passes. Error body: `cross_site_request`.
@@ -220,7 +220,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 
 | Name | Type | Default |
 |---|---|---|
-| `enable` | `bool` | `false` |
+| `enable` | `bool` | `true` |
 | `mode` | `header` \| `token` | `header` |
 | `exempt` | `Vec<String>` | `[]` — path prefixes never checked (webhooks, a bearer-token API) |
 | `trusted_origins` | `Vec<String>` | `[]` — extra origins allowed to post, e.g. `https://admin.example.com` (both modes) |

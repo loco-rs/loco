@@ -410,12 +410,55 @@ async fn static_assets() {
         .await
         .expect("valid response");
 
+    assert_eq!(get_fallback.status(), StatusCode::NOT_FOUND);
     // The file may exist after the next deploy.
     assert!(!get_fallback.headers().contains_key("cache-control"));
     assert_eq!(
         get_fallback.text().await.expect("text response"),
         "<h1>404 not found</h1>".to_string()
     );
+
+    handle.abort();
+}
+
+/// `static` with an `index.html` fallback serves a single-page app: its
+/// client routes are pages, a file that is not there is still missing.
+#[cfg(not(feature = "embedded-assets"))]
+#[tokio::test]
+async fn static_assets_with_an_index_fallback() {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("dist/index.html", "<h1>shell</h1>")
+        .create()
+        .expect("create static tree file");
+    let dist = tree.root.join("dist");
+
+    let mut ctx: AppContext = tests_cfg::app::get_app_context().await;
+    ctx.config.server.middlewares.static_assets = Some(middleware::static_assets::StaticAssets {
+        enable: true,
+        folder: middleware::static_assets::FolderConfig {
+            uri: "/app".to_string(),
+            path: dist.clone(),
+        },
+        fallback: dist.join("index.html"),
+        ..Default::default()
+    });
+    let port = get_available_port().await;
+    let handle = infra_cfg::server::start_from_ctx(ctx, Some(port)).await;
+
+    for (path, status) in [
+        ("app/posts/42", StatusCode::OK),
+        ("app/assets/missing.js", StatusCode::NOT_FOUND),
+    ] {
+        let res = reqwest::Client::new()
+            .get(format!("{}{path}", get_base_url_port(port)))
+            .header("if-modified-since", "Fri, 01 Jan 2100 00:00:00 GMT")
+            .header("if-none-match", "\"other\"")
+            .send()
+            .await
+            .expect("valid response");
+        assert_eq!(res.status(), status, "{path}");
+    }
 
     handle.abort();
 }
