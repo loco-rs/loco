@@ -327,6 +327,9 @@ jobs:
           # What an app's test threads get. `.cargo/config.toml` raises it for
           # this repository, which would hide a stack overflow.
           RUST_MIN_STACK: "2097152"
+      - name: Run cargo clippy
+        if: matrix.example == 'golden_blog'
+        run: cargo clippy --manifest-path examples/golden_blog/Cargo.toml --all-targets -- -D warnings
       - name: Run cargo test on PostgreSQL
         if: contains(fromJSON('["demo", "golden_blog", "reference_spa"]'), matrix.example)
         run: cargo test --manifest-path examples/${{ matrix.example }}/Cargo.toml
