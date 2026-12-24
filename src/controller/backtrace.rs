@@ -39,9 +39,10 @@ fn get_file_blocklist() -> &'static Vec<Regex> {
     })
 }
 
+/// Prints `bt` on stderr, without the frames of the runtime.
 pub fn print_backtrace(bt: &std::backtrace::Backtrace) -> Result<()> {
     backtrace_printer::print_backtrace(
-        &mut std::io::stdout(),
+        &mut std::io::stderr(),
         bt,
         get_name_blocklist(),
         get_file_blocklist(),

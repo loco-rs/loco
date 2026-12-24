@@ -9,6 +9,7 @@ use loco_rs::{
         {%- endif %}
     },
     boot::{create_app, BootResult, StartMode},
+    cli,
     config::Config,
     {%- if settings.asset and settings.asset.kind == "inertia" %}
     controller::{inertia::InertiaConfig, RouteSet},
@@ -132,4 +133,11 @@ impl Hooks for App {
     }
     {%- endif %}
     {%- endif %}
+}
+
+/// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
+/// to the app leaves only the binary to link.
+#[must_use]
+pub fn main() -> cli::Main {
+    Box::pin(cli::main::<App>())
 }

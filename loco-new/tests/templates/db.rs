@@ -111,7 +111,7 @@ fn test_src_bin_main_rs(
 
     // loco-orm apps have no migrator crate, with or without a database.
     assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
-    assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
+    assertion::string::assert_line_regex(&content, r"(?m)^    app::main\(\).await$");
 }
 
 /// The app a Windows machine is given; it is generated the same everywhere.
@@ -129,7 +129,7 @@ fn test_src_bin_tool_rs(
 
     // loco-orm apps have no migrator crate, with or without a database.
     assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
-    assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
+    assertion::string::assert_line_regex(&content, r"(?m)^    app::main\(\).await$");
 }
 
 #[rstest]

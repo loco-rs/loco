@@ -77,7 +77,7 @@ fn migrations() -> loco_rs::orm::migrate::Migrations {
 }
 ```
 
-`boot` (`create_app::<Self>(..)`) and the binary (`cli::main::<App>()`) stay exactly as they are — no extra type parameter.
+`boot` (`create_app::<Self>(..)`) and the binary (`app::main()`) stay exactly as they are — no extra type parameter.
 
 The feature also adds `truncate` and `seed` hooks. Both have defaults too (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
 

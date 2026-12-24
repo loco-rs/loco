@@ -401,8 +401,9 @@ impl IntoResponse for Error {
                 },
             ),
             Self::WithBacktrace { inner, backtrace } => {
-                println!("\n{}", scrub::text(&inner.to_string()).red().underline());
-                backtrace::print_backtrace(&backtrace).unwrap();
+                // Not on stdout: a command (`eval 'app.get(..)'`) prints its result there.
+                crate::say::say_err!("\n{}", scrub::text(&inner.to_string()).red().underline());
+                let _ = backtrace::print_backtrace(&backtrace);
                 // Delegate to the wrapped error's own response so the real HTTP
                 // status is preserved (e.g. internal errors stay 500) instead of
                 // being flattened to 400 whenever a backtrace was captured.
@@ -550,6 +551,39 @@ mod tests {
     use axum::body::to_bytes;
 
     use super::*;
+
+    /// A command prints its result on stdout, so the backtrace of an error
+    /// answered in-process goes to stderr. Run in a process of its own, whose
+    /// output can be read.
+    #[test]
+    fn a_backtrace_is_printed_on_stderr() {
+        const CHILD: &str = "LOCO_TEST_PRINTS_A_BACKTRACE";
+        if std::env::var_os(CHILD).is_some() {
+            let err = Error::WithBacktrace {
+                inner: Box::new(Error::string("it broke")),
+                backtrace: Box::new(std::backtrace::Backtrace::force_capture()),
+            };
+            assert_eq!(
+                err.into_response().status(),
+                StatusCode::INTERNAL_SERVER_ERROR
+            );
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture"])
+            .arg("controller::tests::a_backtrace_is_printed_on_stderr")
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{stdout}{stderr}");
+        assert!(stdout.contains("1 passed"), "{stdout}");
+        assert!(stderr.contains("it broke"), "{stderr}");
+        assert!(!stdout.contains("it broke"), "{stdout}");
+        assert!(!stdout.contains("print_backtrace"), "{stdout}");
+        assert!(!stdout.contains("force_capture"), "{stdout}");
+    }
 
     async fn response_json(err: Error) -> (StatusCode, serde_json::Value) {
         let response = err.into_response();

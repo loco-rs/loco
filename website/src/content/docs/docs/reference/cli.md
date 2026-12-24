@@ -143,7 +143,7 @@ The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so 
 
 Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
 
-Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. `cargo loco help <command> --json` describes the command's arguments and its object.
+Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. A server that takes no connection is the error `database_unreachable`, `queue_unreachable` or `cache_unreachable`, with what to do in `hint`. `cargo loco help <command> --json` describes the command's arguments and its object.
 
 A command whose reader goes away (`cargo loco jobs list | head -1`) does its work to the end and keeps its exit status. A `println!` of your own task or `runner` script is where the command ends then, with status 141, as other Unix programs do.
 

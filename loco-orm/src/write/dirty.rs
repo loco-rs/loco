@@ -315,23 +315,22 @@ pub(crate) fn diff<M: Model>(
     out
 }
 
-/// [`diff`] of every column against the values just stored: only a changed column clones a bind.
-pub(crate) fn diff_binds<M: Model>(stored: &[Bind], now: &[Bind]) -> Vec<AttributeChange<M>> {
-    let mut out: Vec<AttributeChange<M>> = Vec::new();
-    for (column, (was, now)) in M::COLUMNS.iter().zip(stored.iter().zip(now)) {
+/// [`diff`] of every column against the values just stored, without its model: only a changed
+/// column clones a bind.
+pub(crate) fn diff_binds(
+    model: &crate::facts::Facts,
+    stored: &[Bind],
+    now: &[Bind],
+) -> Vec<(&'static str, Bind, Option<Bind>)> {
+    let mut out: Vec<(&'static str, Bind, Option<Bind>)> = Vec::new();
+    for (column, (was, now)) in model.columns.iter().zip(stored.iter().zip(now)) {
         let same = match (now, was) {
             (Bind::Null(_), Bind::Null(_)) => true,
-            (now, was) => {
-                crate::write::same_value(crate::facts::facts::<M>(), column.name, now, was)
-            }
+            (now, was) => crate::write::same_value(model, column.name, now, was),
         };
         if !same {
-            out.retain(|c| c.column.name != column.name);
-            out.push(AttributeChange::new(
-                column.name,
-                was.clone(),
-                Some(now.clone()),
-            ));
+            out.retain(|(name, ..)| *name != column.name);
+            out.push((column.name, was.clone(), Some(now.clone())));
         }
     }
     out
