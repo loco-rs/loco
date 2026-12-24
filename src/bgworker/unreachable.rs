@@ -5,7 +5,7 @@ use crate::Error;
 /// The queue could not be connected to: where it is, without its password,
 /// and why. Carried in [`Error::Any`].
 #[derive(Debug)]
-pub(crate) struct QueueUnreachable {
+pub struct QueueUnreachable {
     at: String,
     source: Error,
 }
@@ -36,7 +36,7 @@ impl QueueUnreachable {
     }
 
     /// The one `err` carries.
-    pub(crate) fn of(err: &Error) -> Option<&Self> {
+    pub fn of(err: &Error) -> Option<&Self> {
         match err {
             Error::Any(err) => err.downcast_ref(),
             Error::WithBacktrace { inner, .. } => Self::of(inner),
@@ -51,7 +51,7 @@ impl QueueUnreachable {
     }
 
     /// What to do about it.
-    pub(crate) fn hint(&self) -> &'static str {
+    pub fn hint(&self) -> &'static str {
         const LOGIN: &str = "check the user and password in `queue.uri` (config/<env>.yaml)";
         const URI: &str = "correct `queue.uri` in config/<env>.yaml";
         match &self.source {
