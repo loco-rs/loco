@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod binds;
 mod catalog;
 mod functions;
 mod keyed;

@@ -24,6 +24,7 @@ mod options;
 mod pins;
 mod routed;
 mod routes;
+mod state;
 
 use loco_orm::{raw, Db, Dialect};
 
