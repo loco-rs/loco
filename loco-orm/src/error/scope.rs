@@ -27,8 +27,9 @@ type Report = Arc<dyn Fn(&str, Option<&str>) + Send + Sync>;
 /// What reports an unseen error, and the crates whose functions are not the app's.
 static REPORT: RwLock<Option<(Report, &'static [&'static str])>> = RwLock::new(None);
 
-/// Set what a [`ScopeError`] dropped unseen is given to: its message, and the function the
-/// statement was run in when the backtrace names it. One for the process; the last one set wins.
+/// Set what a [`ScopeError`] dropped unseen is given to: its message, and the place the
+/// statement was run in when the backtrace has it: `app::posts::create (src/posts.rs:12)`, or
+/// only `src/posts.rs:12` for a function the compiler inlined. One for the process; the last one set wins.
 ///
 /// `libraries` are the crates between the app and this one, each as `"name::"`: the function
 /// named is the first that is in none of them.
@@ -89,19 +90,70 @@ impl Drop for Unseen {
     }
 }
 
+/// The crates a frame is not reported for: this one, the runtime's and the standard library's.
+const LIBRARIES: [&str; 7] = [
+    "loco_orm::",
+    "tokio::",
+    "futures_util::",
+    "futures_core::",
+    "std::",
+    "core::",
+    "alloc::",
+];
+
+/// Where Cargo and rustup keep the sources of dependencies and of the standard library.
+const DEPENDENCIES: [&str; 3] = ["/rustc/", "/registry/src/", "/git/checkouts/"];
+
 /// The first function of a printed backtrace that is neither this crate's, a runtime's, the
 /// standard library's nor in `libraries`, with its line when the build has one: `app::posts::create (src/posts.rs:12)`.
+///
+/// Debug information gives a function that was inlined no crate, only `create<app::Post>` or
+/// `{async_fn#0}`. Its file says whose it is, and is all that is reported: `src/posts.rs:12`.
 fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
-    const LIBRARIES: [&str; 7] = [
-        "loco_orm::",
-        "tokio::",
-        "futures_util::",
-        "futures_core::",
-        "std::",
-        "core::",
-        "alloc::",
-    ];
+    let frames = frames(trace);
+    let is_library = |path: &str| {
+        LIBRARIES
+            .iter()
+            .chain(libraries)
+            .any(|library| path.starts_with(library))
+    };
+    // The folders of the libraries, as this trace prints them. An `impl app::Trait for String` is
+    // named after the library's type and lies in the app, so those do not count.
+    let folders: Vec<String> = frames
+        .iter()
+        .filter(|frame| !frame.name.contains(" as "))
+        .filter(|frame| crate_path(frame.name).is_some_and(|path| is_library(&path)))
+        .filter_map(|frame| {
+            let file = frame.at?.replace('\\', "/");
+            file.rfind("/src/").map(|end| file[..end + 5].to_string())
+        })
+        .collect();
+    frames.iter().find_map(|frame| {
+        if let Some(path) = crate_path(frame.name) {
+            // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
+            let name = frame.name.split("::{").next().unwrap_or(frame.name);
+            return (!is_library(&path)).then(|| {
+                frame
+                    .at
+                    .map_or_else(|| name.to_string(), |at| format!("{name} ({at})"))
+            });
+        }
+        let file = frame.at?.replace('\\', "/");
+        let library = DEPENDENCIES.iter().any(|part| file.contains(part))
+            || folders.iter().any(|folder| file.starts_with(folder));
+        (!library).then(|| frame.at.unwrap_or_default().to_string())
+    })
+}
+
+/// One function of a printed backtrace, and its `path:line` when the build has it.
+struct Frame<'a> {
+    name: &'a str,
+    at: Option<&'a str>,
+}
+
+fn frames(trace: &str) -> Vec<Frame<'_>> {
     let mut lines = trace.lines().map(str::trim).peekable();
+    let mut frames = Vec::new();
     while let Some(line) = lines.next() {
         let Some((number, name)) = line.split_once(": ") else {
             continue;
@@ -109,29 +161,6 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         if number.parse::<u32>().is_err() {
             continue;
         }
-        // `<T as Trait>::method`: `T` is whose code it is. `name[hash]::..` is a crate of the
-        // v0 mangling.
-        let owner = name.trim_start_matches(['<', '&']);
-        let owner = match owner.split_once('[') {
-            Some((name, rest)) if rest.find("]::").is_some_and(|at| at <= 16) => {
-                format!("{name}::")
-            }
-            _ => owner.to_string(),
-        };
-        // Only the path before the generic arguments says whose code it is: a frame that was inlined
-        // may be printed as `create<app::Post>` or `{async_block#0}<app::Post>`, without its crate.
-        let path = owner.split('<').next().unwrap_or_default();
-        if !path.contains("::")
-            || path.starts_with('{')
-            || LIBRARIES
-                .iter()
-                .chain(libraries)
-                .any(|library| owner.starts_with(library))
-        {
-            continue;
-        }
-        // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
-        let name = name.split("::{").next().unwrap_or(name).to_string();
         let at = lines
             .peek()
             .and_then(|next| next.strip_prefix("at "))
@@ -139,9 +168,25 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
                 // `path:line:column`, without the column.
                 at.rsplit_once(':').map_or(at, |(place, _)| place)
             });
-        return Some(at.map_or_else(|| name.clone(), |at| format!("{name} ({at})")));
+        frames.push(Frame { name, at });
     }
-    None
+    frames
+}
+
+/// The path of the function or of its type, from the crate on; `None` when the name has no crate.
+fn crate_path(name: &str) -> Option<String> {
+    // `<T as Trait>::method`: `T` is whose code it is. `name[hash]::..` is a crate of the v0
+    // mangling.
+    let owner = name.trim_start_matches(['<', '&']);
+    let owner = match owner.split_once('[') {
+        Some((name, rest)) if rest.find("]::").is_some_and(|at| at <= 16) => {
+            format!("{name}::")
+        }
+        _ => owner.to_string(),
+    };
+    // Generic arguments may name other crates.
+    let path = owner.split('<').next().unwrap_or_default();
+    (path.contains("::") && !path.starts_with('{')).then(|| path.to_string())
 }
 
 #[cfg(test)]
@@ -149,22 +194,42 @@ mod tests {
     use super::raised_in;
 
     #[test]
-    fn a_frame_without_its_crate_is_not_judged_by_its_generic_arguments() {
+    fn a_function_without_its_crate_is_judged_by_its_file() {
         for library_frame in [
             "{async_block#0}<app::models::Post>",
             "{impl#4}::create<app::models::Post>",
             "create<app::models::Post, app::models::Post>",
-            "{closure#0}<app::models::Post>",
+            "{closure#0}",
         ] {
-            let trace = format!(
-                "   0: {library_frame}\n\
-                 \x20            at ./src/write/build.rs:109:9\n\
-                 \x20  1: <app::Wrapper<framework::Page>>::load\n\
-                 \x20            at ./src/models/post.rs:7:5\n"
+            let library = format!(
+                "   0: <loco_orm::error::scope::ScopeError>::new\n\
+                 \x20            at /deps/loco-orm/src/error/scope.rs:47:21\n\
+                 \x20  1: {library_frame}\n\
+                 \x20            at /deps/loco-orm/src/write/build.rs:109:1\n\
+                 \x20  2: poll<app::models::Post>\n\
+                 \x20            at /rustc/48a2/library/core/src/future/future.rs:133:9\n\
+                 \x20  3: poll<app::models::Post>\n\
+                 \x20            at /home/.cargo/registry/src/index/pin-1.0.0/src/lib.rs:3:9\n\
+                 \x20  4: <alloc::string::String as app::Shout>::shout\n\
+                 \x20            at ./src/shout.rs:3:9\n"
+            );
+            // The app's own function, with and without its name.
+            let inlined = format!(
+                "{library}   5: {{async_fn#0}}\n             at ./src/controllers/posts.rs:44:48\n   \
+                 6: app::controllers::outer\n             at ./src/controllers/outer.rs:2:1\n"
             );
             assert_eq!(
-                raised_in(&trace, &["framework::"]).as_deref(),
-                Some("<app::Wrapper<framework::Page>>::load (./src/models/post.rs:7)"),
+                raised_in(&inlined, &[]).as_deref(),
+                Some("./src/controllers/posts.rs:44"),
+                "{library_frame}"
+            );
+            let named = format!(
+                "{library}   5: <app::Wrapper<loco_orm::Page>>::load::{{closure#0}}\n             \
+                 at ./src/models/post.rs:7:5\n"
+            );
+            assert_eq!(
+                raised_in(&named, &[]).as_deref(),
+                Some("<app::Wrapper<loco_orm::Page>>::load (./src/models/post.rs:7)"),
                 "{library_frame}"
             );
         }

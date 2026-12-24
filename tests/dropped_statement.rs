@@ -85,6 +85,7 @@ async fn a_dropped_scope_error_is_reported_once_and_a_handled_one_is_not() {
     assert_eq!(reports(), 0);
 
     // The handle is dropped, and the task's result with it.
+    let line = line!() + 1;
     drop(tokio::spawn(async { Post::query().count().await }));
     for _ in 0..200 {
         if reports() > 0 {
@@ -101,5 +102,10 @@ async fn a_dropped_scope_error_is_reported_once_and_a_handled_one_is_not() {
         seen[0].message
     );
     let place = seen[0].context["place"].as_str().unwrap();
-    assert!(place.starts_with("dropped_statement::a_dropped"), "{place}");
+    // A build with debug information may have inlined the function, which leaves its line.
+    assert!(
+        place.starts_with("dropped_statement::a_dropped")
+            || place.ends_with(&format!("tests/dropped_statement.rs:{line}")),
+        "{place}"
+    );
 }

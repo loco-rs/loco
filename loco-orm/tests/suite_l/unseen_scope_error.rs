@@ -30,26 +30,36 @@ fn reports() -> &'static Mutex<Seen> {
     })
 }
 
-fn reported_in(function: &str) -> Vec<String> {
+/// The reports that name `function`, or the `line` of its statement: a function that was inlined
+/// has no name in the backtrace.
+fn reported_in(function: &str, line: u32) -> Vec<String> {
+    let at = format!("suite_l/unseen_scope_error.rs:{line}");
     reports()
         .lock()
         .unwrap()
         .iter()
-        .filter(|(_, place)| place.as_deref().is_some_and(|p| p.contains(function)))
+        .filter(|(_, place)| {
+            place
+                .as_deref()
+                .is_some_and(|p| p.contains(function) || p.ends_with(&at))
+        })
         .map(|(message, _)| message.clone())
         .collect()
 }
 
+const DROPPED_WRITE_LINE: u32 = line!() + 2;
 async fn dropped_write() -> loco_orm::Result<()> {
     UseMark::new().set(UseMark::n, 1).create().await?;
     Ok(())
 }
 
+const LOOKED_AT_WRITE_LINE: u32 = line!() + 2;
 async fn looked_at_write() -> loco_orm::Result<()> {
     UseMark::new().set(UseMark::n, 1).create().await?;
     Ok(())
 }
 
+const DROPPED_BESIDE_A_GUARD_LINE: u32 = line!() + 2;
 async fn dropped_beside_a_guard() {
     let _ = UseMark::query().count().await;
 }
@@ -62,7 +72,7 @@ async fn a_dropped_error_is_reported_once() {
         tokio::task::yield_now().await;
     }
     drop(task);
-    let found = reported_in("dropped_write");
+    let found = reported_in("dropped_write", DROPPED_WRITE_LINE);
     assert_eq!(found.len(), 1, "{:?}", reports().lock().unwrap());
     assert!(found[0].contains("no database in scope"), "{found:?}");
     assert!(found[0].contains("Loco's `spawn`"), "{found:?}");
@@ -75,7 +85,10 @@ async fn an_error_somebody_looked_at_is_not_reported() {
     let copy = error.clone();
     assert!(copy.to_string().contains("no database in scope"));
     drop((copy, error));
-    assert_eq!(reported_in("looked_at_write"), Vec::<String>::new());
+    assert_eq!(
+        reported_in("looked_at_write", LOOKED_AT_WRITE_LINE),
+        Vec::<String>::new()
+    );
 }
 
 #[tokio::test]
@@ -88,7 +101,7 @@ async fn a_dropped_miss_of_an_open_guard_is_reported() {
         tx.rollback().await.unwrap();
     })
     .await;
-    let found = reported_in("dropped_beside_a_guard");
+    let found = reported_in("dropped_beside_a_guard", DROPPED_BESIDE_A_GUARD_LINE);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains(".on(&tx)"), "{found:?}");
 }
