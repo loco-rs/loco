@@ -191,10 +191,36 @@ async fn adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_in
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    raw::select_all("SELECT 1").run().on(cx.db()).await.unwrap();
-    cx.db().close().await;
-    cx.db().clear_statement_cache().await;
-    loco_orm_conformance::oracle::check_holds("L46", true);
+    let other = cx.second_pool().await;
+    raw::query::<(i32,)>("SELECT 1::int4")
+        .one()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let cached = !cx.db().prepared_statements().is_empty();
+    // The server ends every session of the first pool: its idle connection is inactive.
+    let killed = raw::query::<(bool,)>(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+         WHERE datname = current_database() AND pid <> pg_backend_pid()",
+    )
+    .all()
+    .on(&other)
+    .await
+    .unwrap();
+    let cleared = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        cx.db().clear_statement_cache(),
+    )
+    .await
+    .is_ok();
+    loco_orm_conformance::oracle::check_holds(
+        "L46",
+        cached
+            && !killed.is_empty()
+            && killed.iter().all(|row| row.0)
+            && cleared
+            && cx.db().prepared_statements().is_empty(),
+    );
 }
 
 // `pg_connection.stub(:get_last_result, -> { raise "random error" })`: a query that is interrupted before its result is
