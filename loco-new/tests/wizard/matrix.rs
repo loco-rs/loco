@@ -7,6 +7,10 @@
 //! features up and hide one that is missing. Run with `--nocapture` to see each
 //! step and the time it took.
 //!
+//! All of them take hours, so they are `#[ignore]`d and run every night
+//! (`.github/workflows/loco-new-nightly.yml`), or with `-- --ignored`. A pull
+//! request builds a sample with each database, queue and frontend in it.
+//!
 //! The apps with a `PostgreSQL` database or queue run their tests on the server
 //! `LOCO_TEST_POSTGRES_URL` names. Without it they are only compiled and
 //! linted.
@@ -411,12 +415,7 @@ impl Workspace {
     fn drop_databases(&self, app: &App) {
         if app.postgres {
             for environment in ["development", "test"] {
-                let mut drop = self.binary(app, &["db", "drop"], environment);
-                // It drops the app's database: name the one of the queue.
-                if let (true, Some(url)) = (app.queue_only(), postgres_url(app, environment)) {
-                    drop = drop.env("DATABASE_URL", url);
-                }
-                let _ = run("db drop", &drop);
+                let _ = run("db drop", &self.binary(app, &["db", "drop"], environment));
             }
         }
     }
@@ -451,7 +450,29 @@ fn groups(db: &DBOption, background: &BackgroundOption) -> Vec<Vec<App>> {
     groups.into_values().collect()
 }
 
+/// The databases, queues and frontends `loco new` offers, each at least once.
 #[rstest::rstest]
+#[case(DBOption::Sqlite, BackgroundOption::QueueRedis, AssetsOption::Inertia)]
+#[case(DBOption::Sqlite, BackgroundOption::Blocking, AssetsOption::Serverside)]
+#[case(
+    DBOption::Postgres,
+    BackgroundOption::QueuePostgres,
+    AssetsOption::Clientside
+)]
+#[case(DBOption::None, BackgroundOption::QueueSqlite, AssetsOption::None)]
+#[case(DBOption::None, BackgroundOption::Async, AssetsOption::Serverside)]
+#[serial_test::serial]
+fn a_sample_compiles_and_passes_its_tests(
+    #[case] db: DBOption,
+    #[case] background: BackgroundOption,
+    #[case] asset: AssetsOption,
+) {
+    let _serialized = super::one_at_a_time();
+    check(vec![vec![App::new(&db, &background, &asset, false)]]);
+}
+
+#[rstest::rstest]
+#[ignore = "takes hours; runs every night"]
 #[serial_test::serial]
 fn every_combination_compiles_and_passes_its_tests(
     #[values(DBOption::Sqlite, DBOption::Postgres, DBOption::None)] db: DBOption,
@@ -465,9 +486,13 @@ fn every_combination_compiles_and_passes_its_tests(
     background: BackgroundOption,
 ) {
     let _serialized = super::one_at_a_time();
+    check(groups(&db, &background));
+}
 
+/// Compiles, lints, tests and runs each group of apps.
+fn check(groups: Vec<Vec<App>>) {
     let mut failures = Vec::new();
-    for apps in groups(&db, &background) {
+    for apps in groups {
         let mut workspace = Workspace::generate(apps);
         // The embedded app differs in one feature of `loco-rs`: its build shows
         // what the code is worth, and compiling `loco-rs` twice more does not.
@@ -491,33 +516,52 @@ fn every_combination_compiles_and_passes_its_tests(
 #[test]
 #[serial_test::serial]
 fn a_scaffold_builds_on_every_frontend() {
+    check_generated(true, &[&SCAFFOLD]);
+}
+
+/// The same with the sign-in added later: a new app with a database has it, so
+/// these leave it out first.
+#[test]
+#[ignore = "runs every night"]
+#[serial_test::serial]
+fn a_sign_in_added_to_a_scaffold_builds_on_every_frontend() {
+    check_generated(false, &[&SCAFFOLD, &["generate", "authentication"]]);
+}
+
+const SCAFFOLD: [&str; 9] = [
+    "generate",
+    "scaffold",
+    "post",
+    "title:string!",
+    "content:text!",
+    "published:bool!",
+    "views:int!",
+    "summary:text",
+    "rating:int",
+];
+
+/// Runs `generators` in an app with each kind of frontend, new `with_sign_in`
+/// or without.
+fn check_generated(with_sign_in: bool, generators: &[&[&str]]) {
     let _serialized = super::one_at_a_time();
 
     let apps = ASSETS
         .iter()
-        .map(|asset| App::new(&DBOption::Sqlite, &BackgroundOption::Async, asset, false))
+        .map(|asset| {
+            let mut app = App::new(&DBOption::Sqlite, &BackgroundOption::Async, asset, false);
+            app.settings.auth = with_sign_in;
+            app
+        })
         .collect();
     let mut workspace = Workspace::generate(apps);
     if workspace.build() {
         for index in 0..workspace.apps.len() {
-            let app = &workspace.apps[index];
-            let scaffold = workspace.binary(
-                app,
-                &[
-                    "generate",
-                    "scaffold",
-                    "post",
-                    "title:string!",
-                    "content:text!",
-                    "published:bool!",
-                    "views:int!",
-                    "summary:text",
-                    "rating:int",
-                ],
-                "development",
-            );
-            let what = format!("{}: scaffold", app.name);
-            workspace.step(&what, &scaffold);
+            for args in generators {
+                let app = &workspace.apps[index];
+                let what = format!("{}: {}", app.name, args[..2].join(" "));
+                let generate = workspace.binary(app, args, "development");
+                workspace.step(&what, &generate);
+            }
         }
         workspace.clippy();
         if workspace.build() {
