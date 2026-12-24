@@ -16,7 +16,7 @@ default = ["console"]
 console = ["loco-rs/console"]
 
 [dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["auth", "cli", "mailer", "sqlite"] }
+loco-rs = { path = "../..", default-features = false, features = ["auth", "cli", "mailer", "postgres", "sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -31,3 +31,10 @@ loco-rs = { path = "../..", default-features = false, features = ["testing", "sq
 
 [profile.dev.package."*"]
 debug = false
+
+# The overrides of a generated app: without them an unoptimised poll of nested
+# futures can overflow a 2 MiB thread stack.
+[profile.dev.package.loco-orm]
+opt-level = 1
+[profile.dev.package.loco-rs]
+opt-level = 1
