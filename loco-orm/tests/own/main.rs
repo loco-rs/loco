@@ -3,4 +3,5 @@
 #![recursion_limit = "512"]
 
 mod migrations;
+mod querying;
 mod transactions;

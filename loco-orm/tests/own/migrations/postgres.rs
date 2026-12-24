@@ -225,3 +225,48 @@ async fn a_virtual_column_needs_postgresql_18() {
         .await
         .is_err());
 }
+
+#[test]
+fn a_database_is_created_with_its_options() {
+    let options = loco_orm::CreateDatabase::new().encoding("latin1");
+    assert_eq!(
+        options.sql("app"),
+        r#"CREATE DATABASE "app" ENCODING = 'latin1'"#
+    );
+}
+
+#[tokio::test]
+async fn a_key_is_filled_by_a_sequence() {
+    let Some(db) = pg("own_mg_key").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_table("things", |t| {
+            t.id();
+            t.string("name");
+        });
+    })
+    .await
+    .unwrap();
+    for id in 1..=2 {
+        let sql = "INSERT INTO things (name) VALUES ('a') RETURNING id";
+        assert_eq!(number(&db, sql).await, id);
+    }
+    let sql = "SELECT pg_get_serial_sequence('things', 'id')";
+    let sequence = text(&db, sql).await;
+    assert_eq!(sequence.as_deref(), Some("own_mg_key.things_id_seq"));
+}
+
+/// The values stand inside a `$$` block, which one of them would end.
+#[tokio::test]
+async fn an_enum_value_may_hold_two_dollars() {
+    let Some(db) = pg("own_mg_enum").await else {
+        return;
+    };
+    up(&db, 1, |s| s.create_enum("price", ["cheap", "$$", "a$"]))
+        .await
+        .unwrap();
+    let sql = "SELECT string_agg(enumlabel, ' ' ORDER BY enumsortorder) FROM pg_enum \
+               WHERE enumtypid = 'price'::regtype";
+    assert_eq!(text(&db, sql).await.as_deref(), Some("cheap $$ a$"));
+}

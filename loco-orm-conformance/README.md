@@ -21,7 +21,8 @@ Which Rails tests are covered, which are not, and how they count: [SCOPE.md](SCO
 - `own` modules: behaviour that no Rails test covers, with expected values written by hand. The files
   are in `loco-orm/tests/own/<area>`, where the ports' lint does not apply; the area's binary mounts
   them, and `cargo test -p loco-orm --test own` runs them all. `transactions` holds commit, rollback,
-  scope and routing.
+  scope and routing; `migrations` holds runs, their lock and rollback, and the schema builders; `querying`
+  holds rendering and `allow_retry`.
 
 How to write a port: see [PORTING.md](PORTING.md).
 
