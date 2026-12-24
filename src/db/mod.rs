@@ -204,7 +204,6 @@ pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock)
 
 /// A handle that never connects, for a command that reads the app while its
 /// database is down. A query on it fails.
-#[cfg(feature = "cli")]
 pub(crate) async fn offline(config: &config::Database) -> Result<Db> {
     Ok(Db::connect_with(
         loco_orm::ConnectOptions::new(config.uri.clone())
