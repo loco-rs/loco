@@ -390,7 +390,7 @@ fn unset(values: &[(&'static str, Bind)], column: &str) -> bool {
 
 /// The columns of `M::REQUIRED` the values of a new row leave unset: a `belongs_to` whose key is unset
 /// `must exist`, any other column is `Blank`.
-pub(crate) fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors> {
+pub fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors> {
     if M::REQUIRED.iter().all(|column| !unset(values, column)) {
         return None;
     }
@@ -399,7 +399,7 @@ pub(crate) fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<Valid
 
 /// `failed`, and the columns [`missing`] reports that no failed rule names yet. The parents come first, as
 /// Rails lists a `belongs_to` declared above the `validates` lines.
-pub(crate) fn add_missing<M: Model>(
+pub fn add_missing<M: Model>(
     values: &[(&'static str, Bind)],
     failed: ValidationErrors,
 ) -> ValidationErrors {

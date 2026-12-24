@@ -56,7 +56,7 @@ pub mod reaper;
 pub mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
-pub(crate) mod sqlite_decimal;
+pub mod sqlite_decimal;
 mod stored;
 pub mod warnings;
 

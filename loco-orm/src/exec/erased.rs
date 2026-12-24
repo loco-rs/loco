@@ -329,7 +329,7 @@ impl Unawaited {
         }
     }
 
-    fn awaited(self) {
+    const fn awaited(self) {
         std::mem::forget(self);
     }
 }

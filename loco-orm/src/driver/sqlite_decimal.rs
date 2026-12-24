@@ -16,7 +16,7 @@ pub(super) fn is_exact_text(text: &str) -> bool {
 }
 
 /// `v` as an integer column value, when it is a whole number that fits.
-pub(crate) fn whole(v: &Decimal) -> Option<i64> {
+pub fn whole(v: &Decimal) -> Option<i64> {
     v.is_integer()
         .then(|| i64::try_from(v.normalize().mantissa()).ok())
         .flatten()
@@ -26,7 +26,7 @@ pub(crate) fn whole(v: &Decimal) -> Option<i64> {
 /// `v` as a float that reads back as the same decimal. Bound as a number, it also compares
 /// correctly against a numeric expression such as `SUM(..)`; a text bind is only coerced by a
 /// column's affinity, never against an aggregate.
-pub(crate) fn as_real(v: &Decimal) -> Option<f64> {
+pub fn as_real(v: &Decimal) -> Option<f64> {
     let same = |f: &f64| from_real(*f).is_some_and(|back| back == *v);
     f64::try_from(*v)
         .ok()
