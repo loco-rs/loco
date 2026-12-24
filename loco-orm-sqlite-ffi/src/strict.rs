@@ -48,6 +48,10 @@ pub fn install_strict_strings_hook() -> Result<(), i32> {
 
 /// The auto-extension entry point. SQLite runs it on the thread calling `sqlite3_open*`,
 /// right after the connection is set up. A non-OK return makes that open fail.
+///
+/// # Safety
+/// Only SQLite may call it, as an auto-extension: `db` must be an open connection that no other
+/// thread uses during the call. `_err` and `_api` are not read.
 unsafe extern "C" fn strict_on_open(
     db: *mut sqlite3,
     _err: *mut *mut c_char,

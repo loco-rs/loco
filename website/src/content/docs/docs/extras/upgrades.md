@@ -1174,6 +1174,29 @@ server:
 
 `hosts: ["*"]` turns the check off, and the app logs a warning at start. Without a list, `server.host` has to be a public host: production does not start with `hosts: []`, nor with no list (or a blank `hosts:`) and a `server.host` such as `http://localhost`.
 
+**Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. If other sites embed your pages in a frame, change that one header:
+
+```yaml
+server:
+  middlewares:
+    secure_headers:
+      preset: rails
+      overrides:
+        X-Frame-Options: ALLOWALL
+```
+
+`secure_headers: { enable: false }` sends none. A block without `enable` used to be off and is now on, with the `github` preset unless it names another.
+
+**Cross-site posts are refused in an app with `auth.session`.** `forgery_protection` is on there without being configured, and a `forgery_protection` block is on unless it says `enable: false`. Webhooks and scripts are not affected, as they send no browser headers. If a front end on another origin posts to the app, list it in [`trusted_origins`](/docs/how-to/forgery-protection#2-exempt-what-is-not-a-browser-form).
+
+**Route mistakes stop the boot.** A `.constraint(..)` on a parameter the path does not have, and a handler whose `Path<..>` or `Record<..>` the path cannot fill, were a warning or a `500` per request.
+
+**`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
+
+**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`. A `match` on `loco_rs::Error` without a `_` arm needs one for `Error::Multipart`.
+
+**A missing static file is a `404`.** The `static` middleware sent its `fallback` page with `200`. An `index.html` fallback still answers `200` for paths without a file extension.
+
 ## Unknown keys and unsafe secrets stop the app
 
 **An unknown configuration key is an error.** Before, a typo such as `forgery_protecton:` was ignored and left the protection off. Now the config does not load, in any environment:
@@ -1182,7 +1205,7 @@ server:
 unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protection`? Valid keys: ...
 ```
 
-Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature.
+Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature; so is `auth.session.store: redis` without the `redis` feature. Among the names you choose, a misspelling of a known security header (`X-Frame-Option`) or OAuth parameter (`promt`) is refused, and an OAuth provider that is not `github` or `google` needs a `strategy`.
 
 **Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
 
@@ -1200,7 +1223,7 @@ auth:
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
-**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`; see [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
+**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`. Strings and numbers written into raw SQL are `[FILTERED]` too, and the `sqlx::query` target logs nothing any more, slow statements included; the `loco_orm::sql` lines take its place. See [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
 
 **A reset link is not queued.** A mail sent with `deliver_later` is queued as rendered text, link included. The generated authentication now queues `PasswordResetJob` with the address, and the token is made when the job runs. An app generated earlier keeps its code; to change it, copy the job from [Send an email](/docs/how-to/send-email#a-mail-with-a-secret-in-it).
 

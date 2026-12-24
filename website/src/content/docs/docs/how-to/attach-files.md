@@ -35,7 +35,7 @@ use loco_rs::{attachments::Upload, prelude::*};
 
 pub async fn avatar(Path(id): Path<Id<User>>, mut form: axum::extract::Multipart) -> Result<Response> {
     let user = User::find(id).await?;
-    while let Some(field) = form.next_field().await.map_err(|e| Error::BadRequest(e.body_text()))? {
+    while let Some(field) = form.next_field().await? {
         if field.name() == Some("avatar") {
             user.avatar().attach(Upload::from_field(field).await?).await?;
         }
@@ -43,6 +43,8 @@ pub async fn avatar(Path(id): Path<Id<User>>, mut form: axum::extract::Multipart
     format::empty()
 }
 ```
+
+A form over the [body limit](/docs/reference/middleware) answers `413`, any other form that cannot be read `400`.
 
 `Upload::new("cat.png", bytes)` and `Upload::from_path(path)` build one without a form. On a `has_one`, `attach` replaces the file; on a `has_many`, it adds one.
 

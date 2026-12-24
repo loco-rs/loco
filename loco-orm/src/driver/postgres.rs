@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
-use sqlx::Row as _;
+use sqlx::{ConnectOptions as _, Row as _};
 
 use super::{translate, translate_for, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
@@ -267,7 +267,9 @@ pub(super) async fn connect(
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
-        .options(startup);
+        .options(startup)
+        // The driver would log every statement with its literals; `loco_orm::sql` logs them.
+        .disable_statement_logging();
     let connect: super::slots::Connector<super::PgLink> = {
         let options = options.clone();
         std::sync::Arc::new(move || {

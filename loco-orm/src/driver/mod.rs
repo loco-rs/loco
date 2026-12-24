@@ -55,6 +55,7 @@ macro_rules! number_arrays {
 pub mod bind_names;
 #[cfg(feature = "postgres")]
 mod copy;
+pub mod literals;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
@@ -1446,7 +1447,10 @@ pub fn attach(
     };
     match error {
         Error::Database(mut e) => {
-            e.statement = Some(std::sync::Arc::clone(sql));
+            e.statement = Some(match literals::loggable(sql, Some(e.dialect)) {
+                std::borrow::Cow::Borrowed(_) => std::sync::Arc::clone(sql),
+                std::borrow::Cow::Owned(hidden) => hidden.into(),
+            });
             Error::Database(e)
         }
         other => other,

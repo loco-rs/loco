@@ -120,7 +120,7 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     }
     let entry = SqlEntry {
         name: name.unwrap_or_else(|| "SQL".to_string()),
-        sql: event.sql().to_string(),
+        sql: event.loggable_sql().into_owned(),
         binds: binds(event),
         ms: event.elapsed().as_secs_f64() * 1000.0,
         cached: event.cached(),

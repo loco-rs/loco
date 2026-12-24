@@ -256,6 +256,60 @@ fn an_unknown_key_names_its_path_and_the_nearest_one(#[case] path: &str, #[case]
     }
 }
 
+/// Names an app may choose freely, but not a misspelling of a known one.
+#[rstest]
+#[case(
+    "server.middlewares.secure_headers.overrides.X-Frame-Option",
+    "X-Frame-Options"
+)]
+#[case(
+    "server.middlewares.secure_headers.overrides.x_frame_options",
+    "X-Frame-Options"
+)]
+#[case(
+    "server.middlewares.secure_headers.overrides.Content-Secuirty-Policy",
+    "Content-Security-Policy"
+)]
+#[case("auth.oauth.providers.github.authorize_params.promt", "prompt")]
+#[case(
+    "auth.oauth.providers.github.authorize_params.alow_signup",
+    "allow_signup"
+)]
+fn a_misspelled_header_or_parameter_is_refused(#[case] path: &str, #[case] nearest: &str) {
+    let err = error_of(&full_with(path, "x".into()));
+    assert!(err.contains(&format!("unknown key `{path}`")), "{err}");
+    assert!(err.contains(&format!("did you mean `{nearest}`")), "{err}");
+    let right = path
+        .rsplit_once('.')
+        .map(|(parent, _)| format!("{parent}.{nearest}"));
+    load(&full_with(&right.unwrap(), "x".into())).expect("loads");
+}
+
+#[test]
+fn an_oauth_provider_without_a_strategy_must_be_a_known_one() {
+    let with = |name: &str, provider: &str| {
+        load(&full_with(
+            &format!("auth.oauth.providers.{name}"),
+            serde_yaml::from_str(provider).unwrap(),
+        ))
+    };
+    let err = with("gogle", "{ client_id: a, client_secret: b }")
+        .expect_err("must not load")
+        .to_string();
+    assert!(err.contains("auth.oauth.providers.gogle"), "{err}");
+    assert!(err.contains("did you mean `google`"), "{err}");
+    let err = with("gitlab", "{ client_id: a, client_secret: b }")
+        .expect_err("must not load")
+        .to_string();
+    assert!(err.contains("strategy: generic"), "{err}");
+    with("google", "{ client_id: a, client_secret: b }").expect("loads");
+    with(
+        "gogle",
+        "{ strategy: google, client_id: a, client_secret: b }",
+    )
+    .expect("loads");
+}
+
 #[test]
 fn all_unknown_keys_are_reported_at_once() {
     let text = full_with("server.hostss", 1.into()).replace("workers:", "wrokers:");
