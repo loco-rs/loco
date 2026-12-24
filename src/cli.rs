@@ -2904,6 +2904,7 @@ mod tests {
             writes  db fixtures load
             writes  db migrations import
             reads   db migrations import --dry-run
+            writes  db migrations repair
             reads   jobs list
             reads   jobs show 1
             files   jobs dump

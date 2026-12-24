@@ -36,7 +36,7 @@ fn to_copy() -> Migrations {
 /// `@schema_migration.create_version(v)`: record a version without running it.
 async fn create_version(m: &Mig, version: i64) {
     Migrator::new(m.db(), Migrations::new())
-        .status()
+        .up()
         .await
         .unwrap_or_else(|e| panic!("schema_migrations: {e}"));
     m.execute(&format!(
