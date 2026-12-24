@@ -1937,7 +1937,7 @@ where
             defer_settled::<P, E>(&touched, Op::Update, db)?;
         }
         if P::TOUCHES {
-            touched.__touch_parents(None, false, db).await?;
+            steps::touch_on(&touched, db).await?;
         }
     }
     Ok(())
@@ -5288,7 +5288,7 @@ where
     if sets.is_empty() {
         // Nothing of its own to stamp: the touched record still touches what it points at.
         if M::TOUCHES {
-            record.__touch_parents(None, false, db).await?;
+            steps::touch_on(record, db).await?;
         }
         return Ok(record.clone());
     }
@@ -5320,7 +5320,7 @@ where
     if M::TOUCHES {
         // A touched record touches the parents (and owned rows) of its `touch` relations, after its own
         // `after_touch` (the `belongs_to` callback is declared before the model's).
-        stored.__touch_parents(None, false, db).await?;
+        steps::touch_on(&stored, db).await?;
     }
     Ok(stored)
 }
@@ -5372,7 +5372,7 @@ where
     // Rails touches the parents at once, as it does not run the save callbacks (`touch_later`
     // calls `belongs_to` touch with `:touch_later`): they are queued behind this record.
     if M::TOUCHES {
-        record.__touch_parents(None, false, db).await?;
+        steps::touch_on(record, db).await?;
     }
     Ok(record.__with_binds(&stamped))
 }

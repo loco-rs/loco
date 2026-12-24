@@ -5,7 +5,7 @@
 //! without the step gets the shared [`nothing`], and none of the step's own code.
 
 use super::{callbacks, settle_deleted as settle_destroyed, settle_with, validation_phase, Op};
-use crate::exec::{AsPrimary, Erased};
+use crate::exec::{AsPrimary, Erased, Executor};
 use crate::model::Model;
 use crate::prelude::Draft;
 
@@ -72,6 +72,12 @@ pub(super) fn touch_parents<'a, M: Model>(
         return nothing();
     }
     Box::pin(async move { record.__touch_parents(was, counted, &db).await })
+}
+
+/// Touch what `record` points at, for a record that was touched itself. A model may point at itself:
+/// the box ends the type of the future, which would otherwise contain itself.
+pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> DynFuture<'a, ()> {
+    Box::pin(record.__touch_parents(None, false, db))
 }
 
 pub(super) fn dependents<'a, M: Model>(
