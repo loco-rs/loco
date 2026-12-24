@@ -90,9 +90,9 @@ async fn am__attribute_methods__test_unrelated_classes_should_not_share_attribut
     let _cx = Cx::active_model().await;
     let second = ModelWithAttributes2::build().methods(&Attrs::default());
     // The class that declares none has only the plain attribute.
-    assert!(AttributeMethods::<ModelWithAttributes>::new()
+    let apart = AttributeMethods::<ModelWithAttributes>::new()
         .patterns()
-        .is_empty());
+        .is_empty();
     // Rails lists the plain attribute as a pattern with no affix.
     let mut patterns = vec![json!(["", ""])];
     patterns.extend(
@@ -101,7 +101,7 @@ async fn am__attribute_methods__test_unrelated_classes_should_not_share_attribut
             .iter()
             .map(|(prefix, suffix)| json!([prefix, suffix])),
     );
-    check("L109", &patterns);
+    check("L109", &apart.then_some(patterns));
 }
 
 #[tokio::test]

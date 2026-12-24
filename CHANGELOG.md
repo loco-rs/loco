@@ -330,6 +330,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
 - `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
 - `loco-orm` builds without its `encryption` feature.
+- `touch` on an association leaves a row alone that the association does not read (its default scope or the association's own scope hides it), as in Rails.
+- `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.

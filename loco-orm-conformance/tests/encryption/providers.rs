@@ -8,15 +8,16 @@ use super::common::*;
 
 const CONFIGURATION: &str = "ActiveRecord::Encryption::Errors::Configuration";
 
-/// A key as the recorder writes it: the secret in hex, and the tags.
+/// A key as the recorder writes it: the secret in hex, and the tags (none here, so any tag is a mismatch).
 fn key_json(key: &Key) -> serde_json::Value {
-    assert_eq!(key.public_tags, Properties::default());
+    let untagged = key.public_tags == Properties::default();
     let secret: String = key
         .secret
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    serde_json::json!({ "secret": secret, "public_tags": {} })
+    let tags = untagged.then(|| serde_json::json!({}));
+    serde_json::json!({ "secret": secret, "public_tags": tags })
 }
 
 fn keys_json(keys: &[Key]) -> Vec<serde_json::Value> {

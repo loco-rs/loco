@@ -28,6 +28,6 @@ async fn reload_models__test_has_one_with_reload() {
         .unwrap();
     let ashley = find_owner().await.unwrap().unwrap();
     // `assert_equal pet.owner, Owner.find_by_name("ashley")`: Rails' record `==` (by key).
-    assert!(ByKey(read) == ByKey(ashley.clone()));
-    check("L25", &ashley);
+    let same = ByKey(read) == ByKey(ashley.clone());
+    check("L25", &same.then_some(ashley));
 }

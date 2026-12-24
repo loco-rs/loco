@@ -307,8 +307,8 @@ async fn scoping__relation_scoping__test_reverse_order() {
         .on(&tx)
         .await
         .unwrap();
-    assert_eq!(expected, reversed);
-    check("L42", &developers(&reversed));
+    let same = expected == reversed;
+    check("L42", &same.then(|| developers(&reversed)));
 }
 
 #[tokio::test]
@@ -331,8 +331,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
         .on(&tx)
         .await
         .unwrap();
-    assert_eq!(expected, reversed);
-    check("L63", &developers(&reversed));
+    let same = expected == reversed;
+    check("L63", &same.then(|| developers(&reversed)));
 }
 
 #[tokio::test]

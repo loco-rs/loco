@@ -14,12 +14,9 @@ async fn attribute_methods__test_attributes_for_database() {
     let topic = YamlTopic::new().set(YamlTopic::content, content.clone());
     // `attributes_for_database` is what the write binds; `instantiate` reads it back.
     let database_form = topic.attribute_change(YamlTopic::content);
-    assert_eq!(
-        database_form.and_then(|(_, now)| now),
-        topic.attribute(YamlTopic::content)
-    );
+    let bound = database_form.and_then(|(_, now)| now) == topic.attribute(YamlTopic::content);
     let mut attributes = record_of::<YamlTopic>(topic.attribute_binds())["attributes"].take();
     let text = attributes["content"].as_str().map(ToOwned::to_owned);
     attributes["content"] = <Yaml<serde_json::Value> as Codec>::load(text.as_deref()).unwrap();
-    check("L327", &attributes);
+    check("L327", &bound.then_some(attributes));
 }

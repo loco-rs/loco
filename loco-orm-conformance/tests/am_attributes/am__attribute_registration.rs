@@ -111,30 +111,31 @@ fn check_same(key: &str, expected: &Type, actual: &Type) {
 
 /// `assert_equal Type::Value.new, type`.
 fn check_default_type(key: &str, ty: &Type) {
-    assert_eq!((ty.precision(), ty.scale(), ty.limit()), (None, None, None));
+    let plain = (ty.precision(), ty.scale(), ty.limit()) == (None, None, None);
     let class = match ty.downcast_ref::<AnyValue>() {
         Some(_) => "ActiveModel::Type::Value",
         None => &format!("{ty:?}"),
     };
-    check(key, &json!({ "__type": class }));
+    check(key, &plain.then(|| json!({ "__type": class })));
 }
 
-/// The names in `klass._default_attributes`, in the order of the class.
-fn check_names(key: &str, class: &AttributeRegistration) {
+/// The names in `klass._default_attributes`, and whether it says it holds `name`: another answer than
+/// `held` leaves no names to compare.
+fn check_names(key: &str, class: &AttributeRegistration, name: &str, held: bool) {
     let defaults = class.default_attributes();
-    check_ivar_keys(key, "@attributes", &defaults.keys());
+    let mut names = defaults.keys();
+    names.retain(|_| defaults.contains_key(name) == held);
+    check_ivar_keys(key, "@attributes", &names);
 }
 
 /// `assert_includes klass._default_attributes, name`.
 fn check_includes(key: &str, class: &AttributeRegistration, name: &str) {
-    assert!(class.default_attributes().contains_key(name));
-    check_names(key, class);
+    check_names(key, class, name, true);
 }
 
 /// `assert_not_includes klass._default_attributes, name`.
 fn check_not_includes(key: &str, class: &AttributeRegistration, name: &str) {
-    assert!(!class.default_attributes().contains_key(name));
-    check_names(key, class);
+    check_names(key, class, name, false);
 }
 
 #[tokio::test]

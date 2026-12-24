@@ -3,6 +3,8 @@
 //! leased connection, or another pool on the same file.
 #![cfg(feature = "sqlite")]
 
+use std::future::{poll_fn, Future, IntoFuture};
+use std::pin::pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -10,6 +12,7 @@ use std::time::{Duration, Instant};
 use crate::scratch;
 use loco_orm::error::TimeoutSource;
 use loco_orm::{raw, ConnectOptions, Db, Error, TxOptions};
+use tokio::sync::oneshot;
 
 fn file(tag: &str) -> (scratch::Scratch, String) {
     let path = scratch::path(format!(
@@ -33,6 +36,33 @@ async fn create(db: &Db) {
         .unwrap();
 }
 
+/// Open `count` connections and give them back, so that a writer does not wait for one to open.
+async fn warm(db: &Db, count: u32) {
+    let mut leases = Vec::new();
+    for _ in 0..count {
+        leases.push(db.acquire().await.unwrap());
+    }
+    drop(leases);
+    while db.pool_status().idle < count as usize {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
+/// Run `write`, and say so at the first time it has to wait. On a warm pool, that is in the queue.
+async fn queued<T>(write: impl IntoFuture<Output = T>, waits: oneshot::Sender<()>) -> T {
+    let (mut write, mut waits) = (pin!(write.into_future()), Some(waits));
+    poll_fn(|cx| {
+        let polled = write.as_mut().poll(cx);
+        if polled.is_pending()
+            && let Some(waits) = waits.take()
+        {
+            waits.send(()).unwrap();
+        }
+        polled
+    })
+    .await
+}
+
 const INSERT: &str = "INSERT INTO entries (n) VALUES (?)";
 
 async fn numbers(db: &Db) -> Vec<i64> {
@@ -52,6 +82,8 @@ async fn writers_are_served_in_the_order_they_came() {
     let db = open(&url, 40).await;
     let other = open(&url, 40).await;
     create(&db).await;
+    warm(&db, 40).await;
+    warm(&other, 40).await;
     let holder = db.begin().await.unwrap();
     raw::execute(INSERT)
         .bind(-1_i64)
@@ -63,31 +95,34 @@ async fn writers_are_served_in_the_order_they_came() {
     let mut writers = Vec::new();
     for n in 0..32_i64 {
         let (db, other) = (db.clone(), other.clone());
+        let (waits, waiting) = oneshot::channel();
         writers.push(tokio::spawn(async move {
+            let insert = raw::execute(INSERT).bind(n).run();
             match n % 5 {
                 0 => {
-                    let tx = db.begin().await.unwrap();
-                    raw::execute(INSERT).bind(n).run().on(&tx).await.unwrap();
+                    let tx = queued(db.begin(), waits).await.unwrap();
+                    insert.on(&tx).await.unwrap();
                     tx.commit().await.unwrap();
                 }
                 1 => {
-                    raw::execute(INSERT).bind(n).run().on(&other).await.unwrap();
+                    queued(insert.on(&other), waits).await.unwrap();
                 }
                 2 => {
                     let conn = db.acquire().await.unwrap();
-                    raw::execute(INSERT).bind(n).run().on(&conn).await.unwrap();
+                    queued(insert.on(&conn), waits).await.unwrap();
                 }
                 3 => {
                     let tx = db.begin_with(TxOptions::new().deferred()).await.unwrap();
-                    raw::execute(INSERT).bind(n).run().on(&tx).await.unwrap();
+                    queued(insert.on(&tx), waits).await.unwrap();
                     tx.commit().await.unwrap();
                 }
                 _ => {
-                    raw::execute(INSERT).bind(n).run().on(&db).await.unwrap();
+                    queued(insert.on(&db), waits).await.unwrap();
                 }
             }
         }));
-        tokio::time::sleep(Duration::from_millis(15)).await;
+        // The next writer comes when this one is in the queue.
+        waiting.await.expect("the writer has to wait");
     }
     holder.commit().await.unwrap();
     for writer in writers {

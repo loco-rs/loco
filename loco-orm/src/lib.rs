@@ -451,7 +451,6 @@ pub mod __private {
     pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::fields::{put, put_null, DeMap};
-    pub use crate::write::touch_parent_cols;
     pub use crate::write::Assignable;
     pub use crate::write::BuildValue;
     pub use crate::write::StampColumns;
@@ -473,6 +472,7 @@ pub mod __private {
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };
     pub use crate::write::{normalize_binds, put_morph};
+    pub use crate::write::{touch_condition, touch_parent_cols};
     pub use loco_orm_macros::terminals;
     pub use regex::Regex;
     pub use serde;

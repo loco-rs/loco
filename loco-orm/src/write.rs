@@ -1763,13 +1763,41 @@ fn update_binds(sets: Vec<(&'static str, Node)>, key: Bind) -> Vec<Bind> {
 /// parent's lock version up by one: Rails' `touch` moves it). The parent the record
 /// pointed at before an update is touched too when the key moved. A parent without
 /// `updated_at` or a key of `NULL` sends nothing; a parent that is gone is unexceptional.
+/// `seen` is the relation's own condition ([`touch_condition`]).
 #[doc(hidden)]
-pub async fn touch_parent<P, E>(new: Option<P::Key>, old: Option<P::Key>, db: &E) -> Result<()>
+pub async fn touch_parent<P, E>(
+    seen: Option<Node>,
+    new: Option<P::Key>,
+    old: Option<P::Key>,
+    db: &E,
+) -> Result<()>
 where
     P: Keyed,
     E: Executor,
 {
-    touch_parent_cols::<P, E>(&[], new, old, db).await
+    touch_parent_cols::<P, E>(&[], seen, new, old, db).await
+}
+
+/// The rows `owner.related(R)` reads, as the condition of the `UPDATE` that touches them: Rails
+/// touches `record.public_send(name)`, so a row outside the target's default scope or the
+/// relation's own scope is not touched. `None` for an owner without the key.
+#[doc(hidden)]
+pub fn touch_condition<R: crate::load::Relation>(owner: &R::Source) -> Option<Node> {
+    let key = R::source_key(owner)?;
+    let rows = crate::query::related_query_of::<R>(owner, &key).into_ast();
+    scope_condition(crate::facts::facts::<R::Target>(), rows)
+}
+
+/// `key`, and the default scope of `P`: the row a finder of `P` answers (Rails looks up the
+/// parent a record pointed at before with `klass.find_by`).
+fn in_default_scope<P: Model>(key: Node) -> Node {
+    let mut rows = crate::query::Query::<P>::raw();
+    if P::SCOPED {
+        rows = P::__default_scope(rows);
+    }
+    let mut rows = rows.into_ast();
+    rows.and_filter(key.clone());
+    scope_condition(crate::facts::facts::<P>(), rows).unwrap_or(key)
 }
 
 /// Whether `rows` (a transaction's deleted-row list) holds this row.
@@ -1798,6 +1826,7 @@ fn destroyed_here<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool 
 #[doc(hidden)]
 pub async fn touch_parent_cols<P, E>(
     extra: &[&'static str],
+    mut seen: Option<Node>,
     new: Option<P::Key>,
     old: Option<P::Key>,
     db: &E,
@@ -1807,7 +1836,12 @@ where
     E: Executor,
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
+    if new.is_none() {
+        seen = None;
+    }
     for key in new.into_iter().chain(moved) {
+        // The relation's condition is for the first key, the one the record points at now.
+        let seen = seen.take();
         if being_deleted(db, P::TABLE, &key.to_bind())
             || destroyed_here(db, P::TABLE, &key.to_bind())
         {
@@ -1821,7 +1855,7 @@ where
         // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
         Box::pin(touch_rows_with::<P, E>(
-            key_filter::<P>(&key),
+            seen.unwrap_or_else(|| in_default_scope::<P>(key_filter::<P>(&key))),
             extra,
             Some(later),
             None,
@@ -1837,6 +1871,7 @@ where
 #[doc(hidden)]
 pub async fn touch_parent_on<P, K, E>(
     key_col: &'static str,
+    mut seen: Option<Node>,
     new: Option<K>,
     old: Option<K>,
     db: &E,
@@ -1847,8 +1882,14 @@ where
     E: Executor,
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
+    if new.is_none() {
+        seen = None;
+    }
     for key in new.into_iter().chain(moved) {
-        let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+        let filter = seen.take().unwrap_or_else(|| {
+            let key = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            in_default_scope::<P>(key)
+        });
         touch_rows::<P, E>(filter, db).await?;
     }
     Ok(())
@@ -1970,7 +2011,9 @@ where
     let [hop] = hops.as_slice() else {
         return Ok(());
     };
-    let filter = hop.to_eq(hop.to_table, key.to_bind());
+    let Some(filter) = touch_condition::<R>(owner) else {
+        return Ok(());
+    };
     // Rails `touch_later`s the owned row: inside a savepoint block the `UPDATE` waits for the
     // block's end, so a child the same save inserts is touched too (it matches by the owner's
     // key). A child with callbacks to run is touched at once.
@@ -6355,23 +6398,35 @@ mod tests {
         let k = KillDb::new().await?;
         let a = k.cat("a").await?;
         let b = k.cat("b").await?;
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &k.db).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, Some("a".into()), None, &k.db).await?;
         let sent = k.take(KILL_CAT_UPDATE);
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(sent[0].contains("updated_at") && sent[0].contains("lock_version"));
         assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
         assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 0);
         // the reference moved: both the new and the old parent are stamped
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("b".into()), &k.db)
-            .await?;
+        touch_parent_on::<KillCat, String, _>(
+            "name",
+            None,
+            Some("a".into()),
+            Some("b".into()),
+            &k.db,
+        )
+        .await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 2);
         assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 1);
         // the same key twice is one parent, not two stamps
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("a".into()), &k.db)
-            .await?;
+        touch_parent_on::<KillCat, String, _>(
+            "name",
+            None,
+            Some("a".into()),
+            Some("a".into()),
+            &k.db,
+        )
+        .await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
         // no key, no statement
-        touch_parent_on::<KillCat, String, _>("name", None, None, &k.db).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, None, None, &k.db).await?;
         assert!(k.take("UPDATE").is_empty());
         Ok(())
     }
@@ -6380,13 +6435,13 @@ mod tests {
     async fn kill_touch_parent_stamps_the_key() -> Result<()> {
         let k = KillDb::new().await?;
         let a = k.cat("a").await?;
-        touch_parent::<KillCat, _>(Some(a.id), None, &k.db).await?;
+        touch_parent::<KillCat, _>(None, Some(a.id), None, &k.db).await?;
         assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
         assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
         // a parent this transaction deleted is not stamped, when its queued touch is sent
         k.db.transaction(async |tx| {
             KillCat::find(a.id).on(tx).await?.destroy().on(tx).await?;
-            touch_parent::<KillCat, _>(Some(a.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(a.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6399,8 +6454,8 @@ mod tests {
         let k = KillDb::new().await?;
         let cat = k.cat("a").await?;
         k.db.transaction(async |tx| {
-            touch_parent_cols::<KillCat, _>(&["pinned_at"], Some(cat.id), None, tx).await?;
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            touch_parent_cols::<KillCat, _>(&["pinned_at"], None, Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6419,7 +6474,7 @@ mod tests {
         let k = KillDb::new().await?;
         k.cat("a").await?;
         let quiet = k.db.no_touching::<KillCat>();
-        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &quiet).await?;
+        touch_parent_on::<KillCat, String, _>("name", None, Some("a".into()), None, &quiet).await?;
         assert!(k.take("UPDATE").is_empty());
         // a model with no `updated_at` has nothing to stamp
         KillBare::new()
@@ -6428,7 +6483,7 @@ mod tests {
             .on(&k.db)
             .await?;
         k.take("");
-        touch_parent_on::<KillBare, String, _>("name", Some("x".into()), None, &k.db).await?;
+        touch_parent_on::<KillBare, String, _>("name", None, Some("x".into()), None, &k.db).await?;
         assert!(k.take("UPDATE").is_empty());
         Ok(())
     }
@@ -6439,8 +6494,8 @@ mod tests {
         let cat = k.cat("a").await?;
         // a plain parent touched twice in a transaction: one statement at its end
         k.db.transaction(async |tx| {
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
-            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(None, Some(cat.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6453,8 +6508,8 @@ mod tests {
             .await?;
         k.take("");
         k.db.transaction(async |tx| {
-            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
-            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
+            touch_parent::<KillHooked, _>(None, Some(hooked.id), None, tx).await?;
+            touch_parent::<KillHooked, _>(None, Some(hooked.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -6467,8 +6522,8 @@ mod tests {
             .await?;
         k.take("");
         k.db.transaction(async |tx| {
-            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
-            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
+            touch_parent::<KillLeaf, _>(None, Some(leaf.id), None, tx).await?;
+            touch_parent::<KillLeaf, _>(None, Some(leaf.id), None, tx).await?;
             Ok::<_, Error>(())
         })
         .await?;

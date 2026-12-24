@@ -60,15 +60,17 @@ async fn am__errors__test_include() {
     let _cx = Cx::active_model().await;
     let mut errors = ValidationErrors::new();
     errors.add(Person::foo, "omg");
-    assert!(errors.include(Person::foo));
     check(
         "L43",
-        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+        &errors.include(Person::foo).then(
+            || json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+        ),
     );
-    assert!(errors.include(Person::foo));
     check(
         "L44",
-        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+        &errors.include(Person::foo).then(
+            || json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+        ),
     );
 }
 

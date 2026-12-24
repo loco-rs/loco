@@ -348,11 +348,11 @@ async fn associations__has_many_associations__test_sending_new_to_association_pr
     clients.build(CClient::new());
     let first = crate::common::new_record(&clients.built()[0], &tx).await;
     let second = crate::common::new_record(&clients.built()[1], &tx).await;
-    assert_eq!(first, second);
+    let same = first == second;
     // `metadata` is an attribute of the Rails model that no column backs (nil here).
     let mut attributes = first["attributes"].clone();
     attributes["metadata"] = serde_json::Value::Null;
-    check("L2539", &attributes);
+    check("L2539", &same.then_some(attributes));
 }
 
 #[tokio::test]

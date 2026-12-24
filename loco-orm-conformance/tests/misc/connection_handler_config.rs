@@ -284,10 +284,7 @@ async fn connection_adapters__connection_handler__test_connection_pools() {
     let pools: Vec<_> = reg
         .pool_ids(None)
         .into_iter()
-        .map(|id| {
-            assert_eq!(id, routed.pool_id());
-            loco_orm_conformance::ser::pool(&routed)
-        })
+        .map(|id| (id == routed.pool_id()).then(|| loco_orm_conformance::ser::pool(&routed)))
         .collect();
     check("L279", &pools);
 }

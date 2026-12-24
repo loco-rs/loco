@@ -1409,8 +1409,9 @@ where
         report_method::<R, E>(db, crate::ast::MethodKind::Reset)
     }
 
-    /// A create shape with this owner's key set (`build_account`); nothing is written and
-    /// the current target stays.
+    /// A create shape with this owner's key set; nothing is written and the current target
+    /// stays. Rails' `build_account` also takes the current target out:
+    /// [`build_replacing`](Self::build_replacing).
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
@@ -1432,6 +1433,24 @@ where
     ) -> Result<Built<R::Target>> {
         report_method::<R, E>(db, crate::ast::MethodKind::Build)?;
         Ok(self.build(new))
+    }
+
+    /// [`build`](Self::build) that first takes the stored target out as `dependent` says, what
+    /// Rails' `build_account` does on a stored owner. The old target is gone from the owner even
+    /// when the new one is never saved; when it cannot leave, nothing changes and this fails with
+    /// `Error::HasOneNotSaved`.
+    pub async fn build_replacing<E, N>(&self, new: N, db: &E) -> Result<Built<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Build)?;
+        let built = self.build(new);
+        let old: Vec<R::Target> = members::<R, E>(&self.key(), None, db).await?;
+        if !old.is_empty() {
+            in_tx_nested!(db, release_old_one::<R, _>; &one_hop::<R>(), &old)?;
+        }
+        Ok(built)
     }
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`

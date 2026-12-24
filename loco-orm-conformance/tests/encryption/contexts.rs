@@ -184,15 +184,18 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
             .await
             .unwrap();
         let found = found.unwrap();
-        assert_eq!(found.id, book.id);
         // The context reads the ciphertext as it is stored.
         let mut row = EncryptedBook::find(book.id.into_inner())
             .on(&tx)
             .await
             .unwrap();
-        assert_eq!(row.name, found.name.as_ref().map(|name| name.0.clone()));
+        let same =
+            found.id == book.id && row.name == found.name.as_ref().map(|name| name.0.clone());
         row.name = found.name.map(|name| name.0);
-        check("L82", &loco_orm_conformance::ser::record(&row));
+        check(
+            "L82",
+            &same.then(|| loco_orm_conformance::ser::record(&row)),
+        );
     }))
     .await;
 }

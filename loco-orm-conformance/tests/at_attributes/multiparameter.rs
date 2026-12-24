@@ -548,8 +548,10 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     .expect("assign")
     .expect("values");
     let address = address(values);
-    assert_eq!(address, the_address());
-    check("L346", &address_object(&address));
+    check(
+        "L346",
+        &(address == the_address()).then(|| address_object(&address)),
+    );
 }
 
 #[tokio::test]
@@ -567,8 +569,10 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     .expect("assign")
     .expect("values");
     let address = address(values);
-    assert_eq!(address, the_address());
-    check("L354", &address_object(&address));
+    check(
+        "L354",
+        &(address == the_address()).then(|| address_object(&address)),
+    );
 }
 
 #[tokio::test]

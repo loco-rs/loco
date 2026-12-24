@@ -375,9 +375,10 @@ async fn activejob__destroy_association_async__test_enqueues_the_has_many_throug
     }
     parent.destroy().on(&db).await.unwrap();
     let joins = AjJoin::query().count().on(&db).await.unwrap();
-    check("L118", &performed!(queue, db, AjHasManyThrough));
+    let children = performed!(queue, db, AjHasManyThrough);
     // The assertion around it, on the join rows, is not recorded apart.
-    assert_eq!(AjJoin::query().count().on(&db).await.unwrap() - joins, -2);
+    let joins = AjJoin::query().count().on(&db).await.unwrap() - joins;
+    check("L118", &(joins == -2).then_some(children));
 }
 
 #[tokio::test]
@@ -503,9 +504,13 @@ async fn activejob__destroy_association_async__test_has_many_ensures_function_fo
     let (parent, _) = tagged!(db, AjSoftParent);
     destroy_callbacks(&parent, &db).await;
     let before = AjTag::query().count().on(&db).await.unwrap();
-    assert!(queue.refused(&db).await);
+    let refused = queue.refused(&db).await;
     let after = AjTag::query().count().on(&db).await.unwrap();
-    check_held("L355", &["assert_no_difference"], after == before);
+    check_held(
+        "L355",
+        &["assert_no_difference"],
+        refused && after == before,
+    );
 
     // `DestroyAsyncParentSoftDelete#destroy`: `update(deleted: true)`, then the callbacks.
     let parent = parent
@@ -531,9 +536,13 @@ async fn activejob__destroy_association_async__test_has_one_ensures_function_for
         .unwrap();
     destroy_callbacks(&parent, &db).await;
     let before = AjSoftHasOne::query().count().on(&db).await.unwrap();
-    assert!(queue.refused(&db).await);
+    let refused = queue.refused(&db).await;
     let after = AjSoftHasOne::query().count().on(&db).await.unwrap();
-    check_held("L379", &["assert_no_difference"], after == before);
+    check_held(
+        "L379",
+        &["assert_no_difference"],
+        refused && after == before,
+    );
 
     let parent = parent
         .change()
@@ -590,6 +599,5 @@ async fn activejob__destroy_association_async__test_rollback_prevents_jobs_from_
             Err(loco_orm::Error::Configuration("rollback".into()))
         })
         .await;
-    assert!(out.is_err());
-    check("L436", &queue.len());
+    check("L436", &out.is_err().then(|| queue.len()));
 }

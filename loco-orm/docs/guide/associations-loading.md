@@ -941,7 +941,9 @@ the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::N
 
 `has_one(.., touch)` / `has_many(.., touch)` (Rails `touch: true` on the owning side) moves the
 owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
-touches the parents of its `belongs_to(.., touch)` relations.
+touches the parents of its `belongs_to(.., touch)` relations. A touch reaches the rows the relation reads: a row outside
+the target's default scope, or outside the relation's own `scope`, keeps its `updated_at`. It is one `UPDATE`; Rails
+loads the row first, so its `after_find` and `after_initialize` run there and not here.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -3555,6 +3557,9 @@ SQLite and PostgreSQL. What they added:
   `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
   on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
   as itself, also on PostgreSQL (`tests/suite_k/grp_xf_z1/xi_has_one_assign.rs`).
+- **`build_badge` on a stored owner.** Rails' `build_badge` takes the stored badge out at once, before the new one is saved.
+  `owner.assoc(Owner::badge).build_replacing(Badge::new()).on(db)` does that; plain `build` writes nothing and leaves the stored
+  badge, so saving what it built gives the owner two rows, or a `UniqueViolation` where the key has a unique index.
 - **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
   collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/suite_k/grp_xf_z1/xi_destroyed_by_assoc.rs`).
 - **`find_each` and `find_in_batches` with loaded relations.** `Document::query().includes(Document::reviews).batch_size(500).find_each(async |doc| ..).on(db)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`

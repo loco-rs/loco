@@ -23,12 +23,10 @@ fn recorded_with_this_rustc() -> bool {
         "the compiler messages in tests/ui are those of {RECORDED_WITH}x and this is {version}: \
          run them with `cargo +1.98 test`"
     );
-    assert!(
-        same || std::env::var("LOCO_UI_TESTS").as_deref() != Ok("1"),
-        "{problem}"
-    );
-    if !same {
-        eprintln!("skipped: {problem}");
+    match std::env::var("LOCO_UI_TESTS").as_deref() {
+        _ if same => {}
+        Ok("1") => panic!("{problem}"),
+        _ => eprintln!("skipped: {problem}"),
     }
     same
 }

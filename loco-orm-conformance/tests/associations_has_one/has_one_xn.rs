@@ -55,9 +55,6 @@ pub struct SpecialBulb {
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent(
 ) {
-    if gap("has-one-build-reads-the-stored-record") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let car = SpecialCar::new()
@@ -66,10 +63,15 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_n
         .on(&tx)
         .await
         .unwrap();
-    // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
+    // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car. The first
+    // build reads the stored bulb to take it out; Rails holds the built one then, so the second has
+    // no stored record to take out and is the plain `build`.
     let ((), sql) = capture(async {
         car.assoc(SpecialCar::special_bulb)
-            .build(SpecialBulb::new());
+            .build_replacing(SpecialBulb::new())
+            .on(&tx)
+            .await
+            .unwrap();
         car.assoc(SpecialCar::special_bulb)
             .build(SpecialBulb::new());
     })
@@ -151,9 +153,9 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     // Rails counts 6 statements here, the fetch of the record the touch needs included; the row is about the chef that is read back
     // after the commit (not a cached copy), and the touch writes by key without reading.
     let (chef, back) = chef_and_back;
-    assert!(back.is_some_and(|b| b.id == chef.id));
+    let same = back.is_some_and(|b| b.id == chef.id);
     // The read of the designer is `chef.employable`, which Rails holds in memory; its savepoint is two statements.
-    check("L814", &(sql.statements.len() - 1 + 2));
+    check("L814", &same.then(|| sql.statements.len() - 1 + 2));
 }
 
 #[tokio::test]
@@ -197,6 +199,6 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     .await;
     updated.unwrap();
     let chef = TouchChef::query().first().on(&tx).await.unwrap().unwrap();
-    assert!(chef.updated_at.and_utc().timestamp() > 1_000_000_000);
-    check("L826", &(sql.statements.len() + 2));
+    let touched = chef.updated_at.and_utc().timestamp() > 1_000_000_000;
+    check("L826", &touched.then(|| sql.statements.len() + 2));
 }

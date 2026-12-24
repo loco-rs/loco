@@ -64,8 +64,7 @@ async fn encryption__message_serializer__test_serializes_messages() {
     let _cx = Cx::new(&[]).await;
     let m = message(false);
     let back = json_round(&m);
-    assert_eq!(back, m);
-    check("L14", &message_object(&back));
+    check("L14", &(back == m).then(|| message_object(&back)));
 }
 
 #[tokio::test]
@@ -74,8 +73,7 @@ async fn encryption__message_serializer__test_serializes_messages_with_nested_me
     let _cx = Cx::new(&[]).await;
     let m = message(true);
     let back = json_round(&m);
-    assert_eq!(back, m);
-    check("L22", &message_object(&back));
+    check("L22", &(back == m).then(|| message_object(&back)));
 }
 
 #[tokio::test]
@@ -135,8 +133,7 @@ async fn encryption__message_pack_message_serializer__test_serializes_messages()
     let _cx = Cx::new(&[]).await;
     let m = message(false);
     let back = pack_round(&m);
-    assert_eq!(back, m);
-    check("L15", &message_object(&back));
+    check("L15", &(back == m).then(|| message_object(&back)));
 }
 
 #[tokio::test]
@@ -145,8 +142,7 @@ async fn encryption__message_pack_message_serializer__test_serializes_messages_w
     let _cx = Cx::new(&[]).await;
     let m = message(true);
     let back = pack_round(&m);
-    assert_eq!(back, m);
-    check("L23", &message_object(&back));
+    check("L23", &(back == m).then(|| message_object(&back)));
 }
 
 #[tokio::test]

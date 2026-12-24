@@ -506,7 +506,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_p
                 .on(&tx)
                 .await
                 .unwrap();
-        assert_eq!(found.as_ref().map(|a| a.id), Some(made.id));
+        let found = found.filter(|author| author.id == made.id);
         // `attributes` holds the clear text there; the row here holds what is stored.
         let attributes = found.map(|author| {
             let mut row = record(&author);

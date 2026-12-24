@@ -51,8 +51,7 @@ async fn validations__test_acceptance_validator_doesnt_require_db_connection() {
     })
     .on(db)
     .await;
-    assert!(valid);
-    check("L225", &sent.map_or(1, |()| 0));
+    check("L225", &valid.then(|| sent.map_or(1, |()| 0)));
 }
 
 #[tokio::test]
@@ -67,6 +66,5 @@ async fn attribute_methods__test_define_attribute_methods_doesn_t_connect_to_the
     })
     .on(db)
     .await;
-    assert!(known);
-    check("L1192", &sent.map_or(1, |()| 0));
+    check("L1192", &known.then(|| sent.map_or(1, |()| 0)));
 }
