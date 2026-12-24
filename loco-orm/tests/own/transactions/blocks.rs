@@ -199,7 +199,10 @@ impl Callbacks for Saved {
 async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
     let file = File::new("carried");
     let options = targets("own_tx_carried").await.into_iter().skip(1);
-    for options in std::iter::once(ConnectOptions::new(file.url())).chain(options) {
+    // With `synchronous` at its default a SQLite save runs on the calling thread, within one poll:
+    // it cannot be dropped half way. With FULL a worker thread runs it.
+    let sqlite = ConnectOptions::new(file.url()).synchronous(loco_orm::Synchronous::Full);
+    for options in std::iter::once(sqlite).chain(options) {
         let db = Db::connect_with(options.clone()).await.unwrap();
         let other = Db::connect_with(options).await.unwrap();
         let id = match db.dialect() {
