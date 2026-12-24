@@ -129,6 +129,17 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
         self.query
     }
 
+    /// The query as it is, still marked readonly.
+    pub(super) fn into_query(self) -> Query<M, S, L> {
+        self.query
+    }
+
+    /// [`Query::merge`] into this one; the rows stay readonly. Rails gives plain rows when the merged
+    /// relation says `readonly(false)`; here call [`writable`](Self::writable).
+    pub fn merge<O: super::MergedInto<M, S, L>>(self, other: O) -> ReadonlyQuery<M, S, O::Loads> {
+        other.merged_rows(self.query).readonly()
+    }
+
     /// Rails `readonly_value`: `Some(true)`.
     #[must_use]
     pub const fn readonly_value(&self) -> Option<bool> {

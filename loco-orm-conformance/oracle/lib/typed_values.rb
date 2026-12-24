@@ -22,10 +22,30 @@ module Oracle
     def self.bases(list) = Array(list).map { |f| File.basename(f.to_s) }
     def self.binds(list) = Array(list).map { |b| [b.name.to_s, b.value_before_type_cast] }
 
+    # Several objects, or one, each as `one` gives it.
+    def self.each_or_one(v, &one) = v.is_a?(Array) ? v.map(&one) : one.call(v)
+    def self.keys(v) = each_or_one(v) { |k| { "secret" => k.secret.unpack1("H*"), "public_tags" => k.public_tags.to_h } }
+    def self.pools(v) = each_or_one(v) { |p| { "role" => p.role.to_s, "shard" => p.shard.to_s } }
+    def self.patterns(list) = list.map { |p| [p.prefix, p.suffix] }
+
     TRUE = ->(_a, _r, _p) { { "value" => true } }
     WARN = "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in"
 
     TABLE = {
+      [/encryption\/key_provider_test/, [16, 17, 21, 35, 43]] =>
+        ->(a, _r, _p) { { "value" => keys(a[1]), "expected" => keys(a[0]) } },
+      [/encryptable_record_test.*encryption errors when saving|encryptable_record_test.*encryption_errors_when_saving/, 169] =>
+        ->(a, _r, _p) { { "value" => a[0].call } },
+      [/connection_handler_test.*test_connection_pools/, 279] =>
+        ->(a, _r, _p) { { "value" => pools(a[1]), "expected" => pools(a[0]) } },
+      [/connection_handlers_multi_db_test/, 309] =>
+        ->(a, _r, _p) { a.first(2).map { |l| l.map { |p| pools(p).merge("database" => p.db_config.database) } }.then { |e, v| { "value" => v, "expected" => e } } },
+      [/connection_handlers_multi_db_test/, [323, 324, 326]] =>
+        ->(a, _r, _p) { { "value" => pools(a[1]), "expected" => pools(a[0]) } },
+      [/connection_handlers_multi_pool_config_test/, [40, 43]] =>
+        ->(a, _r, _p) { { "value" => pools(a[1]), "expected" => pools(a[0]) } },
+      [/attribute_methods_test.*unrelated_classes_should_not_share_attribute_method_matchers/, 109] =>
+        ->(a, _r, _p) { { "value" => patterns(a[1]), "expected" => patterns(a[0]) } },
       [/aggregations_test.*redefinition_reflections_should_differ/, 183] =>
         ->(a, _r, _p) { { "value" => a[1].class_name.to_s, "expected" => a[0].class_name.to_s } },
       [/deprecation_test.*::Warn(Backtrace|)Mode/, 38] =>

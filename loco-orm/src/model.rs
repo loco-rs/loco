@@ -738,6 +738,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const DEPENDENTS: bool = false;
 
+    /// `#[model(destroy_async_batch_size = n)]`: how many children one `destroy_async` job of this owner takes
+    /// (Rails `destroy_association_async_batch_size`); all of them without it.
+    #[doc(hidden)]
+    const DESTROY_ASYNC_BATCH_SIZE: Option<usize> = None;
+
     /// `#[model(strict_loading_by_default)]` (Rails `strict_loading_by_default = true`): every
     /// record of the model is strict, however it was read (`find` answers the plain record).
     #[doc(hidden)]

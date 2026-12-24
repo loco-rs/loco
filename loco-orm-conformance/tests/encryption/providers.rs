@@ -8,6 +8,21 @@ use super::common::*;
 
 const CONFIGURATION: &str = "ActiveRecord::Encryption::Errors::Configuration";
 
+/// A key as the recorder writes it: the secret in hex, and the tags.
+fn key_json(key: &Key) -> serde_json::Value {
+    assert_eq!(key.public_tags, Properties::default());
+    let secret: String = key
+        .secret
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    serde_json::json!({ "secret": secret, "public_tags": {} })
+}
+
+fn keys_json(keys: &[Key]) -> Vec<serde_json::Value> {
+    keys.iter().map(key_json).collect()
+}
+
 fn msg() -> Message {
     Message::new(Some(b"some secret".to_vec()))
 }
@@ -27,12 +42,8 @@ async fn encryption__key_provider__test_serves_a_single_key_for_encrypting_and_d
     let _cx = Cx::new(&[]).await;
     let key = build_keys(3).remove(0);
     let p = StaticKeyProvider::new(vec![key.clone()]);
-    check_held("L16", &["assert_equal"], p.encryption_key().unwrap() == key);
-    check_held(
-        "L17",
-        &["assert_equal"],
-        p.decryption_keys(&msg()).unwrap() == vec![p.encryption_key().unwrap()],
-    );
+    check("L16", &key_json(&p.encryption_key().unwrap()));
+    check("L17", &keys_json(&p.decryption_keys(&msg()).unwrap()));
 }
 
 #[tokio::test]
@@ -40,11 +51,7 @@ async fn encryption__key_provider__test_serves_the_last_key_for_encrypting() {
     let _cx = Cx::new(&[]).await;
     let keys = build_keys(3);
     let p = StaticKeyProvider::new(keys.clone());
-    check_held(
-        "L21",
-        &["assert_equal"],
-        p.encryption_key().unwrap() == keys[2],
-    );
+    check("L21", &key_json(&p.encryption_key().unwrap()));
 }
 
 #[tokio::test]
@@ -83,11 +90,7 @@ async fn encryption__key_provider__test_when_the_message_does_not_contain_any_ke
     let _cx = Cx::new(&[]).await;
     let keys = build_keys(3);
     let p = StaticKeyProvider::new(keys.clone());
-    check_held(
-        "L35",
-        &["assert_equal"],
-        p.decryption_keys(&msg()).unwrap() == keys,
-    );
+    check("L35", &keys_json(&p.decryption_keys(&msg()).unwrap()));
 }
 
 #[tokio::test]
@@ -99,11 +102,7 @@ async fn encryption__key_provider__test_when_the_message_to_decrypt_contains_a_r
     let mut m = msg();
     m.add_header(ENCRYPTED_DATA_KEY_ID, key_id(&keys[1]).as_str())
         .unwrap();
-    check_held(
-        "L43",
-        &["assert_equal"],
-        p.decryption_keys(&m).unwrap() == vec![keys[1].clone()],
-    );
+    check("L43", &keys_json(&p.decryption_keys(&m).unwrap()));
 }
 
 #[tokio::test]

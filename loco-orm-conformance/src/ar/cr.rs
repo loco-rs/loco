@@ -85,27 +85,34 @@ pub struct CrOrderAgreement {
 }
 crate::ser_model!(CrOrderAgreement);
 
-/// `Cpk::Car`: keyed by `(make, model)`; `has_many :car_reviews, foreign_key: [:car_make,
-/// :car_model]`.
-#[model(table_name = "cpk_cars", primary_key = (make, model))]
-#[has_many(car_reviews: CrCarReview, foreign_key = (car_make, car_model), inverse_of = car)]
-pub struct CrCar {
-    pub make: String,
-    pub model: String,
-}
-crate::ser_model!(CrCar);
+/// Rails' own class names: the inverse of an association is looked up by them.
+pub mod cpk {
+    use loco_orm::prelude::*;
 
-/// `Cpk::CarReview`: `belongs_to :car, foreign_key: [:car_make, :car_model]`.
-#[model(table_name = "cpk_car_reviews")]
-#[belongs_to(car: CrCar, foreign_key = (car_make, car_model), inverse_of = car_reviews)]
-pub struct CrCarReview {
-    pub id: Id<CrCarReview>,
-    pub car_make: String,
-    pub car_model: String,
-    pub comment: Option<String>,
-    pub rating: Option<i32>,
+    /// `Cpk::Car`: keyed by `(make, model)`; `has_many :car_reviews, foreign_key: [:car_make,
+    /// :car_model]`.
+    #[model(table_name = "cpk_cars", primary_key = (make, model))]
+    #[has_many(car_reviews: CarReview, foreign_key = (car_make, car_model))]
+    pub struct Car {
+        pub make: String,
+        pub model: String,
+    }
+    crate::ser_model!(Car);
+
+    /// `Cpk::CarReview`: `belongs_to :car, foreign_key: [:car_make, :car_model]`. Rails' tests switch on
+    /// `automatically_invert_plural_associations`, which is off by default; here a plural inverse is named.
+    #[model(table_name = "cpk_car_reviews")]
+    #[belongs_to(car: Car, foreign_key = (car_make, car_model), inverse_of = car_reviews)]
+    pub struct CarReview {
+        pub id: Id<CarReview>,
+        pub car_make: String,
+        pub car_model: String,
+        pub comment: Option<String>,
+        pub rating: Option<i32>,
+    }
+    crate::ser_model!(CarReview);
 }
-crate::ser_model!(CrCarReview);
+pub use cpk::{Car as CrCar, CarReview as CrCarReview};
 
 /// `Sharded::BlogPost`: `query_constraints :blog_id, :id`, spelled as the key; `has_many
 /// :comments` over `[:blog_id, :blog_post_id]`.

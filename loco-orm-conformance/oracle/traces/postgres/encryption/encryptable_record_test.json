@@ -2002,7 +2002,8 @@
               }
             ]
           },
-          "value": null,
+          "value": 1,
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -2030,6 +2031,10 @@
             {
               "sql": "BEGIN",
               "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"encrypted_books\"",
+              "name": "ActiveRecord::Encryption::EncryptableRecordTest::BookThatWillFailToEncryptName Count"
             },
             {
               "sql": "SELECT COUNT(*) FROM \"encrypted_books\"",

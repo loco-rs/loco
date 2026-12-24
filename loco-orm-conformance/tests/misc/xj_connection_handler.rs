@@ -66,18 +66,26 @@ async fn pooled_connections__test_pooled_connection_remove() {
 
 #[tokio::test]
 async fn connection_adapters__standalone_connection__test_async_fallback() {
-    let cx = Cx::isolated(&[]).await;
+    let cx = Cx::isolated(&["posts"]).await;
     // A standalone connection has no pool to run a query in the background on: `select_all(.., async: true)` is
     // `FutureResult::Complete`, the rows already there.
     let conn = cx.db().acquire().await.unwrap();
     let mut loading = Post::query()
         .select(Post::id)
-        .limit(0)
+        .order(Post::id.asc())
+        .limit(1)
         .load_async()
         .on(&conn)
         .await
         .unwrap();
     check_held("L29", &["assert_instance_of"], !loading.is_background());
-    let rows = loading.get().await.map_or(usize::MAX, Vec::len);
-    check_held("L30", &["assert_equal"], rows == 0);
+    // `SELECT 1` there; here the first post's id.
+    let rows: Vec<_> = loading
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|id| vec![*id])
+        .collect();
+    check("L30", &rows);
 }

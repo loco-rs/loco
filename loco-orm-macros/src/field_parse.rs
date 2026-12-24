@@ -61,7 +61,8 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_key = None;
     let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
-    let mut dependent = false;
+    let mut dependent = None;
+    let mut ensuring_owner_was = None;
     let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -123,17 +124,32 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 )?);
                 continue;
             }
-            // `dependent = delete`: the target is destroyed with this record.
+            // `dependent = delete`: the target is destroyed with this record (`destroy_async`: by a job).
             Meta::NameValue(pair) if pair.path.is_ident("dependent") => {
                 match &pair.value {
-                    Expr::Path(value) if value.path.is_ident("delete") => dependent = true,
+                    Expr::Path(value)
+                        if value.path.is_ident("delete")
+                            || value.path.is_ident("destroy_async") =>
+                    {
+                        dependent = value.path.get_ident().cloned();
+                    }
                     other => {
                         return Err(Error::new(
                             other.span(),
-                            "a `#[polymorphic]` `dependent` is `delete` (through the target's own delete)",
+                            "a `#[polymorphic]` `dependent` is `delete` (through the target's own delete) or `destroy_async` (the same, by a job after the commit)",
                         ));
                     }
                 }
+                continue;
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("ensuring_owner_was") => {
+                ensuring_owner_was = Some((
+                    pair.path.require_ident()?.clone(),
+                    path_value(
+                        &pair.value,
+                        "`ensuring_owner_was` is the path of a function taking the owner and answering a bool (`loco_orm::destroyed`)",
+                    )?,
+                ));
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
@@ -219,6 +235,16 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             primary_key: None,
         });
     }
+    if let Some((key, _)) = &ensuring_owner_was
+        && dependent
+            .as_ref()
+            .is_none_or(|how: &Ident| how != "destroy_async")
+    {
+        return Err(Error::new(
+            key.span(),
+            format!("`{key}` goes with `dependent = destroy_async`"),
+        ));
+    }
     if targets.is_empty() {
         return Err(Error::new(
             attr.span(),
@@ -272,6 +298,7 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         targets,
         touch,
         dependent,
+        ensuring_owner_was: ensuring_owner_was.map(|(_, path)| path),
         touch_columns,
         no_from,
         scope,

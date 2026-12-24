@@ -529,6 +529,8 @@ pub struct Generator<'a> {
     pub(crate) contexts: Vec<Ident>,
     pub(crate) params: bool,
     pub(crate) join_hooks: bool,
+    /// `destroy_async_batch_size = n`.
+    pub(crate) destroy_async_batch_size: Option<usize>,
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
     pub(crate) sti_within: Vec<syn::Path>,
     pub(crate) sti_base: Option<syn::Path>,
@@ -624,6 +626,7 @@ impl<'a> Generator<'a> {
             contexts: args.contexts.clone(),
             params: args.params,
             join_hooks: args.join_hooks,
+            destroy_async_batch_size: args.destroy_async_batch_size,
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),

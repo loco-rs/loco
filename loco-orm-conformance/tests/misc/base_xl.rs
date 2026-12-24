@@ -71,12 +71,20 @@ async fn base__test_sequence_name_with_abstract_class() {
     check("L1372", &same);
 }
 
+/// `Topic` with the `updated_at` Rails stamps.
+#[model(table_name = "topics")]
+struct StampedTopic {
+    id: Id<StampedTopic>,
+    title: Option<String>,
+    updated_at: Timestamp,
+}
+
 #[tokio::test]
 async fn base__test_previously_changed_dup() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::query()
-        .order(Topic::id.asc())
+    let topic = StampedTopic::query()
+        .order(StampedTopic::id.asc())
         .first()
         .on(&tx)
         .await
@@ -84,22 +92,46 @@ async fn base__test_previously_changed_dup() {
         .unwrap();
     let saved = topic
         .change()
-        .set(Topic::title, "<3<3<3")
+        .set(StampedTopic::title, "<3<3<3")
         .update_saved()
         .on(&tx)
         .await
         .unwrap();
     let t2 = saved.dup();
-    let text = |s: &loco_orm::Saved<Topic>| format!("{:?}", s.saved_changes());
-    check_held("L246", &["assert_equal"], text(&saved) == text(&t2));
+    let text = |s: &loco_orm::Saved<StampedTopic>| -> serde_json::Value {
+        s.saved_changes()
+            .iter()
+            .map(|change| {
+                let name = change.column().name();
+                let pair = if name == "title" {
+                    [
+                        change.was(StampedTopic::title),
+                        change.now(StampedTopic::title),
+                    ]
+                    .ser()
+                } else {
+                    [
+                        change.was(StampedTopic::updated_at),
+                        change.now(StampedTopic::updated_at),
+                    ]
+                    .ser()
+                };
+                (name.to_owned(), pair)
+            })
+            .collect()
+    };
+    let first = text(&saved);
+    assert_eq!(first, text(&t2));
+    check("L246", &first);
     let again = saved
         .change()
-        .set(Topic::title, "lolwut")
+        .set(StampedTopic::title, "lolwut")
         .update_saved()
         .on(&tx)
         .await
         .unwrap();
-    check_held("L251", &["refute_equal"], text(&again) != text(&t2));
+    assert_ne!(text(&again), text(&t2));
+    check("L251", &text(&t2));
 }
 
 #[tokio::test]

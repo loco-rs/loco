@@ -1023,3 +1023,20 @@ Once that transaction commits, a `DestroyJob` (the children's model, table and k
 each through its own `delete`) goes to the pool's `AsyncDestroyer`. An app registers one with
 `ConnectOptions::async_destroyer(Arc<dyn AsyncDestroyer>)` and puts the job on its background queue; with none, the job
 runs at once, in process, after the commit (Rails with the `:inline` adapter). A rolled back owner enqueues nothing.
+
+It is accepted where Rails accepts it:
+
+| On | What the job destroys |
+|---|---|
+| `has_many`, `has_one` | the children |
+| `has_many` with `through` | the records at the end, not the join rows, as Rails does; a foreign key from the join rows needs its own `dependent` or `ON DELETE` |
+| `belongs_to`, `#[polymorphic(.., dependent = destroy_async)]` | the record the key names |
+
+A `has_many` queues one job for all its children. `#[model(destroy_async_batch_size = 1000)]` on the owner splits them
+into jobs of at most that many, Rails' `destroy_association_async_batch_size`. Rails can also set it for the whole app;
+here each model says it.
+
+The job looks the owner up first. When its row is still there, the job destroys nothing and fails with
+`Error::OwnerNotDestroyed` (label `owner_not_destroyed`), Rails' `DestroyAssociationAsyncError`, so that the queue
+can retry it. An owner that is soft-deleted keeps its row: name a function that says when it counts as destroyed,
+`ensuring_owner_was = Yard::is_closed` (`fn(&Yard) -> bool`), next to `dependent = destroy_async`.

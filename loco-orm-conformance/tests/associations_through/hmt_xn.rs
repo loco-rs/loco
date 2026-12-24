@@ -37,14 +37,16 @@ const FIXTURES: &[&str] = &[
 #[tokio::test]
 async fn associations__has_many_through_associations__test_include() {
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     // `person = Person.new; post = Post.new; person.posts << post; assert_includes person.posts, post`
     let graph = Graph::create(Person::new()).through(Person::posts, Post::new());
-    check_held(
-        "L225",
-        &["assert_includes"],
-        graph.targets(Person::posts).len() == 1,
-    );
+    let drafts = crate::common::drafts_of(
+        &graph.targets(Person::posts),
+        &Post::query().build(Post::new()),
+        &tx,
+    )
+    .await;
+    loco_orm_conformance::oracle::check_member("L225", &drafts);
 }
 
 #[tokio::test]
@@ -179,17 +181,19 @@ async fn associations__has_many_through_associations__test_include_method_in_ass
 ) {
     use loco_orm_conformance::ar::assoc::t1::hmt::{Job, Reference};
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     // `person = Person.new; reference = person.references.build; job = reference.build_job; person.jobs.include?(job)`
     let graph = Graph::create(Person::new()).has_many(
         Person::references,
         Graph::create(Reference::new()).belongs_to(Reference::job, Job::new()),
     );
-    check_held(
-        "L1092",
-        &["assert_includes"],
-        graph.through_targets(Person::jobs).len() == 1,
-    );
+    let drafts = crate::common::drafts_of(
+        &graph.through_targets(Person::jobs),
+        &Job::query().build(Job::new()),
+        &tx,
+    )
+    .await;
+    loco_orm_conformance::oracle::check_member("L1092", &drafts);
 }
 
 #[model(table_name = "authors")]
@@ -220,17 +224,19 @@ pub struct XtAComment {
 async fn associations__has_many_through_associations__test_include_method_in_association_through_should_return_true_for_instance_added_with_nested_builds(
 ) {
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     // `author = Author.new; post = author.posts.build; comment = post.comments.build; author.comments.include?(comment)`
     let graph = Graph::create(XtAAuthor::new()).has_many(
         XtAAuthor::posts,
         Graph::create(XtAPost::new()).has_many(XtAPost::comments, XtAComment::new()),
     );
-    check_held(
-        "L1099",
-        &["assert_includes"],
-        graph.through_targets(XtAAuthor::comments).len() == 1,
-    );
+    let drafts = crate::common::drafts_of(
+        &graph.through_targets(XtAAuthor::comments),
+        &XtAComment::query().build(XtAComment::new()),
+        &tx,
+    )
+    .await;
+    loco_orm_conformance::oracle::check_member("L1099", &drafts);
 }
 
 // ---- `organization.posts.build` through a has_one author ----------------------------------------------------------
@@ -276,12 +282,11 @@ async fn associations__has_many_through_associations__test_build_for_has_many_th
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L1467",
-        &["assert_equal"],
-        direct.get(XtAPost::author_id) == through.get(XtAPost::author_id)
-            && through.get(XtAPost::author_id).is_some(),
+    assert_eq!(
+        direct.get(XtAPost::author_id),
+        through.get(XtAPost::author_id)
     );
+    check("L1467", &through.get(XtAPost::author_id));
 }
 
 /// `Post` with `has_many :books, through: :author` and `has_many :subscriptions, through: :books` (a through of a through).

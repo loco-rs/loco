@@ -31,6 +31,20 @@ fn mine() -> MyObject {
     MyObject("value1".to_owned(), "value2".to_owned())
 }
 
+/// A `MyObject` Struct as the trace holds one that a check compares whole.
+#[allow(
+    clippy::ref_option,
+    reason = "call sites hand over a reference to the stored Option; test code"
+)]
+fn as_struct(content: &Option<Json<MyObject>>) -> Option<Value> {
+    members(content).map(|[first, second]| {
+        json!({
+            "__struct": "SerializedAttributeTest::MyObject",
+            "members": { "attribute1": first, "attribute2": second }
+        })
+    })
+}
+
 /// The members of a `MyObject` Struct, as Rails' oracle keeps them (`["value1", "value2"]`).
 #[allow(
     clippy::ref_option,
@@ -1151,17 +1165,7 @@ async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    // Rails recorded both operands as the opaque `MyObject`, so `check` would compare nothing: the
-    // port compares the stored struct with the one written itself.
-    check_held(
-        "L62",
-        &["assert_equal"],
-        topic.content == Some(Json(mine())),
-    );
+    check("L62", &as_struct(&topic.content));
     let topic = topic.reload().on(&tx).await.unwrap();
-    check_held(
-        "L65",
-        &["assert_equal"],
-        topic.content == Some(Json(mine())),
-    );
+    check("L65", &as_struct(&topic.content));
 }

@@ -1015,21 +1015,26 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": [
-            {
-              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
-            }
+            [
+              "",
+              ""
+            ]
           ],
           "value": [
-            {
-              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
-            },
-            {
-              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
-            },
-            {
-              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
-            }
+            [
+              "",
+              ""
+            ],
+            [
+              "",
+              "_test"
+            ],
+            [
+              "",
+              "_kw"
+            ]
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "refute",
@@ -1040,8 +1045,7 @@
               "value": true
             }
           ],
-          "passed": true,
-          "opaque": true
+          "passed": true
         }
       ]
     }

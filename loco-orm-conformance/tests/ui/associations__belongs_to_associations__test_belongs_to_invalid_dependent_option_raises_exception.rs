@@ -1,5 +1,5 @@
 // belongs_to_associations_test.rb:1229 `belongs_to :special_author_address, dependent: :nullify` raises `ArgumentError` ("The :dependent option must be one of
-// [:destroy, :delete, :destroy_async]"). The macro accepts `delete` or `delete_all` on a `belongs_to` and nothing else.
+// [:destroy, :delete, :destroy_async]"). The macro accepts `delete`, `delete_all` or `destroy_async` on a `belongs_to` and nothing else.
 
 use loco_orm::prelude::*;
 

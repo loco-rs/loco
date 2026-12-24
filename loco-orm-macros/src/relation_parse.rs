@@ -448,10 +448,10 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
             "foreign_type" if has => decl.morph_type = Some(option_ident(&key, value)?),
             "dependent" if has || kind == RelationKind::BelongsTo => {
                 let how = option_ident(&key, value)?;
-                if kind == RelationKind::BelongsTo && !["delete", "delete_all"].contains(&how.to_string().as_str()) {
+                if kind == RelationKind::BelongsTo && !["delete", "delete_all", "destroy_async"].contains(&how.to_string().as_str()) {
                     return Err(Error::new(
                         how.span(),
-                        "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
+                        "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE, or `destroy_async` (by a job, after the commit)",
                     ));
                 }
                 if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception", "destroy_async"]
@@ -465,7 +465,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 }
                 decl.dependent = Some(how);
             }
-            "ensuring_owner_was" if has => match value {
+            "ensuring_owner_was" if has || kind == RelationKind::BelongsTo => match value {
                 Expr::Path(path) => decl.ensuring_owner_was = Some((key, path.path)),
                 other => {
                     return Err(Error::new(

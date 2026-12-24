@@ -86,12 +86,9 @@ async fn asynchronous_queries__test_async_select_all() {
     let db = cx.db();
     let seen = watch(db, "posts");
     let mut loading = Post::query().load_async().on(db).await.unwrap();
-    check_held(
-        "L113",
-        &["assert_equal"],
-        loading.get().await.is_ok()
-            && *seen.lock().unwrap() == Some(db.supports_concurrent_connections()),
-    );
+    loading.get().await.unwrap();
+    let ran_async = seen.lock().unwrap().unwrap();
+    check("L113", &(ran_async == db.supports_concurrent_connections()));
 }
 
 // ---- the async query executor configuration ----------------------------------------------------

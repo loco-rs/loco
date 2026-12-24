@@ -69,6 +69,20 @@ async fn points() -> Cx {
     cx
 }
 
+/// `ActiveRecord::Point`, as the trace holds the struct.
+fn point(point: Option<Point>) -> serde_json::Value {
+    point.map_or(
+        serde_json::Value::Null,
+        |p| json!({ "__struct": "ActiveRecord::Point", "members": { "x": p.x, "y": p.y } }),
+    )
+}
+
+/// An array of points.
+fn points_of(points: Option<&[Point]>) -> Vec<serde_json::Value> {
+    let points = points.unwrap_or_default();
+    points.iter().map(|p| point(Some(*p))).collect()
+}
+
 fn pair(point: Option<Point>) -> Vec<f64> {
     point.map_or_else(Vec::new, |p| vec![p.x, p.y])
 }
@@ -102,18 +116,10 @@ async fn adapters__postgresql__geometric__test_default() {
     run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
     let row = PgPoint::query().sole().on(cx.db()).await.unwrap();
     for line in ["L49", "L50"] {
-        check_held(
-            line,
-            &["assert_equal"],
-            row.y == Some(Point::new(12.2, 13.3)),
-        );
+        check(line, &point(row.y));
     }
     for line in ["L52", "L53"] {
-        check_held(
-            line,
-            &["assert_equal"],
-            row.z == Some(Point::new(14.4, 15.5)),
-        );
+        check(line, &point(row.z));
     }
 }
 
@@ -154,11 +160,7 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
         .await
         .unwrap();
     let record = PgPoint::query().sole().on(db).await.unwrap();
-    check_held(
-        "L66",
-        &["assert_equal"],
-        record.x == Some(Point::new(10.0, 25.2)),
-    );
+    check("L66", &point(record.x));
     let saved = record
         .change()
         .set(PgPoint::x, Point::new(1.1, 2.2))
@@ -167,11 +169,7 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
         .await;
     check_held("L70", &["assert"], saved.is_ok());
     let again = PgPoint::find(saved.unwrap().id).on(db).await.unwrap();
-    check_held(
-        "L71",
-        &["assert_equal"],
-        again.x == Some(Point::new(1.1, 2.2)),
-    );
+    check("L71", &point(again.x));
 }
 
 #[tokio::test]
@@ -200,11 +198,7 @@ async fn adapters__postgresql__geometric__test_mutation() {
         .await
         .unwrap();
     let p = PgPoint::find(p.id).on(db).await.unwrap();
-    check_held(
-        "L81",
-        &["assert_equal"],
-        p.x == Some(Point::new(10.0, 25.0)),
-    );
+    check("L81", &point(p.x));
     check_held(
         "L82",
         &["refute_predicate"],
@@ -219,7 +213,7 @@ async fn adapters__postgresql__geometric__test_array_assignment() {
     }
     let _cx = points().await;
     let p = Point::cast(&json!([1, 2])).unwrap();
-    check_held("L88", &["assert_equal"], p == Some(Point::new(1.0, 2.0)));
+    check("L88", &point(p));
 }
 
 #[tokio::test]
@@ -230,8 +224,8 @@ async fn adapters__postgresql__geometric__test_hash_assignment() {
     let _cx = points().await;
     let x = Point::cast(&json!({"x": 1, "y": 2})).unwrap();
     let y = Point::cast(&json!({"x": 3, "y": 4})).unwrap();
-    check_held("L94", &["assert_equal"], x == Some(Point::new(1.0, 2.0)));
-    check_held("L95", &["assert_equal"], y == Some(Point::new(3.0, 4.0)));
+    check("L94", &point(x));
+    check("L95", &point(y));
 }
 
 #[tokio::test]
@@ -241,7 +235,7 @@ async fn adapters__postgresql__geometric__test_string_assignment() {
     }
     let _cx = points().await;
     let p = Point::cast(&json!("(1, 2)")).unwrap();
-    check_held("L101", &["assert_equal"], p == Some(Point::new(1.0, 2.0)));
+    check("L101", &point(p));
 }
 
 #[tokio::test]
@@ -274,17 +268,9 @@ async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
         .on(db)
         .await
         .unwrap();
-    check_held(
-        "L117",
-        &["assert_equal"],
-        p.array_of_points.as_ref() == Some(&expected),
-    );
+    check("L117", &points_of(p.array_of_points.as_deref()));
     let p = PgPoint::find(p.id).on(db).await.unwrap();
-    check_held(
-        "L120",
-        &["assert_equal"],
-        p.array_of_points.as_ref() == Some(&expected),
-    );
+    check("L120", &points_of(p.array_of_points.as_deref()));
 }
 
 #[tokio::test]

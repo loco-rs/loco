@@ -274,6 +274,20 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
     check("L211", &found.len());
 }
 
+/// A relation of developers as Rails records it: `last_name` is the column the generated model calls `first_name`.
+fn developers(rows: &[Developer]) -> serde_json::Value {
+    let records = rows.iter().map(|developer| {
+        let mut row = loco_orm_conformance::ser::record(developer);
+        if let Some(attributes) = row["attributes"].as_object_mut()
+            && let Some(name) = attributes.remove("first_name")
+        {
+            attributes.insert("last_name".into(), name);
+        }
+        row
+    });
+    serde_json::json!({ "__relation": "Developer", "records": records.collect::<Vec<_>>() })
+}
+
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order() {
     let cx = Cx::new(&["developers"]).await;
@@ -293,7 +307,8 @@ async fn scoping__relation_scoping__test_reverse_order() {
         .on(&tx)
         .await
         .unwrap();
-    check_held("L42", &["assert_equal"], expected == reversed);
+    assert_eq!(expected, reversed);
+    check("L42", &developers(&reversed));
 }
 
 #[tokio::test]
@@ -316,7 +331,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
         .on(&tx)
         .await
         .unwrap();
-    check_held("L63", &["assert_equal"], expected == reversed);
+    assert_eq!(expected, reversed);
+    check("L63", &developers(&reversed));
 }
 
 #[tokio::test]

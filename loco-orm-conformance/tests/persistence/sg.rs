@@ -1036,10 +1036,7 @@ async fn token_for__test_finds_record_through_subclass() {
                 .unwrap();
             // `assert_instance_of subclass, subclassed_user`: a `Reply` came back
             loco_orm_conformance::oracle::check_passes("L122", found.is_some());
-            loco_orm_conformance::oracle::check_passes(
-                "L123",
-                found.is_some_and(|f| f.id.get() == firm.id.get()),
-            );
+            check("L123", &found.map(|f| *f.id.get()));
         })
         .await;
 }

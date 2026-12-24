@@ -219,20 +219,21 @@ async fn connection_adapters__connection_handlers_multi_db__test_connection_pool
     }
     let cx = Cx::new(&[]).await;
     let (reg, _db) = handler(&cx).await;
-    let id = |role| reg.route(BASE, &Scope::new().role(role)).unwrap().pool_id();
-    let (rw, ro) = (id(Role::Writing), id(Role::Reading));
-    // `assert_equal([@rw_pool], connection_pool_list(:writing))` and the reading and unfiltered lists: pool objects, compared by pool.
-    check_held(
-        "L323",
-        &["assert_equal"],
-        reg.pool_ids(Some(Role::Writing)) == [rw],
-    );
-    check_held(
-        "L324",
-        &["assert_equal"],
-        reg.pool_ids(Some(Role::Reading)) == [ro],
-    );
-    check_held("L326", &["assert_equal"], reg.pool_ids(None) == [rw, ro]);
+    // Each pool of a list by the role and shard that route to it.
+    let list = |role| -> Vec<serde_json::Value> {
+        let routed = [Role::Writing, Role::Reading]
+            .map(|role| reg.route(BASE, &Scope::new().role(role)).unwrap());
+        reg.pool_ids(role)
+            .into_iter()
+            .map(|id| {
+                let pool = routed.iter().find(|pool| pool.pool_id() == id).unwrap();
+                loco_orm_conformance::ser::pool(pool)
+            })
+            .collect()
+    };
+    check("L323", &list(Some(Role::Writing)));
+    check("L324", &list(Some(Role::Reading)));
+    check("L326", &list(None));
 }
 
 #[tokio::test]

@@ -1936,7 +1936,9 @@ same column: `where(score: 1).merge(where(score: 2))` reads `score = 2` (Rails 7
 condition that mixes columns, such as an `OR` over two of them, never replaces anything.
 Orders add up (a `reorder` in the other query replaces them), `limit` and `offset` of the
 other query win, and joins, groups, `distinct`, row locks and loaded relations add up. A
-`Query` always reads its model's columns, so a select list is not merged.
+`Query` always reads its model's columns, so a select list is not merged. Merging a `readonly()` query gives a
+readonly query, and a readonly query stays one whatever is merged into it. Rails gives plain rows when the merged
+query says `readonly(false)`; here, call `writable()` on the result.
 
 ```rust
 # use loco_orm::prelude::*;

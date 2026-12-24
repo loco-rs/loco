@@ -834,7 +834,7 @@ async fn encryption__encryptable_record__test_deterministic_ciphertexts_remain_c
 #[tokio::test]
 async fn encryption__encryptable_record__test_encryption_errors_when_saving_records_will_raise_the_error_and_don_t_save_anything(
 ) {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["encrypted_books"]).await;
     let tx = cx.tx().await;
     let before = BookFailing::count().on(&tx).await.unwrap();
     let saved = BookFailing::new()
@@ -843,11 +843,9 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
         .on(&tx)
         .await;
     let after = BookFailing::count().on(&tx).await.unwrap();
-    check_held(
-        "L169",
-        &["assert_no_changes"],
-        saved.is_err() && before == after,
-    );
+    assert!(saved.is_err());
+    assert_eq!(before, after);
+    check("L169", &after);
 }
 
 #[tokio::test]

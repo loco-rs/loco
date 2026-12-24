@@ -280,8 +280,16 @@ async fn connection_adapters__connection_handler__test_connection_pools() {
     }
     let cx = Cx::new(&[]).await;
     let reg = handler(&cx);
-    // One pool registered: the handler's `connection_pools` is that one.
-    check_held("L279", &["assert_equal"], reg.pools().len() == 1);
+    let routed = reg.route(ACTIVE_RECORD_BASE, &Scope::new()).unwrap();
+    let pools: Vec<_> = reg
+        .pool_ids(None)
+        .into_iter()
+        .map(|id| {
+            assert_eq!(id, routed.pool_id());
+            loco_orm_conformance::ser::pool(&routed)
+        })
+        .collect();
+    check("L279", &pools);
 }
 
 #[tokio::test]

@@ -12,6 +12,7 @@ pub fn config(support_unencrypted: bool) -> EncryptionConfig {
         "deterministic_key": "test deterministic key",
         "key_derivation_salt": super::common::SALT,
         "support_unencrypted_data": support_unencrypted,
+        "hash_digest_class": "sha1",
     }))
     .unwrap()
 }

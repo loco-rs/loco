@@ -60,8 +60,16 @@ async fn am__errors__test_include() {
     let _cx = Cx::active_model().await;
     let mut errors = ValidationErrors::new();
     errors.add(Person::foo, "omg");
-    check_held("L43", &["assert_includes"], errors.include(Person::foo));
-    check_held("L44", &["assert_includes"], errors.include(Person::foo));
+    assert!(errors.include(Person::foo));
+    check(
+        "L43",
+        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+    );
+    assert!(errors.include(Person::foo));
+    check(
+        "L44",
+        &json!({ "__errors": { ":foo": errors.on(Person::foo).iter().collect::<Vec<_>>() } }),
+    );
 }
 
 #[tokio::test]
@@ -180,7 +188,7 @@ async fn am__errors__test_attribute_names_only_returns_unique_attribute_names() 
 async fn am__errors__test_attribute_names_returns_an_empty_array_after_try_to_get_a_message_only() {
     let _cx = Cx::active_model().await;
     let errors = ValidationErrors::new();
-    let _ = errors.on(Person::foo);
+    let _ = errors.on(Person::foo).iter().collect::<Vec<_>>();
     let _ = errors.on(Person::baz);
     let names: Vec<Sym> = errors.attribute_names().into_iter().map(Sym::new).collect();
     check("L138", &names);
@@ -190,7 +198,7 @@ async fn am__errors__test_attribute_names_returns_an_empty_array_after_try_to_ge
 async fn am__errors__test_detecting_whether_there_are_errors_with_empty_blank_include() {
     let _cx = Cx::active_model().await;
     let mut errors = ValidationErrors::new();
-    let _ = errors.on(Person::foo);
+    let _ = errors.on(Person::foo).iter().collect::<Vec<_>>();
     check("L144", &set(&errors));
     check("L145", &errors.is_empty());
     check_held("L146", &["refute_includes"], !errors.include(Person::foo));
@@ -652,7 +660,10 @@ async fn am__errors__test_messages_returns_empty_frozen_array_when_accessed_with
     let _cx = Cx::active_model().await;
     // The empty list is a borrowed view: there is no `<<` or `clear` to refuse (L462, L463).
     let errors = ValidationErrors::new();
-    check("L461", &errors.on(Person::foo).to_vec());
+    check(
+        "L461",
+        &errors.on(Person::foo).iter().collect::<Vec<_>>().to_vec(),
+    );
 }
 
 #[tokio::test]

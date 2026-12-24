@@ -2,7 +2,17 @@
 use loco_orm::raw::quoting::QualifiedName;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
 use std::collections::HashMap;
+
+/// A `PostgreSQL::Name` as Rails recorded it.
+fn name(name: &QualifiedName) -> Value {
+    let parts: Vec<&str> = name.schema().into_iter().chain([name.name()]).collect();
+    json!({
+        "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+        "ivars": { "@schema": name.schema(), "@identifier": name.name(), "@parts": parts },
+    })
+}
 
 #[tokio::test]
 async fn adapters__postgresql__utils__test_extract_schema_qualified_name() {
@@ -20,17 +30,15 @@ async fn adapters__postgresql__utils__test_extract_schema_qualified_name() {
         ("\"even spaces\".table", Some("even spaces"), "table"),
         ("schema.\"table.name\"", Some("schema"), "table.name"),
     ];
-    for (n, (given, schema, name)) in cases.into_iter().enumerate() {
+    for (n, (given, schema, expected)) in cases.into_iter().enumerate() {
         let key = if n == 0 {
             "L21".to_owned()
         } else {
             format!("L21#{n}")
         };
-        check_held(
-            &key,
-            &["assert_equal"],
-            QualifiedName::parse(given) == QualifiedName::new(schema, name),
-        );
+        let parsed = QualifiedName::parse(given);
+        assert_eq!(parsed, QualifiedName::new(schema, expected));
+        check(&key, &name(&parsed));
     }
 }
 
@@ -87,31 +95,16 @@ async fn adapters__postgresql__utils__test_equality_based_on_state() {
     }
     let _cx = Cx::new(&[]).await;
     let n = |s: Option<&str>, t: &str| QualifiedName::new(s, t);
-    check_held(
-        "L51",
-        &["assert_equal"],
-        n(Some("access"), "users") == n(Some("access"), "users"),
-    );
-    check_held(
-        "L52",
-        &["assert_equal"],
-        n(None, "users") == n(None, "users"),
-    );
-    check_held(
-        "L53",
-        &["refute_equal"],
-        n(None, "users") != n(Some("access"), "users"),
-    );
-    check_held(
-        "L54",
-        &["refute_equal"],
-        n(Some("access"), "users") != n(Some("public"), "users"),
-    );
-    check_held(
-        "L55",
-        &["refute_equal"],
-        n(Some("public"), "users") != n(Some("public"), "articles"),
-    );
+    assert_eq!(n(Some("access"), "users"), n(Some("access"), "users"));
+    check("L51", &name(&n(Some("access"), "users")));
+    assert_eq!(n(None, "users"), n(None, "users"));
+    check("L52", &name(&n(None, "users")));
+    assert_ne!(n(None, "users"), n(Some("access"), "users"));
+    check("L53", &name(&n(Some("access"), "users")));
+    assert_ne!(n(Some("access"), "users"), n(Some("public"), "users"));
+    check("L54", &name(&n(Some("public"), "users")));
+    assert_ne!(n(Some("public"), "users"), n(Some("public"), "articles"));
+    check("L55", &name(&n(Some("public"), "articles")));
 }
 
 #[tokio::test]

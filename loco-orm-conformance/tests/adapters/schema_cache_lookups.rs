@@ -441,13 +441,14 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
         .on(db)
         .await;
     let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
-    // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog (at least one statement).
-    let key = if postgres { "L187" } else { "L195" };
-    loco_orm_conformance::oracle::check_held(
-        key,
-        &["assert_no_queries", "assert_queries_count"],
-        held && verdict.is_ok(),
-    );
+    // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog: at least one statement,
+    // as `assert_queries_count` without a number asks, so the trace holds no count.
+    if postgres {
+        check_held("L187", &["assert_queries_count"], held && verdict.is_ok());
+    } else {
+        assert!(held);
+        check("L195", &queries_sent(0, &verdict));
+    }
 }
 
 /// `Marshal.load(Marshal.dump(cache))`: a populated cache copied by value (the in-memory counterpart of the dump

@@ -453,6 +453,16 @@ fn reflections_differ(a: &loco_orm::RelationInfo, b: &loco_orm::RelationInfo) ->
     a.name == b.name && a.kind == b.kind && a != b && a.model != b.model && a.target != b.target
 }
 
+/// A reflection of `XiDifferentPeopleList` as the trace holds it.
+fn reflection(info: &loco_orm::RelationInfo) -> serde_json::Value {
+    let model = info.model.trim_start_matches("Xi");
+    serde_json::json!({
+        "__reflection": info.name,
+        "name": info.name,
+        "active_record": format!("OverridingAssociationsTest::{model}"),
+    })
+}
+
 /// A redeclared `has_and_belongs_to_many` is its own reflection (`:767`).
 #[tokio::test]
 async fn associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited(
@@ -460,14 +470,12 @@ async fn associations__test_habtm_association_redefinition_reflections_should_di
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    check_held(
-        "L768",
-        &["refute_equal"],
-        reflections_differ(
-            &RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
-            &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
-        ),
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
+        &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
     );
+    assert!(reflections_differ(base, own));
+    check("L768", &reflection(own));
 }
 
 /// A redeclared `has_many` is its own reflection (`:774`).
@@ -477,14 +485,12 @@ async fn associations__test_has_many_association_redefinition_reflections_should
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    check_held(
-        "L775",
-        &["refute_equal"],
-        reflections_differ(
-            &RelationInfo::describe(XiPeopleList::has_many),
-            &RelationInfo::describe(XiDifferentPeopleList::has_many),
-        ),
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_many),
+        &RelationInfo::describe(XiDifferentPeopleList::has_many),
     );
+    assert!(reflections_differ(base, own));
+    check("L775", &reflection(own));
 }
 
 /// A redeclared `belongs_to` is its own reflection (`:781`).
@@ -494,14 +500,12 @@ async fn associations__test_belongs_to_association_redefinition_reflections_shou
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    check_held(
-        "L782",
-        &["refute_equal"],
-        reflections_differ(
-            &RelationInfo::describe(XiPeopleList::belongs_to),
-            &RelationInfo::describe(XiDifferentPeopleList::belongs_to),
-        ),
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::belongs_to),
+        &RelationInfo::describe(XiDifferentPeopleList::belongs_to),
     );
+    assert!(reflections_differ(base, own));
+    check("L782", &reflection(own));
 }
 
 /// A redeclared `has_one` is its own reflection (`:788`).
@@ -511,12 +515,10 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    check_held(
-        "L789",
-        &["refute_equal"],
-        reflections_differ(
-            &RelationInfo::describe(XiPeopleList::has_one),
-            &RelationInfo::describe(XiDifferentPeopleList::has_one),
-        ),
+    let (base, own) = (
+        &RelationInfo::describe(XiPeopleList::has_one),
+        &RelationInfo::describe(XiDifferentPeopleList::has_one),
     );
+    assert!(reflections_differ(base, own));
+    check("L789", &reflection(own));
 }

@@ -1,15 +1,23 @@
-error[E0308]: mismatched types
+error[E0277]: `[(&str, &str); 1]` cannot be merged into this query
   --> tests/ui/querying_relation__mutation__test_merge.rs:14:33
    |
 14 |     let _ = Post::query().merge([("select", "foo")]);
-   |                           ----- ^^^^^^^^^^^^^^^^^^^ expected `Query<Post, _, _>`, found `[(&str, &str); 1]`
+   |                           ----- ^^^^^^^^^^^^^^^^^^^ expected a query over the same model
    |                           |
-   |                           arguments to this method are incorrect
+   |                           required by a bound introduced by this call
    |
-   = note: expected struct `Query<Post, _, _>`
-               found array `[(&str, &str); 1]`
-note: method defined here
+   = help: the trait `MergedInto<Post, Post, ()>` is not implemented for `[(&str, &str); 1]`
+   = note: `merge` takes a `Query` or a `ReadonlyQuery`; `merge_joined` takes a query over a joined model
+help: the following other types implement trait `MergedInto<M, S, L>`
   --> $WORKSPACE/loco-orm/src/query/merge.rs
    |
-   |     pub fn merge<S2, L2>(mut self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>
-   |            ^^^^^
+   | impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for Query<M, S2, L2> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Query<M, S2, L2>`
+...
+   | impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for ReadonlyQuery<M, S2, L2> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `ReadonlyQuery<M, S2, L2>`
+note: required by a bound in `query::merge::<impl Query<M, S, L>>::merge`
+  --> $WORKSPACE/loco-orm/src/query/merge.rs
+   |
+   |     pub fn merge<O: MergedInto<M, S, L>>(self, other: O) -> O::Out {
+   |                     ^^^^^^^^^^^^^^^^^^^ required by this bound in `query::merge::<impl Query<M, S, L>>::merge`

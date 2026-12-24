@@ -30,20 +30,18 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
         .await
         .unwrap();
     for line in [1868, 1869] {
-        check_held(
+        check(
             &format!("L{line}"),
-            &["refute_respond_to"],
-            !XqIgnoringDeveloper::has_attribute("first_name"),
+            &!XqIgnoringDeveloper::has_attribute("first_name"),
         );
     }
     let developer = developer.reload().on(&tx).await.unwrap();
     // The reloaded row still answers for its own columns and not for the ignored one.
     for line in [1873, 1874] {
-        check_held(
+        check(
             &format!("L{line}"),
-            &["refute_respond_to"],
-            !XqIgnoringDeveloper::has_attribute("first_name")
-                && developer.name.as_deref() == Some("Developer"),
+            &(!XqIgnoringDeveloper::has_attribute("first_name")
+                && developer.name.as_deref() == Some("Developer")),
         );
     }
 }

@@ -348,14 +348,17 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -363,7 +366,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN immediate TRANSACTION",
@@ -386,7 +388,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.166758', '2026-12-23 09:53:06.166758'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.166758', '2026-12-23 09:53:06.166758'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:53:06.166758', '2026-12-23 09:53:06.166758')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-24 14:35:02.471934', '2026-12-24 14:35:02.471934'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-24 14:35:02.471934', '2026-12-24 14:35:02.471934'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-24 14:35:02.471934', '2026-12-24 14:35:02.471934')",
               "name": "Fixtures Load"
             },
             {
@@ -410,14 +412,17 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default"
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default"
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -425,7 +430,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -434,20 +438,25 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default"
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default"
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default"
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -455,7 +464,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -475,20 +483,29 @@
           "kind": "assert_equal",
           "expected": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default",
+              "database": "test/db/primary.sqlite3"
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default",
+              "database": "test/db/readonly.sqlite3"
             }
           ],
           "value": [
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "writing",
+              "shard": "default",
+              "database": "test/db/primary.sqlite3"
             },
             {
-              "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+              "role": "reading",
+              "shard": "default",
+              "database": "test/db/readonly.sqlite3"
             }
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -496,7 +513,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN immediate TRANSACTION",
@@ -519,7 +535,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.279400', '2026-12-23 09:53:06.279400'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-23 09:53:06.279400', '2026-12-23 09:53:06.279400'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-23 09:53:06.279400', '2026-12-23 09:53:06.279400')",
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-24 14:35:02.511794', '2026-12-24 14:35:02.511794'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-24 14:35:02.511794', '2026-12-24 14:35:02.511794'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-24 14:35:02.511794', '2026-12-24 14:35:02.511794')",
               "name": "Fixtures Load"
             },
             {

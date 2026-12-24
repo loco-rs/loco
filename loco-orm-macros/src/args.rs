@@ -57,6 +57,9 @@ pub struct ModelArgs {
     pub(crate) n_plus_one: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take.
     pub(crate) params: bool,
+    /// `#[model(destroy_async_batch_size = 100)]`: how many children one `destroy_async` job of this owner
+    /// takes (Rails `destroy_association_async_batch_size`).
+    pub(crate) destroy_async_batch_size: Option<usize>,
     /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes.
     pub(crate) join_hooks: bool,
     /// `#[model(implicit_order_column = [a, b])]` / `[a, none]`: the columns `first` and `last`
@@ -434,6 +437,14 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
             ("join_hooks", Meta::Path(_)) => out.join_hooks = true,
+            ("destroy_async_batch_size", Meta::NameValue(pair)) => {
+                let message = "`destroy_async_batch_size` is a number of rows, 1 or more";
+                let size = int_value(&pair.value, message)?;
+                if size == 0 {
+                    return Err(Error::new(pair.value.span(), message));
+                }
+                out.destroy_async_batch_size = Some(size);
+            }
             ("strict_loading_mode", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Str(mode),

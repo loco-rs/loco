@@ -6,9 +6,11 @@
 # Prints one line per replaced entry: test-id line occurrence kind.
 require "json"
 
-def normalize(h)
-  JSON.pretty_generate(h)
-      .gsub(/^(\s*)(.*)\[\](,?)$/) { "#{$1}#{$2}[\n\n#{$1}]#{$3}" }
+# Empty lists and objects are printed as the existing trace has them: `[]`, or over several lines (older JSON versions).
+def normalize(h, compact)
+  text = JSON.pretty_generate(h).gsub(/\[\s*\n\s*\]/, "[]").gsub(/\{\s*\n\s*\}/, "{}")
+  return "#{text}\n" if compact
+  text.gsub(/^(\s*)(.*)\[\](,?)$/) { "#{$1}#{$2}[\n\n#{$1}]#{$3}" }
       .gsub(/^(\s*)(.*)\{\}(,?)$/) { "#{$1}#{$2}{\n#{$1}}#{$3}" } + "\n"
 end
 
@@ -31,5 +33,5 @@ fresh["tests"].each do |ft|
     n += 1
   end
 end
-File.write(old_path, normalize(old))
+File.write(old_path, normalize(old, File.binread(old_path).match?(/\[\],?$/n)))
 warn "#{old_path}: #{n} entries spliced"

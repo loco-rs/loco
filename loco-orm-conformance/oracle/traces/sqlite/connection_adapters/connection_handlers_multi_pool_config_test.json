@@ -154,11 +154,14 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+            "role": "writing",
+            "shard": "default"
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+            "role": "writing",
+            "shard": "pool_config_two"
           },
+          "typed": true,
           "inner": [
             {
               "kind": "refute",
@@ -170,7 +173,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         },
         {
@@ -178,11 +180,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+            "role": "writing",
+            "shard": "default"
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+            "role": "writing",
+            "shard": "default"
           },
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -190,7 +195,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

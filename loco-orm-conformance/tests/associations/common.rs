@@ -69,3 +69,16 @@ pub async fn new_record<M: loco_orm::Model, E: loco_orm::Executor>(
     }
     serde_json::json!({ "__record": M::NAME, "attributes": attrs })
 }
+
+/// The unsaved targets a graph holds under a relation, as [`new_record`] writes a record built from `shape`
+/// (a [`check_member`](loco_orm_conformance::oracle::check_member) collection).
+#[allow(dead_code)]
+pub async fn drafts_of<M: loco_orm::Model, E: loco_orm::Executor>(
+    targets: &[loco_orm::write::Attached<'_, M>],
+    built: &loco_orm::write::Built<M>,
+    db: &E,
+) -> Vec<serde_json::Value> {
+    let record = new_record(built, db).await;
+    let unsaved = targets.iter().filter(|t| t.new_record());
+    unsaved.map(|_| record.clone()).collect()
+}

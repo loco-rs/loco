@@ -136,7 +136,7 @@ async fn adapters__postgresql__timestamp__test_group_by_date() {
         .into_iter()
         .map(|(k, _): (Timestamp, i64)| k)
         .collect();
-    check_held("L125", &["assert_operator"], !keys.is_empty());
+    check("L125", &keys.len());
     // `assert_kind_of Time, k`: every key decodes as a timestamp, truncated to the month.
     check_held(
         "L126",

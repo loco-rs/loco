@@ -1,0 +1,14 @@
+# Tests in which some fields differ between two recordings for a reason outside the test. diff_traces.rb takes a
+# difference in these fields as volatile; the other fields of the test, its outcome included, are compared.
+# Fields: an item's `value`, `expected`, `inner`, `passed`, `statements`; `present` (the item itself); `schema_queries`.
+# test id	fields	why
+test/cases/inheritance_test.rb::InheritanceTest#test_destroy_all_within_inheritance	statements	classes that other tests made and Ruby has not collected yet are in the `type IN (..)` list
+test/cases/inheritance_test.rb::InheritanceTest#test_find_first_within_inheritance	statements	classes that other tests made and Ruby has not collected yet are in the `type IN (..)` list
+test/cases/inheritance_test.rb::InheritanceTest#test_inheritance_condition	statements	classes that other tests made and Ruby has not collected yet are in the `type IN (..)` list
+test/cases/inheritance_test.rb::InheritanceTest#test_update_all_within_inheritance	statements	classes that other tests made and Ruby has not collected yet are in the `type IN (..)` list
+test/cases/secure_password_test.rb::SecurePasswordTest#test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found	present inner passed	measures time, and tries again when the times differ
+test/cases/scoping/default_scoping_test.rb::DefaultScopingWithThreadTest#test_default_scope_is_threadsafe	statements	statements of several threads, in the order in which they ran
+test/cases/transactions_test.rb::ConcurrentTransactionTest#test_transaction_isolation__read_committed	statements	statements of several threads, in the order in which they ran
+test/cases/encryption/concurrency_test.rb::ActiveRecord::Encryption::ConcurrencyTest#test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently	present value expected inner statements	records of several threads, in the order in which they ran
+test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_deadlock_inside_nested_SavepointTransaction_is_recoverable	statements schema_queries	statements of several threads, in the order in which they ran
+test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_unserializable_transaction_raises_SerializationFailure_inside_nested_SavepointTransaction	statements schema_queries	statements of several threads, in the order in which they ran

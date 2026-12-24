@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{Clause, Query, Select};
+use super::{Clause, Query, ReadonlyQuery, Select};
 use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
@@ -29,6 +29,45 @@ impl<H, T: LoadJoin<R>, R> LoadJoin<R> for (H, T) {
     type Out = (H, T::Out);
     fn join(self, other: R) -> Self::Out {
         (self.0, self.1.join(other))
+    }
+}
+
+/// What [`Query::merge`] takes: a [`Query`] or a [`ReadonlyQuery`] over the same model.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be merged into this query",
+    label = "expected a query over the same model",
+    note = "`merge` takes a `Query` or a `ReadonlyQuery`; `merge_joined` takes a query over a joined model"
+)]
+pub trait MergedInto<M, S, L> {
+    /// The merged query: readonly when the merged one is.
+    type Out;
+    #[doc(hidden)]
+    type Loads;
+    #[doc(hidden)]
+    fn merged_into(self, query: Query<M, S, L>) -> Self::Out;
+    #[doc(hidden)]
+    fn merged_rows(self, query: Query<M, S, L>) -> Query<M, S, Self::Loads>;
+}
+
+impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for Query<M, S2, L2> {
+    type Out = Query<M, S, L::Out>;
+    type Loads = L::Out;
+    fn merged_into(self, query: Query<M, S, L>) -> Self::Out {
+        query.merge_query(self)
+    }
+    fn merged_rows(self, query: Query<M, S, L>) -> Query<M, S, L::Out> {
+        query.merge_query(self)
+    }
+}
+
+impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for ReadonlyQuery<M, S2, L2> {
+    type Out = ReadonlyQuery<M, S, L::Out>;
+    type Loads = L::Out;
+    fn merged_into(self, query: Query<M, S, L>) -> Self::Out {
+        self.merged_rows(query).readonly()
+    }
+    fn merged_rows(self, query: Query<M, S, L>) -> Query<M, S, L::Out> {
+        query.merge_query(self.into_query())
     }
 }
 
@@ -342,7 +381,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// The scope stays that of `self`: tables `other` joins are joined in the statement but
     /// not named in the type.
-    pub fn merge<S2, L2>(mut self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>
+    ///
+    /// Merging a [`ReadonlyQuery`] gives a `ReadonlyQuery` (Rails takes the merged relation's `readonly`).
+    pub fn merge<O: MergedInto<M, S, L>>(self, other: O) -> O::Out {
+        other.merged_into(self)
+    }
+
+    fn merge_query<S2, L2>(mut self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>
     where
         L: LoadJoin<L2>,
     {

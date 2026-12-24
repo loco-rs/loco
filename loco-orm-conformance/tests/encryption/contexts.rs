@@ -8,6 +8,7 @@ use loco_orm::encryption_context::{
 use loco_orm::Encrypted;
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::e::EncryptedBook;
 
 use super::common::*;
 use super::models::*;
@@ -182,11 +183,16 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
             .on(&tx)
             .await
             .unwrap();
-        check_held(
-            "L82",
-            &["assert_equal"],
-            found.map(|b| b.id) == Some(book.id),
-        );
+        let found = found.unwrap();
+        assert_eq!(found.id, book.id);
+        // The context reads the ciphertext as it is stored.
+        let mut row = EncryptedBook::find(book.id.into_inner())
+            .on(&tx)
+            .await
+            .unwrap();
+        assert_eq!(row.name, found.name.as_ref().map(|name| name.0.clone()));
+        row.name = found.name.map(|name| name.0);
+        check("L82", &loco_orm_conformance::ser::record(&row));
     }))
     .await;
 }

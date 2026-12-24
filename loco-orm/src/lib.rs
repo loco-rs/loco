@@ -187,7 +187,7 @@ pub mod upsert;
 pub mod validate;
 
 /// `ensuring_owner_was: :destroyed?` for `dependent = destroy_async`: a record read from the
-/// database is never destroyed, so the job leaves the children alone while the owner exists.
+/// database is never destroyed, so the job fails with [`Error::OwnerNotDestroyed`] while the owner exists.
 #[must_use]
 pub const fn destroyed<M>(_owner: &M) -> bool {
     false
@@ -448,7 +448,6 @@ pub mod __private {
         Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
-    pub use crate::write::delete_target;
     pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::fields::{put, put_null, DeMap};
@@ -469,6 +468,7 @@ pub mod __private {
         NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf,
         Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, SKIP_VALIDATION,
     };
+    pub use crate::write::{delete_target, run_target_async};
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };

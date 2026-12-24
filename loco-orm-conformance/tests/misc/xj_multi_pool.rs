@@ -1,6 +1,6 @@
 //! `connection_handlers_multi_pool_config_test.rb` (D2949): one base registered on two shards, each shard its own pool.
 //! `Registry::retrieve_connection_pool`, `remove_connection_pool` and `connected` are the handler's.
-use loco_orm::{Base, ConnectOptions, Registry, ShardKey};
+use loco_orm::{Base, ConnectOptions, Registry, Scope, ShardKey};
 use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
@@ -40,21 +40,19 @@ async fn connection_adapters__connection_handlers_multi_pool_config__test_establ
     let default_pool = reg.retrieve_connection_pool(PRIMARY, ShardKey::DEFAULT);
     let other_pool = reg.retrieve_connection_pool(PRIMARY, TWO);
     check_held("L39", &["refute_nil"], default_pool.is_some());
-    check_held(
-        "L40",
-        &["refute_equal"],
-        default_pool.map(|d| d.pool_id(loco_orm::Role::Writing))
-            != other_pool.map(|d| d.pool_id(loco_orm::Role::Writing)),
-    );
+    // Each pool by the role and shard that route to it.
+    let pool = |db: Option<&Db>| {
+        let id = db.unwrap().pool_id(loco_orm::Role::Writing);
+        [ShardKey::DEFAULT, TWO]
+            .map(|shard| reg.route(PRIMARY, &Scope::new().shard(shard)).unwrap())
+            .iter()
+            .find(|routed| routed.pool_id() == id)
+            .map(loco_orm_conformance::ser::pool)
+    };
+    check("L40", &pool(other_pool));
     // `:default` if passed with no key.
-    check_held(
-        "L43",
-        &["assert_equal"],
-        default_pool.map(|d| d.pool_id(loco_orm::Role::Writing))
-            == reg
-                .retrieve_connection_pool(PRIMARY, reg.default_shard(PRIMARY))
-                .map(|d| d.pool_id(loco_orm::Role::Writing)),
-    );
+    let unnamed = reg.retrieve_connection_pool(PRIMARY, reg.default_shard(PRIMARY));
+    check("L43", &pool(unnamed));
 }
 
 #[tokio::test]

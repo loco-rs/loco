@@ -26,8 +26,11 @@ pub struct MorphInfo {
     /// `belongs_to :x, polymorphic: true, touch: true`).
     pub(crate) touch: bool,
     /// `dependent = delete`: the target row is deleted, callbacks and dependents with it, after this record
-    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
-    pub(crate) dependent: bool,
+    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`);
+    /// `dependent = destroy_async`: by a job, after the commit.
+    pub(crate) dependent: Option<Ident>,
+    /// `ensuring_owner_was = path`, with `dependent = destroy_async`.
+    pub(crate) ensuring_owner_was: Option<syn::Path>,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`).
     pub(crate) touch_columns: Vec<Ident>,
