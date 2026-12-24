@@ -66,7 +66,8 @@ let author: Author = Author::find(book.author_id).on(db).await?;
 ```
 
 The relation is required when the key field is `Id<Author>` and optional when it is
-`Option<Id<Author>>`; there is no separate `optional: true`. A nullable key can still demand
+`Option<Id<Author>>`. When the key is not written as a field, `optional` (Rails `optional: true`) makes the
+one the macro adds an `Option<Id<Author>>`. A nullable key can still demand
 a parent that exists, as Rails' `belongs_to` does by default: `required` adds "Author must exist" to a
 save whose key is `NULL` or names no row. The parent is looked up by one `SELECT` when the key is new
 or changed, and not when it did not move; `required = always` looks every time
@@ -728,13 +729,17 @@ Rails needs `inverse_of` so that `author.books.first.author` is the same object 
 `author`, and so that reading it sends no query. `inverse_of = other` is built: name the
 relation of the target that points back, on both sides, and a row loaded through a relation
 carries the row it was loaded through in the other side's slot. Reading it sends no statement.
-The compiler checks that `other` goes from the target back to the source. A relation without
-the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_of: false`).
-Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
-relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
-loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
-`includes(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
-(a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
+The compiler checks that `other` goes from the target back to the source. With it, the inverse is filled
+however the rows are read: by a `includes(..)` preload and by a lazy `author.related(Author::books)`, so
+`book.author()` sends nothing.
+
+A relation that names no inverse gets the one Rails finds (`automatic_inverse_of`): the target's relation
+named after this model, over the same foreign key, composite keys included. As in Rails there is none when
+either side is a `through` or names a `foreign_key` of one column, when the relation back has a `scope`, or
+with `inverse_of = false`; and none that is a plural name (`Comment::post` needs `inverse_of = comments`).
+`has_inverse(..)` and `inverse_of(..)` report the one found, a nested child counts its owner as present, and
+a `Graph` counts through it. **Unlike Rails, only a written `inverse_of` fills the slot**: the slot is part of
+the loaded row's type, and a macro cannot read the other model. Only an inverse that reaches one
 row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
 Corpus app `inverses`.
 

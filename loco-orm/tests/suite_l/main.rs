@@ -25,6 +25,7 @@ mod scratch;
 mod faultproxy;
 
 mod at_features_b;
+mod automatic_inverse;
 mod be_pool_stat;
 mod begin_guard;
 mod bulk_lock_version;
@@ -40,6 +41,7 @@ mod grp_misc_8;
 mod json_scalars;
 mod kpi12_apps;
 mod kpi15_faults;
+mod lock_off;
 mod long_lists;
 mod model_callbacks;
 mod p1_direct_reads;

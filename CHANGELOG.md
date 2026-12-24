@@ -247,6 +247,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `in_list`, `not_in_list` and `find_many` take a list longer than the driver's bind limit for every value type (dates, UUIDs, floats, decimals, bytes), not only integers and text; `query.find_many` names the missing ids, as `Model::find_many` does.
 - More than 2000 composite keys or rows in one list (`filter_keys`, a preload, `(a, b).in_list(..)`) are written `IN (VALUES ..)`: PostgreSQL could take minutes to plan the `OR` of that length.
 - SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
+- A relation with no `inverse_of` has the inverse Rails finds, by the other model's name and the same foreign key, composite keys included; `inverse_of = false` turns it off. `has_inverse`, nested children and `Graph` use it. Filling the loaded parent still takes a written `inverse_of`.
+- `#[model(lock_optimistically = false)]` makes the `#[lock_version]` column a plain one, as in Rails.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

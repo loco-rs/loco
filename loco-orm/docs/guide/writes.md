@@ -62,8 +62,9 @@ the rule off and let the index decide.
 
 A row that is found hashes no password: `Tag::new()..` is only hashed when it is inserted.
 
-Rails `find_or_initialize_by` has no counterpart: Loco has no unsaved record. Keep
-the create shape (`Tag::new().set(Tag::name, "rust")`) in a variable instead.
+Rails `find_or_initialize_by` is `find_or_initialize_by(condition, new, db)`
+([section 101](#101-new-build-and-firstorinitialize-on-a-relation-findorcreateby-that-survives-a-race)):
+it answers the row, or the unsaved one to `create`.
 
 ## 28. Inserting without reading back
 

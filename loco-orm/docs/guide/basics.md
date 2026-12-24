@@ -605,6 +605,9 @@ pub struct Gadget {
 }
 ```
 
+`#[model(lock_optimistically = false)]` (Rails `self.lock_optimistically = false`) turns the check off: the
+`#[lock_version]` field is then a plain column, which no write moves or compares and which a changeset can set.
+
 #### Touching the parent
 
 `#[belongs_to(post: Post, touch)]` moves the parent's `updated_at` whenever a comment is
@@ -1946,9 +1949,9 @@ impl Callbacks for Timed {
 
 - *Skipping.* The bulk calls `insert_all`, `update_all`, `delete_all` and `upsert_all` run no
   callback and no validation of an update, as in Rails; `touch` runs only `after_touch`
-  and the commit callbacks. There is no `skip_callback` that unregisters one at run time:
-  the chain is fixed by the type, so a call that must not run callbacks calls the bulk
-  method.
+  and the commit callbacks. `chain.skip_callback(..)` leaves out a callback a subtype
+  [inherits](callbacks-and-validations.md), when the chain is built; nothing unregisters one at run
+  time, so a call that must not run callbacks calls the bulk method.
 - *Suppressing saving.* Rails' `ActiveRecord::Base.suppress` stops a nested `save` that a
   callback triggers. A callback here gets a `Draft`, not a record that can save itself, so
   a callback cannot start a write unless it calls one on an executor it was given; there is
