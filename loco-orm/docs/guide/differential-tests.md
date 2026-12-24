@@ -182,8 +182,8 @@ not yet), integer, string, uuid, composite and keyless tables, page boundaries, 
 unknown polymorphic type, a 50-deep self-referencing tree (recursive CTE and preload agree), eager
 depth (statements are 1 + relations x depths, not one per node), soft-deleted rows under aggregates,
 paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
-populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
-(`Error::Unsupported`), so order raw triggers after column rebuilds.
+populated tables. The SQLite migrator reads a table that a raw `execute()` changed from the
+database before it rebuilds it, and puts its triggers back.
 
 ## 331. Row locks and optimistic locking across contexts
 

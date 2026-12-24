@@ -273,6 +273,10 @@ fn ddl_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     })
 }
 
+/// Before the text of a `DefaultDef::Sql` read from the database that is written as it is,
+/// without parentheses (`DEFAULT CURRENT_TIMESTAMP`).
+pub const STORED_DEFAULT: char = '\0';
+
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     Ok(match default {
         DefaultDef::Value(bind) => ddl_literal(bind, dialect)?,
@@ -285,7 +289,9 @@ fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
         {
             sql.clone()
         }
-        DefaultDef::Sql(sql) => format!("({sql})"),
+        DefaultDef::Sql(sql) => sql
+            .strip_prefix(STORED_DEFAULT)
+            .map_or_else(|| format!("({sql})"), ToOwned::to_owned),
     })
 }
 
@@ -1266,6 +1272,57 @@ fn change_column(
     Ok(out)
 }
 
+/// The name of a SQLite table's rowid when no column of the table shows it, so that a rebuild
+/// copies it too: rows of a table without an `integer` primary key keep their rowid.
+fn hidden_rowid(def: &TableDef, dialect: Dialect) -> Result<Option<&'static str>> {
+    if dialect != Dialect::Sqlite
+        || def
+            .options
+            .as_ref()
+            .is_some_and(|o| o.to_ascii_uppercase().contains("WITHOUT ROWID"))
+    {
+        return Ok(None);
+    }
+    let keys: Vec<&ColumnDef> = def
+        .columns
+        .iter()
+        .filter(|c| c.primary_key || def.primary_key.contains(&c.name))
+        .collect();
+    if let [key] = keys.as_slice()
+        && column_type_sql(key, dialect)?.eq_ignore_ascii_case("integer")
+    {
+        return Ok(None);
+    }
+    Ok(["_rowid_", "oid", "rowid"].into_iter().find(|name| {
+        !def.columns
+            .iter()
+            .any(|c| c.name.eq_ignore_ascii_case(name))
+    }))
+}
+
+/// The `AUTOINCREMENT` counter of `table`, given to the table that replaces it: the copied rows
+/// only bring it to the highest id left, and the id of a deleted row would be given again.
+/// The rename then takes the counter's row along.
+fn keep_sequence(table: &str, temp: &str) -> [String; 2] {
+    let (schema, table) = split_table_name(table);
+    let (_, temp) = split_table_name(temp);
+    let sequence = schema.map_or_else(
+        || "sqlite_sequence".to_owned(),
+        |s| format!("{}.sqlite_sequence", quote(&s)),
+    );
+    let (table, temp) = (text_literal(&table), text_literal(&temp));
+    [
+        format!(
+            "DELETE FROM {sequence} WHERE name = {temp} \
+             AND EXISTS (SELECT 1 FROM {sequence} WHERE name = {table})"
+        ),
+        format!(
+            "INSERT INTO {sequence} (name, seq) SELECT {temp}, seq FROM {sequence} \
+             WHERE name = {table}"
+        ),
+    ]
+}
+
 fn rebuild(
     def: &TableDef,
     indexes: &[IndexDef],
@@ -1275,13 +1332,20 @@ fn rebuild(
     let temp = format!("{}__new", def.name);
     let mut out = create_table(def, &temp, dialect, false)?;
     if !copy.is_empty() {
-        let list: Vec<String> = copy.iter().map(|name| quote(name)).collect();
+        let rowid = hidden_rowid(def, dialect)?.map(ToOwned::to_owned);
+        let list: Vec<String> = rowid
+            .into_iter()
+            .chain(copy.iter().map(|name| quote(name)))
+            .collect();
         let list = list.join(", ");
         out.push(format!(
             "INSERT INTO {} ({list}) SELECT {list} FROM {}",
             quote_table(&temp),
             quote_table(&def.name)
         ));
+    }
+    if dialect == Dialect::Sqlite && def.columns.iter().any(|c| c.identity) {
+        out.extend(keep_sequence(&def.name, &temp));
     }
     // The table names are read like `create_table` and `rename_table` read them: a
     // `schema.t` name stays in its schema in every statement of the rebuild.
@@ -1972,7 +2036,7 @@ mod tests {
         };
         pin_each(
             &op,
-            r#"CREATE TABLE "s"."t__new" ("x" text NOT NULL) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
+            r#"CREATE TABLE "s"."t__new" ("x" text NOT NULL) ; INSERT INTO "s"."t__new" (_rowid_, "x") SELECT _rowid_, "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
             r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }

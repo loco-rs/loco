@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::live::Dependents;
 use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
+use crate::ast::ddl::DdlOp;
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result, Violation};
@@ -605,6 +607,25 @@ impl Session {
         ))
         .await
         .map(|_| ())
+    }
+
+    /// Foreign keys off before a table is dropped, or an error: SQLite ignores the pragma in a
+    /// transaction, and `DROP TABLE` would then delete the rows that reference the table.
+    async fn foreign_keys_off(&self) -> Result<()> {
+        self.foreign_keys(false).await?;
+        let rows = self.fetch("PRAGMA foreign_keys", Vec::new()).await?;
+        let on = match rows.first() {
+            Some(row) => row.get_i64(0)?.unwrap_or(0) != 0,
+            None => false,
+        };
+        if on {
+            return Err(Error::Configuration(
+                "SQLite has to rebuild a table for this migration and could not turn foreign \
+                 keys off: the connection is inside a transaction"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
     }
 
     async fn release(self) {
@@ -1515,21 +1536,24 @@ impl<'a> Migrator<'a> {
     /// Rails' `ArgumentError` for a `VIRTUAL` generated column before PostgreSQL 18
     /// (`postgresql/schema_definitions.rb`): raised before any statement is sent.
     async fn refuse_virtual_columns(s: &Session, ops: &[super::schema::Op]) -> Result<()> {
-        use crate::ast::ddl::DdlOp;
-        let mut virtual_columns = Vec::new();
-        for step in ops.iter().flat_map(|op| op.steps.iter()) {
+        fn collect<'a>(step: &'a DdlOp, out: &mut Vec<&'a str>) {
             match step {
                 DdlOp::AddColumn { column, .. } if column.generated_virtual => {
-                    virtual_columns.push(column.name.clone());
+                    out.push(&column.name);
                 }
-                DdlOp::CreateTable { def, .. } => virtual_columns.extend(
+                DdlOp::CreateTable { def, .. } => out.extend(
                     def.columns
                         .iter()
                         .filter(|c| c.generated.is_some() && c.generated_virtual)
-                        .map(|c| c.name.clone()),
+                        .map(|c| c.name.as_str()),
                 ),
+                DdlOp::Bulk { ops, .. } => ops.iter().for_each(|op| collect(op, out)),
                 _ => {}
             }
+        }
+        let mut virtual_columns = Vec::new();
+        for step in ops.iter().flat_map(|op| op.steps.iter()) {
+            collect(step, &mut virtual_columns);
         }
         let Some(name) = virtual_columns.first() else {
             return Ok(());
@@ -1566,6 +1590,7 @@ impl<'a> Migrator<'a> {
             .catalog_for(entry, direction, &ops, dialect)?;
         if dialect == Dialect::Sqlite {
             Self::adopt_unknown_rebuilds(s, &ops, &mut catalog).await?;
+            catalog.read_dependents_live();
         }
         let before = self.catalog_before_down(entry, direction, dialect);
         let planned = plan_entry(
@@ -1576,7 +1601,7 @@ impl<'a> Migrator<'a> {
             dialect,
             self.db.foreign_keys_enabled(),
         )?;
-        let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
+        let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| !p.rebuilds.is_empty());
         let started = Instant::now();
         self.emit(&Event::MigrationStarted {
             version: entry.version,
@@ -1584,7 +1609,7 @@ impl<'a> Migrator<'a> {
             direction,
         });
         if fk_off {
-            s.foreign_keys(false).await?;
+            s.foreign_keys_off().await?;
         }
         let transactional = entry.transactional(&ops, dialect);
         let ran = self
@@ -1652,7 +1677,7 @@ impl<'a> Migrator<'a> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
         for table in catalog.unknown_rebuilds(steps) {
             if let Some(live) = super::live::read(&s.conn, &table).await? {
-                catalog.adopt(live.def, live.indexes, live.views, live.triggers);
+                catalog.adopt(live.def, live.indexes);
             }
         }
         Ok(())
@@ -1683,11 +1708,25 @@ impl<'a> Migrator<'a> {
                 description: op.description.clone(),
             });
             let started = Instant::now();
+            let mut statements = op.statements.len();
+            let mut dependents = Dependents::default();
             for (at, sql) in op.statements.iter().enumerate() {
                 for (_, step) in op.data.iter().filter(|(i, _)| *i == at) {
                     step.call(&s.conn).await?;
                 }
+                if let Some(rebuild) = op.rebuilds.iter().find(|r| r.first == at) {
+                    dependents = Dependents::of(&s.conn, &rebuild.table).await?;
+                    statements += dependents.drops().len() + dependents.creates().len();
+                    for sql in dependents.drops() {
+                        s.execute(sql).await?;
+                    }
+                }
                 s.execute(sql.as_str()).await?;
+                if op.rebuilds.iter().any(|r| r.end == at + 1) {
+                    for sql in dependents.creates() {
+                        s.execute(sql).await?;
+                    }
+                }
             }
             for (_, step) in op.data.iter().filter(|(i, _)| *i >= op.statements.len()) {
                 step.call(&s.conn).await?;
@@ -1699,7 +1738,7 @@ impl<'a> Migrator<'a> {
             self.emit(&Event::OperationFinished {
                 version: entry.version,
                 index,
-                statements: count(op.statements.len()),
+                statements: count(statements),
                 elapsed,
             });
         }
@@ -1790,7 +1829,7 @@ impl<'a> Migrator<'a> {
             Self::drops(s, POSTGRES_DROPS, " CASCADE").await?
         };
         if sqlite {
-            s.foreign_keys(false).await?;
+            s.foreign_keys_off().await?;
         }
         s.begin().await?;
         let dropped = Self::run_drops(s, statements).await;

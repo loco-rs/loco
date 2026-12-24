@@ -1038,14 +1038,20 @@ on). `OnDelete::Restrict` makes deleting a parent with children fail with
 SQLite cannot change a column, add or remove a constraint, or add some columns in
 place. For those the runner rebuilds the table, as Rails' SQLite adapter does:
 it creates the new table, copies the rows, drops the old one, renames the new one
-and recreates its indexes and the views that read it, with foreign keys off; then
-it checks every foreign key before committing (a violation is
-`Error::ForeignKeyViolation` and nothing changes). The new definition comes from the
-migrations themselves, so a table changed by `execute()` cannot be rebuilt:
-`Error::Unsupported`. Reverting a migration records only its `down`: the table it
-rebuilds is described by the earlier migrations and the inverse of each `down`
+and recreates its indexes, its triggers and the views and triggers that read it, with
+foreign keys off, so the rows of other tables that refer to it stay; then it checks every
+foreign key before committing (a violation is `Error::ForeignKeyViolation` and nothing
+changes). Rows keep their `rowid`, and an `AUTOINCREMENT` table keeps its counter, so the id
+of a deleted row is not given again. (Rails renumbers and forgets; Loco does not.)
+
+The new definition comes from the migrations themselves, or from the database for a table
+that `execute()` made or changed. Reverting a migration records only its `down`: the table
+it rebuilds is described by the earlier migrations and the inverse of each `down`
 operation, so `up` is never called on the way down unless a hand-written `down`
 contains an operation with no inverse.
+
+SQLite has no unique constraint to add to an existing table: `add_unique_constraint` is
+`Error::Unsupported` there. Use a unique index, `add_index(..).unique()`, on both databases.
 
 ## 9. Not covered
 

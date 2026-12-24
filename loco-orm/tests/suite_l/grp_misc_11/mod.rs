@@ -2,4 +2,6 @@
 
 use crate::common;
 
+mod rebuild_children;
+mod rebuild_keeps;
 mod w4_rebuild;

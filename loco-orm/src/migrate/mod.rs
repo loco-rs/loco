@@ -500,9 +500,57 @@ impl Migrations {
 struct Planned {
     description: String,
     statements: Vec<String>,
-    rebuild: bool,
+    /// The SQLite table rebuilds among the statements.
+    rebuilds: Vec<TableRebuild>,
     /// Data steps, each with the index of the statement it runs before.
     data: Vec<(usize, DataStep)>,
+}
+
+/// The statements that rebuild one SQLite table: `statements[first..end]` of a [`Planned`].
+#[derive(Debug)]
+struct TableRebuild {
+    table: String,
+    first: usize,
+    end: usize,
+}
+
+/// `steps` with the operations of each bulk step in its place. PostgreSQL keeps a bulk step
+/// whole: it runs as one `ALTER TABLE`.
+fn flat_steps(steps: Vec<DdlOp>, dialect: Dialect, out: &mut Vec<DdlOp>) {
+    for step in steps {
+        match step {
+            DdlOp::Bulk { ops, .. } if dialect == Dialect::Sqlite => {
+                flat_steps(ops, dialect, out);
+            }
+            step => out.push(step),
+        }
+    }
+}
+
+/// `step` as it is resolved: without the foreign keys it adds when the connection has
+/// `foreign_keys: false` (`None` when nothing is left), and with a restored foreign key under
+/// the name it had (see [`plan_entry`]). A bulk step is prepared operation by operation.
+fn prepared_step(
+    step: &DdlOp,
+    before: Option<&catalog::Catalog>,
+    foreign_keys: bool,
+) -> Option<DdlOp> {
+    match step {
+        DdlOp::AddForeignKey(_) if !foreign_keys => None,
+        DdlOp::AddForeignKey(fk) => Some(
+            before
+                .and_then(|before| before.restored_foreign_key(fk))
+                .unwrap_or_else(|| step.clone()),
+        ),
+        DdlOp::Bulk { table, ops } => Some(DdlOp::Bulk {
+            table: table.clone(),
+            ops: ops
+                .iter()
+                .filter_map(|op| prepared_step(op, before, foreign_keys))
+                .collect(),
+        }),
+        _ => Some(step.clone()),
+    }
 }
 
 /// Resolve and render one migration's operations against the catalog.
@@ -521,7 +569,7 @@ fn plan_entry(
     let mut out = Vec::with_capacity(ops.len());
     for op in ops {
         let mut statements = Vec::new();
-        let mut rebuild = false;
+        let mut rebuilds = Vec::new();
         let mut data = Vec::new();
         for step in &op.steps {
             if let DdlOp::Data { id } = step {
@@ -534,20 +582,11 @@ fn plan_entry(
                 data.push((statements.len(), found.clone()));
                 continue;
             }
-            if !foreign_keys && matches!(step, DdlOp::AddForeignKey(_)) {
-                // `foreign_keys: false` in the connection configuration.
+            let Some(step) = prepared_step(step, before, foreign_keys) else {
                 continue;
-            }
-            let restored;
-            let step = match (step, before) {
-                (DdlOp::AddForeignKey(fk), Some(before)) => {
-                    restored = before.restored_foreign_key(fk);
-                    restored.as_ref().unwrap_or(step)
-                }
-                _ => step,
             };
             let resolved = catalog
-                .resolve_names(step, dialect, op.long_names)
+                .resolve_names(&step, dialect, op.long_names)
                 .map_err(|e| match e {
                     Error::Configuration(message) => Error::Configuration(format!(
                         "migration {} {}: {message}",
@@ -555,15 +594,24 @@ fn plan_entry(
                     )),
                     other => other,
                 })?;
-            for step in &resolved {
-                rebuild |= matches!(step, DdlOp::Rebuild { .. });
+            let mut flat = Vec::with_capacity(resolved.len());
+            flat_steps(resolved, dialect, &mut flat);
+            for step in &flat {
+                let first = statements.len();
                 statements.extend(crate::render::ddl::render(step, dialect)?);
+                if let DdlOp::Rebuild { def, .. } = step {
+                    rebuilds.push(TableRebuild {
+                        table: def.name.clone(),
+                        first,
+                        end: statements.len(),
+                    });
+                }
             }
         }
         out.push(Planned {
             description: op.description(),
             statements,
-            rebuild,
+            rebuilds,
             data,
         });
     }

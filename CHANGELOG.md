@@ -237,6 +237,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
+- SQLite: a change inside `change_table` or `timestamps` that rebuilds the table no longer deletes the rows of other tables that refer to it with `ON DELETE CASCADE`. A rebuild also keeps rowids, the `AUTOINCREMENT` counter, generated columns, and triggers and views made with `execute`.
 
 ### Changed
 
