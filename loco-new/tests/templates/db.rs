@@ -8,15 +8,17 @@ use rstest::rstest;
 use super::*;
 use crate::assertion;
 
-pub fn run_generator(db: DBOption) -> TestGenerator {
-    let settings = settings::Settings {
+fn run_settings(db: DBOption) -> settings::Settings {
+    settings::Settings {
         package_name: "loco-app-test".to_string(),
         module_name: "loco_app_test".to_string(),
         db: db.into(),
         ..Default::default()
-    };
+    }
+}
 
-    TestGenerator::generate(settings)
+pub fn run_generator(db: DBOption) -> TestGenerator {
+    TestGenerator::generate(run_settings(db))
 }
 
 #[rstest]
@@ -97,12 +99,15 @@ fn test_src_bin_main_rs(
     assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
 }
 
+/// The app a Windows machine is given; it is generated the same everywhere.
 #[rstest]
-#[cfg(windows)]
 fn test_src_bin_tool_rs(
     #[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
 ) {
-    let generator = run_generator(db.clone());
+    let generator = TestGenerator::generate(settings::Settings {
+        os: OS::Windows,
+        ..run_settings(db)
+    });
 
     let content =
         std::fs::read_to_string(generator.path("src/bin/tool.rs")).expect("could not open file");
