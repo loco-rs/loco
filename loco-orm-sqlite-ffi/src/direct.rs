@@ -595,7 +595,7 @@ fn shape_holds(stmt: *mut ffi::sqlite3_stmt, names: &[Box<str>]) -> bool {
     })
 }
 
-/// SQLite's own text for a REAL (`%!.15g`, what `sqlite3_column_text` gives), for a cell read
+/// SQLite's own text for a REAL (`%!.17g`, what `sqlite3_column_text` gives), for a cell read
 /// as text.
 #[must_use]
 pub fn real_text(v: f64) -> String {
@@ -603,7 +603,7 @@ pub fn real_text(v: f64) -> String {
     // SAFETY: the buffer is 64 bytes and `sqlite3_snprintf` writes at most that many, NUL
     // terminated; the format and the double match.
     unsafe {
-        ffi::sqlite3_snprintf(64, buf.as_mut_ptr(), c"%!.15g".as_ptr(), v);
+        ffi::sqlite3_snprintf(64, buf.as_mut_ptr(), c"%!.17g".as_ptr(), v);
         std::ffi::CStr::from_ptr(buf.as_ptr())
             .to_string_lossy()
             .into_owned()

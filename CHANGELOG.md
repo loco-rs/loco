@@ -244,6 +244,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails. Only reading the rows is refused.
 - `parameterize` gives Rails' result for repeated, leading and trailing separators.
 - `#[validate(inclusion([..], message = ".."))]` compiles; `exclusion` and ranges too.
+- SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

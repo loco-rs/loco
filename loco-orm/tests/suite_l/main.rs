@@ -37,6 +37,7 @@ mod grp_misc_11;
 mod grp_misc_6;
 mod grp_misc_7;
 mod grp_misc_8;
+mod json_scalars;
 mod kpi12_apps;
 mod kpi15_faults;
 mod model_callbacks;

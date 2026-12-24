@@ -164,9 +164,26 @@ async fn schema_change_reprepares_or_falls_back() {
     assert!(matches!(rows.cells[4], Cell::Int(5)));
 }
 
-#[test]
-fn real_text_is_sqlites() {
-    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(1.0), "1.0");
-    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(0.1 + 0.2), "0.3");
-    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(1.5e300), "1.5e+300");
+#[tokio::test]
+async fn real_text_is_sqlites() {
+    use loco_orm_sqlite_ffi::direct::real_text;
+    let (mut c, _path) = setup("real").await;
+    for v in [
+        1.0,
+        0.1,
+        0.1 + 0.2,
+        1.5e300,
+        std::f64::consts::PI,
+        f64::MAX,
+        f64::MIN_POSITIVE,
+        1e20,
+        -2.5e-7,
+    ] {
+        let (text,): (String,) = sqlx::query_as("SELECT CAST(? AS TEXT)")
+            .bind(v)
+            .fetch_one(&mut c)
+            .await
+            .unwrap();
+        assert_eq!(real_text(v), text, "{v:e}");
+    }
 }
