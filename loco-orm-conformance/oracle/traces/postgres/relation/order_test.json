@@ -6092,7 +6092,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/order_test.rb::OrderTest#test_order_with_association_alias",
@@ -8073,7 +8074,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

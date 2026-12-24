@@ -369,6 +369,11 @@ async fn sql_gives_rows_or_a_count() {
                 eval(s, r#"sql("UPDATE console_posts SET title = 'x'")"#).unwrap(),
                 json!(1)
             );
+            // Not the count of the statement before it.
+            assert_eq!(
+                eval(s, r#"sql("CREATE TABLE console_extra (id INTEGER)")"#).unwrap(),
+                json!(0)
+            );
         })
         .await;
     }
@@ -567,6 +572,13 @@ async fn a_get_leaves_mail_jobs_files_and_the_cache_alone() {
         ctx.storage.upload(path, &"old".into()).await.unwrap();
         ctx.cache.insert("kept", &"old").await.unwrap();
         with_session(&ctx, Mode::ReadOnly, |s| {
+            // The handler was told that the mail is sent.
+            let done = s.eval(r#"app.get("/report/mail").status"#, console::json);
+            assert_eq!(
+                done.held_mail.as_deref(),
+                Some("the session is read-only: 1 mail was not sent")
+            );
+            assert_eq!(s.eval("1", console::json).held_mail, None);
             let mut get = |what: &str| {
                 let line = format!(r#"app.get("/report/{what}")"#);
                 let status = s.eval(&format!("{line}.status"), console::json);
@@ -640,7 +652,7 @@ async fn read_only_refuses_whatever_way_a_handler_writes_and_says_why() {
                 assert!(!done.refusals.is_empty(), "{way} gives no reason");
                 let mut input = Input::Pipe(Box::new(std::io::Cursor::new(line)));
                 let mut out = Vec::new();
-                read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
+                read_lines(s, &mut input, "> ", None, None, &mut |_| Ok(()), &mut out).unwrap();
                 let out = String::from_utf8(out).unwrap();
                 assert!(out.contains("refused: "), "{way}: {out}");
                 assert_eq!(posts(s), 1, "{way}");
@@ -649,7 +661,7 @@ async fn read_only_refuses_whatever_way_a_handler_writes_and_says_why() {
         .await;
         let source = r#"app.get("/way/begin").status"#.to_string();
         let format = crate::cli::output::OutputFormat::Json;
-        let error = super::eval::<App>(ctx.clone(), source, Mode::ReadOnly, format)
+        let error = super::eval::<App>(ctx.clone(), source, Mode::ReadOnly, None, format)
             .await
             .err()
             .expect("refused");
@@ -838,6 +850,7 @@ async fn a_refusal_of_eval_exits_3() {
                 ctx.clone(),
                 source.to_string(),
                 Mode::ReadOnly,
+                None,
                 crate::cli::output::OutputFormat::Json,
             )
             .await
@@ -870,7 +883,8 @@ async fn a_session_without_its_transaction_stops() {
             let typed = format!("{ends}\nsql(\"SELECT 1\")\nsql(\"SELECT 2\")\n");
             let mut input = Input::Pipe(Box::new(std::io::Cursor::new(typed)));
             let mut out = Vec::new();
-            let end = read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
+            let end =
+                read_lines(s, &mut input, "> ", None, None, &mut |_| Ok(()), &mut out).unwrap();
             assert!(
                 matches!(end, End::ProtectionLost(_)),
                 "{end:?} {postgres} {}",
@@ -899,7 +913,15 @@ async fn a_line_that_cannot_be_recorded_does_not_run() {
                 recorded.push(line.to_string());
                 Ok(())
             };
-            let end = read_lines(s, &mut input, "> ", None, &mut record, &mut Vec::new());
+            let end = read_lines(
+                s,
+                &mut input,
+                "> ",
+                None,
+                None,
+                &mut record,
+                &mut Vec::new(),
+            );
             assert!(matches!(end, Ok(End::NotRecorded(_))), "{end:?}");
             assert_eq!(recorded, [create]);
             assert_eq!(posts(s), 2);
@@ -915,7 +937,7 @@ async fn the_prompt_reads_lines_until_exit() {
         let typed = "let n = 1;\nn +\n1\nfn f() {\n  40\n}\nf() + n + 1\n\"a\"\nboom(\n\nexit\n7\n";
         let mut input = Input::Pipe(Box::new(typed.as_bytes()));
         let mut out = Vec::new();
-        read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
+        read_lines(s, &mut input, "> ", None, None, &mut |_| Ok(()), &mut out).unwrap();
         String::from_utf8(out).unwrap()
     })
     .await;

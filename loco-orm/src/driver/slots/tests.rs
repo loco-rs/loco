@@ -452,6 +452,10 @@ struct Server {
     keys: AtomicUsize,
     /// Cancels do nothing.
     deaf: AtomicBool,
+    /// Cancels do not arrive (with `deaf`).
+    unreachable: AtomicBool,
+    /// Reads of a connection with a statement running.
+    early: AtomicUsize,
 }
 
 impl Server {
@@ -469,6 +473,9 @@ impl Drop for Remote {
 impl SlotConn for Remote {
     fn ping(&mut self) -> Fut<'_, bool> {
         Box::pin(async move {
+            if self.server.runs(self.key) {
+                self.server.early.fetch_add(1, Ordering::SeqCst);
+            }
             while self.server.runs(self.key) {
                 tokio::time::sleep(Duration::from_millis(1)).await;
             }
@@ -508,6 +515,7 @@ fn remote(settings: Settings) -> (SlotPool<Remote>, Arc<Server>) {
                 if !server.deaf.load(Ordering::SeqCst) {
                     server.running.lock().unwrap().retain(|k| *k != key);
                 }
+                !server.unreachable.load(Ordering::SeqCst)
             })
         })),
         cancel_limit: Duration::from_secs(1),
@@ -592,6 +600,30 @@ async fn a_statement_that_cannot_be_stopped_frees_its_place_after_the_limit() {
     assert_ne!(next.key, key);
 }
 
+/// Rows may still be coming: the connection is not read before the server was told to stop, and not
+/// at all when it cannot be told.
+#[tokio::test]
+async fn a_running_statement_is_not_read_before_it_was_cancelled() {
+    let (pool, server) = remote(Settings {
+        max: Some(1),
+        ..patient()
+    });
+    for unreachable in [false, true] {
+        server.deaf.store(unreachable, Ordering::SeqCst);
+        server.unreachable.store(unreachable, Ordering::SeqCst);
+        let mut lease = pool.checkout().await.unwrap();
+        let key = lease.key;
+        start(&mut lease, &server);
+        drop(lease);
+        assert_ne!(pool.checkout().await.unwrap().key, key);
+        let mut lease = pool.checkout().await.unwrap();
+        start(&mut lease, &server);
+        assert_eq!(lease.recover().await, !unreachable);
+        drop(lease);
+    }
+    assert_eq!(server.early.load(Ordering::SeqCst), 0);
+}
+
 /// The server missed the client deadline and still holds the only place: a waiter is told that,
 /// not that every connection is in use.
 #[tokio::test]
@@ -657,12 +689,12 @@ async fn a_statement_that_has_ended_needs_no_cancel() {
     });
     let mut lease = pool.checkout().await.unwrap();
     let key = lease.key;
-    drop(lease.flight());
+    drop(lease.flight().brief(true));
     let taken_back = Arc::new(AtomicBool::new(false));
     let never = NotifyOnDrop(Arc::clone(&taken_back));
     lease.adrift.as_mut().unwrap().cancel = Some(tokio::spawn(async move {
         let _never = never;
-        std::future::pending::<()>().await;
+        std::future::pending::<bool>().await
     }));
     drop(lease);
     let next = pool.checkout().await.unwrap();

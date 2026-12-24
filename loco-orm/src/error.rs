@@ -1526,7 +1526,11 @@ impl fmt::Display for Error {
                 model,
                 association,
                 target,
-            } => f.write_str(&strict_loading_message(model, association, target)),
+            } => write!(
+                f,
+                "{} Load it with the records: add `.preload({model}::{association})` to the query.",
+                strict_loading_message(model, association, target)
+            ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::ConnectionNotEstablished(failure) => write!(f, "{failure}"),

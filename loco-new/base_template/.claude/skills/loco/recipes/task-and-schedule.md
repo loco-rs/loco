@@ -80,6 +80,10 @@ token verbatim as `&[String]` (feed it to `clap`, or use it as a file list).
 `key:value` tokens are *also* in `cli_arg`; a task picks one view and sticks
 to it.
 
+Before something that cannot be undone, `vars.confirm("Delete 3 posts?").await?`
+asks. `--yes` answers it, and without a terminal the task fails with exit
+status 3 instead of waiting.
+
 The task gets the full `AppContext`: `ctx.db`, `ctx.config`, `ctx.storage`,
 `ctx.mailer`, `ctx.cache`. It runs in its own process and exits.
 

@@ -4,7 +4,7 @@
 //! tasks in a web server application.
 use std::collections::BTreeMap;
 
-use std::{future::Future, pin::Pin};
+use std::{future::Future, io::IsTerminal, pin::Pin};
 
 use crate::{app::AppContext, errors::Error, Result};
 
@@ -25,6 +25,20 @@ pub struct Vars {
     /// The `key:value` cli arguments.
     pub cli: BTreeMap<String, String>,
     args: Vec<String>,
+    pub(crate) consent: Consent,
+}
+
+/// What [`Vars::confirm`] may do. Only the command line asks: a test or a
+/// scheduled run has nobody to answer, even when it has a terminal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Consent {
+    #[default]
+    NobodyToAsk,
+    /// Set by the command line alone.
+    #[cfg_attr(not(feature = "cli"), allow(dead_code))]
+    Ask,
+    /// `--yes` was given.
+    Given,
 }
 
 impl Vars {
@@ -48,6 +62,7 @@ impl Vars {
         Self {
             args: args.iter().map(|(k, v)| format!("{k}:{v}")).collect(),
             cli: args.into_iter().collect(),
+            consent: Consent::default(),
         }
     }
 
@@ -74,7 +89,11 @@ impl Vars {
             .filter(|(k, _)| !k.is_empty())
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        Self { cli, args }
+        Self {
+            cli,
+            args,
+            consent: Consent::default(),
+        }
     }
 
     /// Every argument given after the task name, verbatim and in order.
@@ -114,6 +133,56 @@ impl Vars {
             .get(key)
             .map(String::as_str)
             .ok_or(Error::Message(format!("the argument {key} does not exist")))
+    }
+
+    /// Asks `question` before a task does what cannot be undone, and returns
+    /// when the answer is yes. `--yes` answers without asking.
+    ///
+    /// ```rust,ignore
+    /// vars.confirm(&format!("Delete {}?", user.email)).await?;
+    /// user.destroy().await?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::NeedsConfirmation`] when nobody can be asked: under `--json`,
+    ///   without a terminal, or in a test or a scheduled run. The command
+    ///   exits with status 3.
+    /// - When the answer is anything but `y` or `yes`.
+    pub async fn confirm(&self, question: &str) -> Result<()> {
+        let terminal = !crate::say::json_mode()
+            && std::io::stdin().is_terminal()
+            && std::io::stdout().is_terminal();
+        // Read on a blocking thread: stdin blocks until the user types.
+        self.confirm_with(question, terminal, async {
+            tokio::task::spawn_blocking(|| {
+                let mut line = String::new();
+                std::io::stdin().read_line(&mut line).map(|_| line)
+            })
+            .await
+            .map_err(|err| Error::string(&err.to_string()))?
+            .map_err(Error::from)
+        })
+        .await
+    }
+
+    async fn confirm_with(
+        &self,
+        question: &str,
+        terminal: bool,
+        answer: impl Future<Output = Result<String>> + Send,
+    ) -> Result<()> {
+        if self.consent == Consent::Given {
+            return Ok(());
+        }
+        if self.consent == Consent::NobodyToAsk || !terminal {
+            return Err(Error::NeedsConfirmation(question.to_string()));
+        }
+        crate::say::say!("{question} [y/N]");
+        match answer.await?.trim().to_lowercase().as_str() {
+            "y" | "yes" => Ok(()),
+            _ => Err(Error::string("not confirmed")),
+        }
     }
 }
 
@@ -287,6 +356,38 @@ mod tests {
         assert!(names.contains(&"parse_args".to_string()));
         assert!(details.contains(&"run foo task".to_string()));
         assert!(details.contains(&"Validate the paring args".to_string()));
+    }
+
+    /// `--yes` never asks; without it, a task that cannot ask fails, and so
+    /// does one whose question is not answered with yes.
+    #[tokio::test]
+    async fn a_task_asks_unless_yes_is_given() {
+        let answer = |text: &'static str| async move { Ok(text.to_string()) };
+        let mut vars = Vars::default();
+        for (consent, terminal) in [(Consent::Ask, false), (Consent::NobodyToAsk, true)] {
+            vars.consent = consent;
+            assert!(matches!(
+                vars.confirm_with("Delete?", terminal, answer("yes")).await,
+                Err(Error::NeedsConfirmation(question)) if question == "Delete?"
+            ));
+        }
+        vars.consent = Consent::Ask;
+        assert!(vars
+            .confirm_with("Delete?", true, answer("yes\n"))
+            .await
+            .is_ok());
+        assert!(vars
+            .confirm_with("Delete?", true, answer("Y\n"))
+            .await
+            .is_ok());
+        for no in ["", "\n", "no\n", "yess\n"] {
+            let refused = vars.confirm_with("Delete?", true, answer(no)).await;
+            assert!(refused.is_err(), "{no:?}");
+        }
+
+        vars.consent = Consent::Given;
+        let unasked = async { panic!("asked although --yes was given") };
+        assert!(vars.confirm_with("Delete?", true, unasked).await.is_ok());
     }
 
     #[tokio::test]

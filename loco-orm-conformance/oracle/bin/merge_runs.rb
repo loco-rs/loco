@@ -82,7 +82,8 @@ a["tests"].each do |t|
     next
   end
   t["flaky"] = true if bt["outcome"] != t["outcome"]
-  # Threads racing for one connection: how many schema queries a test runs can differ from run to run.
+  # A schema that an earlier test has loaded is not loaded again, and threads can race for it: how many schema queries
+  # a test runs depends on the order of the tests.
   t["schema_queries_volatile"] = true if bt["schema_queries"] != t["schema_queries"]
   %w[compiles assertions].each do |field|
     next unless t[field]

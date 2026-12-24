@@ -4,10 +4,12 @@
 //! is the handle, not the thread. `assert_queries_count(n) { .. }` is the number of
 //! statements `capture` saw: a cache hit sends none.
 
+use loco_orm::migrate::{Direction, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm::{Base, Registry, ShardKey};
 use loco_orm::{ConnectOptions, QueryCacheSetting};
 use loco_orm_conformance::ar::assoc::q2;
+use loco_orm_conformance::mig::Step;
 use loco_orm_conformance::models::{CategoriesPost, Post, Task, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -715,18 +717,57 @@ async fn query_cache__test_cache_passing_a_relation() {
 
 #[tokio::test]
 async fn query_cache__test_cache_gets_cleared_after_migration() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    // Warm the cache, change the schema through the cache's executor (DDL is a write, so it
-    // empties the cache), read again.
-    let _ = Post::query().find(1).on(&cache).await;
-    let _ = raw::execute("CREATE INDEX q2_posts_title ON posts (title)")
-        .run()
-        .on(&cache)
-        .await;
-    let again = Post::query().find(1).on(&cache).await;
-    check("L984", &again);
+    let cx = Cx::isolated(FIXTURES).await;
+    let cache = Cached::new(cx.db());
+    // Warm the cache: the second read sends nothing.
+    Post::query().find(1).on(&cache).await.unwrap();
+    let (_, warm) = capture(async { Post::query().find(1).on(&cache).await.unwrap() }).await;
+    // `change_column :posts, :title, :string, limit: 80`. A `Migrator` runs on the database, and the
+    // cache is this handle: the statements of the migration are sent through it.
+    let migrations = Migrations::new()
+        .add(1, "create_posts", Step::new(create_posts))
+        .add(
+            2,
+            "limit_title",
+            Step::new(|s| {
+                s.change_column("posts", "title", |c| {
+                    c.string().limit(80);
+                });
+            }),
+        );
+    let plan = Migrator::new(cx.db(), migrations)
+        .plan(Direction::Up, cx.db().dialect())
+        .unwrap();
+    let change = plan.iter().skip_while(|sql| !sql.contains("limit_title"));
+    for sql in change.filter(|sql| !sql.starts_with("--")) {
+        raw::execute(sql.as_str()).run().on(&cache).await.unwrap();
+    }
+    let (again, sql) = capture(async { Post::query().find(1).on(&cache).await }).await;
+    let read_again = (warm.statements.len(), sql.statements.len()) == (0, 1);
+    check("L984", &read_again.then_some(again.unwrap()));
+}
+
+/// `create_table :posts` of Rails' `schema.rb`, for the plan of a change to it.
+fn create_posts(s: &mut Schema) {
+    s.create_table("posts", |t| {
+        t.id();
+        t.bigint("author_id").null();
+        t.string("title");
+        t.text("body");
+        t.string("type").null();
+        for count in [
+            "legacy_comments_count",
+            "taggings_with_delete_all_count",
+            "taggings_with_destroy_count",
+            "tags_count",
+            "indestructible_tags_count",
+            "tags_with_destroy_count",
+            "tags_with_nullify_count",
+        ] {
+            t.integer(count).null().default(0);
+        }
+        t.datetime("deleted_at").null();
+    });
 }
 
 #[tokio::test]

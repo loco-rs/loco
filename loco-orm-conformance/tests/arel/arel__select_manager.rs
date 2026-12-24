@@ -160,12 +160,10 @@ async fn arel__select_manager__test_with_should_support_with_recursive() {
 #[tokio::test]
 async fn arel__select_manager__test_join_takes_the_full_outer_join_class() {
     let cx = Cx::arel().await;
-    // Rails projects nothing (`SELECT FROM`); a typed select names a column of the table.
     let q = User::query()
         .full_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L572", &sql);
 }
 
@@ -273,7 +271,7 @@ async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_q
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_can_be_empty() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new());
@@ -284,7 +282,7 @@ async fn arel__select_manager__test_window_definition_can_be_empty() {
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_an_order() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new().order(Windowed::foo));
@@ -295,7 +293,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order() {
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().order((Windowed::foo.asc(), Windowed::bar.desc())),
@@ -307,7 +305,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order_with_multip
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_partition() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new().partition_by(Windowed::bar));
@@ -318,7 +316,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition() {
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_partition_and_an_order() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new()
@@ -332,7 +330,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition_and_an_o
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().partition_by((Windowed::bar, Windowed::baz)),
@@ -344,7 +342,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition_with_mul
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::UnboundedPreceding)),
@@ -356,7 +354,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbound
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::Preceding(5))),
@@ -368,7 +366,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::UnboundedFollowing)),
@@ -380,7 +378,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbound
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::Following(5))),
@@ -392,7 +390,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_current_row() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::CurrentRow)),
@@ -404,7 +402,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_current
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::rows(Bound::UnboundedPreceding, Bound::CurrentRow)),
@@ -416,7 +414,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_between
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range_from(Bound::UnboundedPreceding)),
@@ -428,7 +426,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_unboun
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range_from(Bound::Preceding(5))),
@@ -440,7 +438,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounde
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range_from(Bound::UnboundedFollowing)),
@@ -452,7 +450,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_unboun
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range_from(Bound::Following(5))),
@@ -464,7 +462,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounde
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_current_row() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range_from(Bound::CurrentRow)),
@@ -476,7 +474,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_curren
 #[tokio::test]
 async fn arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters() {
     let cx = Cx::arel().await;
-    // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
+    // `SELECT FROM ..`: SQLite refuses it, so only the SQL is judged.
     let q = Windowed::query().bare_select().window(
         "a_window",
         Window::new().frame(Frame::range(Bound::UnboundedPreceding, Bound::CurrentRow)),
@@ -488,25 +486,25 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
 #[tokio::test]
 async fn arel__select_manager__test_group_takes_an_attribute() {
     let cx = Cx::arel().await;
-    let q = User::query().group(User::id).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+    let q = User::query().group(User::id).records().bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L697", &sql);
 }
 
 #[tokio::test]
 async fn arel__select_manager__test_group_takes_multiple_args() {
     let cx = Cx::arel().await;
-    let q = User::query().group((User::id, User::name)).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+    let q = User::query()
+        .group((User::id, User::name))
+        .records()
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L713", &sql);
 }
 
 async fn offset_only(cx: &Cx, key: &str) {
-    let q = User::query().offset(10).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+    let q = User::query().offset(10).bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql(key, &sql);
 }
 
@@ -533,20 +531,17 @@ async fn arel__select_manager__test_offset_should_remove_an_offset() {
     let cx = Cx::arel().await;
     offset_only(&cx, "L203").await;
     // `mgr.offset = nil`: no OFFSET, no LIMIT.
-    let (rows, sql) = capture(User::query().select(User::id).all().on(cx.db())).await;
-    rows.expect("query");
+    let (_rows, sql) = capture(User::query().bare_select().all().on(cx.db())).await;
     check_sql("L206", &sql);
 }
 
 #[tokio::test]
 async fn arel__select_manager__test_join_responds_to_join() {
     let cx = Cx::arel().await;
-    // Rails projects nothing (`SELECT FROM`); a typed select names a column of the table.
     let q = User::query()
         .join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L542", &sql);
 }
 
@@ -555,9 +550,8 @@ async fn arel__select_manager__test_join_takes_a_class() {
     let cx = Cx::arel().await;
     let q = User::query()
         .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L557", &sql);
 }
 
@@ -566,9 +560,8 @@ async fn arel__select_manager__test_outer_join_responds_to_join() {
     let cx = Cx::arel().await;
     let q = User::query()
         .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L619", &sql);
 }
 
@@ -579,9 +572,8 @@ async fn arel__select_manager__test_on_takes_two_params() {
         .join_as::<Users2, _, _>(
             User::id.eq(Users2::col(User::id)) & User::id.eq(Users2::col(User::id)),
         )
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L452", &sql);
 }
 
@@ -594,9 +586,8 @@ async fn arel__select_manager__test_on_takes_three_params() {
                 & User::id.eq(Users2::col(User::id))
                 & User::name.eq(Users2::col(User::name)),
         )
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L472", &sql);
 }
 
@@ -605,9 +596,8 @@ async fn arel__select_manager__test_join_takes_the_right_outer_join_class() {
     let cx = Cx::arel().await;
     let q = User::query()
         .right_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
-        .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L587", &sql);
 }
 
@@ -673,10 +663,11 @@ async fn arel__select_manager__test_backwards_compatibility_order_accepts_symbol
 #[tokio::test]
 async fn arel__select_manager__test_backwards_compatibility_group_takes_a_symbol() {
     let cx = Cx::arel().await;
-    // `manager.group :foo` (Rails projects nothing; the port selects the id).
+    // `manager.group :foo`.
     let q = User::query()
         .group(loco_orm::sql::raw_expr::<i64>("foo"))
-        .select(User::id);
+        .records()
+        .bare_select();
     check_sql("L43", &compiled(&cx, &q));
 }
 
@@ -686,7 +677,8 @@ async fn arel__select_manager__test_group_makes_strings_literals() {
     // `manager.group "foo"`
     let q = User::query()
         .group(loco_orm::sql::raw_expr::<i64>("foo"))
-        .select(User::id);
+        .records()
+        .bare_select();
     check_sql("L724", &compiled(&cx, &q));
 }
 
@@ -706,7 +698,7 @@ async fn arel__select_manager__test_backwards_compatibility_having_converts_stri
     // `table.from.having Arel.sql("foo")`
     let q = User::query()
         .having(loco_orm::raw::condition("foo"))
-        .select(User::id);
+        .bare_select();
     check_sql("L109", &compiled(&cx, &q));
 }
 
@@ -716,7 +708,7 @@ async fn arel__select_manager__test_backwards_compatibility_on_converts_to_sqlli
     // `mgr.join(table.alias).on("omg")`
     let q = User::query()
         .join_as::<Users2, _, _>(loco_orm::raw::condition("omg").into())
-        .select(User::id);
+        .bare_select();
     check_sql("L134", &compiled(&cx, &q));
 }
 
@@ -730,7 +722,7 @@ async fn arel__select_manager__test_backwards_compatibility_on_converts_to_sqlli
             loco_orm::raw::condition("omg").into(),
             loco_orm::raw::condition("123").into(),
         ]))
-        .select(User::id);
+        .bare_select();
     check_sql("L142", &compiled(&cx, &q));
 }
 

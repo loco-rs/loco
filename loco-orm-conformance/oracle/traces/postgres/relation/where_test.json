@@ -2172,7 +2172,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 67
+      "schema_queries": 67,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/where_test.rb::ActiveRecord::WhereTest#test_where_error",
@@ -3808,7 +3809,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/where_test.rb::ActiveRecord::WhereTest#test_where_with_boolean_for_string_column",
@@ -5719,7 +5721,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/where_test.rb::ActiveRecord::WhereTest#test_where_with_tuple_syntax_and_regular_syntax_combined",
@@ -6173,7 +6176,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/where_test.rb::ActiveRecord::WhereTest#test_where_with_tuple_syntax_referencing_another_table",

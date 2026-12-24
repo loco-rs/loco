@@ -629,8 +629,8 @@ impl RowReader {
     }
 }
 
-/// Bind `params` to `stmt`, text and blobs as `keep` says: SQLITE_STATIC (the caller keeps
-/// `params` until it clears the bindings) or SQLITE_TRANSIENT (SQLite copies them).
+/// Bind `params` to `stmt`, text and blobs as `keep` says: `SQLITE_STATIC` (the caller keeps
+/// `params` until it clears the bindings) or `SQLITE_TRANSIENT` (SQLite copies them).
 fn bind(
     stmt: *mut ffi::sqlite3_stmt,
     params: &[Param<'_>],
@@ -743,7 +743,7 @@ fn run(
 ///
 /// # Safety
 /// `stmt` is live, `idx` is in range, and `s` outlives the binding (until `sqlite3_clear_bindings`)
-/// unless `keep` is SQLITE_TRANSIENT.
+/// unless `keep` is `SQLITE_TRANSIENT`.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "`SQLITE_UTF8` is the constant 1"

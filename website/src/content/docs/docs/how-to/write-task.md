@@ -16,7 +16,7 @@ cargo loco generate task user_report
 This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, and registers it in `src/app.rs`:
 
 ```rust
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct UserReport;
 impl Task for UserReport {
@@ -27,7 +27,7 @@ impl Task for UserReport {
         }
     }
     async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
-        println!("Task UserReport generated");
+        say_args(format_args!("Task UserReport generated"));
         Ok(())
     }
 }
@@ -38,7 +38,7 @@ impl Task for UserReport {
 The `Task` trait has two parts: `task()` describes the task (its name and a help blurb shown when listing tasks), and `run()` does the work with access to `AppContext` and CLI arguments:
 
 ```rust
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 use crate::models::user::User;
 
@@ -61,7 +61,7 @@ impl Task for UserCreate {
             .await
             .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
 
-        println!("user created: {}", user.email);
+        say_args(format_args!("user created: {}", user.email));
         Ok(())
     }
 }
@@ -72,6 +72,15 @@ impl Task for UserCreate {
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
 
 Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
+
+### Ask before something that cannot be undone
+
+```rust
+vars.confirm(&format!("Delete {}?", user.email)).await?;
+user.destroy().await?;
+```
+
+`confirm` returns when the answer is `y` or `yes`, and at once when the command got `--yes`. Any other answer is an error, so the task stops there and never reports a success it did not have. Under `--json`, or without a terminal to ask on, it fails with exit status 3 (`needs_confirmation`) instead of waiting. Under `--json` stdout holds one JSON object: print with `loco_rs::cli::output::say_args(format_args!(..))`, which writes to stderr then and adds the line to the object's `output`. A `println!` goes to stderr too (on Unix), but not into `output`.
 
 ## 3. Confirm registration
 

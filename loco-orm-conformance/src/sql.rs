@@ -535,56 +535,6 @@ fn unwrap_compound_members(toks: &[Tok]) -> (Vec<Tok>, usize) {
     (out, count)
 }
 
-/// `( A | B ) - ( A & B )` written as `A ^ B`; the second pair's binds are dropped. `None` when the statement
-/// holds no such pair.
-fn fold_xor(toks: &[Tok], binds: &[Value]) -> Option<(Vec<Tok>, Vec<Value>)> {
-    let split = |inner: &[Tok], op: &str| -> Option<(Vec<Tok>, Vec<Tok>)> {
-        let at = inner
-            .iter()
-            .position(|t| matches!(t, Tok::Op(o) if o == op))?;
-        Some((inner[..at].to_vec(), inner[at + 1..].to_vec()))
-    };
-    let placeholders = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Placeholder).count();
-    let mut out = Vec::new();
-    let mut kept = Vec::new();
-    let mut seen = 0_usize; // placeholders of `toks` already passed
-    let mut folded = false;
-    let mut i = 0;
-    while i < toks.len() {
-        if matches!(&toks[i], Tok::Op(o) if o == "(")
-            && let Some(c1) = closing_paren(toks, i)
-            && matches!(toks.get(c1 + 1), Some(Tok::Op(o)) if o == "-")
-            && matches!(toks.get(c1 + 2), Some(Tok::Op(o)) if o == "(")
-            && let Some(c2) = closing_paren(toks, c1 + 2)
-            && let Some((a1, b1)) = split(&toks[i + 1..c1], "|")
-            && let Some((a2, b2)) = split(&toks[c1 + 3..c2], "&")
-            && a1 == a2
-            && b1 == b2
-        {
-            let first = placeholders(&a1) + placeholders(&b1);
-            let second = placeholders(&a2) + placeholders(&b2);
-            let range = seen + first..seen + first + second;
-            if binds.get(seen..seen + first) == binds.get(range.clone()) {
-                out.extend(a1);
-                out.push(Tok::Op("^".into()));
-                out.extend(b1);
-                kept.extend_from_slice(binds.get(seen..seen + first)?);
-                seen += first + second;
-                folded = true;
-                i = c2 + 1;
-                continue;
-            }
-        }
-        if toks[i] == Tok::Placeholder {
-            kept.push(binds.get(seen)?.clone());
-            seen += 1;
-        }
-        out.push(toks[i].clone());
-        i += 1;
-    }
-    folded.then_some((out, kept))
-}
-
 /// `JOIN "t" [AS] "alias"`: every alias renamed to `"~j<n>"` (n by position), and the
 /// original names in order.
 fn canon_join_aliases(toks: &[Tok]) -> (Vec<Tok>, Vec<String>) {
@@ -665,10 +615,9 @@ pub fn reason_holds(
     let mut join_alias = false;
     let mut term_order = false;
     let mut derived_names = false;
-    let mut empty_projection = false;
     let mut unbounded_limit = false;
     let mut array_cast = false;
-    let (mut member_wrap, mut xor_spelling) = (false, false);
+    let mut member_wrap = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -685,11 +634,9 @@ pub fn reason_holds(
             "join-alias-name" => join_alias = true,
             "on-term-order" => term_order = true,
             "derived-alias-names" => derived_names = true,
-            "empty-projection" => empty_projection = true,
             "unbounded-limit" => unbounded_limit = true,
             "array-cast" => array_cast = true,
             "compound-member-wrap" => member_wrap = true,
-            "xor-spelling" => xor_spelling = true,
             _ => return None,
         }
     }
@@ -717,31 +664,7 @@ pub fn reason_holds(
             _ => return Some(false),
         }
     }
-    if xor_spelling {
-        // D2163: SQLite has no `^`; loco-orm writes `(a | b) - (a & b)`, the same exclusive or.
-        match fold_xor(&loco, &owned_binds) {
-            Some((l, b)) => {
-                loco = l;
-                owned_binds = b;
-            }
-            // PostgreSQL spells exclusive or `#` (`^` is power there).
-            None if loco.contains(&Tok::Op("#".into())) => {
-                for t in &mut loco {
-                    if *t == Tok::Op("#".into()) {
-                        *t = Tok::Op("^".into());
-                    }
-                }
-            }
-            None => return Some(false),
-        }
-    }
     let binds: &[Value] = &owned_binds;
-    if empty_projection {
-        match drop_listed_columns(&rails, &loco) {
-            Some(l) => loco = l,
-            None => return Some(false),
-        }
-    }
     if derived_names {
         match fold_derived_names(&rails, schema) {
             Some(r) => rails = r,
@@ -1345,11 +1268,7 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
     Some((out, n))
 }
 
-/// `empty-projection` (D273): Arel's `SELECT FROM "t" ..` (a select manager with no projection,
-/// which states no columns) against loco-orm's `SELECT "t"."a", .. FROM "t" ..`. Holds only where
-/// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
-/// table Rails reads from; the loco list is then dropped and the rest must be identical.
-/// See `unbounded-limit` in `reason_holds`.
+/// `unbounded-limit`: see `reason_holds`.
 #[allow(
     clippy::many_single_char_names,
     reason = "single-letter names mirror the SQL being built"
@@ -1383,38 +1302,6 @@ fn fold_unbounded_limit(
         r.drain(p..end);
     }
     Some((r, l, b))
-}
-
-fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
-    // The table of Rails' first projection-less select (`SELECT FROM "users"`), also inside the parentheses
-    // Arel puts around a set operation (D2163).
-    let source = rails.windows(3).find_map(|w| match w {
-        [Tok::Word(s), Tok::Word(f), Tok::Ident(t)] if s == "SELECT" && f == "FROM" => Some(t),
-        _ => None,
-    })?;
-    let mut out = Vec::with_capacity(loco.len());
-    let mut dropped = 0;
-    let mut i = 0;
-    while i < loco.len() {
-        out.push(loco[i].clone());
-        if word(&loco[i], "SELECT")
-            && let Some(rel) = loco[i + 1..].iter().position(|t| word(t, "FROM"))
-        {
-            let list = &loco[i + 1..i + 1 + rel];
-            // `"t"."a" , "t"."b"`: every entry a column of the source.
-            let columns = !list.is_empty()
-                && list.split(|t| op(t, ",")).all(|entry| {
-                    matches!(entry, [Tok::Ident(t), Tok::Op(dot), Tok::Ident(_)] if dot == "." && t == source)
-                });
-            if columns {
-                dropped += 1;
-                i += rel + 1;
-                continue;
-            }
-        }
-        i += 1;
-    }
-    (dropped > 0).then_some(out)
 }
 
 /// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
@@ -2262,36 +2149,6 @@ mod tests {
             holds(&l.replace("\"users\".\"name\"", "\"Users\".name"), l),
             Some(false)
         );
-    }
-
-    #[test]
-    fn empty_projection_drops_only_a_plain_list_of_the_source() {
-        let s = Schema::arel();
-        let holds = |r: &str, l: &str| {
-            reason_holds("empty-projection", &tokens(r), &tokens(l), &[], false, s)
-        };
-        let r = "SELECT FROM \"users\" WHERE \"users\".\"id\" = 1";
-        let l =
-            "SELECT \"users\".\"id\", \"users\".\"name\" FROM \"users\" WHERE \"users\".\"id\" = 1";
-        assert_eq!(holds(r, l), Some(true));
-        // The rest must be identical.
-        assert_eq!(holds(r, &l.replace("= 1", "= 2")), Some(false));
-        // A Rails statement with a list is never rewritten by it.
-        assert_eq!(
-            holds(&r.replace("SELECT FROM", "SELECT \"users\".\"id\" FROM"), l),
-            Some(false)
-        );
-        // The list names columns of the source only, and plain columns only.
-        assert_eq!(
-            holds(r, &l.replace("\"users\".\"name\"", "\"posts\".\"name\"")),
-            Some(false)
-        );
-        assert_eq!(
-            holds(r, &l.replace("\"users\".\"name\"", "COUNT(*)")),
-            Some(false)
-        );
-        // An empty list on both sides rewrites nothing.
-        assert_eq!(holds(r, r), Some(false));
     }
 
     #[test]

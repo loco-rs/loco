@@ -102,3 +102,27 @@ async fn postgres_create_database_options_typed_options() {
     db.close().await;
     assert!(Db::drop_database(&url).await.unwrap());
 }
+
+/// Two processes that find no database both create it: the server refuses the
+/// second with 42P04, or with the unique index of `pg_database`.
+#[tokio::test]
+async fn postgres_create_database_at_the_same_time() {
+    let Ok(base) = crate::common::pg_server_url() else {
+        eprintln!("skip postgres: ORM_PG_URL not set");
+        return;
+    };
+    let url = format!("{}_st_race", base.trim_end_matches('/'));
+    for _ in 0..5 {
+        let _ = Db::drop_database(&url).await;
+        let racing = (0..6).map(|_| {
+            let url = url.clone();
+            tokio::spawn(async move { Db::create_database(&url, None).await })
+        });
+        let mut created = 0;
+        for one in racing.collect::<Vec<_>>() {
+            created += usize::from(one.await.unwrap().unwrap());
+        }
+        assert_eq!(created, 1);
+    }
+    assert!(Db::drop_database(&url).await.unwrap());
+}

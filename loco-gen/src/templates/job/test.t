@@ -7,10 +7,6 @@ injections:
 - into: tests/jobs/mod.rs
   append: true
   content: "pub mod {{ module_name }};"
-- into: tests/mod.rs
-  append: true
-  skip_if: "mod jobs;"
-  content: "mod jobs;"
 ---
 use {{pkg_name}}::app::App;
 use {{pkg_name}}::jobs::{{module_name}}::{{struct_name}};

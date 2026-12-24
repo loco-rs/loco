@@ -6,7 +6,7 @@ use std::path::Path;
 use heck::{ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use serde_json::json;
 
-use super::{ensure_module, render_template, AppInfo, Error, GenerateResults, RRgen, Result};
+use super::{render_template, Error, GenerateResults, RRgen, Result};
 
 /// The module and struct name: `user`, `UserMailer` and `user_mailer` are all
 /// `user_mailer` and `UserMailer`.
@@ -25,9 +25,9 @@ fn names(name: &str) -> (String, String) {
 /// When an action cannot name a function, or a file cannot be written.
 pub fn generate(
     rrgen: &RRgen,
+    root: &Path,
     name: &str,
     actions: &[String],
-    appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
     let (module_name, struct_name) = names(name);
     let mut methods = Vec::<(String, String)>::new();
@@ -37,7 +37,7 @@ pub fn generate(
         let starts_well = method.starts_with(|c: char| c.is_ascii_lowercase());
         // `Mail` and `Mailer` are in scope from the prelude.
         if !starts_well
-            || crate::is_keyword(&method)
+            || crate::names::is_keyword(&method)
             || ["Mail", "Mailer", "Serialize", struct_name.as_str()].contains(&locals.as_str())
         {
             return Err(Error::Message(format!(
@@ -49,7 +49,6 @@ pub fn generate(
         }
     }
 
-    ensure_module(&appinfo.working_dir, "mailers")?;
     let vars = json!({
         "module_name": module_name,
         "struct_name": struct_name,
@@ -71,6 +70,17 @@ pub fn generate(
         results.rrgen.extend(rendered.rrgen);
         results.local_templates.extend(rendered.local_templates);
     }
+    let (cargo_toml, messages) = crate::oauth::plan_features(root, &["mailer"], &["mailer"], false);
+    if let Some((path, content)) = cargo_toml {
+        crate::files::write(&path, content)?;
+    }
+    results.rrgen.extend(
+        messages
+            .into_iter()
+            .map(|message| crate::GenResult::Generated {
+                message: Some(message),
+            }),
+    );
     Ok(results)
 }
 

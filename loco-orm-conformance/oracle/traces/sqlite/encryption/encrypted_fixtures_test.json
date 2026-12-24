@@ -263,7 +263,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/encryption/encrypted_fixtures_test.rb::ActiveRecord::Encryption::EncryptableFixtureTest#test_fixtures_get_encrypted_automatically",
@@ -580,7 +581,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

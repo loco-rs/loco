@@ -318,7 +318,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_preventing_writes_applies_to_all_connections_in_block",
@@ -655,7 +656,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

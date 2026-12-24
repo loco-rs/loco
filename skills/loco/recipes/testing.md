@@ -40,7 +40,8 @@ async fn can_sign_in() {
 ```
 
 A request finds the test database by itself. A test that calls model code
-directly wraps the call in `app.scope(..)` (or names it: `.on(&app.ctx.db)`).
+directly wraps the call in `app.scope(..)`; a query goes in an `async` block:
+`app.scope(async { Post::count().await }).await?`.
 
 Options go before the `.await`: `.fixture_path("tests/fixtures")`,
 `.isolated()` (a database of its own, for tests that need a real commit or a

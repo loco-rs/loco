@@ -109,7 +109,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/json_test.rb::PostgresqlJSONBTest#test_assigning_string_literal",
@@ -1508,7 +1509,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/json_test.rb::PostgresqlJSONBTest#test_pretty_print",

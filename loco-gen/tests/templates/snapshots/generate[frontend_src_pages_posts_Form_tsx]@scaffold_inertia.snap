@@ -2,7 +2,7 @@
 source: loco-gen/tests/templates/scaffold.rs
 expression: read(file)
 ---
-import { useForm } from '@inertiajs/react'
+import { useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
 import type { PostStatus } from '../../bindings/PostStatus'
 import type { PostView } from '../../bindings/PostView'
@@ -25,6 +25,9 @@ export default function Form({ item }: { item?: PostView }) {
     meta: item?.meta ?? {},
   })
 
+  // An error of the whole form, not of one field.
+  const { errors } = usePage().props
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (item) {
@@ -36,6 +39,7 @@ export default function Form({ item }: { item?: PostView }) {
 
   return (
     <form onSubmit={submit}>
+      {errors.base && <p role="alert">{errors.base}</p>}
       <div>
         <label htmlFor="title">Title</label>{' '}
         <input

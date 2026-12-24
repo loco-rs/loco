@@ -89,157 +89,110 @@ rails = "NOT ( \"users\" . \"id\" = 10 AND \"users\" . \"id\" = 11 )"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE NOT ( \"users\" . \"id\" = ? AND \"users\" . \"id\" = ? )"
 
 [[equivalent]]
-test = "arel__select_manager__test_group_takes_an_attribute"
-key = "L697"
-dialect = "all"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" GROUP BY "users" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_group_takes_multiple_args"
-key = "L713"
-dialect = "all"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" GROUP BY "users" . "id" , "users" . "name"'
-loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id" , "users" . "name"'
-
-[[equivalent]]
 test = "arel__select_manager__test_skip_should_add_an_offset"
 key = "L181"
 dialect = "sqlite"
-reason = "empty-projection+unbounded-limit+bind-vs-literal"
+reason = "unbounded-limit+bind-vs-literal"
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
-
-[[equivalent]]
-test = "arel__select_manager__test_skip_should_chain"
-key = "L187"
-dialect = "sqlite"
-reason = "empty-projection+unbounded-limit+bind-vs-literal"
-rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
-
-[[equivalent]]
-test = "arel__select_manager__test_offset_should_add_an_offset"
-key = "L196"
-dialect = "sqlite"
-reason = "empty-projection+unbounded-limit+bind-vs-literal"
-rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
-
-[[equivalent]]
-test = "arel__select_manager__test_offset_should_remove_an_offset"
-key = "L203"
-dialect = "sqlite"
-reason = "empty-projection+unbounded-limit+bind-vs-literal"
-rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
-
-[[equivalent]]
-test = "arel__select_manager__test_offset_should_remove_an_offset"
-key = "L206"
-dialect = "all"
-reason = "empty-projection"
-rails = 'SELECT FROM "users"'
-loco = 'SELECT "users" . "id" FROM "users"'
+loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_skip_should_add_an_offset"
 key = "L181"
 dialect = "postgres"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+loco = 'SELECT FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_chain"
+key = "L187"
+dialect = "sqlite"
+reason = "unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_skip_should_chain"
 key = "L187"
 dialect = "postgres"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+loco = 'SELECT FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_add_an_offset"
+key = "L196"
+dialect = "sqlite"
+reason = "unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_offset_should_add_an_offset"
 key = "L196"
 dialect = "postgres"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+loco = 'SELECT FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_remove_an_offset"
+key = "L203"
+dialect = "sqlite"
+reason = "unbounded-limit+bind-vs-literal"
+rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
+loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_offset_should_remove_an_offset"
 key = "L203"
 dialect = "postgres"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" OFFSET 10'
-loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+loco = 'SELECT FROM "users" OFFSET ?'
 
 # D575 R12 batch 4: arel/table_test.rb ports (typed forms select a column; Rails projects nothing).
+
 [[equivalent]]
 test = "arel__table__test_skip_should_add_an_offset"
 key = "L42"
 dialect = "sqlite"
-reason = "empty-projection+unbounded-limit+bind-vs-literal"
+reason = "unbounded-limit+bind-vs-literal"
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 2'
-loco = 'SELECT "users" . "id" FROM "users" LIMIT ? OFFSET ?'
+loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
 [[equivalent]]
 test = "arel__table__test_skip_should_add_an_offset"
 key = "L42"
 dialect = "postgres"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" OFFSET 2'
-loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+loco = 'SELECT FROM "users" OFFSET ?'
 
 [[equivalent]]
 test = "arel__table__test_having_adds_a_having_clause"
 key = "L49"
 dialect = "all"
-reason = "empty-projection+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT FROM "users" HAVING "users" . "id" = 10'
-loco = 'SELECT "users" . "id" FROM "users" HAVING "users" . "id" = ?'
-
-[[equivalent]]
-test = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
-key = "L74"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT FROM "users" HAVING "users" . "id" = ?'
 
 [[equivalent]]
 test = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
 key = "L74"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users" . "id" = "users_2" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
-
-[[equivalent]]
-test = "arel__table__test_backwards_compat_join_creates_an_outer_join"
-key = "L88"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
+loco = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
 
 [[equivalent]]
 test = "arel__table__test_backwards_compat_join_creates_an_outer_join"
 key = "L88"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users" . "id" = "users_2" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
-
-[[equivalent]]
-test = "arel__table__test_group_should_create_a_group"
-key = "L100"
-dialect = "all"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" GROUP BY "users" . "id"'
-loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id"'
+loco = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users" . "id" = "users_2" . "id"'
 
 [[equivalent]]
 test = "arel__table__test_where_returns_a_tree_manager"
@@ -268,50 +221,26 @@ loco = 'INSERT INTO "users" ( "id" ) VALUES ( ? )'
 [[equivalent]]
 test = "arel__select_manager__test_join_responds_to_join"
 key = "L542"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_join_responds_to_join"
-key = "L542"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_join_takes_a_class"
-key = "L557"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_join_takes_a_class"
 key = "L557"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_outer_join_responds_to_join"
-key = "L619"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_outer_join_responds_to_join"
 key = "L619"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" LEFT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT FROM "users" LEFT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 # D600 R12 batch 7: arel/visitors/to_sql_test.rb ports; Rails records the node alone, loco binds values.
 
@@ -368,50 +297,26 @@ loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" IN ( ? , ? , ? )
 [[equivalent]]
 test = "arel__select_manager__test_on_takes_two_params"
 key = "L452"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_on_takes_two_params"
-key = "L452"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
-
-[[equivalent]]
-test = "arel__select_manager__test_on_takes_three_params"
-key = "L472"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
+loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_on_takes_three_params"
 key = "L472"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
-loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
-
-[[equivalent]]
-test = "arel__select_manager__test_join_takes_the_right_outer_join_class"
-key = "L587"
-dialect = "sqlite"
-reason = "empty-projection"
-rails = 'SELECT FROM "users" RIGHT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" RIGHT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
 
 [[equivalent]]
 test = "arel__select_manager__test_join_takes_the_right_outer_join_class"
 key = "L587"
 dialect = "postgres"
-reason = "empty-projection+explicit-as"
+reason = "explicit-as"
 rails = 'SELECT FROM "users" RIGHT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" RIGHT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT FROM "users" RIGHT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 # D603 R12 batch 9b: select_manager where_sql; Rails records the WHERE clause alone with inline literals, loco binds.
 

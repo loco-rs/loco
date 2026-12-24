@@ -86,7 +86,8 @@ pub const BASE_FIELD: &str = "base";
 
 impl ModelValidationErrors {
     /// The errors as display strings, per field: each error's `message`, or
-    /// its `code` when it has none. Errors that belong to no single field are
+    /// Rails' words for a rule of the `validator` crate that has none ("is too
+    /// short (minimum is 3 characters)"), or else its `code`. Errors that belong to no single field are
     /// under [`BASE_FIELD`].
     ///
     /// This is the one wording of a validation failure: the `422` JSON body
@@ -102,7 +103,7 @@ impl ModelValidationErrors {
             };
             out.entry(field.to_string()).or_default().extend(
                 list.iter()
-                    .map(|e| e.message.clone().unwrap_or_else(|| e.code.clone())),
+                    .map(|e| e.message.clone().unwrap_or_else(|| wording(e))),
             );
         }
         out
@@ -112,6 +113,62 @@ impl ModelValidationErrors {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.errors.is_empty()
+    }
+}
+
+/// What Rails says about a failed rule that has no message of its own. A code
+/// that is not a rule of the `validator` crate is shown as it is.
+fn wording(error: &ValidationError) -> String {
+    use serde_json::Value;
+    let param = |name: &str| error.params.get(name);
+    match error.code.as_str() {
+        "required" => "can't be blank".to_string(),
+        "must_match" => "doesn't match".to_string(),
+        "email"
+        | "url"
+        | "regex"
+        | "credit_card"
+        | "contains"
+        | "does_not_contain"
+        | "non_control_character" => "is invalid".to_string(),
+        "length" => {
+            let (size, unit) = match param("value") {
+                Some(Value::String(text)) => (text.chars().count() as u64, "character"),
+                Some(Value::Array(items)) => (items.len() as u64, "item"),
+                Some(Value::Object(items)) => (items.len() as u64, "item"),
+                _ => return "is the wrong length".to_string(),
+            };
+            let limit = |name| param(name).and_then(Value::as_u64);
+            let count = |n: u64| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+            match (limit("equal"), limit("min"), limit("max")) {
+                (Some(n), _, _) => format!("is the wrong length (should be {})", count(n)),
+                (_, Some(n), _) if size < n => {
+                    format!("is too short (minimum is {})", count(n))
+                }
+                (_, _, Some(n)) if size > n => format!("is too long (maximum is {})", count(n)),
+                _ => "is the wrong length".to_string(),
+            }
+        }
+        "range" => {
+            type Fails = fn(&f64, &f64) -> bool;
+            let number = |name| param(name).and_then(Value::as_f64);
+            let value = number("value");
+            let rules: [(&str, Fails, &str); 4] = [
+                ("min", f64::lt, "greater than or equal to"),
+                ("exclusive_min", f64::le, "greater than"),
+                ("max", f64::gt, "less than or equal to"),
+                ("exclusive_max", f64::ge, "less than"),
+            ];
+            rules
+                .iter()
+                .find_map(|(name, fails, words)| {
+                    let (limit, value) = (number(name)?, value?);
+                    fails(&value, &limit)
+                        .then(|| param(name).map(|n| format!("must be {words} {n}")))?
+                })
+                .unwrap_or_else(|| "is not in the allowed range".to_string())
+        }
+        code => code.to_string(),
     }
 }
 
@@ -264,6 +321,64 @@ mod tests {
             ])
         );
         assert!(!errors.is_empty());
+    }
+
+    #[derive(Debug, Validate)]
+    struct Unworded {
+        #[validate(length(min = 3, max = 5))]
+        title: String,
+        #[validate(length(min = 1))]
+        name: String,
+        #[validate(length(equal = 2))]
+        code: String,
+        #[validate(length(max = 1))]
+        tags: Vec<String>,
+        #[validate(email)]
+        email: String,
+        #[validate(range(min = 1, max = 5))]
+        stars: i32,
+        #[validate(range(exclusive_max = 2.5))]
+        weight: f64,
+        #[validate(must_match(other = "name"))]
+        again: String,
+        #[validate(required)]
+        kind: Option<String>,
+    }
+
+    #[test]
+    fn a_rule_without_a_message_is_worded_as_rails_words_it() {
+        let data = Unworded {
+            title: "abcdef".into(),
+            name: String::new(),
+            code: "a".into(),
+            tags: vec![String::new(), String::new()],
+            email: "x".into(),
+            stars: 0,
+            weight: 3.0,
+            again: "s3cr3t".into(),
+            kind: None,
+        };
+        let errors = ModelValidationErrors::from(Validate::validate(&data).unwrap_err());
+        let messages: Vec<(String, String)> = errors
+            .messages()
+            .into_iter()
+            .map(|(field, all)| (field, all.join("; ")))
+            .collect();
+        let expected = [
+            ("again", "doesn't match"),
+            ("code", "is the wrong length (should be 2 characters)"),
+            ("email", "is invalid"),
+            ("kind", "can't be blank"),
+            ("name", "is too short (minimum is 1 character)"),
+            ("stars", "must be greater than or equal to 1"),
+            ("tags", "is too long (maximum is 1 item)"),
+            ("title", "is too long (maximum is 5 characters)"),
+            ("weight", "must be less than 2.5"),
+        ]
+        .map(|(field, text)| (field.to_string(), text.to_string()));
+        assert_eq!(messages, expected);
+        // The 1.x body keeps what the rule itself says.
+        assert_eq!(errors.errors["email"][0].message, None);
     }
 
     #[test]

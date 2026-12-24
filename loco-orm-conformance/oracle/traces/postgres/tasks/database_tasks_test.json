@@ -1158,7 +1158,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileTest#test_check_schema_file",
@@ -2005,7 +2006,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_trilogy_create",
@@ -2817,7 +2819,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_clear_schema_cache",
@@ -3024,7 +3027,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_ensure_db_dir",
@@ -5119,7 +5123,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

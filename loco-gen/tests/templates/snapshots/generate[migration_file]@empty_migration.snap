@@ -8,11 +8,8 @@ pub struct Migration;
 
 impl Change for Migration {
     fn change(&self, _s: &mut Schema) {
-        // Loco could not infer a schema change from the name `FixUsersTable`. Write
-        // it with the schema DSL (`s.create_table`, `s.add_column`,
-        // `s.rename_column`, `s.add_reference`, ...). `change` runs forward and
-        // is reversed automatically on rollback. Until then `db migrate` panics
-        // here rather than recording a migration that changed nothing.
-        todo!("implement the `FixUsersTable` migration")
+        // Write the change with the schema DSL, on `s`: `s.create_table`,
+        // `s.add_column`, `s.rename_column`, `s.add_reference`, ... It is
+        // reversed automatically on rollback.
     }
 }

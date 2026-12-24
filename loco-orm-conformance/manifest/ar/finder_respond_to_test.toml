@@ -44,8 +44,8 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_one_attribute_before_caching"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3948"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_with_bang"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3948"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_two_attributes"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3948"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "querying"
 ruby = "test_should_respond_to_find_all_by_an_aliased_attribute"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3948"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]

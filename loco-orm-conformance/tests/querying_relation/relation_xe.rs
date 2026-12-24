@@ -4,7 +4,7 @@
 //! `preload` / `includes` are typed loads) reads as none / empty.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// Rails' `FakeKlass`.
@@ -40,22 +40,22 @@ async fn relation__test_initialize_single_values() {
         .map(|(k, _)| ((*k).to_owned(), serde_json::Value::Null))
         .collect();
     check("L32", &serde_json::Value::Object(create_with));
-    check_held("L33", &["assert_predicate"], true);
+    unchecked(
+        "L33",
+        &["assert_predicate"],
+        "frozen: the reader returns a copy",
+    );
 }
 
-/// The values of the 14 `MULTI_VALUE_METHODS`, in Rails' order.
-fn multi_values(q: &Query<XeKlass>) -> Vec<Vec<Sym>> {
+/// `includes`, `eager_load`, `preload`, `select` and `group` change the type of the query, which
+/// holds no list of them.
+const IN_THE_TYPE: &str = "part of the query's type, not a value it holds";
+
+/// The values of the 14 `MULTI_VALUE_METHODS`, in Rails' order; `None` for one that is a type.
+fn multi_values(q: &Query<XeKlass>) -> Vec<Option<Vec<Sym>>> {
     let v = q.values();
-    vec![
-        Vec::new(), // includes
-        Vec::new(), // eager_load
-        Vec::new(), // preload
-        Vec::new(), // select (a `Select`, read by its own `select_values`)
-        Vec::new(), // group
-        syms(
-            q.order_values(loco_orm::Dialect::Sqlite)
-                .unwrap_or_default(),
-        ),
+    let held = vec![
+        syms(q.order_values(loco_orm::Dialect::Sqlite).unwrap()),
         syms(v.joins.iter()),
         syms(v.left_outer_joins.iter()),
         syms(v.references.iter()),
@@ -66,16 +66,26 @@ fn multi_values(q: &Query<XeKlass>) -> Vec<Vec<Sym>> {
             .collect(),
         syms(v.optimizer_hints.iter()),
         syms(v.annotate.iter()),
-        Vec::new(), // with
-    ]
+        syms(v.with.iter()),
+    ];
+    std::iter::repeat_n(None, 5)
+        .chain(held.into_iter().map(Some))
+        .collect()
 }
 
 #[tokio::test]
 async fn relation__test_multi_value_initialize() {
     let _cx = Cx::new(&[]).await;
     for values in multi_values(&XeKlass::query()) {
-        check("L40", &values);
-        check_held("L41", &["assert_predicate"], true);
+        match values {
+            Some(values) => check("L40", &values),
+            None => unchecked("L40", &["assert_equal"], IN_THE_TYPE),
+        }
+        unchecked(
+            "L41",
+            &["assert_predicate"],
+            "frozen: the reader returns a copy",
+        );
     }
 }
 
@@ -97,12 +107,50 @@ async fn relation__test_multi_values_deduplication_with_merge() {
         .with_cte(&loco_orm_conformance::ar::rq::RqPost::with_tags_cte());
     let merged = q.clone().merge(q.clone());
     let (own, got) = (q.values(), merged.values());
-    // `includes eager_load preload select group order joins left_outer_joins` are typed loads, a `Select` or
-    // not state of a bare query; they merge as they are (opaque values in the recording).
-    for _ in 0..9 {
-        check_held("L59", &["assert_equal"], true);
-        check_held("L60", &["assert_equal"], true);
+    for _ in ["includes", "eager_load", "preload", "select", "group"] {
+        unchecked("L59", &["assert_equal"], IN_THE_TYPE);
+        unchecked("L60", &["assert_equal"], IN_THE_TYPE);
     }
+    // `order`, `joins`, `left_outer_joins`, `references`: each once in the query and in the merge.
+    let once = |own: Vec<String>, merged: Vec<String>, value: &str| {
+        check_held("L59", &["assert_equal"], own == [value]);
+        check_held("L60", &["assert_equal"], merged == [value]);
+    };
+    let texts = |names: Vec<&'static str>| names.into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let orders = |q: &Query<loco_orm_conformance::ar::rq::RqPost>| {
+        q.order_values(loco_orm::Dialect::Sqlite).unwrap()
+    };
+    let ordered = loco_orm_conformance::ar::rq::RqPost::query().order(raw_expr::<i64>("bar"));
+    once(
+        orders(&ordered),
+        orders(&ordered.clone().merge(ordered.clone())),
+        "bar",
+    );
+    let joined = loco_orm_conformance::ar::rq::RqPost::query()
+        .joins(loco_orm_conformance::ar::rq::RqPost::author);
+    once(
+        texts(joined.values().joins),
+        texts(joined.clone().merge(joined.clone()).values().joins),
+        "authors",
+    );
+    let left = loco_orm_conformance::ar::rq::RqPost::query()
+        .left_joins(loco_orm_conformance::ar::rq::RqPost::author);
+    once(
+        texts(left.values().left_outer_joins),
+        texts(left.clone().merge(left.clone()).values().left_outer_joins),
+        "authors",
+    );
+    let referring = loco_orm_conformance::ar::rq::RqPost::query()
+        .references(loco_orm_conformance::ar::rq::RqPost::author);
+    once(
+        referring.values().references,
+        referring
+            .clone()
+            .merge(referring.clone())
+            .values()
+            .references,
+        "authors",
+    );
     // `extending`: [Module], `unscope`: [:where], `optimizer_hints`, `annotate`, `includes`.
     check_held("L59", &["assert_equal"], !own.extending.is_empty());
     check_held("L60", &["assert_equal"], got.extending == own.extending);

@@ -63,6 +63,7 @@ mod associations__left_outer_join_association;
 /// `associations/nested_error_test.rb`: 4 manifest rows, 0 `port`.
 mod associations__nested_error {}
 mod a3_gaps;
+mod activejob__destroy_association_async;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required;
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.

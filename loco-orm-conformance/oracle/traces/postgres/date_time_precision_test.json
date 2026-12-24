@@ -576,7 +576,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_precision_test.rb::DateTimePrecisionTest#test_formatting_datetime_according_to_precision_when_time_zone_aware",
@@ -904,7 +905,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/date_time_precision_test.rb::DateTimePrecisionTest#test_invalid_datetime_precision_raises_error",

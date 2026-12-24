@@ -27710,7 +27710,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 297
+      "schema_queries": 297,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapter_test.rb::ActiveRecord::AdapterThreadSafetyTest#test_#verify!_is_synchronized",

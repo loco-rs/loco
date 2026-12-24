@@ -2,6 +2,7 @@
 source: loco-gen/tests/templates/scaffold.rs
 expression: collect_messages(&gen_result)
 ---
+* Fixtures for model `Post` added in `tests/fixtures/posts.yml`.
 * Migration for `post` added! Apply it with `$ cargo loco db migrate`.
 * Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
@@ -10,6 +11,7 @@ expression: collect_messages(&gen_result)
 * View `PostView` was added successfully.
 * Frontend API hooks `posts.ts` were added successfully.
 * Frontend `Edit` page for `Post` was added successfully.
+* Frontend `Form` of the `Post` pages was added successfully.
 * Frontend `List` page for `Post` was added successfully.
 * Frontend `New` page for `Post` was added successfully.
 * Frontend `Show` page for `Post` was added successfully.

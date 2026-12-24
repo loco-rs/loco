@@ -476,6 +476,40 @@ impl Cx {
             .unwrap_or_else(|e| panic!("oracle: cannot open a second pool on {name}: {e}"))
     }
 
+    /// Another pool on this test's database, with `configure` applied to its options (an option a pool
+    /// takes only when it connects, such as `async_destroyer`). Its statements are captured too.
+    ///
+    /// # Panics
+    /// When the test was not opened with [`Cx::isolated_file`], or when the pool cannot connect.
+    pub async fn pool_with(
+        &self,
+        configure: impl FnOnce(ConnectOptions) -> ConnectOptions + Send,
+    ) -> Db {
+        let url = match self.dialect {
+            Dialect::Sqlite => {
+                let path = sqlite_file(&self.id);
+                assert!(
+                    path.exists(),
+                    "oracle: `Cx::pool_with` needs `Cx::isolated_file`"
+                );
+                format!("sqlite://{}?mode=rw", path.display())
+            }
+            Dialect::Postgres => {
+                let name = self
+                    .private
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("oracle: `Cx::pool_with` needs `Cx::isolated_file`"));
+                pg_url_on(self.private_cluster, name, "")
+            }
+        };
+        let options = configure(ConnectOptions::new(url).max_connections(2));
+        let db = Db::connect_with(with_clock(options, &ClockChoice::System))
+            .await
+            .unwrap_or_else(|e| panic!("oracle: cannot open another pool: {e}"));
+        db.on_statement(crate::sql::record);
+        db
+    }
+
     /// The second database of a [`Cx::with_second`] test.
     ///
     /// # Panics
@@ -631,6 +665,11 @@ fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
     }
 }
 
+/// The database file of the [`Cx::isolated_file`] test `id`.
+fn sqlite_file(id: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("loco-orm-cx-{}-{id}.db", std::process::id()))
+}
+
 #[allow(
     clippy::option_if_let_else,
     reason = "the explicit match mirrors the Rails branch being ported"
@@ -641,8 +680,7 @@ async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Opt
     let options = match file {
         None => ConnectOptions::new("sqlite::memory:"),
         Some(id) => {
-            let path =
-                std::env::temp_dir().join(format!("loco-orm-cx-{}-{id}.db", std::process::id()));
+            let path = sqlite_file(id);
             for suffix in ["", "-wal", "-shm", "-journal"] {
                 let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
             }

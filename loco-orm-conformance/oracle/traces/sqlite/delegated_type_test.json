@@ -394,7 +394,8 @@
       "message": "Skipped, no message given",
       "assertions": [],
       "trailing_statements": 30,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_builder_method",
@@ -746,7 +747,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_class_with_custom_foreign_type",

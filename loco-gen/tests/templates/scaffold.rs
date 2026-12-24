@@ -137,7 +137,7 @@ fn can_generate() {
     );
 
     let pages_path = frontend_path.join("pages").join("posts");
-    for page in ["List", "New", "Edit", "Show"] {
+    for page in ["List", "New", "Edit", "Form", "Show"] {
         assert_snapshot!(
             format!("generate[frontend_page_{page}]"),
             fs::read_to_string(pages_path.join(format!("{page}.tsx")))
@@ -543,11 +543,11 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .expect("List.tsx missing");
 
     assert!(
-        list.contains(">{task.title}</Link>"),
+        list.contains(">{item.title}</Link>"),
         "the row links on something other than the title column:\n{list}"
     );
     assert!(
-        !list.contains(">{task.done}</Link>"),
+        !list.contains("item.done)}</Link>"),
         "a boolean is the link text, so the link renders with no text at all:\n{list}"
     );
 }
@@ -760,6 +760,16 @@ fn scaffold_wires_the_views_module_when_the_app_has_none() {
 
 /// The controller, the request test and the app of a `post` scaffold.
 fn scaffold_with(fields: &[(&str, &str)], auth: bool) -> (String, String, tree_fs::Tree) {
+    let tree_fs = scaffold_tree(fields, auth, false);
+    (
+        fs::read_to_string(tree_fs.root.join("src/controllers/posts.rs")).unwrap(),
+        fs::read_to_string(tree_fs.root.join("tests/requests/posts.rs"))
+            .expect("request test missing"),
+        tree_fs,
+    )
+}
+
+fn scaffold_tree(fields: &[(&str, &str)], auth: bool, frontend: bool) -> tree_fs::Tree {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
@@ -773,6 +783,8 @@ fn scaffold_with(fields: &[(&str, &str)], auth: bool) -> (String, String, tree_f
         .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
+        .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
     generate(
@@ -784,7 +796,7 @@ fn scaffold_with(fields: &[(&str, &str)], auth: bool) -> (String, String, tree_f
                 .iter()
                 .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
                 .collect(),
-            frontend: false,
+            frontend,
             auth,
         },
         &AppInfo {
@@ -793,12 +805,7 @@ fn scaffold_with(fields: &[(&str, &str)], auth: bool) -> (String, String, tree_f
         },
     )
     .expect("Generation failed");
-    (
-        fs::read_to_string(tree_fs.root.join("src/controllers/posts.rs")).unwrap(),
-        fs::read_to_string(tree_fs.root.join("tests/requests/posts.rs"))
-            .expect("request test missing"),
-        tree_fs,
-    )
+    tree_fs
 }
 
 /// With a `user:references` field the rows are their owner's: the list holds
@@ -877,6 +884,12 @@ fn scaffold_writes_a_request_test() {
     assert!(tests_mod.contains("mod posts;"), "{tests_mod}");
     assert!(test.contains("create_show_update_and_remove"), "{test}");
     assert!(test.contains("requires_a_sign_in"), "{test}");
+
+    // A key renamed in the view or the params fails the test of the scaffold.
+    for body in ["created", "shown", "updated"] {
+        let check = format!("assert_is_payload(&{body}.json());");
+        assert!(test.contains(&check), "{check}: {test}");
+    }
 
     let (_, public, _) = scaffold_with(&[("title", "string")], false);
     assert!(public.contains("create_show_update_and_remove"), "{public}");
@@ -1047,6 +1060,10 @@ fn an_inertia_app_gets_pages() {
     assert!(read("src/views/posts.rs").contains("#[ts(export"));
     assert!(read("src/routes.rs").contains("routes.resources(resources!(controllers::posts));"));
     assert!(read("tests/requests/mod.rs").contains("mod posts;"));
+    // A body that does not parse goes back to the form, as an invalid one does.
+    let controller = read("src/controllers/posts.rs");
+    let form = "form: Result<Valid<Json<PostParams>>, Invalid>,";
+    assert_eq!(controller.matches(form).count(), 2, "{controller}");
     let home = read("frontend/src/pages/Home.tsx");
     assert!(
         home.contains(r#"<Link href="/posts">Posts</Link>"#),
@@ -1134,6 +1151,7 @@ fn an_html_app_gets_pages() {
         "assets/views/posts/new.html",
         "assets/views/posts/edit.html",
         "assets/views/posts/_form.html",
+        "assets/views/posts/_post.html",
     ] {
         assert_snapshot!(
             format!("generate[{}]", file.replace(['/', '.'], "_")),
@@ -1148,4 +1166,108 @@ fn an_html_app_gets_pages() {
     }
     assert!(read("src/routes.rs").contains("routes.resources(resources!(controllers::posts));"));
     assert!(!tree.root.join("frontend").exists());
+}
+
+/// The view of a nullable reference uses only names it imports.
+#[test]
+fn a_nullable_reference_is_written_to_the_view() {
+    let (_, _, tree) = scaffold_with(
+        &[
+            ("title", "string"),
+            ("editor", "references?{to_table=users}"),
+        ],
+        false,
+    );
+    let view = fs::read_to_string(tree.root.join("src/views/posts.rs")).unwrap();
+    assert!(view.contains(".map(|id| id.into_inner())"), "{view}");
+}
+
+/// PostgreSQL reads `1.5` in a column of scale 3 as `1.500`, `SQLite` as `1.5`.
+#[test]
+fn a_decimal_in_the_request_test_reads_back_as_written() {
+    let fields = [
+        ("a", "money!"),
+        ("b", "decimal{8,3}!"),
+        ("c", "decimal_len:4:0!"),
+    ];
+    let (_, test, _) = scaffold_with(&fields, false);
+    for line in [
+        r#"("a", json!("1.0001")),"#,
+        r#"("b", json!("0.001")),"#,
+        r#"("c", json!("1")),"#,
+    ] {
+        assert!(test.contains(line), "{line}: {test}");
+    }
+}
+
+/// `string | null` is no `value` of an input, and a blank input is no value of the column.
+#[test]
+fn a_nullable_column_has_a_react_field_that_takes_null() {
+    let fields = [
+        ("a", "string"),
+        ("b", "text"),
+        ("c", "int"),
+        ("d", "decimal"),
+        ("e", "bool"),
+        ("f", "date"),
+        ("g", "tstz"),
+        ("h", "json"),
+        ("i", "enum:x,y"),
+    ];
+    let tree = scaffold_tree(&fields, false, true);
+    let form = fs::read_to_string(tree.root.join("frontend/src/pages/posts/Form.tsx")).unwrap();
+    for part in [
+        r#"value={form.a ?? ""}"#,
+        r#"set("a", event.target.value || null)"#,
+        r#"value={form.b ?? ""}"#,
+        r#"value={form.c ?? ""}"#,
+        r#"set("c", event.target.value === "" ? null : Number(event.target.value))"#,
+        r#"value={form.d ?? ""}"#,
+        "checked={form.e ?? false}",
+        r#"value={form.f ?? ""}"#,
+        r#"value={form.g?.slice(0, 16) ?? ""}"#,
+        r#"target.value === "" ? null : JSON.parse(target.value)"#,
+        r#"value={form.i ?? ""}"#,
+        "(event.target.value || null) as PostI | null",
+    ] {
+        assert!(form.contains(part), "{part}: {form}");
+    }
+    assert!(!form.contains("required"), "{form}");
+}
+
+/// The ORM makes `real[]` for an array of `e.float()`, which `Vec<f32>` reads.
+#[test]
+fn an_array_column_has_the_element_type_of_the_model() {
+    let (_, _, tree) = scaffold_with(&[("a", "array:float!"), ("b", "array:double!")], false);
+    let model = fs::read_to_string(tree.root.join("src/models/post.rs")).unwrap();
+    assert!(
+        model.contains("a: Vec<f32>") && model.contains("b: Vec<f64>"),
+        "{model}"
+    );
+    let migration = fs::read_dir(tree.root.join("src/migrations"))
+        .unwrap()
+        .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+        .find(|text| text.contains("t.array("))
+        .unwrap();
+    assert!(
+        migration.contains(r#"t.array("a", |e| { e.float(); })"#),
+        "{migration}"
+    );
+    assert!(
+        migration.contains(r#"t.array("b", |e| { e.double(); })"#),
+        "{migration}"
+    );
+}
+
+/// `serde_json::json!` takes one key after another and reaches the compiler's recursion limit
+/// after 41, so the test of a wide table must not hand it the whole body.
+#[test]
+fn the_request_test_of_a_wide_table_gives_no_macro_the_whole_body() {
+    let names: Vec<String> = (1..=60).map(|n| format!("column_{n}")).collect();
+    let columns: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "string!")).collect();
+    let (_, _, tree) = scaffold_with(&columns, false);
+    let test = fs::read_to_string(tree.root.join("tests/requests/posts.rs")).unwrap();
+    for name in &names {
+        assert!(test.contains(&format!("(\"{name}\", json!(")), "{test}");
+    }
 }

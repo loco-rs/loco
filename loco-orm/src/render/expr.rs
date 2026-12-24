@@ -852,7 +852,7 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::Call(name, args) => {
             out.push(name);
             out.push_char('(');
-            list_w(out, args, |o, arg| expr::<D, S>(arg, o))?;
+            list_w(out, args, argument::<D, S>)?;
             out.push_char(')');
         }
         Node::Func(func, args) => return function::<D, S>(*func, args, out),
@@ -1869,6 +1869,15 @@ fn variadic_shape<D: SqlDialect>(func: Func) -> Result<(&'static str, bool, usiz
     })
 }
 
+/// One argument of a call. Raw SQL is written as given, as Arel does: `COUNT(credit_limit, firm_name)`,
+/// `omg(*)`. In parentheses it would be another expression, and `(*)` is a syntax error.
+fn argument<D: SqlDialect, S: Sink>(out: &mut S, arg: &Node) -> R {
+    match arg {
+        Node::Fragment { text, binds, .. } => fragment_bare(text, binds, out),
+        _ => expr::<D, S>(arg, out),
+    }
+}
+
 /// `NAME([DISTINCT] arg, ..)` for the functions that are a plain call.
 fn named_call<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     // sea-query renders every argument, then uses the first (or all, for COALESCE) and
@@ -1893,13 +1902,7 @@ fn named_call<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) ->
     if distinct {
         out.push("DISTINCT ");
     }
-    let counts = matches!(func, Func::Count | Func::CountDistinct);
-    list_w(out, &args[..used], |o, arg| match arg {
-        // Rails counts a select value as written, `COUNT(credit_limit, firm_name)`: Arel puts
-        // a SQL literal into a function unparenthesised.
-        Node::Fragment { text, binds, .. } if counts => fragment_bare(text, binds, o),
-        _ => expr::<D, S>(arg, o),
-    })?;
+    list_w(out, &args[..used], argument::<D, S>)?;
     out.push_char(')');
     for arg in &args[used..] {
         check::<D>(arg)?;

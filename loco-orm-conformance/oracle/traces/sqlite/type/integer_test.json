@@ -51,7 +51,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/type/integer_test.rb::ActiveRecord::Type::IntegerTest#test_values_which_are_out_of_range_can_be_re-assigned",
@@ -86,7 +87,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

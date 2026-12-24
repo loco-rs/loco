@@ -233,7 +233,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation",
@@ -282,7 +283,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_out_of_order",
@@ -331,7 +333,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_assignment_of_aggregation_with_blank_values",
@@ -752,7 +755,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_date_with_empty_year",
@@ -1047,7 +1051,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_will_ignore_hour_if_missing",
@@ -1202,7 +1207,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_invalid_time_params",
@@ -1336,7 +1342,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_old_date",
@@ -1764,7 +1771,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_on_time_with_utc",
@@ -1968,7 +1976,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/multiparameter_attributes_test.rb::MultiParameterAttributeTest#test_multiparameter_attributes_setting_time_attribute",

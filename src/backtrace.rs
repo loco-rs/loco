@@ -25,7 +25,7 @@ pub fn enable() {
             previous(info);
             // With the variable set, the standard hook has printed it.
             if std::env::var_os("RUST_BACKTRACE").is_none_or(|value| value == "0") {
-                eprintln!("stack backtrace:\n{}", Backtrace::force_capture());
+                crate::say::say_err!("stack backtrace:\n{}", Backtrace::force_capture());
             }
         }));
     });

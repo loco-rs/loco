@@ -330,7 +330,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default",
@@ -1107,7 +1108,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_eager_load_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default",
@@ -2195,7 +2197,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default",
@@ -4036,7 +4039,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_has_one_reload",
@@ -4395,7 +4399,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_n_plus_one_only_mode_with_belongs_to",
@@ -5207,7 +5212,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 24
+      "schema_queries": 24,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_violation_logs_on_polymorphic_relation",
@@ -6019,7 +6025,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association",
@@ -6103,7 +6110,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_with_new_record_on_build_is_ignored",
@@ -6219,7 +6227,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/strict_loading_test.rb::StrictLoadingTest#test_strict_loading_with_new_record_on_writer_is_ignored",

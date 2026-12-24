@@ -116,6 +116,9 @@ pub enum Error {
     #[error("task not found: '{0}'")]
     TaskNotFound(String),
 
+    #[error("needs confirmation: {0}")]
+    NeedsConfirmation(String),
+
     #[error(transparent)]
     Scheduler(#[from] crate::scheduler::Error),
 

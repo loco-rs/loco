@@ -23,12 +23,12 @@ use crate::{
 /// answer and tell a known address from an unknown one.
 const RESET_MAIL_DELAY: Duration = Duration::from_secs(1);
 
-#[derive(FilteredDebug, Deserialize)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct EmailParams {
     pub email: String,
 }
 
-#[derive(FilteredDebug, Deserialize)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct PasswordParams {
     pub password: String,
     pub password_confirmation: String,
@@ -52,8 +52,15 @@ pub async fn create(
     State(ctx): State<AppContext>,
     inertia: Inertia,
     cookies: Cookies,
-    Json(params): Json<EmailParams>,
+    form: Result<Valid<Json<EmailParams>>, Invalid>,
 ) -> Result<Response> {
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let cookies = invalid.flash_errors(cookies)?;
+            return inertia.session(cookies)?.redirect(&path(new, ())?);
+        }
+    };
     // Queued for every address: looking it up here would show in the time the
     // answer takes.
     let args = Json(PasswordResetArgs { email: params.email });
@@ -93,19 +100,27 @@ pub async fn update(
     inertia: Inertia,
     cookies: Cookies,
     Path(token): Path<String>,
-    Json(params): Json<PasswordParams>,
+    form: Result<Valid<Json<PasswordParams>>, Invalid>,
 ) -> Result<Response> {
     let Some(user) = User::find_by_password_reset_token(&token).await? else {
         return invalid_link(inertia, cookies);
+    };
+    let params = match form {
+        Ok(Valid(Json(params))) => params,
+        Err(invalid) => {
+            let cookies = invalid.flash_errors(cookies)?;
+            return inertia.session(cookies)?.redirect(&path(edit, token)?);
+        }
     };
     match user
         .reset_password(&params.password, &params.password_confirmation)
         .await
     {
-        Ok(_) => {
+        Ok(Some(_)) => {
             let cookies = cookies.flash("notice", "Password has been reset.")?;
             inertia.session(cookies)?.redirect(&path(sessions::new, ())?)
         }
+        Ok(None) => invalid_link(inertia, cookies),
         Err(orm::Error::Validation(errors)) => {
             let cookies = cookies.flash_errors(&errors.into())?;
             inertia.session(cookies)?.redirect(&path(edit, token)?)

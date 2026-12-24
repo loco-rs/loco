@@ -526,7 +526,12 @@ async fn adapters__postgresql__hstore__test_schema_dump_with_shorthand() {
         .await
         .unwrap()
         .render();
-    check_match("L345", &out, r#"t\.hstore\("tags"\)[^\n]*\.default_sql\(""#);
+    // The empty default itself, as the column has it.
+    check_match(
+        "L345",
+        &out,
+        r#"t\.hstore\("tags"\)[^\n]*\.default_sql\("''"\)"#,
+    );
     m.execute("DROP TABLE hstores").await.unwrap();
 }
 

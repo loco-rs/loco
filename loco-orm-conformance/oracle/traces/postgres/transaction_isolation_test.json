@@ -214,7 +214,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationTest#test_pool_transaction_isolation_level",
@@ -548,7 +549,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationTest#test_read_uncommitted",
@@ -795,7 +797,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationTest#test_serializable",
@@ -848,7 +851,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationTest#test_setting_isolation_when_joining_a_transaction_raises_an_error",
@@ -893,7 +897,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationTest#test_setting_isolation_when_starting_a_nested_transaction_raises_error",

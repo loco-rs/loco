@@ -213,7 +213,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 43
+      "schema_queries": 43,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_does_not_override_select",
@@ -586,7 +587,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_forbids_to_use_string_as_argument",

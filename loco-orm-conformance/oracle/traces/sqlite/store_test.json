@@ -2999,7 +2999,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/store_test.rb::StoreTest#test_stored_attributes_are_tracked_per_class",
@@ -3569,7 +3570,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_will_mark_it_as_changed",

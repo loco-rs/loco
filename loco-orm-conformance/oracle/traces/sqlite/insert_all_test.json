@@ -1445,7 +1445,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_insert_all_can_skip_duplicate_records",
@@ -2145,7 +2146,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_insert_all_returns_ActiveRecord_Result",
@@ -2844,7 +2846,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_insert_logs_message_including_model_name",
@@ -3257,7 +3260,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_upsert_all_create_with",
@@ -3961,7 +3965,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_upsert_all_does_nothing_with_on_duplicate_skip",
@@ -4518,7 +4523,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true",
@@ -4671,7 +4677,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 12
+      "schema_queries": 12,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden",
@@ -5500,7 +5507,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/insert_all_test.rb::InsertAllTest#test_upsert_all_respects_created_at_precision_when_touched_implicitly",

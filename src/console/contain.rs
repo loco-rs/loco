@@ -63,8 +63,54 @@ impl Refusals {
         message
     }
 
+    /// What to say about `mails` that were made and not sent.
+    fn held(&self, mails: usize) -> Option<String> {
+        let what = match mails {
+            0 => return None,
+            1 => "1 mail was".to_string(),
+            n => format!("{n} mails were"),
+        };
+        Some(format!("{}: {what} not sent", self.because))
+    }
+
     pub(super) fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.log.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+/// The mail of a session that sends none. The app is told that it was sent, so
+/// the session has to say that it was not.
+pub(super) struct HeldMail {
+    #[cfg(feature = "mailer")]
+    mailer: crate::mailer::EmailSender,
+    said: usize,
+    refusals: Refusals,
+}
+
+impl HeldMail {
+    /// Of a context that [`contain`] returned.
+    #[cfg_attr(not(feature = "mailer"), allow(unused_variables))]
+    pub(super) fn of(ctx: &AppContext, refusals: &Refusals) -> Self {
+        Self {
+            #[cfg(feature = "mailer")]
+            mailer: ctx.mailer.clone(),
+            said: 0,
+            refusals: refusals.clone(),
+        }
+    }
+
+    fn count(&self) -> usize {
+        #[cfg(feature = "mailer")]
+        return self.mailer.taken();
+        #[cfg(not(feature = "mailer"))]
+        0
+    }
+
+    /// A notice about the mails since the last call.
+    pub(super) fn notice(&mut self) -> Option<String> {
+        let count = self.count();
+        let new = count - std::mem::replace(&mut self.said, count);
+        self.refusals.held(new)
     }
 }
 

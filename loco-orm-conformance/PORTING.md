@@ -9,7 +9,7 @@ recorded in `oracle/traces/`. A port never writes an expected value by hand.
 
 - **Binary:** one per area: `tests/<area>/main.rs`. The areas are
   `arel associations callbacks migrations persistence querying transactions
-  validations` and `adapters` (D2909: `adapter_test.rb`, `adapters/postgresql/*`, `adapters/sqlite3/*`, modules named
+  validations`, `misc` (connection handling, roles, shards, scopes and what fits no other area) and `adapters` (D2909: `adapter_test.rb`, `adapters/postgresql/*`, `adapters/sqlite3/*`, modules named
   `postgresql__<file>`, `sqlite3__<file>`, `adapter_test`).
   ActiveModel has five, `am_*`; see [ActiveModel](#activemodel).
 - **Module:** one per Rails file, named after the manifest id prefix. For
@@ -20,6 +20,8 @@ recorded in `oracle/traces/`. A port never writes an expected value by hand.
 - **Test:** one `#[tokio::test]` per manifest row. The fn name **is** the
   manifest id (`calculations__test_count_with_column_parameter`), and the
   oracle finds the trace through it.
+- **Not a port:** a test of behaviour that no Rails test covers goes to `loco-orm/tests/own/<area>`,
+  with plain assertions. The area's binary mounts it as `mod own`.
 
 ## The template
 
@@ -71,6 +73,11 @@ reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
 `bind-vs-literal`, (D74) `star-vs-columns`, `not-equal-spelling` and
 `result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, (D89) `count-derived-table`, or (D92) `outer-join-spelling`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
+
+The reason compares texts. `tools/equiv_replay.py` runs them (D3946): both sides of every entry, on rows with
+duplicates, NULLs and near misses, on both databases, and they must return the same rows and values. Its head
+comment has the two commands. Run it when you add an entry. If the two results differ, it is not an equivalence:
+fix loco-orm, or make the port a `known_gap`.
 
 - `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
   only the full column list of that table, in schema order (`arel_schema.sql`

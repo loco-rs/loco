@@ -853,7 +853,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/aggregations_test.rb::AggregationsTest#test_gps_inequality",
@@ -1438,7 +1439,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/aggregations_test.rb::AggregationsTest#test_reloaded_instance_refreshes_aggregations",

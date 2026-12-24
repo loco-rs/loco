@@ -438,7 +438,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 80
+      "schema_queries": 80,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/update_all_test.rb::UpdateAllTest#test_dynamic_update_all_with_two_joins_on_the_target",
@@ -3566,7 +3567,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/update_all_test.rb::UpdateAllTest#test_update_all_with_order_and_limit_and_offset_updates_subset_only",
@@ -5019,7 +5021,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/update_all_test.rb::UpdateAllTest#test_update_on_relation_passing_active_record_object_is_not_permitted",
@@ -5313,7 +5316,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

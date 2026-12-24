@@ -12,7 +12,12 @@ pub fn get_cleanup_user_model() -> &'static Vec<(&'static str, &'static str)> {
                 r"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
                 "PID",
             ),
-            (r#"password: "[^"]*""#, "password: \"PASSWORD\""),
+            // The digest is masked whole, in Debug and in JSON output: a bcrypt
+            // digest may hold two dots, which the token rule below would take.
+            (
+                r#"password(_digest)?("?): (Some\()?"[^"]*""#,
+                "password$1$2: $3\"PASSWORD\"",
+            ),
             (r"([A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*)", "TOKEN"),
         ]
     })
@@ -175,6 +180,44 @@ mod tests {
             !redacted.contains(",,"),
             "redaction must not double the comma"
         );
+    }
+
+    /// Bcrypt writes its salt and hash with `.` and `/`. With two dots the
+    /// token rule took part of the digest, so the snapshot of one user
+    /// differed from run to run.
+    #[test]
+    fn a_password_digest_is_masked_whatever_it_holds() {
+        let filters: Vec<_> = cleanup_user_model()
+            .into_iter()
+            .map(|(pattern, replacement)| (Regex::new(pattern).unwrap(), replacement))
+            .collect();
+        let masked = |text: String| {
+            filters.iter().fold(text, |text, (re, replacement)| {
+                re.replace_all(&text, *replacement).into_owned()
+            })
+        };
+        for digest in [
+            "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC",
+            "$2b$12$ab.dFfWEb65Hy0j8V22lUO.rNPxo/WwbQv.CE1Lz7Ordib97iKx.C",
+            "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0",
+        ] {
+            for (text, expected) in [
+                (
+                    format!(r#"password_digest: "{digest}", name: "ann","#),
+                    r#"password_digest: "PASSWORD", name: "ann","#,
+                ),
+                (
+                    format!(r#"password_digest: Some("{digest}"), name: "ann","#),
+                    r#"password_digest: Some("PASSWORD"), name: "ann","#,
+                ),
+                (
+                    format!(r#""password_digest": "{digest}", "name": "ann""#),
+                    r#""password_digest": "PASSWORD", "name": "ann""#,
+                ),
+            ] {
+                assert_eq!(masked(text), expected);
+            }
+        }
     }
 
     fn redact_model(input: &str) -> String {

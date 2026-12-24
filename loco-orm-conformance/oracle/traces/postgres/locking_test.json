@@ -586,7 +586,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_delete_with_dirty_primary_key",
@@ -887,7 +888,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast",
@@ -3821,7 +3823,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_non_integer_lock_destroy",
@@ -4473,7 +4476,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_quote_table_name_reserved_word_references",
@@ -4900,7 +4904,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_touch_existing_lock",
@@ -5595,7 +5600,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingTest#test_update_lock_version_to_nil_without_validation_or_constraint_raises_error",
@@ -6379,7 +6385,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingWithSchemaChangeTest#test_decrement_counter_updates_lock_version",
@@ -6513,7 +6520,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 15
+      "schema_queries": 15,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingWithSchemaChangeTest#test_destroy_dependents",
@@ -6924,7 +6932,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 11
+      "schema_queries": 11,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingWithSchemaChangeTest#test_destroy_stale_object",
@@ -7073,7 +7082,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingWithSchemaChangeTest#test_increment_counter_updates_custom_lock_version",
@@ -7207,7 +7217,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::OptimisticLockingWithSchemaChangeTest#test_increment_counter_updates_lock_version",
@@ -7609,7 +7620,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 19
+      "schema_queries": 19,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingTest#test_lock_does_not_raise_when_the_object_is_not_dirty",
@@ -7897,7 +7909,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingTest#test_locking_in_after_save_callback",
@@ -8006,7 +8019,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingTest#test_no_locks_no_wait",
@@ -8114,7 +8128,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingTest#test_typical_find_with_lock",
@@ -8887,7 +8902,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingWhilePreventingWritesTest#test_lock_when_not_preventing_writes",
@@ -9341,7 +9357,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/locking_test.rb::PessimisticLockingWhilePreventingWritesTest#test_with_lock_when_not_preventing_writes_nested",

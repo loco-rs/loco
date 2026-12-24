@@ -82,6 +82,7 @@ cargo loco generate scaffold post title:string content:text --no-auth
 The scaffold is **adaptive** — no kind flag to pick. In a headless app (like this one) it produces a JSON API controller; if your app has a React frontend (`frontend/`), it also emits typed hooks and pages for the resource. The output ends with a few confirmation lines:
 
 ```sh
+* Fixtures for model `Post` added in `tests/fixtures/posts.yml`.
 * Migration for `posts` added! Apply it with `$ cargo loco db migrate`.
 * Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.

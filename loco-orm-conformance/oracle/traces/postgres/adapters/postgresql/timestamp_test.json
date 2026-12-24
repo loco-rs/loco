@@ -143,7 +143,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/timestamp_test.rb::PostgresqlTimestampFixtureTest#test_bc_timestamp_year_zero",
@@ -242,7 +243,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/timestamp_test.rb::PostgresqlTimestampFixtureTest#test_group_by_date",
@@ -403,7 +405,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/timestamp_test.rb::PostgresqlTimestampFixtureTest#test_save_infinity_and_beyond",
@@ -911,7 +914,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/timestamp_test.rb::PostgresqlTimestampWithTimeZoneTest#test_timestamp_with_zone_values_with_rails_time_zone_support_and_timestamptz_and_time_zone_set",
@@ -971,7 +975,8 @@
         }
       ],
       "trailing_statements": 1,
-      "schema_queries": 18
+      "schema_queries": 18,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

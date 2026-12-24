@@ -95,7 +95,7 @@ pub(super) fn parse(text: &str) -> Option<Parts> {
 
 impl Parts {
     fn read(&mut self, word: &str) -> Option<()> {
-        if word.contains(':') {
+        if word.contains(':') && !word.starts_with(['+', '-']) {
             return self.read_clock(word);
         }
         if self.clock.is_some() {

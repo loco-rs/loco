@@ -2764,8 +2764,8 @@ area = "associations"
 ruby = "test_collection_association_with_private_kernel_method"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3948"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]

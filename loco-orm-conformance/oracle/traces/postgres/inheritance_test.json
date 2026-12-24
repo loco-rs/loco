@@ -144,7 +144,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceAttributeMappingTest#test_sti_with_custom_type",
@@ -379,7 +380,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceAttributeTest#test_inheritance_new_with_subclass_as_default",
@@ -467,7 +469,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceComputeTypeTest#test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache",
@@ -931,7 +934,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceComputeTypeTest#test_sti_type_from_attributes_disabled_in_non_sti_class",
@@ -1010,7 +1014,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceTest#test_a_bad_type_column",
@@ -3551,7 +3556,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceTest#test_descends_from_active_record",
@@ -6216,7 +6222,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 28
+      "schema_queries": 28,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/inheritance_test.rb::InheritanceTest#test_where_create_with_unrelated_type",

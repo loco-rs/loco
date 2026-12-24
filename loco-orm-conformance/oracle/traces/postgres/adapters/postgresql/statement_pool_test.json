@@ -84,7 +84,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 10
+      "schema_queries": 10,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/statement_pool_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest#test_dealloc_does_not_raise_on_inactive_connection",
@@ -209,7 +210,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

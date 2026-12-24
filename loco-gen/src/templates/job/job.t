@@ -7,10 +7,10 @@ injections:
 - into: "src/jobs/mod.rs"
   append: true
   content: "pub mod {{ module_name }};"
-- into: "src/lib.rs"
-  append: true
-  skip_if: "pub mod jobs;"
-  content: "pub mod jobs;"
+- into: "src/app.rs"
+  at: jobs
+  skip_if: "register::<([a-z_:]*::)?{{struct_name}}>"
+  content: "jobs.register::<crate::jobs::{{module_name}}::{{struct_name}}>();"
 ---
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};

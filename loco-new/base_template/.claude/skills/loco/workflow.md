@@ -83,7 +83,7 @@ cargo loco destroy <generator> <name> [--force]
 
 Name a model in the singular (`post`), as in Rails: the struct is `Post` in
 `src/models/post.rs`, the table `posts`, the migration `create_posts`, the test
-`tests/models/post.rs`. Controllers and views are plural.
+`tests/models/post.rs`, the fixtures `tests/fixtures/posts.yml`. Controllers and views are plural.
 
 `scaffold` is `model` + migration + a typed view (`src/views/`) + a CRUD
 controller in one shot. Use it when the user wants CRUD; use `model` +

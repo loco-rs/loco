@@ -15,12 +15,12 @@ This page is the exhaustive dictionary of generator kinds and the field-type min
 
 | Kind | CLI syntax | Feature gate | Notes |
 |---|---|---|---|
-| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a test in `tests/models/<singular>.rs` |
+| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), a test in `tests/models/<singular>.rs`, and the fixtures `one` and `two` in `tests/fixtures/<plural>.yml` |
 | **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference) |
 | **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `sqlite` or `postgres` | Full CRUD: model, migration, controller, routes, tests, and what the app renders: JSON, HTML pages, or Inertia pages, plus typed React hooks/pages when the app has a `frontend/`. No kind flag |
 | **authentication** | `cargo loco generate authentication` | `sqlite` or `postgres` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer` and the job that sends its mail, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
 | **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
-| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration |
+| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration. An action it does not know is drawn as a `GET`; the message lists every route, to change in `src/routes.rs` |
 | **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. |
 | **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
@@ -54,17 +54,27 @@ cargo loco generate migration AddNameAndAgeToUsers name:string age:integer
 cargo loco generate scaffold post title:string! user:references
 ```
 
+Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing.
+
 After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
 ### Authentication
 
 `cargo loco generate authentication` needs a database, and stops without writing anything when a `User` or `Session` model exists. A new app with a database already has its output.
 
-The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
+The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]` and, where a config file has none, the `auth.jwt` settings. Set `JWT_SECRET` in production.
+
+A reset link lasts 15 minutes and sets one password: a second request with it, even at the same moment, gets the answer for an invalid link.
 
 It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`sign_in_ann`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
 The routes `scaffold` and `controller` draw are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth`, on either generator, draws the routes in `routes.allow_unauthenticated(..)`.
+
+### Fixtures
+
+`model` and `scaffold` write `tests/fixtures/<plural>.yml`, as Rails does, with two rows: `one` and `two`. Every test starts with them. A reference takes the first row of the other table's fixtures.
+
+When a required column has no value to invent, such as a reference to a table without fixtures, the file has no rows and names the column in a comment.
 
 ### What a scaffold writes
 
@@ -72,7 +82,7 @@ There is no kind flag: `scaffold` looks at the app.
 
 | The app | `scaffold` writes |
 |---|---|
-| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form in `assets/views/<plural>/` |
+| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form and a partial for one record (`_post.html`) in `assets/views/<plural>/` |
 | is an [Inertia app](/docs/how-to/build-an-inertia-app) | a controller that renders Inertia pages, and the pages |
 | has a React SPA in `frontend/` | a JSON API under `/api`, typed React Query hooks and pages. See [Build a typed React SPA](/docs/how-to/build-a-spa) |
 | anything else | a JSON API under `/api`: `index`, `show`, `create`, `update` and `destroy` |
@@ -94,6 +104,20 @@ cargo loco generate controller pages about --no-auth
 
 In an app without authentication every route is public. To change it later, move the line in `src/routes.rs` in or out of the `allow_unauthenticated` block: nothing in the controller depends on it. See [Protect a route](/docs/how-to/jwt-auth).
 
+### Names a generator refuses
+
+A generator checks every name before it writes anything, and says what to write instead:
+
+- a Rust keyword as a model, a field, a controller, an action, a task, a job, a mailer or a notifier. A column can keep the name: `kind:string` in the generator, then `#[column(name = "type")]` on the field;
+- a model called like a type the generated code uses: `Record`, `Query`, `Form`, `Json`, `Uuid` and a few more;
+- a name that starts with a digit or ends with an underscore, or a table name over 63 characters;
+- a field given twice, `id`, or a field called like a method of every model, such as `count`;
+- a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
+- `references` to a table no model or migration has;
+- an `array` column in an app whose development database is SQLite.
+
+An action is written in snake case: `aboutUs` becomes `about_us`.
+
 ### Undo a generator
 
 ```bash
@@ -102,6 +126,8 @@ cargo loco destroy scaffold post
 ```
 
 `destroy` deletes the files `generate` wrote and takes out the lines it added to other files: `mod` lines, routes, the migration's entry, the `#[has_many]` on another model. It reads what to undo from `.loco/generated/`, where `generate` records it; commit that directory.
+
+A file several runs share, such as `src/jobs/mod.rs` or the mailer layouts in `assets/views/layouts/`, stays until the last run that needs it is undone.
 
 It stops, and changes nothing, when one of the files was edited since. `--force` deletes it anyway. Roll the migration back first (`cargo loco db rollback`): once its file is gone, the migrator cannot.
 
@@ -127,7 +153,7 @@ cargo loco generate deployment lambda   # writes src/bin/lambda.rs, adds lambda_
 
 ### Override
 
-Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy to revert to the built-in template.
+Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy, or run `cargo loco destroy override <path>`, to revert to the built-in template.
 
 ```bash
 # list all overridable templates
@@ -210,7 +236,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. `array:float` (`e.float()`) is `real[]`, which `Vec<f32>` reads. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 
@@ -244,15 +270,15 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 cargo loco generate migration RenameTitleToNameOnMovies
 ```
 
-Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words.
+Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words. So do `CreateUserProfiles`, `AddAgeToUserProfiles` (the table follows the last `To`) and `RemoveAgeFromUserProfiles` (the first `From`).
 
 :::caution
-`Empty` is the fallback for a name Loco can't read, and its `change` body is `todo!()` — running `cargo loco db migrate` will panic until you write the body. That's deliberate: a stub that silently succeeded would be recorded as applied and your schema would be permanently out of step. The generator says so when it creates one.
+`Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 
-## Inflection conventions (`cruet` vs `heck`)
+## How a name is spelled
 
-Documented at `loco-gen/src/infer.rs:1-14`: **`cruet`** is used *only* for pluralization/singularization (`to_plural`/`to_singular` — table names); **`heck`** is used for *all* case conversion (snake_case columns, PascalCase model/struct names). The two crates disagree on acronym/digit casing (e.g. `i32`→`i_32` under `cruet` vs `i32` under `heck`; `HTTPServer`→`Httpserver` under `cruet` vs `HttpServer` under `heck`), so mixing them corrupts generated identifiers. The one deliberate exception: `guess_migration_type` normalizes the raw migration command name with `cruet`'s snake-casing before splitting it into keyword parts, because the parser is tuned to that specific behavior.
+A model has one name, whichever way you type it. `Post`, `post` and `posts` all give the struct `Post` in `src/models/post.rs` and the table `posts`. Plurals are Active Support's, the same rules `#[model]` uses for the table name. Digits stay with the word before them, as in Rails: `item01`, `item_01` and `Item01` all give `Item01`, `item01.rs` and `item01s`, and `item01:references` points at `item01s`.
 
 ## Related reference pages
 

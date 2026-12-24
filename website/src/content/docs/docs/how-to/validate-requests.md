@@ -117,7 +117,9 @@ with status `422`. An app upgraded from 1.x that wants the old answer sets `vali
 }
 ```
 
-`ModelError::Validation` from a model's `Validatable` answers with the same shape in each mode. A body that cannot be parsed at all (bad JSON, a missing field) is not a validation failure and keeps axum's status with `{ "error": "Bad Request" }`.
+`ModelError::Validation` from a model's `Validatable` answers with the same shape in each mode. A body that cannot be parsed at all (bad JSON, a missing field) is not a validation failure and keeps axum's status with `{ "error": "Bad Request" }`. In development the answer also has `debug.exception`, which says why (``missing field `title` ``).
+
+A rule without a `message` answers in Rails' words: `is too short (minimum is 3 characters)`, `is invalid`, `can't be blank`, `must be less than or equal to 5`. A custom rule without one answers with its code.
 
 ### HTML forms
 

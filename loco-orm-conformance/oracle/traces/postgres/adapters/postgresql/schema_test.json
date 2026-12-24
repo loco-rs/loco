@@ -202,7 +202,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 7
+      "schema_queries": 7,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/schema_test.rb::DefaultsUsingMultipleSchemasAndDomainTest#test_string_defaults_in_new_schema_when_overriding_domain",
@@ -332,7 +333,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 6
+      "schema_queries": 6,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/schema_test.rb::DefaultsUsingMultipleSchemasAndDomainTest#test_text_defaults_in_new_schema_when_overriding_domain",
@@ -7681,7 +7683,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/schema_test.rb::SchemaTest#test_prepared_statements_with_multiple_schemas",
@@ -10275,7 +10278,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/adapters/postgresql/schema_test.rb::SchemaTest#test_with_schema_prefixed_capitalized_table_name",

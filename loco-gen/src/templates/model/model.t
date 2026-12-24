@@ -10,13 +10,13 @@ injections:
   content: "pub mod {{module}};"
 {% if lists_models -%}
 - into: "src/app.rs"
-  before: "// models-inject"
+  at: models
   skip_if: "models::{{module}}::{{model}}>"
   content: "        models.register::<crate::models::{{module}}::{{model}}>();"
 {% endif -%}
 {% for t in has_many_targets -%}
 - into: "src/models/{{t.module}}.rs"
-  before: "^pub struct {{t.model}} \\{"
+  at: "struct {{t.model}}"
   skip_if: "has_many\\({{plural_snake}}:"
   content: "#[has_many({{plural_snake}}: crate::models::{{module}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
 {% endfor -%}

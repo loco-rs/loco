@@ -332,7 +332,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 8
+      "schema_queries": 8,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/marshal_serialization_test.rb::MarshalSerializationTest#test_deserializing_rails_7_1_marshal_with_loaded_association_cache",
@@ -644,7 +645,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/marshal_serialization_test.rb::MarshalSerializationTest#test_rails_7_1_rountrip",

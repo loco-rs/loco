@@ -11,6 +11,8 @@
 #                               sets ORACLE_SHIFTED_PGPORT / ORACLE_SHIFTED_PG_URL to reach it
 #   oracle_shifted_pg_stop      stops it
 #
+# The server's files are at $ORACLE_SHIFTED_PGROOT-<user>-<major>-<port>, by default under $TMPDIR or /tmp.
+#
 # Needs libfaketime (Debian/Ubuntu: apt-get install faketime), a C compiler and the server's own binaries, looked up as
 # $ORACLE_PG_PREFIX/<major>/bin, then /usr/lib/postgresql/<major>/bin, then in `pg_config --bindir`.
 
@@ -52,17 +54,20 @@ oracle_shifted_pg() {
     bin=
   done
   [ -n "$bin" ] || { echo "no PostgreSQL $major server binaries: set ORACLE_PG_PREFIX" >&2; return 1; }
-  dir="${ORACLE_SHIFTED_PGROOT:-${TMPDIR:-/tmp}/oracle-shifted-pg}-$major-$port"
+  # The user is in the name: the files of another user cannot be written or removed.
+  dir="${ORACLE_SHIFTED_PGROOT:-${TMPDIR:-/tmp}/oracle-shifted-pg}-$(id -u)-$major-$port"
   ORACLE_SHIFTED_PGDIR="$dir"
   ORACLE_SHIFTED_PGBIN="$bin"
   export ORACLE_SHIFTED_PGPORT="$port"
   export ORACLE_SHIFTED_PG_URL="postgres://$user:$pass@localhost:$port/orm_test"
   # Workers start together: one of them creates the server, the others wait for it.
-  exec 9>"$dir.lock"
-  flock 9
+  { exec 9>"$dir.lock"; } 2>/dev/null && flock 9 || { echo "cannot write $dir.lock: set ORACLE_SHIFTED_PGROOT" >&2; return 1; }
   if ! psql "$ORACLE_SHIFTED_PG_URL" -XAtc 'SELECT 1' >/dev/null 2>&1; then
     oracle_as_pg_owner "$bin/pg_ctl" -D "$dir" -m immediate stop >/dev/null 2>&1
     rm -rf "$dir"
+    # Run by root, the server belongs to postgres, who may not reach a directory of root's.
+    oracle_as_pg_owner test -w "$(dirname "$dir")" 9>&- \
+      || { echo "the owner of the PostgreSQL server cannot write to $(dirname "$dir"): set ORACLE_SHIFTED_PGROOT" >&2; return 1; }
     enc="$(psql "$url" -XAtc "SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = 'template0'")"
     collate="$(psql "$url" -XAtc "SELECT datcollate FROM pg_database WHERE datname = 'template0'")"
     preload="$(psql "$url" -XAtc 'SHOW shared_preload_libraries')"

@@ -45,7 +45,8 @@ fn can_generate() {
 
     assert_eq!(
         collect_messages(&gen_result),
-        r"* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
+        r"* Fixtures for model `Movie` added in `tests/fixtures/movies.yml`.
+* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
 * Model `Movie` added in `src/models/movie.rs`.
 * A test for model `Movie` was added. Run with `cargo test`.
 "
@@ -167,69 +168,46 @@ fn fail_when_migration_lib_not_exists() {
 }
 
 #[test]
-fn fail_when_test_models_mod_not_exists() {
+fn a_missing_test_folder_is_made_and_declared() {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("tests/mod.rs", "mod requests;\n")
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-
-    let rrgen = RRgen::with_working_dir(&tree_fs.root);
-    let component = Component::Model {
-        name: "movies".to_string(),
-        with_tz: true,
-        fields: vec![("title".to_string(), "string".to_string())],
-    };
-
-    let err = generate(
-        &rrgen,
-        component,
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "movies".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string".to_string())],
+        },
         &AppInfo {
             app_name: "tester".to_string(),
             working_dir: tree_fs.root.clone(),
         },
     )
-    .expect_err("Expected error when migration src doesn't exist");
-
-    assert_eq!(
-        err.to_string(),
-        "cannot inject into `tests/models/mod.rs`: file does not exist"
-    );
+    .unwrap();
+    let read = |path: &str| fs::read_to_string(tree_fs.root.join(path)).unwrap();
+    assert_eq!(read("tests/mod.rs"), "mod requests;\nmod models;\n");
+    assert!(read("tests/models/mod.rs").contains("mod movie;"));
 }
 
-/// A migrator without the injection anchor must fail loudly.
-///
-/// This is the failure a user hit for real. Through rrgen 0.5, a `before:`
-/// injection that could not find its anchor line rewrote the file unchanged and
-/// still printed `injected: src/migrations/mod.rs`. The migration file was
-/// created and compiled, was never registered, therefore never ran, so the
-/// table was never created and `db entities` correctly wrote nothing. Every
-/// step reported success; the first insert 500s at runtime.
-///
-/// rrgen 0.6 turns that into an error at the point of failure and writes
-/// nothing at all, so a re-run after restoring the anchor does the whole job.
-/// This test guards the version floor as much as the behaviour: on an older
-/// rrgen it goes green in the worst way, by generating a broken app.
+/// A migrator whose list cannot be found must fail loudly, and write nothing:
+/// a migration that is not listed never runs.
 #[test]
-fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
+fn generating_a_model_fails_when_the_migrator_has_no_list() {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
 
-    // The same migrator, with the `inject-above` comment removed — exactly what
-    // a hand-written or hand-edited `src/migrations/mod.rs` looks like.
-    let migrator_without_anchor =
-        MIGRATION_SRC_LIB.replace("    // inject-above (do not remove this comment)\n", "");
-    assert!(
-        !migrator_without_anchor.contains("inject-above"),
-        "fixture must have no anchor"
-    );
+    let migrator_without_list = "pub fn all() {}\n";
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("src/migrations/mod.rs", &migrator_without_anchor)
+        .add("src/migrations/mod.rs", migrator_without_list)
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .create()
@@ -255,8 +233,8 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
         "the error must name the file it could not edit, got: {message}"
     );
     assert!(
-        message.contains("inject-above"),
-        "the error must name the anchor to restore, got: {message}"
+        message.contains("migrations!(..)"),
+        "the error must name the list that is missing, got: {message}"
     );
     assert!(
         message.contains("_create_movies,"),
@@ -278,7 +256,7 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
     );
     assert_eq!(
         std::fs::read_to_string(tree_fs.root.join("src/migrations/mod.rs")).unwrap(),
-        migrator_without_anchor,
+        migrator_without_list,
         "the failed generation rewrote the migrator"
     );
 }
@@ -729,8 +707,8 @@ const APP_MODELS: &str = r"impl Hooks for App {
 }
 ";
 
-/// Generates `movies` twice into an app whose `src/app.rs` is `app`, and
-/// returns that file afterwards.
+/// Generates `movies` into an app whose `src/app.rs` is `app`, and returns that
+/// file afterwards. A second run is refused and leaves it alone.
 fn app_after_generating(app: &str) -> String {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
@@ -742,7 +720,7 @@ fn app_after_generating(app: &str) -> String {
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-    for _ in 0..2 {
+    let run = || {
         generate(
             &RRgen::with_working_dir(&tree_fs.root),
             Component::Model {
@@ -755,9 +733,15 @@ fn app_after_generating(app: &str) -> String {
                 working_dir: tree_fs.root.clone(),
             },
         )
-        .expect("Generation failed");
-    }
-    fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs")
+    };
+    run().expect("Generation failed");
+    let app = fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs");
+    run().expect_err("the app has the model");
+    assert_eq!(
+        fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs"),
+        app
+    );
+    app
 }
 
 #[test]
@@ -770,9 +754,13 @@ fn lists_the_model_in_the_app_once() {
 }
 
 #[test]
-fn an_app_without_the_models_hook_is_left_alone() {
-    let app = "impl Hooks for App {}\n";
-    assert_eq!(app_after_generating(app), app);
+fn an_app_without_the_models_hook_gets_it() {
+    let app = app_after_generating("impl Hooks for App {}\n");
+    assert_eq!(
+        app,
+        "impl Hooks for App {\n    fn models(models: &mut loco_rs::describe::Models) {\n        \
+         models.register::<crate::models::movie::Movie>();\n    }\n}\n"
+    );
 }
 
 /// A field over a `decimal(p, s)` column names the scale, so what it is given is rounded as the
@@ -819,9 +807,10 @@ fn a_decimal_field_names_its_scale() {
     );
 }
 
-/// `type` cannot name a module, so that model's file keeps the plural.
+/// `#[model]` writes a module of the model's own name, which `type` cannot be,
+/// wherever the file is.
 #[test]
-fn a_model_named_by_a_keyword_has_a_plural_file() {
+fn a_model_named_by_a_keyword_is_refused() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
@@ -829,7 +818,7 @@ fn a_model_named_by_a_keyword_has_a_plural_file() {
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-    generate(
+    let error = generate(
         &RRgen::with_working_dir(&tree_fs.root),
         Component::Model {
             name: "type".to_string(),
@@ -841,8 +830,108 @@ fn a_model_named_by_a_keyword_has_a_plural_file() {
             working_dir: tree_fs.root.clone(),
         },
     )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a word of Rust itself"), "{error}");
+    assert!(!tree_fs.root.join("src/models/types.rs").exists());
+}
+
+/// Generates `name` in an app that has a `User` with a fixture, and a `Tag`
+/// without one, and returns the fixture file written for the table.
+fn fixture_of(name: &str, table: &str, fields: &[(&str, &str)]) -> String {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/tag.rs", "pub struct Tag {\n}\n")
+        .add(
+            "tests/fixtures/users.yml",
+            "# The user.\nann:\n  email: a@b.c\n",
+        )
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Model {
+            name: name.to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(name, spec)| ((*name).to_string(), (*spec).to_string()))
+                .collect(),
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
     .expect("Generation failed");
-    assert!(tree_fs.root.join("src/models/types.rs").exists());
-    let module = fs::read_to_string(tree_fs.root.join("src/models/mod.rs")).unwrap();
-    assert!(module.contains("pub mod types;"), "{module}");
+    fs::read_to_string(tree.root.join(format!("tests/fixtures/{table}.yml")))
+        .expect("the fixture file")
+}
+
+/// Rails writes `test/fixtures/<table>.yml` with the rows `one` and `two`.
+#[test]
+fn a_model_gets_two_fixtures() {
+    let yaml = fixture_of(
+        "movie_review",
+        "movie_reviews",
+        &[
+            ("title", "string^"),
+            ("stars", "int!"),
+            ("price", "decimal{8,3}!"),
+            ("status", "enum:draft,null!"),
+            ("seen_at", "tstz"),
+            ("author", "references{to_table=users}!"),
+            ("tag", "references?"),
+            ("subject", "morph{User}"),
+        ],
+    );
+    insta::assert_snapshot!(yaml, @r#"
+    # Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+    one:
+      title: one
+      stars: 2
+      price: "0.002"
+      status: "draft"
+      seen_at: "2024-03-02T12:30:00Z"
+      author: ann
+      subject: ann (User)
+    two:
+      title: two
+      stars: 3
+      price: "0.003"
+      status: "null"
+      seen_at: "2024-03-03T12:30:00Z"
+      author: ann
+      subject: ann (User)
+    "#);
+}
+
+/// A row that cannot be made up is not written: it would fail every test.
+#[test]
+fn a_fixture_that_needs_a_missing_row_says_so() {
+    let yaml = fixture_of(
+        "movie",
+        "movies",
+        &[("tag", "references"), ("name", "string")],
+    );
+    insta::assert_snapshot!(yaml, @r"
+    # Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+    # A row needs a value for: tag.
+    #
+    # one:
+    #   tag:
+    ");
+    assert_eq!(
+        serde_yaml::from_str::<serde_yaml::Value>(&yaml).unwrap(),
+        serde_yaml::Value::Null
+    );
+
+    let yaml = fixture_of("movie", "movies", &[]);
+    assert!(yaml.ends_with("\none: {}\ntwo: {}\n"), "{yaml}");
 }

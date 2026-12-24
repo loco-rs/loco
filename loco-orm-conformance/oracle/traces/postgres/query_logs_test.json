@@ -871,7 +871,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_logs_test.rb::QueryLogsTest#test_exists_is_commented",
@@ -1230,7 +1231,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_logs_test.rb::QueryLogsTest#test_sql_commenter_format",
@@ -1411,7 +1413,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/query_logs_test.rb::QueryLogsTest#test_sqlcommenter_format_value_string_coercible",

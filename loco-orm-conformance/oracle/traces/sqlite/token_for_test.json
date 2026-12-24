@@ -730,7 +730,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_through_subclass",
@@ -1009,7 +1010,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_with_a_custom_primary_key",

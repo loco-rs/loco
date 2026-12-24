@@ -184,7 +184,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 21
+      "schema_queries": 21,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/message_pack_test.rb::ActiveRecordMessagePackTest#test_roundtrips_new_record?_status",
@@ -651,7 +652,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/message_pack_test.rb::ActiveRecordMessagePackTest#test_roundtrips_time_attribute",

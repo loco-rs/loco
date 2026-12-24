@@ -131,7 +131,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_create_with_bang_via_association_with_block",
@@ -541,7 +542,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_inverses_get_set_of_subsets_of_the_association",
@@ -1752,7 +1754,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_reset_unloads_target",
@@ -2034,7 +2037,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_scoped_allows_conditions",
@@ -2240,7 +2244,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 30
+      "schema_queries": 30,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_target_merging_ignores_persisted_in_memory_records",
@@ -2480,7 +2485,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationProxyTest#test_target_merging_recognizes_updated_in_memory_records",
@@ -2673,7 +2679,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_append_composite_foreign_key_has_many_association",
@@ -3135,7 +3142,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 48
+      "schema_queries": 48,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_append_composite_has_many_through_association_with_autosave",
@@ -4852,7 +4860,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_eager_loading_should_not_change_count_of_children",
@@ -5857,7 +5866,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction",
@@ -5948,7 +5958,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_model_with_composite_query_constraints_has_many_association_sql",
@@ -6027,7 +6038,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::AssociationsTest#test_nullify_composite_foreign_key_belongs_to_association",
@@ -7713,7 +7725,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 16
+      "schema_queries": 16,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::GeneratedMethodsTest#test_included_module_overwrites_association_methods",
@@ -7904,7 +7917,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 5
+      "schema_queries": 5,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::OverridingAssociationsTest#test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited",
@@ -8754,7 +8768,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::PreloaderTest#test_preload_can_group_separate_levels",
@@ -11141,7 +11156,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::PreloaderTest#test_preload_makes_correct_number_of_queries_on_relation",
@@ -12346,7 +12362,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 35
+      "schema_queries": 35,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::PreloaderTest#test_preload_with_grouping_sets_inverse_association",
@@ -15781,7 +15798,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 20
+      "schema_queries": 20,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::WithAnnotationsTest#test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading",
@@ -15941,7 +15959,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::WithAnnotationsTest#test_has_many_with_annotation_includes_a_query_comment",
@@ -16085,7 +16104,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations_test.rb::WithAnnotationsTest#test_has_one_with_annotation_includes_a_query_comment",

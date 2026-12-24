@@ -872,6 +872,52 @@ async fn db_reset_seeds() {
     .await;
 }
 
+/// A list in a fixture file fills an array column, whatever its elements are.
+#[tokio::test]
+async fn a_fixture_file_fills_array_columns() {
+    let Some(test_db) = TestDb::new(Dialect::Postgres).await else {
+        eprintln!("skipping: ORM_PG_URL is not set");
+        return;
+    };
+    let db = Db::connect(&test_db.uri).await.unwrap();
+    loco_orm::raw::execute(
+        "CREATE TABLE bags (id bigserial PRIMARY KEY, label text, tags text[], sizes bigint[], \
+         prices numeric[], flags boolean[], days date[])",
+    )
+    .run()
+    .on(&db)
+    .await
+    .unwrap();
+    let dir = std::env::temp_dir().join(format!("seam_array_fixtures_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("bags.yml"),
+        "full: { label: full, tags: [a, b], sizes: [1, 2], prices: [1.5], flags: [true], \
+         days: [2024-02-29] }\n\
+         empty: { label: empty, tags: [], sizes: [], prices: [], flags: [], days: ~ }\n",
+    )
+    .unwrap();
+    let fixtures = loco_orm::fixtures::FixtureFolder::read(&dir).unwrap();
+    let loaded = fixtures.load().on(&db).await;
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(loaded.unwrap(), 2);
+    for expected in [
+        "label = 'full' AND tags = '{a,b}' AND sizes = '{1,2}' AND prices = '{1.5}' \
+         AND flags = '{t}' AND days = '{2024-02-29}'",
+        "label = 'empty' AND tags = '{}' AND sizes = '{}' AND prices = '{}' AND flags = '{}' \
+         AND days IS NULL",
+    ] {
+        let found = loco_orm::raw::execute(&format!("DELETE FROM bags WHERE {expected}"))
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(found, 1, "{expected}");
+    }
+    db.close().await;
+    test_db.drop_db().await;
+}
+
 #[tokio::test]
 async fn db_prepare_fixtures_load_and_drop() {
     use loco_rs::boot::{run_db, RunDbCommand};

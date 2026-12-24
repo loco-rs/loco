@@ -870,7 +870,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_before_add_called_before_save",
@@ -1296,7 +1297,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 34
+      "schema_queries": 34,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear",
@@ -1895,7 +1897,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_for_save_on_parent",

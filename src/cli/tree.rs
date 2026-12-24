@@ -28,7 +28,7 @@ pub fn show_list_endpoints<H: Hooks>(
     filter: &RouteFilter,
     expanded: bool,
     format: RoutesFormat,
-) -> serde_json::Value {
+) -> (serde_json::Value, RouteCheck) {
     let routes = drawn_routes::<H>();
     let report = RouteReport::of(&RouteTable::from_routes(&routes)).filtered(filter);
     match (format, expanded) {
@@ -36,22 +36,13 @@ pub fn show_list_endpoints<H: Hooks>(
         (RoutesFormat::Table, true) => say!("{}", report.expanded().trim_end_matches('\n')),
         (RoutesFormat::Table, false) => say!("{}", report.table().trim_end_matches('\n')),
     }
-    if format == RoutesFormat::Table {
-        show_route_check(&routes.check());
-    }
-    serde_json::from_str(&report.json()).unwrap_or_default()
-}
-
-/// What the boot-time route check has to say, under the table.
-fn show_route_check(check: &RouteCheck) {
-    if !check.errors().is_empty() {
-        say!();
-        say!("{}", check.error_message().red());
-    }
-    if !check.warnings().is_empty() {
+    let check = routes.check();
+    if format == RoutesFormat::Table && !check.warnings().is_empty() {
         say!();
         say!("{}", check.warning_message().yellow());
     }
+    let json = serde_json::from_str(&report.json()).unwrap_or_default();
+    (json, check)
 }
 
 #[must_use]

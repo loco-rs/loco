@@ -900,7 +900,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 27
+      "schema_queries": 27,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/references_statements_test.rb::ActiveRecord::Migration::ReferencesStatementsTest#test_deletes_reference_type_column",
@@ -1554,7 +1555,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 31
+      "schema_queries": 31,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/references_statements_test.rb::ActiveRecord::Migration::ReferencesStatementsTest#test_responds_to_if_exists_option",

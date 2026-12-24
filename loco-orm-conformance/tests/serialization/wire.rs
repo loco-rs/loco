@@ -139,11 +139,7 @@ async fn message_pack__test_roundtrips_record_and_cached_associations() {
         MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap()
     })
     .await;
-    check_held(
-        "L38",
-        &["assert_no_queries"],
-        sql.statements.is_empty() && loaded == topic,
-    );
+    check("L38", &(loaded == topic).then_some(sql.statements.len()));
 }
 
 #[tokio::test]

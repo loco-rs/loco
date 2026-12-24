@@ -277,7 +277,8 @@
         }
       ],
       "trailing_statements": 4,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/migration/invalid_options_test.rb::ActiveRecord::Migration::InvalidOptionsTest#test_create_table_with_invalid_options",
@@ -340,7 +341,8 @@
         }
       ],
       "trailing_statements": 3,
-      "schema_queries": 3
+      "schema_queries": 3,
+      "schema_queries_volatile": true
     }
   ],
   "kind": "activerecord",

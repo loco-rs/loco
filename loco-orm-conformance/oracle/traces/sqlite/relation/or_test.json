@@ -2140,7 +2140,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/or_test.rb::ActiveRecord::OrTest#test_or_with_sti_relation",
@@ -3599,7 +3600,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/relation/or_test.rb::ActiveRecord::OrTest#test_structurally_incompatible_values",

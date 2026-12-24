@@ -133,8 +133,13 @@ async fn multiple_db__test_count_on_custom_connection() {
     fixtures(&cx).await;
     // `assert_equal ARUnit2Model.lease_connection, College.lease_connection` and the inequality
     // with `ActiveRecord::Base`'s: connection objects, opaque in the trace.
-    check_held("L101", &["assert_equal"], true);
-    check_held("L102", &["refute_equal"], true);
+    for (key, kind) in [("L101", "assert_equal"), ("L102", "refute_equal")] {
+        loco_orm_conformance::oracle::unchecked(
+            key,
+            &[kind],
+            "a model has no connection of its own; the query names its database",
+        );
+    }
     check(
         "L103",
         &XmCollege::query().count().on(cx.db()).await.unwrap(),

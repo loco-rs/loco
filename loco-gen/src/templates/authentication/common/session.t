@@ -8,7 +8,7 @@ injections:
   content: "pub mod session;"
 {% if lists_models -%}
 - into: "src/app.rs"
-  before: "// models-inject"
+  at: models
   skip_if: "models::session::Session>"
   content: "        models.register::<crate::models::session::Session>();"
 {% endif -%}

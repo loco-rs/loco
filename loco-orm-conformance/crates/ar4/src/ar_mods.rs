@@ -46,6 +46,9 @@ pub mod rr;
 #[path = "assoc_mods.rs"]
 pub mod assoc;
 
+/// The models of `activerecord/test/activejob/destroy_association_async_test.rb` (`src/ar/aj.rs`).
+#[path = "../../../src/ar/aj.rs"]
+pub mod aj;
 /// Unit KQ (D251): composite keys and query_constraints (`src/ar/kq.rs`).
 #[allow(
     clippy::too_long_first_doc_paragraph,

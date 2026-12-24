@@ -29,7 +29,7 @@ fn compiled(cx: &Cx, a: &str, b: &str) -> Sql {
     let q = CollectedUser::query()
         .filter(CollectedUser::age.eq(a))
         .filter(CollectedUser::name.eq(b))
-        .select(CollectedUser::name);
+        .bare_select();
     Sql::of(&q, cx.db().dialect())
 }
 

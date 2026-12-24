@@ -157,7 +157,8 @@
         }
       ],
       "trailing_statements": 0,
-      "schema_queries": 17
+      "schema_queries": 17,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_assigning_an_association_doesn't_result_in_duplicate_objects",
@@ -594,7 +595,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_assignment_before_child_saved",
@@ -1841,7 +1843,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_belongs_to_counter_after_touch",
@@ -4796,7 +4799,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 77
+      "schema_queries": 77,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_belongs_to_with_primary_key_counter",
@@ -5844,7 +5848,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_belongs_to_with_touch_option_on_touch",
@@ -6452,7 +6457,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 4
+      "schema_queries": 4,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_belongs_to_without_counter_cache_option",
@@ -7760,7 +7766,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_composite_primary_key_malformed_association_owner_class",
@@ -10860,7 +10867,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_dependency_should_halt_parent_destruction_with_cascaded_three_levels",
@@ -11372,7 +11380,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing",
@@ -14863,7 +14872,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_polymorphic_with_custom_name_touch_old_belongs_to_model",
@@ -14984,7 +14994,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_polymorphic_with_custom_primary_key",
@@ -17916,7 +17927,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_skips_parent_presence_check_if_parent_has_not_changed",
@@ -18683,7 +18695,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_tracking_change_from_one_persisted_record_to_another",
@@ -19222,7 +19235,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::BelongsToAssociationsTest#test_tracking_change_from_persisted_record_to_nil",
@@ -21036,7 +21050,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 14
+      "schema_queries": 14,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::DeprecatedBelongsToAssociationsTest#test_<association>",
@@ -21566,7 +21581,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 9
+      "schema_queries": 9,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::DeprecatedBelongsToAssociationsTest#test_build_<association>",
@@ -23152,7 +23168,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 0
+      "schema_queries": 0,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::DeprecatedBelongsToAssociationsTest#test_touch_notifies_on_destroy_(deprecated)",
@@ -23328,7 +23345,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 2
+      "schema_queries": 2,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/associations/belongs_to_associations_test.rb::DeprecatedBelongsToAssociationsTest#test_touch_notifies_on_destroy_(not_deprecated)",

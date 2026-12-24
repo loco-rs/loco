@@ -86,12 +86,12 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 - The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
 - `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
-- During a `GET`, mail is kept instead of sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
+- During a `GET`, mail is kept instead of sent, and a line says how many were not sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
 - If the transaction ends all the same, for example because the connection is lost, the session stops.
 
 A handler that ran into this usually answers 500. The prompt prints the reason under the result, as `refused: ..`, and `eval` fails with it.
 
-Whatever is refused makes the command exit with status 3, also when your script caught the error.
+Whatever is refused makes the command exit with status 3, also when your script caught the error or you ran `reload()` since.
 
 `--sandbox` lets you write to the database and undoes it. In production, the rules for `app`, mail, jobs, storage and the cache are those of a read-only session. In other environments they are not: a sandbox there does not undo mail, files or what is written to a cache outside the database.
 
@@ -127,10 +127,14 @@ cargo loco eval 'Post::count()' --json
 ```
 
 ```json
-{"ok":true,"value":3,"sql":["SELECT COUNT(*) FROM \"posts\""],"ms":1.2}
+{"ok":true,"value":3,"more":0,"sql":["SELECT COUNT(*) FROM \"posts\""],"ms":1.2}
 ```
 
-`eval` is read-only in every environment unless you add `--write`. A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when something was refused.
+`eval` is read-only in every environment unless you add `--write`.
+
+Of an array or a query, `eval` and the prompt print the first 100 rows; of a query printed as text, the first 10. When rows are left out, `N more rows, use --limit <N> (0 for all)` follows, on stderr for `eval`, and with `--json` the number is in `more`. Pass `--limit 500` to either command for another number. A limit in the query (`.limit(5)`, `LIMIT 5`) also keeps the database from reading the rest.
+
+A failure prints `{"ok":false,"error":{..}}` and exits with status 1, or 3 when something was refused.
 
 ## 5. Run a Rust script
 

@@ -363,6 +363,7 @@ impl IntoResponse for Error {
             }
         }
 
+        let refused_body = matches!(self, Self::JsonRejection(_) | Self::AxumFormRejection(_));
         #[cfg(loco_db)]
         let busy = match &self {
             Self::Orm(e) | Self::Model(ModelError::Orm(e)) => {
@@ -460,6 +461,7 @@ impl IntoResponse for Error {
             | Self::InternalServerError
             | Self::QueueProviderMissing
             | Self::TaskNotFound(_)
+            | Self::NeedsConfirmation(_)
             | Self::Scheduler(_)
             | Self::Axum(_)
             | Self::Tera(_)
@@ -529,6 +531,11 @@ impl IntoResponse for Error {
         let info = ErrorInfo::from_detail(status, &detail);
         let mut response = (status, Json(detail)).into_response();
         response.extensions_mut().insert(info);
+        if refused_body {
+            response
+                .extensions_mut()
+                .insert(crate::instrumentation::RefusedBody);
+        }
         if busy {
             response
                 .headers_mut()

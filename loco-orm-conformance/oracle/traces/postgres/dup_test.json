@@ -207,7 +207,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 13
+      "schema_queries": 13,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dup_test.rb::ActiveRecord::DupTest#test_dup_locking_column_is_cleared",
@@ -693,7 +694,8 @@
         }
       ],
       "trailing_statements": 2,
-      "schema_queries": 1
+      "schema_queries": 1,
+      "schema_queries_volatile": true
     },
     {
       "id": "test/cases/dup_test.rb::ActiveRecord::DupTest#test_dup_timestamps_are_cleared",
