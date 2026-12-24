@@ -2,6 +2,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use loco_orm::exec::TxStep;
 use loco_orm::{raw, Db, Error, Primary, Protection, TxOptions};
 
 use super::{count, dbs, run, statements};
@@ -177,6 +178,23 @@ async fn a_read_only_transaction_on_a_pin_cannot_write() {
             "{written:?}"
         );
         insert(&pinned).await;
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}
+
+/// An inner transaction whose commit fails takes its own rows with it, not those of the pin.
+#[tokio::test]
+async fn a_failed_inner_commit_leaves_the_pin_as_it_was() {
+    for db in dbs("own_tx_pin_fail").await {
+        let pinned = db.pinned().await.unwrap();
+        insert(&pinned).await;
+        let inner = pinned.begin().await.unwrap();
+        insert(&inner).await;
+        pinned.fail_next_tx(TxStep::Commit, "commit failed");
+        let failed = inner.commit().await.unwrap_err();
+        assert!(failed.to_string().contains("commit failed"), "{failed}");
+        assert_eq!(count(&pinned, "rows_of").await, 1);
         pinned.unpin().await.unwrap();
         db.close().await;
     }

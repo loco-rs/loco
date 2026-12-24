@@ -1,6 +1,6 @@
 //! What a select reads back.
 use loco_orm::expr::JsonPath;
-use loco_orm::pg::{PgRange, RangeOps};
+use loco_orm::pg::{to_tsvector, PgRange, RangeOps, Tsvector, Weight};
 use loco_orm::sql::{cast, extract, DatePart};
 use loco_orm::Json;
 use serde_json::{json, Value as Doc};
@@ -166,5 +166,46 @@ async fn the_range_operators_are_the_ones_named() {
         let ids = Stay::filter(cond).order(Stay::id.asc()).ids().on(&db).await;
         let want: Vec<Id<Stay>> = want.into_iter().map(Id::new).collect();
         assert_eq!(ids.unwrap(), want, "{what}");
+    }
+}
+
+/// `DISTINCT ON` keeps the first row of each group in the order asked for.
+#[tokio::test]
+async fn the_first_row_of_each_group() {
+    for db in shops("own_qy_first").await {
+        if db.dialect() == Dialect::Sqlite {
+            let refused = Item::query().distinct_on(Item::shop_id).all().on(&db).await;
+            assert!(matches!(refused, Err(Error::Unsupported { .. })));
+            continue;
+        }
+        for (descending, wanted) in [(true, ["Tea", "Mug"]), (false, ["Coffee", "Mug"])] {
+            let order = if descending {
+                Item::name.desc()
+            } else {
+                Item::name.asc()
+            };
+            let first = Item::query().distinct_on(Item::shop_id).order(order);
+            let rows = first.all().on(&db).await.unwrap();
+            let names: Vec<_> = rows.iter().map(|r| r.name.as_str()).collect();
+            assert_eq!(names, wanted);
+        }
+    }
+}
+
+/// `setweight` marks the words of a document; SQLite has no full-text type.
+#[tokio::test]
+async fn a_weight_on_the_words_of_a_document() {
+    for db in shops("own_qy_weight").await {
+        let words = to_tsvector("simple", Shop::name).set_weight(Weight::B);
+        let read = Shop::query().order(Shop::id.asc()).select((words,));
+        let read = read.all().on(&db).await;
+        if db.dialect() == Dialect::Postgres {
+            let read: Vec<_> = read.unwrap().into_iter().map(|r| r.0).collect();
+            let wanted = ["'north':1B", "'south':1B"].map(Tsvector::new);
+            assert_eq!(read, wanted);
+        } else {
+            let refused = read.unwrap_err();
+            assert!(matches!(refused, Error::Unsupported { .. }), "{refused}");
+        }
     }
 }

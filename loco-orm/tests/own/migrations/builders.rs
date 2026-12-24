@@ -3,10 +3,13 @@ use std::cell::RefCell;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Compat;
+use loco_orm::raw;
 use loco_orm::{Dialect, Error};
 
 use super::common::{dbs, sqlite, F};
 use super::{number, run, text, up};
+
+type Change = fn(&mut Schema);
 
 async fn sql(change: fn(&mut Schema), dialect: Dialect) -> loco_orm::Result<Vec<String>> {
     let db = sqlite().await;
@@ -137,7 +140,7 @@ async fn only_old_migrations_fill_nulls_on_change_column() {
 #[tokio::test]
 async fn a_name_that_is_too_long_is_refused() {
     const LONG: &str = "a123456789012345678901234567890123456789012345678901234567890123456789";
-    let calls: [fn(&mut Schema); 5] = [
+    let calls: [fn(&mut Schema); 6] = [
         |s| s.remove_column("books", LONG),
         |s| {
             s.change_column_null("books", LONG, true);
@@ -157,6 +160,9 @@ async fn a_name_that_is_too_long_is_refused() {
                 t.string("title");
             });
         },
+        |s| {
+            s.change_table("books", |t| t.remove_exclusion_constraint_named(LONG));
+        },
     ];
     for (i, call) in calls.into_iter().enumerate() {
         let all = Migrations::new().add(1, "one", F(call));
@@ -169,4 +175,192 @@ async fn a_name_that_is_too_long_is_refused() {
         let refused = format!("{:?}", refused.map_err(|e| e.to_string()));
         assert!(refused.contains("is too long (70 bytes)"), "{i}: {refused}");
     }
+}
+
+/// Two keys to one table: the column says which one goes.
+#[tokio::test]
+async fn change_table_removes_the_key_of_the_column_named() {
+    let books: fn(&mut Schema) = |s| {
+        s.create_table("authors", |t| {
+            t.id();
+        });
+        s.create_table("books", |t| {
+            t.bigint("author_id").null();
+            t.bigint("editor_id").null();
+            t.foreign_key("authors").column("author_id").name("fk_a");
+            t.foreign_key("authors").column("editor_id").name("fk_e");
+        });
+    };
+    let change: fn(&mut Schema) = |s| {
+        s.change_table("books", |t| {
+            t.remove_foreign_key("authors").column("editor_id");
+            SEEN.set(vec![
+                ("author_id key stays", t.foreign_key_exists_on("author_id")),
+                ("editor_id key gone", !t.foreign_key_exists_on("editor_id")),
+            ]);
+        });
+    };
+    for db in dbs("own_mg_two_keys").await {
+        let all = Migrations::new()
+            .add(1, "books", F(books))
+            .add(2, "change", F(change));
+        Migrator::new(&db, all).up().await.unwrap();
+        let wrong: Vec<_> = SEEN.take().into_iter().filter(|(_, ok)| !ok).collect();
+        assert!(wrong.is_empty(), "{:?}: {wrong:?}", db.dialect());
+        run(&db, "INSERT INTO books (editor_id) VALUES (7)").await;
+        let orphan = "INSERT INTO books (author_id) VALUES (7)";
+        raw::execute(orphan).run().on(&db).await.unwrap_err();
+    }
+}
+
+/// Rails `raise_on_if_exist_options`.
+#[test]
+fn change_table_refuses_if_exists() {
+    let calls: [(&str, Change); 6] = [
+        ("if_exists", |s| {
+            s.change_table("books", |t| {
+                t.remove_index("title").if_exists();
+            })
+        }),
+        ("if_not_exists", |s| {
+            s.change_table("books", |t| {
+                t.index("title").if_not_exists();
+            })
+        }),
+        ("if_exists", |s| {
+            s.change_table("books", |t| {
+                t.remove_foreign_key("authors").if_exists();
+            })
+        }),
+        ("if_not_exists", |s| {
+            s.change_table("books", |t| {
+                t.foreign_key("authors").if_not_exists();
+            })
+        }),
+        ("if_exists", |s| {
+            s.change_table("books", |t| {
+                t.remove_reference("author", "authors").if_exists();
+            })
+        }),
+        ("if_not_exists", |s| {
+            s.change_table("books", |t| {
+                t.references("author", "authors").if_not_exists();
+            })
+        }),
+    ];
+    for (i, (option, call)) in calls.into_iter().enumerate() {
+        let all = Migrations::new().add(1, "one", F(call));
+        let refused = all.recorded(1, Direction::Up).err().map(|e| e.to_string());
+        let wanted = format!("Option {option} will be ignored");
+        assert!(
+            refused.as_ref().is_some_and(|e| e.contains(&wanted)),
+            "{i}: {refused:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_limit_is_for_text_and_binary_columns() {
+    let table = |change: fn(&mut Schema)| sql(change, Dialect::Postgres);
+    table(|s| {
+        s.create_table("books", |t| {
+            t.string("a").limit(5);
+            t.text("b").limit(5);
+            t.binary("c").limit(5);
+        });
+    })
+    .await
+    .unwrap();
+    let refused = table(|s| {
+        s.create_table("books", |t| {
+            t.integer("a").limit(5);
+        });
+    });
+    let refused = refused.await.unwrap_err().to_string();
+    assert!(refused.contains("column a: limit() applies"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_column_is_removed_only_if_it_is_there() {
+    for db in dbs("own_mg_maybe").await {
+        up(&db, 1, |s| {
+            s.create_table("books", |t| {
+                t.id();
+                t.string("title").null();
+            });
+        })
+        .await
+        .unwrap();
+        for version in 2..=3 {
+            up(&db, version, |s| {
+                s.remove_column_if_exists("books", "title")
+            })
+            .await
+            .unwrap();
+            let left = db.columns_hash("books").await.unwrap();
+            assert_eq!(left.len(), 1, "{:?} {version}", db.dialect());
+            db.clear_schema_cache();
+        }
+    }
+}
+
+/// `2-1` is an expression, `-1.5` a number.
+#[tokio::test]
+async fn a_default_may_be_an_expression_of_digits() {
+    for db in dbs("own_mg_default").await {
+        up(&db, 1, |s| {
+            s.create_table("counts", |t| {
+                t.id();
+                t.integer("a").default_sql("2-1");
+                t.double("b").default_sql("-1.5");
+            });
+        })
+        .await
+        .unwrap();
+        run(&db, "INSERT INTO counts (id) VALUES (1)").await;
+        let sql = "SELECT count(*) FROM counts WHERE a = 1 AND b = -1.5";
+        assert_eq!(number(&db, sql).await, 1, "{:?}", db.dialect());
+    }
+}
+
+/// An operator class and a written order belong to the column they name, and to PostgreSQL.
+#[tokio::test]
+async fn an_index_option_belongs_to_its_column() {
+    for (dialect, wanted) in [
+        (
+            Dialect::Postgres,
+            r#"("a" text_pattern_ops, "b" DESC NULLS LAST, "c")"#,
+        ),
+        (Dialect::Sqlite, r#"("a", "b", "c")"#),
+    ] {
+        let made = sql(
+            |s| {
+                let index = s.add_index("books", ["a", "b", "c"]);
+                index.opclass("a", "text_pattern_ops");
+                index.order("b", "DESC NULLS LAST");
+            },
+            dialect,
+        );
+        let made = made.await.unwrap();
+        assert!(made[0].ends_with(wanted), "{made:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_operator_class_is_a_name_with_parameters() {
+    let calls: [(Change, bool); 5] = [
+        (|s| opclass(s, "gist_trgm_ops(siglen = 32)"), true),
+        (|s| opclass(s, "gist_trgm_ops(siglen = )"), false),
+        (|s| opclass(s, "gist_trgm_ops( = 32)"), false),
+        (|s| opclass(s, "gist_trgm_ops(siglen, x = 32)"), false),
+        (|s| opclass(s, "gist_trgm_ops(siglen = 1); --"), false),
+    ];
+    for (i, (call, taken)) in calls.into_iter().enumerate() {
+        let made = sql(call, Dialect::Postgres).await;
+        assert_eq!(made.is_ok(), taken, "{i}: {made:?}");
+    }
+}
+
+fn opclass(s: &mut Schema, class: &str) {
+    s.add_index("books", "title").opclass("title", class);
 }

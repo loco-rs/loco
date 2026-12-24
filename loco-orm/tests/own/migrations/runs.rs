@@ -3,12 +3,13 @@ use std::time::Duration;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{
-    advisory_lock_id, InternalMetadata, RecordedOp, SchemaMigration, TableNames,
+    advisory_lock_id, InternalMetadata, Mark, MigrationState, RecordedOp, SchemaMigration,
+    TableNames,
 };
 use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Result};
 
 use super::common::{dbs, pg, pg_server_url, sqlite, NoTx, F};
-use super::support::{targets, File};
+use super::support::{statements, targets, File};
 use super::{number, run, text, up};
 
 /// Rails' `Zlib.crc32(name) * MIGRATOR_SALT`: a Rails process and this one exclude each other.
@@ -296,5 +297,113 @@ async fn deleting_a_version_says_whether_it_was_there() {
         assert!(!versions.delete_version(&db, "8").await.unwrap());
         assert!(versions.delete_version(&db, "7").await.unwrap());
         assert!(!versions.version_exists(&db, "7").await.unwrap());
+    }
+}
+
+/// A migration takes SQLite's write lock before it reads, so nothing changes under it.
+#[tokio::test]
+async fn a_migration_locks_a_sqlite_database_first() {
+    let db = sqlite().await;
+    let sent = statements(&db);
+    up(&db, 1, |s| s.execute("SELECT 1")).await.unwrap();
+    assert!(sent.count("BEGIN IMMEDIATE") > 0, "{:?}", sent.all());
+    assert_eq!(sent.count("BEGIN"), sent.count("BEGIN IMMEDIATE"));
+}
+
+/// A migration without a transaction that fails half way is dirty until someone says what became of it.
+#[tokio::test]
+async fn a_dirty_migration_is_repaired_by_hand() {
+    for db in dbs("own_mg_dirty").await {
+        let broken = Migrations::new().add(
+            1,
+            "broken",
+            NoTx(|s| {
+                s.execute("CREATE TABLE half (id integer)");
+                s.execute("INSERT INTO nowhere VALUES (1)");
+            }),
+        );
+        let migrator = Migrator::new(&db, broken);
+        let state = async || migrator.status().await.unwrap()[0].state;
+        migrator.up().await.unwrap_err();
+        assert_eq!(state().await, MigrationState::Dirty);
+        let unknown = migrator.repair(99, Mark::Applied).await.unwrap_err();
+        assert!(matches!(unknown, Error::Configuration(_)), "{unknown}");
+        migrator.repair(1, Mark::Applied).await.unwrap();
+        assert_eq!(state().await, MigrationState::Applied);
+        migrator.repair(1, Mark::Reverted).await.unwrap();
+        assert_eq!(state().await, MigrationState::Pending);
+    }
+}
+
+/// A schema dump records the migrations it names; a newer one still runs.
+#[tokio::test]
+async fn a_schema_records_the_versions_it_names() {
+    for db in dbs("own_mg_dump").await {
+        let all = Migrations::new()
+            .add(1, "books", F(|_| {}))
+            .add(2, "shops", F(|_| {}))
+            .add(3, "later", F(|_| {}));
+        let migrator = Migrator::new(&db, all);
+        let schema: fn(&mut Schema) = |s| {
+            s.versions([1, 2]);
+            s.create_table("books", |t| {
+                t.id();
+            });
+        };
+        migrator.load_schema(schema).await.unwrap();
+        let states: Vec<_> = migrator.status().await.unwrap();
+        let states: Vec<_> = states.iter().map(|s| s.state).collect();
+        let (applied, pending) = (MigrationState::Applied, MigrationState::Pending);
+        assert_eq!(states, [applied, applied, pending], "{:?}", db.dialect());
+        assert_eq!(number(&db, "SELECT count(*) FROM books").await, 0);
+    }
+}
+
+/// `reset` drops what is there, whoever made it, and starts again.
+#[tokio::test]
+async fn a_reset_drops_every_table_and_view() {
+    for db in dbs("own_mg_reset").await {
+        let migrator = Migrator::new(
+            &db,
+            Migrations::new().add(
+                1,
+                "books",
+                F(|s| {
+                    s.create_table("books", |t| {
+                        t.id();
+                    });
+                }),
+            ),
+        );
+        migrator.up().await.unwrap();
+        run(&db, "INSERT INTO books (id) VALUES (1)").await;
+        run(&db, "CREATE TABLE \"odd \"\"name\" (id integer)").await;
+        run(&db, "CREATE VIEW seen AS SELECT * FROM books").await;
+        assert_eq!(migrator.reset().await.unwrap().len(), 1);
+        assert_eq!(number(&db, "SELECT count(*) FROM books").await, 0);
+        for gone in ["\"odd \"\"name\"", "seen"] {
+            let sql = format!("SELECT * FROM {gone}");
+            let left = raw::execute(&sql).run().on(&db).await;
+            assert!(left.is_err(), "{:?}: {gone} stayed", db.dialect());
+        }
+    }
+}
+
+/// An imported migration that got another name since is still known by its version.
+#[tokio::test]
+async fn an_imported_migration_may_be_renamed() {
+    for db in dbs("own_mg_renamed").await {
+        run(&db, "CREATE TABLE seaql_migrations (version varchar NOT NULL PRIMARY KEY, applied_at bigint NOT NULL)").await;
+        run(
+            &db,
+            "INSERT INTO seaql_migrations VALUES ('m20220101_000001_users', 1700000000)",
+        )
+        .await;
+        let named = |name| Migrations::new().add(20_220_101_000_001, name, F(|_| {}));
+        Migrator::new(&db, named("users")).import().await.unwrap();
+        run(&db, "UPDATE schema_migrations SET name = 'people'").await;
+        let renamed = Migrator::new(&db, named("people"));
+        renamed.check_imported().await.unwrap();
+        assert!(renamed.up().await.unwrap().is_empty());
     }
 }

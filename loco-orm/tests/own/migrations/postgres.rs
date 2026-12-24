@@ -270,3 +270,22 @@ async fn an_enum_value_may_hold_two_dollars() {
                WHERE enumtypid = 'price'::regtype";
     assert_eq!(text(&db, sql).await.as_deref(), Some("cheap $$ a$"));
 }
+
+#[tokio::test]
+async fn a_materialized_view_is_dropped_and_made_again() {
+    let Some(db) = pg("own_mg_matview").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_materialized_view("ones", "SELECT 1::int8 AS n");
+    })
+    .await
+    .unwrap();
+    assert_eq!(number(&db, "SELECT n FROM ones").await, 1);
+    let change: fn(&mut Schema) = |s| s.drop_materialized_view("ones", "SELECT 1::int8 AS n");
+    up(&db, 2, change).await.unwrap();
+    let left = raw::execute("SELECT * FROM ones").run().on(&db).await;
+    assert!(left.is_err(), "the view stayed");
+    down(&db, 2, change).await.unwrap();
+    assert_eq!(number(&db, "SELECT n FROM ones").await, 1);
+}

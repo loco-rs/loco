@@ -187,6 +187,11 @@ async fn a_postgres_database_is_named_by_its_url() {
         1
     );
     assert!(!Db::create_database(&encoded, None).await.unwrap());
+    let user = Db::connect(&encoded).await.unwrap();
+    run(&user, "SELECT 1").await;
+    let in_use = Db::drop_database(&encoded).await.unwrap_err();
+    assert!(matches!(in_use, Error::Database(_)), "{in_use}");
+    user.close().await;
     assert!(Db::drop_database(&encoded).await.unwrap());
     assert!(!Db::drop_database(&encoded).await.unwrap());
     server.close().await;
@@ -547,7 +552,9 @@ async fn a_schema_cache_file_is_loaded() {
             .lazily_load_schema_cache(true);
         let warm = Db::connect_with(options).await.unwrap();
         assert_eq!(warm.schema_cache_size(), 0, "nothing asked yet");
+        assert!(!warm.schema_cache_loaded());
         warm.acquire().await.unwrap().verify().await.unwrap();
+        assert!(warm.schema_cache_loaded());
         assert_eq!(warm.schema_cache_size(), entries);
         warm.close().await;
     }
@@ -675,6 +682,107 @@ async fn a_statement_beside_an_open_guard_is_refused() {
         })
         .await;
         assert_eq!(ran.load(Ordering::Relaxed), 1);
+        db.close().await;
+    }
+}
+
+/// The error of a subscriber is what the statement answers.
+#[tokio::test]
+async fn a_subscriber_can_fail_a_statement() {
+    for db in dbs("own_tx_subscriber").await {
+        db.on_statement_fallible(|event| {
+            if event.sql().contains("forbidden") {
+                return Err(Error::Configuration("not that one".into()));
+            }
+            Ok(())
+        });
+        let run = async |sql: &str| raw::execute(sql).run().on(&db).await;
+        run("SELECT 1").await.unwrap();
+        let refused = run("SELECT 'forbidden'").await.unwrap_err();
+        assert!(refused.to_string().contains("not that one"), "{refused}");
+        db.close().await;
+    }
+}
+
+/// Rails `cancel_any_running_query`: a statement of any length ends with an error.
+#[tokio::test]
+async fn a_running_statement_can_be_cancelled() {
+    for db in dbs("own_tx_cancel").await {
+        let long = match db.dialect() {
+            Dialect::Postgres => "SELECT pg_sleep(60)",
+            _ => "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 30000000) SELECT max(x) FROM n",
+        };
+        for pin in [false, true] {
+            let on = if pin {
+                db.pinned().await.unwrap()
+            } else {
+                db.clone()
+            };
+            let canceller = on.canceller().await.unwrap();
+            canceller.cancel().await;
+            let started = std::time::Instant::now();
+            let task = on.clone();
+            let task = tokio::spawn(async move { raw::execute(long).run().on(&task).await });
+            let ended = eventually(async || {
+                canceller.cancel().await;
+                task.is_finished()
+            })
+            .await;
+            assert!(ended, "{:?}: it still runs", db.dialect());
+            assert!(
+                task.await.unwrap().is_err(),
+                "after {:?}",
+                started.elapsed()
+            );
+            if pin {
+                on.unpin().await.ok();
+            }
+        }
+        db.close().await;
+    }
+}
+
+/// Rails `reset!`: the settings of the session are gone, those of the configuration are not.
+#[tokio::test]
+async fn a_reset_connection_has_no_settings() {
+    for db in dbs("own_tx_reset").await.into_iter().skip(1) {
+        let connection = db.acquire().await.unwrap();
+        let set = async |sql: &str| raw::execute(sql).run().on(&connection).await.unwrap();
+        let shown = async || {
+            let sql = "SELECT current_setting('statement_timeout')";
+            let row = raw::query::<(String,)>(sql).one().on(&connection).await;
+            row.unwrap().0
+        };
+        let before = shown().await;
+        set("SET statement_timeout TO 98765").await;
+        assert_eq!(shown().await, "98765ms");
+        connection.reset().await.unwrap();
+        assert_eq!(shown().await, before);
+        drop(connection);
+        db.close().await;
+    }
+}
+
+/// `reconnect!` opens another session, and brings back a connection that was closed.
+#[tokio::test]
+async fn a_connection_can_be_opened_again() {
+    for db in dbs("own_tx_reconnect").await {
+        let connection = db.acquire().await.unwrap();
+        if db.dialect() == Dialect::Postgres {
+            let sql = "SELECT pg_backend_pid()::int8";
+            let pid = async || {
+                let row = raw::query::<(i64,)>(sql).one().on(&connection).await;
+                row.unwrap().0
+            };
+            let before = pid().await;
+            connection.reconnect().await.unwrap();
+            assert_ne!(pid().await, before);
+        }
+        connection.disconnect().await;
+        assert!(!connection.is_active().await);
+        connection.reconnect().await.unwrap();
+        assert!(connection.is_active().await, "{:?}", db.dialect());
+        drop(connection);
         db.close().await;
     }
 }

@@ -219,3 +219,37 @@ fn an_integer_shard_key_keeps_its_number() {
     assert_eq!(ShardKey::int(42).as_int(), Some(42));
     assert_eq!(ONE.as_int(), None);
 }
+
+#[test]
+fn shard_swapping_is_prohibited_for_the_bases_named() {
+    let (own, other) = (Base("Own"), Base("Other"));
+    let plain = Scope::new().role(Role::Reading).shard(ONE);
+    assert!(!plain.shard_swapping_prohibited(own));
+    let one = plain.on(&[own]).prohibit_shard_swapping();
+    assert!(one.shard_swapping_prohibited(own));
+    assert!(!one.shard_swapping_prohibited(other));
+    let every = plain.on(&[own, other]).prohibit_shard_swapping();
+    assert!(every.shard_swapping_prohibited(own) && every.shard_swapping_prohibited(other));
+}
+
+/// Rails: an abstract class has no table, so no columns either.
+#[tokio::test]
+async fn an_abstract_class_has_no_table() {
+    let db = memory().await;
+    let base = Base::APPLICATION_RECORD;
+    assert_eq!(base.table_name(), None);
+    let refused = base.columns_hash(&db).await.unwrap_err();
+    assert!(
+        matches!(refused, Error::TableNotSpecified { .. }),
+        "{refused}"
+    );
+    assert!(base.attribute_names(&db).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_route_is_named_by_base_shard_and_role() {
+    let registry = Registry::new().connect(Base::ROOT, ONE, memory().await);
+    let scope = Scope::new().shard(ONE).role(Role::Reading);
+    let routed = registry.route(Base::ROOT, &scope).unwrap();
+    assert_eq!(routed.label(), "ActiveRecord::Base:one:reading");
+}

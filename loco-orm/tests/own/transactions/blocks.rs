@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use loco_orm::exec::{Current, Deferred, Executor};
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Op, Transaction, TxOptions};
+use loco_orm::{raw, ConnectOptions, Db, Dialect, Error, Isolation, Op, Transaction, TxOptions};
 
+use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File, Log};
 
 /// Queue a job the way a job queue does inside a transaction: sent once the work around it is kept.
@@ -236,5 +237,93 @@ async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
         assert_eq!(committed.iter().filter(|t| **t == title).count(), 1);
         db.close().await;
         other.close().await;
+    }
+}
+
+/// An open guard holds back the statements of its own database only.
+#[tokio::test]
+async fn a_guard_on_another_database_is_no_concern() {
+    let all = dbs("own_tx_other").await;
+    let other = dbs("own_tx_other_too").await.swap_remove(0);
+    for db in all {
+        db.scope(async {
+            let tx = other.begin().await.unwrap();
+            assert_eq!(Line::query().count().await.unwrap(), 0);
+            tx.rollback().await.unwrap();
+        })
+        .await;
+        db.close().await;
+    }
+}
+
+#[model(table_name = "own_posts")]
+#[has_many(notes: Note, foreign_key = post_id)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub updated_at: Timestamp,
+}
+
+#[model(table_name = "own_notes")]
+#[belongs_to(post: Post, touch)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub post_id: Id<Post>,
+}
+
+/// `no_touching` holds inside the transaction a save opens for itself.
+#[tokio::test]
+async fn a_save_under_no_touching_leaves_its_parent() {
+    const THEN: &str = "2001-02-03T04:05:06Z";
+    for db in dbs("own_tx_untouched").await {
+        let (id, time) = match db.dialect() {
+            Dialect::Postgres => ("BIGSERIAL PRIMARY KEY", "TIMESTAMPTZ"),
+            _ => ("INTEGER PRIMARY KEY", "TEXT"),
+        };
+        run(
+            &db,
+            &format!("CREATE TABLE own_posts (id {id}, updated_at {time} NOT NULL)"),
+        )
+        .await;
+        run(
+            &db,
+            &format!("CREATE TABLE own_notes (id {id}, post_id BIGINT NOT NULL)"),
+        )
+        .await;
+        run(
+            &db,
+            &format!("INSERT INTO own_posts (updated_at) VALUES ('{THEN}')"),
+        )
+        .await;
+        let post = async || Post::query().first().on(&db).await.unwrap().unwrap();
+        let first = post().await;
+        let quiet = db.no_touching::<Post>();
+        let note = || Note::new().set(Note::post_id, first.id).create();
+        note().on(&quiet).await.unwrap();
+        assert_eq!(post().await.updated_at, first.updated_at);
+        note().on(&db).await.unwrap();
+        assert_ne!(post().await.updated_at, first.updated_at);
+        db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_transaction_has_the_isolation_asked_for() {
+    let levels = [
+        (Isolation::ReadUncommitted, "read uncommitted"),
+        (Isolation::ReadCommitted, "read committed"),
+        (Isolation::RepeatableRead, "repeatable read"),
+        (Isolation::Serializable, "serializable"),
+    ];
+    for db in dbs("own_tx_level").await.into_iter().skip(1) {
+        for (level, wanted) in levels {
+            assert_eq!(level.sql().to_lowercase(), wanted);
+            let options = TxOptions::new().isolation(level);
+            let tx = db.begin_with(options).await.unwrap();
+            let sql = "SELECT current_setting('transaction_isolation')";
+            let (now,) = raw::query::<(String,)>(sql).one().on(&tx).await.unwrap();
+            assert_eq!(now, wanted);
+            tx.rollback().await.unwrap();
+        }
+        db.close().await;
     }
 }
