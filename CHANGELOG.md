@@ -236,6 +236,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
+- Every bulk change of a child row moves its `lock_version` where Rails moves it: `dependent = nullify`, a nullified `through`, a soft `delete_all` and `cascade` of a changed key. An edit made on a stale copy is refused instead of undoing the change.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed

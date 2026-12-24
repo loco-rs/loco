@@ -409,6 +409,8 @@ for every writer, and costs no round trip. Use the relation option
 `dependent = delete | nullify | restrict` only when the schema is not yours ([section 7.3](#73-the-schema-is-yours)).
 `dependent = delete` loads each child and destroys it, so the child model's hooks run;
 `dependent = delete_all` is one `DELETE` for all children and runs no hooks ([section 8.1](#81-options)).
+`dependent = nullify` is one `UPDATE` for all children; it moves a child's `#[lock_version]`, so a copy
+read before is refused as stale.
 
 ## 4. Advanced relations
 
@@ -993,10 +995,7 @@ The `n_plus_one_only` mode and propagation into nested includes are [association
 | `record.related(R)` | `Query<Target>` scoped to the record |
 | `query.includes(R)` | load for every row |
 | `R.includes(nested)` | nested load |
-| `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads |
-| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` ([writes, section 115](writes.md#115-soft-delete)) | refine what `includes` loads |
-| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
-| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
+| `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads ([soft delete](writes.md#115-soft-delete)) |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload_onto(rows).on(db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |

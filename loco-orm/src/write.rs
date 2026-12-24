@@ -142,6 +142,21 @@ fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
     base.binary(BinOp::Add, Node::Bind(one))
 }
 
+/// The `SET` a write of rows it has not read adds for a locked model, as Rails' `update_all` does
+/// (`COALESCE(lock, 0) + 1`; the `COALESCE` only when the column can hold NULL). `None` for a
+/// model without `#[lock_version]`.
+fn lock_moved<M: Model>() -> Option<(&'static str, Node)> {
+    let column = M::LOCK_VERSION?;
+    let info = crate::model::column_info(M::COLUMNS, column);
+    let logical = info.map_or(LogicalType::Integer, |c| c.logical);
+    let current = match (info.is_some_and(|c| c.nullable), logical) {
+        (true, logical) => Bind::Null(logical),
+        (false, LogicalType::BigInt) => Bind::I64(0),
+        _ => Bind::I32(0),
+    };
+    Some((column, bumped::<M>(column, &current)))
+}
+
 /// The value [`bumped`] leaves in a lock column that held `current` (NULL counts as 0); `None`
 /// when it would overflow.
 fn bumped_value(current: &Bind) -> Option<Bind> {
@@ -1605,13 +1620,7 @@ where
             sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
         }
     }
-    if let Some(lock) = P::LOCK_VERSION {
-        let wide = P::COLUMNS
-            .iter()
-            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
-        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
-        sets.push((lock, bumped::<P>(lock, &current)));
-    }
+    sets.extend(lock_moved::<P>());
     let listens = P::HOOKED || P::TOUCHES;
     let ast = UpdateAst {
         table: P::TABLE,
@@ -1813,14 +1822,10 @@ where
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
-    if let Some(lock) = P::LOCK_VERSION
-        && lock != column
+    if let Some(moved) = lock_moved::<P>()
+        && moved.0 != column
     {
-        let wide = P::COLUMNS
-            .iter()
-            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
-        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
-        sets.push((lock, bumped::<P>(lock, &current)));
+        sets.push(moved);
     }
     if stamp {
         let now = db.now();
@@ -1987,7 +1992,7 @@ where
                 hop.to_table,
                 filter,
                 how,
-                soft.map(|marker| soft_sets::<R::Target>(marker, db.now())),
+                soft.map(|marker| soft_all_sets::<R::Target>(marker, db.now())),
                 || {
                     let mut sets: Vec<(&'static str, Node)> = hop
                         .to_cols()
@@ -2004,6 +2009,11 @@ where
                         && table == hop.to_table
                     {
                         sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
+                    }
+                    // A `has_many` is `update_all`, which moves the version; a `has_one` is
+                    // `update_columns`, which does not.
+                    if R::KIND != "has_one" {
+                        sets.extend(lock_moved::<R::Target>());
                     }
                     sets
                 },
@@ -2132,13 +2142,15 @@ where
             how,
             soft_join
                 .filter(|_| softly)
-                .map(|marker| soft_sets::<T::Target>(marker, db.now())),
+                .map(|marker| soft_all_sets::<T::Target>(marker, db.now())),
             || {
                 let logical = <T::Target as Model>::COLUMNS
                     .iter()
                     .find(|c| c.name == first.from_col)
                     .map_or(LogicalType::BigInt, |c| c.logical);
-                vec![(first.from_col, Node::Bind(Bind::Null(logical)))]
+                let mut sets = vec![(first.from_col, Node::Bind(Bind::Null(logical)))];
+                sets.extend(lock_moved::<T::Target>());
+                sets
             },
             db.dialect(),
         )?;
@@ -2907,7 +2919,7 @@ pub struct Changes<M, T> {
     /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
-    cascades: Vec<crate::load::Hop>,
+    cascades: Vec<assoc::KeyCascade>,
     /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
     scope: Option<Node>,
     _target: PhantomData<fn() -> T>,
@@ -3669,7 +3681,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         mut self,
         _relation: R,
     ) -> Self {
-        self.cascades.push(assoc::one_hop::<R>());
+        self.cascades.push(assoc::KeyCascade::of::<R>());
         self
     }
 
@@ -3979,11 +3991,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             Box::pin(stored.__count_parents(Some(&record), 0, !no_touch, &Erased::new(db))).await?;
         }
-        for hop in &cascades {
+        for cascade in &cascades {
             Box::pin(assoc::cascade_key::<M, _>(
                 &record,
                 &stored,
-                hop,
+                cascade,
                 &Erased::new(db),
             ))
             .await?;
@@ -4237,11 +4249,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        if let Some(column) = M::LOCK_VERSION
+        if let Some(moved) = lock_moved::<M>()
             && !keep_lock
-            && !sets.iter().any(|(name, _)| *name == column)
+            && !sets.iter().any(|(name, _)| *name == moved.0)
         {
-            sets.push((column, bumped::<M>(column, &Bind::I32(0))));
+            sets.push(moved);
         }
         if let Some(mut select) = from_join {
             // The aliased target row is the `FROM` copy that matched the filter.
@@ -5029,6 +5041,13 @@ fn soft_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static st
     sets
 }
 
+/// [`soft_sets`] for rows the write has not read: a lock version moves too.
+fn soft_all_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static str, Node)> {
+    let mut sets = soft_sets::<M>(marker, now);
+    sets.extend(lock_moved::<M>());
+    sets
+}
+
 /// `delete_all`: `DELETE … WHERE`, or on a `#[soft_delete]` model one `UPDATE` setting
 /// the marker (and `updated_at`, and bumping a lock version) of the rows not yet marked.
 pub(crate) async fn delete_matching<M: Model, E: Executor>(
@@ -5074,10 +5093,7 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
-            let mut sets = soft_sets::<M>(marker, db.now());
-            if let Some(column) = M::LOCK_VERSION {
-                sets.push((column, bumped::<M>(column, &Bind::I32(0))));
-            }
+            let sets = soft_all_sets::<M>(marker, db.now());
             crate::render::update(
                 &UpdateAst {
                     table: M::TABLE,

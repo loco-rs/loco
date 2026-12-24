@@ -27,6 +27,7 @@ mod faultproxy;
 mod at_features_b;
 mod be_pool_stat;
 mod begin_guard;
+mod bulk_lock_version;
 mod carried_callbacks;
 mod connect_errors;
 mod current_db;

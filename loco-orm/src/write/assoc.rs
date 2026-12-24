@@ -373,12 +373,28 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
+/// A child link [`cascade_key`] rewrites, with the `SET` that moves the child's lock version.
+#[derive(Clone, Debug)]
+pub(super) struct KeyCascade {
+    hop: Hop,
+    lock: Option<(&'static str, Node)>,
+}
+
+impl KeyCascade {
+    pub(super) fn of<R: Relation>() -> Self {
+        Self {
+            hop: one_hop::<R>(),
+            lock: super::lock_moved::<R::Target>(),
+        }
+    }
+}
+
 /// `UPDATE table SET to = <new> WHERE to = <old>` for the link columns the owner's write
 /// changed (`Changes::cascade`).
 pub(super) async fn cascade_key<M: Model, E: Executor>(
     before: &M,
     after: &M,
-    hop: &Hop,
+    KeyCascade { hop, lock }: &KeyCascade,
     db: &E,
 ) -> Result<()> {
     let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
@@ -417,6 +433,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     if let Some(scope) = hop.scope.filter.clone() {
         filter = filter.map(|f| f.and(scope));
     }
+    sets.extend(lock.clone());
     let ast = crate::ast::UpdateAst {
         table,
         sets,
@@ -2153,12 +2170,7 @@ where
         .into_iter()
         .map(|column| (column, Node::Bind(null_bind::<R::Join>(column))))
         .collect();
-    if let Some(column) = <R::Join as Model>::LOCK_VERSION {
-        sets.push((
-            column,
-            super::bumped::<R::Join>(column, &Bind::Null(LogicalType::Integer)),
-        ));
-    }
+    sets.extend(super::lock_moved::<R::Join>());
     let statement = crate::render::update(
         &UpdateAst {
             table: <R::Join as Model>::TABLE,
