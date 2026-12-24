@@ -41,10 +41,9 @@ pub fn vars(rrgen: &RRgen, columns: &[Column]) -> Value {
 fn value(rrgen: &RRgen, col: &Column, row: usize) -> Option<(String, String)> {
     let value = match &col.kind {
         ColumnKind::Scalar(scalar) => scalar_value(scalar, col.unique, row)?,
-        ColumnKind::Array(_) if col.unique => return None,
+        // Two rows, and the one a request test makes, would share the value.
+        ColumnKind::Array(_) | ColumnKind::Reference { .. } if col.unique => return None,
         ColumnKind::Array(_) => "[]".to_string(),
-        // Two rows, and the one a request test makes, would share the key.
-        ColumnKind::Reference { .. } if col.unique => return None,
         ColumnKind::Reference { target, fk_field } => {
             // A label goes under the key's name without `_id`.
             let relation = match fk_field {
