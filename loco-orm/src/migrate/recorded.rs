@@ -539,7 +539,6 @@ pub enum RecordedOp {
         /// `remove_column(.., if_exists: true)`.
         if_exists: bool,
     },
-    /// `rename_column(table, from, to)`; the inverse swaps the names.
     /// `remove_columns`: the inverse, `AddColumns`, needs the definition.
     RemoveColumns {
         /// The table the columns are taken from.
@@ -556,6 +555,7 @@ pub enum RecordedOp {
         /// The columns added.
         columns: Vec<ColumnSpec>,
     },
+    /// `rename_column(table, from, to)`; the inverse swaps the names.
     RenameColumn {
         /// The table holding the column (Rails `rename_column` first argument).
         table: String,
