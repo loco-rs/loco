@@ -344,7 +344,18 @@ pub async fn run_scheduler<H: Hooks>(
     let task_span = tracing::span!(tracing::Level::DEBUG, "scheduler_jobs");
     let _guard = task_span.enter();
 
+    let nothing = match (&name, &tag) {
+        (Some(name), _) => Some(format!("no scheduled job named `{name}`")),
+        (None, Some(tag)) => Some(format!("no scheduled job with the tag `{tag}`")),
+        (None, None) => None,
+    };
     let scheduler = scheduler::<H>(app_context, config, name, tag)?;
+    if let Some(nothing) = nothing.filter(|_| scheduler.jobs.is_empty()) {
+        return Err(Error::IO(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            nothing,
+        )));
+    }
     if list {
         say!("{scheduler}");
         Ok(())
@@ -406,6 +417,19 @@ fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
         }
         other => other,
     }
+}
+
+/// A folder named with `--from` exists. The default one may not: an app need
+/// not have seeds or fixtures.
+#[cfg(loco_db)]
+fn must_be_folder(from: &Path, default: &str) -> Result<()> {
+    if from.is_dir() || from == Path::new(default) {
+        return Ok(());
+    }
+    Err(Error::IO(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!("no folder `{}`", from.display()),
+    )))
 }
 
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
@@ -532,6 +556,9 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
             // Before `--reset` empties the database.
             refuse_old_seeds(Path::new(""), &from)?;
+            if !dump {
+                must_be_folder(&from, SEED_DIR)?;
+            }
 
             if dump {
                 H::dump(app_context, &from).await?;
@@ -576,8 +603,9 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::FixturesLoad(from) => {
             db::check_imported::<H>(&app_context.db).await?;
+            must_be_folder(&from, "tests/fixtures")?;
             let loaded = db::load_fixtures(&app_context.db, &from).await?;
-            println!("Loaded {loaded} fixture rows from '{}'", from.display());
+            say!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
         RunDbCommand::MigrationsImport { dry_run } => {
             db::import_migrations::<H>(&app_context.db, dry_run).await?;
@@ -605,6 +633,10 @@ pub async fn create_context<H: Hooks>(
 pub(crate) enum Pinned {
     /// A pool.
     No,
+    /// Not at all: the server cannot be reached. For a command that reads the
+    /// app and not its database (`middleware`, `doctor`).
+    #[cfg(all(loco_db, feature = "cli"))]
+    Offline,
     /// One transaction that is never committed: a test's database
     /// ([`loco_orm::Db::pinned`]).
     #[cfg(all(loco_db, feature = "testing"))]
@@ -613,6 +645,43 @@ pub(crate) enum Pinned {
     /// console's database ([`loco_orm::Db::pinned_protected`]).
     #[cfg(all(loco_db, feature = "console"))]
     Protected(loco_orm::Protection),
+}
+
+impl Pinned {
+    const fn is_offline(self) -> bool {
+        #[cfg(all(loco_db, feature = "cli"))]
+        return matches!(self, Self::Offline);
+        #[cfg(not(all(loco_db, feature = "cli")))]
+        return false;
+    }
+
+    #[cfg(loco_db)]
+    async fn open(
+        self,
+        config: &crate::config::Database,
+        clock: &crate::clock::Clock,
+    ) -> Result<loco_orm::Db> {
+        if self.is_offline() {
+            db::offline(config).await
+        } else {
+            db::open(config, clock).await
+        }
+    }
+
+    /// `db` as this says.
+    #[cfg(loco_db)]
+    #[allow(clippy::unused_async)]
+    async fn pin(self, db: loco_orm::Db) -> Result<loco_orm::Db> {
+        Ok(match self {
+            Self::No => db,
+            #[cfg(feature = "cli")]
+            Self::Offline => db,
+            #[cfg(feature = "testing")]
+            Self::Yes => db.pinned().await?,
+            #[cfg(feature = "console")]
+            Self::Protected(protection) => db.pinned_protected(protection).await?,
+        })
+    }
 }
 
 /// Warn about a configuration that works badly, and refuse one that cannot work.
@@ -657,8 +726,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Built before the database (and the cache) so every one of them reads the
     // app's clock.
     let clock = crate::clock::Clock::system();
+    let offline = pinned.is_offline();
     #[cfg(loco_db)]
-    let db = db::open(&config.database, &clock).await?;
+    let db = pinned.open(&config.database, &clock).await?;
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
@@ -670,13 +740,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Everything built from here on (the cache, the hooks, the router) holds
     // the pinned handle, so all of it runs inside its transaction.
     #[cfg(loco_db)]
-    let db = match pinned {
-        Pinned::No => db,
-        #[cfg(feature = "testing")]
-        Pinned::Yes => db.pinned().await?,
-        #[cfg(feature = "console")]
-        Pinned::Protected(protection) => db.pinned_protected(protection).await?,
-    };
+    let db = pinned.pin(db).await?;
     #[cfg(not(loco_db))]
     let _ = pinned;
 
@@ -698,7 +762,12 @@ pub(crate) async fn create_context_on<H: Hooks>(
         ));
     }
 
-    let queue_provider = bgworker::create_queue_provider(&config).await?;
+    // The queue is often in the same database.
+    let queue_provider = if offline {
+        None
+    } else {
+        bgworker::create_queue_provider(&config).await?
+    };
     #[cfg(loco_db)]
     let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
     #[cfg(not(loco_db))]

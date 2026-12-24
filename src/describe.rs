@@ -263,7 +263,10 @@ impl ModelInfo {
                     name: c.name,
                     ty: c.logical.name().into_owned(),
                     nullable: c.nullable,
-                    default: c.has_default,
+                    // The app sets the timestamps, not the database.
+                    default: c.has_default
+                        && !M::CREATED_AT.contains(&c.name)
+                        && !M::UPDATED_AT.contains(&c.name),
                     primary_key: c.primary_key,
                     encrypted: c.encryption.is_some(),
                 })

@@ -17,6 +17,7 @@ use crate::{
     app::Hooks,
     cli::{output::CliError, Audit},
     environment::Environment,
+    say::say,
     Error, Result,
 };
 
@@ -42,7 +43,7 @@ pub(super) fn run<H: Hooks>(
 ) -> std::result::Result<(), CliError> {
     let mode = prepared.mode();
     let prompt = prompt(prepared.environment(), mode);
-    println!("{}", banner(prepared.environment(), mode));
+    say!("{}", banner(prepared.environment(), mode));
     let mut session = prepared.session::<H>();
     if std::io::stdin().is_terminal() {
         session.stop_line_on_ctrl_c()?;

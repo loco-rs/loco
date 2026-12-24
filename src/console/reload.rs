@@ -58,6 +58,7 @@ impl Binary {
     #[cfg(unix)]
     pub(super) fn restart(&self) -> Error {
         use std::os::unix::process::CommandExt;
+        crate::cli::output::release_stdout();
         Command::new(&self.path)
             .args(env::args_os().skip(1))
             .exec()

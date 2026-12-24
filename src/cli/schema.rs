@@ -10,6 +10,7 @@ use clap::Command;
 use serde_json::{json, Value};
 
 use super::output::ExitCode;
+use crate::environment::DEFAULT_ENVIRONMENT;
 
 /// What one command promises.
 pub struct Spec {
@@ -66,14 +67,19 @@ pub const SPECS: &[Spec] = &[
     streaming("scheduler"),
     spec("logs", &[("logs", "array")]),
     mutating("db create", &[("created", "boolean")]),
+    mutating("db drop", &[("dropped", "boolean")]),
     spec("db status", OUTPUT),
     mutating("db *", OUTPUT),
     spec("routes", &[("routes", "array"), ("unlisted", "array")]),
     spec("middleware", &[("middleware", "array")]),
-    // A task's own `println!` is stdout, not `say!`: under `--json` it comes
-    // before the object. A task that must be scriptable prints nothing, or
-    // to stderr; `--json` goes before the task's arguments or after.
+    // A task's own `println!` goes to stderr under `--json`.
     mutating("task", OUTPUT),
+    spec("jobs list", &[("jobs", "array")]),
+    spec("jobs show", &[("job", "object")]),
+    mutating("jobs retry", &[("retried", "number")]),
+    mutating("jobs dump", &[("path", "string")]),
+    // `path` with `--dump`.
+    mutating("jobs purge", &[("output", "array"), ("path", "string")]),
     mutating("jobs *", OUTPUT),
     mutating("generate *", OUTPUT),
     mutating(
@@ -111,9 +117,8 @@ pub const SPECS: &[Spec] = &[
         "eval",
         &[("value", "any"), ("sql", "array"), ("ms", "number")],
     ),
-    // The script's output is its own.
     #[cfg(all(feature = "console", loco_db))]
-    streaming("runner"),
+    mutating("runner", OUTPUT),
     // `--fix` answers with `fixes`, the file comparison with `files`.
     Spec {
         interactive: true,
@@ -148,6 +153,7 @@ pub const SPECS: &[Spec] = &[
         &[
             ("version", "string"),
             ("exit_codes", "object"),
+            ("error", "object"),
             ("global_args", "array"),
             ("commands", "array"),
         ],
@@ -234,6 +240,15 @@ pub fn error_schema() -> Value {
 }
 
 fn arg_json(arg: &clap::Arg) -> Value {
+    let mut default: Vec<String> = arg
+        .get_default_values()
+        .iter()
+        .map(|v| v.to_string_lossy().to_string())
+        .collect();
+    // Resolved after parsing (`LOCO_ENV` comes first), so clap does not know it.
+    if arg.get_id() == "environment" {
+        default.push(DEFAULT_ENVIRONMENT.to_string());
+    }
     json!({
         "name": arg.get_id().as_str(),
         "long": arg.get_long(),
@@ -244,21 +259,34 @@ fn arg_json(arg: &clap::Arg) -> Value {
         "takes_value": arg.get_action().takes_values(),
         "multiple": arg.get_num_args().is_some_and(|r| r.max_values() > 1),
         "value_name": arg.get_value_names().map(|v| v.iter().map(ToString::to_string).collect::<Vec<_>>()),
-        "default": arg.get_default_values().iter().map(|v| v.to_string_lossy().to_string()).collect::<Vec<_>>(),
+        "default": default,
         "possible_values": arg.get_possible_values().iter().map(|v| v.get_name().to_string()).collect::<Vec<_>>(),
     })
 }
 
-fn user_args(cmd: &Command) -> Vec<Value> {
-    cmd.get_arguments()
-        .filter(|a| !matches!(a.get_id().as_str(), "help" | "version"))
-        .map(arg_json)
-        .collect()
+/// The arguments of the command at `path`: its own, and those that its parents
+/// give to every command under them (`db -v`).
+fn user_args(root: &Command, path: &str) -> Vec<Value> {
+    let mut args = Vec::new();
+    let mut cmd = root;
+    let mut names = path.split(' ').peekable();
+    while let Some(sub) = names.next().and_then(|name| cmd.find_subcommand(name)) {
+        let last = names.peek().is_none();
+        args.extend(
+            sub.get_arguments()
+                .filter(|a| last || a.is_global_set())
+                .filter(|a| !matches!(a.get_id().as_str(), "help" | "version"))
+                .map(arg_json),
+        );
+        cmd = sub;
+    }
+    args
 }
 
-/// The document `help --json` prints.
+/// The document `help --json` prints: of the command `of` and those under it,
+/// or of them all when `of` is empty.
 #[must_use]
-pub fn document(root: &Command, version: &str) -> Value {
+pub fn document(root: &Command, version: &str, of: &str) -> Value {
     let global_args: Vec<Value> = root
         .get_arguments()
         .filter(|a| a.is_global_set() && !matches!(a.get_id().as_str(), "help" | "version"))
@@ -266,12 +294,18 @@ pub fn document(root: &Command, version: &str) -> Value {
         .collect();
     let commands: Vec<Value> = leaves(root)
         .into_iter()
+        .filter(|(path, _)| {
+            of.is_empty()
+                || path
+                    .strip_prefix(of)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
         .map(|(path, cmd)| {
             let spec = find(&path);
             json!({
                 "name": path,
                 "about": cmd.get_about().map(ToString::to_string),
-                "args": user_args(cmd).into_iter()
+                "args": user_args(root, &path).into_iter()
                     .filter(|a| !a["long"].as_str().is_some_and(|l| l == "json" || l == "yes" || l == "environment"))
                     .collect::<Vec<_>>(),
                 "output": spec.map(schema_of),

@@ -56,7 +56,7 @@ With `--json`: `output` (array)
 
 Drop the database
 
-With `--json`: `output` (array)
+With `--json`: `dropped` (boolean)
 
 ## `cargo loco db migrate`
 
@@ -204,7 +204,7 @@ Lists jobs, newest first
 - `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--limit <LIMIT>`: At most this many jobs (default `100`)
 
-With `--json`: `output` (array)
+With `--json`: `jobs` (array)
 
 ## `cargo loco jobs show <ID>`
 
@@ -212,7 +212,7 @@ Shows one job: its arguments, attempts and last error
 
 - `<ID>`: The job's id
 
-With `--json`: `output` (array)
+With `--json`: `job` (object)
 
 ## `cargo loco jobs cancel`
 
@@ -236,7 +236,7 @@ Deletes jobs based on their age in days
 - `--status <STATUS>`: Statuses to delete, comma separated. Defaults to the finished ones (completed, failed, cancelled); queued and processing jobs are only deleted when named here (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--dump <DUMP>`: Saves the details of jobs into a file before deleting them
 
-With `--json`: `output` (array)
+With `--json`: `output` (array), `path` (string)
 
 ## `cargo loco jobs dump`
 
@@ -245,7 +245,7 @@ Saves the details of all jobs to files in the specified folder
 - `--status <STATUS>`: Limits the jobs being saved to those with specific criteria like completed or queued (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `-f, --folder <FOLDER>`: Folder to save the job files (default: current directory) (default `.`)
 
-With `--json`: `output` (array)
+With `--json`: `path` (string)
 
 ## `cargo loco jobs import`
 
@@ -263,7 +263,7 @@ Distinct from `requeue`, which only rescues jobs stranded in `processing` by a c
 
 - `--id <ID>`: Retry only this job. Omit to retry every failed job
 
-With `--json`: `output` (array)
+With `--json`: `retried` (number)
 
 ## `cargo loco jobs requeue`
 
@@ -464,7 +464,7 @@ Describe every command, its arguments and what it prints (`--json` for the machi
 
 - `[COMMAND]...`: The command to show, e.g. `db migrate`
 
-With `--json`: `version` (string), `exit_codes` (object), `global_args` (array), `commands` (array)
+With `--json`: `version` (string), `exit_codes` (object), `error` (object), `global_args` (array), `commands` (array)
 
 ## `cargo loco config`
 
@@ -513,6 +513,8 @@ Compile a Rust file against the app and run it, with `ctx` and `db` in scope
 
 - `<SOURCE>`: A Rust file, `-` for standard input, or the code itself
 - `[ARGS]...`: Passed to the script as `args`
+
+With `--json`: `output` (array)
 
 ## `cargo loco watch`
 

@@ -359,6 +359,12 @@ pub async fn check_wiring<H: crate::app::Hooks>(
     Ok(wiring::check::<H>(root))
 }
 
+/// [`check_wiring`] for the command line, which has no context to give.
+#[cfg(feature = "cli")]
+pub(crate) fn wiring_checks<H: crate::app::Hooks>(root: &std::path::Path) -> Vec<Check> {
+    wiring::check::<H>(root)
+}
+
 /// Records that a job was registered in `Hooks::jobs`. Does nothing outside
 /// `check_wiring`.
 pub(crate) fn record_job(type_name: &str) {

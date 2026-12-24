@@ -154,6 +154,7 @@ compression-full = ["tower-http/compression-full"]
 # only) from `loco-gen`. Off only for embedding Loco as a library.
 cli = [
     "dep:clap",
+    "dep:rustix",
     "dep:loco-gen",
     "loco-gen/app-update",
     "dep:loco-new",
@@ -374,6 +375,12 @@ duct = { version = "1.0.0" }
 
 [package.metadata.docs.rs]
 features = ["testing", "testing-html", "postgres", "oauth"]
+
+# `cli` only: under `--json` stdout is kept for the one object, whatever a task
+# or a program the command starts prints. Already in the tree through tokio's
+# and tempfile's dependencies.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "stdio"], optional = true }
 
 [build-dependencies]
 # The `loco` CLI's library, for the templates `app update` compares with. Exactly

@@ -8,11 +8,8 @@
 //! - a failure is `{"ok":false,"error":{"code","message"[,"hint"]}}` with a
 //!   snake_case code and an exit status of 1, 2, 3 or 4 as documented;
 //! - nothing prompts: a command that needs a question answered exits 3;
-//! - the commands that read state run for real; the ones that change state
-//!   or never return are checked statically by the lib's `cli::tests`.
-//!
-//! Known exception, documented in `cli/schema.rs`: a task body's own
-//! `println!` reaches stdout.
+//! - every command of `help --json` runs for real, in a copy of the app
+//!   (`every_command_prints_one_json_object`); a new command needs a row there.
 //!
 //! The static half (a spec for every command, `--json`/`--yes` everywhere)
 //! lives in `src/cli.rs` and runs with the lib tests.
@@ -140,6 +137,9 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         .iter()
         .find(|c| c["name"] == command)
         .unwrap_or_else(|| panic!("`{command}` is not in `help --json`"));
+    if spec["streaming"] == true {
+        return;
+    }
     let props = spec["output"]["properties"].as_object().unwrap();
     for (name, schema) in props {
         if name == "ok" {
@@ -149,7 +149,10 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         let Some(field) = value.get(name) else {
             continue;
         };
-        let want = schema["type"].as_str().unwrap();
+        // The empty schema, for a field of any type.
+        let Some(want) = schema["type"].as_str() else {
+            continue;
+        };
         let got = match field {
             Value::String(_) => "string",
             Value::Bool(_) => "boolean",
@@ -161,6 +164,12 @@ fn check_against_help(help: &Value, command: &str, value: &Value) {
         assert!(
             got == want || got == "null",
             "`{command}`.{name}: {got}, want {want}"
+        );
+    }
+    for name in value.as_object().unwrap().keys() {
+        assert!(
+            props.contains_key(name),
+            "`{command}` prints `{name}`, which `help --json` does not name: {value}"
         );
     }
 }
@@ -1073,4 +1082,394 @@ fn a_task_ends_after_the_jobs_it_started() {
         "--json",
     ]);
     assert!(without.contains("\"n\":0"), "{without}");
+}
+
+/// A copy of the example app, with a queue and a folder of its own, for the
+/// commands that write files or change the database.
+struct AppCopy {
+    dir: PathBuf,
+    uri: String,
+}
+
+impl AppCopy {
+    fn new(name: &str, uri: Option<String>) -> Self {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_name() == "target" {
+                    continue;
+                }
+                if entry.file_type().unwrap().is_dir() {
+                    copy(&entry.path(), &to.join(entry.file_name()));
+                } else {
+                    std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+                }
+            }
+        }
+        let dir = scratch().join(name);
+        copy(&example(), &dir);
+        let edit = |file: &str, from: &str, to: &str| {
+            let text = std::fs::read_to_string(dir.join(file)).unwrap();
+            assert!(text.contains(from), "{file} has no {from}");
+            std::fs::write(dir.join(file), text.replace(from, to)).unwrap();
+        };
+        let root = env!("CARGO_MANIFEST_DIR");
+        edit(
+            "Cargo.toml",
+            "path = \"../..\"",
+            &format!("path = \"{root}\""),
+        );
+        edit(
+            "config/test.yaml",
+            "mode: ForegroundBlocking",
+            "mode: BackgroundQueue\n\nqueue:\n  kind: Sqlite\n  uri: sqlite://queue.sqlite?mode=rwc",
+        );
+        // What the generators write their lines at.
+        edit(
+            "src/migrations/mod.rs",
+            "m20220101_000005_sessions,",
+            "m20220101_000005_sessions,\n    // inject-above (do not remove this comment)",
+        );
+        edit(
+            "src/app.rs",
+            "tasks.register(tasks::seed_blog::SeedBlog);",
+            "tasks.register(tasks::seed_blog::SeedBlog);\n        // tasks-inject (do not remove)",
+        );
+        for tests in ["models", "requests", "tasks"] {
+            std::fs::create_dir_all(dir.join("tests").join(tests)).unwrap();
+            std::fs::write(dir.join("tests").join(tests).join("mod.rs"), "").unwrap();
+        }
+        let uri = uri.unwrap_or_else(|| "sqlite://app.sqlite?mode=rwc".to_string());
+        Self { dir, uri }
+    }
+
+    /// On SQLite and, with `LOCO_TEST_POSTGRES_URL` set, on PostgreSQL in a
+    /// database that does not exist yet.
+    fn each(test: &str) -> Vec<Self> {
+        let mut all = vec![Self::new(&format!("{test}_sqlite"), None)];
+        if let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") {
+            let server = server.trim_end_matches('/');
+            let name = format!("loco_cli_{test}_{}", std::process::id());
+            all.push(Self::new(
+                &format!("{test}_postgres"),
+                Some(format!("{server}/{name}")),
+            ));
+        }
+        all
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(binary());
+        command
+            .args(args)
+            .current_dir(&self.dir)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", self.dir.join("config"))
+            .env("ORM_PG_URL", &self.uri)
+            .env("EDITOR", "true")
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null());
+        command
+    }
+
+    /// The object on stdout, and nothing else there.
+    fn json(&self, args: &[&str]) -> (Value, i32) {
+        let out = self.command(args).arg("--json").output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let command = args.join(" ");
+        let value: Value = serde_json::from_str(&stdout).unwrap_or_else(|e| {
+            panic!(
+                "`{command}`: stdout is not one JSON object ({e}):\n{stdout}\nstderr:\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        assert_eq!(
+            stdout.trim_end().lines().count(),
+            1,
+            "`{command}`: {stdout}"
+        );
+        let code = out.status.code().expect("exited by signal");
+        check_shape(&command, &value, code);
+        (value, code)
+    }
+}
+
+/// Every command: its name in `help --json`, the arguments, the exit status.
+/// In order, since each row finds what the ones before it left.
+const COMMANDS: &[(&str, &[&str], i32)] = &[
+    ("help", &["help"], 0),
+    ("version", &["version"], 0),
+    ("describe", &["describe"], 0),
+    ("routes", &["routes"], 0),
+    ("middleware", &["middleware"], 0),
+    ("config show", &["config", "show"], 0),
+    ("skills", &["skills"], 0),
+    ("skills", &["skills", "--check"], 0),
+    ("credentials show", &["credentials", "show"], 4),
+    ("credentials edit", &["credentials", "edit"], 3),
+    (
+        "credentials edit",
+        &["credentials", "edit", "--from-file", "no.yml"],
+        4,
+    ),
+    ("db create", &["db", "create"], 0),
+    ("db drop", &["db", "drop"], 0),
+    // Says that it created the database.
+    ("db prepare", &["db", "prepare"], 0),
+    ("db status", &["db", "status"], 0),
+    ("db migrate", &["db", "migrate"], 0),
+    ("db rollback", &["db", "rollback"], 0),
+    ("db redo", &["db", "redo"], 0),
+    ("db migrate", &["db", "migrate"], 0),
+    ("db schema dump", &["db", "schema", "dump"], 0),
+    ("db seed", &["db", "seed"], 0),
+    ("db seed", &["db", "seed", "--from", "no/such"], 4),
+    ("db fixtures load", &["db", "fixtures", "load"], 0),
+    (
+        "db fixtures load",
+        &["db", "fixtures", "load", "--from", "no/such"],
+        4,
+    ),
+    (
+        "db migrations import",
+        &["db", "migrations", "import", "--dry-run"],
+        0,
+    ),
+    ("db truncate", &["db", "truncate"], 0),
+    ("db reset", &["db", "reset"], 0),
+    // The app has no `Hooks::schema`.
+    ("db schema load", &["db", "schema", "load"], 1),
+    ("doctor", &["doctor", "--config"], 0),
+    ("doctor", &["doctor", "--wiring"], 0),
+    ("eval", &["eval", "1 + 1"], 0),
+    ("eval", &["eval", "print(\"loud\")"], 0),
+    ("eval", &["eval", "nope("], 1),
+    ("console", &["console"], 0),
+    ("runner", &["runner", "no_such_file.rs"], 4),
+    // Only the development server writes one.
+    ("logs", &["logs"], 4),
+    ("task", &["task"], 0),
+    // These tasks end with a `println!`.
+    ("task", &["task", "prune_drafts", "days:3"], 0),
+    ("task", &["task", "reading_times"], 0),
+    ("task", &["task", "no_such_task"], 4),
+    ("jobs list", &["jobs", "list"], 0),
+    ("jobs show", &["jobs", "show", "no-such-id"], 4),
+    ("jobs cancel", &["jobs", "cancel", "--name", "NoSuchJob"], 4),
+    ("jobs retry", &["jobs", "retry"], 0),
+    ("jobs retry", &["jobs", "retry", "--id", "no-such-id"], 4),
+    ("jobs requeue", &["jobs", "requeue"], 0),
+    ("jobs tidy", &["jobs", "tidy"], 0),
+    ("jobs purge", &["jobs", "purge"], 0),
+    ("jobs dump", &["jobs", "dump", "--folder", "dumped"], 0),
+    ("jobs import", &["jobs", "import", "--file", "no.yaml"], 4),
+    (
+        "generate model",
+        &["generate", "model", "paper", "title:string"],
+        0,
+    ),
+    ("destroy", &["destroy", "model", "paper"], 0),
+    ("destroy", &["destroy", "model", "paper"], 4),
+    (
+        "generate migration",
+        &["generate", "migration", "AddFooToPosts", "foo:int"],
+        0,
+    ),
+    (
+        "generate scaffold",
+        &["generate", "scaffold", "memo", "title:string", "--no-auth"],
+        0,
+    ),
+    (
+        "generate controller",
+        &["generate", "controller", "guides", "--no-auth"],
+        0,
+    ),
+    ("generate task", &["generate", "task", "sweep"], 0),
+    ("generate scheduler", &["generate", "scheduler"], 0),
+    ("generate attachments", &["generate", "attachments"], 0),
+    ("generate job", &["generate", "job", "sweep"], 0),
+    (
+        "generate mailer",
+        &["generate", "mailer", "user", "welcome"],
+        0,
+    ),
+    ("generate notifier", &["generate", "notifier", "comment"], 0),
+    ("generate data", &["generate", "data", "city"], 0),
+    (
+        "generate authentication",
+        &["generate", "authentication"],
+        1,
+    ),
+    ("generate oauth", &["generate", "oauth", "google"], 0),
+    (
+        "generate deployment",
+        &["generate", "deployment", "nginx"],
+        0,
+    ),
+    ("generate override", &["generate", "override", "task"], 0),
+    ("generate override", &["generate", "override", "no/such"], 4),
+    (
+        "scheduler",
+        &["scheduler", "--list", "--config", "config/scheduler.yaml"],
+        0,
+    ),
+    (
+        "scheduler",
+        &["scheduler", "--list", "--config", "no/such.yaml"],
+        4,
+    ),
+    (
+        "scheduler",
+        &[
+            "scheduler",
+            "--list",
+            "--config",
+            "config/scheduler.yaml",
+            "--name",
+            "no_such",
+        ],
+        4,
+    ),
+    ("app update", &["app", "update"], 3),
+    (
+        "start",
+        &["start", "--port", "1", "--binding", "203.0.113.1"],
+        1,
+    ),
+    ("db drop", &["db", "drop"], 0),
+];
+
+#[test]
+fn every_command_prints_one_json_object() {
+    let (help, _) = json_run(&["help"]);
+    let named: Vec<&str> = help["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        // It starts `cargo-watch`, a program of its own.
+        .filter(|name| *name != "watch")
+        .collect();
+    for name in &named {
+        assert!(
+            COMMANDS.iter().any(|(command, ..)| command == name),
+            "`{name}` has no row in COMMANDS"
+        );
+    }
+    let help = &help;
+    // The databases at the same time: each app has a folder of its own.
+    std::thread::scope(|scope| {
+        for app in AppCopy::each("every") {
+            scope.spawn(move || {
+                let mut wrong = Vec::new();
+                for (name, args, want) in COMMANDS {
+                    let ran = std::panic::catch_unwind(|| {
+                        let (value, code) = app.json(args);
+                        assert_eq!(code, *want, "`{}`: {value}", args.join(" "));
+                        if code == 0 {
+                            check_against_help(help, name, &value);
+                        }
+                    });
+                    if let Err(why) = ran {
+                        wrong.push(
+                            why.downcast_ref::<String>()
+                                .cloned()
+                                .unwrap_or_else(|| format!("{args:?}")),
+                        );
+                    }
+                }
+                assert!(
+                    wrong.is_empty(),
+                    "{}: {} wrong:\n{}",
+                    app.uri,
+                    wrong.len(),
+                    wrong.join("\n\n")
+                );
+            });
+        }
+    });
+}
+
+/// `--help` is a command like the others: `routes --help --json` answers as
+/// `help routes --json`, and so does a missing subcommand.
+#[test]
+fn help_is_json_too() {
+    for args in [
+        &["routes", "--help"][..],
+        &["--help"],
+        &["db", "--help"],
+        &["--version"],
+    ] {
+        let (_, code) = json_run(args);
+        assert_eq!(code, 0, "{args:?}");
+    }
+    let (value, _) = json_run(&["db", "migrate", "--help"]);
+    let commands = value["commands"].as_array().unwrap();
+    assert_eq!(commands.len(), 1, "{value}");
+    assert_eq!(commands[0]["name"], "db migrate");
+    let args: Vec<&str> = commands[0]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    assert!(args.contains(&"verbose"), "{args:?}");
+    let environment = value["global_args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == "environment")
+        .unwrap();
+    assert_eq!(environment["default"][0], "development");
+}
+
+/// What a program that a command runs prints is a field, not loose text.
+#[test]
+fn a_runner_script_prints_into_the_object() {
+    let app = AppCopy::new("runner", None);
+    let (value, code) = app.json(&["runner", "println!(\"one\"); println!(\"two\")"]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["output"], serde_json::json!(["one", "two"]));
+    let (value, code) = app.json(&["runner", "println!(\"one\"); std::process::exit(7)"]);
+    assert_eq!(code, 1, "{value}");
+    assert_eq!(value["error"]["code"], "runner_failed", "{value}");
+}
+
+/// Whether there is a next step to name, a command that cannot reach its
+/// database names it.
+#[test]
+fn a_database_that_is_down_has_a_hint() {
+    let uri = "postgres://loco:loco@127.0.0.1:9/nope".to_string();
+    let app = AppCopy::new("down", Some(uri));
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let yaml = yaml.replace("connect_timeout: 5000", "connect_timeout: 300");
+    std::fs::write(&config, yaml).unwrap();
+    for args in [
+        &["db", "status"][..],
+        &["eval", "1"],
+        &["task", "prune_drafts"],
+    ] {
+        let (value, code) = app.json(args);
+        assert_eq!(code, 1, "{args:?}: {value}");
+        assert_eq!(value["error"]["code"], "database_unreachable", "{value}");
+        assert!(value["error"]["hint"].is_string(), "{args:?}: {value}");
+    }
+    // These read the app, not its database.
+    for args in [
+        &["version"][..],
+        &["routes"],
+        &["middleware"],
+        &["describe"],
+        &["skills"],
+        &["doctor", "--config"],
+        &["doctor", "--wiring"],
+        &["generate", "task", "sweep"],
+        &["destroy", "task", "sweep"],
+    ] {
+        let (value, code) = app.json(args);
+        assert_eq!(code, 0, "{args:?}: {value}");
+    }
 }
