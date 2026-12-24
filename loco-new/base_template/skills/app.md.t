@@ -15,16 +15,16 @@ Read from the compiled app. `cargo loco describe --json` prints the same as JSON
 - `ip_address`: text, nullable
 - `user_agent`: text, nullable
 - `user_id`: bigint
-- `created_at`: timestamptz, has a default
-- `updated_at`: timestamptz, has a default
+- `created_at`: timestamptz
+- `updated_at`: timestamptz
 - belongs_to `user` → `User`
 
 ### `User` (table `users`)
 
 - `id`: bigint, primary key, has a default
 - `email`: text
-- `created_at`: timestamptz, has a default
-- `updated_at`: timestamptz, has a default
+- `created_at`: timestamptz
+- `updated_at`: timestamptz
 - `password_digest`: text
 - has_many `sessions` → `Session`
 {%- elif settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
