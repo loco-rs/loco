@@ -70,21 +70,10 @@ async fn sqlite() {
 
 #[tokio::test]
 async fn postgres() {
-    let Ok(url) = crate::common::pg_server_url() else {
-        eprintln!("pg_enum_ddl: ORM_PG_URL is not set; the Postgres run is skipped");
+    // `public`, its `schema_migrations` and the list of all enum types are the database's.
+    let Some((db, url)) = crate::common::pg_database("pg_enum_ddl").await else {
         return;
     };
-    let db = Db::connect(&url).await.unwrap();
-    for sql in [
-        "DROP TABLE IF EXISTS enums",
-        "DROP TABLE IF EXISTS test_schema.postgresql_enums_in_other_schema",
-        "DROP SCHEMA IF EXISTS test_schema CASCADE",
-        "DROP TYPE IF EXISTS color",
-        "DROP TYPE IF EXISTS unused",
-        "DELETE FROM schema_migrations",
-    ] {
-        exec(&db, sql).await;
-    }
 
     // test_drop_enum: an empty enum, dropped; again with if_exists; again without is an error.
     up(&db, 1, |s| s.create_enum("unused", Vec::<String>::new()))

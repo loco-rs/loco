@@ -1231,7 +1231,7 @@ fn a_nullable_column_has_a_react_field_that_takes_null() {
     assert!(!form.contains("required"), "{form}");
 }
 
-/// The column's element type is the one the model reads: `f32` is `real`, not `double precision`.
+/// The ORM makes `real[]` for an array of `e.float()`, which `Vec<f32>` reads.
 #[test]
 fn an_array_column_has_the_element_type_of_the_model() {
     let (_, _, tree) = scaffold_with(&[("a", "array:float!"), ("b", "array:double!")], false);
@@ -1246,7 +1246,7 @@ fn an_array_column_has_the_element_type_of_the_model() {
         .find(|text| text.contains("t.array("))
         .unwrap();
     assert!(
-        migration.contains(r#"t.array("a", |e| { e.real(); })"#),
+        migration.contains(r#"t.array("a", |e| { e.float(); })"#),
         "{migration}"
     );
     assert!(

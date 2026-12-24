@@ -668,9 +668,8 @@ enum DbCommands {
     /// (i.e. `rollback 2`)
     #[command(alias = "down")]
     Rollback {
-        /// The number of migrations to rollback
-        #[arg(default_value_t = 1)]
-        steps: u32,
+        /// The number of migrations to rollback [default: 1]
+        steps: Option<u32>,
     },
     /// Roll back the last migrations and apply them again
     #[cfg(loco_db)]
@@ -748,6 +747,16 @@ enum MigrationsCommands {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Clear a migration that stopped half way, dropping an invalid index it left. Without
+    /// a flag, only when nothing it did is in the database
+    Repair {
+        /// Record it as applied: you did the rest of it by hand
+        #[arg(long, conflicts_with = "reverted")]
+        applied: bool,
+        /// Record it as not applied: you undid what it did
+        #[arg(long)]
+        reverted: bool,
+    },
 }
 
 impl From<DbCommands> for RunDbCommand {
@@ -781,6 +790,14 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Migrations {
                 command: MigrationsCommands::Import { dry_run },
             } => Self::MigrationsImport { dry_run },
+            #[cfg(loco_db)]
+            DbCommands::Migrations {
+                command: MigrationsCommands::Repair { applied, reverted },
+            } => Self::MigrationsRepair(match (applied, reverted) {
+                (true, _) => Some(loco_orm::migrate::Mark::Applied),
+                (_, true) => Some(loco_orm::migrate::Mark::Reverted),
+                _ => None,
+            }),
         }
     }
 }
@@ -804,6 +821,11 @@ impl Commands {
             },
             Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
             Self::Scheduler { list: true, .. } => Effect::Reads,
+            // Runs the commands of any file, not only the deployed schedule.
+            Self::Scheduler {
+                config_path: Some(_),
+                ..
+            } => changes("scheduler --config"),
             Self::Scheduler { .. } => Effect::RunsApp,
             Self::Task { name: None, .. } => Effect::Reads,
             Self::Task {
@@ -864,6 +886,9 @@ impl Commands {
                         changes("db migrations import")
                     }
                 }
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Repair { .. },
+                } => changes("db migrations repair"),
             },
             Self::Jobs { command } => match command {
                 JobsCommands::List { .. } | JobsCommands::Show { .. } => Effect::Reads,
@@ -1389,6 +1414,11 @@ async fn database_before_boot<H: Hooks>(
             }
             Ok(None)
         }
+        // Connecting would create a missing SQLite file.
+        DbCommands::Status => {
+            db::refuse_missing_file(&config.database.uri).await?;
+            Ok(None)
+        }
         _ => Ok(None),
     }
 }
@@ -1684,8 +1714,16 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
+            if list {
+                let scheduler =
+                    boot::scheduler::<H>(&app_context, config_path.as_ref(), name, tag)?;
+                return Ok(Reply {
+                    json: scheduler.to_json(),
+                    text: scheduler.to_string(),
+                });
+            }
             exit_after_shutdown(&app_context);
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
+            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, false).await?;
         }
         #[cfg(debug_assertions)]
         Commands::Generate { component } => {
@@ -2076,7 +2114,7 @@ fn job_details(job: &JobView) -> String {
     };
     let mut out = format!(
         "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
-         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nrequest:  {}\nargs:     {}",
         job.id,
         job.name,
         job.queue,
@@ -2087,6 +2125,7 @@ fn job_details(job: &JobView) -> String {
         job.run_at.to_rfc3339(),
         time(job.created_at),
         time(job.updated_at),
+        job.request_id.as_deref().unwrap_or("-"),
         job.args
     );
     if let Some(error) = &job.last_error {
@@ -2630,11 +2669,11 @@ mod tests {
     fn db_commands_take_their_rails_names() {
         assert!(matches!(
             db_command(&["loco", "db", "rollback"]),
-            RunDbCommand::Down(1)
+            RunDbCommand::Down(None)
         ));
         assert!(matches!(
             db_command(&["loco", "db", "down", "3"]),
-            RunDbCommand::Down(3)
+            RunDbCommand::Down(Some(3))
         ));
         assert!(matches!(
             db_command(&["loco", "db", "prepare"]),
@@ -2855,6 +2894,8 @@ mod tests {
             app     watch
             app     scheduler
             reads   scheduler --list
+            writes  scheduler --config a.yaml
+            reads   scheduler --config a.yaml --list
             reads   task
             writes  task prune
             files   skills
@@ -2888,6 +2929,7 @@ mod tests {
             writes  db fixtures load
             writes  db migrations import
             reads   db migrations import --dry-run
+            writes  db migrations repair
             reads   jobs list
             reads   jobs show 1
             files   jobs dump

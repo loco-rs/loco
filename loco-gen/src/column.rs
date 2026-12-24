@@ -704,12 +704,7 @@ impl Column {
         match &self.kind {
             ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => call("bigint", ""),
             ColumnKind::Array(inner) => {
-                let element = match inner {
-                    // `t.float` is `double precision`, as in Rails. A single value is narrowed
-                    // when it is read; the elements of an array must have the type of `f32`.
-                    ScalarType::Float => "real",
-                    other => orm_scalar_method(other),
-                };
+                let element = orm_scalar_method(inner);
                 call("array", &format!("|e| {{ e.{element}(); }}"))
             }
             ColumnKind::Scalar(scalar) => match scalar {

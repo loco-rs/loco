@@ -78,10 +78,10 @@ fn sensors_from(from: i64, count: i64) -> Migrations {
 }
 
 /// `@schema_migration.create_version(v)`: record a version as applied without running
-/// it. The runner creates `schema_migrations` on first use, so one `status` call does it.
+/// it. `up` creates `schema_migrations`, also with nothing to run.
 async fn create_version(m: &Mig, version: i64) {
     Migrator::new(m.db(), Migrations::new())
-        .status()
+        .up()
         .await
         .unwrap_or_else(|e| panic!("schema_migrations: {e}"));
     m.execute(&format!(

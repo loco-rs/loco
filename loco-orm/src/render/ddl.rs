@@ -240,7 +240,13 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
         Bind::Enum(_, label) if sqlite => text_literal(label),
-        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
+        Bind::Enum(ty, label) => {
+            format!(
+                "{}::{}",
+                text_literal(label),
+                crate::pg_value::type_name(ty)
+            )
+        }
         Bind::Timestamp(v) if sqlite => text_literal(&quoted_date(&v.naive_utc())),
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
         Bind::NaiveDateTime(v) => text_literal(&quoted_date(v)),
@@ -273,6 +279,10 @@ fn ddl_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     })
 }
 
+/// Before the text of a `DefaultDef::Sql` read from the database that is written as it is,
+/// without parentheses (`DEFAULT CURRENT_TIMESTAMP`).
+pub const STORED_DEFAULT: char = '\0';
+
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     Ok(match default {
         DefaultDef::Value(bind) => ddl_literal(bind, dialect)?,
@@ -285,7 +295,9 @@ fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
         {
             sql.clone()
         }
-        DefaultDef::Sql(sql) => format!("({sql})"),
+        DefaultDef::Sql(sql) => sql
+            .strip_prefix(STORED_DEFAULT)
+            .map_or_else(|| format!("({sql})"), ToOwned::to_owned),
     })
 }
 
@@ -437,6 +449,9 @@ fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     Ok(match ty {
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
+        // The element is the Rust type's (`Vec<f32>`): PostgreSQL has no cast between arrays
+        // of the two float types where it compares them, as it has for single values.
+        ColType::Array(element) if pg && matches!(**element, ColType::Float) => "real[]".to_owned(),
         ColType::Array(element) if pg => {
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
@@ -642,13 +657,6 @@ fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
 /// is written with its table part only (`"r"`; SQLite rejects a
 /// schema there).
 fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
-    // The name goes between quotes undoubled.
-    if fk.name.contains('"') {
-        return Err(unsupported(
-            "a foreign key name containing a double quote",
-            dialect,
-        ));
-    }
     if dialect == Dialect::Postgres {
         return Ok(format!(
             "CONSTRAINT {} {}",
@@ -1266,6 +1274,57 @@ fn change_column(
     Ok(out)
 }
 
+/// The name of a SQLite table's rowid when no column of the table shows it, so that a rebuild
+/// copies it too: rows of a table without an `integer` primary key keep their rowid.
+fn hidden_rowid(def: &TableDef, dialect: Dialect) -> Result<Option<&'static str>> {
+    if dialect != Dialect::Sqlite
+        || def
+            .options
+            .as_ref()
+            .is_some_and(|o| o.to_ascii_uppercase().contains("WITHOUT ROWID"))
+    {
+        return Ok(None);
+    }
+    let keys: Vec<&ColumnDef> = def
+        .columns
+        .iter()
+        .filter(|c| c.primary_key || def.primary_key.contains(&c.name))
+        .collect();
+    if let [key] = keys.as_slice()
+        && column_type_sql(key, dialect)?.eq_ignore_ascii_case("integer")
+    {
+        return Ok(None);
+    }
+    Ok(["_rowid_", "oid", "rowid"].into_iter().find(|name| {
+        !def.columns
+            .iter()
+            .any(|c| c.name.eq_ignore_ascii_case(name))
+    }))
+}
+
+/// The `AUTOINCREMENT` counter of `table`, given to the table that replaces it: the copied rows
+/// only bring it to the highest id left, and the id of a deleted row would be given again.
+/// The rename then takes the counter's row along.
+fn keep_sequence(table: &str, temp: &str) -> [String; 2] {
+    let (schema, table) = split_table_name(table);
+    let (_, temp) = split_table_name(temp);
+    let sequence = schema.map_or_else(
+        || "sqlite_sequence".to_owned(),
+        |s| format!("{}.sqlite_sequence", quote(&s)),
+    );
+    let (table, temp) = (text_literal(&table), text_literal(&temp));
+    [
+        format!(
+            "DELETE FROM {sequence} WHERE name = {temp} \
+             AND EXISTS (SELECT 1 FROM {sequence} WHERE name = {table})"
+        ),
+        format!(
+            "INSERT INTO {sequence} (name, seq) SELECT {temp}, seq FROM {sequence} \
+             WHERE name = {table}"
+        ),
+    ]
+}
+
 fn rebuild(
     def: &TableDef,
     indexes: &[IndexDef],
@@ -1275,13 +1334,20 @@ fn rebuild(
     let temp = format!("{}__new", def.name);
     let mut out = create_table(def, &temp, dialect, false)?;
     if !copy.is_empty() {
-        let list: Vec<String> = copy.iter().map(|name| quote(name)).collect();
+        let rowid = hidden_rowid(def, dialect)?.map(ToOwned::to_owned);
+        let list: Vec<String> = rowid
+            .into_iter()
+            .chain(copy.iter().map(|name| quote(name)))
+            .collect();
         let list = list.join(", ");
         out.push(format!(
             "INSERT INTO {} ({list}) SELECT {list} FROM {}",
             quote_table(&temp),
             quote_table(&def.name)
         ));
+    }
+    if dialect == Dialect::Sqlite && def.columns.iter().any(|c| c.identity) {
+        out.extend(keep_sequence(&def.name, &temp));
     }
     // The table names are read like `create_table` and `rename_table` read them: a
     // `schema.t` name stays in its schema in every statement of the rebuild.
@@ -1525,11 +1591,25 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             if *if_exists { "IF EXISTS " } else { "" },
             quote_table(name)
         )],
-        DdlOp::AddEnumValue { name, value } if pg => vec![format!(
-            "ALTER TYPE {} ADD VALUE {}",
-            quote_table(name),
-            text_literal(value)
-        )],
+        DdlOp::AddEnumValue {
+            name,
+            value,
+            before,
+            after,
+            if_not_exists,
+        } if pg => {
+            let place = match (before, after) {
+                (Some(label), _) => format!(" BEFORE {}", text_literal(label)),
+                (None, Some(label)) => format!(" AFTER {}", text_literal(label)),
+                (None, None) => String::new(),
+            };
+            vec![format!(
+                "ALTER TYPE {} ADD VALUE {}{}{place}",
+                quote_table(name),
+                if *if_not_exists { "IF NOT EXISTS " } else { "" },
+                text_literal(value)
+            )]
+        }
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
@@ -1713,7 +1793,7 @@ mod tests {
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
     };
-    use crate::error::{Dialect, Error};
+    use crate::error::Dialect;
 
     fn fk(name: &str) -> ForeignKeyDef {
         ForeignKeyDef {
@@ -1819,13 +1899,11 @@ mod tests {
     }
 
     #[test]
-    fn foreign_key_name_with_a_quote_is_a_capability_check() {
+    fn a_quote_in_a_foreign_key_name_is_doubled() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let op = create(posts("bad\"name"));
-            assert!(matches!(
-                render(&op, dialect),
-                Err(Error::Unsupported { .. })
-            ));
+            let op = create(posts("a\"name"));
+            let sql = render(&op, dialect).unwrap_or_default().join(";");
+            assert!(sql.contains("CONSTRAINT \"a\"\"name\""), "{sql}");
         }
     }
 
@@ -1972,7 +2050,7 @@ mod tests {
         };
         pin_each(
             &op,
-            r#"CREATE TABLE "s"."t__new" ("x" text NOT NULL) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
+            r#"CREATE TABLE "s"."t__new" ("x" text NOT NULL) ; INSERT INTO "s"."t__new" (_rowid_, "x") SELECT _rowid_, "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
             r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }
@@ -2941,6 +3019,9 @@ mod golden {
                 DdlOp::AddEnumValue {
                     name: s("mood"),
                     value: s("v'v"),
+                    before: None,
+                    after: None,
+                    if_not_exists: false,
                 },
             ),
             (

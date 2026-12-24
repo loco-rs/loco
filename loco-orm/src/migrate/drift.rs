@@ -53,9 +53,22 @@ impl Db {
     /// Compare `M::COLUMNS` with the live table. An empty list means the
     /// model and the table agree.
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>> {
+        self.check_table(M::TABLE, M::COLUMNS, M::CREATED_AT, M::UPDATED_AT)
+            .await
+    }
+
+    /// [`check_schema`](Self::check_schema) of a model as plain data: a single copy serves them all.
+    #[doc(hidden)]
+    pub async fn check_table(
+        &self,
+        table: &'static str,
+        declared: &'static [crate::model::ColumnInfo],
+        created_at: &'static [&'static str],
+        updated_at: &'static [&'static str],
+    ) -> Result<Vec<Drift>> {
         let dialect = self.dialect();
         // SQLite has no arrays (SPEC §13): the model cannot be stored there at all.
-        let arrays = M::COLUMNS
+        let arrays = declared
             .iter()
             .any(|column| matches!(column.logical, LogicalType::Array(_)));
         if arrays && dialect == Dialect::Sqlite {
@@ -64,15 +77,15 @@ impl Db {
                 dialect,
             });
         }
-        let columns = self.schema().columns_if_exists(M::TABLE).await?;
+        let columns = self.schema().columns_if_exists(table).await?;
         let live = live_columns(&columns, dialect);
         // Loco fills the timestamp columns itself; they need no database default.
-        let managed: Vec<Option<&str>> = M::CREATED_AT
+        let managed: Vec<Option<&str>> = created_at
             .iter()
-            .chain(M::UPDATED_AT)
+            .chain(updated_at)
             .map(|c| Some(*c))
             .collect();
-        Ok(compare(M::TABLE, M::COLUMNS, &managed, &live, dialect))
+        Ok(compare(table, declared, &managed, &live, dialect))
     }
 }
 

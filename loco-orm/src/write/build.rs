@@ -191,7 +191,7 @@ impl<M: Model> Build<M> {
     }
 
     /// The values to insert, or `Blank` for each column the row must be given and was not.
-    async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
+    pub(crate) async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
         let values = M::__generated(self.into_values());
         let values = crate::password::settled::<M, _>(values).await?;
         match missing::<M>(&values) {

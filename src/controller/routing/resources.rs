@@ -7,7 +7,7 @@ use axum::http::request::Parts;
 
 use super::{
     pattern::Pattern,
-    route::{Constraint, LayerFn, RequestPredicate, Route},
+    route::{Constraint, LayerFn, Route},
     set::RouteSet,
     verbs::Verbs,
 };
@@ -159,7 +159,7 @@ pub struct Resources {
     shallow: bool,
     layers: Vec<LayerFn>,
     param_constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>,
-    request_constraints: Vec<RequestPredicate>,
+    request_constraints: Vec<Constraint>,
     defaults: Vec<(&'static str, &'static str)>,
 }
 
@@ -345,7 +345,8 @@ impl Resources {
 
     /// Requires the parameter `param` of this resource's routes to match
     /// `regex` in full: Rails' `constraints: { id: /\d+/ }`. Routes without
-    /// that parameter are left alone.
+    /// that parameter are left alone; a name that is in none of them stops
+    /// the boot.
     pub fn constraint(
         &mut self,
         param: impl Into<Cow<'static, str>>,
@@ -355,12 +356,23 @@ impl Resources {
         self
     }
 
+    /// Requires every request to this resource to be for the subdomain `name`: Rails'
+    /// `constraints subdomain: "admin"`. It is all of the host but its last
+    /// two labels: `a.b` in `a.b.example.com`, and `""` in `example.com`. For
+    /// a domain such as `example.co.uk`, use
+    /// [`subdomain`](crate::controller::routing::subdomain) in a `constraint_fn`.
+    pub fn subdomain(&mut self, name: impl Into<Cow<'static, str>>) -> &mut Self {
+        self.request_constraints.push(Constraint::subdomain(name));
+        self
+    }
+
     /// Requires every request to this resource to pass `check`.
     pub fn constraint_fn<F>(&mut self, check: F) -> &mut Self
     where
         F: Fn(&Parts) -> bool + Send + Sync + 'static,
     {
-        self.request_constraints.push(Arc::new(check));
+        self.request_constraints
+            .push(Constraint::Request(Arc::new(check)));
         self
     }
 
@@ -432,8 +444,8 @@ fn draw_in(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
         for layer in layers {
             set.push_scope_layer(layer);
         }
-        for check in request_constraints {
-            set.push_scope_constraint(Constraint::Request(check));
+        for constraint in request_constraints {
+            set.push_scope_constraint(constraint);
         }
         set.defaults(defaults);
         draw_routes(set, res, nest);
@@ -443,11 +455,7 @@ fn draw_in(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
 fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
     let param = res.param.unwrap_or("id");
     let plural = res.name.clone();
-    let singular = if res.singular {
-        plural.clone()
-    } else {
-        cruet::to_singular(&plural)
-    };
+    let singular = singular_of(&res);
     let segment = res
         .path
         .as_deref()
@@ -475,6 +483,12 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
     };
 
     let mut taken: HashSet<String> = HashSet::new();
+    // The key may be constrained on a resource drawn without members. Any
+    // other name no route has is a mistake: it goes to the last route, for
+    // the check at boot to refuse.
+    let mut unused: Vec<_> = res.param_constraints.clone();
+    unused.retain(|(field, _)| field != param);
+    let mut placed = false;
     let mut place = |set: &mut RouteSet,
                      mut route: Route,
                      path: &str,
@@ -490,8 +504,10 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
         for (field, regex) in &res.param_constraints {
             if Pattern::parse(path).has_param(field) {
                 route.constraint(field.clone(), regex.clone());
+                unused.retain(|(name, _)| name != field);
             }
         }
+        placed = true;
     };
 
     // Rails draws what the block says first, then the standard actions.
@@ -543,6 +559,26 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
             }
         };
         place(set, route, &path, Some(name), &res);
+    }
+    if placed {
+        constrain_last(set, unused);
+    }
+}
+
+/// The name of one of them.
+fn singular_of(res: &Resources) -> String {
+    if res.singular {
+        res.name.clone()
+    } else {
+        cruet::to_singular(&res.name)
+    }
+}
+
+fn constrain_last(set: &mut RouteSet, constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>) {
+    if let Some(route) = set.last_mut() {
+        for (field, regex) in constraints {
+            route.constraint(field, regex);
+        }
     }
 }
 

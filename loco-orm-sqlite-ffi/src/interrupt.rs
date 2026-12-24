@@ -70,6 +70,11 @@ pub fn interrupt(token: i64) -> bool {
     true
 }
 
+/// The auto-extension entry point: gives the connection its token.
+///
+/// # Safety
+/// Only SQLite may call it, as an auto-extension: `db` must be an open connection that no other
+/// thread uses during the call. `_err` and `_api` are not read.
 unsafe extern "C" fn token_on_open(
     db: *mut sqlite3,
     _err: *mut *mut c_char,
@@ -107,6 +112,11 @@ unsafe extern "C" fn token_on_open(
     SQLITE_OK
 }
 
+/// The SQL function that returns the connection's token.
+///
+/// # Safety
+/// Only SQLite may call it, as the function `token_on_open` registers: `ctx` must be the context
+/// of that call, with the `Box<i64>` made there as its user data. The arguments are not read.
 unsafe extern "C" fn token_value(
     ctx: *mut sqlite3_context,
     _argc: c_int,
@@ -121,6 +131,11 @@ unsafe extern "C" fn token_value(
     }
 }
 
+/// The destructor of that function: frees the token.
+///
+/// # Safety
+/// `app` must be the `Box<i64>` made in `token_on_open`, and must not be used again. SQLite calls
+/// this once, when it drops the function.
 unsafe extern "C" fn forget(app: *mut c_void) {
     // SAFETY: `app` is the `Box<i64>` made in `token_on_open`; SQLite calls this once.
     let token = unsafe { Box::from_raw(app.cast::<i64>()) };

@@ -154,15 +154,16 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `prepare` | — | Create the database if it is missing. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
 | `drop` | — | Drop the database |
 | `migrate` | — | Apply all pending migrations. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
-| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
+| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
 | `reset` | — | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does |
-| `status` | — | Show migration status |
+| `status` | — | Show migration status. Fails when a migration stopped half way or the database does not exist |
 | `truncate` | — | Truncate table data without dropping tables |
 | `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
 | `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
+| `migrations repair` | `--applied` or `--reverted` | Clear a migration that stopped half way, after dropping an invalid index it left on PostgreSQL. Without a flag, only when nothing it did is in the database; the flags record it as applied or as not applied once you finished or undid it by hand |
 
 In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 

@@ -2,6 +2,8 @@
 
 use std::future::Future;
 
+use crate::bgworker::execution;
+
 /// Spawns a task that runs on the caller's database and clock.
 ///
 /// Use it in app code in place of [`tokio::spawn`]. A tokio task does not
@@ -38,6 +40,7 @@ where
     F::Output: Send + 'static,
 {
     let clock = crate::clock::current();
+    let fut = execution::queued_by(execution::request_id(), fut);
     #[cfg(loco_db)]
     let db = loco_orm::Current::db();
     #[cfg(loco_db)]
@@ -85,7 +88,9 @@ pub fn context() -> Carrier {
     let errors = scope::errors();
     let request = instrumentation::current();
     let tag = instrumentation::sql::current_tag();
+    let request_id = execution::request_id();
     Box::new(move |mut work| {
+        work = Box::pin(execution::queued_by(request_id, work));
         if let Some(tag) = tag {
             work = Box::pin(instrumentation::sql::tagged(tag, work));
         }

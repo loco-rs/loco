@@ -85,19 +85,14 @@ With `rotation: daily` and the settings above, you'll get files like `./logs/mya
 
 ## 5. Filter secrets out of the log
 
-Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails':
-
-```yaml
-logger:
-  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc]
-```
-
-A list you set replaces the default, so keep the parts you still want. `card_number` is not in the default list, as in Rails; an app that takes cards adds it:
+Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails' and `card_number`:
 
 ```yaml
 logger:
   filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number]
 ```
+
+A list you set replaces the default, so keep the parts you still want.
 
 The names of `#[encrypts]` columns are added to the list when the app is compiled, for every model in its `src/` and in the crates it depends on by `path`, so they are filtered from the first request on. A model from a registry or git crate is added when it is listed in `Hooks::models`, else when it is first used, with a warning in the log. Rails adds the name with its model, `user.phone`; Loco adds `phone`, which hides that name everywhere.
 
@@ -108,6 +103,8 @@ A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_
 The same filter hides values in:
 
 - the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back;
+- the text of any log line, of the development error page and of an error report, where the value has no name beside it: `tracing::info!("got {password}")`. Hidden this way are the filtered params of the request (path, query, JSON, form and multipart body), its `Authorization` and `Cookie` headers and other headers with a filtered name, the filtered arguments of a job, and every credential the app read with `ctx.credential(..)`;
+- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A bound value is shown unless its column or param is filtered, so bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered;
 - the text of a panic: on stderr, on the development error page, in the error reporter and in a job's last error. The values of the filtered params of the request, or of the filtered arguments of the job, are also removed where the text has no name beside them;
 - a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, other values stay. PostgreSQL's detail and hint are not part of the error at all.
 

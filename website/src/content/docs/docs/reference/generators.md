@@ -236,7 +236,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. `array:float` is `real[]` (`e.real()`), which `Vec<f32>` can read. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. `array:float` (`e.float()`) is `real[]`, which `Vec<f32>` reads. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 

@@ -14,6 +14,7 @@ pub mod filter;
 pub mod format;
 mod record;
 pub mod scrub;
+mod secrets;
 #[cfg(loco_db)]
 pub mod sql;
 #[cfg(all(test, feature = "testing", loco_db))]
@@ -68,8 +69,8 @@ struct State {
     /// Whether SQL, jobs and parameters are recorded, or only the error.
     collect: bool,
     record: Mutex<RequestRecord>,
-    /// The values of the filtered parameters, for [`scrub::text`].
-    secrets: Mutex<Vec<String>>,
+    /// The values it sent under filtered names, for [`scrub::text`].
+    secrets: secrets::Secrets,
     /// The app already called `errors.report` while handling the request.
     reported: std::sync::atomic::AtomicBool,
 }
@@ -236,9 +237,10 @@ pub fn error_answered(message: &str) {
     });
 }
 
-/// An error report's context with filtered names masked.
+/// An error report's context with filtered names masked, and the values the
+/// running request or job received under them, whatever name they have here.
 pub fn filtered_context(context: Map<String, Value>) -> Map<String, Value> {
-    match filter::filtered(Value::Object(context)) {
+    match scrub::json(filter::filtered(Value::Object(context))) {
         Value::Object(context) => context,
         _ => Map::new(),
     }
@@ -247,6 +249,19 @@ pub fn filtered_context(context: Map<String, Value>) -> Map<String, Value> {
 /// The app reported an error while handling the current request.
 pub fn mark_reported() {
     let _ = CURRENT.try_with(|state| state.reported.store(true, Ordering::Relaxed));
+}
+
+/// The request being served has the id `id`.
+pub fn request_identified(id: &str) {
+    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.to_string()));
+}
+
+/// The id of the request being served.
+pub fn served_request_id() -> Option<String> {
+    CURRENT
+        .try_with(|state| state.record().request_id.clone())
+        .ok()
+        .flatten()
 }
 
 /// The request's id, route and path, for an error report made while it runs.
@@ -401,10 +416,11 @@ where
             .map(|info| info.0.ip().to_string()),
         ..RequestRecord::default()
     };
+    let secrets = secrets::Secrets::new(&req);
     let state = Arc::new(State {
         collect,
         record: Mutex::new(record),
-        secrets: Mutex::default(),
+        secrets,
         reported: std::sync::atomic::AtomicBool::new(false),
     });
     let mut finish = Finish {
@@ -419,7 +435,7 @@ where
         .get("x-request-id")
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
-    let record = finish.finish(status.as_u16(), request_id);
+    let record = CURRENT.sync_scope(state.clone(), || finish.finish(status.as_u16(), request_id));
     if status.is_server_error() {
         if let Some(error) = &record.error
             && !state.reported.load(Ordering::Relaxed)
@@ -436,7 +452,9 @@ where
                     context.insert(name.to_string(), Value::String(value.clone()));
                 }
             }
-            observe.reporter.report_unhandled(error, context);
+            CURRENT.sync_scope(state.clone(), || {
+                observe.reporter.report_unhandled(error, context);
+            });
         }
         if observe.debug_page {
             return debug_page::render(&record, wants_json, response).await;
@@ -473,9 +491,14 @@ async fn process_action(mut req: Request, next: Next) -> Response {
         http.response.status_code = tracing::field::Empty,
     );
     let _ = CURRENT.try_with(|state| state.record().path.clone_from(&path));
+    let state = CURRENT.try_with(Clone::clone).ok();
+    if let Some(state) = &state {
+        state.secrets.keep_path(&mut req).await;
+    }
+    let mut read = false;
     if is_collecting() {
         match record_request(req, info.as_ref()).await {
-            Ok(recorded) => req = recorded,
+            Ok(recorded) => (req, read) = recorded,
             Err(response) => return response,
         }
     } else if let Some(info) = &info {
@@ -484,6 +507,9 @@ async fn process_action(mut req: Request, next: Next) -> Response {
             record.controller = Some(info.controller().to_string());
             record.action = Some(info.action().to_string());
         });
+    }
+    if !read && let Some(state) = &state {
+        req = secrets::keep_body(req, state);
     }
     let run = next.run(req).instrument(span.clone());
     #[cfg(loco_db)]
@@ -497,8 +523,12 @@ async fn process_action(mut req: Request, next: Next) -> Response {
     response
 }
 
-/// Put the route, client and parameters in the request's record.
-async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Request, Response> {
+/// Put the route, client and parameters in the request's record. Also returns
+/// whether the body was read (and put back).
+async fn record_request(
+    mut req: Request,
+    info: Option<&RouteInfo>,
+) -> Result<(Request, bool), Response> {
     let mut params = Map::new();
     if let Ok(path) = req.extract_parts::<RawPathParams>().await {
         for (name, value) in &path {
@@ -512,20 +542,12 @@ async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Re
     if let Some(query) = req.uri().query() {
         add_pairs(&mut params, query.as_bytes());
     }
-    let req = body_params(req, &mut params).await?;
+    let (req, read) = body_params(req, &mut params).await?;
     let request_id = req
         .extensions()
         .get::<LocoRequestId>()
         .map(|id| id.get().to_string());
     let params = (!params.is_empty()).then_some(Value::Object(params));
-    if let Some(params) = &params {
-        let _ = CURRENT.try_with(|state| {
-            *state
-                .secrets
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = scrub::secrets(params);
-        });
-    }
     collecting(|record| {
         if let Some(info) = info {
             record.controller = Some(info.controller().to_string());
@@ -540,7 +562,7 @@ async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Re
             record.params = Some(filter::filtered(params));
         }
     });
-    Ok(req)
+    Ok((req, read))
 }
 
 fn add_pairs(params: &mut Map<String, Value>, encoded: &[u8]) {
@@ -549,8 +571,12 @@ fn add_pairs(params: &mut Map<String, Value>, encoded: &[u8]) {
     }
 }
 
-/// Read a small JSON or form body into `params` and put it back.
-async fn body_params(req: Request, params: &mut Map<String, Value>) -> Result<Request, Response> {
+/// Read a small JSON or form body into `params` and put it back. `false` for
+/// a body left alone.
+async fn body_params(
+    req: Request,
+    params: &mut Map<String, Value>,
+) -> Result<(Request, bool), Response> {
     let content_type = req
         .headers()
         .get(header::CONTENT_TYPE)
@@ -565,12 +591,13 @@ async fn body_params(req: Request, params: &mut Map<String, Value>) -> Result<Re
         .exact()
         .is_some_and(|size| size > 0 && size <= MAX_PARAMS_BODY);
     if !(json || form) || !small || req.method() == Method::GET {
-        return Ok(req);
+        return Ok((req, false));
     }
     let (parts, body) = req.into_parts();
     let bytes = axum::body::to_bytes(body, usize::try_from(MAX_PARAMS_BODY).unwrap_or(usize::MAX))
         .await
         .map_err(|err| crate::Error::BadRequest(err.to_string()).into_response())?;
+    let _ = CURRENT.try_with(|state| state.secrets.keep_read(&parts.headers, &bytes));
     if form {
         add_pairs(params, &bytes);
     } else if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
@@ -581,7 +608,7 @@ async fn body_params(req: Request, params: &mut Map<String, Value>) -> Result<Re
             }
         }
     }
-    Ok(Request::from_parts(parts, Body::from(bytes)))
+    Ok((Request::from_parts(parts, Body::from(bytes)), true))
 }
 
 /// Rails' "as HTML" / "as JSON" / "as */*".

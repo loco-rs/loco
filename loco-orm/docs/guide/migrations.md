@@ -95,7 +95,7 @@ name and return a `ColumnBuilder`:
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
 | `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same |
-| `float`, `double` | `real`, `double precision` | `float`, `double` |
+| `float`, `double` | `double precision`; as an array element `real` (`Vec<f32>`), `double precision` (`Vec<f64>`) | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
 | `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, `varchar(n)` when limited |
@@ -312,7 +312,8 @@ does), `if_not_exists()` and `if_exists()`. Deferrable keys work on both databas
 `.column(..)` and `.primary_key(..)` name either side; for a composite key,
 `.primary_key(["tenant_id", "id"])` alone infers `author_tenant_id` and `author_id`.
 `s.remove_foreign_key("books", "authors")` removes it; if the key to `authors` is
-on other columns, it is still the one removed.
+on other columns, it is still the one removed. The key is looked up by its columns in
+the database, so it is found when its name there is not the one it was created with.
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -382,7 +383,9 @@ s.change_table("books", |t| {
 Using `change`, `change_default` or `change_null` in `create_table` is a configuration
 error. On SQLite the three go through the table rebuild of [section 8.3](#83-sqlite-table-rebuilds). Outside a block:
 `s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
-takes the column's definition so it can be put back), `s.rename_column`,
+takes the column's definition so it can be put back), `s.remove_columns(table, ["a", "b"])`
+(one `ALTER TABLE` on PostgreSQL; `s.remove_columns_with(table, columns, |c| ..)` gives them
+one definition and is reversible), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
 **Asking the live schema.** `t.column_exists("c")`, `t.index_exists(["a", "b"])`,
@@ -516,7 +519,9 @@ table rebuild copies the values as they are.
 
 `s.create_enum("mood", ["happy", "sad"])` creates a PostgreSQL enum type (on SQLite
 it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
-and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
+and `s.add_enum_value(name, value)`, which puts the value last.
+`s.add_enum_value_with("mood", "calm", |v| { v.before("sad").if_not_exists(); })` takes Rails'
+`before`, `after` and `if_not_exists`. `s.create_view(name, sql)` and
 `s.drop_view(name, sql)`: redefine a view with a `drop_view` of the old SQL followed by a
 `create_view` of the new. A model over a view is `#[model(view, table_name = "..")]` with a `#[primary_key]`
 (`PublishedBook::find` works, `new`, `change` and `delete` do not compile).
@@ -542,6 +547,25 @@ database's own SQL for them as `s.execute(..)`. What it cannot write (a base typ
 aggregate, an object in another PostgreSQL schema) is in `SchemaDump::not_dumped`, and
 `cargo loco db schema` prints each by name.
 
+### 3.11 Messages
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn main() {}
+# fn run(s: &mut Schema) {
+s.say("Slugs come from titles");            // -- Slugs come from titles
+s.say_subitem("in lower case");             //    -> in lower case
+s.say_with_time("Backfilling slugs", |s| {  // -- Backfilling slugs
+    s.execute("UPDATE posts SET slug = lower(title)");
+});                                         //    -> 0.0123s
+s.suppress_messages(|s| s.say("not written"));
+# }
+```
+
+A message is written when the migration gets to it, up and down. `cargo loco db` prints it, an app
+that migrates at start logs it, and `Migrator::on_event` sends it as `Event::Message`. A body only
+records, so `say_with_time` cannot write Rails' `-> 12 rows` line.
+
 ## 4. Reversing
 
 ### 4.1 Using the `change` method
@@ -551,7 +575,7 @@ order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_wit
 `add_index` ↔ `remove_index`, `rename_*` swapped, `change_column_null` and
 `change_column_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
 and so on. Operations without enough information to invert — `drop_table`,
-`remove_column`, `change_column` without `.from`, `add_enum_value`, `execute` — make
+`remove_column`, `remove_columns`, `change_column` without `.from`, `add_enum_value`, `execute` — make
 the revert fail with `Error::Irreversible { version, operation }` before any
 statement runs. `Migrations::check_reversible()` finds them without a database, and
 `Migrations::operations(version, Direction::Down)` lists what a revert would do.
@@ -853,6 +877,16 @@ async fn main() -> Result<()> {
 Each migration runs in its own transaction, together with its `schema_migrations`
 row: a failing migration leaves no trace and the ones before it stay applied.
 
+A failure is reported as `Event::MigrationFailed`, with the version, the name, the
+direction and whether the migration stopped half way. In a Loco app the error of
+`cargo loco db migrate` names the migration, and `cargo loco db rollback` without a
+number is then refused: the last migration *applied* is the one before the failed one.
+`cargo loco db rollback 1` reverts that one.
+
+The `statement_timeout` of the connection does not apply to a migration: building an
+index on a large table may take longer than any request should. Set one for a single
+migration with `s.execute("SET LOCAL statement_timeout = '15min'")`.
+
 ### 6.2 Non-transactional migrations
 
 `fn transactional(&self) -> bool { false }` on a `Change` runs it statement by
@@ -862,10 +896,26 @@ statement, recording progress in `schema_migrations`. If one fails, the version 
 hand and recorded with `repair(version, Mark::Applied)` or
 `repair(version, Mark::Reverted)`.
 
+In a Loco app that is `cargo loco db migrations repair`:
+
+| Command | When |
+|---|---|
+| `db migrations repair` | nothing the migration did is in the database; an invalid index it left is dropped first |
+| `db migrations repair --reverted` | you undid what it did by hand |
+| `db migrations repair --applied` | you did the rest of it by hand |
+
+`Migrator::stopped(direction)` is the migration in question, with the operations that
+completed and the invalid indexes it left.
+
 ### 6.3 Concurrent indexes
 
 `.concurrently()` on an index makes the migration non-transactional on PostgreSQL
 (where `CREATE INDEX CONCURRENTLY` cannot run in a transaction). SQLite ignores it.
+
+A concurrent index that fails, for example a unique one over duplicate rows, stays in
+the table as an `INVALID` index, and the migration stops half way. Correct the rows, run
+`cargo loco db migrations repair`, which drops the invalid index, then `cargo loco db
+migrate`.
 
 ### 6.4 The lock
 
@@ -1038,14 +1088,20 @@ on). `OnDelete::Restrict` makes deleting a parent with children fail with
 SQLite cannot change a column, add or remove a constraint, or add some columns in
 place. For those the runner rebuilds the table, as Rails' SQLite adapter does:
 it creates the new table, copies the rows, drops the old one, renames the new one
-and recreates its indexes and the views that read it, with foreign keys off; then
-it checks every foreign key before committing (a violation is
-`Error::ForeignKeyViolation` and nothing changes). The new definition comes from the
-migrations themselves, so a table changed by `execute()` cannot be rebuilt:
-`Error::Unsupported`. Reverting a migration records only its `down`: the table it
-rebuilds is described by the earlier migrations and the inverse of each `down`
+and recreates its indexes, its triggers and the views and triggers that read it, with
+foreign keys off, so the rows of other tables that refer to it stay; then it checks every
+foreign key before committing (a violation is `Error::ForeignKeyViolation` and nothing
+changes). Rows keep their `rowid`, and an `AUTOINCREMENT` table keeps its counter, so the id
+of a deleted row is not given again. (Rails renumbers and forgets; Loco does not.)
+
+The new definition comes from the migrations themselves, or from the database for a table
+that `execute()` made or changed. Reverting a migration records only its `down`: the table
+it rebuilds is described by the earlier migrations and the inverse of each `down`
 operation, so `up` is never called on the way down unless a hand-written `down`
 contains an operation with no inverse.
+
+SQLite has no unique constraint to add to an existing table: `add_unique_constraint` is
+`Error::Unsupported` there. Use a unique index, `add_index(..).unique()`, on both databases.
 
 ## 9. Not covered
 
@@ -1119,6 +1175,8 @@ set_create_unlogged_tables(false);
 
 `schema.create_type("address", [("street", ColType::Text)])` creates a PostgreSQL composite type
 (use it with `t.composite(col, "address")`); `schema.drop_type(name, fields)` is its inverse.
+Type names are quoted everywhere, so `order` and `MyType` work; write a name as the database holds
+it, because `MyType` and `mytype` are two types.
 
 `schema.create_domain("custom_money", ColType::Decimal(Some((8, 2))))` creates a PostgreSQL domain
 (`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a
@@ -1182,7 +1240,9 @@ its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `c
 ## 538. Constraint names are Rails'
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
-`rename_column`, as in Rails; `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
+`rename_column`, as in Rails. The schema dump writes `.name(..)` for a key whose name is not the one its table and columns
+give today, so a database built from the dump has the names a migrated one has. (Rails leaves out every `fk_rails_` name, and
+the two differ after a rename.) `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).
 
 ## 541. `references` types and `change_column` nullability

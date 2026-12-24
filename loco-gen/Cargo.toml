@@ -17,7 +17,7 @@ include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE", "/THIRD-PAR
 [features]
 with-db = []
 # `app update`: renders `loco new`'s templates to compare an app against them.
-app-update = ["with-db", "dep:toml", "dep:tree-fs", "dep:tera1"]
+app-update = ["with-db", "dep:toml", "dep:tree-fs"]
 
 [lib]
 path = "src/lib.rs"
@@ -47,8 +47,6 @@ rand = "0.9"
 # Finds the places in an app's source that generated code is added to.
 syn = { version = "2", features = ["full"] }
 proc-macro2 = { version = "1.0.95", features = ["span-locations"] }
-# `loco new`'s templates are Tera 1; the generators' are Tera 2.
-tera1 = { package = "tera", version = "1.20", default-features = false, optional = true }
 toml = { version = "0.8", optional = true }
 tree-fs = { version = "0.3", optional = true }
 

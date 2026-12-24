@@ -75,6 +75,17 @@ mod encryption_context {
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())
     }
+
+    /// The context a transaction's remaining callbacks run in: nothing to carry here.
+    pub(crate) struct EncryptionContext;
+
+    pub(crate) const fn current() -> EncryptionContext {
+        EncryptionContext
+    }
+
+    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
+        future
+    }
 }
 
 #[cfg(feature = "encryption")]
@@ -82,6 +93,7 @@ pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
+mod facts;
 pub mod filter;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
