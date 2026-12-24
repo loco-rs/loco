@@ -14,6 +14,11 @@
 mod support;
 
 mod builders;
+mod calls;
+mod compat;
+mod conditional;
+mod data;
+mod names;
 mod postgres;
 mod runs;
 
