@@ -237,6 +237,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
 - Opening connections under load no longer causes rare pool timeouts.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
+- PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
+- PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
+- Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed
