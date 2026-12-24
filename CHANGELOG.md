@@ -176,6 +176,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
+- `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
 - `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
 - `app.scope(..)`, `db.scope(..)` and `tx.scope(..)` take a model call without `async` around it: `app.scope(Post::count()).await`.
 - `cargo loco destroy scaffold post` undoes a `generate`, and stops when a file was edited since, unless `--force` is given.

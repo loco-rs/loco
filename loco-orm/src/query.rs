@@ -19,6 +19,7 @@ mod partial;
 pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
+pub use merge::MergedInto;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;

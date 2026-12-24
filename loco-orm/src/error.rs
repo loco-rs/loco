@@ -1004,6 +1004,12 @@ pub enum Error {
         /// The association whose rows still exist (`dependent: :restrict_with_exception`).
         relation: &'static str,
     },
+    /// A `dependent = destroy_async` job ran while its owner still exists; it destroyed nothing (Rails
+    /// `ActiveRecord::DestroyAssociationAsyncError`, "owner record not destroyed").
+    OwnerNotDestroyed {
+        /// The owner's model.
+        model: &'static str,
+    },
     /// No message catalog has this text (Rails `I18n::MissingTranslationData`).
     MissingTranslation {
         /// The key that was asked for.
@@ -1349,6 +1355,7 @@ impl Error {
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::DeleteRestricted { .. } => "delete_restricted",
+            Self::OwnerNotDestroyed { .. } => "owner_not_destroyed",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             // Rails raises `ConcurrentMigrationError` for a lock held elsewhere and for a lock that cannot be released.
@@ -1574,6 +1581,7 @@ impl fmt::Display for Error {
             Self::DeleteRestricted { relation } => {
                 write!(f, "Cannot delete record because of dependent {relation}")
             }
+            Self::OwnerNotDestroyed { model } => write!(f, "owner record not destroyed: {model}"),
             Self::NestedNotFound {
                 model,
                 id,

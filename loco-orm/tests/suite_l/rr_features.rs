@@ -11,6 +11,7 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::query::ReadonlyQuery;
 use loco_orm::{raw, secure_token, Compare, Cond, ConnectOptions, Dialect, FixedClock, Text};
 
 fn at(text: &str) -> Timestamp {
@@ -136,6 +137,20 @@ fn a_readonly_query_sends_the_plain_select() {
         &plain,
         &plain,
     );
+}
+
+/// `Widget.where(..).merge(Widget.readonly)` and the other way round.
+#[test]
+fn merging_a_readonly_query_gives_a_readonly_query() {
+    let named = || Widget::filter(Widget::name.eq("a"));
+    let merged: ReadonlyQuery<Widget> = named().merge(Widget::query().readonly());
+    assert_eq!(merged.readonly_value(), Some(true));
+    let kept: ReadonlyQuery<Widget> = Widget::query().readonly().merge(named());
+    let both: ReadonlyQuery<Widget> = Widget::query().readonly().merge(named().readonly());
+    for query in [merged, kept, both] {
+        let sql = query.to_sql(Dialect::Sqlite).unwrap();
+        assert!(sql.ends_with(r#"WHERE "rr_widgets"."name" = ?"#), "{sql}");
+    }
 }
 
 #[test]

@@ -2,10 +2,29 @@
 
 use crate::{
     bind_at_fn, opt_u32, quote, Error, Expr, FieldInfo, FieldKind, Generate, Generator, Ident,
-    IdentExt, RelationKind, Stamp, ToTokens, Tokens,
+    IdentExt, RelationDecl, RelationKind, Stamp, ToTokens, Tokens,
 };
 
 impl Generator<'_> {
+    /// The `dependent = destroy_async` of one relation, over a `through` or not.
+    fn dependent_async(&self, relation: &RelationDecl) -> Tokens {
+        let p = {
+            let krate = &self.krate;
+            quote!(#krate::__private)
+        };
+        let (module, name) = (&self.module, &relation.name);
+        let run = match &relation.ensuring_owner_was {
+            Some((_, check)) => {
+                quote!(#p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check))
+            }
+            None => quote!(#p::run_dependent_async::<#module::#name, E>(self, db)),
+        };
+        quote! {
+            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+            #run.await?;
+        }
+    }
+
     pub(crate) fn model_impl(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
@@ -509,23 +528,18 @@ impl Generator<'_> {
                     "nullify" => quote!(Nullify),
                     "restrict_with_error" => quote!(RestrictWithError),
                     "restrict_with_exception" => quote!(RestrictWithException),
-                    "destroy_async" => quote!(DestroyAsync),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;
                 let name = &relation.name;
+                if *how == "destroy_async" {
+                    return Some(self.dependent_async(relation));
+                }
                 Some(match &relation.through {
                     Some(through) => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if *how == "destroy_async" => if let Some((_, check)) = &relation.ensuring_owner_was { quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
-                    } } else { quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
-                    } },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
@@ -549,6 +563,9 @@ impl Generator<'_> {
                     return None;
                 }
                 let how = relation.dependent.as_ref()?;
+                if *how == "destroy_async" {
+                    return Some(self.dependent_async(relation));
+                }
                 let variant = if how.to_string().as_str() == "delete" { quote!(Delete) } else { quote!(DeleteAll) };
                 let (module, name) = (&self.module, &relation.name);
                 Some(quote! {
@@ -557,17 +574,24 @@ impl Generator<'_> {
                 })
             })
             .chain(self.fields.iter().filter_map(|field| {
-                // `#[polymorphic(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                // `#[polymorphic(.., dependent = delete | destroy_async)]`: delete the target row of whichever class the key names.
                 let FieldKind::Morph(morph) = &field.kind else {
                     return None;
                 };
-                if !morph.dependent {
-                    return None;
-                }
+                let how = morph.dependent.as_ref()?;
                 let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let ensuring = morph.ensuring_owner_was.as_ref().map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |check| quote!(::core::option::Option::Some(#check)),
+                );
                 let arms = morph.targets.iter().map(|t| {
                     let (v, ty) = (&t.variant, &t.ty);
-                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                    let key = quote!(::core::clone::Clone::clone(__id));
+                    if how == "destroy_async" {
+                        quote! { #key_enum::#v(__id) => #p::run_target_async::<Self, #ty, E>(self, #key, #ensuring, db).await? }
+                    } else {
+                        quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(#key, db).await? }
+                    }
                 });
                 let body = if field.nullable {
                     quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
@@ -1143,6 +1167,9 @@ impl Generator<'_> {
             quote!(#model)
         };
         let strict_default_const = self.strict_by_default;
+        let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
+            quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
+        });
         let (by_default_ty, by_default_val) = if self.strict_by_default {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
@@ -1353,6 +1380,7 @@ impl Generator<'_> {
                 #counted_fn
                 #kept_fn
                 #depends
+                #destroy_async_batch_size
                 const STRICT_BY_DEFAULT: bool = #strict_default_const;
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
