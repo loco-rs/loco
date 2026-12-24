@@ -18,9 +18,13 @@ mod calls;
 mod compat;
 mod conditional;
 mod data;
+mod imported;
+mod keys;
 mod names;
+mod order;
 mod postgres;
 mod runs;
+mod stopped;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;
