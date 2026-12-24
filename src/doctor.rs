@@ -565,14 +565,37 @@ fn gitignores_dotenv(dir: &std::path::Path) -> bool {
     })
 }
 
+/// The `Cargo.lock` nearest to `dir`, going up, or the one `dir` should have.
+fn lock_file(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.ancestors()
+        .map(|dir| dir.join("Cargo.lock"))
+        .find(|file| file.is_file())
+        .unwrap_or_else(|| dir.join("Cargo.lock"))
+}
+
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
 /// recommend to update.
-/// Only if a dep exists, we check it against a min version
+/// Only if a dep exists, we check it against a min version. In a cargo
+/// workspace the `Cargo.lock` is in a folder above the app's. One that is
+/// missing or cannot be read is a failed check.
 /// # Errors
 /// Returns error if fails
 pub fn check_deps() -> Result<Check> {
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let crate_statuses =
-        depcheck::check_crate_versions("Cargo.lock", get_min_dep_versions().clone())?;
+        match depcheck::check_crate_versions(lock_file(&dir), get_min_dep_versions().clone()) {
+            Ok(statuses) => statuses,
+            Err(err @ depcheck::VersionCheckError::LockfileError(_)) => {
+                return Ok(Check {
+                    status: CheckStatus::NotOk,
+                    message: "Dependencies: not checked".to_string(),
+                    description: Some(format!(
+                        "{err}\n   `cargo generate-lockfile` writes the file."
+                    )),
+                })
+            }
+            Err(err) => return Err(err.into()),
+        };
     let mut report = String::new();
     let _ = write!(report, "Dependencies");
     let mut all_ok = true;
@@ -790,6 +813,20 @@ mod tests {
         let advice = check.description.unwrap();
         assert!(advice.contains("sqlite://no/such/folder/queue.sqlite"));
         assert!(advice.contains("folder of the file"), "{advice}");
+    }
+
+    #[test]
+    fn the_lock_file_of_a_workspace_is_found_from_a_member() {
+        let root = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_file("Cargo.lock", "")
+            .add_file("apps/blog/Cargo.toml", "")
+            .create()
+            .unwrap();
+        let app = root.root.join("apps/blog");
+        assert_eq!(super::lock_file(&app), root.root.join("Cargo.lock"));
+        std::fs::write(app.join("Cargo.lock"), "").unwrap();
+        assert_eq!(super::lock_file(&app), app.join("Cargo.lock"));
     }
 
     /// A production config with nothing wrong with it.

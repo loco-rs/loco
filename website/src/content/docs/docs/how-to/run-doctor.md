@@ -47,7 +47,7 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 
 | Check | What it does |
 |---|---|
-| Deps | Reads `Cargo.lock` and flags any "blessed" dependency below its minimum version. |
+| Deps | Reads the nearest `Cargo.lock`, in the app's folder or above it, and flags any "blessed" dependency below its minimum version. A missing file is a failed check. |
 | PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
 | Spawn | With a database: scans `src/` for a bare `tokio::spawn` whose future reaches the ORM (it names `ctx`, `db`, `Current`, a transaction or a model). The spawned task loses the request's database scope, so it warns (⚠️) with each `file:line` and suggests `loco_rs::spawn`. A future that reaches the ORM only through a helper function is not found. |
 

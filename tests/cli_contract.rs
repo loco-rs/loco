@@ -2009,19 +2009,26 @@ fn migrations_run_to_a_version_and_one_at_a_time() {
 }
 
 /// Before `db prepare`: `routes` needs no database, and `doctor` names the
-/// command that makes one.
+/// command that makes one, also in an app with no `Cargo.lock`.
 #[test]
 fn a_database_that_was_never_prepared_is_named_by_doctor() {
     for app in AppCopy::each("unprepared") {
+        let lock = app.dir.join("Cargo.lock");
+        if lock.exists() {
+            std::fs::remove_file(&lock).unwrap();
+        }
         let (value, code) = app.json(&["routes"]);
         assert_eq!(code, 0, "{value}");
         let (value, code) = app.json(&["doctor"]);
         assert_eq!(code, 1, "{value}");
-        let hint = value["error"]["hint"].as_str().unwrap();
+        let hint = value["error"]["hint"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{value}"));
         assert!(hint.contains("cargo loco db prepare"), "{value}");
         let out = app.command(&["doctor"]).output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(text.contains("cargo loco db prepare"), "{text}");
+        assert!(text.contains("cargo generate-lockfile"), "{text}");
         let (value, code) = app.json(&["db", "prepare"]);
         assert_eq!(code, 0, "{value}");
         let out = app.command(&["doctor"]).output().unwrap();
