@@ -370,8 +370,14 @@ mod tests {
             ));
         }
         vars.consent = Consent::Ask;
-        assert!(vars.confirm_with("Delete?", true, answer("yes\n")).await.is_ok());
-        assert!(vars.confirm_with("Delete?", true, answer("Y\n")).await.is_ok());
+        assert!(vars
+            .confirm_with("Delete?", true, answer("yes\n"))
+            .await
+            .is_ok());
+        assert!(vars
+            .confirm_with("Delete?", true, answer("Y\n"))
+            .await
+            .is_ok());
         for no in ["", "\n", "no\n", "yess\n"] {
             let refused = vars.confirm_with("Delete?", true, answer(no)).await;
             assert!(refused.is_err(), "{no:?}");
