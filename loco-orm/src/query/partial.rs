@@ -308,10 +308,11 @@ impl<M: Model, S> Query<M, S, ()> {
     /// Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
     /// named columns of `M`. A column of another model, an expression or a name does not
     /// compile; use [`select`](Self::select) for a typed tuple.
-    pub fn select_partial<P>(self, columns: P) -> Select<S, Partial<M>>
+    pub fn select_partial<P>(mut self, columns: P) -> Select<S, Partial<M>>
     where
         P: PartialColumns<M>,
     {
+        self.ast.refined();
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         columns.nodes(&mut nodes);

@@ -314,6 +314,7 @@ impl<M, S, L> Query<M, S, L> {
     /// (Rails `extending` with no arguments), a tuple adds each member.
     #[must_use]
     pub fn extending<E: ExtensionSet>(mut self) -> Self {
+        self.ast.refined();
         E::names(&mut self.ast.extending);
         self
     }
@@ -999,13 +1000,15 @@ impl<M: Model, S, L> Query<M, S, L> {
 impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
     /// Read soft-deleted rows too: the query without `deleted_at IS NULL`.
     #[must_use]
-    pub fn with_deleted(self) -> Self {
+    pub fn with_deleted(mut self) -> Self {
+        self.ast.refined();
         self.lifted()
     }
 
     /// Read only the soft-deleted rows: `deleted_at IS NOT NULL`.
     #[must_use]
     pub fn only_deleted(mut self) -> Self {
+        self.ast.refined();
         let column = M::SOFT_DELETE.unwrap_or("deleted_at");
         self = self.lifted();
         self.ast
@@ -1055,7 +1058,10 @@ impl<M: Model> Query<M, M, ()> {
     #[must_use]
     pub fn for_inspect(self, note: &'static str) -> Self {
         let take = crate::inspect::take_for_inspect(self.ast.limit);
-        self.annotate(note).limit(take)
+        let mark = self.ast.strict_violation;
+        let mut query = self.annotate(note).limit(take);
+        query.ast.strict_violation = mark;
+        query
     }
 
     /// This query read as another model over the same table, conditions, order and limits
@@ -1172,6 +1178,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         C: IntoCond<S, I>,
     {
+        self.ast.refined();
         let (node, lifts) = condition.into_cond_parts();
         and_cond(&mut self.ast, node, lifts);
         self
@@ -1187,6 +1194,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// that passes through `K`.
     #[must_use]
     pub fn filter_link<K: Model>(mut self, condition: Cond<K>) -> Self {
+        self.ast.refined();
         assert!(
             self.ast
                 .joins
@@ -1202,6 +1210,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// column (`Post::title`). The default scope is part of the query, so it goes too
     /// (Rails `unscope`). A tuple removes several.
     pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+        self.ast.refined();
         what.apply(&mut self.ast);
         self
     }
@@ -1211,6 +1220,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// delimiters inside a hint are spaced apart or stripped as `annotate` does.
     #[must_use]
     pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
+        self.ast.refined();
         hint.apply(&mut self.ast);
         self
     }
@@ -1221,6 +1231,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// comment's own delimiters are stripped, as Rails does.
     #[must_use]
     pub fn annotate<A: Hints>(mut self, note: A) -> Self {
+        self.ast.refined();
         note.annotate(&mut self.ast);
         self
     }
@@ -1231,6 +1242,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn references<R: References>(mut self, tables: R) -> Self {
+        self.ast.refined();
         let mut names = Vec::new();
         tables.tables(&mut names);
         for name in names {
@@ -1257,6 +1269,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// reaches `J` through a link): the scope of a model the query joins, not of the query's own.
     #[must_use]
     pub fn unscope_default_of<J: Model>(mut self) -> Self {
+        self.ast.refined();
         crate::load::lift_default_scope::<J>(&mut self.ast);
         self
     }
@@ -1326,6 +1339,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         C: IntoCond<S, I>,
     {
+        self.ast.refined();
         self.ast.and_having(condition.into_cond_node());
         self
     }
@@ -1334,6 +1348,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// from a column with `Window::named(name)`.
     #[must_use]
     pub fn window(mut self, name: &'static str, window: crate::expr::Window<S>) -> Self {
+        self.ast.refined();
         self.ast.windows.push((name, window.into_ast()));
         self
     }
@@ -1349,6 +1364,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
+        self.ast.refined();
         self.ast.joins.clear();
         self.ast.joins_collection = false;
         self.rescope()
@@ -1356,7 +1372,8 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Forget the relations asked for with `includes` (Rails `unscope(:preload, :includes,
     /// :eager_load)`).
-    pub fn unscope_loads(self) -> Query<M, S, ()> {
+    pub fn unscope_loads(mut self) -> Query<M, S, ()> {
+        self.ast.refined();
         Query {
             ast: self.ast,
             loads: (),
@@ -1367,6 +1384,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
+        self.ast.refined();
         // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
         // statement and the query still sends nothing.
         self.ast.none = true;
@@ -1390,25 +1408,27 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
     /// # }
     /// ```
-    pub fn in_order_of<X, V, W, I>(self, column: X, values: V) -> Self
+    pub fn in_order_of<X, V, W, I>(mut self, column: X, values: V) -> Self
     where
         X: IntoExpr,
         X::Scope: Within<S, I>,
         V: IntoIterator,
         V::Item: NullSafe<X, W>,
     {
+        self.ast.refined();
         self.in_order_values(column, values, true)
     }
 
     /// [`in_order_of`](Self::in_order_of) with no `WHERE`: a row whose value is not listed
     /// stays and sorts after the listed ones (Rails `in_order_of(.., filter: false)`).
-    pub fn in_order_of_unfiltered<X, V, W, I>(self, column: X, values: V) -> Self
+    pub fn in_order_of_unfiltered<X, V, W, I>(mut self, column: X, values: V) -> Self
     where
         X: IntoExpr,
         X::Scope: Within<S, I>,
         V: IntoIterator,
         V::Item: NullSafe<X, W>,
     {
+        self.ast.refined();
         self.in_order_values(column, values, false)
     }
 
@@ -1477,6 +1497,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         O: IntoOrder<S, I>,
     {
+        self.ast.refined();
         order.into_orders(&mut self.ast.order);
         dedup_order(&mut self.ast.order);
         self
@@ -1487,6 +1508,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         O: IntoOrder<S, I>,
     {
+        self.ast.refined();
         self.ast.order.clear();
         self.ast.reordering = true;
         order.into_orders(&mut self.ast.order);
@@ -1496,6 +1518,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// At most `n` rows. `limit(0)` sends no SQL.
     pub const fn limit(mut self, n: u64) -> Self {
+        self.ast.refined();
         self.ast.limit = Some(n);
         self
     }
@@ -1509,12 +1532,14 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Skip `n` rows.
     pub const fn offset(mut self, n: u64) -> Self {
+        self.ast.refined();
         self.ast.offset = Some(n);
         self
     }
 
     /// `SELECT DISTINCT`.
     pub const fn distinct(mut self) -> Self {
+        self.ast.refined();
         self.ast.distinct = true;
         self
     }
@@ -1526,6 +1551,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         P: Projection<S, I>,
     {
+        self.ast.refined();
         cols.nodes(&mut self.ast.distinct_on);
         self
     }
@@ -1535,6 +1561,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         J: JoinArg<S, I>,
     {
+        self.ast.refined();
         relation.apply(&mut self.ast, false);
         self.rescope()
     }
@@ -1548,6 +1575,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         join_unscoped_of::<R>(&mut self.ast, false);
         self.rescope()
     }
@@ -1562,6 +1590,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.refined();
         join_unscoped_of::<R>(&mut self.ast, true);
         self.rescope()
     }
@@ -1571,15 +1600,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         J: JoinArg<S, I>,
     {
+        self.ast.refined();
         relation.apply(&mut self.ast, true);
         self.rescope()
     }
 
     /// [`left_joins`](Self::left_joins) under Rails' other name for it.
-    pub fn left_outer_joins<J, I>(self, relation: J) -> Query<M, J::Outer, L>
+    pub fn left_outer_joins<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
     where
         J: JoinArg<S, I>,
     {
+        self.ast.refined();
         self.left_joins(relation)
     }
 
@@ -1590,7 +1621,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// is `Author::query().join_derived::<Counts, _, _, _>(Comment::query().select((Comment::author_id,
     /// count())).group(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
     pub fn join_derived<N, S2, T, I>(
-        self,
+        mut self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<N>, L>
@@ -1599,6 +1630,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
+        self.ast.refined();
         self.join_select(select.ast, N::TABLE, condition.node(), false, false)
     }
 
@@ -1625,7 +1657,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `LEFT OUTER JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
     /// and the derived table's columns are nullable in a projection.
     pub fn left_join_derived<N, S2, T, I>(
-        self,
+        mut self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<Opt<N>>, L>
@@ -1634,6 +1666,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<Opt<N>>, I>,
     {
+        self.ast.refined();
         self.join_select(select.ast, N::TABLE, condition.node(), true, false)
     }
 
@@ -1642,7 +1675,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Arel writes `LATERAL (..)` on every dialect; PostgreSQL runs it and SQLite rejects it when
     /// the statement runs, as in Rails.
     pub fn join_lateral<N, S2, T, I>(
-        self,
+        mut self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<N>, L>
@@ -1651,13 +1684,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
+        self.ast.refined();
         self.join_select(select.ast, N::TABLE, condition.node(), false, true)
     }
 
     /// `LEFT OUTER JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
     /// [`join_lateral`](Self::join_lateral), and the derived table's columns are nullable.
     pub fn left_join_lateral<N, S2, T, I>(
-        self,
+        mut self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<Opt<N>>, L>
@@ -1666,6 +1700,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<Opt<N>>, I>,
     {
+        self.ast.refined();
         self.join_select(select.ast, N::TABLE, condition.node(), true, true)
     }
 
@@ -1674,6 +1709,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// It names tables the typed scope does not know, so a condition on them is raw text too.
     #[must_use]
     pub fn joins_sql(mut self, text: &str) -> Self {
+        self.ast.refined();
         if !text.trim().is_empty() && !self.ast.raw_joins.iter().any(|j| j == text) {
             // Rails `joins_values |= args`: the same text twice is one join.
             self.ast.raw_joins.push(text.to_owned());
@@ -1686,7 +1722,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// # Errors
     /// `Error::Configuration` ("`Arel::EmptyJoinError`") when `text` is blank.
-    pub fn joins_text(self, text: &str) -> crate::error::Result<Self> {
+    pub fn joins_text(mut self, text: &str) -> crate::error::Result<Self> {
+        self.ast.refined();
         if text.trim().is_empty() {
             return Err(crate::error::Error::Configuration(
                 "Arel::EmptyJoinError".to_owned(),
@@ -1703,6 +1740,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(plain_join(
             N::TABLE,
             with_soft_term::<N>(condition.node(), N::TABLE),
@@ -1717,6 +1755,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
+        self.ast.refined();
         self.ast.joins.push(JoinAst {
             left: true,
             ..plain_join(N::TABLE, with_soft_term::<N>(condition.node(), N::TABLE))
@@ -1726,10 +1765,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Load a relation with the rows (Rails `includes`): one extra statement, and the result
     /// type gains the accessor.
-    pub fn includes<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    pub fn includes<P, I>(mut self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
     {
+        self.ast.refined();
         Query {
             ast: self.ast,
             loads: preload.add(self.loads),
@@ -1740,10 +1780,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Load a relation with the rows in a separate statement (Rails `preload`): the same loading as
     /// [`includes`](Self::includes), which already reads each relation with a statement of its own.
-    pub fn preload<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    pub fn preload<P, I>(mut self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
     {
+        self.ast.refined();
         self.includes(preload)
     }
 
@@ -1755,10 +1796,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// `with_count(Post::comments.filter(Comment::approved.eq(true)))` counts only the related rows
     /// matching the condition.
-    pub fn with_count<A, I>(self, relation: A) -> Query<M, S, (crate::load::WithCount<A::Rel>, L)>
+    pub fn with_count<A, I>(
+        mut self,
+        relation: A,
+    ) -> Query<M, S, (crate::load::WithCount<A::Rel>, L)>
     where
         A: crate::load::CountArg<M, I>,
     {
+        self.ast.refined();
         Query {
             ast: self.ast,
             loads: (relation.into_count(), self.loads),
@@ -1775,13 +1820,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `Post::query().with_count(Post::comments).with_count_as::<Open, _, _>(Post::comments.filter(..))`
     #[allow(clippy::type_complexity)]
     pub fn with_count_as<A, X, I>(
-        self,
+        mut self,
         relation: X,
     ) -> Query<M, S, (crate::load::WithCount<X::Rel, A>, L)>
     where
         A: crate::load::CountAlias,
         X: crate::load::CountArg<M, I>,
     {
+        self.ast.refined();
         Query {
             ast: self.ast,
             loads: (relation.into_count().named::<A>(), self.loads),
@@ -1796,10 +1842,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The mark propagates into the includes the query holds when it is called (Rails marks the
     /// preloaded records too), including includes added after the call. A relation loaded by
     /// `with(Rel.strict_loading())` marks its rows in turn.
-    pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
+    pub fn strict_loading(mut self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
     where
         L: crate::load::MarkSet<M, crate::load::StrictMark>,
     {
+        self.ast.refined();
         let loads = self.loads.mark_set(&crate::load::StrictMark);
         Query {
             ast: self.ast,
@@ -1812,7 +1859,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Switch strict loading off for the rows (Rails `relation.strict_loading(false)`): each
     /// row comes back not strict, even for a model that is strict by default or after
     /// `.strict_loading()`. What the query preloads keeps the marks it has.
-    pub fn strict_loading_off(self) -> Query<M, S, (crate::load::LooseMark, L)> {
+    pub fn strict_loading_off(mut self) -> Query<M, S, (crate::load::LooseMark, L)> {
+        self.ast.refined();
         Query {
             ast: self.ast,
             loads: (crate::load::LooseMark, self.loads),
@@ -1876,6 +1924,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         P: Projection<S, I>,
     {
+        self.ast.refined();
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if !self.ast.narrowed {
@@ -1887,11 +1936,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Replace the select list (Rails `reselect`), a scope's included.
-    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    pub fn reselect<P, I>(mut self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
         M: Model,
     {
+        self.ast.refined();
         let mut ast = self.ast;
         stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
@@ -1910,10 +1960,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
     /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
-    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+    pub fn select<P, I>(mut self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
     {
+        self.ast.refined();
         let mut ast = self.ast;
         stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
@@ -1949,7 +2000,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
         E: Executor,
     {
-        self.select(projection).__in_all(db).await
+        // The association's own values, not a query built on it: a strict record refuses.
+        let mark = self.ast.strict_violation;
+        let mut select = self.select(projection);
+        select.ast.strict_violation = mark;
+        select.__in_all(db).await
     }
 
     /// The values of the first matching row, or `None` (Rails `pick`, which is
@@ -1960,7 +2015,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
         E: Executor,
     {
-        self.select(projection).__in_first(db).await
+        let mark = self.ast.strict_violation;
+        let mut select = self.select(projection);
+        select.ast.strict_violation = mark;
+        select.__in_first(db).await
     }
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
@@ -1978,6 +2036,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         G: Projection<S, I>,
     {
+        self.ast.refined();
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
         self.ast.group_by.extend(nodes);
@@ -1987,10 +2046,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // The type does not check that every selected plain column is grouped: the database
     // reports it.
-    pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
+    pub fn group<G, I>(mut self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
+        self.ast.refined();
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
@@ -2096,7 +2156,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `Book::filter(..).scope(Book::recent)` is `Book::recent(Book::filter(..))`, read left to
     /// right.
     #[must_use]
-    pub fn scope(self, scope: impl FnOnce(Self) -> Self) -> Self {
+    pub fn scope(mut self, scope: impl FnOnce(Self) -> Self) -> Self {
+        self.ast.refined();
         scope(self)
     }
 
@@ -2175,6 +2236,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// still name `table.column`.
     #[must_use]
     pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+        self.ast.refined();
         self.ast.from = Some(Box::new(inner.ast));
         self
     }
@@ -2361,6 +2423,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         E: EagerArg<S, L, I>,
     {
+        self.ast.refined();
         spec.apply(&mut self.ast);
         let loads = spec.loads(self.loads, &mut self.ast);
         Query {
@@ -2977,6 +3040,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// No keys match no row.
     #[must_use]
     pub fn filter_keys<K: Into<M::Key>>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        self.ast.refined();
         let keys: Vec<M::Key> = keys.into_iter().map(Into::into).collect();
         if keys.is_empty() {
             return self.none();
@@ -2993,6 +3057,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     where
         M: 'r,
     {
+        self.ast.refined();
         let keys: Vec<M::Key> = records.into_iter().map(Keyed::key).collect();
         let Some(filter) = crate::model::keys_excluded::<M>(&keys) else {
             return self;
@@ -3005,6 +3070,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// FROM ..)` (Rails `excluding(query)`).
     #[must_use]
     pub fn excluding_query<S2, L2>(mut self, other: Query<M, S2, L2>) -> Self {
+        self.ast.refined();
         let mut inner = other.ast;
         inner.columns = crate::model::key_select_columns::<M>();
         inner.order.clear();
@@ -4442,6 +4508,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// query's equality conditions and lose to the values given to `create`.
     #[must_use]
     pub fn create_with<N: PartialRow<M>>(mut self, defaults: N) -> Self {
+        self.ast.refined();
         for (column, bind) in defaults.__partial() {
             self.create_with.retain(|(name, _)| *name != column);
             self.create_with.push((column, bind));
@@ -4469,6 +4536,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// Forget every `create_with` value (Rails `create_with(nil)`).
     #[must_use]
     pub fn without_create_with(mut self) -> Self {
+        self.ast.refined();
         self.create_with.clear();
         self
     }

@@ -241,7 +241,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Every bulk change of a child row moves its `lock_version` where Rails moves it: `dependent = nullify`, a nullified `through`, a soft `delete_all` and `cascade` of a changed key. An edit made on a stale copy is refused instead of undoing the change.
 - A create names every failed rule at once, in Rails' order: missing parents (`User must exist`) first, then the columns, then your own checks. Unset required columns are listed too, and a message about `user_id` starts with `User`.
 - A `before_create`, `before_save` or `before_validation` callback may set a required column.
-- `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails. Only reading the rows is refused.
+- `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails, and so does a query built on the association (`filter`, `order`, `limit`, `select`, ..). Only reading the association itself is refused.
 - `parameterize` gives Rails' result for repeated, leading and trailing separators.
 - `#[validate(inclusion([..], message = ".."))]` compiles; `exclusion` and ranges too.
 - `in_list`, `not_in_list` and `find_many` take a list longer than the driver's bind limit for every value type (dates, UUIDs, floats, decimals, bytes), not only integers and text; `query.find_many` names the missing ids, as `Model::find_many` does.

@@ -127,13 +127,6 @@ pub fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &m
 }
 
 fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
-    if let Some((model, association, target)) = ast.strict_violation {
-        return Err(Error::StrictLoading {
-            model,
-            association,
-            target,
-        });
-    }
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
     }
@@ -468,6 +461,15 @@ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
 
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
+    // Only the statement's own select is an association read; inside another query (`IN (..)`,
+    // `UNION`) the association loads nothing.
+    if let Some((model, association, target)) = ast.strict_violation {
+        return Err(Error::StrictLoading {
+            model,
+            association,
+            target,
+        });
+    }
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(ast),
         Dialect::Postgres => finish::<Postgres>(ast),

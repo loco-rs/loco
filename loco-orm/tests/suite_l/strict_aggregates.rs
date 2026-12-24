@@ -1,5 +1,6 @@
 //! A strict record refuses the rows of an association it did not preload, and answers what Rails
-//! answers without loading the association: counts, sums, `exists`, `ids`, `find` and `find_by`.
+//! answers without loading the association: counts, sums, `exists`, `ids`, `find` and `find_by`,
+//! and every read of a query built on it (`filter`, `order`, `limit`, ..).
 
 use super::common::{pg, sqlite};
 use loco_orm::prelude::*;
@@ -95,9 +96,51 @@ async fn a_strict_record_answers_what_loads_no_association() {
         refused(posts().first().on(db).await.err());
         refused(posts().take().on(db).await.err());
         refused(posts().pluck(SagPost::title).on(db).await.err());
+        refused(posts().pick(SagPost::title).on(db).await.err());
+        refused(posts().last().on(db).await.err());
+        refused(posts().sole().on(db).await.err());
+        refused(posts().skip_query_cache().all().on(db).await.err());
         // The other side, strict by declaration.
         let post = SagPost::find(ids[0]).on(db).await.unwrap();
         assert!(post.related(SagPost::user).exists().on(db).await.unwrap());
         refused(post.related(SagPost::user).sole().on(db).await.err());
+
+        // A query built on the association is a relation of its own (Rails `AssociationRelation`).
+        let by_title = || posts().filter(SagPost::title.eq("b"));
+        let by_likes = || posts().order(SagPost::likes.desc());
+        let rows = posts().filter(SagPost::likes.gt(2)).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 1);
+        assert_eq!(by_title().sole().on(db).await.unwrap().title, "b");
+        assert_eq!(by_likes().all().on(db).await.unwrap()[0].title, "b");
+        assert_eq!(by_likes().first().on(db).await.unwrap().unwrap().title, "b");
+        assert_eq!(
+            by_likes().pluck(SagPost::title).on(db).await.unwrap(),
+            ["b", "a"]
+        );
+        let rows = posts().limit(1).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 1);
+        let rows = posts().distinct().offset(1).limit(5).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 1);
+        let rows = posts().includes(SagPost::user).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        let rows = posts().scope(|query| query).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        let rows = posts().reverse_order().readonly().all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        let rows = posts().select(SagPost::title).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        let rows = posts().or(posts()).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        let seen = posts().find_each(|_| async { Ok(()) }).on(db).await;
+        assert_eq!(seen.unwrap(), 2);
+        // The association inside another query loads nothing by itself.
+        let rows = SagPost::query().excluding_query(posts()).all().on(db).await;
+        assert!(rows.unwrap().is_empty());
+        let rows = SagPost::query().union(posts()).all().on(db).await;
+        assert_eq!(rows.unwrap().len(), 2);
+        // `strict_loading` on the relation is about its rows, not about reading it.
+        let rows = posts().strict_loading().all().on(db).await.unwrap();
+        assert_eq!(rows.len(), 2);
+        refused(rows[0].related(SagPost::user).sole().on(db).await.err());
     }
 }

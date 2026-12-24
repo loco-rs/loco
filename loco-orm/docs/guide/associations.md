@@ -946,8 +946,9 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 ### `strict_loading`: refusing the lazy read
 
 Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
-mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
-statement; an association loaded with `includes(..)` reads as usual.
+mark makes reading the rows of an explicit `related(..)` on that row return `Error::StrictLoading` and send
+no statement; an association loaded with `includes(..)` reads as usual, and a query built on the association
+(`.filter(..)`, `.order(..)`, ..) runs, as in Rails.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
