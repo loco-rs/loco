@@ -23,6 +23,8 @@ mod attachments;
 pub mod column;
 pub mod destroy;
 #[cfg(feature = "with-db")]
+mod fixture;
+#[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
 mod job;

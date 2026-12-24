@@ -17,6 +17,16 @@ fn payload() -> serde_json::Value {
 {%- endif %}{% endfor %}
     })
 }
+
+/// The JSON of a row made from `payload()`: every key is there, and no other.
+fn assert_is_payload(body: &serde_json::Value) {
+    let mut expected = payload();
+    for key in ["id"{% for f in fields %}{% if f.owner %}, "{{ f.field_name }}"{% endif %}{% endfor %}{% if with_tz %}, "created_at", "updated_at"{% endif %}] {
+        assert!(!body[key].is_null(), "no `{key}` in {body}");
+        expected[key] = body[key].clone();
+    }
+    assert_eq!(body, &expected);
+}
 {% endif %}
 #[tokio::test]
 async fn the_pages_render() -> Result<()> {
@@ -53,6 +63,22 @@ async fn requires_a_sign_in() -> Result<()> {
 }
 {% endif %}
 #[tokio::test]
+async fn a_body_it_cannot_read_shows_the_form_again() -> Result<()> {
+    let {% if auth %}mut {% endif %}app = boot_test::<App>().await?;
+{%- if auth %}
+    prepare_data::sign_in_ann(&mut app).await?;
+{%- endif %}
+
+    let res = app.request.post("/{{ snake_plural }}").json("not a form").await;
+
+    res.assert_status(StatusCode::FOUND);
+    assert_eq!(res.header("location"), "/{{ snake_plural }}/new");
+    let form = app.request.get("/{{ snake_plural }}/new").add_cookies(res.cookies()).await;
+    assert!(inertia_page(&form)["props"]["errors"]["base"].is_string());
+    Ok(())
+}
+
+#[tokio::test]
 async fn missing_row_is_not_found() -> Result<()> {
     let {% if auth %}mut {% endif %}app = boot_test::<App>().await?;
 {%- if auth %}
@@ -78,9 +104,17 @@ async fn create_show_update_and_remove() -> Result<()> {
 
     let shown = app.request.get(&path).await;
     shown.assert_status_ok();
-    assert_eq!(inertia_page(&shown)["component"], "{{ snake_plural }}/Show");
+    let page = inertia_page(&shown);
+    assert_eq!(page["component"], "{{ snake_plural }}/Show");
+    assert_is_payload(&page["props"]["item"]);
     let edit = app.request.get(&format!("{path}/edit")).await;
-    assert_eq!(inertia_page(&edit)["component"], "{{ snake_plural }}/Edit");
+    let page = inertia_page(&edit);
+    assert_eq!(page["component"], "{{ snake_plural }}/Edit");
+    assert_is_payload(&page["props"]["item"]);
+
+    let refused = app.request.put(&path).json("not a form").await;
+    refused.assert_status_see_other();
+    assert_eq!(refused.header("location"), format!("{path}/edit").as_str());
 
     let updated = app.request.put(&path).json(&payload()).await;
     updated.assert_status_see_other();

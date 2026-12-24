@@ -171,24 +171,53 @@ fn html_form(col: &Column) -> Value {
     })
 }
 
-/// A JSON literal the generated request test can send for this column, if one
-/// is obvious. `Null` for kinds that need more than a literal (keys to other
-/// rows, dates, numbers with a scale, binary).
+/// A JSON literal the generated request test can send for this column, or
+/// `Null` for a key to a row that must exist.
 fn sample_json(col: &Column) -> Value {
-    let lit = match &col.kind {
-        ColumnKind::Scalar(ScalarType::String | ScalarType::Text) => "\"sample\"",
-        ColumnKind::Scalar(
-            ScalarType::SmallInt
-            | ScalarType::Int
-            | ScalarType::BigInt
-            | ScalarType::SmallUnsigned
-            | ScalarType::Unsigned
-            | ScalarType::BigUnsigned,
-        ) => "1",
-        ColumnKind::Scalar(ScalarType::Bool) => "true",
-        _ => return Value::Null,
+    let scalar = match &col.kind {
+        ColumnKind::Scalar(scalar) => scalar,
+        ColumnKind::Array(_) => return json!("[]"),
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } if col.nullable => {
+            return json!("null")
+        }
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => return Value::Null,
     };
-    Value::String(lit.to_string())
+    let lit = match scalar {
+        ScalarType::String | ScalarType::Text => "\"sample\"",
+        ScalarType::SmallInt
+        | ScalarType::Int
+        | ScalarType::BigInt
+        | ScalarType::SmallUnsigned
+        | ScalarType::Unsigned
+        | ScalarType::BigUnsigned => "1",
+        ScalarType::Float | ScalarType::Double => "1.5",
+        ScalarType::Bool => "true",
+        ScalarType::Date => "\"2024-02-29\"",
+        ScalarType::Time => "\"12:30:00\"",
+        ScalarType::DateTime => "\"2024-02-29T12:30:00\"",
+        ScalarType::DateTimeTz => "\"2024-02-29T12:30:00Z\"",
+        ScalarType::Uuid => "\"5f0c1c1e-4d5b-4a8e-9d3c-2b1a0f9e8d7c\"",
+        ScalarType::Json | ScalarType::Jsonb => "{}",
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "[1, 2]",
+        ScalarType::Decimal => "\"1.5\"",
+        // The last digit of the scale: PostgreSQL pads a shorter value with
+        // zeros and SQLite does not, so only this one reads back the same.
+        ScalarType::Money => "\"1.0001\"",
+        ScalarType::DecimalLen { scale: 0, .. } => "\"1\"",
+        ScalarType::DecimalLen { scale, .. } => {
+            return json!(format!("\"0.{:0>width$}\"", 1, width = *scale as usize))
+        }
+        ScalarType::Enum { .. } => return Value::Null,
+    };
+    json!(lit)
+}
+
+/// The text a form sends for [`sample_json`]: no quotes, and a blank for `null`.
+fn form_sample(sample: &Value) -> Value {
+    sample.as_str().map_or(Value::Null, |json| match json {
+        "null" => json!(""),
+        _ => json!(json.trim_matches('"')),
+    })
 }
 
 /// The `loco_rs::prelude` name this column's view type (or its conversion)
@@ -306,7 +335,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 /// `From<Model>`/`Set(...)` expressions per column shape. The `label`/
 /// `is_enum`/`enum_type`/`options_const`/`nullable`/`input_kind`/
 /// `initial_value` keys are frontend-only additions consumed by the
-/// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/api/`).
+/// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/frontend/`).
 fn build_field(
     col: &Column,
     pascal_singular: &str,
@@ -350,7 +379,7 @@ fn build_field(
     // and a json column is wrapped in `orm::Json`.
     let (from_expr, set_expr) = match &col.kind {
         ColumnKind::Reference { .. } if col.nullable => (
-            format!("{item}.{field_name}.map(Id::into_inner)"),
+            format!("{item}.{field_name}.map(|id| id.into_inner())"),
             format!("params.{field_name}.map(Id::new)"),
         ),
         ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
@@ -415,7 +444,7 @@ fn build_field(
         "input_kind": input_kind,
         "initial_value": initial_value,
         "json_text": is_json_text(col),
-        "form_sample": sample_json(col).as_str().map(|text| text.trim_matches('"')),
+        "form_sample": form_sample(&sample_json(col)),
     });
     extend(&mut field, html_form(col));
     (field, None)
@@ -712,6 +741,8 @@ fn build_api_context(
         "camel_singular": camel_singular,
         "snake_plural": snake_plural,
         "snake_singular": snake_singular,
+        // `_form.html` is the form, also for a model called `Form`.
+        "record_partial": if snake_singular == "form" { "form_record" } else { &snake_singular },
         "model_module": model_module,
         "pkg_name": appinfo.app_name,
         "with_tz": with_tz,

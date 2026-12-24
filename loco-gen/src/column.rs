@@ -703,10 +703,15 @@ impl Column {
         let call = |m: &str, a: &str| (m.to_string(), a.to_string());
         match &self.kind {
             ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => call("bigint", ""),
-            ColumnKind::Array(inner) => call(
-                "array",
-                &format!("|e| {{ e.{}(); }}", orm_scalar_method(inner)),
-            ),
+            ColumnKind::Array(inner) => {
+                let element = match inner {
+                    // `t.float` is `double precision`, as in Rails. A single value is narrowed
+                    // when it is read; the elements of an array must have the type of `f32`.
+                    ScalarType::Float => "real",
+                    other => orm_scalar_method(other),
+                };
+                call("array", &format!("|e| {{ e.{element}(); }}"))
+            }
             ColumnKind::Scalar(scalar) => match scalar {
                 ScalarType::DecimalLen { precision, scale } => {
                     call("decimal", &format!("{precision}, {scale}"))

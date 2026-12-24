@@ -422,6 +422,12 @@ impl RRgen {
         files::exists(&self.path(rel_path))
     }
 
+    /// The text of `rel_path`, when the app has that file.
+    #[must_use]
+    pub fn read(&self, rel_path: &str) -> Option<String> {
+        files::read_to_string(&self.path(rel_path)).ok()
+    }
+
     fn path(&self, rel_path: &str) -> PathBuf {
         self.working_dir
             .as_ref()

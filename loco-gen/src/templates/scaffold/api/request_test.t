@@ -17,6 +17,16 @@ fn payload() -> serde_json::Value {
 {%- endif %}{% endfor %}
     })
 }
+
+/// The JSON of a row made from `payload()`: every key is there, and no other.
+fn assert_is_payload(body: &serde_json::Value) {
+    let mut expected = payload();
+    for key in ["id"{% for f in fields %}{% if f.owner %}, "{{ f.field_name }}"{% endif %}{% endfor %}{% if with_tz %}, "created_at", "updated_at"{% endif %}] {
+        assert!(!body[key].is_null(), "no `{key}` in {body}");
+        expected[key] = body[key].clone();
+    }
+    assert_eq!(body, &expected);
+}
 {% endif %}
 #[tokio::test]
 async fn list_responds_ok() -> Result<()> {
@@ -63,12 +73,15 @@ async fn create_show_update_and_remove() -> Result<()> {
 
     let created = app.request.post("/api/{{ snake_plural }}").json(&payload()).await;
     created.assert_status(StatusCode::CREATED);
+    assert_is_payload(&created.json());
     let path = created.header("location").to_str().unwrap().to_string();
 
     let shown = app.request.get(&path).await;
     shown.assert_status_ok();
+    assert_is_payload(&shown.json());
     let updated = app.request.put(&path).json(&payload()).await;
     updated.assert_status_ok();
+    assert_is_payload(&updated.json());
     let removed = app.request.delete(&path).await;
     removed.assert_status(StatusCode::NO_CONTENT);
     let gone = app.request.get(&path).await;

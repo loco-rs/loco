@@ -45,7 +45,8 @@ fn can_generate() {
 
     assert_eq!(
         collect_messages(&gen_result),
-        r"* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
+        r"* Fixtures for model `Movie` added in `tests/fixtures/movies.yml`.
+* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
 * Model `Movie` added in `src/models/movie.rs`.
 * A test for model `Movie` was added. Run with `cargo test`.
 "
@@ -833,4 +834,104 @@ fn a_model_named_by_a_keyword_is_refused() {
     .to_string();
     assert!(error.contains("a word of Rust itself"), "{error}");
     assert!(!tree_fs.root.join("src/models/types.rs").exists());
+}
+
+/// Generates `name` in an app that has a `User` with a fixture, and a `Tag`
+/// without one, and returns the fixture file written for the table.
+fn fixture_of(name: &str, table: &str, fields: &[(&str, &str)]) -> String {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/tag.rs", "pub struct Tag {\n}\n")
+        .add(
+            "tests/fixtures/users.yml",
+            "# The user.\nann:\n  email: a@b.c\n",
+        )
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Model {
+            name: name.to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(name, spec)| ((*name).to_string(), (*spec).to_string()))
+                .collect(),
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    fs::read_to_string(tree.root.join(format!("tests/fixtures/{table}.yml")))
+        .expect("the fixture file")
+}
+
+/// Rails writes `test/fixtures/<table>.yml` with the rows `one` and `two`.
+#[test]
+fn a_model_gets_two_fixtures() {
+    let yaml = fixture_of(
+        "movie_review",
+        "movie_reviews",
+        &[
+            ("title", "string^"),
+            ("stars", "int!"),
+            ("price", "decimal{8,3}!"),
+            ("status", "enum:draft,null!"),
+            ("seen_at", "tstz"),
+            ("author", "references{to_table=users}!"),
+            ("tag", "references?"),
+            ("subject", "morph{User}"),
+        ],
+    );
+    insta::assert_snapshot!(yaml, @r#"
+    # Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+    one:
+      title: one
+      stars: 2
+      price: "0.002"
+      status: "draft"
+      seen_at: "2024-03-02T12:30:00Z"
+      author: ann
+      subject: ann (User)
+    two:
+      title: two
+      stars: 3
+      price: "0.003"
+      status: "null"
+      seen_at: "2024-03-03T12:30:00Z"
+      author: ann
+      subject: ann (User)
+    "#);
+}
+
+/// A row that cannot be made up is not written: it would fail every test.
+#[test]
+fn a_fixture_that_needs_a_missing_row_says_so() {
+    let yaml = fixture_of(
+        "movie",
+        "movies",
+        &[("tag", "references"), ("name", "string")],
+    );
+    insta::assert_snapshot!(yaml, @r"
+    # Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+    # A row needs a value for: tag.
+    #
+    # one:
+    #   tag:
+    ");
+    assert_eq!(
+        serde_yaml::from_str::<serde_yaml::Value>(&yaml).unwrap(),
+        serde_yaml::Value::Null
+    );
+
+    let yaml = fixture_of("movie", "movies", &[]);
+    assert!(yaml.ends_with("\none: {}\ntwo: {}\n"), "{yaml}");
 }

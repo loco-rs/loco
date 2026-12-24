@@ -266,6 +266,8 @@ pub fn generate(
 
     let vars = json!({
         "name": name,
+        "table": table_name(name),
+        "fixtures": crate::fixture::vars(rrgen, &column::columns_from_fields(fields)?),
         "module": module,
         "lists_models": lists_models(rrgen),
         "ts": ts,

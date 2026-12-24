@@ -77,7 +77,11 @@ async fn create_show_update_and_remove() -> Result<()> {
     let shown = app.request.get(&path).await;
     shown.assert_status_ok();
     let edit = app.request.get(&format!("{path}/edit")).await;
-    assert!(edit.text().contains("Edit {{ human_singular }}"));
+    let edit = edit.text();
+    assert!(edit.contains("Edit {{ human_singular }}"));
+    for (name, _) in FORM {
+        assert!(edit.contains(&format!("name=\"{name}\"")), "no `{name}` in the form");
+    }
 
     let updated = app.request.patch(&path).form(FORM).await;
     updated.assert_status_see_other();
