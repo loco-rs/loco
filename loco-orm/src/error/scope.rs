@@ -144,10 +144,7 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
             });
         // `<Post as Model>::count` is on the app's type, but a method the trait provides is
         // this crate's code. A build without line tables only has the trait's name to go by.
-        if at.map_or_else(
-            || name.contains(" as loco_orm"),
-            |at| absolute(at).contains(own_source),
-        ) {
+        if name.contains(" as loco_orm") && at.is_none_or(|at| absolute(at).contains(own_source)) {
             continue;
         }
         // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
