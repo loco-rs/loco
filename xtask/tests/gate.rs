@@ -279,6 +279,23 @@ fn a_test_that_skips_itself_fails_the_stage() {
     assert!(scratch.gate(&["conformance"], &without).passed());
 }
 
+/// Only what a test prints says that a test was skipped, not what is printed
+/// by the commands before and after the tests.
+#[test]
+fn what_pnpm_skips_is_not_a_skipped_test() {
+    let scratch = Scratch::new("pnpm");
+    let frontend = scratch.root.join("repo/examples/two/frontend");
+    std::fs::create_dir_all(&frontend).expect("create a frontend");
+    std::fs::write(frontend.join("package.json"), "{}").expect("write");
+    scratch.stub(
+        "pnpm",
+        "echo 'Lockfile is up to date, resolution step is skipped'",
+    );
+    let run = scratch.gate(&["examples"], &[]);
+    assert!(scratch.log("examples").contains("resolution step"));
+    assert!(run.passed(), "{}", scratch.log("examples"));
+}
+
 /// A test under a `cfg` no run turns on is never even compiled: the gate runs
 /// the tests without a database and without the embedded assets as well.
 #[test]

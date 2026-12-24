@@ -180,14 +180,16 @@ run_tests() {
     cargo_args+=("$1"); shift
   done
   run_in "$dir" cargo test --no-fail-fast "${cargo_args[@]}" -- "${test_args[@]}"
+  echo "== end of these tests"
 }
 
 # What a test prints when it leaves something out.
 SKIP_PATTERN='^(skip|skipped|skipping)( [A-Za-z]+( tests)?)?[:;]|_URL (is )?not set|(is |are )?skipped$|; skipped|: skipped|^oracle: .* skipped:'
-skipped_tests() { # skipped_tests <log>
+skipped_tests() { # skipped_tests <log>; what other commands print is not looked at
   local allowed='^$'
   [ -n "${GATE_WITHOUT_PG18:-}" ] && allowed='needs the PostgreSQL 18 server'
-  grep -E "$SKIP_PATTERN" "$1" | grep -vE "$allowed" | sort | uniq -c
+  awk '/^\+ \(cd .*\) cargo test /{on = 1} /^== end of these tests$/{on = 0} on' "$1" |
+    grep -E "$SKIP_PATTERN" | grep -vE "$allowed" | sort | uniq -c
 }
 
 stage_check() {
