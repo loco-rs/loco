@@ -23,8 +23,11 @@ tokio::task_local! {
 }
 
 /// Run `fut` with its statements tagged.
-pub async fn tagged<F: std::future::Future>(what: Tagged, fut: F) -> F::Output {
-    TAGGED.scope(what, fut).await
+pub fn tagged<F: std::future::Future>(
+    what: Tagged,
+    fut: F,
+) -> impl std::future::Future<Output = F::Output> {
+    TAGGED.scope(what, fut)
 }
 
 /// What the statements run now are tagged with.

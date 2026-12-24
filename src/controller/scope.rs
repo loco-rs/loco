@@ -4,6 +4,10 @@
 //! always-on layer in [`scope_requests`](super::scope_requests)
 //! runs every request with the app's `errors:` config in a task-local, the
 //! same way it scopes the clock.
+//!
+//! The functions that run a future in a scope are not `async`: an `async fn`
+//! holds the future it is given twice, and one inside the other they double it
+//! at every step, on a worker thread's 2 MB stack.
 
 use std::{future::Future, sync::Arc};
 
@@ -21,8 +25,8 @@ tokio::task_local! {
 
 /// Runs `future` with `errors` as the config error responses are built from.
 #[allow(clippy::future_not_send)]
-pub async fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> F::Output {
-    ERRORS.scope(errors, future).await
+pub fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> impl Future<Output = F::Output> {
+    ERRORS.scope(errors, future)
 }
 
 /// The config error responses are built from; `None` outside a request.
@@ -42,8 +46,8 @@ pub fn validation_response() -> ValidationResponse {
 
 /// Runs `future` with `ctx` as the app a layer on a route belongs to.
 #[allow(clippy::future_not_send)]
-pub async fn with_context<F: Future>(ctx: Arc<AppContext>, future: F) -> F::Output {
-    CONTEXT.scope(ctx, future).await
+pub fn with_context<F: Future>(ctx: Arc<AppContext>, future: F) -> impl Future<Output = F::Output> {
+    CONTEXT.scope(ctx, future)
 }
 
 /// The app serving this request; `None` outside a request. A tower layer on a
@@ -54,8 +58,8 @@ pub fn context() -> Option<Arc<AppContext>> {
 
 /// Runs `future` with `routes` as the table `path()` builds URLs from.
 #[allow(clippy::future_not_send)]
-pub async fn with_routes<F: Future>(routes: RouteTable, future: F) -> F::Output {
-    ROUTES.scope(routes, future).await
+pub fn with_routes<F: Future>(routes: RouteTable, future: F) -> impl Future<Output = F::Output> {
+    ROUTES.scope(routes, future)
 }
 
 /// Runs `f` with `routes` as the table `path()` builds URLs from: the
