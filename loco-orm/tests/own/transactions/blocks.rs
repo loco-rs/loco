@@ -402,7 +402,7 @@ pub struct CartLine {
     pub cart_id: Id<Cart>,
 }
 
-async fn carts(db: &Db) {
+pub(super) async fn carts(db: &Db) {
     let (id, time) = match db.dialect() {
         Dialect::Postgres => ("BIGSERIAL PRIMARY KEY", "TIMESTAMPTZ"),
         _ => ("INTEGER PRIMARY KEY", "TEXT"),

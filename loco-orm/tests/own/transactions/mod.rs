@@ -15,6 +15,7 @@
 mod support;
 
 mod blocks;
+mod callbacks;
 mod connections;
 mod handles;
 mod options;
