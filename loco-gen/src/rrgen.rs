@@ -24,13 +24,13 @@ pub fn set_stdout_to_stderr(on: bool) {
     TO_STDERR.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-macro_rules! say {
-    ($($arg:tt)*) => { $crate::rrgen::say_line(&format!($($arg)*)) };
-}
-
 use std::path::{Path, PathBuf};
 
-use crate::inflect::Inflect;
+use crate::{
+    files,
+    inflect::Inflect,
+    wiring::{self, Place},
+};
 use chrono::DateTime;
 use heck::{ToKebabCase, ToLowerCamelCase, ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use regex::Regex;
@@ -61,6 +61,10 @@ struct Injection {
 
     #[serde(default, deserialize_with = "regex")]
     skip_if: Option<Regex>,
+
+    /// A place in a Rust file, found by parsing it.
+    #[serde(default)]
+    at: Option<Place>,
 
     #[serde(default, deserialize_with = "regex")]
     before: Option<Regex>,
@@ -115,8 +119,28 @@ pub enum Error {
     },
 
     #[error(
+        "cannot add to `{path}`: {reason}\n\nNothing was written, so this was not \
+         added:\n\n{content}\n\nFix `{path}` and run this again."
+    )]
+    PlaceNotFound {
+        path: String,
+        reason: String,
+        content: String,
+    },
+
+    #[error(
+        "nothing was written: `{path}` would not parse as Rust with the generated code in \
+         it ({reason}), at:\n\n    {line}"
+    )]
+    DoesNotParse {
+        path: String,
+        line: String,
+        reason: String,
+    },
+
+    #[error(
         "cannot inject into `{path}`: the injection says where to write but not where to put it \
-         — expected one of `before`, `before_last`, `after`, `after_last`, `prepend`, `append`, \
+         — expected one of `at`, `before`, `before_last`, `after`, `after_last`, `prepend`, `append`, \
          or `remove_lines`"
     )]
     InjectionHasNoPlacement { path: String },
@@ -146,7 +170,18 @@ fn apply_injection(injection: &Injection, file_content: &str) -> Result<Option<S
     let new_content = if injection.prepend {
         format!("{content}\n{file_content}")
     } else if injection.append {
-        format!("{file_content}\n{content}")
+        let sep = if file_content.is_empty() || file_content.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        format!("{file_content}{sep}{content}")
+    } else if let Some(place) = &injection.at {
+        wiring::add(file_content, place, content).map_err(|reason| Error::PlaceNotFound {
+            path: injection.into.clone(),
+            reason,
+            content: indent(content),
+        })?
     } else if let Some(before) = &injection.before {
         insert(injection, file_content, "before", |lines| {
             lines.iter().position(|ln| before.is_match(ln))
@@ -323,7 +358,7 @@ impl RRgen {
 
     fn say(&self, what: &str, path: &Path) {
         if !self.quiet {
-            say!("{what}: {}", path.display());
+            files::say(format!("{what}: {}", path.display()));
         }
     }
 
@@ -335,18 +370,18 @@ impl RRgen {
     /// When the template does not render or parse, an injection target or
     /// anchor is missing, or a file cannot be written.
     pub fn generate(&self, input: &str, vars: &serde_json::Value) -> Result<GenResult> {
+        files::transaction(|| self.render(input, vars))
+    }
+
+    fn render(&self, input: &str, vars: &serde_json::Value) -> Result<GenResult> {
         let rendered =
             self.template_engine
                 .render_str(input, &Context::from_serialize(vars)?, false)?;
         let (frontmatter, body) = parse_template(&rendered)?;
 
-        let path_to = if let Some(working_dir) = &self.working_dir {
-            working_dir.join(frontmatter.to)
-        } else {
-            PathBuf::from(&frontmatter.to)
-        };
+        let path_to = self.path(&frontmatter.to);
 
-        if frontmatter.skip_exists && path_to.exists() {
+        if frontmatter.skip_exists && files::exists(&path_to) {
             self.say("skipped (exists)", &path_to);
             return Ok(GenResult::Skipped);
         }
@@ -364,25 +399,14 @@ impl RRgen {
             }
         }
 
-        // Work every injection out before writing anything.
-        //
-        // An injection can fail, and failing after the main file is written
-        // leaves the caller stuck: the file exists, so a second run hits
-        // `skip_exists`/`skip_glob` and returns before it reaches the injection
-        // that never happened. Deciding everything first makes a failed
-        // generation a no-op you can simply re-run.
-        let pending = self.plan_injections(frontmatter.injections.as_deref())?;
-
-        if path_to.exists() {
+        if files::exists(&path_to) {
             self.say("overwritten", &path_to);
         } else {
             self.say("added", &path_to);
         }
-        write_file(&path_to, &body)?;
-
-        for (path, content) in pending {
-            write_file(&path, &content)?;
-            self.say("injected", &path);
+        files::write(&path_to, body)?;
+        for injection in frontmatter.injections.iter().flatten() {
+            self.inject(injection)?;
         }
 
         Ok(GenResult::Generated {
@@ -395,57 +419,102 @@ impl RRgen {
     /// into a missing file is an error.
     #[must_use]
     pub fn exists(&self, rel_path: &str) -> bool {
+        files::exists(&self.path(rel_path))
+    }
+
+    fn path(&self, rel_path: &str) -> PathBuf {
         self.working_dir
             .as_ref()
             .map_or_else(|| PathBuf::from(rel_path), |dir| dir.join(rel_path))
-            .exists()
     }
 
-    fn plan_injections(&self, injections: Option<&[Injection]>) -> Result<Vec<(PathBuf, String)>> {
-        let mut pending: Vec<(PathBuf, String)> = Vec::new();
-
-        for injection in injections.unwrap_or_default() {
-            let injection_to = self.working_dir.as_ref().map_or_else(
-                || PathBuf::from(&injection.into),
-                |working_dir| working_dir.join(&injection.into),
-            );
-            if !injection_to.exists() {
-                return Err(Error::InjectionTargetMissing {
-                    path: injection.into.clone(),
-                });
-            }
-
-            // Later injections see earlier ones. Two injections into the same
-            // file is ordinary — an import line and a registration line — and
-            // computing both against the on-disk copy would lose the first.
-            let file_content = match pending.iter().rev().find(|(path, _)| path == &injection_to) {
-                Some((_, planned)) => planned.clone(),
-                None => std::fs::read_to_string(&injection_to)?,
-            };
-
-            if let Some(skip_if) = &injection.skip_if
-                && skip_if.is_match(&file_content)
-            {
-                continue;
-            }
-
-            let Some(new_content) = apply_injection(injection, &file_content)? else {
-                // A removal that matched nothing. The file is already in the
-                // state the template asked for, so there is nothing to write
-                // and nothing to report.
-                continue;
-            };
-
-            pending.push((injection_to, new_content));
+    fn inject(&self, injection: &Injection) -> Result<()> {
+        let path = if injection.append {
+            self.module_list(&injection.into)?
+        } else {
+            self.path(&injection.into)
+        };
+        if !files::exists(&path) {
+            return Err(Error::InjectionTargetMissing {
+                path: injection.into.clone(),
+            });
         }
+        let old = files::read_to_string(&path)?;
+        if injection.append
+            && declared_module(&injection.content).is_some_and(|name| wiring::declares(&old, name))
+        {
+            return Ok(());
+        }
+        if injection
+            .skip_if
+            .as_ref()
+            .is_some_and(|skip_if| skip_if.is_match(&old))
+        {
+            return Ok(());
+        }
+        // `None`: a removal that matched nothing. The file is already in the
+        // state the template asked for.
+        if let Some(new) = apply_injection(injection, &old)? {
+            files::write(&path, new)?;
+            self.say("injected", &path);
+        }
+        Ok(())
+    }
 
-        Ok(pending)
+    /// The file that declares the modules of a folder, for the `mod.rs` a
+    /// template names: that file, `src/<folder>.rs`, or the `main.rs` of a test
+    /// target of its own. A folder the app does not have yet is made, and
+    /// declared in `src/lib.rs` or `tests/mod.rs`.
+    fn module_list(&self, into: &str) -> Result<PathBuf> {
+        let parts: Vec<&str> = into.split('/').collect();
+        let [root @ ("src" | "tests"), folder, "mod.rs"] = parts[..] else {
+            return Ok(self.path(into));
+        };
+        let other = if root == "src" {
+            format!("src/{folder}.rs")
+        } else {
+            format!("tests/{folder}/main.rs")
+        };
+        let (parent, declaration) = if root == "src" {
+            ("src/lib.rs", format!("pub mod {folder};"))
+        } else {
+            ("tests/mod.rs", format!("mod {folder};"))
+        };
+        let own_target = root == "tests" && !self.exists(parent);
+        let list = if self.exists(into) {
+            self.path(into)
+        } else if self.exists(&other) {
+            self.path(&other)
+        } else {
+            let list = self.path(if own_target { &other } else { into });
+            let about = match (root, folder) {
+                ("src", "jobs") => "//! Background jobs: `cargo loco generate job <name>`.\n\n",
+                ("src", "notifiers") => "//! Notifiers: `cargo loco generate notifier <name>`.\n\n",
+                _ => "",
+            };
+            files::write(&list, about)?;
+            list
+        };
+        if list.ends_with("main.rs") || !self.exists(parent) {
+            return Ok(list);
+        }
+        let parent = self.path(parent);
+        let declared = files::read_to_string(&parent)?;
+        if !wiring::declares(&declared, folder) {
+            let sep = if declared.is_empty() || declared.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            files::write(&parent, format!("{declared}{sep}{declaration}\n"))?;
+        }
+        Ok(list)
     }
 }
 
-fn write_file(path: &Path, content: &str) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    Ok(std::fs::write(path, content)?)
+/// The module that `content`, one declaration, declares.
+fn declared_module(content: &str) -> Option<&str> {
+    let line = content.trim().lines().last()?;
+    let line = line.strip_prefix("pub ").unwrap_or(line);
+    line.strip_prefix("mod ")?.strip_suffix(';')
 }

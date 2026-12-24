@@ -9,7 +9,7 @@ impl Hooks for App {
     }
 
     fn jobs(jobs: &mut Jobs) {
-        jobs.register::<crate::jobs::notify_commenters_job::NotifyCommentersJob>();
         jobs.register::<DownloadJob>();
+        jobs.register::<crate::jobs::notify_commenters_job::NotifyCommentersJob>();
     }
 }

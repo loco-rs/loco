@@ -75,12 +75,9 @@ pub fn generate(
 pub fn next_timestamp(root: &Path) -> DateTime<Utc> {
     let now = Utc::now();
     let now = now - TimeDelta::nanoseconds(i64::from(now.timestamp_subsec_nanos()));
-    let latest = std::fs::read_dir(root.join("src/migrations"))
+    let latest = crate::files::names_in(&root.join("src/migrations"))
         .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
+        .filter_map(|name| {
             let stamp = name.strip_prefix('m')?.get(..15)?.to_string();
             NaiveDateTime::parse_from_str(&stamp, "%Y%m%d_%H%M%S").ok()
         })

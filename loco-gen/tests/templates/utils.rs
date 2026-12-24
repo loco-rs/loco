@@ -33,6 +33,7 @@ impl Hooks for App {
     fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
     }
+}
 ";
 
 /// A minimal `frontend/src/routes.tsx` fixture mirroring the shape of

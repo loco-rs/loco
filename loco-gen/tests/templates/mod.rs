@@ -22,3 +22,5 @@ mod scaffold;
 mod scheduler;
 mod task;
 mod utils;
+#[cfg(feature = "with-db")]
+mod wiring;

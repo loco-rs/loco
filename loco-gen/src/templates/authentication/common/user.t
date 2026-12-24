@@ -8,12 +8,12 @@ injections:
   content: "pub mod user;"
 {% if lists_models -%}
 - into: "src/app.rs"
-  before: "// models-inject"
+  at: models
   skip_if: "register::<(crate::models::user::)?User>"
   content: "        models.register::<crate::models::user::User>();"
 {% endif -%}
 - into: "src/app.rs"
-  after: "impl .*Hooks for "
+  at: hooks
   skip_if: "fn authentication\\("
   content: |2
         fn authentication() -> loco_rs::auth::Authentication {

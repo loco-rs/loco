@@ -167,69 +167,46 @@ fn fail_when_migration_lib_not_exists() {
 }
 
 #[test]
-fn fail_when_test_models_mod_not_exists() {
+fn a_missing_test_folder_is_made_and_declared() {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("tests/mod.rs", "mod requests;\n")
         .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
-
-    let rrgen = RRgen::with_working_dir(&tree_fs.root);
-    let component = Component::Model {
-        name: "movies".to_string(),
-        with_tz: true,
-        fields: vec![("title".to_string(), "string".to_string())],
-    };
-
-    let err = generate(
-        &rrgen,
-        component,
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "movies".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string".to_string())],
+        },
         &AppInfo {
             app_name: "tester".to_string(),
             working_dir: tree_fs.root.clone(),
         },
     )
-    .expect_err("Expected error when migration src doesn't exist");
-
-    assert_eq!(
-        err.to_string(),
-        "cannot inject into `tests/models/mod.rs`: file does not exist"
-    );
+    .unwrap();
+    let read = |path: &str| fs::read_to_string(tree_fs.root.join(path)).unwrap();
+    assert_eq!(read("tests/mod.rs"), "mod requests;\nmod models;\n");
+    assert!(read("tests/models/mod.rs").contains("mod movie;"));
 }
 
-/// A migrator without the injection anchor must fail loudly.
-///
-/// This is the failure a user hit for real. Through rrgen 0.5, a `before:`
-/// injection that could not find its anchor line rewrote the file unchanged and
-/// still printed `injected: src/migrations/mod.rs`. The migration file was
-/// created and compiled, was never registered, therefore never ran, so the
-/// table was never created and `db entities` correctly wrote nothing. Every
-/// step reported success; the first insert 500s at runtime.
-///
-/// rrgen 0.6 turns that into an error at the point of failure and writes
-/// nothing at all, so a re-run after restoring the anchor does the whole job.
-/// This test guards the version floor as much as the behaviour: on an older
-/// rrgen it goes green in the worst way, by generating a broken app.
+/// A migrator whose list cannot be found must fail loudly, and write nothing:
+/// a migration that is not listed never runs.
 #[test]
-fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
+fn generating_a_model_fails_when_the_migrator_has_no_list() {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
 
-    // The same migrator, with the `inject-above` comment removed — exactly what
-    // a hand-written or hand-edited `src/migrations/mod.rs` looks like.
-    let migrator_without_anchor =
-        MIGRATION_SRC_LIB.replace("    // inject-above (do not remove this comment)\n", "");
-    assert!(
-        !migrator_without_anchor.contains("inject-above"),
-        "fixture must have no anchor"
-    );
+    let migrator_without_list = "pub fn all() {}\n";
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("src/migrations/mod.rs", &migrator_without_anchor)
+        .add("src/migrations/mod.rs", migrator_without_list)
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .create()
@@ -255,8 +232,8 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
         "the error must name the file it could not edit, got: {message}"
     );
     assert!(
-        message.contains("inject-above"),
-        "the error must name the anchor to restore, got: {message}"
+        message.contains("migrations!(..)"),
+        "the error must name the list that is missing, got: {message}"
     );
     assert!(
         message.contains("_create_movies,"),
@@ -278,7 +255,7 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
     );
     assert_eq!(
         std::fs::read_to_string(tree_fs.root.join("src/migrations/mod.rs")).unwrap(),
-        migrator_without_anchor,
+        migrator_without_list,
         "the failed generation rewrote the migrator"
     );
 }
@@ -770,9 +747,13 @@ fn lists_the_model_in_the_app_once() {
 }
 
 #[test]
-fn an_app_without_the_models_hook_is_left_alone() {
-    let app = "impl Hooks for App {}\n";
-    assert_eq!(app_after_generating(app), app);
+fn an_app_without_the_models_hook_gets_it() {
+    let app = app_after_generating("impl Hooks for App {}\n");
+    assert_eq!(
+        app,
+        "impl Hooks for App {\n    fn models(models: &mut loco_rs::describe::Models) {\n        \
+         models.register::<crate::models::movie::Movie>();\n    }\n}\n"
+    );
 }
 
 /// A field over a `decimal(p, s)` column names the scale, so what it is given is rounded as the

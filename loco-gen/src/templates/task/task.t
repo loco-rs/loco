@@ -8,8 +8,9 @@ injections:
   append: true
   content: "pub mod {{ file_name }};"
 - into: src/app.rs
-  before: "// tasks-inject"
-  content: "        tasks.register(tasks::{{file_name}}::{{module_name}});"
+  at: tasks
+  skip_if: "tasks::{{file_name}}::{{module_name}}\\)"
+  content: "        tasks.register(crate::tasks::{{file_name}}::{{module_name}});"
 ---
 use loco_rs::prelude::*;
 

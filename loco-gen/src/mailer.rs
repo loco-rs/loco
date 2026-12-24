@@ -6,7 +6,7 @@ use std::path::Path;
 use heck::{ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use serde_json::json;
 
-use super::{ensure_module, render_template, AppInfo, Error, GenerateResults, RRgen, Result};
+use super::{render_template, Error, GenerateResults, RRgen, Result};
 
 /// The module and struct name: `user`, `UserMailer` and `user_mailer` are all
 /// `user_mailer` and `UserMailer`.
@@ -23,12 +23,7 @@ fn names(name: &str) -> (String, String) {
 /// # Errors
 ///
 /// When an action cannot name a function, or a file cannot be written.
-pub fn generate(
-    rrgen: &RRgen,
-    name: &str,
-    actions: &[String],
-    appinfo: &AppInfo,
-) -> Result<GenerateResults> {
+pub fn generate(rrgen: &RRgen, name: &str, actions: &[String]) -> Result<GenerateResults> {
     let (module_name, struct_name) = names(name);
     let mut methods = Vec::<(String, String)>::new();
     for action in actions {
@@ -49,7 +44,6 @@ pub fn generate(
         }
     }
 
-    ensure_module(&appinfo.working_dir, "mailers")?;
     let vars = json!({
         "module_name": module_name,
         "struct_name": struct_name,

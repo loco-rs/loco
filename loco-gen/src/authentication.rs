@@ -7,17 +7,14 @@
 //! app that renders views or Inertia pages gets forms and a cookie; any other
 //! app a JSON API that answers a token.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
 use super::{AppInfo, Error, GenerateResults, Result};
 use crate::{
+    files,
     oauth::{enable_feature, ensure_session, Edit, ENVIRONMENTS},
-    scaffold::ensure_requests_module,
     RRgen,
 };
 
@@ -79,16 +76,11 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let mut messages = Vec::new();
     plan_features(root, &mut writes, &mut messages);
 
-    for module in ["models", "mailers", "jobs", "controllers"] {
-        crate::ensure_module(root, module)?;
-    }
-    ensure_requests_module(rrgen, appinfo)?;
-
     let vars = json!({
         "pkg_name": appinfo.app_name,
         "ts": crate::migration::next_timestamp(root),
         "html": html,
-        "lists_models": crate::model::lists_models(root),
+        "lists_models": crate::model::lists_models(rrgen),
     });
     let mut results = crate::render_template(rrgen, Path::new("authentication/common"), &vars)?;
     let kind = if inertia {
@@ -102,14 +94,8 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     results.rrgen.extend(shaped.rrgen);
     results.local_templates.extend(shaped.local_templates);
     for (path, content) in writes {
-        fs::write(path, content)?;
+        files::write(&path, content)?;
     }
-    messages.extend(crate::job::register_in_app(
-        root,
-        "password_reset_job",
-        "PasswordResetJob",
-    )?);
-
     messages.push(
         "Every route now needs a signed-in user. Open the public ones with \
          `.allow_unauthenticated(|routes| ..)`."
@@ -135,7 +121,7 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
     let mut writes = Vec::new();
     for env in ENVIRONMENTS {
         let path = root.join("config").join(format!("{env}.yaml"));
-        if let Ok(content) = fs::read_to_string(&path) {
+        if let Ok(content) = files::read_to_string(&path) {
             let updated = ensure_session(&content, env, strategies, sign_in_path);
             writes.push((path, updated));
         }
@@ -151,7 +137,7 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
 
 fn plan_features(root: &Path, writes: &mut Vec<(PathBuf, String)>, messages: &mut Vec<String>) {
     let cargo_toml = root.join("Cargo.toml");
-    let Ok(mut content) = fs::read_to_string(&cargo_toml) else {
+    let Ok(mut content) = files::read_to_string(&cargo_toml) else {
         return;
     };
     let mut changed = false;

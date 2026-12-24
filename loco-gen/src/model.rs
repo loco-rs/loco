@@ -213,11 +213,9 @@ fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Val
     Ok(())
 }
 
-/// Whether the app's `Hooks::models` has the marker new models are listed at.
-/// An app made before that hook has none, and still gets its model.
-pub fn lists_models(app: &Path) -> bool {
-    std::fs::read_to_string(app.join("src/app.rs"))
-        .is_ok_and(|source| source.contains("// models-inject"))
+/// Whether there is an `src/app.rs` whose `Hooks::models` lists the models.
+pub fn lists_models(rrgen: &RRgen) -> bool {
+    rrgen.exists("src/app.rs")
 }
 
 pub fn generate(
@@ -270,7 +268,7 @@ pub fn generate(
     let vars = json!({
         "name": name,
         "module": module,
-        "lists_models": lists_models(&appinfo.working_dir),
+        "lists_models": lists_models(rrgen),
         "ts": ts,
         "with_tz": with_tz,
         "pkg_name": pkg_name,

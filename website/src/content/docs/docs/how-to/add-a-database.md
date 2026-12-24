@@ -52,7 +52,7 @@ loco_rs::orm::migrations!(crate = loco_rs::orm;
 `migrations!` declares one module per listed name and builds `pub fn all() -> Migrations`.
 
 :::caution
-Keep the `// inject-above (do not remove this comment)` line exactly as written. `cargo loco generate model` and `generate migration` register each new migration by injecting above it. Without the anchor the generator fails — loudly, which is the point: before Loco 1.1 it reported success and silently left the migration unregistered.
+`cargo loco generate model` and `generate migration` add each new migration to this list, above the `// inject-above` comment, or at the end when there is no such comment. If they cannot find a `migrations!(..)` list here, they say so and write nothing.
 :::
 
 ## 3. Add the `models` module
@@ -127,7 +127,7 @@ cargo loco db migrate
 cargo loco start
 ```
 
-If `generate model` reports that it cannot inject into `src/migrations/mod.rs`, the anchor comment from step 2 is missing or was reformatted.
+If `generate model` reports that it cannot add to `src/migrations/mod.rs`, the `migrations!(..)` list from step 2 is missing or does not parse. Nothing was written; fix the file and run it again.
 
 ## Next
 

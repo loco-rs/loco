@@ -6,7 +6,7 @@ injections:
   append: true
   content: "pub mod {{ snake_plural }};"
 - into: src/routes.rs
-  after: "fn draw\\("
+  at: routes
   content: |2-
 {%- if open %}
         routes.allow_unauthenticated(|routes| {

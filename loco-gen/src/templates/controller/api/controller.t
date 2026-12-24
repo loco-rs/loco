@@ -8,7 +8,7 @@ injections:
   append: true
   content: "pub mod {{ file_name }};"
 - into: src/routes.rs
-  after: "fn draw\\("
+  at: routes
   content: |2-
 {% if open %}        // Open to anyone: drop `allow_unauthenticated` to require a signed-in user.
         routes.allow_unauthenticated(|open| open.scope({% else %}        routes.scope({% endif %}"/api/{{ file_name | plural }}", |api| {

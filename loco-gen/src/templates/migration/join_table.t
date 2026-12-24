@@ -6,7 +6,7 @@ skip_glob: "src/migrations/m????????_??????_{{mig_name}}.rs"
 message: "Migration `{{mig_name}}` added! Apply it with `$ cargo loco db migrate`."
 injections:
 - into: "src/migrations/mod.rs"
-  before: "inject-above"
+  at: migrations
   content: "    {{module_name}},"
 ---
 use loco_rs::orm::migrate::prelude::*;

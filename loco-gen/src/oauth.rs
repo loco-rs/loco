@@ -6,13 +6,13 @@
 //! `Cargo.toml`. Every edit is planned before any is written, so a failure
 //! leaves the app untouched.
 
-use std::{fs, path::Path};
+use std::path::Path;
 
 use rand::{distr::Alphanumeric, Rng};
 use serde_json::json;
 
 use super::{AppInfo, Error, GenerateResults, Result};
-use crate::RRgen;
+use crate::{files, RRgen};
 
 /// The environments a generated app has, and how each gets its values.
 pub const ENVIRONMENTS: [&str; 3] = ["development", "test", "production"];
@@ -30,7 +30,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
     let mut writes = Vec::new();
     for env in ENVIRONMENTS {
         let path = root.join("config").join(format!("{env}.yaml"));
-        let Ok(content) = fs::read_to_string(&path) else {
+        let Ok(content) = files::read_to_string(&path) else {
             continue;
         };
         let updated = add_provider(&content, provider, env)
@@ -46,7 +46,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
 
     let cargo_toml = root.join("Cargo.toml");
     let mut messages = vec![];
-    match fs::read_to_string(&cargo_toml)
+    match files::read_to_string(&cargo_toml)
         .ok()
         .and_then(|c| enable_feature(&c, "oauth"))
     {
@@ -69,7 +69,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
         }),
     )?;
     for (path, content) in writes {
-        fs::write(path, content)?;
+        files::write(&path, content)?;
     }
 
     let env = provider.to_uppercase();

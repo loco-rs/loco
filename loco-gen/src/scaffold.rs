@@ -67,8 +67,6 @@ pub fn generate(
         ));
     }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
-    ensure_views_module(rrgen, appinfo)?;
-    ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let model_module = model::model_module(rrgen, name);
@@ -173,53 +171,6 @@ fn sample_json(col: &Column) -> Value {
         _ => return Value::Null,
     };
     Value::String(lit.to_string())
-}
-
-/// The view files are injected into `src/views/mod.rs` and reached as
-/// `crate::views`. An app that does not have the module yet (the lightweight
-/// starter, or one written before views) gets it here, so the scaffold never
-/// needs a hand-written `mod` line.
-fn ensure_views_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
-    let root = &appinfo.working_dir;
-    if !rrgen.exists("src/views/mod.rs") {
-        std::fs::create_dir_all(root.join("src/views"))?;
-        std::fs::write(root.join("src/views/mod.rs"), "")?;
-    }
-    let lib = root.join("src/lib.rs");
-    if let Ok(src) = std::fs::read_to_string(&lib)
-        && !src.lines().any(|l| l.trim() == "pub mod views;")
-    {
-        let sep = if src.ends_with('\n') { "" } else { "\n" };
-        std::fs::write(&lib, format!("{src}{sep}pub mod views;\n"))?;
-    }
-    Ok(())
-}
-
-/// The request test is injected into `tests/requests/mod.rs`; an app written
-/// before request tests existed gets the (empty) file here, and its
-/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
-pub fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
-    if !rrgen.exists("tests/requests/mod.rs") {
-        let dir = appinfo.working_dir.join("tests/requests");
-        std::fs::create_dir_all(&dir)?;
-        std::fs::write(dir.join("mod.rs"), "")?;
-    }
-    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
-    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
-        let declared = content.lines().any(|l| {
-            let l = l.split("//").next().unwrap_or_default().trim();
-            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
-        });
-        if !declared {
-            let sep = if content.is_empty() || content.ends_with('\n') {
-                ""
-            } else {
-                "\n"
-            };
-            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
-        }
-    }
-    Ok(())
 }
 
 /// The `loco_rs::prelude` name this column's view type (or its conversion)

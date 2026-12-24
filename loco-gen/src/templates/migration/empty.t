@@ -6,7 +6,7 @@ skip_glob: "src/migrations/*_{{mig_name}}.rs"
 message: "Empty migration `{{mig_name}}` created: no schema change could be inferred from the name `{{name}}`, so `change` is unimplemented and `db migrate` will panic on it until you write it in `src/migrations/{{module_name}}.rs`. Names Loco understands: CreateMovies, AddNameToUsers, RemoveNameFromUsers, AddUserRefToPosts, RenameTitleToNameOnMovies, CreateJoinTableUsersAndGroups."
 injections:
 - into: "src/migrations/mod.rs"
-  before: "inject-above"
+  at: migrations
   content: "    {{module_name}},"
 ---
 use loco_rs::orm::migrate::prelude::*;
