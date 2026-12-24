@@ -199,7 +199,10 @@ impl Callbacks for Saved {
 async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
     let file = File::new("carried");
     let options = targets("own_tx_carried").await.into_iter().skip(1);
-    for options in std::iter::once(ConnectOptions::new(file.url())).chain(options) {
+    // With one connection the save is sent on it. A larger SQLite pool runs a plain save on the calling thread,
+    // where nothing can drop it half way.
+    let sqlite = ConnectOptions::new(file.url()).max_connections(1);
+    for options in std::iter::once(sqlite).chain(options) {
         let db = Db::connect_with(options.clone()).await.unwrap();
         let other = Db::connect_with(options).await.unwrap();
         let id = match db.dialect() {
