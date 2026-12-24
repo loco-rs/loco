@@ -13,8 +13,12 @@
 #[path = "../support.rs"]
 mod support;
 
+mod catalog;
+mod functions;
 mod retry;
+mod scoped;
 mod select;
+mod text;
 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
