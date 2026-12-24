@@ -144,6 +144,8 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 
 Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. `cargo loco help <command> --json` describes the command's arguments and its object.
 
+A command whose reader goes away (`cargo loco jobs list | head -1`) does its work to the end and keeps its exit status. A `println!` of your own task or `runner` script is where the command ends then, with status 141, as other Unix programs do.
+
 ### 2.2 `db` subcommands
 
 `enum DbCommands`, `src/cli.rs:524-566`. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.

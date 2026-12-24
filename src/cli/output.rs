@@ -274,6 +274,33 @@ pub fn print_line(line: &str) {
     );
 }
 
+/// What a shell reports for a program that `SIGPIPE` ended.
+const CLOSED_PIPE: i32 = 141;
+
+/// From now on a `println!` whose reader has gone away (`cargo loco task x |
+/// head -1`) ends the process without a word, as it does for other Unix
+/// programs, instead of panicking. The status is 141, since the command did
+/// not finish. Not for a server, which goes on without its reader.
+pub(crate) fn end_on_closed_pipe() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if info.payload_as_str().is_some_and(is_closed_pipe) {
+            std::process::exit(CLOSED_PIPE);
+        }
+        previous(info);
+    }));
+}
+
+/// Whether a panic is the one of `println!` and `eprintln!` on a pipe that
+/// nobody reads: `EPIPE`, and `ERROR_BROKEN_PIPE` and `ERROR_NO_DATA` on
+/// Windows.
+fn is_closed_pipe(panic: &str) -> bool {
+    panic.starts_with("failed printing to std")
+        && ["(os error 32)", "(os error 109)", "(os error 232)"]
+            .iter()
+            .any(|code| panic.ends_with(code))
+}
+
 /// The lines `say!` has printed so far.
 #[must_use]
 pub fn said() -> Vec<String> {
@@ -313,6 +340,22 @@ pub fn is_interactive(yes: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_closed_pipe_ends_the_process_quietly() {
+        for closed in [
+            "failed printing to stdout: Broken pipe (os error 32)",
+            "failed printing to stderr: The pipe is being closed. (os error 232)",
+        ] {
+            assert!(is_closed_pipe(closed), "{closed}");
+        }
+        for other in [
+            "failed printing to stdout: No space left on device (os error 28)",
+            "cannot send the report: Broken pipe (os error 32)",
+        ] {
+            assert!(!is_closed_pipe(other), "{other}");
+        }
+    }
 
     #[test]
     fn exit_codes_are_stable() {

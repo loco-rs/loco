@@ -438,12 +438,19 @@ where
             }
             observe.reporter.report_unhandled(error, context);
         }
-        if observe.debug_page {
-            return debug_page::render(&record, wants_json, response).await;
-        }
+    }
+    let explained =
+        status.is_server_error() || response.extensions().get::<RefusedBody>().is_some();
+    if observe.debug_page && explained {
+        return debug_page::render(&record, wants_json, response).await;
     }
     response
 }
+
+/// Marks a `400`-class response whose body does not say why the request's body
+/// was refused. In development the reason is added, as for a server error.
+#[derive(Clone, Copy)]
+pub(crate) struct RefusedBody;
 
 /// The request's path and query, safe to log.
 pub fn masked_uri<B>(req: &axum::http::Request<B>) -> String {

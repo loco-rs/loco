@@ -259,7 +259,10 @@ async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next
     let Some(refused) = refused_host(permissions, &req) else {
         return next.run(req).await;
     };
-    tracing::error!(host = %refused, "blocked host");
+    tracing::error!(
+        host = %refused,
+        "blocked host: to allow it, add it to `server.hosts` in config/<env>.yaml"
+    );
     let body = if verbose {
         format!(
             "Blocked host: {refused}\nTo allow requests to it, add it to `server.hosts` in \
@@ -322,6 +325,22 @@ mod tests {
             .await
             .unwrap()
             .status()
+    }
+
+    #[tokio::test]
+    async fn the_log_names_the_setting() {
+        use tracing_subscriber::layer::SubscriberExt;
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let path = tree.root.join("log");
+        let file = std::sync::Mutex::new(std::fs::File::create(&path).unwrap());
+        let layer = tracing_subscriber::fmt::layer().with_writer(file);
+        let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(layer));
+        let refused = status(&["example.com"], &[("host", "evil.net")], "/").await;
+        drop(guard);
+        assert_eq!(refused, StatusCode::FORBIDDEN);
+        let log = std::fs::read_to_string(path).unwrap();
+        assert!(log.contains("evil.net"), "{log}");
+        assert!(log.contains("server.hosts"), "{log}");
     }
 
     #[test]

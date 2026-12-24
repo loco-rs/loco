@@ -784,7 +784,7 @@ mod tests {
         assert_eq!(
             errors.messages(),
             std::collections::BTreeMap::from([
-                ("email".to_string(), vec!["email".to_string()]),
+                ("email".to_string(), vec!["is invalid".to_string()]),
                 ("username".to_string(), vec!["is too short".to_string()]),
             ])
         );

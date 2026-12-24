@@ -258,7 +258,7 @@ impl Input {
         if file.exists()
             && let Err(e) = editor.load_history(file)
         {
-            eprintln!("cannot read {HISTORY}: {e}");
+            crate::say::say_err!("cannot read {HISTORY}: {e}");
         }
         Ok(Self::Terminal(Box::new(editor)))
     }

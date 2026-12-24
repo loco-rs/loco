@@ -443,7 +443,8 @@ mod tests {
             .expect_err("deliver_now should error without a configured mailer");
         assert_eq!(
             err.to_string(),
-            "attempting to send email but no email sender configured"
+            "attempting to send email but no email sender configured: set `mailer.smtp` with \
+             `enable: true` in config/<env>.yaml, or `mailer.stub: true` in a test"
         );
     }
 }

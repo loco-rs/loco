@@ -120,6 +120,15 @@ async fn broken() -> Result<String> {
     Err(crate::Error::string("it broke"))
 }
 
+#[derive(serde::Deserialize)]
+struct Titled {
+    title: String,
+}
+
+async fn typed(crate::controller::Json(body): crate::controller::Json<Titled>) -> Result<String> {
+    Ok(body.title)
+}
+
 async fn panics() -> Result<String> {
     panic!("boom")
 }
@@ -135,6 +144,7 @@ fn router(ctx: &AppContext) -> Router {
         .route("/api/notes/{id}", route(patch(update), "update"))
         .route("/api/notes/missing", route(get(fail), "show"))
         .route("/api/broken", route(get(broken), "broken"))
+        .route("/api/typed", route(axum::routing::post(typed), "typed"))
         .route("/api/panic", route(get(panics), "panic"))
         .route("/reset/{reset_token}", route(get(broken), "reset"))
         .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_| {
@@ -257,6 +267,32 @@ async fn development_answers_a_server_error_with_the_line_and_sql() {
     assert!(body["debug"]["source"]
         .as_str()
         .is_some_and(|s| s.starts_with("src/instrumentation/tests.rs:")));
+}
+
+#[tokio::test]
+async fn development_says_why_a_body_was_refused() {
+    for (environment, shown) in [
+        (Environment::Development, true),
+        (Environment::Production, false),
+    ] {
+        let ctx = context(Format::Json, environment).await;
+        let request = Request::post("/api/typed")
+            .header("content-type", "application/json")
+            .body(Body::from("{}"))
+            .expect("request");
+        let (status, body, _) = serve(&ctx, &Format::Json, request).await;
+        assert!(status.is_client_error(), "{status}");
+        let body: serde_json::Value = serde_json::from_str(&body).expect("json");
+        assert_eq!(body["error"], "Bad Request");
+        let reason = body["debug"]["exception"].as_str().unwrap_or_default();
+        assert_eq!(reason.contains("missing field `title`"), shown, "{body}");
+        // An answer the handler chose is not an exception.
+        let request = Request::get("/api/nowhere")
+            .body(Body::empty())
+            .expect("request");
+        let (_, body, _) = serve(&ctx, &Format::Json, request).await;
+        assert!(!body.contains("debug"), "{body}");
+    }
 }
 
 #[tokio::test]

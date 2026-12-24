@@ -164,6 +164,23 @@ pub(crate) async fn warn_of_schema<H: crate::app::Hooks>(db: &loco_orm::Db) {
     }
 }
 
+/// The command that creates a missing database, its tables and the queue's.
+pub(crate) const PREPARE: &str = "cargo loco db prepare";
+
+/// Whether the database is not there at all.
+#[cfg(loco_db)]
+fn no_database(err: &Error) -> bool {
+    use loco_orm::error::ConnectReason;
+    let Error::Orm(err) = err else { return false };
+    match &**err {
+        loco_orm::Error::NoDatabase { .. } => true,
+        loco_orm::Error::ConnectionNotEstablished(failure) => {
+            failure.reason == ConnectReason::UnknownDatabase
+        }
+        _ => false,
+    }
+}
+
 /// Compares each model of `Hooks::models` with its table.
 #[cfg(loco_db)]
 pub async fn check_schema<H: crate::app::Hooks>(db: &loco_orm::Db) -> Check {
@@ -655,12 +672,34 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
         Err(err) => Check {
             status: CheckStatus::NotOk,
             message: db_connection_failed.to_string(),
-            description: Some(err.to_string()),
+            description: Some(if no_database(&err) {
+                format!(
+                    "{}\n   Run `{PREPARE}` to create it and its tables.",
+                    err.to_string().trim_end()
+                )
+            } else {
+                err.to_string()
+            }),
         },
     }
 }
 
-/// Checks the Redis connection.
+/// Why the queue cannot be read, with the command that makes its tables when
+/// they are what is missing.
+fn queue_advice(err: &str) -> String {
+    let missing = [
+        "no such table",
+        "does not exist",
+        "unable to open database file",
+    ];
+    if missing.iter().any(|text| err.contains(text)) {
+        format!("{err}\n   Run `{PREPARE}` to create the queue's tables.")
+    } else {
+        err.to_string()
+    }
+}
+
+/// Checks the queue's connection.
 pub async fn check_queue(config: &Config) -> Check {
     match bgworker::create_queue_provider(config).await {
         Ok(Some(queue)) => match queue.ping().await {
@@ -672,7 +711,7 @@ pub async fn check_queue(config: &Config) -> Check {
             Err(err) => Check {
                 status: CheckStatus::NotOk,
                 message: format!("{}: {}", queue.describe(), QUEUE_CONN_FAILED),
-                description: Some(err.to_string()),
+                description: Some(queue_advice(&err.to_string())),
             },
         },
         _ => Check {

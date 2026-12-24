@@ -71,7 +71,8 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
     if boot_result.router.is_some() {
         modes.push("server".green());
         servingline.push(format!(
-            "listening on http://{}:{}",
+            "{} http://{}:{}",
+            serving_verb(server_config),
             server_config.binding.clone().green(),
             server_config.port.to_string().green()
         ));
@@ -102,4 +103,14 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
 
     say!();
     say!("{}", servingline.join("\n"));
+}
+
+/// The listener opens after the banner, so a port that is taken is not called
+/// open. An app whose `Hooks::serve` was handed the open socket holds it too.
+fn serving_verb(server_config: &ServeParams) -> &'static str {
+    let address = format!("{}:{}", server_config.binding, server_config.port);
+    match std::net::TcpListener::bind(address) {
+        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => "starting on",
+        _ => "listening on",
+    }
 }

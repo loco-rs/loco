@@ -407,15 +407,16 @@ impl CredentialFiles {
     /// # Errors
     /// When a key is found but is not 64 hex characters.
     pub fn read_key(&self) -> Result<Option<[u8; KEY_LEN]>> {
-        let raw = match env_vars::var(MASTER_KEY_VAR) {
-            Some(v) if !v.trim().is_empty() => v,
+        let (raw, source) = match env_vars::var(MASTER_KEY_VAR) {
+            Some(v) if !v.trim().is_empty() => (v, format!("the variable {MASTER_KEY_VAR}")),
             _ => match std::fs::read_to_string(&self.key) {
-                Ok(v) => v,
+                Ok(v) => (v, self.key.display().to_string()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(at_path("read", &self.key, &e)),
             },
         };
-        parse_key(raw.trim()).map(Some)
+        let bad = |err| Error::string(&format!("the credentials key in {source}: {err}"));
+        parse_key(raw.trim()).map(Some).map_err(bad)
     }
 
     /// Decrypts the file. `Ok(None)` when there is no file.
@@ -525,15 +526,16 @@ pub(crate) fn write_private(path: &Path, content: &str, exclusive: bool) -> Resu
     Ok(())
 }
 
+/// A file error that names the file.
+fn at_path(verb: &str, path: &Path, err: &std::io::Error) -> Error {
+    let text = format!("cannot {verb} {}: {err}", path.display());
+    std::io::Error::new(err.kind(), text).into()
+}
+
 fn parse_key(hex: &str) -> Result<[u8; KEY_LEN]> {
     let bytes = from_hex(hex)
         .filter(|b| b.len() == KEY_LEN)
-        .ok_or_else(|| {
-            Error::string(&format!(
-                "the credentials key must be {} hex characters",
-                KEY_LEN * 2
-            ))
-        })?;
+        .ok_or_else(|| Error::string(&format!("a key must be {} hex characters", KEY_LEN * 2)))?;
     let mut key = [0u8; KEY_LEN];
     key.copy_from_slice(&bytes);
     Ok(key)
@@ -591,7 +593,8 @@ pub fn decrypt(key: &[u8; KEY_LEN], env: &str, text: &str) -> Result<String> {
         .map_err(|_| {
             Error::string(&format!(
                 "could not decrypt the {env} credentials: wrong key, wrong environment, or a \
-                 damaged file"
+                 damaged file. Use the key the file was written with; without it the values are \
+                 lost and must be entered again"
             ))
         })?;
     String::from_utf8(plain).map_err(|_| bad())
@@ -635,6 +638,21 @@ mod tests {
             encrypt(&KEY, "production", "a: 1").unwrap(),
             "fresh nonce"
         );
+    }
+
+    #[test]
+    fn a_bad_key_names_where_it_came_from_and_what_to_do() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let files = CredentialFiles::new(&tree.root, "production");
+        write_private(&files.key, "abc\n", true).unwrap();
+        let said = files.read_key().unwrap_err().to_string();
+        assert!(said.contains(&files.key.display().to_string()), "{said}");
+        assert!(said.contains("64 hex characters"), "{said}");
+
+        let sealed = encrypt(&KEY, "production", "a: 1").unwrap();
+        let said = decrypt(&[8; 32], "production", &sealed).unwrap_err();
+        let said = said.to_string();
+        assert!(said.contains("the key the file was written with"), "{said}");
     }
 
     #[test]

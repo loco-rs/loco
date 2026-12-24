@@ -1243,6 +1243,12 @@ where
     if matches!(format, OutputFormat::Json) {
         output::claim_stdout();
     }
+    if !matches!(
+        cli.command,
+        Commands::Start { .. } | Commands::Scheduler { .. }
+    ) {
+        output::end_on_closed_pipe();
+    }
     let result = run(cli).await;
     crate::bgworker::in_process::finish().await;
     match result {
@@ -1299,6 +1305,10 @@ fn usage_error(err: &clap::Error, version: &str) -> ! {
             }
             _ => {}
         }
+        #[cfg(loco_db)]
+        if let Some(err) = feature_off(err) {
+            exit(i32::from(emit_error(OutputFormat::Json, &err).code()));
+        }
         let message = err.to_string();
         let message = message
             .lines()
@@ -1311,7 +1321,23 @@ fn usage_error(err: &clap::Error, version: &str) -> ! {
         );
         exit(i32::from(code.code()));
     }
+    #[cfg(loco_db)]
+    if let Some(err) = feature_off(err) {
+        exit(i32::from(emit_error(OutputFormat::Text, &err).code()));
+    }
     err.exit()
+}
+
+/// [`missing_feature`] for a command line that clap refused.
+#[cfg(loco_db)]
+fn feature_off(err: &clap::Error) -> Option<CliError> {
+    use clap::error::{ContextKind, ContextValue};
+    match err.get(ContextKind::InvalidSubcommand) {
+        Some(ContextValue::String(command)) if asked_command().is_empty() => {
+            missing_feature(command, cfg!(feature = "console"))
+        }
+        _ => None,
+    }
 }
 
 /// The command `--help` was asked of: `["db", "migrate"]`.
@@ -1600,8 +1626,11 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let pinned = boot::Pinned::No;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = context_for::<H>(&cli.command, &environment, config, pinned).await;
-    let app_context =
-        app_context.inspect_err(|_| unsafe_config.iter().for_each(|check| eprintln!("{check}")))?;
+    let app_context = app_context.inspect_err(|_| {
+        unsafe_config
+            .iter()
+            .for_each(|check| crate::say::say_err!("{check}"))
+    })?;
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
@@ -1679,7 +1708,7 @@ fn run_program<H: Hooks>(
         exit(status);
     }
     if status != 0 {
-        eprint!("{printed}");
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), printed.as_bytes());
         return Err(CliError::new(
             "runner_failed",
             format!("the program ended with status {status}"),
@@ -1765,11 +1794,12 @@ async fn without_connecting<H: Hooks>(
             expanded,
             format,
         } => {
-            let routes = show_list_endpoints::<H>(
+            let (routes, check) = show_list_endpoints::<H>(
                 &crate::controller::routing::RouteFilter { controller, grep },
                 expanded,
                 format,
             );
+            route_errors(&check)?;
             return Ok(Reply {
                 json: routes,
                 text: String::new(),
@@ -1814,7 +1844,7 @@ async fn without_connecting<H: Hooks>(
             let app = crate::describe::describe::<H>();
             #[cfg(loco_db)]
             for note in doctor::unlisted_model_notes::<H>() {
-                eprintln!("note: {note}");
+                crate::say::say_err!("note: {note}");
             }
             return Ok(Reply {
                 json: serde_json::to_value(&app).map_err(Error::from)?,
@@ -1877,6 +1907,10 @@ fn doctor_reply(checks: &[doctor::Check]) -> Result<Reply, CliError> {
     for check in checks {
         say!("{check}");
     }
+    let prepare = checks
+        .iter()
+        .filter_map(|check| check.description.as_deref())
+        .any(|text| text.contains(doctor::PREPARE));
     let failed: Vec<&str> = checks
         .iter()
         .filter(|c| !c.valid())
@@ -1887,7 +1921,12 @@ fn doctor_reply(checks: &[doctor::Check]) -> Result<Reply, CliError> {
             "doctor_failed",
             format!("{} check(s) failed: {}", failed.len(), failed.join("; ")),
         )
-        .hint("fix the checks marked above, then rerun `cargo loco doctor`"));
+        .hint(if prepare {
+            "run `cargo loco db prepare` to create the database and its tables, then rerun \
+             `cargo loco doctor`"
+        } else {
+            "fix the checks marked above, then rerun `cargo loco doctor`"
+        }));
     }
     Ok(Reply {
         json: serde_json::json!({
@@ -1903,6 +1942,28 @@ fn doctor_reply(checks: &[doctor::Check]) -> Result<Reply, CliError> {
         }),
         text: String::new(),
     })
+}
+
+/// The conflicts a boot would refuse, after the table was printed.
+fn route_errors(check: &crate::controller::routing::RouteCheck) -> Result<(), CliError> {
+    if check.is_ok() {
+        return Ok(());
+    }
+    Err(CliError::new("route_errors", check.error_message())
+        .hint("the app does not start until they are fixed in src/routes.rs"))
+}
+
+/// The error for a command that this build leaves out, when `command` is one.
+#[cfg(loco_db)]
+fn missing_feature(command: &str, built: bool) -> Option<CliError> {
+    if built || !["console", "eval", "runner"].contains(&command) {
+        return None;
+    }
+    let message = format!("`{command}` needs the `console` cargo feature, which is off");
+    Some(CliError::usage("feature_off", message).hint(
+        "add `console = [\"loco-rs/console\"]` under `[features]` in Cargo.toml, and build with \
+         `--features console` or name it in `default`",
+    ))
 }
 
 /// Handles every CLI command whose behavior does not depend on the database
@@ -2077,7 +2138,11 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = create_context::<H>(&environment, config)
         .await
-        .inspect_err(|_| unsafe_config.iter().for_each(|check| eprintln!("{check}")))?;
+        .inspect_err(|_| {
+            unsafe_config
+                .iter()
+                .for_each(|check| crate::say::say_err!("{check}"))
+        })?;
 
     // Under `--json` the app's own logger is skipped, and ours writes its
     // console lines to stderr: stdout holds the one object.
@@ -2146,6 +2211,18 @@ impl From<Error> for CliError {
             Error::Orm(err) if connect_failure(&err).is_some() => {
                 let reason = connect_failure(&err).map(|failure| failure.reason);
                 Self::new("database_unreachable", err.to_string()).hint(connect_hint(reason))
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::NoDatabase { .. }) => {
+                use loco_orm::error::ConnectReason::UnknownDatabase;
+                Self::new("database_unreachable", err.to_string())
+                    .hint(connect_hint(Some(UnknownDatabase)))
+            }
+            Error::IO(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                Self::new("address_in_use", e.to_string()).hint(
+                    "stop the other process, or pass `--port <PORT>` (`server.port` in \
+                     config/<env>.yaml)",
+                )
             }
             Error::Scheduler(crate::scheduler::Error::Empty) => {
                 Self::new("not_configured", "schedulers not configured")
@@ -2989,6 +3066,36 @@ mod tests {
             panic!("expected task command")
         };
         assert!(params.is_empty());
+    }
+
+    #[test]
+    fn routes_with_errors_fail() {
+        async fn show() -> crate::Result<axum::response::Response> {
+            crate::controller::format::empty()
+        }
+        let mut routes = crate::controller::routing::RouteSet::new();
+        routes.get("/a", show).name("a");
+        assert!(route_errors(&routes.check()).is_ok());
+        routes.get("/b", show).name("a");
+        let err = route_errors(&routes.check()).unwrap_err();
+        assert_eq!(
+            (err.code.as_str(), err.exit),
+            ("route_errors", output::ExitCode::Error)
+        );
+        assert!(err.message.contains("the name `a` is taken twice"));
+        assert!(err.message.contains(".name("), "{}", err.message);
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn a_command_behind_a_feature_that_is_off_names_it() {
+        for command in ["console", "eval", "runner"] {
+            let err = missing_feature(command, false).expect("the feature is off");
+            assert!(err.message.contains(command), "{}", err.message);
+            assert!(err.hint.unwrap().contains("--features console"));
+            assert!(missing_feature(command, true).is_none());
+        }
+        assert!(missing_feature("consoel", false).is_none());
     }
 
     #[test]

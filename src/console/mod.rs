@@ -95,7 +95,7 @@ pub async fn eval<H: Hooks>(
             }
         });
         if let Some(notice) = &done.held_mail {
-            eprintln!("{notice}");
+            crate::say::say_err!("{notice}");
         }
         let lost = session.protection_lost();
         session.close();
@@ -117,7 +117,7 @@ pub async fn eval<H: Hooks>(
     .await?;
     let evaluated = result?;
     if evaluated.more > 0 {
-        eprintln!("{}", more_rows(evaluated.more));
+        crate::say::say_err!("{}", more_rows(evaluated.more));
     }
     Ok(Reply {
         text: evaluated.value.as_str().unwrap_or_default().to_string(),

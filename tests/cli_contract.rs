@@ -1559,6 +1559,16 @@ fn a_runner_script_prints_into_the_object() {
     let (value, code) = app.json(&["runner", "println!(\"one\"); std::process::exit(7)"]);
     assert_eq!(code, 1, "{value}");
     assert_eq!(value["error"]["code"], "runner_failed", "{value}");
+
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let mut command = app.command(&["runner", "println!(\"one\")"]);
+    let child = command.stdout(writer).stderr(Stdio::piped()).spawn();
+    drop(command);
+    let out = child.unwrap().wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(141), "{said}");
+    assert!(!said.contains("panicked"), "{said}");
 }
 
 /// Whether there is a next step to name, a command that cannot reach its
@@ -1596,4 +1606,83 @@ fn a_database_that_is_down_has_a_hint() {
         let (value, code) = app.json(args);
         assert_eq!(code, 0, "{args:?}: {value}");
     }
+}
+
+/// Before `db prepare`: `routes` needs no database, and `doctor` names the
+/// command that makes one.
+#[test]
+fn a_database_that_was_never_prepared_is_named_by_doctor() {
+    for app in AppCopy::each("unprepared") {
+        let (value, code) = app.json(&["routes"]);
+        assert_eq!(code, 0, "{value}");
+        let (value, code) = app.json(&["doctor"]);
+        assert_eq!(code, 1, "{value}");
+        let hint = value["error"]["hint"].as_str().unwrap();
+        assert!(hint.contains("cargo loco db prepare"), "{value}");
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("cargo loco db prepare"), "{text}");
+        let (value, code) = app.json(&["db", "prepare"]);
+        assert_eq!(code, 0, "{value}");
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.contains("db prepare"), "{text}");
+    }
+}
+
+#[test]
+fn a_port_in_use_is_named_and_nothing_claims_to_listen() {
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = other.local_addr().unwrap().port().to_string();
+    let args = [
+        "start",
+        "-e",
+        "production",
+        "--binding",
+        "127.0.0.1",
+        "--port",
+        &port,
+    ];
+    let (code, said) = production("port", PRODUCTION, SESSION_SECRET, &args);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(!said.contains("listening on"), "{said}");
+    assert!(said.contains(&format!("127.0.0.1:{port}")), "{said}");
+    assert!(said.contains("--port"), "{said}");
+}
+
+/// `cargo loco <command> | head -1`: a reader that has gone away is no failure
+/// of the command, and no panic, whoever printed the line.
+#[test]
+fn every_command_survives_a_closed_pipe() {
+    let mut wrong = Vec::new();
+    for how in ["text", "json", "stderr too"] {
+        let app = AppCopy::new(&format!("pipe_{}", how.replace(' ', "_")), None);
+        for (name, args, want) in COMMANDS {
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            let mut command = app.command(args);
+            if how == "json" {
+                command.arg("--json");
+            }
+            // `2>&1 | head -1`
+            if how == "stderr too" {
+                command.stderr(writer.try_clone().unwrap());
+            } else {
+                command.stderr(Stdio::piped());
+            }
+            let child = command.stdout(writer).spawn();
+            // The command's own end of the pipe goes with it.
+            drop(command);
+            let out = child.unwrap().wait_with_output().unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            let code = out.status.code();
+            // The app's own `println!` ends its program, as `SIGPIPE` would.
+            let own_print = how != "json" && ["task", "runner"].contains(name);
+            if said.contains("panicked") || code != Some(*want) && !(own_print && code == Some(141))
+            {
+                wrong.push(format!("{args:?} {how}: {:?}\n{said}", out.status));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }

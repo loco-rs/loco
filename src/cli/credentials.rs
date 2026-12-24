@@ -193,11 +193,11 @@ impl PrivateDir {
                 continue;
             }
             match std::fs::remove_dir_all(&path) {
-                Ok(()) => eprintln!(
+                Ok(()) => crate::say::say_err!(
                     "removed {}, left by an earlier `credentials edit` that was killed",
                     path.display()
                 ),
-                Err(e) => eprintln!(
+                Err(e) => crate::say::say_err!(
                     "warning: could not remove {}, which holds decrypted credentials: {e}",
                     path.display()
                 ),
@@ -358,7 +358,9 @@ fn run_editor(before: &str) -> Result<String, CliError> {
                 });
             }
             Err(e) => {
-                eprintln!("{e}\nPress Enter to edit again, or type q to abandon your changes.");
+                crate::say::say_err!(
+                    "{e}\nPress Enter to edit again, or type q to abandon your changes."
+                );
                 let mut line = String::new();
                 let read = std::io::stdin().read_line(&mut line).unwrap_or(0);
                 if read == 0 || line.trim().eq_ignore_ascii_case("q") {
@@ -395,10 +397,15 @@ fn ignore_key(key: &Path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if file == ".gitignore" {
-                    eprintln!("warning: no .gitignore: keep {} out of git", key.display());
+                    crate::say::say_err!(
+                        "warning: no .gitignore: keep {} out of git",
+                        key.display()
+                    );
                 }
             }
-            Err(e) => eprintln!("warning: could not update {file} to ignore {rule}: {e}"),
+            Err(e) => {
+                crate::say::say_err!("warning: could not update {file} to ignore {rule}: {e}")
+            }
         }
     }
 }

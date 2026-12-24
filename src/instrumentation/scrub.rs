@@ -163,7 +163,7 @@ pub fn filter_panics() {
                 }
                 _ => String::new(),
             };
-            eprintln!(
+            crate::say::say_err!(
                 "\nthread '{}' panicked at {at}:\n{clean}{trace}",
                 thread.name().unwrap_or("<unnamed>")
             );

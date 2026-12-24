@@ -18,7 +18,7 @@ use crate::cache::{CacheError, CacheResult};
 /// fix, because a discarded `Result` is easy to miss.
 const NULL_CACHE_MESSAGE: &str = "cache.kind is Null, which stores nothing: add `cache: {kind: InMem}` (or Database/Redis) to config/<env>.yaml";
 
-/// Set once the first failing operation has been logged.
+/// Set once the first read or write has been logged.
 static WARNED: AtomicBool = AtomicBool::new(false);
 
 /// The error returned by every operation the null cache cannot perform.
@@ -26,13 +26,17 @@ fn unsupported() -> CacheError {
     CacheError::Any(NULL_CACHE_MESSAGE.into())
 }
 
-/// Like [`unsupported`], and logs [`NULL_CACHE_MESSAGE`] at `warn` the first
-/// time per process. Used by the writes, whose discarded `Result` is the
-/// silent-failure case.
-fn unsupported_write() -> CacheError {
+/// Logs [`NULL_CACHE_MESSAGE`] at `warn` the first time per process.
+fn warn_once() {
     if !WARNED.swap(true, Ordering::Relaxed) {
         tracing::warn!("{NULL_CACHE_MESSAGE}");
     }
+}
+
+/// Like [`unsupported`], and logged. Used by the writes, whose discarded
+/// `Result` is the silent-failure case.
+fn unsupported_write() -> CacheError {
+    warn_once();
     unsupported()
 }
 
@@ -70,12 +74,10 @@ impl CacheDriver for Null {
         Err(unsupported())
     }
 
-    /// Retrieves a value from the cache based on the provided key.
-    ///
-    /// # Errors
-    ///
-    /// Returns always error
+    /// Always a miss. The first one is logged, since nothing else tells it
+    /// from a cache that is empty.
     async fn get(&self, _key: &str) -> CacheResult<Option<String>> {
+        warn_once();
         Ok(None)
     }
 
@@ -139,8 +141,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_is_always_a_miss() {
+    async fn get_is_always_a_miss_that_is_logged_once() {
         assert_eq!(new().get("key").await.expect("get"), None);
+        assert!(WARNED.load(Ordering::Relaxed));
     }
 
     #[tokio::test]

@@ -35,6 +35,7 @@ pub async fn run_script<H: Hooks>(
         logger::init::<H>(&ctx.config.logger)?;
     }
     let args: Vec<String> = env::args().skip(1).collect();
+    crate::cli::output::end_on_closed_pipe();
     let result = ctx.db_scope(|| script(&ctx, &args)).await;
     crate::bgworker::in_process::finish().await;
     result

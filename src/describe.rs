@@ -180,8 +180,8 @@ fn check_schema<M: loco_orm::Model>(
                     .any(|info| info.name == column && info.nullable);
                 match drift.kind {
                     DriftKind::MissingTable => Some(format!(
-                        "`{model}`: the table `{table}` does not exist. Write the migration that \
-                         creates it, or run `cargo loco db migrate`"
+                        "`{model}`: the table `{table}` does not exist. Run `cargo loco db \
+                         prepare`, or write the migration that creates it"
                     )),
                     DriftKind::MissingColumn => Some(format!(
                         "`{model}.{column}`: the table `{table}` has no such column. Write the \

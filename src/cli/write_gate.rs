@@ -111,7 +111,7 @@ impl Audit {
     /// Say on stderr and in the log that the command runs.
     pub(super) fn announce(&self) {
         let command = command_line(&self.command, &filter::current());
-        eprintln!(
+        crate::say::say_err!(
             "audit: actor={:?} command={command:?} environment=production",
             self.actor
         );

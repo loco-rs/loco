@@ -210,7 +210,8 @@ pub fn check(routes: &[Route]) -> RouteCheck {
         if let Some(name) = route.route_name() {
             if let Some(first) = names.get(name) {
                 report.errors.push(format!(
-                    "the name `{name}` is taken twice: {} and {}",
+                    "the name `{name}` is taken twice: {} and {}. Name one of them something \
+                     else with `.name(\"..\")`",
                     describe(first),
                     describe(route)
                 ));
@@ -750,6 +751,7 @@ mod tests {
             errors.contains("the name `posts` is taken twice"),
             "{errors}"
         );
+        assert!(errors.contains("`.name("), "{errors}");
         assert!(errors.contains("match the same requests"), "{errors}");
         assert!(errors.contains("axum 0.7"), "{errors}");
         assert!(errors.contains("the target needs `{id}`"), "{errors}");

@@ -28,6 +28,8 @@ Each check prints one line with a status icon, and a description on the line(s) 
 
 If **any** check comes back `NotOk`, the process exits with a non-zero status — wire `cargo loco doctor` into CI to fail the build on a broken DB/queue connection or an outdated dependency.
 
+Before the first `cargo loco db prepare`, the database, its tables or the queue's tables are missing. `doctor` then says to run `cargo loco db prepare`, in the check and in the `hint` of `--json`.
+
 ## 2. What gets checked
 
 `doctor` always runs:

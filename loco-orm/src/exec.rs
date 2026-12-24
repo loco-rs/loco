@@ -2313,6 +2313,13 @@ impl Db {
                     Err(Error::Database(error)) if error.code.as_deref() == Some("42P04") => {
                         Ok(false)
                     }
+                    // Another session created it while this one was at it: the server
+                    // waits for that one to commit, so the database is there.
+                    Err(Error::UniqueViolation(taken))
+                        if taken.constraint.as_deref() == Some("pg_database_datname_index") =>
+                    {
+                        Ok(false)
+                    }
                     other => other,
                 }
             }

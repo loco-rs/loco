@@ -310,7 +310,9 @@ impl EmailSender {
             }
             EmailTransport::Unconfigured => {
                 return Err(Error::Message(
-                    "attempting to send email but no email sender configured".to_string(),
+                    "attempting to send email but no email sender configured: set `mailer.smtp` \
+                     with `enable: true` in config/<env>.yaml, or `mailer.stub: true` in a test"
+                        .to_string(),
                 ));
             }
         }

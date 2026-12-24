@@ -475,7 +475,7 @@ fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
             Some(init_layer(writer, &Format::Json, false))
         }
         Err(err) => {
-            eprintln!("cannot write {}: {err}", path.display());
+            crate::say::say_err!("cannot write {}: {err}", path.display());
             None
         }
     }

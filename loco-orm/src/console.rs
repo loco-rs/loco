@@ -250,8 +250,21 @@ pub fn engine() -> Engine {
     engine.set_max_string_size(MAX_STRING);
     engine.set_max_array_size(MAX_ITEMS);
     engine.set_max_map_size(MAX_ITEMS);
+    // Rhai's own printer panics when the reader has gone away (`| head`).
+    engine.on_print(|text| print_line(format_args!("{text}")));
+    engine.on_debug(|text, source, at| match source {
+        Some(source) if at.is_none() => print_line(format_args!("{source} | {text}")),
+        Some(source) => print_line(format_args!("{source} @ {at:?} | {text}")),
+        None if at.is_none() => print_line(format_args!("{text}")),
+        None => print_line(format_args!("{at:?} | {text}")),
+    });
     register_timestamp(&mut engine);
     engine
+}
+
+fn print_line(line: std::fmt::Arguments<'_>) {
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stdout().lock(), "{line}");
 }
 
 fn register_timestamp(engine: &mut Engine) {
