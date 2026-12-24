@@ -17,8 +17,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 pub use sqlx::PgPool;
 use sqlx::{
+    pool::PoolConnection,
     postgres::{PgConnectOptions, PgPoolOptions, PgRow},
-    AssertSqlSafe, ConnectOptions, PgConnection,
+    AssertSqlSafe, ConnectOptions, Connection, PgConnection, Postgres,
 };
 use std::fmt::Write;
 use std::sync::Arc;
@@ -79,7 +80,7 @@ impl Driver for PgDriver {
         .bind(message)
         .bind(backtrace)
         .bind(claim)
-        .fetch_optional(pool)
+        .fetch_optional(&mut *checkout(pool).await?)
         .await?;
         // No row: the job went to another worker, and the write that follows
         // finds the same.
@@ -108,7 +109,7 @@ impl Driver for PgDriver {
         sqlx::query("UPDATE pg_loco_queue SET updated_at = NOW() WHERE id = $1 AND status = $2")
             .bind(id)
             .bind(stored(&JobStatus::Processing))
-            .execute(pool)
+            .execute(&mut *checkout(pool).await?)
             .await?;
         Ok(())
     }
@@ -148,9 +149,15 @@ impl PgQueue {
     /// The queue's table. The first call creates the tables when no worker or
     /// migration has.
     async fn table(&self) -> Result<&QueueTable> {
+        if let Some(table) = self.table.get() {
+            return Ok(table);
+        }
+        // Each caller waits for a connection before it waits for the others, or they would run
+        // into the time limit one after another.
+        let mut conn = checkout(&self.pool).await?;
         self.table
             .get_or_try_init(|| async {
-                initialize_database(&self.pool).await?;
+                set_up(&mut conn).await?;
                 #[cfg(loco_db)]
                 let (database, oid, name) =
                     sqlx::query_as::<_, (String, String, String)>(AssertSqlSafe(format!(
@@ -158,7 +165,7 @@ impl PgQueue {
                          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
                          WHERE c.relname = 'pg_loco_queue' AND pg_table_is_visible(c.oid)"
                     )))
-                    .fetch_one(&self.pool)
+                    .fetch_one(&mut *conn)
                     .await?;
                 Ok(QueueTable {
                     #[cfg(loco_db)]
@@ -289,7 +296,8 @@ impl QueueProvider for PgQueue {
 
     async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
         self.table().await?;
-        let mut tx = self.pool.begin().await?;
+        let mut conn = checkout(&self.pool).await?;
+        let mut tx = conn.begin().await?;
         for job in &jobs {
             insert_with_id(&mut tx, job).await?;
         }
@@ -346,8 +354,7 @@ impl QueueProvider for PgQueue {
                 }
             });
         }
-        // A connection belongs to the runtime that opened it, so the heartbeat
-        // thread gets one of its own.
+        // The heartbeat has a connection of its own: the jobs may be using all of the pool.
         let options = self.pool.connect_options();
         let beats = move || {
             let pool = PgPoolOptions::new()
@@ -428,19 +435,64 @@ impl QueueProvider for PgQueue {
     }
 }
 
+/// The runtime the queue's connections are opened on, a thread of its own. The password exchange
+/// (SCRAM) hands the runtime back hundreds of times. On the app's workers each of those waits behind
+/// every ready task, so under load a login took longer than a caller may wait.
+fn logins() -> &'static tokio::runtime::Runtime {
+    static LOGINS: std::sync::LazyLock<tokio::runtime::Runtime> = std::sync::LazyLock::new(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .thread_name("loco-queue-pg")
+            .enable_all()
+            .build()
+            .expect("the runtime of the queue's connections starts")
+    });
+    &LOGINS
+}
+
+/// Takes a connection from the pool: an idle one that answers, or one opened on [`logins`]. Everything
+/// here takes its connections this way.
+///
+/// # Errors
+/// [`sqlx::Error::PoolTimedOut`] once the pool's `acquire_timeout` is over, whatever the wait was for.
+async fn checkout(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
+    let ready = async {
+        while let Some(mut conn) = pool.try_acquire() {
+            if conn.ping().await.is_ok() {
+                return Ok(conn);
+            }
+            // Its server is gone; the next one may be newer.
+            drop(conn.detach().close_hard().await);
+        }
+        let opening = pool.clone();
+        // A set, because dropping one ends its task: no caller, no login.
+        let mut login = tokio::task::JoinSet::new();
+        login.spawn_on(async move { opening.acquire().await }, logins().handle());
+        match login.join_next().await {
+            Some(Ok(opened)) => opened,
+            _ => Err(sqlx::Error::PoolClosed),
+        }
+    };
+    tokio::time::timeout(pool.options().get_acquire_timeout(), ready)
+        .await
+        .unwrap_or(Err(sqlx::Error::PoolTimedOut))
+}
+
 async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
     let mut conn_opts: PgConnectOptions = cfg.uri.parse()?;
     if !cfg.enable_logging {
         conn_opts = conn_opts.disable_statement_logging();
     }
-    let pool = PgPoolOptions::new()
+    let options = PgPoolOptions::new()
         .min_connections(cfg.min_connections)
         .max_connections(cfg.max_connections)
         .idle_timeout(Duration::from_millis(cfg.idle_timeout))
-        .acquire_timeout(Duration::from_millis(cfg.connect_timeout))
-        .connect_with(conn_opts)
-        .await?;
-    Ok(pool)
+        .acquire_timeout(Duration::from_millis(cfg.connect_timeout));
+    // The pool also opens its `min_connections` on the runtime it is made on.
+    Ok(logins()
+        .spawn(options.connect_with(conn_opts))
+        .await
+        .unwrap_or(Err(sqlx::Error::PoolClosed))?)
 }
 
 /// Initialize job tables
@@ -449,9 +501,13 @@ async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
 ///
 /// This function will return an error if it fails
 pub async fn initialize_database(pool: &PgPool) -> Result<()> {
+    set_up(&mut *checkout(pool).await?).await
+}
+
+async fn set_up(conn: &mut PgConnection) -> Result<()> {
     // The statements below lock the table, and would wait for every open
     // transaction that has enqueued a job.
-    if is_set_up(pool).await? {
+    if is_set_up(conn).await? {
         return Ok(());
     }
     debug!("Initializing job database tables");
@@ -459,7 +515,7 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
     // One transaction under an advisory lock: apps starting together queue up
     // here, and the ones that wait find the work done. Postgres DDL is
     // transactional, so a failure leaves nothing half-applied.
-    let mut tx = pool.begin().await?;
+    let mut tx = conn.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(SETUP_LOCK_KEY)
         .execute(&mut *tx)
@@ -563,10 +619,10 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
 
 /// Whether the tables have everything this version adds. Setup is one
 /// transaction, so one of its indexes stands for all of it.
-async fn is_set_up(pool: &PgPool) -> Result<bool> {
+async fn is_set_up(conn: &mut PgConnection) -> Result<bool> {
     Ok(
         sqlx::query_scalar("SELECT to_regclass('pg_loco_queue_next') IS NOT NULL")
-            .fetch_one(pool)
+            .fetch_one(conn)
             .await?,
     )
 }
@@ -586,7 +642,7 @@ impl Processes for PgProcesses {
         )
         .bind(id)
         .bind(i64::from(std::process::id()))
-        .execute(&self.0)
+        .execute(&mut *checkout(&self.0).await?)
         .await?;
         Ok(())
     }
@@ -596,14 +652,15 @@ impl Processes for PgProcesses {
             "UPDATE pg_loco_queue_processes SET last_heartbeat_at = NOW() WHERE id = $1",
         )
         .bind(id)
-        .execute(&self.0)
+        .execute(&mut *checkout(&self.0).await?)
         .await?
         .rows_affected();
         Ok(updated > 0)
     }
 
     async fn recover(&self, config: &WorkerProcessConfig) -> Result<u64> {
-        let mut tx = self.0.begin().await?;
+        let mut conn = checkout(&self.0).await?;
+        let mut tx = conn.begin().await?;
         // Waits for claims being made under these ids (see `dequeue`), so the
         // query after it sees them all.
         sqlx::query(
@@ -634,7 +691,8 @@ impl Processes for PgProcesses {
     }
 
     async fn deregister(&self, id: &str) -> Result<u64> {
-        let mut tx = self.0.begin().await?;
+        let mut conn = checkout(&self.0).await?;
+        let mut tx = conn.begin().await?;
         let held: Vec<String> = sqlx::query_scalar(
             "SELECT id FROM pg_loco_queue WHERE status IN ('processing', 'running') AND process_id = $1 ORDER BY \
              id FOR UPDATE",
@@ -696,10 +754,10 @@ async fn reap(pool: &PgPool, age_minutes: i64, max_recoveries: u32) -> Result<()
          INTERVAL '{age_minutes} MINUTE' AND recoveries >= $1"
     )))
     .bind(i32::try_from(max_recoveries).unwrap_or(i32::MAX))
-    .fetch_all(pool)
+    .fetch_all(&mut *checkout(pool).await?)
     .await?;
     for id in exhausted {
-        give_up(&mut *pool.acquire().await?, &id, max_recoveries).await?;
+        give_up(&mut *checkout(pool).await?, &id, max_recoveries).await?;
     }
     requeue(pool, &age_minutes).await
 }
@@ -780,7 +838,7 @@ async fn requeue_unless_twin(
     .bind(run_at.map(timestamp))
     .bind(id)
     .bind(claim)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *checkout(pool).await?)
     .await?;
     if status.is_none() && claim.is_some() {
         super::sql::taken_over(&id.to_string());
@@ -831,7 +889,7 @@ pub async fn enqueue_unique(
     // found by the lookup alone. Another process can queue the job after the
     // lookup, and a worker can take it before the next one.
     for _ in 0..3 {
-        if let Some(id) = queued_under(pool, name, key).await? {
+        if let Some(id) = queued_under(&mut *checkout(pool).await?, name, key).await? {
             debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
             return Ok(id);
         }
@@ -847,7 +905,7 @@ pub async fn enqueue_unique(
         .bind(&tags_json)
         .bind(priority.unwrap_or(0))
         .bind(key)
-        .fetch_optional(pool)
+        .fetch_optional(&mut *checkout(pool).await?)
         .await?;
         if let Some(id) = inserted {
             debug!(job_id = %id, job_name = %name, key, "Enqueued unique job");
@@ -895,7 +953,7 @@ pub async fn enqueue(
     .bind(interval_ms)
     .bind(tags_json)
     .bind(priority.unwrap_or(0))
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
     Ok(id)
 }
@@ -939,7 +997,8 @@ pub async fn enqueue_batch(
     let mut ids = Vec::with_capacity(jobs.len());
 
     debug!(count = jobs.len(), job_name = %name, run_at = %run_at, tags = ?tags, "Batch enqueueing jobs");
-    let mut tx = pool.begin().await?;
+    let mut conn = checkout(pool).await?;
+    let mut tx = conn.begin().await?;
     for chunk in jobs.chunks(ENQUEUE_BATCH_CHUNK_SIZE) {
         let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Postgres>::new(
             "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) ",
@@ -993,7 +1052,8 @@ fn next_job_query(worker_tags: &[String]) -> String {
 }
 
 async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> Result<Option<Job>> {
-    let mut tx = client.begin().await?;
+    let mut conn = checkout(client).await?;
+    let mut tx = conn.begin().await?;
 
     let mut db_query = sqlx::query(AssertSqlSafe(next_job_query(worker_tags)));
 
@@ -1058,7 +1118,7 @@ async fn complete_job(
         .bind(timestamp(next_run_at))
         .bind(id)
         .bind(claim)
-        .execute(pool)
+        .execute(&mut *checkout(pool).await?)
         .await?
     } else {
         trace!(job_id = %id, status = "completed", "Marking job as completed");
@@ -1069,7 +1129,7 @@ async fn complete_job(
         .bind(stored(&JobStatus::Completed))
         .bind(id)
         .bind(claim)
-        .execute(pool)
+        .execute(&mut *checkout(pool).await?)
         .await?
     };
     if done.rows_affected() == 0 && claim.is_some() {
@@ -1093,7 +1153,7 @@ async fn fail_job(pool: &PgPool, id: &JobId, error: &crate::Error, claim: Claim<
     .bind(error_json)
     .bind(id)
     .bind(claim)
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
     if failed.rows_affected() == 0 && claim.is_some() {
         super::sql::taken_over(id);
@@ -1117,7 +1177,7 @@ pub async fn cancel_jobs_by_name(pool: &PgPool, name: &str) -> Result<()> {
     )
     .bind(stored(&JobStatus::Cancelled))
     .bind(name)
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
     Ok(())
 }
@@ -1129,7 +1189,7 @@ pub async fn cancel_jobs_by_name(pool: &PgPool, name: &str) -> Result<()> {
 /// This function will return an error if it fails
 pub async fn clear(pool: &PgPool) -> Result<()> {
     sqlx::query("DELETE FROM pg_loco_queue")
-        .execute(pool)
+        .execute(&mut *checkout(pool).await?)
         .await?;
     Ok(())
 }
@@ -1150,7 +1210,7 @@ pub async fn clear_by_status(pool: &PgPool, status: Vec<JobStatus>) -> Result<()
     sqlx::query(AssertSqlSafe(format!(
         "DELETE FROM pg_loco_queue WHERE status IN ({status_in})"
     )))
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
     Ok(())
 }
@@ -1184,7 +1244,10 @@ pub async fn clear_jobs_older_than(
     }
 
     debug!(age_days = age_days, status = ?status, "Clearing older jobs");
-    query_builder.build().execute(pool).await?;
+    query_builder
+        .build()
+        .execute(&mut *checkout(pool).await?)
+        .await?;
 
     Ok(())
 }
@@ -1207,7 +1270,7 @@ async fn delete_finished_batch(
     .bind(stored(status))
     .bind(age_days)
     .bind(batch)
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
     Ok(result.rows_affected())
 }
@@ -1249,14 +1312,14 @@ pub async fn requeue(pool: &PgPool, age_minutes: &i64) -> Result<()> {
          recoveries + 1 WHERE {stale} AND unique_key IS NULL"
     )))
     .bind(stored(&JobStatus::Queued))
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?;
 
     // One at a time, so of several stale twins only the first is requeued.
     let unique: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT id FROM pg_loco_queue WHERE {stale} AND unique_key IS NOT NULL ORDER BY id"
     )))
-    .fetch_all(pool)
+    .fetch_all(&mut *checkout(pool).await?)
     .await?;
     for id in unique {
         requeue_unless_twin(
@@ -1294,7 +1357,7 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
             sqlx::query_scalar("SELECT id FROM pg_loco_queue WHERE status = $1 AND id::text = $2")
                 .bind(stored(&JobStatus::Failed))
                 .bind(id)
-                .fetch_optional(pool)
+                .fetch_optional(&mut *checkout(pool).await?)
                 .await?;
         let Some(id) = id else { return Ok(0) };
         let queued =
@@ -1309,14 +1372,14 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
     )
     .bind(stored(&JobStatus::Queued))
     .bind(stored(&JobStatus::Failed))
-    .execute(pool)
+    .execute(&mut *checkout(pool).await?)
     .await?
     .rows_affected();
     let unique: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM pg_loco_queue WHERE status = $1 AND unique_key IS NOT NULL ORDER BY id",
     )
     .bind(stored(&JobStatus::Failed))
-    .fetch_all(pool)
+    .fetch_all(&mut *checkout(pool).await?)
     .await?;
     for id in unique {
         if requeue_unless_twin(pool, &id, JobStatus::Failed, JobStatus::Failed, now, None).await? {
@@ -1332,7 +1395,11 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
 ///
 /// This function will return an error if it fails
 pub async fn ping(pool: &PgPool) -> Result<()> {
-    super::sql::ping(pool, "pg_loco_queue").await
+    trace!("Pinging job queue database");
+    sqlx::query("SELECT id FROM pg_loco_queue LIMIT 1")
+        .execute(&mut *checkout(pool).await?)
+        .await?;
+    Ok(())
 }
 
 /// Retrieves a list of jobs from the `pg_loco_queue` table in the database.
@@ -1365,7 +1432,9 @@ pub async fn get_jobs(
     }
 
     debug!(status = ?status, age_days = ?age_days, "Retrieving jobs");
-    let rows = sqlx::query(AssertSqlSafe(query)).fetch_all(pool).await?;
+    let rows = sqlx::query(AssertSqlSafe(query))
+        .fetch_all(&mut *checkout(pool).await?)
+        .await?;
     let jobs = rows.iter().filter_map(|row| to_job(row).ok()).collect();
     debug!(job_count = rows.len(), "Retrieved jobs from database");
     Ok(jobs)
@@ -1544,6 +1613,128 @@ mod tests {
             "on postgres",
         )
         .await;
+    }
+
+    /// Keeps every worker of the runtime busy, each task handing it back after a moment, as a server
+    /// under load does.
+    fn load(tasks: usize) -> tokio::task::JoinSet<()> {
+        let mut load = tokio::task::JoinSet::new();
+        for _ in 0..tasks {
+            load.spawn(async {
+                loop {
+                    let until = std::time::Instant::now() + Duration::from_micros(200);
+                    while std::time::Instant::now() < until {
+                        std::hint::spin_loop();
+                    }
+                    tokio::task::yield_now().await;
+                }
+            });
+        }
+        load
+    }
+
+    /// Jobs queued by 20 callers at once, all of which must succeed; the longest wait.
+    async fn slowest_enqueue(queue: &Arc<PgQueue>) -> Duration {
+        let mut callers = tokio::task::JoinSet::new();
+        for n in 0..20 {
+            let queue = queue.clone();
+            callers.spawn(async move {
+                let started = std::time::Instant::now();
+                queue
+                    .enqueue(
+                        "Job".into(),
+                        None,
+                        serde_json::json!({ "n": n }),
+                        None,
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                queue.ping().await.unwrap();
+                started.elapsed()
+            });
+        }
+        callers.join_all().await.into_iter().max().unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_busy_runtime_does_not_hold_up_the_queue_when_it_starts_or_its_server_returns() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let config = serde_json::json!({
+            "uri": pg_url, "min_connections": 1, "max_connections": 10, "connect_timeout": 5000,
+        });
+        let config: PostgresQueueConfig = serde_json::from_value(config).unwrap();
+        let queue = build_provider(&config, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let queue = Arc::new(queue);
+        let _load = load(200);
+
+        let started = slowest_enqueue(&queue).await;
+        // What a restart leaves behind: connections whose server is gone.
+        let mut admin = logins()
+            .spawn({
+                let options = queue.pool.connect_options();
+                async move { PgConnection::connect_with(&options).await }
+            })
+            .await
+            .unwrap()
+            .unwrap();
+        sqlx::query(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = \
+             current_database() AND pid <> pg_backend_pid()",
+        )
+        .execute(&mut admin)
+        .await
+        .unwrap();
+        let returned = slowest_enqueue(&queue).await;
+        println!("at the start: {started:?}, after a restart: {returned:?}");
+        assert!(
+            started < Duration::from_secs(5),
+            "at the start: {started:?}"
+        );
+        assert!(
+            returned < Duration::from_secs(5),
+            "after a restart: {returned:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn no_caller_waits_longer_than_the_time_limit_for_a_connection() {
+        let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = silent.local_addr().unwrap().port();
+        let queue = Arc::new(PgQueue {
+            pool: PgPoolOptions::new()
+                .max_connections(2)
+                .acquire_timeout(Duration::from_millis(500))
+                .connect_lazy(&format!("postgres://nobody@127.0.0.1:{port}/none"))
+                .unwrap(),
+            registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
+            run_opts: RunOpts {
+                num_workers: 1,
+                poll_interval_sec: 1,
+                reaper: None,
+                retention: None,
+                process: WorkerProcessConfig::default(),
+                shutdown_timeout: Duration::from_secs(5),
+            },
+            token: CancellationToken::new(),
+            table: tokio::sync::OnceCell::new(),
+            #[cfg(loco_db)]
+            apps: SameDatabase::default(),
+        });
+        let mut callers = tokio::task::JoinSet::new();
+        for _ in 0..8 {
+            let queue = queue.clone();
+            callers.spawn(async move {
+                let started = std::time::Instant::now();
+                let job = queue.enqueue("Job".into(), None, serde_json::json!({}), None, None);
+                assert!(job.await.is_err());
+                started.elapsed()
+            });
+        }
+        let slowest = callers.join_all().await.into_iter().max().unwrap();
+        assert!(slowest < Duration::from_millis(1500), "{slowest:?}");
     }
 
     #[tokio::test]

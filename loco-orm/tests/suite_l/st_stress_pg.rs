@@ -132,7 +132,7 @@ async fn preload_is_not_n_plus_one() {
 async fn transfers_conserve_total_under_deadlocks() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    for id in 1..=4 {
+    for id in 1..=8 {
         Wallet::new()
             .set(Wallet::id, id)
             .set(Wallet::balance, 1000)
@@ -141,20 +141,29 @@ async fn transfers_conserve_total_under_deadlocks() {
             .await
             .unwrap();
     }
+    let runs: Arc<[AtomicUsize]> = (0..24).map(|_| AtomicUsize::new(0)).collect();
+    let meet: Arc<[tokio::sync::Barrier]> = (0..4).map(|_| tokio::sync::Barrier::new(2)).collect();
     let jobs = (0..24_i64).map(|n| {
         let db = db.clone();
+        let (runs, meet) = (Arc::clone(&runs), Arc::clone(&meet));
         async move {
-            let (from, to) = if n % 2 == 0 { (1, 2) } else { (2, 1) };
-            let (from, to) = if n % 3 == 0 {
-                (from + 2, to + 2)
-            } else {
-                (from, to)
-            };
+            // Six transfers for each pair of wallets, three each way. When one is the victim of a
+            // deadlock, another of its pair gets through, so it loses to five others at most.
+            let pair = n % 4 * 2;
+            let (from, to) = if n / 4 % 2 == 0 { (1, 2) } else { (2, 1) };
+            let (from, to) = (from + pair, to + pair);
+            let run = &runs[usize::try_from(n).unwrap()];
+            // The first two of each pair hold a lock each before they ask for the other's.
+            let meet = (n < 8).then(|| &meet[usize::try_from(n % 4).unwrap()]);
             db.transaction_with(
                 TxOptions::new().retry(Retry::times(10)),
                 async |tx| -> Result<()> {
+                    let first = run.fetch_add(1, Ordering::Relaxed) == 0;
                     let a = Wallet::query().lock().find(from).on(tx).await?;
-                    tokio::task::yield_now().await;
+                    if let Some(meet) = meet.filter(|_| first) {
+                        let limit = std::time::Duration::from_millis(500);
+                        let _ = tokio::time::timeout(limit, meet.wait()).await;
+                    }
                     let b = Wallet::query().lock().find(to).on(tx).await?;
                     let (ab, bb) = (a.balance, b.balance);
                     a.change()
@@ -173,9 +182,13 @@ async fn transfers_conserve_total_under_deadlocks() {
             .await
         }
     });
-    for r in futures::future::join_all(jobs).await {
+    let results = futures::future::join_all(jobs).await;
+    let runs: Vec<_> = runs.iter().map(|n| n.load(Ordering::Relaxed)).collect();
+    eprintln!("runs of each transfer: {runs:?}");
+    for r in results {
         r.unwrap();
     }
+    assert!(runs.iter().any(|n| *n > 1), "no deadlock: {runs:?}");
     let total: i64 = Wallet::query()
         .all()
         .on(&db)
@@ -184,7 +197,7 @@ async fn transfers_conserve_total_under_deadlocks() {
         .iter()
         .map(|w| w.balance)
         .sum();
-    assert_eq!(total, 4000);
+    assert_eq!(total, 8000);
 }
 
 /// 32 tasks add to one counter with `with_lock`: no lost update.

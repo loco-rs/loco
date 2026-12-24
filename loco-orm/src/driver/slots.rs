@@ -1342,17 +1342,17 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: raw,
             discard: false,
+            unfinished: false,
             adrift: None,
         })
     }
 
     /// Close a connection in the background, counted until it is done.
     fn close_later(&self, handle: &tokio::runtime::Handle, conn: C) {
-        let inner = Arc::clone(&self.inner);
-        inner.closing.fetch_add(1, Ordering::AcqRel);
+        let closing = Closing::new(self.clone(), None);
         handle.spawn(async move {
             conn.close().await;
-            inner.closing.fetch_sub(1, Ordering::AcqRel);
+            drop(closing);
         });
     }
 
@@ -1415,6 +1415,7 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: Some(raw),
             discard: false,
+            unfinished: false,
             adrift: None,
         })
     }
@@ -1464,6 +1465,7 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: raw,
             discard: false,
+            unfinished: false,
             adrift: None,
         })
     }
@@ -1615,7 +1617,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// waiter gets the room.
     fn put_down(&self, handle: &tokio::runtime::Handle, id: u64, mut conn: C, adrift: Adrift) {
         let pool = self.clone();
-        pool.inner.closing.fetch_add(1, Ordering::AcqRel);
+        let closing = Closing::new(self.clone(), Some(id));
         if adrift.silent {
             // It has missed one deadline already.
             let now = Instant::now();
@@ -1654,8 +1656,7 @@ impl<C: SlotConn> SlotPool<C> {
             if adrift.silent {
                 lock(&pool.inner.silence).end(id, false);
             }
-            pool.inner.closing.fetch_sub(1, Ordering::AcqRel);
-            pool.remove(id);
+            drop(closing);
         });
     }
 
@@ -2398,12 +2399,37 @@ impl<C: SlotConn> SlotPool<C> {
     }
 }
 
+/// A connection closing in the background. Its end is noted when this is dropped, so also when the
+/// runtime shuts down and drops the task that closes it.
+struct Closing<C: SlotConn> {
+    pool: SlotPool<C>,
+    /// The slot that leaves the pool with the connection, if it has not yet.
+    slot: Option<u64>,
+}
+
+impl<C: SlotConn> Closing<C> {
+    fn new(pool: SlotPool<C>, slot: Option<u64>) -> Self {
+        pool.inner.closing.fetch_add(1, Ordering::AcqRel);
+        Self { pool, slot }
+    }
+}
+
+impl<C: SlotConn> Drop for Closing<C> {
+    fn drop(&mut self) {
+        self.pool.inner.closing.fetch_sub(1, Ordering::AcqRel);
+        if let Some(id) = self.slot {
+            self.pool.remove(id);
+        }
+    }
+}
+
 /// A checked-out slot (Rails: a leased adapter). Returned to the pool when dropped.
 pub struct Lease<C: SlotConn> {
     pool: SlotPool<C>,
     id: u64,
     conn: Option<C>,
     discard: bool,
+    unfinished: bool,
     adrift: Option<Adrift>,
 }
 
@@ -2543,6 +2569,12 @@ impl<C: SlotConn> Lease<C> {
         self.discard = true;
     }
 
+    /// Whether a transaction is still to be rolled back on it: until it is, giving the slot back
+    /// closes the connection.
+    pub(crate) const fn set_unfinished(&mut self, unfinished: bool) {
+        self.unfinished = unfinished;
+    }
+
     /// Rails `verify!`: connect the slot if it is not connected, ping it if it was idle a while, and
     /// replace it if it is past `max_age`.
     pub(crate) async fn connect(&mut self) -> Result<()> {
@@ -2667,7 +2699,7 @@ impl<C: SlotConn> Drop for Lease<C> {
             }
             self.discard = true;
         }
-        if self.discard {
+        if self.discard || self.unfinished {
             self.pool.remove(self.id);
             if let Some(conn) = conn
                 && let Ok(handle) = tokio::runtime::Handle::try_current()

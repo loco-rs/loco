@@ -7,7 +7,7 @@
 //! databases are named, on `SQLite` a lock on a file beside the copy.
 
 use std::{
-    fs::{self, File},
+    fs::{self, File, TryLockError},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -20,6 +20,10 @@ use crate::hash;
 const PREFIX: &str = "_loco_test_";
 /// In the folder of a `SQLite` copy, the file its test holds a lock on.
 const LOCK: &str = "lock";
+/// The same file before its test holds the lock.
+const UNNAMED_LOCK: &str = "lock.new";
+/// A folder without a lock is this young while it is being made.
+const BEING_MADE: Duration = Duration::from_mins(1);
 /// After this long, a test database that no lock speaks for is left over.
 const FORGOTTEN: Duration = Duration::from_hours(24);
 
@@ -52,13 +56,13 @@ pub(super) fn folder() -> std::io::Result<(PathBuf, File)> {
     let name = hash::random_string(16).to_lowercase();
     let folder = std::env::temp_dir().join(format!("{PREFIX}{name}"));
     fs::create_dir(&folder)?;
-    File::create(folder.join("test.sqlite"))?;
     // Locked before it has its name: a lock file nobody holds is a killed run's.
-    let unnamed = folder.join("lock.new");
+    let unnamed = folder.join(UNNAMED_LOCK);
     let lock = File::create(&unnamed)?;
     if lock.try_lock().is_ok() {
         fs::rename(&unnamed, folder.join(LOCK))?;
     }
+    File::create(folder.join("test.sqlite"))?;
     Ok((folder, lock))
 }
 
@@ -74,14 +78,19 @@ fn remove_folders(parent: &Path) {
 }
 
 fn is_stale(folder: &Path) -> bool {
-    File::open(folder.join(LOCK)).map_or_else(
-        |_| {
-            fs::metadata(folder)
-                .and_then(|folder| folder.modified())
-                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > FORGOTTEN))
-        },
-        |lock| lock.try_lock().is_ok(),
-    )
+    if let Ok(lock) = File::open(folder.join(LOCK)) {
+        return lock.try_lock().is_ok();
+    }
+    // The test was killed before it named its lock, is about to name it, or runs
+    // where files cannot be locked: only there is a day's patience needed.
+    let limit = match File::open(folder.join(UNNAMED_LOCK)).map(|lock| lock.try_lock()) {
+        Ok(Err(TryLockError::WouldBlock)) => return false,
+        Ok(Err(TryLockError::Error(_))) => FORGOTTEN,
+        Ok(Ok(())) | Err(_) => BEING_MADE,
+    };
+    fs::metadata(folder)
+        .and_then(|folder| folder.modified())
+        .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > limit))
 }
 
 #[cfg(feature = "postgres")]
@@ -236,11 +245,10 @@ mod postgres {
                 Some(Owner::Unknown { forgotten }) => forgotten && !in_use,
                 None => false,
             };
-            if stale {
-                root.set_path(&format!("/{name}"));
-                if let Err(error) = Db::drop_database_forced(root.as_str()).await {
-                    tracing::debug!(%error, name, "stale test database not dropped");
-                }
+            if stale
+                && let Err(error) = crate::testing::db::drop_database(root.as_str(), &name).await
+            {
+                tracing::warn!(%error, name, "stale test database not dropped");
             }
         }
         drop(connection);
@@ -264,13 +272,25 @@ mod tests {
         let held = add("_loco_test_running", true).unwrap();
         held.lock().unwrap();
         drop(add("_loco_test_killed", true));
-        // Being made, or made where files cannot be locked: kept for a day.
+        let age = |name: &str, age: Duration| {
+            File::open(parent.root.join(name))
+                .unwrap()
+                .set_modified(std::time::SystemTime::now() - age)
+                .unwrap();
+        };
+        // Being made.
         add("_loco_test_unlocked", false);
         add("_loco_test_forgotten", false);
-        File::open(parent.root.join("_loco_test_forgotten"))
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() - 2 * FORGOTTEN)
-            .unwrap();
+        age("_loco_test_forgotten", 2 * FORGOTTEN);
+        // Killed before its lock had its name.
+        add("_loco_test_killed_early", false);
+        File::create(parent.root.join("_loco_test_killed_early/lock.new")).unwrap();
+        age("_loco_test_killed_early", 2 * BEING_MADE);
+        // About to name the lock it holds, however long that takes.
+        add("_loco_test_naming", false);
+        let naming = File::create(parent.root.join("_loco_test_naming/lock.new")).unwrap();
+        naming.lock().unwrap();
+        age("_loco_test_naming", 2 * BEING_MADE);
         drop(add("something_else", true));
 
         remove_folders(&parent.root);
@@ -282,6 +302,7 @@ mod tests {
         assert_eq!(
             left,
             [
+                "_loco_test_naming",
                 "_loco_test_running",
                 "_loco_test_unlocked",
                 "something_else"

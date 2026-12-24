@@ -603,3 +603,84 @@ async fn killed_runs_leave_nothing_for_long() {
     })
     .await;
 }
+
+// ---------------------------------------------------------------- the first run
+
+/// Set for a child process: the database URI, the fixture folder, and when to begin.
+const FIRST: &str = "SEAM_FIRST_RUN";
+
+/// Not a test of its own: `test_processes_started_together_prepare_the_database_once` runs it.
+#[tokio::test]
+async fn a_test_of_one_of_several_processes() {
+    let Ok(child) = std::env::var(FIRST) else {
+        return;
+    };
+    let (uri, fixtures, at): (String, PathBuf, std::time::SystemTime) =
+        serde_json::from_str(&child).unwrap();
+    let test_db = TestDb {
+        uri,
+        cleanup: Cleanup::File(PathBuf::new()),
+    };
+    let shared = Shared {
+        config: test_db.config(),
+        fixtures,
+    };
+    let left = at.duration_since(std::time::SystemTime::now());
+    tokio::time::sleep(left.unwrap_or_default()).await;
+    let app = shared.boot().await;
+    sees(&app, &[]).await;
+}
+
+/// `cargo nextest`, or two `cargo test` side by side, on a machine that never ran the tests.
+#[tokio::test]
+async fn test_processes_started_together_prepare_the_database_once() {
+    on_each_dialect(|mut test_db| async move {
+        for round in 0..3 {
+            // Not there yet: `on_each_dialect` made the PostgreSQL one.
+            if let Cleanup::Postgres { admin_uri, name } = &test_db.cleanup {
+                let admin = Db::connect(admin_uri).await.expect("admin connection");
+                loco_orm::raw::execute(&format!("DROP DATABASE IF EXISTS \"{name}\""))
+                    .run()
+                    .on(&admin)
+                    .await
+                    .expect("drop");
+                admin.close().await;
+            }
+            if let Cleanup::File(path) = &mut test_db.cleanup {
+                path.set_extension(format!("{round}.db"));
+                test_db.uri = format!("sqlite://{}?mode=rwc", path.display());
+            }
+            let shared = Shared::new(&test_db);
+            let at = std::time::SystemTime::now() + Duration::from_millis(300);
+            let child = (&shared.config.database.uri, &shared.fixtures, at);
+            let child = serde_json::to_string(&child).unwrap();
+            let processes = [(); 4].map(|()| {
+                std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", "--nocapture"])
+                    .arg("isolation::a_test_of_one_of_several_processes")
+                    .env(FIRST, &child)
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped())
+                    .spawn()
+                    .expect("start the test binary")
+            });
+            for process in processes {
+                let out = process.wait_with_output().unwrap();
+                assert!(
+                    out.status.success(),
+                    "{}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+            std::fs::remove_dir_all(&shared.fixtures).ok();
+            if let Cleanup::File(path) = &test_db.cleanup {
+                for end in ["", "-wal", "-shm"] {
+                    std::fs::remove_file(format!("{}{end}", path.display())).ok();
+                }
+            }
+        }
+        test_db.drop_db().await;
+    })
+    .await;
+}
