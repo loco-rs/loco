@@ -2025,12 +2025,12 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
     /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
-    pub fn select<P, I>(mut self, projection: P) -> Select<S, P::Output>
+    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
     {
-        self.ast.refined();
         let mut ast = self.ast;
+        ast.refined();
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
@@ -2111,12 +2111,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // The type does not check that every selected plain column is grouped: the database
     // reports it.
-    pub fn group<G, I>(mut self, keys: G) -> Grouped<S, M, G::Output>
+    pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
-        self.ast.refined();
         let mut ast = self.ast;
+        ast.refined();
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
         ast.group_by.clone_from(&nodes);

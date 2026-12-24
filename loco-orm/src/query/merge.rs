@@ -307,6 +307,7 @@ fn combine_checked<M, S, L>(
     word: &'static str,
     apply: impl FnOnce(&mut SelectAst, &SelectAst),
 ) -> Query<M, S, L> {
+    base.ast.refined();
     combine_ast(&mut base.ast, other, word, apply);
     base
 }
@@ -488,8 +489,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// otherwise the query reports `Error::Configuration` when it runs.
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
-    pub fn and<S2, L2>(mut self, other: Query<M, S2, L2>) -> Self {
-        self.ast.refined();
+    pub fn and<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "and", |ast, other| {
             ast.filter = union_terms(ast.filter.take(), other.filter.clone());
             ast.having = union_terms(ast.having.take(), other.having.clone());
@@ -502,8 +502,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// when it runs.
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
-    pub fn or<S2, L2>(mut self, other: Query<M, S2, L2>) -> Self {
-        self.ast.refined();
+    pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "or", |ast, other| {
             or_into(ast, other);
         })
