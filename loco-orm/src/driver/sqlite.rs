@@ -1085,7 +1085,9 @@ mod fast_timestamp_tests {
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
-use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
+use loco_orm_sqlite_ffi::direct::{
+    CellRef, Failure, Param, ReadConn, RowReader, Rows, SEEN_CONNECTION, SEEN_SESSION,
+};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
 pub enum SRow {
@@ -1599,28 +1601,96 @@ impl Handle {
 
     /// Whether statements may leave the slots now.
     fn takes_direct(&self) -> bool {
-        use std::sync::atomic::Ordering::Relaxed;
-        let marks = self.slots.marks();
-        if marks.load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) != 0 {
+        if !self.may_leave_slots() {
             return false;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        !(g.closed
-            || self.slots.is_sealed()
-            || self.slots.is_tracked()
-            || g.waiting > 0
-            || g.connected == 0
-            || g.size.is_some_and(|max| g.busy >= max))
+        !(g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max))
+    }
+
+    /// Whether nothing ties the statements to the pool's own connections.
+    fn may_leave_slots(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.slots.marks().load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) == 0
+            && !self.slots.is_sealed()
+            && !self.slots.is_tracked()
+    }
+
+    /// Stream a read from a read connection, stepped as its rows are asked for. `lease` is the pool
+    /// connection the stream counts for; it comes back when sqlx is to run the statement (not
+    /// eligible, no read connection free, or it failed before its first row).
+    ///
+    /// # Errors
+    /// The lease, unused.
+    pub(super) fn stream_direct(
+        &self,
+        statement: &Statement,
+        lease: super::SqliteLease,
+    ) -> Result<DirectCursor, super::SqliteLease> {
+        let Some(pool) = self
+            .readers
+            .as_ref()
+            .filter(|_| super::is_read(statement.sql.as_str()) && self.may_leave_slots())
+        else {
+            return Err(lease);
+        };
+        let limited = inline_limit_shared(&pool.limits, statement);
+        let (sql, binds): (&str, &[Bind]) = match &limited {
+            Some((text, keep)) => (&**text, &statement.binds[..*keep]),
+            None => (statement.sql.as_str(), statement.binds.as_slice()),
+        };
+        let Some((params, conn)) =
+            direct_params(binds).and_then(|params| Some((params, pool.take()?)))
+        else {
+            return Err(lease);
+        };
+        let reader = match conn.read(sql, &params) {
+            Ok(reader) => reader,
+            Err(mut conn) => {
+                self.note_seen(conn.take_seen());
+                pool.give_back(conn);
+                return Err(lease);
+            }
+        };
+        let mut cursor = DirectCursor {
+            reader: std::sync::Mutex::new(Some(reader)),
+            pool: Arc::clone(pool),
+            lease: Some(lease),
+            rows: Vec::new().into_iter(),
+            failed: None,
+            sql: statement.sql.shared(),
+            local: statement.local,
+            size: FIRST_CHUNK,
+        };
+        cursor.read_on();
+        if cursor.rows.len() == 0
+            && cursor.failed.is_some()
+            && let Some(lease) = cursor.lease.take()
+        {
+            return Err(lease);
+        }
+        Ok(cursor)
+    }
+
+    /// A statement that names connection state is refused before it runs; from then on
+    /// `last_insert_rowid()` and friends (or TEMP / ATTACH) keep the statements on sqlx.
+    fn note_seen(&self, seen: u8) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let marks = self.slots.marks();
+        if seen & SEEN_CONNECTION != 0 {
+            marks.fetch_or(CONNECTION_STATE, Relaxed);
+        }
+        if seen & SEEN_SESSION != 0 {
+            marks.fetch_or(SESSION_STATE, Relaxed);
+        }
     }
 
     fn direct_on(&self, pool: &ReadPool, statement: &Statement) -> Option<Arc<Rows>> {
-        use std::sync::atomic::Ordering::Relaxed;
         if !self.takes_direct() {
             return None;
         }
-        let marks = self.slots.marks();
         let limited = inline_limit_shared(&pool.limits, statement);
         let (sql, binds): (&str, &[Bind]) = match &limited {
             Some((text, keep)) => (&**text, &statement.binds[..*keep]),
@@ -1629,16 +1699,9 @@ impl Handle {
         let params = direct_params(binds)?;
         let mut conn = pool.take()?;
         let result = conn.query(sql, &params);
-        // A statement that names connection state is refused before it runs; from then on
-        // `last_insert_rowid()` and friends (or TEMP / ATTACH) keep the statements on sqlx.
         let seen = conn.take_seen();
         pool.give_back(conn);
-        if seen & SEEN_CONNECTION != 0 {
-            marks.fetch_or(CONNECTION_STATE, Relaxed);
-        }
-        if seen & SEEN_SESSION != 0 {
-            marks.fetch_or(SESSION_STATE, Relaxed);
-        }
+        self.note_seen(seen);
         result.ok().map(Arc::new)
     }
 
@@ -1668,21 +1731,96 @@ impl Handle {
         Ok(self
             .direct(statement)
             .await?
-            .map(|rows| Self::rows_of(&rows, statement)))
+            .map(|rows| rows_of(&rows, statement.local)))
+    }
+}
+
+fn rows_of(rows: &Arc<Rows>, local: bool) -> Vec<Row> {
+    let width = rows.width();
+    let count = rows.cells.len().checked_div(width).unwrap_or(0);
+    (0..count)
+        .map(|at| {
+            Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
+                rows: Arc::clone(rows),
+                at,
+            })))
+            .with_local(local)
+        })
+        .collect()
+}
+
+/// Rows of the first chunk of a stream; each chunk after it is twice as long, up to [`FULL_CHUNK`].
+const FIRST_CHUNK: usize = 32;
+const FULL_CHUNK: usize = 512;
+
+/// An open stream on a read connection.
+pub struct DirectCursor {
+    /// `None` once the last row is read. In a mutex only to be `Sync`: every use has `&mut self`.
+    reader: std::sync::Mutex<Option<RowReader>>,
+    pool: Arc<ReadPool>,
+    /// The pool connection the stream counts for; `None` once given back.
+    lease: Option<super::SqliteLease>,
+    rows: std::vec::IntoIter<Row>,
+    /// What stopped the read after `rows`.
+    failed: Option<Error>,
+    sql: Arc<str>,
+    local: bool,
+    size: usize,
+}
+
+impl DirectCursor {
+    pub(super) async fn next(&mut self) -> Result<Option<Row>> {
+        loop {
+            if let Some(row) = self.rows.next() {
+                return Ok(Some(row));
+            }
+            if let Some(error) = self.failed.take() {
+                return Err(error);
+            }
+            if self.reader().is_none() {
+                return Ok(None);
+            }
+            // The rows are read on this thread: other tasks get their turn between two chunks.
+            tokio::task::yield_now().await;
+            self.read_on();
+        }
     }
 
-    fn rows_of(rows: &Arc<Rows>, statement: &Statement) -> Vec<Row> {
-        let width = rows.width();
-        let count = rows.cells.len().checked_div(width).unwrap_or(0);
-        let local = statement.local;
-        (0..count)
-            .map(|at| {
-                Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
-                    rows: Arc::clone(rows),
-                    at,
-                })))
-                .with_local(local)
-            })
-            .collect()
+    fn reader(&mut self) -> &mut Option<RowReader> {
+        self.reader
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Read the next chunk.
+    fn read_on(&mut self) {
+        let size = self.size;
+        let Some(reader) = self.reader() else {
+            return;
+        };
+        let started = std::time::Instant::now();
+        let (rows, failure) = reader.chunk(size);
+        if reader.is_done() {
+            self.close();
+        }
+        self.size = (size * 2).min(FULL_CHUNK);
+        self.rows = rows_of(&Arc::new(rows), self.local).into_iter();
+        self.failed = failure.map(|Failure { code, message }| {
+            let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
+            super::attach(super::locked_for(error, started.elapsed()), &self.sql, None)
+        });
+    }
+
+    /// Hand the read connection back.
+    fn close(&mut self) {
+        if let Some(reader) = self.reader().take() {
+            self.pool.give_back(reader.into_conn());
+        }
+    }
+}
+
+impl Drop for DirectCursor {
+    fn drop(&mut self) {
+        self.close();
     }
 }

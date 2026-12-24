@@ -382,6 +382,8 @@ pub struct RowCursor(Cursor);
 
 enum Cursor {
     Buffered(std::vec::IntoIter<Row>),
+    #[cfg(feature = "sqlite")]
+    Direct(Box<sqlite::DirectCursor>),
     Live {
         rows: tokio::sync::mpsc::Receiver<Result<Row>>,
         task: tokio::task::JoinHandle<()>,
@@ -397,6 +399,8 @@ impl RowCursor {
     pub(crate) async fn next(&mut self) -> Result<Option<Row>> {
         match &mut self.0 {
             Cursor::Buffered(rows) => Ok(rows.next()),
+            #[cfg(feature = "sqlite")]
+            Cursor::Direct(rows) => rows.next().await,
             Cursor::Live { rows, .. } => rows.recv().await.transpose(),
         }
     }
@@ -454,6 +458,10 @@ impl Pool {
             Self::Sqlite(pool) => {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
+                conn = match pool.stream_direct(&statement, conn) {
+                    Ok(rows) => return Ok(RowCursor(Cursor::Direct(Box::new(rows)))),
+                    Err(conn) => conn,
+                };
                 tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
