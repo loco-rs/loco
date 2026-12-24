@@ -1,0 +1,227 @@
+//! Schema calls only PostgreSQL has.
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::{set_create_unlogged_tables, ColType, Compat, DatetimeType};
+use loco_orm::{raw, Error};
+
+use super::common::pg;
+use super::{alone, down, number, run, text, up};
+
+/// `Migration[6.1]` wrote `timestamp` whatever `datetime_type` said; later releases follow the setting.
+#[tokio::test]
+async fn datetime_type_is_for_new_migrations_only() {
+    let Some(db) = pg("own_mg_datetime").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.datetime_type(DatetimeType::Timestamptz);
+        s.create_table("new", |t| {
+            t.datetime("at");
+        });
+        s.compat(Compat::V6_1);
+        s.create_table("old", |t| {
+            t.datetime("at");
+        });
+    })
+    .await
+    .unwrap();
+    for (table, want) in [
+        ("new", "timestamp(6) with time zone"),
+        ("old", "timestamp without time zone"),
+    ] {
+        let sql = format!(
+            "SELECT format_type(atttypid, atttypmod) FROM pg_attribute \
+             WHERE attrelid = 'own_mg_datetime.{table}'::regclass AND attname = 'at'"
+        );
+        assert_eq!(text(&db, &sql).await.as_deref(), Some(want), "{table}");
+    }
+}
+
+#[tokio::test]
+async fn tables_can_be_made_unlogged() {
+    let Some(db) = pg("own_mg_unlogged").await else {
+        return;
+    };
+    if !alone("OWN_MG_UNLOGGED", "1") {
+        return;
+    }
+    set_create_unlogged_tables(true);
+    up(&db, 1, |s| {
+        s.create_table("things", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap();
+    let sql = "SELECT relpersistence::text FROM pg_class WHERE oid = 'things'::regclass";
+    assert_eq!(text(&db, sql).await.as_deref(), Some("u"));
+}
+
+#[tokio::test]
+async fn a_unique_constraint_goes_by_its_name() {
+    let Some(db) = pg("own_mg_unique").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_table("books", |t| {
+            t.string("title");
+        });
+        s.change_table("books", |t| {
+            t.unique_constraint("title").name("one_title");
+        });
+    })
+    .await
+    .unwrap();
+    up(&db, 2, |s| {
+        s.change_table("books", |t| t.remove_unique_constraint_named("one_title"));
+    })
+    .await
+    .unwrap();
+    run(&db, "INSERT INTO books (title) VALUES ('a'), ('a')").await;
+}
+
+#[tokio::test]
+async fn an_index_named_in_another_schema_than_its_table_is_refused() {
+    let Some(db) = pg("own_mg_index").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_table("own_mg_index.books", |t| {
+            t.string("title");
+            t.index("title").name("by_title");
+        });
+    })
+    .await
+    .unwrap();
+    let refused = up(&db, 2, |s| {
+        s.remove_index("own_mg_index.books", "title")
+            .name("public.by_title");
+    });
+    let refused = refused.await.unwrap_err().to_string();
+    assert!(
+        refused.contains("Index schema 'public' does not match table schema 'own_mg_index'"),
+        "{refused}"
+    );
+    up(&db, 3, |s| {
+        s.remove_index("own_mg_index.books", "title")
+            .name("own_mg_index.by_title");
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        text(&db, "SELECT to_regclass('by_title')::text").await,
+        None
+    );
+}
+
+/// `schema."things.table"`: a part in quotes is one name, dots and all.
+#[tokio::test]
+async fn a_table_name_may_hold_a_quoted_dot() {
+    let Some(db) = pg("own_mg_quoted").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_table("own_mg_quoted.\"things.table\"", |t| {
+            t.string("title");
+        });
+        s.add_index("own_mg_quoted.\"things.table\"", ["title"])
+            .name("by_title");
+        s.rename_column("own_mg_quoted.\"things.table\"", "title", "name");
+    })
+    .await
+    .unwrap();
+    run(&db, "INSERT INTO \"things.table\" (name) VALUES ('a')").await;
+}
+
+#[tokio::test]
+async fn a_range_type_is_made_and_dropped() {
+    let Some(db) = pg("own_mg_range").await else {
+        return;
+    };
+    let change = |s: &mut Schema| {
+        s.create_range_type("floats", ColType::Double, Some("float8mi"), None);
+    };
+    up(&db, 1, change).await.unwrap();
+    let inside = "SELECT (0.5::float8 <@ floats(0, 1))::text";
+    assert_eq!(text(&db, inside).await.as_deref(), Some("true"));
+    down(&db, 1, change).await.unwrap();
+    assert_eq!(text(&db, "SELECT to_regtype('floats')::text").await, None);
+}
+
+#[tokio::test]
+async fn a_schema_is_renamed_with_its_tables() {
+    let Some(db) = pg("own_mg_rename").await else {
+        return;
+    };
+    for schema in ["own_mg_before", "own_mg_after"] {
+        run(&db, &format!("DROP SCHEMA IF EXISTS {schema} CASCADE")).await;
+    }
+    run(&db, "CREATE SCHEMA own_mg_before").await;
+    run(&db, "CREATE TABLE own_mg_before.things (id integer)").await;
+    let change = |s: &mut Schema| s.rename_schema("own_mg_before", "own_mg_after");
+    up(&db, 1, change).await.unwrap();
+    assert_eq!(
+        number(&db, "SELECT count(*) FROM own_mg_after.things").await,
+        0
+    );
+    down(&db, 1, change).await.unwrap();
+    assert_eq!(
+        number(&db, "SELECT count(*) FROM own_mg_before.things").await,
+        0
+    );
+    run(&db, "DROP SCHEMA own_mg_before CASCADE").await;
+}
+
+#[tokio::test]
+async fn a_migration_can_set_the_search_path() {
+    let Some(db) = pg("own_mg_path").await else {
+        return;
+    };
+    run(&db, "DROP SCHEMA IF EXISTS own_mg_path_2 CASCADE").await;
+    run(&db, "CREATE SCHEMA own_mg_path_2").await;
+    up(&db, 1, |s| {
+        s.set_schema_search_path(&["own_mg_path_2", "own_mg_path"]);
+        s.create_table("things", |t| {
+            t.id();
+        });
+        s.set_schema_search_path(&["own_mg_path"]);
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        number(&db, "SELECT count(*) FROM own_mg_path_2.things").await,
+        0
+    );
+    run(&db, "DROP SCHEMA own_mg_path_2 CASCADE").await;
+}
+
+/// Before PostgreSQL 18 a virtual column is refused in Rails' words, before a statement is sent.
+#[tokio::test]
+async fn a_virtual_column_needs_postgresql_18() {
+    let Some(db) = pg("own_mg_virtual").await else {
+        return;
+    };
+    let made = up(&db, 1, |s| {
+        s.create_table("people", |t| {
+            t.string("name");
+            t.string("upper_name").virtual_as("upper(name)");
+        });
+    });
+    let made = made.await;
+    if number(&db, "SELECT current_setting('server_version_num')::bigint").await >= 180_000 {
+        made.unwrap();
+        return;
+    }
+    match made.unwrap_err() {
+        Error::Configuration(text) => assert_eq!(
+            text,
+            "PostgreSQL versions before 18 do not support VIRTUAL (not persisted) generated columns.\n\
+             Specify 'stored: true' option for 'upper_name'\n"
+        ),
+        other => panic!("{other:?}"),
+    }
+    assert!(raw::execute("SELECT * FROM people")
+        .run()
+        .on(&db)
+        .await
+        .is_err());
+}
