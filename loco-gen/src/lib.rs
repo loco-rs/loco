@@ -235,13 +235,6 @@ fn generate_component(
     component: Component,
     appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
-    /*
-    (1)
-    XXX: remove hooks generic from child generator, materialize it here and pass it
-         means each generator accepts a [component, config, context] tuple
-         this will allow us to test without an app instance
-    (2) proceed to test individual generators
-     */
     names::check(rrgen, &component, appinfo)?;
     let get_result = match component {
         #[cfg(feature = "with-db")]
