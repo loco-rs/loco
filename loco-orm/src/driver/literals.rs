@@ -206,7 +206,7 @@ impl<'a> Scan<'a> {
                 b')' => {
                     self.at += 1;
                     if self.lists.pop() == Some(List::Values) {
-                        self.word = ")".to_owned();
+                        ")".clone_into(&mut self.word);
                         self.value_next = false;
                         continue;
                     }
@@ -214,7 +214,7 @@ impl<'a> Scan<'a> {
                 // `VALUES (..), (..)`
                 b',' if self.word == ")" => {
                     self.at += 1;
-                    self.word = "values".to_owned();
+                    "values".clone_into(&mut self.word);
                     continue;
                 }
                 b'=' | b'<' | b'>' | b'|' | b'~' => {

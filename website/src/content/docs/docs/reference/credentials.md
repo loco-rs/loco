@@ -30,6 +30,9 @@ Nothing can clean up after `kill -9`, so on Unix the next `edit` that opens an
 editor removes what a killed one left. It removes only folders the command made
 itself and that no running `edit` uses.
 
+The encrypted file gets the permissions of any new file, so the account that
+runs the app can read it. The key file is readable by its owner only.
+
 A file that was changed in any way does not open, except for whitespace around
 it. That includes hex digits written in upper case.
 
@@ -64,8 +67,10 @@ prints the merged config with every secret as `"[secret]"`: values under
 `settings:` or `initializers:` that came from an environment variable, values that came
 from credentials (anywhere, including inside a longer string), values under
 keys named like a secret (`password`, `token`, `api_key`, `access_key`,
-`authorization`, `webhook_url`, anything under `headers`, ...), and the
-password of a URI (`postgres://user:[secret]@host/db`). `doctor --config` and
+`authorization`, `webhook_url`, `webhook.url`, anything under `headers`, ...), and the
+password of a URI (`postgres://user:[secret]@host/db`, whatever characters it
+holds), of a connection string (`host=db password=[secret]`) and in SQL
+(`ALTER ROLE app PASSWORD [secret]`). `doctor --config` and
 `{:?}` of a `Config` mask the same way. What prints
 as is: a value written in the YAML file under a key that is not named like a
 secret, and a framework setting from an environment variable whose name and key

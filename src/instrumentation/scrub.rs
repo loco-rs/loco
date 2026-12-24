@@ -48,7 +48,7 @@ static CREDENTIALS: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
 /// The app got hold of a credential: from now on it is a secret everywhere in
 /// the process.
-pub(crate) fn credential_read(value: &str) {
+pub fn credential_read(value: &str) {
     let value = value.trim();
     let known = |values: &[String]| values.iter().any(|known| known == value);
     if value.is_empty() || known(&CREDENTIALS.read().unwrap_or_else(PoisonError::into_inner)) {
@@ -96,7 +96,7 @@ pub fn values(mut clean: String) -> String {
 }
 
 /// [`values`] for a written log line. One that is a JSON object stays one.
-pub(crate) fn line(line: Cow<'_, str>) -> Cow<'_, str> {
+pub fn line(line: Cow<'_, str>) -> Cow<'_, str> {
     let mut found = false;
     with_secrets(|secrets| found = found || holds_any(&line, secrets));
     if !found {

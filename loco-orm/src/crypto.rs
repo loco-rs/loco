@@ -5,7 +5,8 @@
 //! Everything here works on bytes and keys passed in; the key *source* (key providers) is a
 //! separate seam.
 
-use aes_gcm::aead::{AeadInPlace, KeyInit as AeadKeyInit};
+use aes_gcm::aead::rand_core::RngCore;
+use aes_gcm::aead::{AeadInPlace, KeyInit as AeadKeyInit, OsRng};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -410,11 +411,8 @@ impl KeyGenerator {
     /// `len` random bytes.
     #[must_use]
     pub fn random_key(len: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(len + 16);
-        while out.len() < len {
-            out.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
-        }
-        out.truncate(len);
+        let mut out = vec![0; len];
+        OsRng.fill_bytes(&mut out);
         out
     }
     /// `len` random bytes as lowercase hex (`2 * len` characters).
@@ -844,5 +842,20 @@ mod tests {
             let opened = encryptor.decrypt(&json.to_string(), &keys);
             assert!(opened.is_err() || String::from_utf8(opened.unwrap()).is_err());
         }
+    }
+
+    /// A UUID has six fixed bits; a key or an IV made of UUIDs would have them too.
+    #[test]
+    fn every_bit_of_a_random_key_varies() {
+        let (mut ones, mut zeros) = (vec![0u8; 32], vec![0u8; 32]);
+        for _ in 0..200 {
+            for (i, byte) in KeyGenerator::random_key(32).into_iter().enumerate() {
+                ones[i] |= byte;
+                zeros[i] |= !byte;
+            }
+        }
+        assert_eq!(ones, [0xff; 32]);
+        assert_eq!(zeros, [0xff; 32]);
+        assert_eq!(KeyGenerator::random_key(12).len(), 12);
     }
 }
