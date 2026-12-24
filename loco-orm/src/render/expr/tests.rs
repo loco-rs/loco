@@ -1008,3 +1008,19 @@ fn greatest_and_least_are_plain_calls_per_dialect() {
         }
     }
 }
+
+#[test]
+fn raw_sql_is_a_function_argument_as_written() {
+    // Arel writes a SQL literal into a function without parentheses: `omg(*)`, `SUM(a + b)`.
+    let raw = |text: &str| Node::Fragment {
+        text: text.into(),
+        binds: Vec::new(),
+        retryable: false,
+    };
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let call = Node::Call("omg".into(), vec![raw("*"), raw("a + b")]);
+        assert_eq!(where_of(d, call).unwrap(), "omg(*, a + b)");
+        let sum = Node::Func(Func::Lower, vec![raw("a || b")]);
+        assert_eq!(where_of(d, sum).unwrap(), "LOWER(a || b)");
+    }
+}
