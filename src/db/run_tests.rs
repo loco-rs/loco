@@ -1,0 +1,456 @@
+//! What `cargo loco db` and the boot say about migrations, on both databases.
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::{
+    migrate::{prelude::*, Mark, MigrationState, Migrator},
+    raw, Db,
+};
+
+use super::{
+    check_unapplied, converge, create_if_missing, dump_schema, refuse_missing_file,
+    runs::{repair_with, rollback_with, MigrationFailed, Runs},
+    unapplied_line, unapplied_migrations,
+};
+use crate::{
+    app::{AppContext, Hooks},
+    boot::{create_app, BootResult, StartMode},
+    config::Config,
+    controller::RouteSet,
+    doctor::CheckStatus,
+    environment::Environment,
+    errors::Error,
+    task::Tasks,
+    tests_cfg::{app::get_app_context, config::test_config, postgres::setup_postgres_database},
+    Result,
+};
+
+struct Posts;
+impl Change for Posts {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("posts", |t| {
+            t.id();
+            t.string("title");
+        });
+    }
+}
+
+struct TitleIndex;
+impl Change for TitleIndex {
+    fn change(&self, s: &mut Schema) {
+        s.add_index("posts", ["title"]);
+    }
+}
+
+struct Broken;
+impl Change for Broken {
+    fn change(&self, s: &mut Schema) {
+        s.add_index("nowhere", ["title"]);
+    }
+}
+
+/// Stops after its first operation.
+struct Half;
+impl Change for Half {
+    fn change(&self, s: &mut Schema) {
+        s.add_index("posts", ["title"]);
+        s.add_index("nowhere", ["title"]);
+    }
+    fn transactional(&self) -> bool {
+        false
+    }
+}
+
+struct Concurrent;
+impl Change for Concurrent {
+    fn change(&self, s: &mut Schema) {
+        s.add_index("posts", ["title"]).unique().concurrently();
+    }
+}
+
+fn two() -> Migrations {
+    Migrations::new()
+        .add(1, "posts", Posts)
+        .add(2, "title_index", TitleIndex)
+}
+
+struct App;
+impl Hooks for App {
+    fn app_name() -> &'static str {
+        "TEST"
+    }
+    fn routes(_routes: &mut RouteSet) {}
+    async fn boot(
+        mode: StartMode,
+        environment: &Environment,
+        config: Config,
+    ) -> Result<BootResult> {
+        Box::pin(create_app::<Self>(mode, environment, config)).await
+    }
+    fn tasks(_tasks: &mut Tasks) {}
+    fn migrations() -> Migrations {
+        two()
+    }
+    async fn truncate(_ctx: &AppContext) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Run `test` on an empty SQLite database, then on an empty PostgreSQL one.
+async fn on_both(test: impl AsyncFn(&Db)) {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    test(&db).await;
+    db.close().await;
+    let (url, _postgres) = setup_postgres_database().await;
+    let db = Db::connect(&url).await.unwrap();
+    test(&db).await;
+    db.close().await;
+}
+
+fn runs(db: &Db, migrations: Migrations) -> Runs<'_> {
+    Runs::new(db, Migrator::new(db, migrations))
+}
+
+async fn up(db: &Db, migrations: Migrations) -> Result<()> {
+    let runs = runs(db, migrations);
+    runs.finish(runs.migrator.up()).await.map(|_| ())
+}
+
+async fn rollback(db: &Db, migrations: Migrations, steps: Option<u32>) -> Result<Vec<String>> {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    rollback_with(runs(db, migrations), steps, |line| {
+        lines.lock().unwrap().push(line.to_string());
+    })
+    .await?;
+    let lines = lines.lock().unwrap().clone();
+    Ok(lines)
+}
+
+async fn repair(db: &Db, migrations: Migrations, mark: Option<Mark>) -> Result<Vec<String>> {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    repair_with(runs(db, migrations), mark, |line| {
+        lines.lock().unwrap().push(line.to_string());
+    })
+    .await?;
+    let lines = lines.lock().unwrap().clone();
+    Ok(lines)
+}
+
+async fn applied(db: &Db, migrations: Migrations) -> Vec<i64> {
+    let status = Migrator::new(db, migrations).status().await.unwrap();
+    status
+        .iter()
+        .filter(|s| s.state == MigrationState::Applied)
+        .map(|s| s.version)
+        .collect()
+}
+
+async fn sql(db: &Db, text: &str) {
+    raw::execute(text).run().on(db).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_error_names_the_migration_that_failed() {
+    on_both(async |db| {
+        let err = up(db, two().add(3, "broken", Broken)).await.unwrap_err();
+        let text = err.to_string();
+        assert!(
+            text.starts_with("migration 3 broken failed, and nothing of it was kept: "),
+            "{text}"
+        );
+        assert!(text.contains("nowhere"), "{text}");
+        let Error::Any(any) = &err else {
+            panic!("{err:?}");
+        };
+        let failed = any.downcast_ref::<MigrationFailed>().unwrap();
+        assert_eq!((failed.version, failed.stopped), (3, false));
+        assert_eq!(applied(db, two()).await, [1, 2]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_rollback_after_an_undone_failure_does_not_take_the_one_before() {
+    on_both(async |db| {
+        let all = || two().add(3, "broken", Broken);
+        up(db, all()).await.unwrap_err();
+        for _ in 0..2 {
+            let refused = rollback(db, all(), None).await.unwrap_err().to_string();
+            assert!(refused.contains("migration 3 broken failed"), "{refused}");
+            assert!(refused.contains("2 title_index"), "{refused}");
+            assert!(refused.contains("db rollback 1"), "{refused}");
+        }
+        assert_eq!(applied(db, two()).await, [1, 2]);
+
+        // A number says what is meant, and the failure is then in the past.
+        assert!(rollback(db, all(), Some(1)).await.unwrap().is_empty());
+        assert_eq!(applied(db, two()).await, [1]);
+        assert!(rollback(db, all(), None).await.unwrap().is_empty());
+        assert!(applied(db, two()).await.is_empty());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_rollback_after_the_failure_was_corrected_works() {
+    on_both(async |db| {
+        up(db, two().add(3, "broken", Broken)).await.unwrap_err();
+        // Corrected, and run.
+        up(db, two()).await.unwrap();
+        assert!(rollback(db, two(), None).await.unwrap().is_empty());
+        assert_eq!(applied(db, two()).await, [1]);
+
+        up(db, two().add(3, "broken", Broken)).await.unwrap_err();
+        // Removed from the code.
+        assert!(rollback(db, two(), None).await.unwrap().is_empty());
+        assert_eq!(applied(db, two()).await, [1]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_rollback_says_when_there_is_less_than_asked() {
+    on_both(async |db| {
+        up(db, two()).await.unwrap();
+        let lines = rollback(db, two(), Some(5)).await.unwrap();
+        assert_eq!(
+            lines,
+            ["Rolled back 2 of the 5 migrations asked for: no more are applied"]
+        );
+        for steps in [None, Some(3)] {
+            let lines = rollback(db, two(), steps).await.unwrap();
+            assert_eq!(lines, ["Nothing to roll back: no migration is applied"]);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_migration_that_stopped_half_way_names_the_repair_and_needs_a_decision() {
+    on_both(async |db| {
+        let all = || {
+            Migrations::new()
+                .add(1, "posts", Posts)
+                .add(2, "half", Half)
+        };
+        let err = up(db, all()).await.unwrap_err().to_string();
+        assert!(
+            err.starts_with("migration 2 half stopped half way: "),
+            "{err}"
+        );
+        assert!(err.contains("cargo loco db migrations repair"), "{err}");
+        for later in [
+            up(db, all()).await.unwrap_err().to_string(),
+            rollback(db, all(), None).await.unwrap_err().to_string(),
+        ] {
+            assert!(later.contains("migration 2"), "{later}");
+            assert!(later.contains("cargo loco db migrations repair"), "{later}");
+        }
+
+        // Its index is there, so nothing is decided for the user.
+        let refused = repair(db, all(), None).await.unwrap_err().to_string();
+        assert!(refused.contains("Operations that ran: "), "{refused}");
+        assert!(refused.contains("--reverted"), "{refused}");
+        assert!(refused.contains("--applied"), "{refused}");
+
+        let lines = repair(db, all(), Some(Mark::Applied)).await.unwrap();
+        assert_eq!(lines, ["Recorded migration 2 half as applied"]);
+        assert_eq!(applied(db, all()).await, [1, 2]);
+        let lines = repair(db, all(), None).await.unwrap();
+        assert!(lines[0].starts_with("Nothing to repair"), "{lines:?}");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn repair_clears_a_concurrent_index_that_failed() {
+    let (url, _postgres) = setup_postgres_database().await;
+    let db = Db::connect(&url).await.unwrap();
+    let all = || {
+        Migrations::new()
+            .add(1, "posts", Posts)
+            .add(2, "unique_title", Concurrent)
+    };
+    up(&db, Migrations::new().add(1, "posts", Posts))
+        .await
+        .unwrap();
+    sql(&db, "INSERT INTO posts (title) VALUES ('a'), ('a')").await;
+    let err = up(&db, all()).await.unwrap_err().to_string();
+    assert!(err.contains("cargo loco db migrations repair"), "{err}");
+
+    let lines = repair(&db, all(), None).await.unwrap();
+    assert_eq!(
+        lines,
+        [
+            "Dropped the invalid index 'index_posts_on_title' that migration 2 unique_title left",
+            "Recorded migration 2 unique_title as not applied: `cargo loco db migrate` runs it",
+        ]
+    );
+    sql(&db, "DELETE FROM posts WHERE id = 2").await;
+    up(&db, all()).await.unwrap();
+    assert_eq!(applied(&db, all()).await, [1, 2]);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn a_first_migration_that_finds_its_table_points_at_the_records() {
+    on_both(async |db| {
+        sql(db, "CREATE TABLE posts (id bigint)").await;
+        let err = up(db, two()).await.unwrap_err().to_string();
+        assert!(err.contains("cargo loco db migrations import"), "{err}");
+        assert!(err.contains("`seaql_migrations`"), "{err}");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn what_is_not_applied_is_named() {
+    on_both(async |db| {
+        let message = unapplied_migrations::<App>(db).await.unwrap().unwrap();
+        assert_eq!(
+            message,
+            "2 migrations are not applied to the database: 1 posts, 2 title_index. Run `cargo \
+             loco db migrate`"
+        );
+        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::NotOk);
+
+        up(db, Migrations::new().add(1, "posts", Posts))
+            .await
+            .unwrap();
+        let message = unapplied_migrations::<App>(db).await.unwrap().unwrap();
+        assert!(message.starts_with("1 migration is not"), "{message}");
+
+        up(db, two()).await.unwrap();
+        assert_eq!(unapplied_migrations::<App>(db).await.unwrap(), None);
+        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::Ok);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_stopped_migration_is_named_before_the_pending_ones() {
+    on_both(async |db| {
+        let all = || {
+            Migrations::new()
+                .add(1, "posts", Posts)
+                .add(2, "half", Half)
+                .add(3, "title_index", TitleIndex)
+        };
+        up(db, all()).await.unwrap_err();
+        let status = Migrator::new(db, all()).status().await.unwrap();
+        let message = unapplied_line(&status).unwrap();
+        assert!(
+            message.starts_with("migration 2 half stopped half way"),
+            "{message}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_boot_without_auto_migrate_refuses_a_database_of_loco_1x() {
+    on_both(async |db| {
+        let mut ctx = get_app_context().await;
+        ctx.db = db.clone();
+        let mut config = test_config().database;
+        config.auto_migrate = false;
+        config.dangerously_recreate = false;
+        config.dangerously_truncate = false;
+        // Pending migrations are a warning.
+        converge::<App>(&ctx, &config).await.unwrap();
+
+        sql(
+            db,
+            "CREATE TABLE seaql_migrations (version varchar(255) PRIMARY KEY, applied_at bigint)",
+        )
+        .await;
+        sql(
+            db,
+            "INSERT INTO seaql_migrations VALUES ('m20240101_000001_posts', 1)",
+        )
+        .await;
+        let refused = converge::<App>(&ctx, &config)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains("cargo loco db migrations import"),
+            "{refused}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn prepare_needs_no_right_to_create_a_database_that_is_there() {
+    let (url, _postgres) = setup_postgres_database().await;
+    let admin = Db::connect(&url).await.unwrap();
+    let role = format!("loco_no_createdb_{}", std::process::id());
+    sql(
+        &admin,
+        &format!("CREATE ROLE {role} LOGIN PASSWORD 'secret'"),
+    )
+    .await;
+    let (_, server) = url.rsplit_once('@').unwrap();
+    let limited = format!("postgres://{role}:secret@{server}");
+    let present = create_if_missing(&limited).await;
+    let missing = create_if_missing(&format!("{limited}_missing")).await;
+    sql(&admin, &format!("DROP ROLE {role}")).await;
+    admin.close().await;
+
+    assert_eq!(present.unwrap(), None);
+    let missing = missing.unwrap_err().to_string();
+    assert!(
+        missing.contains("permission denied to create database"),
+        "{missing}"
+    );
+}
+
+#[tokio::test]
+async fn processes_that_create_a_database_at_once_all_succeed() {
+    let (url, _postgres) = setup_postgres_database().await;
+    for round in 0..4 {
+        let target = format!("{url}_race_{round}");
+        let all: Vec<_> = (0..5)
+            .map(|_| {
+                let target = target.clone();
+                tokio::spawn(async move { create_if_missing(&target).await })
+            })
+            .collect();
+        let mut created = 0;
+        let mut failed = Vec::new();
+        for one in all {
+            match one.await.unwrap() {
+                Ok(message) => created += usize::from(message.is_some()),
+                Err(err) => failed.push(err.to_string()),
+            }
+        }
+        Db::drop_database(&target).await.unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
+        assert_eq!(created, 1);
+    }
+}
+
+#[tokio::test]
+async fn status_does_not_create_a_missing_sqlite_file() {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let file = dir.root.join("x.sqlite");
+    let url = format!("sqlite://{}?mode=rwc", file.display());
+    let refused = refuse_missing_file(&url).await.unwrap_err().to_string();
+    assert!(refused.contains("cargo loco db prepare"), "{refused}");
+    assert!(!file.exists());
+    std::fs::write(&file, "").unwrap();
+    refuse_missing_file(&url).await.unwrap();
+    refuse_missing_file("sqlite::memory:").await.unwrap();
+}
+
+#[tokio::test]
+async fn the_note_of_a_failure_is_not_in_the_schema_dump() {
+    on_both(async |db| {
+        up(db, two().add(3, "broken", Broken)).await.unwrap_err();
+        let schema = dump_schema(db).await.unwrap().render();
+        assert!(schema.contains("posts"), "{schema}");
+        assert!(!schema.contains("ar_internal_metadata"), "{schema}");
+    })
+    .await;
+}

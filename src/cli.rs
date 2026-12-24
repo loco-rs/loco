@@ -668,9 +668,8 @@ enum DbCommands {
     /// (i.e. `rollback 2`)
     #[command(alias = "down")]
     Rollback {
-        /// The number of migrations to rollback
-        #[arg(default_value_t = 1)]
-        steps: u32,
+        /// The number of migrations to rollback [default: 1]
+        steps: Option<u32>,
     },
     /// Roll back the last migrations and apply them again
     #[cfg(loco_db)]
@@ -748,6 +747,16 @@ enum MigrationsCommands {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Clear a migration that stopped half way, dropping an invalid index it left. Without
+    /// a flag, only when nothing it did is in the database
+    Repair {
+        /// Record it as applied: you did the rest of it by hand
+        #[arg(long, conflicts_with = "reverted")]
+        applied: bool,
+        /// Record it as not applied: you undid what it did
+        #[arg(long)]
+        reverted: bool,
+    },
 }
 
 impl From<DbCommands> for RunDbCommand {
@@ -781,6 +790,14 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Migrations {
                 command: MigrationsCommands::Import { dry_run },
             } => Self::MigrationsImport { dry_run },
+            #[cfg(loco_db)]
+            DbCommands::Migrations {
+                command: MigrationsCommands::Repair { applied, reverted },
+            } => Self::MigrationsRepair(match (applied, reverted) {
+                (true, _) => Some(loco_orm::migrate::Mark::Applied),
+                (_, true) => Some(loco_orm::migrate::Mark::Reverted),
+                _ => None,
+            }),
         }
     }
 }
@@ -869,6 +886,9 @@ impl Commands {
                         changes("db migrations import")
                     }
                 }
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Repair { .. },
+                } => changes("db migrations repair"),
             },
             Self::Jobs { command } => match command {
                 JobsCommands::List { .. } | JobsCommands::Show { .. } => Effect::Reads,
@@ -1392,6 +1412,11 @@ async fn database_before_boot<H: Hooks>(
             if let Some(created) = db::create_if_missing(&config.database.uri).await? {
                 println!("{created}");
             }
+            Ok(None)
+        }
+        // Connecting would create a missing SQLite file.
+        DbCommands::Status => {
+            db::refuse_missing_file(&config.database.uri).await?;
             Ok(None)
         }
         _ => Ok(None),
@@ -2635,11 +2660,11 @@ mod tests {
     fn db_commands_take_their_rails_names() {
         assert!(matches!(
             db_command(&["loco", "db", "rollback"]),
-            RunDbCommand::Down(1)
+            RunDbCommand::Down(None)
         ));
         assert!(matches!(
             db_command(&["loco", "db", "down", "3"]),
-            RunDbCommand::Down(3)
+            RunDbCommand::Down(Some(3))
         ));
         assert!(matches!(
             db_command(&["loco", "db", "prepare"]),
@@ -2895,6 +2920,7 @@ mod tests {
             writes  db fixtures load
             writes  db migrations import
             reads   db migrations import --dry-run
+            writes  db migrations repair
             reads   jobs list
             reads   jobs show 1
             files   jobs dump

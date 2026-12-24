@@ -376,8 +376,9 @@ pub async fn run_scheduler<H: Hooks>(
 pub enum RunDbCommand {
     /// Apply pending migrations.
     Migrate,
-    /// Run one or more down migrations.
-    Down(u32),
+    /// Roll back the last `n` migrations. `None` is one, and is refused right after a
+    /// migration failed and was undone: the last one applied is then another.
+    Down(Option<u32>),
     /// Roll back the last `n` migrations and apply them again.
     Redo(u32),
     /// Drop all tables, reapply all migrations and seed (Rails `db:reset`).
@@ -407,6 +408,9 @@ pub enum RunDbCommand {
     FixturesLoad(PathBuf),
     /// Record in `schema_migrations` the migrations Loco 1.x applied, or only print them.
     MigrationsImport { dry_run: bool },
+    /// Clear the migration that stopped half way. Without a mark, only when nothing it did is
+    /// in the database.
+    MigrationsRepair(Option<loco_orm::migrate::Mark>),
 }
 
 /// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
@@ -491,8 +495,9 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
 /// `db prepare`: create or migrate the database, and seed a new one.
 #[cfg(loco_db)]
 async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
-    let prepared = db::cli_migrator::<H>(&app_context.db)
-        .prepare(H::schema(), db::IGNORED_TABLES)
+    let runs = db::cli_runs::<H>(&app_context.db);
+    let prepared = runs
+        .finish(runs.migrator.prepare(H::schema(), db::IGNORED_TABLES))
         .await?;
     if prepared.loaded {
         say!("Loaded the schema from `Hooks::schema`");
@@ -515,22 +520,25 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             crate::doctor::check_migrations::<H>()?;
-            db::cli_migrator::<H>(&app_context.db).up().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.up()).await?;
             db::say_unconverted_values(&app_context.db).await?;
             set_up_queue(app_context).await?;
             crate::doctor::warn_of_schema::<H>(&app_context.db).await;
         }
         RunDbCommand::Down(steps) => {
-            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
+            db::rollback::<H>(&app_context.db, steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.redo(steps)).await?;
         }
         RunDbCommand::Reset => {
             // Before the reset empties the database.
             let seeds = Path::new(SEED_DIR);
             refuse_old_seeds(Path::new(""), seeds)?;
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
             unless_no_seeds(H::seed(app_context, seeds).await, seeds)?;
             crate::attachments::finish_deletes().await;
@@ -538,8 +546,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Status => {
             tracing::warn!("status:");
             crate::doctor::check_migrations::<H>()?;
-            say!("{}", db::status_table::<H>(&app_context.db).await?);
-            db::say_unconverted_values(&app_context.db).await?;
+            db::show_status::<H>(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -555,7 +562,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                 H::dump(app_context, &from).await?;
             } else {
                 if reset {
-                    db::cli_migrator::<H>(&app_context.db).reset().await?;
+                    let runs = db::cli_runs::<H>(&app_context.db);
+                    runs.finish(runs.migrator.reset()).await?;
                     set_up_queue(app_context).await?;
                 }
                 H::seed(app_context, &from).await?;
@@ -584,9 +592,11 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                      which also returns it from `Hooks::schema` in src/app.rs"
                 ))
             })?;
-            db::cli_migrator::<H>(&app_context.db)
-                .load_schema(schema)
-                .await?;
+            let runs = db::cli_runs::<H>(&app_context.db);
+            runs.finish(runs.migrator.load_schema(schema)).await?;
+            if let Some(message) = db::unapplied_migrations::<H>(&app_context.db).await? {
+                say!("Warning: the schema is older than the code. {message}");
+            }
             set_up_queue(app_context).await?;
         }
         RunDbCommand::Prepare => {
@@ -599,6 +609,9 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::MigrationsImport { dry_run } => {
             db::import_migrations::<H>(&app_context.db, dry_run).await?;
+        }
+        RunDbCommand::MigrationsRepair(mark) => {
+            db::repair::<H>(&app_context.db, mark).await?;
         }
     }
     Ok(())
