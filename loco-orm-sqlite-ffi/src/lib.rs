@@ -18,6 +18,7 @@ use libsqlite3_sys::{
 use sqlx::sqlite::LockedSqliteHandle;
 
 pub mod direct;
+mod watch;
 
 /// Turn double-quoted string literals off (`strict = true`) or on (`false`) for the connection
 /// behind `handle`, in both DML and DDL. Errors with SQLite's result code.

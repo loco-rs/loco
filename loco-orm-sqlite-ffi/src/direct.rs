@@ -6,11 +6,17 @@
 //! and runs prepare / bind / step / copy on the calling thread into owned [`Cell`]s, with a
 //! per-connection prepared-statement cache. Reads only. Any failure is [`Fallback`]: the caller
 //! reruns the statement through sqlx, which keeps its error text and semantics (reads are
-//! idempotent). `lock_handle()` is NOT used: it deadlocks under repeated use.
+//! idempotent). A statement may hold the thread for a few milliseconds (`watch.rs`): a read
+//! then stops at its next row and can go on elsewhere ([`ReadConn::try_query`]), and one that has
+//! no row to stop at is interrupted, which is a failure like any other. `lock_handle()` is NOT
+//! used: it deadlocks under repeated use.
 
+pub use crate::watch::StopOnDrop;
+use crate::watch::{self, Watch};
 use libsqlite3_sys as ffi;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// One bound parameter.
 #[derive(Debug, Clone)]
@@ -99,6 +105,11 @@ pub struct Fallback;
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
     writable: bool,
+    path: std::path::PathBuf,
+    /// Shared with the callbacks of `db`; from `Box::into_raw`, freed once `db` is closed.
+    watch: *mut Watch,
+    /// The read that stopped at a row to give the thread back.
+    paused: Option<Box<Paused>>,
     /// Prepared statements with their SQL, and the slot of each SQL text.
     slots: Vec<(Box<str>, Prepared)>,
     index: std::collections::HashMap<Box<str>, usize, std::hash::BuildHasherDefault<Fx>>,
@@ -167,6 +178,54 @@ struct Prepared {
     /// Sizes of the last result (cells, text bytes, blob bytes): the next run reserves them
     /// up front instead of growing (and copying) its buffers row by row.
     sizes: std::cell::Cell<[usize; 3]>,
+    /// Runs still to be refused: the statement was interrupted a short while ago, and trying it
+    /// each time would add the budget to each run.
+    skip: std::cell::Cell<u32>,
+    /// For a statement that walks a whole table in one instruction, which no budget ends: the
+    /// runs since the database was last measured, and whether it is too big for it.
+    whole_table: Option<std::cell::Cell<(u32, bool)>>,
+}
+
+/// Runs refused after an interrupt.
+const SKIPPED: u32 = 32;
+/// A table is walked in one instruction only in a database file up to this size.
+const WALKED_BYTES: u64 = 16 << 20;
+/// Runs of such a statement between two looks at the file.
+const MEASURED_EVERY: u32 = 64;
+
+impl Prepared {
+    /// Whether this run is to be refused, because it would likely hold the thread for long.
+    #[inline]
+    fn declines(&self, path: &std::path::Path) -> bool {
+        let skip = self.skip.get();
+        if skip > 0 {
+            self.skip.set(skip - 1);
+            return true;
+        }
+        self.whole_table.as_ref().is_some_and(|table| {
+            let (runs, mut big) = table.get();
+            if runs == 0 {
+                big = std::fs::metadata(path).map_or(true, |file| file.len() > WALKED_BYTES);
+            }
+            table.set(((runs + 1) % MEASURED_EVERY, big));
+            big
+        })
+    }
+}
+
+/// A read stopped at a row: the slot of its statement, and the rows so far.
+struct Paused {
+    slot: usize,
+    stmt: *mut ffi::sqlite3_stmt,
+    gathered: Gathered,
+}
+
+/// The rows of a statement that is running. Text is gathered as bytes and checked as UTF-8 once,
+/// when the statement is done.
+struct Gathered {
+    cells: Vec<Cell>,
+    text: Vec<u8>,
+    bytes: Vec<u8>,
 }
 
 // SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
@@ -238,6 +297,9 @@ impl ReadConn {
         let mut conn = Self {
             db,
             writable,
+            path: path.to_owned(),
+            watch: Box::into_raw(Box::default()),
+            paused: None,
             slots: Vec::new(),
             index: std::collections::HashMap::default(),
             last: usize::MAX,
@@ -249,7 +311,22 @@ impl ReadConn {
             let sql = format!("PRAGMA {name} = {value}");
             let _ = conn.exec(&sql);
         }
+        // SAFETY: `db` is the open handle just made; `watch` is freed after it is closed.
+        unsafe { watch::install(db, conn.watch) };
         Ok(conn)
+    }
+
+    #[inline]
+    const fn watch(&self) -> &Watch {
+        // SAFETY: from `Box::into_raw`, freed only in `drop`; only shared references are made.
+        unsafe { &*self.watch }
+    }
+
+    /// Let the statement under way ([`ReadConn::try_query`] stopped at a row) work without a
+    /// budget: for a thread that nothing else waits for. Dropping the guard interrupts it.
+    #[must_use]
+    pub fn unhurried(&self) -> StopOnDrop {
+        self.watch().unhurried()
     }
 
     fn exec(&mut self, sql: &str) -> Result<(), Fallback> {
@@ -289,7 +366,7 @@ impl ReadConn {
         Ok(())
     }
 
-    fn prepared(&mut self, sql: &str) -> Result<&Prepared, Fallback> {
+    fn slot(&mut self, sql: &str) -> Result<usize, Fallback> {
         let i = match self.slots.get(self.last) {
             Some((last, _)) if **last == *sql => self.last,
             _ => {
@@ -313,12 +390,31 @@ impl ReadConn {
             }
         };
         self.last = i;
-        Ok(&self.slots[i].1)
+        Ok(i)
     }
 
     /// The state bits of statements this connection refused since the last call.
     pub fn take_seen(&mut self) -> u8 {
         std::mem::take(&mut self.seen)
+    }
+
+    /// Forget a read that stopped at a row and was not finished.
+    fn abandon(&mut self) {
+        if let Some(paused) = self.paused.take() {
+            self.end(paused.stmt);
+        }
+    }
+
+    /// End a run of `stmt`, whatever rows are left, and give the rows it changed.
+    fn end(&self, stmt: *mut ffi::sqlite3_stmt) -> c_int {
+        // SAFETY: `stmt` is a live statement of this connection; reset ends its implicit
+        // transaction, and clearing the bindings drops the pointers into the caller's `params`
+        // before they can dangle.
+        unsafe {
+            ffi::sqlite3_reset(stmt);
+            ffi::sqlite3_clear_bindings(stmt);
+            ffi::sqlite3_changes(self.db)
+        }
     }
 
     fn clear_cache(&mut self) {
@@ -356,6 +452,8 @@ impl ReadConn {
             decl: Arc::from([]),
             reprepared: std::cell::Cell::new(0),
             sizes: std::cell::Cell::new([0; 3]),
+            skip: std::cell::Cell::new(0),
+            whole_table: None,
         };
         let fail = |g: Prepared| {
             // SAFETY: `g.stmt` is the live statement made above.
@@ -401,7 +499,47 @@ impl ReadConn {
             decl: decl.into(),
             reprepared: std::cell::Cell::new(0),
             sizes: std::cell::Cell::new([0; 3]),
+            skip: std::cell::Cell::new(0),
+            whole_table: self
+                .walks_a_table(sql)
+                .then(|| std::cell::Cell::new((0, false))),
         })
+    }
+
+    /// Whether `sql` counts or empties a table in one instruction, which cannot be interrupted.
+    /// Only `count(*)` and `DELETE` compile to one, so the plan of anything else is not read.
+    fn walks_a_table(&self, sql: &str) -> bool {
+        let head = if self.writable { "delete" } else { "count" };
+        let b = sql.as_bytes();
+        if !b
+            .windows(head.len())
+            .any(|w| w.eq_ignore_ascii_case(head.as_bytes()))
+        {
+            return false;
+        }
+        let Ok(plan) = std::ffi::CString::new(format!("EXPLAIN {sql}")) else {
+            return false;
+        };
+        let mut stmt: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
+        let mut found = false;
+        // SAFETY: `self.db` is open and used only by this thread; `plan` is NUL-terminated and
+        // outlives the statement, which is stepped and finalized here (a null one is allowed).
+        // Column 1 of a plan is the name of the instruction, copied at once.
+        unsafe {
+            ffi::sqlite3_prepare_v2(
+                self.db,
+                plan.as_ptr(),
+                -1,
+                &raw mut stmt,
+                std::ptr::null_mut(),
+            );
+            while !found && !stmt.is_null() && ffi::sqlite3_step(stmt) == ffi::SQLITE_ROW {
+                found = c_str(ffi::sqlite3_column_text(stmt, 1).cast::<c_char>())
+                    .is_some_and(|name| matches!(&*name, "Count" | "Clear"));
+            }
+            ffi::sqlite3_finalize(stmt);
+        }
+        found
     }
 
     /// Start a read whose rows are taken in chunks ([`RowReader::chunk`]). The reader owns the
@@ -410,12 +548,18 @@ impl ReadConn {
     /// # Errors
     /// The connection back, when the statement cannot run here (as for [`ReadConn::query`]).
     pub fn read(mut self, sql: &str, params: &[Param<'_>]) -> Result<RowReader, Self> {
-        let Ok(p) = self.prepared(sql) else {
+        self.abandon();
+        self.watch().begin();
+        let Ok(slot) = self.slot(sql) else {
             return Err(self);
         };
+        let p = &self.slots[slot].1;
+        if p.declines(&self.path) {
+            return Err(self);
+        }
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
         let reader = RowReader {
-            slot: self.last,
+            slot,
             conn: self,
             stmt,
             names,
@@ -438,40 +582,118 @@ impl ReadConn {
     /// nothing), a non-UTF-8 text value, a statement of the wrong kind for this connection, or a
     /// parameter-count mismatch.
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
-        let p = self.prepared(sql)?;
-        let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
-        let out = run(stmt, params, &names, &p.reprepared, &p.sizes);
-        // SAFETY: `stmt` is live; reset ends the implicit read transaction, and clearing the
-        // bindings drops the SQLITE_STATIC pointers into `params` before they can dangle.
-        let changed = unsafe {
-            ffi::sqlite3_reset(stmt);
-            ffi::sqlite3_clear_bindings(stmt);
-            ffi::sqlite3_changes(self.db)
+        if let Some(rows) = self.try_query(sql, params)? {
+            return Ok(rows);
+        }
+        let _alone = self.unhurried();
+        self.finish()
+    }
+
+    /// [`ReadConn::query`], or `None` when a read with many rows has held the thread for long
+    /// enough: [`ReadConn::finish`] goes on with it, on any thread.
+    ///
+    /// # Errors
+    /// As for [`ReadConn::query`]. A statement that works for milliseconds without a row to stop
+    /// at is interrupted, and so are writes: they then changed nothing.
+    pub fn try_query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Option<Rows>, Fallback> {
+        self.abandon();
+        self.watch().begin();
+        let slot = self.slot(sql)?;
+        let p = &self.slots[slot].1;
+        if p.declines(&self.path) {
+            return Err(Fallback);
+        }
+        // A read may go on after `params` are gone; a write ends in this call.
+        let keep = if self.writable {
+            ffi::SQLITE_STATIC()
+        } else {
+            ffi::SQLITE_TRANSIENT()
         };
-        match out {
-            Ok((cells, text, bytes)) => Ok(Rows {
-                names,
-                decl,
+        // Capped, so one large result does not make every later run reserve as much.
+        let [cells, text, bytes] = p.sizes.get().map(|n| n.min(1 << 16));
+        let mut gathered = Gathered {
+            cells: Vec::with_capacity(cells),
+            text: Vec::with_capacity(text),
+            bytes: Vec::with_capacity(bytes),
+        };
+        let out = bind(p.stmt, params, keep).and_then(|()| {
+            run(
+                p,
+                &mut gathered,
+                true,
+                (!self.writable).then(|| self.watch()),
+            )
+        });
+        if matches!(out, Ok(false)) {
+            self.paused = Some(Box::new(Paused {
+                slot,
+                stmt: p.stmt,
+                gathered,
+            }));
+            return Ok(None);
+        }
+        self.settle(slot, gathered, out.map(|_| ())).map(Some)
+    }
+
+    /// The rest of the read that [`ReadConn::try_query`] stopped at a row, to its end.
+    ///
+    /// # Errors
+    /// As for [`ReadConn::query`]; also when there is no such read, or it was stopped by the guard
+    /// of [`ReadConn::unhurried`].
+    pub fn finish(&mut self) -> Result<Rows, Fallback> {
+        let paused = *self.paused.take().ok_or(Fallback)?;
+        let mut gathered = paused.gathered;
+        let out = run(&self.slots[paused.slot].1, &mut gathered, false, None);
+        self.settle(paused.slot, gathered, out.map(|_| ()))
+    }
+
+    /// End the run of the statement in `slot` and hand its rows over.
+    fn settle(
+        &mut self,
+        slot: usize,
+        gathered: Gathered,
+        out: Result<(), Fallback>,
+    ) -> Result<Rows, Fallback> {
+        let p = &self.slots[slot].1;
+        let changed = self.end(p.stmt);
+        let Gathered { cells, text, bytes } = gathered;
+        // Every cell starts on a character boundary (checked per cell), so a valid buffer means
+        // every cell's text is valid on its own.
+        let text = out.and_then(|()| {
+            p.sizes.set([cells.len(), text.len(), bytes.len()]);
+            String::from_utf8(text).map_err(|_| Fallback)
+        });
+        match text {
+            Ok(text) => Ok(Rows {
+                names: Arc::clone(&p.names),
+                decl: Arc::clone(&p.decl),
                 cells,
                 text,
                 bytes,
                 changed: u64::try_from(changed).unwrap_or(0),
             }),
             Err(e) => {
-                // A statement that failed is not kept.
-                if let Some(i) = self.index.remove(sql) {
-                    let (_, p) = self.slots.swap_remove(i);
-                    // SAFETY: cached on this connection, finalized once.
-                    unsafe { ffi::sqlite3_finalize(p.stmt) };
-                    // The statement moved into the freed slot keeps its index entry right.
-                    if let Some((moved, _)) = self.slots.get(i)
-                        && let Some(at) = self.index.get_mut(&**moved)
-                    {
-                        *at = i;
-                    }
+                if self.watch().is_interrupted() {
+                    p.skip.set(SKIPPED);
+                } else {
+                    self.forget(slot);
                 }
                 Err(e)
             }
+        }
+    }
+
+    /// Drop a statement that failed from the cache.
+    fn forget(&mut self, slot: usize) {
+        let (sql, p) = self.slots.swap_remove(slot);
+        self.index.remove(&*sql);
+        // SAFETY: cached on this connection, finalized once.
+        unsafe { ffi::sqlite3_finalize(p.stmt) };
+        // The statement moved into the freed slot keeps its index entry right.
+        if let Some((moved, _)) = self.slots.get(slot)
+            && let Some(at) = self.index.get_mut(&**moved)
+        {
+            *at = slot;
         }
     }
 }
@@ -479,8 +701,12 @@ impl ReadConn {
 impl Drop for ReadConn {
     fn drop(&mut self) {
         self.clear_cache();
-        // SAFETY: all statements are finalized above, so close cannot fail with BUSY.
-        unsafe { ffi::sqlite3_close(self.db) };
+        // SAFETY: all statements are finalized above, so close cannot fail with BUSY. `watch` came
+        // from `Box::into_raw`, and the closed connection calls it no more.
+        unsafe {
+            ffi::sqlite3_close(self.db);
+            drop(Box::from_raw(self.watch));
+        }
     }
 }
 
@@ -510,8 +736,10 @@ pub struct RowReader {
 )]
 unsafe impl Send for RowReader {}
 
-/// A chunk ends early once its text and blobs are this long.
-const CHUNK_BYTES: usize = 1 << 18;
+/// A chunk ends early once its cells, text and blobs take this much.
+const CHUNK_BYTES: usize = 1 << 20;
+/// Rows of a chunk between two looks at the clock.
+const TIMED_ROWS: usize = 32;
 
 impl RowReader {
     /// Whether every row was read (or the read failed).
@@ -520,9 +748,26 @@ impl RowReader {
         self.done
     }
 
-    /// Read up to `rows` more rows, and what stopped the read if it failed after them. Text that
-    /// is not UTF-8 comes as a blob, so only reading that cell as text fails.
-    pub fn chunk(&mut self, rows: usize) -> (Rows, Option<Failure>) {
+    /// Read on without a budget: for a thread that nothing else waits for. The rows handed out
+    /// so far cannot be read again, so a read that goes on must not be interrupted for its time.
+    /// Dropping the guard interrupts it.
+    #[must_use]
+    pub fn unhurried(&self) -> StopOnDrop {
+        self.conn.unhurried()
+    }
+
+    /// Whether the read was interrupted because it held the thread for too long.
+    #[must_use]
+    pub fn is_interrupted(&self) -> bool {
+        self.conn.watch().is_interrupted()
+    }
+
+    /// Read up to `rows` more rows, fewer once `within` is over, and what stopped the read if it
+    /// failed after them. Text that is not UTF-8 comes as a blob, so only reading that cell as
+    /// text fails.
+    pub fn chunk(&mut self, rows: usize, within: Duration) -> (Rows, Option<Failure>) {
+        let began = Instant::now();
+        self.conn.watch().rest();
         let ncols = self.names.len();
         let mut out = Rows {
             names: Arc::clone(&self.names),
@@ -535,9 +780,12 @@ impl RowReader {
         let mut failure = None;
         let mut taken = 0;
         while taken < rows
-            && out.text.len() + out.bytes.len() < CHUNK_BYTES
+            && out.text.len() + out.bytes.len() + size_of::<Cell>() * out.cells.len() < CHUNK_BYTES
             && !self.done
             && failure.is_none()
+            && !(taken > 0
+                && (taken % TIMED_ROWS == 0 || self.conn.watch().is_tired())
+                && began.elapsed() >= within)
         {
             // SAFETY: `stmt` is a live statement of `self.conn`, not reset since it was bound.
             let rc = unsafe { ffi::sqlite3_step(self.stmt) };
@@ -620,10 +868,11 @@ impl RowReader {
     /// End the read and hand its connection back.
     #[must_use]
     pub fn into_conn(self) -> ReadConn {
-        // SAFETY: `stmt` is live; reset ends the read transaction, whatever rows are left.
-        unsafe {
-            ffi::sqlite3_reset(self.stmt);
-            ffi::sqlite3_clear_bindings(self.stmt);
+        self.conn.end(self.stmt);
+        if self.is_interrupted()
+            && let Some((_, p)) = self.conn.slots.get(self.slot)
+        {
+            p.skip.set(SKIPPED);
         }
         self.conn
     }
@@ -676,22 +925,16 @@ fn bind(
     Ok(())
 }
 
+/// Step the bound statement of `p` to its end (`true`), or until `watch` is tired of it at a row
+/// (`false`). `first`: it has not been stepped yet.
 fn run(
-    stmt: *mut ffi::sqlite3_stmt,
-    params: &[Param<'_>],
-    names: &[Box<str>],
-    reprepared: &std::cell::Cell<c_int>,
-    sizes: &std::cell::Cell<[usize; 3]>,
-) -> Result<(Vec<Cell>, String, Vec<u8>), Fallback> {
-    let ncols = names.len();
-    // `params` outlives every step, and `query` clears the bindings before it returns.
-    bind(stmt, params, ffi::SQLITE_STATIC())?;
-    // Capped, so one large result does not make every later run reserve as much.
-    let [n_cells, n_text, n_bytes] = sizes.get().map(|n| n.min(1 << 16));
-    let mut cells: Vec<Cell> = Vec::with_capacity(n_cells);
-    // Text is gathered as bytes and checked as UTF-8 once, when the statement is done.
-    let (mut text, mut bytes) = (Vec::with_capacity(n_text), Vec::with_capacity(n_bytes));
-    let mut first = true;
+    p: &Prepared,
+    into: &mut Gathered,
+    mut first: bool,
+    watch: Option<&Watch>,
+) -> Result<bool, Fallback> {
+    let (stmt, ncols) = (p.stmt, p.names.len());
+    let Gathered { cells, text, bytes } = into;
     loop {
         // SAFETY: `stmt` is live.
         let rc = unsafe { ffi::sqlite3_step(stmt) };
@@ -704,9 +947,9 @@ fn run(
                 // SAFETY: `stmt` is live; a zero reset flag only reads the counter.
                 let now =
                     unsafe { ffi::sqlite3_stmt_status(stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0) };
-                if now != reprepared.get() {
-                    reprepared.set(now);
-                    if !shape_holds(stmt, names) {
+                if now != p.reprepared.get() {
+                    p.reprepared.set(now);
+                    if !shape_holds(stmt, &p.names) {
                         return Err(Fallback);
                     }
                 }
@@ -723,17 +966,14 @@ fn run(
                         clippy::cast_possible_wrap,
                         reason = "`i < ncols`, which SQLite returned as a `c_int`"
                     )]
-                    let cell = unsafe { read_cell(stmt, i as c_int, &mut text, &mut bytes)? };
+                    let cell = unsafe { read_cell(stmt, i as c_int, text, bytes)? };
                     cells.push(cell);
                 }
+                if watch.is_some_and(Watch::is_tired) {
+                    return Ok(false);
+                }
             }
-            ffi::SQLITE_DONE => {
-                sizes.set([cells.len(), text.len(), bytes.len()]);
-                // Every cell starts on a character boundary (checked per cell), so a valid
-                // buffer means every cell's text is valid on its own.
-                let text = String::from_utf8(text).map_err(|_| Fallback)?;
-                return Ok((cells, text, bytes));
-            }
+            ffi::SQLITE_DONE => return Ok(true),
             _ => return Err(Fallback),
         }
     }
