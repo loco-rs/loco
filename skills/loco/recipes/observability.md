@@ -59,8 +59,8 @@ lazy association read an error. Load with `includes(..)`.
 ## Production writes
 
 In production, a command that changes something (`db`, `jobs`, `task <name>`,
-`credentials edit`, `runner`, and `eval`/`console` that are to write) needs
-`--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
+`credentials edit`, `runner`, `scheduler --config <file>`, and `eval`/`console`
+that are to write) needs `--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
 recorded in `log/audit.jsonl` (or the file in `LOCO_AUDIT_LOG`), and does not run
 if that fails. Never add `--write` to a command the user has not asked you to run
 against production.

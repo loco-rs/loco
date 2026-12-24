@@ -90,13 +90,15 @@ cargo loco scheduler                                    # uses scheduler: in con
 cargo loco scheduler --config config/scheduler.yaml      # uses a dedicated file
 ```
 
+In production, `--config` needs `--write` and `LOCO_ACTOR`, like every command that [can change data](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production): the file can hold any command. The `scheduler:` block and `SCHEDULER_CONFIG` (below) are part of the deployment and need neither. Both ways, every run is recorded in the audit file before it starts, shell jobs with the command as `code`; a run that cannot be recorded does not start.
+
 Or bundled with the server and worker in one process:
 
 ```sh
 cargo loco start --all
 ```
 
-If your jobs live in a dedicated `scheduler.yaml` rather than embedded in the environment file, `start --all` needs to be told where to find it — set `SCHEDULER_CONFIG`:
+If your jobs live in a dedicated `scheduler.yaml` rather than embedded in the environment file, `start --all` needs to be told where to find it — set `SCHEDULER_CONFIG`, which `cargo loco scheduler` reads too:
 
 ```sh
 SCHEDULER_CONFIG=config/scheduler.yaml cargo loco start --all

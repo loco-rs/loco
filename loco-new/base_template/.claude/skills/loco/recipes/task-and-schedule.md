@@ -106,6 +106,9 @@ cargo loco generate scheduler                    # writes config/scheduler.yaml
 cargo loco scheduler --config config/scheduler.yaml --list
 ```
 
+In production, starting a scheduler with `--config` needs `--write` and
+`LOCO_ACTOR`; a deployment names the file in `SCHEDULER_CONFIG` instead.
+
 Writing `config/scheduler.yaml` and running plain `cargo loco scheduler --list`
 gives `Scheduler(Empty)` — the file is never read. This is the most common
 scheduler mistake.

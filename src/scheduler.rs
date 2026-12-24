@@ -240,7 +240,7 @@ impl JobDescription {
         let mut exec_job = process.env("LOCO_ENV", self.environment.to_string());
         // A shell job may call the app's own commands, which ask for an actor too.
         if needs_actor(crate::env_vars::var(crate::env_vars::ACTOR).as_deref()) {
-            exec_job = exec_job.env(crate::env_vars::ACTOR, "scheduler");
+            exec_job = exec_job.env(crate::env_vars::ACTOR, SCHEDULER_ACTOR);
         }
         match self.output {
             Output::Silent => exec_job.stdout_null().stderr_null(),
@@ -248,6 +248,9 @@ impl JobDescription {
         }
     }
 }
+
+/// Who runs the scheduler's production writes, unless `LOCO_ACTOR` says so.
+const SCHEDULER_ACTOR: &str = "scheduler";
 
 /// Whether nothing names who runs the scheduler's production writes.
 fn needs_actor(set: Option<&str>) -> bool {
@@ -409,6 +412,8 @@ impl Scheduler {
                 format!("{} task", self.binary_path.display())
             };
 
+            let audited = job.shell && self.environment == Environment::Production;
+
             let cron_syntax = if get_re_is_cron_syntax().is_match(&job.cron) {
                 job.cron.clone()
             } else {
@@ -433,6 +438,7 @@ impl Scheduler {
                         &job_description,
                         &process,
                         &logged_command,
+                        audited,
                         &runs,
                     );
                 };
@@ -629,6 +635,7 @@ fn spawn_job(
     job_description: &JobDescription,
     process: &duct::Expression,
     logged_command: &str,
+    audited: bool,
     runs: &Runs,
 ) {
     let job_name = job_name.to_string();
@@ -643,6 +650,7 @@ fn spawn_job(
             &job_description,
             &process,
             &logged_command,
+            audited,
             &runs,
         );
     });
@@ -654,6 +662,7 @@ fn execute_job(
     job_description: &JobDescription,
     process: &duct::Expression,
     logged_command: &str,
+    audited: bool,
     runs: &Runs,
 ) {
     let task_span = tracing::span!(
@@ -664,6 +673,18 @@ fn execute_job(
     );
     let start = Instant::now();
     let _guard = task_span.enter();
+    #[cfg(feature = "cli")]
+    if audited {
+        let actor = crate::env_vars::var(crate::env_vars::ACTOR)
+            .filter(|actor| !needs_actor(Some(actor)))
+            .unwrap_or_else(|| SCHEDULER_ACTOR.to_string());
+        if let Err(err) = crate::cli::Audit::record_shell_job(job_name, logged_command, actor) {
+            tracing::error!(error = %err.message, "scheduler job not run");
+            return;
+        }
+    }
+    #[cfg(not(feature = "cli"))]
+    let _ = audited;
     tracing::info!(command = logged_command, "execute job command");
     let Some(status) = runs.run(job_name, uuid, &job_description.expression(process)) else {
         return;

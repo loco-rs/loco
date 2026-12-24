@@ -1127,11 +1127,11 @@ The starters are part of `loco new`, which writes 2.0 apps.
 
 ## Production writes need `--write`
 
-In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>` and `runner`. Change your deploy scripts, cron entries and CI:
+In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>`, `runner` and `scheduler --config <file>`. Change your deploy scripts, cron entries and CI:
 
 - Add `--write`, including in `bin/docker-entrypoint` (`db prepare --write`).
 - Set `LOCO_ACTOR` to the name of whoever or whatever runs the command. Without it the command exits with status 3 too. The scheduler and the generated entrypoint set their own.
-- Let the command write `log/audit.jsonl`, or name another file in `LOCO_AUDIT_LOG`: a command that cannot be recorded does not run. This includes tasks the scheduler runs. In a `Dockerfile` whose app does not run as root, create the folder:
+- Let the command write `log/audit.jsonl`, or name another file in `LOCO_AUDIT_LOG`: a command that cannot be recorded does not run. This includes tasks and shell jobs the scheduler runs. To run a schedule from a file of its own without `--write`, name it in `SCHEDULER_CONFIG`. In a `Dockerfile` whose app does not run as root, create the folder:
 
 ```dockerfile
 RUN mkdir -p storage log && chown app:app storage log
