@@ -414,7 +414,7 @@ impl JobRegistry {
     }
 
     /// Inserts a pre-erased job handler under `name` (see
-    /// [`super::erase_job`]).
+    /// `erase_job` in the parent module).
     ///
     /// # Errors
     /// Fails if cannot register worker

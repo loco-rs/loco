@@ -1574,7 +1574,7 @@ impl RawSelect {
         self
     }
 
-    /// [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
+    /// `to_sql_for`, refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
     ///
     /// # Errors
     /// `Unsupported` for `DISTINCT ON` on SQLite.

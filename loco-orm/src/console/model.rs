@@ -655,7 +655,7 @@ impl<'e, M: Model> Registration<'e, M> {
         }
     }
 
-    /// Keeps the console off the column of the field `name`; see [`OPAQUE`].
+    /// Keeps the console off the column of the field `name`; see `OPAQUE`.
     pub fn opaque(&mut self, name: &'static str) {
         if let Some(info) = M::COLUMNS.iter().find(|c| c.field == name) {
             OPAQUE

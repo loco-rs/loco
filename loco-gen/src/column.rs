@@ -565,7 +565,7 @@ fn array_inner_from_name(name: &str) -> Result<ScalarType> {
 const IGNORE_FIELDS: &[&str] = &["created_at", "updated_at", "create_at", "update_at"];
 
 /// Parse raw `(field_name, spec)` scaffold fields into `Column`s, skipping
-/// the auto-managed timestamp fields (see [`IGNORE_FIELDS`]).
+/// the auto-managed timestamp fields (`created_at`, `updated_at`).
 ///
 /// # Errors
 /// Returns the first `Error` produced by [`parse_column`] for any

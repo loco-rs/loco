@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-/// "2025-03-01T10:00[:SS[.ffffff]][Z]" or "2025-03-01" -> "2025-03-01 10:00:00".
+/// `2025-03-01T10:00[:SS[.ffffff]][Z]` or "2025-03-01" -> "2025-03-01 10:00:00".
 pub fn t(s: &str) -> String {
     let s = s.trim_end_matches('Z').replace('T', " ");
     let (d, tm) = s.split_once(' ').unwrap_or((s.as_str(), "00:00"));

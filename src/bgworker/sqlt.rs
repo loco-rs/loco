@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, trace};
 use ulid::Ulid;
 
-/// [`Driver`] implementation delegating to the `SQLite`-specific
+/// `Driver` implementation delegating to the `SQLite`-specific
 /// `dequeue`/`complete_job`/`fail_job` free functions below.
 pub struct SqliteDriver;
 
