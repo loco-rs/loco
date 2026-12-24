@@ -244,6 +244,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created. `cargo loco db status` no longer creates the database file.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed
