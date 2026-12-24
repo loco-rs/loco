@@ -1489,12 +1489,11 @@ fn render_foreign_key(k: &DbForeignKey) -> String {
     if k.primary_keys.len() != 1 || k.primary_keys[0] != "id" {
         let _ = write!(out, ".primary_key({})", list(&k.primary_keys));
     }
-    let derived = format!("fk_{}_{}", k.from_table, k.columns.join("_"));
-    if let Some(n) = k
-        .name
-        .as_deref()
-        .filter(|n| !n.starts_with("fk_rails_") && **n != derived)
-    {
+    // A name the loader would not derive again is written: a key keeps the name it was made
+    // with when its table or column is renamed. (Rails leaves out every `fk_rails_` name, and a
+    // loaded schema then differs from a migrated one.)
+    let derived = super::schema::fk_name(&k.from_table, &k.columns);
+    if let Some(n) = k.name.as_deref().filter(|n| **n != derived) {
         let _ = write!(out, ".name({})", rust_str(n));
     }
     if let Some(a) = action_name(k.on_delete) {
