@@ -194,7 +194,8 @@ impl Callbacks for Saved {
 }
 
 /// A save outside a transaction is one statement that commits by itself. A caller that goes away
-/// once it was sent (a client that hung up) does not lose the row's `after_commit`.
+/// once it was sent (a client that hung up) does not lose the row's `after_commit`. On SQLite the
+/// save still waits for its turn to write: nothing was sent, so nothing is saved.
 #[tokio::test]
 async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
     let file = File::new("carried");
@@ -216,7 +217,7 @@ async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
             .on(&db)
             .await
             .unwrap();
-        // The save waits for this transaction's lock, so it is sent and not answered.
+        // The save waits for this transaction's lock: sent and not answered on PostgreSQL.
         let lock = other.begin().await.unwrap();
         raw::execute(match db.dialect() {
             Dialect::Postgres => "LOCK TABLE rows_of",
@@ -235,9 +236,10 @@ async fn a_save_dropped_after_it_was_sent_still_runs_after_commit() {
         assert!(dropped.is_err(), "{title}: {dropped:?}");
         lock.rollback().await.unwrap();
         db.finish_callbacks().await;
-        assert_eq!(count(&db, "rows_of").await, 2);
+        let sent = usize::from(db.dialect() == Dialect::Postgres);
+        assert_eq!(count(&db, "rows_of").await, 1 + sent as i64);
         let committed = COMMITTED.lock().unwrap().clone();
-        assert_eq!(committed.iter().filter(|t| **t == title).count(), 1);
+        assert_eq!(committed.iter().filter(|t| **t == title).count(), sent);
         db.close().await;
         other.close().await;
     }

@@ -16,6 +16,8 @@ mod support;
 
 mod blocks;
 mod connections;
+mod handles;
+mod options;
 mod pins;
 mod routes;
 
