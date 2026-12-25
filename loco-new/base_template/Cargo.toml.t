@@ -89,6 +89,9 @@ insta = { version = "1.34", features = ["filters"] }
 # profile: `cargo build --profile debugging`.
 [profile.dev]
 debug = "line-tables-only"
+# Without this, the dependencies optimised below also go through ThinLTO, one
+# crate at a time: a slower first build, and no faster an app.
+lto = "off"
 
 # Dependencies build without debug info. Your own crates keep line tables, so
 # backtraces in app code work as before.

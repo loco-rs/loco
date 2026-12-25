@@ -35,6 +35,9 @@ path = "src/bin/main.rs"
 [dev-dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["testing"] }
 
+[profile.dev]
+lto = "off"
+
 [profile.dev.package."*"]
 debug = false
 

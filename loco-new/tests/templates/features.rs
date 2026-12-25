@@ -88,6 +88,15 @@ fn test_dependencies_build_without_debug_info() {
     );
 }
 
+/// Cargo runs ThinLTO inside each dependency the development profile optimises,
+/// unless the profile turns it off.
+#[test]
+fn test_optimised_dependencies_build_without_lto() {
+    let generator = run_generator(true, &[]);
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    assertion::toml::assert_path_value_eq_string(&content, &["profile", "dev", "lto"], "off");
+}
+
 #[test]
 fn test_cache_block_is_present() {
     let generator = run_generator(false, &[]);

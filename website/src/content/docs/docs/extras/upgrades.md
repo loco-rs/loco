@@ -90,6 +90,10 @@ are in `loco_rs::prelude`. Keep `async-trait` while an initializer or
 `SessionUser` uses it. Remove a direct `sqlx` dependency or match its
 version to Loco's.
 
+Copy the `[profile.dev]` sections from the `Cargo.toml` of an app that 2.0's
+`loco new` wrote. They optimise the framework in development, and keep the first
+build short.
+
 Several features were renamed. The old names still work in 2.0 and are removed
 in the release after it:
 
