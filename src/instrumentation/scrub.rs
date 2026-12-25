@@ -436,6 +436,8 @@ mod tests {
     fn a_text_with_nothing_to_hide_is_not_copied() {
         let plain = "could not read the page: not found".to_string();
         let mut kept = String::new();
+        // A thread copies the filter the first time it needs it.
+        crate::logger::filter::with_current(|_| ());
         let counted = allocation_counter::measure(|| kept = owned(plain));
         assert_eq!(counted.count_total, 0);
         assert_eq!(kept, "could not read the page: not found");
