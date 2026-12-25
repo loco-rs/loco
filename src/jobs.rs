@@ -441,7 +441,7 @@ impl<J: Job> ConfiguredJob<J> {
                 #[allow(clippy::needless_collect)] // `jobs` moves into the batch
                 let described: Vec<_> = jobs.iter().map(|(data, _)| describe::<J>(data)).collect();
                 let ids = provider(ctx)?
-                    .enqueue_batch(
+                    .submit_batch(
                         J::job_name().to_string(),
                         Some(self.queue_name().to_string()),
                         jobs,
@@ -482,7 +482,7 @@ impl<J: Job> ConfiguredJob<J> {
 
     /// What the queue stores for a job, and its priority.
     fn serialize(&self, args: &J::Args) -> Result<(Value, Option<i32>)> {
-        let data = envelope::<J>(self.queue_name(), &args.serialize_args()?);
+        let data = envelope::<J>(self.queue_name(), args.serialize_args()?);
         Ok((data, self.priority.as_ref().map(|of| of(args))))
     }
 
@@ -496,39 +496,41 @@ impl<J: Job> ConfiguredJob<J> {
     ) -> Result<String> {
         let described = describe::<J>(&data);
         // The id of a job no queue gives one.
-        let own_id = uuid::Uuid::new_v4().to_string();
+        let own_id = || uuid::Uuid::new_v4().to_string();
         match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
-                let id = enqueue(
-                    provider(ctx)?,
-                    NewJob {
-                        queue: Some(self.queue_name().to_string()),
-                        tags: tags_of::<J>(),
-                        priority,
-                        run_at,
-                        unique_key: self.unique.clone(),
-                        ..NewJob::new(J::job_name(), data)
-                    },
-                )
-                .await?;
+                let job = NewJob {
+                    queue: Some(self.queue_name().to_string()),
+                    tags: tags_of::<J>(),
+                    priority,
+                    run_at,
+                    unique_key: self.unique.clone(),
+                    ..NewJob::new(J::job_name(), data)
+                };
+                // Boxed, like `run_inline`: whoever queues a job would otherwise hold the
+                // queue's futures on its stack.
+                let id = Box::pin(provider(ctx)?.submit(job)).await?;
                 instrumentation::job_enqueued(described);
-                return Ok(id.unwrap_or(own_id));
+                Ok(id.unwrap_or_else(own_id))
             }
             WorkerMode::ForegroundBlocking => {
                 instrumentation::job_enqueued(described);
+                let id = own_id();
                 run_inline(
                     ctx,
                     J::job_name(),
-                    &own_id,
+                    &id,
                     envelope_request_id(&data).map(Arc::from),
-                    arguments_of(&data),
+                    secrets_of(&data),
                     run_queued::<J>(ctx, data),
                 )
                 .await?;
+                Ok(id)
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
                 let ctx = ctx.clone();
+                let own_id = own_id();
                 let id = own_id.clone();
                 let job = move |unfinished: in_process::Unfinished| async move {
                     if let Some(run_at) = run_at
@@ -537,7 +539,7 @@ impl<J: Job> ConfiguredJob<J> {
                         tokio::time::sleep(wait).await;
                     }
                     unfinished.start();
-                    let arguments = arguments_of(&data);
+                    let secrets = secrets_of(&data);
                     let request_id = envelope_request_id(&data).map(Arc::<str>::from);
                     let execution = Execution {
                         name: J::job_name(),
@@ -550,42 +552,16 @@ impl<J: Job> ConfiguredJob<J> {
                         performing(J::job_name(), &id, request_id.clone(), job)
                     };
                     let run = in_process::run(execution, &ctx.errors, ctx.job_scope(run));
-                    scrub::with_arguments(&arguments, run).await;
+                    scrub::with_secrets_of_job(secrets, run).await;
                 };
                 spawn_after_commit(move || job(in_process::add(J::job_name(), run_at.is_none())))?;
+                Ok(own_id)
             }
         }
-        Ok(own_id)
     }
 }
 
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
-
-/// Queues `job` as its options say. Boxed, like [`run_inline`]: whoever queues
-/// a job would otherwise hold the queue's futures, or the job's, on its stack.
-fn enqueue(queue: &Queue, job: NewJob) -> Boxed<'_, Option<String>> {
-    Box::pin(async move {
-        let NewJob {
-            class,
-            queue: name,
-            args,
-            tags,
-            priority,
-            ..
-        } = job;
-        if let Some(key) = job.unique_key {
-            queue
-                .enqueue_unique(class, name, args, tags, priority, key)
-                .await
-        } else if let Some(run_at) = job.run_at {
-            queue
-                .enqueue_at(class, name, args, tags, priority, run_at)
-                .await
-        } else {
-            queue.enqueue(class, name, args, tags, priority).await
-        }
-    })
-}
 
 /// Runs a job where it was queued, in a scope of its own.
 fn run_inline<'a>(
@@ -593,7 +569,7 @@ fn run_inline<'a>(
     name: &'static str,
     id: &'a str,
     request_id: Option<Arc<str>>,
-    arguments: Value,
+    secrets: Vec<String>,
     job: Boxed<'a, ()>,
 ) -> Boxed<'a, ()> {
     Box::pin(async move {
@@ -605,7 +581,7 @@ fn run_inline<'a>(
         };
         let run = || performing(name, id, request_id.clone(), job);
         let run = in_process::run_inline(execution, &ctx.errors, ctx.job_scope(run));
-        scrub::with_arguments(&arguments, run).await
+        scrub::with_secrets_of_job(secrets, run).await
     })
 }
 
@@ -630,8 +606,9 @@ where
     Ok(())
 }
 
-fn arguments_of(data: &Value) -> Value {
-    envelope_arguments(data).unwrap_or(data).clone()
+/// The values of the filtered arguments of the job queued as `data`.
+pub(crate) fn secrets_of(data: &Value) -> Vec<String> {
+    scrub::secrets(envelope_arguments(data).unwrap_or(data))
 }
 
 fn provider(ctx: &AppContext) -> Result<&Queue> {
@@ -651,12 +628,12 @@ fn describe<J: Job>(data: &Value) -> Option<String> {
 
 /// What the queue stores for a job: its class, queue and serialized
 /// arguments (Rails' job data), and the id of the request that queues it.
-fn envelope<J: Job>(queue: &str, arguments: &Value) -> Value {
+fn envelope<J: Job>(queue: &str, arguments: Value) -> Value {
     let mut data = serde_json::json!({
         JOB_CLASS: J::job_name(),
         QUEUE_NAME: queue,
-        ARGUMENTS: arguments,
     });
+    data[ARGUMENTS] = arguments;
     if let Some(request_id) = execution::request_id() {
         data[REQUEST_ID] = Value::String(request_id.to_string());
     }
@@ -673,6 +650,14 @@ pub fn envelope_arguments(data: &Value) -> Option<&Value> {
         return None;
     }
     map.get(ARGUMENTS)
+}
+
+/// [`envelope_arguments`] taken out of `data`, or `data` itself when it is not an envelope.
+fn into_arguments(mut data: Value) -> Value {
+    if envelope_arguments(&data).is_none() {
+        return data;
+    }
+    data[ARGUMENTS].take()
 }
 
 /// The queue a job [`Job::perform_later`] queued went to.
@@ -696,8 +681,7 @@ pub fn envelope_request_id(data: &Value) -> Option<&str> {
 /// debug build, and each layer around it would copy it on a 2 MB stack.
 pub(crate) fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Boxed<'_, ()> {
     Box::pin(async move {
-        let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
-        let args = J::Args::deserialize_args(arguments).await?;
+        let args = J::Args::deserialize_args(into_arguments(data)).await?;
         J::perform(ctx, args).await
     })
 }
@@ -850,7 +834,7 @@ mod tests {
 
     #[test]
     fn the_envelope_names_class_queue_and_arguments() {
-        let data = envelope::<TallyJob>(DEFAULT_QUEUE, &serde_json::json!(3));
+        let data = envelope::<TallyJob>(DEFAULT_QUEUE, serde_json::json!(3));
         assert_eq!(
             data,
             serde_json::json!({"job_class": "TallyJob", "queue_name": "default", "arguments": 3})
@@ -863,9 +847,24 @@ mod tests {
         assert_eq!(envelope_queue(&plain), None);
     }
 
+    /// The text in the arguments of `data` is where it was before they were wrapped.
+    #[test]
+    fn arguments_are_moved_into_the_envelope_and_out_again() {
+        let text = |arguments: &Value| arguments["body"].as_str().unwrap().as_ptr();
+        let arguments = serde_json::json!({"body": "a long body"});
+        let at = text(&arguments);
+        let data = envelope::<TallyJob>(DEFAULT_QUEUE, arguments);
+        assert_eq!(text(envelope_arguments(&data).unwrap()), at);
+        assert_eq!(text(&into_arguments(data)), at);
+        // Queued by Loco 1.x: the arguments alone.
+        let plain = serde_json::json!({"body": "a long body"});
+        let at = text(&plain);
+        assert_eq!(text(&into_arguments(plain)), at);
+    }
+
     #[test]
     fn a_queued_job_shows_its_arguments_queue_and_last_error() {
-        let mut data = envelope::<TallyJob>(DEFAULT_QUEUE, &serde_json::json!(3));
+        let mut data = envelope::<TallyJob>(DEFAULT_QUEUE, serde_json::json!(3));
         data["error"] = serde_json::json!("boom");
         let job = crate::bgworker::Job {
             id: "1".into(),

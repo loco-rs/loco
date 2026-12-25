@@ -6,7 +6,7 @@
 //! and loads. `#[scopes]` adds its scopes and `#[console]` its marked methods.
 //!
 //! The generated code only lists what a model has. What the console does with it is compiled once,
-//! here: a model gives its [`Kind`], a table of constants and a few small functions, and scripts
+//! here: a model gives its `Kind`, a table of constants and a few small functions, and scripts
 //! hold its records as [`Dynamic`]s. Code generic over the model is compiled again in the app for
 //! every model it has, at every rebuild, so keep it out of here.
 

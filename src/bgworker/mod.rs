@@ -260,13 +260,12 @@ pub fn unregistered(name: &str) -> Error {
 /// runs `perform` with `ctx`.
 pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -> JobHandler {
     let ctx = Arc::new(ctx);
+    let scope = Arc::new(scope);
     Box::new(move |job_id: JobId, job_data: JobData| {
         let ctx = ctx.clone();
         let scope = scope.clone();
         Box::pin(async move {
-            let arguments = crate::jobs::envelope_arguments(&job_data)
-                .unwrap_or(&job_data)
-                .clone();
+            let secrets = crate::jobs::secrets_of(&job_data);
             let request_id = crate::jobs::envelope_request_id(&job_data).map(Arc::from);
             let run = run_guarded(&scope, || {
                 crate::controller::scope::with_context(
@@ -279,7 +278,7 @@ pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -
                     ),
                 )
             });
-            scrub::with_arguments(&arguments, run).await
+            scrub::with_secrets_of_job(secrets, run).await
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
@@ -988,7 +987,6 @@ impl Queue {
         tags: Option<Vec<String>>,
         priority: Option<i32>,
     ) -> Result<Option<String>> {
-        tracing::debug!(worker = class, queue = ?queue, tags = ?tags, "Enqueuing background job");
         self.submit(NewJob {
             queue,
             tags,
@@ -1023,6 +1021,23 @@ impl Queue {
         jobs: Vec<(A, Option<i32>)>,
         tags: Option<Vec<String>>,
     ) -> Result<Vec<JobId>> {
+        // Serialize every payload up front; a failure is surfaced before
+        // anything is enqueued rather than silently enqueuing a null payload.
+        let jobs = jobs
+            .into_iter()
+            .map(|(args, priority)| Ok((serde_json::to_value(args)?, priority)))
+            .collect::<Result<Vec<_>>>()?;
+        self.submit_batch(class, queue, jobs, tags).await
+    }
+
+    /// [`Queue::enqueue_batch`] of arguments that are serialized already.
+    pub(crate) async fn submit_batch(
+        &self,
+        class: String,
+        queue: Option<String>,
+        jobs: Vec<(JsonValue, Option<i32>)>,
+        tags: Option<Vec<String>>,
+    ) -> Result<Vec<JobId>> {
         if jobs.is_empty() {
             return Ok(Vec::new());
         }
@@ -1033,12 +1048,6 @@ impl Queue {
             count = jobs.len(),
             "Batch enqueueing background jobs"
         );
-        // Serialize every payload up front; a failure is surfaced before
-        // anything is enqueued rather than silently enqueuing a null payload.
-        let jobs = jobs
-            .into_iter()
-            .map(|(args, priority)| Ok((serde_json::to_value(args)?, priority)))
-            .collect::<Result<Vec<_>>>()?;
         #[cfg(loco_db)]
         let jobs = if let Some(tx) = transactional::current() {
             let jobs = jobs
@@ -1067,7 +1076,15 @@ impl Queue {
 
     /// Queues one job: with the open transaction, after its commit, or now
     /// when none is open.
-    async fn submit(&self, job: NewJob) -> Result<Option<JobId>> {
+    pub(crate) async fn submit(&self, job: NewJob) -> Result<Option<JobId>> {
+        tracing::debug!(
+            worker = job.class,
+            queue = ?job.queue,
+            tags = ?job.tags,
+            run_at = ?job.run_at,
+            key = job.unique_key,
+            "Enqueuing background job"
+        );
         #[cfg(loco_db)]
         let job = if let Some(tx) = transactional::current() {
             match transactional::submit(&self.0, &tx, vec![job]).await? {
@@ -1106,7 +1123,6 @@ impl Queue {
         priority: Option<i32>,
         run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
-        tracing::debug!(worker = class, queue = ?queue, tags = ?tags, %run_at, "Enqueuing delayed background job");
         self.submit(NewJob {
             queue,
             tags,
@@ -1141,7 +1157,6 @@ impl Queue {
         priority: Option<i32>,
         key: String,
     ) -> Result<Option<String>> {
-        tracing::debug!(worker = class, queue = ?queue, tags = ?tags, key, "Enqueuing unique background job");
         self.submit(NewJob {
             queue,
             tags,

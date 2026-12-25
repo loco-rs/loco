@@ -104,6 +104,17 @@ fn pluralize_matches_rails(
 
 #[test]
 fn pluralize_takes_numbers() {
+    for (singular, plural) in [
+        ("person", "people"),
+        ("salesperson", "salespeople"),
+        ("Child", "Children"),
+        ("quiz", "quizzes"),
+        ("fish", "fish"),
+        ("medium", "media"),
+        ("alias", "aliases"),
+    ] {
+        assert_eq!(pluralize_word(singular), plural);
+    }
     assert_eq!(pluralize(1, "post", None), "1 post");
     assert_eq!(pluralize(3_u64, "post", None), "3 posts");
 }

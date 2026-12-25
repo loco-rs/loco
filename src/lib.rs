@@ -15,6 +15,25 @@
 // axum's or the app's; many read a header or a map and never await. Spelling
 // the returned future by hand would be noisier and no faster.
 #![allow(clippy::unused_async_trait_impl)]
+// Copies and locks a request, a job or a query would pay for.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::assigning_clones,
+        clippy::await_holding_lock,
+        clippy::await_holding_refcell_ref,
+        clippy::format_collect,
+        clippy::large_futures,
+        clippy::large_types_passed_by_value,
+        clippy::mutex_atomic,
+        clippy::mutex_integer,
+        clippy::needless_collect,
+        clippy::needless_pass_by_value,
+        clippy::rc_buffer,
+        clippy::rc_mutex,
+        clippy::redundant_clone
+    )
+)]
 //! The Loco framework. Apps use it as [`loco-rs`](https://docs.rs/loco-rs), which
 //! re-exports all of this crate and adds the test helpers.
 //!

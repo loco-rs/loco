@@ -481,7 +481,10 @@ impl Pool {
 
     /// Replace this pool's warning policy and return the previous one. SQLite has no server
     /// notices, so it keeps nothing and returns the default.
-    #[cfg_attr(not(feature = "postgres"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "postgres"),
+        allow(unused_variables, clippy::needless_pass_by_value)
+    )]
     pub(crate) fn set_warnings(
         &self,
         policy: self::warnings::WarningPolicy,

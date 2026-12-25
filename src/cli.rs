@@ -1300,6 +1300,16 @@ impl Reply {
     }
 }
 
+/// The command line, in our spelling or Rails'. What [`Parser::try_parse_from`]
+/// does, but the tree of commands is built once for both.
+fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Cli, clap::Error> {
+    let mut command = <Cli as clap::CommandFactory>::command();
+    let args = spelling::split_command(&command, args);
+    let mut matches = command.try_get_matches_from_mut(args)?;
+    <Cli as clap::FromArgMatches>::from_arg_matches_mut(&mut matches)
+        .map_err(|err| err.format(&mut command))
+}
+
 /// Parses the arguments, runs `run`, and reports the result by the output
 /// contract: JSON or text, and the exit status of [`ExitCode`]. Exits the
 /// process on a failure, so the app's `main` needs nothing but this call.
@@ -1308,11 +1318,7 @@ where
     F: FnOnce(Cli) -> Fut,
     Fut: std::future::Future<Output = Result<Reply, CliError>>,
 {
-    let args = spelling::split_command(
-        &<Cli as clap::CommandFactory>::command(),
-        std::env::args_os(),
-    );
-    let mut cli = match Cli::try_parse_from(args) {
+    let mut cli = match parse(std::env::args_os()) {
         Ok(cli) => cli,
         Err(err) => usage_error(&err, version),
     };
@@ -1602,6 +1608,14 @@ fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<
     Ok(())
 }
 
+/// The config of the context a command starts with. The server builds a context
+/// of its own, so the rest of this one (a pool, its connections, the route
+/// table) is let go, and not kept for as long as the server runs.
+#[allow(clippy::needless_pass_by_value, reason = "the context ends here")]
+fn config_alone(app_context: AppContext) -> Config {
+    app_context.config.clone()
+}
+
 /// A job the worker stopped waiting for can still hold a thread, and the process
 /// would wait for it: end the process after a moment.
 fn exit_despite_stopped_jobs() {
@@ -1769,7 +1783,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot = create_app::<H>(start_mode, &environment, app_context.config.clone());
+            let boot = create_app::<H>(start_mode, &environment, config_alone(app_context));
             let boot_result = Box::pin(boot).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
@@ -2295,7 +2309,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
             let boot_result =
-                create_app::<H>(start_mode, &environment, app_context.config.clone()).await?;
+                create_app::<H>(start_mode, &environment, config_alone(app_context)).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
@@ -3289,6 +3303,55 @@ mod tests {
     }
 
     #[cfg(loco_db)]
+    /// `start` makes a context to set up the logger with, and the server makes
+    /// its own: the first one's pool must not stay open next to the second's.
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_server_keeps_one_context() {
+        use std::sync::{Mutex, Weak};
+
+        use crate::{app::SharedStore, boot::ServeParams, controller::RouteSet};
+
+        static MADE: Mutex<Vec<Weak<SharedStore>>> = Mutex::new(Vec::new());
+        static KEPT: Mutex<Option<usize>> = Mutex::new(None);
+
+        struct App;
+        impl Hooks for App {
+            fn app_name() -> &'static str {
+                "one_context"
+            }
+            async fn load_config(_environment: &Environment) -> crate::Result<Config> {
+                let mut config = crate::tests_cfg::config::test_config();
+                config.database.uri = "sqlite::memory:".to_string();
+                Ok(config)
+            }
+            fn init_logger(_ctx: &AppContext) -> crate::Result<bool> {
+                Ok(true)
+            }
+            async fn after_context(ctx: AppContext) -> crate::Result<AppContext> {
+                MADE.lock()
+                    .unwrap()
+                    .push(std::sync::Arc::downgrade(&ctx.shared_store));
+                Ok(ctx)
+            }
+            fn routes(_routes: &mut RouteSet) {}
+            async fn serve(
+                _app: axum::Router,
+                _ctx: &AppContext,
+                _params: &ServeParams,
+            ) -> crate::Result<()> {
+                let kept = MADE.lock().unwrap();
+                *KEPT.lock().unwrap() = Some(kept.iter().filter_map(Weak::upgrade).count());
+                // A `start` that ends well may end the process, and the other tests with it.
+                Err(crate::Error::string("served"))
+            }
+        }
+
+        let cli = Cli::try_parse_from(["loco", "start", "--no-banner", "-e", "test"]).unwrap();
+        assert!(Box::pin(main_with::<App>(cli)).await.is_err());
+        assert_eq!(*KEPT.lock().unwrap(), Some(1));
+    }
+
     #[test]
     fn a_field_is_a_name_and_a_type() {
         let field = |s: &str| parse_field(s).unwrap();

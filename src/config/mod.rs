@@ -191,14 +191,9 @@ impl Config {
     /// When the block does not deserialize into `T`. The error does not quote
     /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
-        let raw = self
-            .settings
-            .clone()
-            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-        match serde_json::from_value(raw.clone()) {
-            Ok(settings) => Ok(settings),
-            Err(err) => self.settings_from_variables(&raw, err),
-        }
+        let empty = serde_json::Value::Object(serde_json::Map::new());
+        let raw = self.settings.as_ref().unwrap_or(&empty);
+        T::deserialize(raw).or_else(|err| self.settings_from_variables(raw, err))
     }
 
     /// The second try for `settings`, after serde failed with `err`: reads a
@@ -289,7 +284,7 @@ impl Config {
             (true, true) => {
                 let (base, base_sources) = Self::load_yaml_value(&base_path)?;
                 let (local, local_sources) = Self::load_yaml_value(&local_path)?;
-                let sources = base_sources.merge(&local, local_sources);
+                let sources = base_sources.merge(local_sources);
                 (
                     (merge_yaml(base, local), sources),
                     format!(
@@ -453,22 +448,15 @@ impl Config {
     fn load_yaml_value(path: &Path) -> Result<(serde_yaml::Value, Sources)> {
         let content = fs::read_to_string(path)?;
         template::warn_legacy_delimiters(&content, &mut std::io::stderr());
-        let (rendered, reads) =
-            template::render_file(&content, path, crate::tera::Reads::default())?;
-        let with = |replace: &crate::tera::Reads| {
-            let (text, _) = template::render_file(&content, path, replace.clone()).ok()?;
-            serde_yaml::from_str(&text).ok()
-        };
+        let (rendered, reads) = template::render_file(&content, path)?;
+        let file = sources::File { content, reads };
 
         match serde_yaml::from_str(&rendered) {
-            Ok(value) => {
-                let sources = sources::trace(&value, &reads, with);
-                Ok((value, sources))
-            }
+            Ok(value) => Ok((value, Sources::of(file))),
             Err(err) => {
-                let breaking = sources::breaking(&reads, with);
+                let breaking = sources::breaking(&file);
                 let message = if breaking.is_empty() {
-                    redact(&err.to_string(), &reads.values().cloned().collect())
+                    redact(&err.to_string(), &file.reads.values().cloned().collect())
                 } else {
                     let names: Vec<String> = breaking.iter().map(ToString::to_string).collect();
                     format!(
@@ -607,6 +595,22 @@ mod tests {
             .settings()
             .expect("present");
         assert_eq!(settings, AppSettings { page_size: 25 });
+    }
+
+    #[test]
+    fn settings_are_read_without_copying_the_block() {
+        let read = |len: usize| {
+            let unread = "x".repeat(len);
+            let config = with_settings(Some(serde_json::json!({
+                "page_size": 25,
+                "unread": unread,
+            })));
+            allocation_counter::measure(|| {
+                config.settings::<AppSettings>().expect("settings");
+            })
+            .bytes_total
+        };
+        assert_eq!(read(1), read(100_000));
     }
 
     /// The reason this method exists. Hand-rolling with `.ok()` cannot tell a

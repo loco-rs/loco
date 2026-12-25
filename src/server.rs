@@ -28,6 +28,7 @@ use axum::{
     http::{header, Method, Request, Response, Uri, Version},
     BoxError, Router,
 };
+use futures_util::TryFutureExt;
 use http_body::{Frame, SizeHint};
 use hyper::{body::Incoming, service::service_fn};
 use hyper_util::{
@@ -311,12 +312,17 @@ async fn serve_connection(
     });
     let service = service_fn(|request| handle(connection.clone(), peer, request));
 
-    #[allow(unused_mut)]
-    let mut builder = Builder::new(TokioExecutor::new());
-    // Websockets over HTTP/2.
-    #[cfg(feature = "http2")]
-    builder.http2().enable_connect_protocol();
-    let mut http = pin!(builder.serve_connection_with_upgrades(io, service));
+    // The builder isn't kept while the connection is open.
+    let mut http = pin!({
+        #[allow(unused_mut)]
+        let mut builder = Builder::new(TokioExecutor::new());
+        // Websockets over HTTP/2.
+        #[cfg(feature = "http2")]
+        builder.http2().enable_connect_protocol();
+        builder
+            .serve_connection_with_upgrades(io, service)
+            .into_owned()
+    });
 
     let mut stopping = false;
     let first = connection.server.tick(false);
@@ -351,9 +357,14 @@ async fn serve_connection(
             tracing::debug!(%peer, reason, "closing a connection at its time limit");
             if connection.http2.load(Relaxed) && connection.write_since.load(Relaxed) == 0 {
                 http.as_mut().graceful_shutdown();
-                let left = tokio::time::timeout(GOAWAY_GRACE, http.as_mut()).await;
+                timer.as_mut().reset(now + GOAWAY_GRACE);
+                let open = tokio::select! {
+                    biased;
+                    _ = http.as_mut() => false,
+                    () = timer.as_mut() => true,
+                };
                 // It may have sent a request before it heard.
-                if left.is_err() && connection.requests.load(Relaxed) > 0 {
+                if open && connection.requests.load(Relaxed) > 0 {
                     continue;
                 }
             }
@@ -374,12 +385,16 @@ async fn serve_connection(
 }
 
 /// Runs one request through the router.
-async fn handle(
+///
+/// Not an `async fn`: every open connection keeps the memory of this future,
+/// and an `async fn` would hold the request again beside the router's future.
+fn handle(
     connection: Arc<Connection>,
     peer: SocketAddr,
     mut request: Request<Incoming>,
-) -> Result<Response<ResponseBody>, std::convert::Infallible> {
-    let in_progress = InProgress::start(&connection, &request);
+) -> impl Future<Output = Result<Response<ResponseBody>, std::convert::Infallible>> {
+    let in_progress = InProgress::start(connection, &request);
+    let connection = &in_progress.connection;
     request.extensions_mut().insert(ConnectInfo(peer));
     let limit = connection.server.timeouts.body();
     let version = request.version();
@@ -399,7 +414,7 @@ async fn handle(
             timer: None,
             waiting: false,
             ended: false,
-            connection,
+            connection: connection.clone(),
         };
         if drain {
             Body::new(Drained(Some(body)))
@@ -407,11 +422,12 @@ async fn handle(
             Body::new(body)
         }
     });
-    let response = app.call(request).await?;
-    Ok(response.map(|inner| ResponseBody {
-        inner,
-        _in_progress: in_progress,
-    }))
+    app.call(request).map_ok(|response| {
+        response.map(|inner| ResponseBody {
+            inner,
+            _in_progress: in_progress,
+        })
+    })
 }
 
 /// A request from its headers to the end of its response.
@@ -423,16 +439,16 @@ struct InProgress {
 }
 
 impl InProgress {
-    fn start<B>(connection: &Arc<Connection>, request: &Request<B>) -> Self {
+    fn start<B>(connection: Arc<Connection>, request: &Request<B>) -> Self {
         connection.requests.fetch_add(1, Relaxed);
         if request.version() == Version::HTTP_2 {
             connection.http2.store(true, Relaxed);
         }
         Self {
-            connection: connection.clone(),
             method: request.method().clone(),
             uri: request.uri().clone(),
             started: connection.server.now(),
+            connection,
         }
     }
 }
@@ -890,6 +906,28 @@ pub(crate) mod tests {
     }
 
     const GET: &str = "GET / HTTP/1.1\r\nhost: a\r\n\r\n";
+
+    fn future_size<A, B, C, F>(_: impl Fn(A, B, C) -> F) -> usize {
+        size_of::<F>()
+    }
+
+    fn task_size<A, B, C, D, E, F>(_: impl Fn(A, B, C, D, E) -> F) -> usize {
+        size_of::<F>()
+    }
+
+    /// Both stay in memory for as long as a client keeps its connection.
+    #[test]
+    fn an_open_connection_holds_little_beside_its_buffers() {
+        let router = size_of::<axum::routing::future::RouteFuture<std::convert::Infallible>>();
+        let held = future_size(handle);
+        assert!(
+            held <= router + size_of::<InProgress>() + 16,
+            "a request takes {held} bytes, of which {router} are the router's"
+        );
+        let task = task_size(serve_connection);
+        // Without HTTP/2, which the tests always have, it is 1.2 KB.
+        assert!(task <= 2048, "a connection's task takes {task} bytes");
+    }
 
     #[tokio::test]
     async fn headers_have_a_limit_however_often_a_piece_arrives() {

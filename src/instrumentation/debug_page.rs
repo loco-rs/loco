@@ -27,7 +27,8 @@ pub fn wants_json(req: &Request) -> bool {
             .unwrap_or_default()
     };
     let accept = header(header::ACCEPT);
-    super::request_format(req) == "JSON" || !accept.contains("text/html")
+    super::request_format(req.headers(), req.uri(), req.extensions()) == "JSON"
+        || !accept.contains("text/html")
 }
 
 /// The line that raised the error, or else the last query's, and which of the

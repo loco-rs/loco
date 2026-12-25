@@ -101,11 +101,8 @@ mod encryption_context {
     }
 
     /// Rails `ActiveRecord::Encryption.with_encryption_context`.
-    pub(crate) async fn with_encryption_context<F: IntoFuture>(
-        _: EncryptionContext,
-        future: F,
-    ) -> F::Output {
-        future.await
+    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
+        future
     }
 
     /// Rails `ActiveRecord::Encryption.context.check_writable`: always writable here.

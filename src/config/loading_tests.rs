@@ -584,6 +584,55 @@ fn what_comes_from_a_variable_is_masked() {
     }
 }
 
+/// Finding out what came from a variable renders and parses the file again for each one.
+#[test]
+fn a_file_is_read_once_until_somebody_asks_what_came_from_a_variable() {
+    set_env("LOCO_TEST_ONCE_PORT", "6124");
+    set_env("LOCO_TEST_ONCE_REGION", "region-from-outside");
+    let text = full_with_raw(
+        "settings.region",
+        "<%= get_env(name=\"LOCO_TEST_ONCE_REGION\") %>",
+    )
+    .replace(
+        "port: 5150",
+        "port: <%= get_env(name=\"LOCO_TEST_ONCE_PORT\") %>",
+    );
+    let config = load(&text).unwrap();
+    assert!(!config.sources.traced());
+
+    // What it shows then is what was loaded, not what the variable holds now.
+    set_env("LOCO_TEST_ONCE_REGION", "changed-since");
+    let shown = config.masked_json().unwrap().to_string();
+    assert!(config.sources.traced());
+    assert!(!shown.contains("region-from-outside"), "{shown}");
+    assert!(!shown.contains("changed-since"), "{shown}");
+    assert!(shown.contains("6124"), "{shown}");
+}
+
+#[test]
+fn a_value_the_local_file_replaces_is_no_longer_the_variables() {
+    set_env("LOCO_TEST_MERGE_A", "base-secret");
+    set_env("LOCO_TEST_MERGE_B", "local-secret");
+    let base = full_with_raw("settings.one", "<%= get_env(name=\"LOCO_TEST_MERGE_A\") %>").replace(
+        "one:",
+        "two: <%= get_env(name=\"LOCO_TEST_MERGE_A\") %>\n  one:",
+    );
+    let local = "settings:\n  one: written-here\n  three: <%= \
+                 get_env(name=\"LOCO_TEST_MERGE_B\") %>\n";
+    let tree = TreeBuilder::default()
+        .drop(true)
+        .add_file("test.yaml", &base)
+        .add_file("test.local.yaml", local)
+        .create()
+        .unwrap();
+    let config = Config::from_folder(&Environment::Test, &tree.root).unwrap();
+    let shown = config.masked_json().unwrap().to_string();
+    assert!(shown.contains("written-here"), "{shown}");
+    for secret in ["base-secret", "local-secret"] {
+        assert!(!shown.contains(secret), "{secret}: {shown}");
+    }
+}
+
 /// The configurations in this repository.
 #[cfg(all(loco_db, feature = "auth", feature = "mailer"))]
 mod in_the_repository {

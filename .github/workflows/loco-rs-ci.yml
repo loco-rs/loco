@@ -167,6 +167,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Check the loco-orm build
         run: cargo check -p loco-rs --no-default-features --features "$ORM_FEATURES" --tests
+      - name: Clippy loco-orm with one driver and nothing else
+        run: |
+          cargo clippy -p loco-orm --lib --no-default-features --features sqlite -- -D warnings
+          cargo clippy -p loco-orm --lib --no-default-features --features postgres -- -D warnings
       - name: Test the seam on SQLite and PostgreSQL
         run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --test orm_seam
       - name: Test the docs samples on SQLite and PostgreSQL
