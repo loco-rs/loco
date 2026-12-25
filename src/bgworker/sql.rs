@@ -459,6 +459,7 @@ pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
     errors: Option<ErrorReporter>,
+    wake: process::Wake,
 }
 
 impl JobRegistry {
@@ -469,6 +470,7 @@ impl JobRegistry {
             handlers: Arc::new(HashMap::new()),
             retry_policies: Arc::new(HashMap::new()),
             errors: None,
+            wake: process::Wake::default(),
         }
     }
 
@@ -506,6 +508,11 @@ impl JobRegistry {
         &self.handlers
     }
 
+    /// What rouses the workers this registry runs.
+    pub(super) fn wake(&self) -> process::Wake {
+        self.wake.clone()
+    }
+
     /// Runs the job handlers with the provided number of workers. With a
     /// `process`, workers wait until it is registered and claim jobs under its
     /// id; without one, their jobs are not recovered should the process die.
@@ -526,6 +533,7 @@ impl JobRegistry {
                     handlers: self.handlers.clone(),
                     retry_policies: self.retry_policies.clone(),
                     errors: self.errors.clone(),
+                    wake: self.wake.clone(),
                     token: token.clone(),
                     tags: tags.to_vec(),
                     process: process.cloned(),
@@ -546,6 +554,7 @@ struct Worker<D: Driver> {
     handlers: Arc<HashMap<String, JobHandler>>,
     retry_policies: Arc<HashMap<String, RetryPolicy>>,
     errors: Option<ErrorReporter>,
+    wake: process::Wake,
     token: CancellationToken,
     tags: Vec<String>,
     process: Option<ProcessId>,
@@ -599,13 +608,14 @@ impl<D: Driver> Worker<D> {
                     None => break,
                 }
             } else {
-                // Use tokio::select! to wait for interval or cancellation
+                // Use tokio::select! to wait for interval, a job queued here or cancellation
                 tokio::select! {
                     biased;
                     () = self.token.cancelled() => {
                         trace!(worker_id = idx, "Cancellation received during sleep, stopping worker");
                         break;
                     }
+                    () = self.wake.queued() => {}
                     () = sleep(self.poll_interval) => {
                         // Interval elapsed, continue loop
                     }

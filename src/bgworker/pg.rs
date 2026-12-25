@@ -139,6 +139,8 @@ pub struct PgQueue {
     pub registry: Arc<tokio::sync::Mutex<JobRegistry>>,
     pub run_opts: RunOpts,
     pub token: CancellationToken,
+    /// Rouses the workers of `registry`.
+    wake: process::Wake,
     /// The queue's table, known once the tables exist.
     table: tokio::sync::OnceCell<QueueTable>,
     /// The app's pools whose database the queue is in, or is not.
@@ -305,6 +307,10 @@ impl QueueProvider for PgQueue {
         let table = &self.table().await?.name;
         let ids = transactional::insert(tx, table, UNIQUE_QUEUED, to_text, jobs).await?;
         Ok(Some(ids))
+    }
+
+    fn jobs_added(&self, count: usize) {
+        self.wake.jobs(count);
     }
 
     fn prepare(&self, job: &mut NewJob) -> Result<()> {
@@ -474,6 +480,11 @@ fn logins() -> &'static tokio::runtime::Runtime {
 /// # Errors
 /// [`sqlx::Error::PoolTimedOut`] once the pool's `acquire_timeout` is over, whatever the wait was for.
 async fn checkout(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
+    checkout_within(pool, pool.options().get_acquire_timeout()).await
+}
+
+/// [`checkout`], with `limit` in place of the pool's `acquire_timeout`.
+async fn checkout_within(pool: &PgPool, limit: Duration) -> sqlx::Result<PoolConnection<Postgres>> {
     let ready = async {
         while let Some(mut conn) = pool.try_acquire() {
             if conn.ping().await.is_ok() {
@@ -491,9 +502,24 @@ async fn checkout(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
             _ => Err(sqlx::Error::PoolClosed),
         }
     };
-    tokio::time::timeout(pool.options().get_acquire_timeout(), ready)
+    tokio::time::timeout(limit, ready)
         .await
         .unwrap_or(Err(sqlx::Error::PoolTimedOut))
+}
+
+/// Whether the statement may have failed only because its connection was lost.
+fn is_lost(err: &sqlx::Error) -> bool {
+    match err {
+        sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_)
+        | sqlx::Error::Protocol(_)
+        | sqlx::Error::WorkerCrashed => true,
+        // The server ended the session: admin shutdown, crash shutdown, starting up, idle for too long.
+        sqlx::Error::Database(err) => err
+            .code()
+            .is_some_and(|code| matches!(&*code, "57P01" | "57P02" | "57P03" | "57P05")),
+        _ => false,
+    }
 }
 
 async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
@@ -951,7 +977,6 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
-    let data_json = serde_json::to_value(data)?;
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -962,19 +987,34 @@ pub async fn enqueue(
 
     let id = Ulid::new().to_string();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, "Enqueueing job");
-    sqlx::query(
-        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) VALUES \
-         ($1, $2, $3, $4, $5, $6, $7, 'ready')",
-    )
-    .bind(id.clone())
-    .bind(data_json)
-    .bind(name)
-    .bind(timestamp(run_at))
-    .bind(interval_ms)
-    .bind(tags_json)
-    .bind(priority.unwrap_or(0))
-    .execute(&mut *checkout(pool).await?)
-    .await?;
+    let insert = || {
+        // The id is this call's own, so the row can only be there when this statement put it there.
+        sqlx::query(
+            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'ready') ON CONFLICT DO NOTHING",
+        )
+        .bind(&id)
+        .bind(&data)
+        .bind(name)
+        .bind(timestamp(run_at))
+        .bind(interval_ms)
+        .bind(&tags_json)
+        .bind(priority.unwrap_or(0))
+    };
+
+    // The statement can be repeated, so an idle connection need not be asked first whether its server
+    // is still there: the answer to the statement says so.
+    let limit = pool.options().get_acquire_timeout();
+    let started = std::time::Instant::now();
+    if let Some(mut conn) = pool.try_acquire() {
+        match tokio::time::timeout(limit / 2, insert().execute(&mut *conn)).await {
+            Ok(Ok(_)) => return Ok(id),
+            Ok(Err(err)) if !is_lost(&err) => return Err(err.into()),
+            Ok(Err(_)) | Err(_) => drop(conn.detach().close_hard().await),
+        }
+    }
+    let mut conn = checkout_within(pool, limit.saturating_sub(started.elapsed())).await?;
+    insert().execute(&mut *conn).await?;
     Ok(id)
 }
 
@@ -1512,6 +1552,7 @@ async fn build_provider(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) 
     let token = CancellationToken::new(); // Create the token
     Ok(PgQueue {
         pool,
+        wake: registry.wake(),
         registry: Arc::new(tokio::sync::Mutex::new(registry)),
         run_opts: RunOpts {
             num_workers: qcfg.num_workers,
@@ -1756,6 +1797,121 @@ mod tests {
         );
     }
 
+    /// A server in front of the database that counts the round trips asked of it, and loses the
+    /// connection once a job has been sent when told to.
+    #[derive(Default)]
+    struct Between {
+        round_trips: std::sync::atomic::AtomicUsize,
+        lose_next: std::sync::atomic::AtomicBool,
+    }
+
+    impl Between {
+        async fn listen(self: Arc<Self>, database: std::net::SocketAddr) -> u16 {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            tokio::spawn(async move {
+                while let Ok((client, _)) = listener.accept().await {
+                    let server = tokio::net::TcpStream::connect(database).await.unwrap();
+                    let (from_client, mut to_client) = client.into_split();
+                    let (mut from_server, to_server) = server.into_split();
+                    let back = tokio::spawn(async move {
+                        let _ = tokio::io::copy(&mut from_server, &mut to_client).await;
+                    });
+                    let between = self.clone();
+                    tokio::spawn(async move {
+                        let _ = between.forward(from_client, to_server, &back).await;
+                        back.abort();
+                    });
+                }
+            });
+            port
+        }
+
+        async fn forward(
+            &self,
+            mut from: tokio::net::tcp::OwnedReadHalf,
+            mut to: tokio::net::tcp::OwnedWriteHalf,
+            back: &tokio::task::JoinHandle<()>,
+        ) -> std::io::Result<()> {
+            use std::sync::atomic::Ordering::SeqCst;
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            // The first message has no type.
+            let mut kind = Vec::new();
+            loop {
+                let len = from.read_i32().await?;
+                let mut body = vec![0; usize::try_from(len).unwrap() - 4];
+                from.read_exact(&mut body).await?;
+                let sync = kind == *b"S";
+                let lose = sync && self.lose_next.swap(false, SeqCst);
+                if lose {
+                    back.abort();
+                }
+                let mut message = std::mem::take(&mut kind);
+                message.extend(len.to_be_bytes());
+                message.extend(body);
+                to.write_all(&message).await?;
+                if sync {
+                    self.round_trips.fetch_add(1, SeqCst);
+                }
+                if lose {
+                    // The database has done what it was sent; nobody hears of it.
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    return Ok(());
+                }
+                kind = vec![from.read_u8().await?];
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_job_is_queued_once_in_one_round_trip_even_when_its_connection_is_lost() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let (direct, _container) = setup_pg_test().await;
+        let options = direct.connect_options();
+        let host = (options.get_host(), options.get_port());
+        let database = tokio::net::lookup_host(host).await.unwrap().next().unwrap();
+        let between = Arc::new(Between::default());
+        let port = between.clone().listen(database).await;
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(
+                (*options)
+                    .clone()
+                    .host("127.0.0.1")
+                    .port(port)
+                    .ssl_mode(sqlx::postgres::PgSslMode::Disable),
+            )
+            .await
+            .unwrap();
+        let add = || enqueue(&pool, "Job", JobData::Null, Utc::now(), None, None, None);
+        let idle = async || {
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+
+        // The first one also prepares the statement.
+        add().await.unwrap();
+        idle().await;
+        let before = between.round_trips.load(SeqCst);
+        for _ in 0..10 {
+            add().await.unwrap();
+            idle().await;
+        }
+        // The statement, and the check the pool makes when it gets the connection back.
+        assert_eq!(between.round_trips.load(SeqCst) - before, 20);
+
+        between.lose_next.store(true, SeqCst);
+        let id = add().await.unwrap();
+        assert!(!between.lose_next.load(SeqCst));
+        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM pg_loco_queue")
+            .fetch_all(&direct)
+            .await
+            .unwrap();
+        assert_eq!(ids.len(), 12);
+        assert!(ids.contains(&id));
+    }
+
     #[tokio::test]
     async fn no_caller_waits_longer_than_the_time_limit_for_a_connection() {
         let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1766,6 +1922,7 @@ mod tests {
                 .acquire_timeout(Duration::from_millis(500))
                 .connect_lazy(&format!("postgres://nobody@127.0.0.1:{port}/none"))
                 .unwrap(),
+            wake: process::Wake::default(),
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,
@@ -2452,6 +2609,7 @@ mod tests {
             table: tokio::sync::OnceCell::new(),
             apps: SameDatabase::default(),
             pool: pool.clone(),
+            wake: process::Wake::default(),
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,

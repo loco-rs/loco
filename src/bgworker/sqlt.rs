@@ -123,6 +123,8 @@ pub struct SqliteQueue {
     pub registry: Arc<tokio::sync::Mutex<JobRegistry>>,
     pub run_opts: RunOpts,
     pub token: CancellationToken,
+    /// Rouses the workers of `registry`.
+    wake: process::Wake,
     /// Set once the tables exist.
     ready: tokio::sync::OnceCell<()>,
     /// The queue's database file; empty for one in memory.
@@ -281,6 +283,10 @@ impl QueueProvider for SqliteQueue {
         Ok(Some(ids))
     }
 
+    fn jobs_added(&self, count: usize) {
+        self.wake.jobs(count);
+    }
+
     fn prepare(&self, job: &mut NewJob) -> Result<()> {
         job.id = Some(job.id_or_new());
         Ok(())
@@ -434,6 +440,8 @@ async fn connect(cfg: &SqliteQueueConfig) -> Result<SqlitePool> {
         .min_connections(cfg.min_connections)
         .max_connections(cfg.max_connections)
         .idle_timeout(Duration::from_millis(cfg.idle_timeout))
+        // The connection is an open file: there is no server that may have gone.
+        .test_before_acquire(false)
         .acquire_timeout(Duration::from_millis(
             cfg.connect_timeout
                 .saturating_add(crate::sqlite_pragmas::open_budget_ms(&cfg.pragmas)),
@@ -879,7 +887,6 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
-    let data = serde_json::to_value(data)?;
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -1352,6 +1359,7 @@ async fn build_provider(
     let token = CancellationToken::new();
     Ok(SqliteQueue {
         pool,
+        wake: registry.wake(),
         registry: Arc::new(tokio::sync::Mutex::new(registry)),
         run_opts: RunOpts {
             num_workers: qcfg.num_workers,
@@ -2001,6 +2009,7 @@ mod tests {
             file: tokio::sync::OnceCell::new(),
             apps: SameDatabase::default(),
             pool: pool.clone(),
+            wake: process::Wake::default(),
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,
