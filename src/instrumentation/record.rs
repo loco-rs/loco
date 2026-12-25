@@ -80,6 +80,12 @@ pub struct RequestRecord {
     pub mails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The `Debug` form of an error that was not the app's (`4xx`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_details: Option<String>,
+    /// The errors behind it, outermost first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_causes: Option<String>,
     /// Where the error was raised.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_source: Option<String>,
@@ -127,6 +133,12 @@ impl RequestRecord {
                 let _ = write!(out, " \u{21b3} {source}");
             }
             out.push('\n');
+            if let Some(causes) = &self.error_causes {
+                let _ = writeln!(out, "  Caused by: {causes}");
+            }
+            if let Some(details) = &self.error_details {
+                let _ = writeln!(out, "  Details: {details}");
+            }
         }
         let reason = axum::http::StatusCode::from_u16(self.status)
             .ok()

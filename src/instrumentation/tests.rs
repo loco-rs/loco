@@ -125,6 +125,28 @@ async fn typed(crate::controller::Json(body): crate::controller::Json<Titled>) -
     Ok(body.title)
 }
 
+async fn refused() -> Result<String> {
+    Err(crate::Error::Unauthorized("no key was sent".to_string()))
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("it is held")]
+struct Held;
+
+#[derive(Debug, thiserror::Error)]
+#[error("taken")]
+struct Taken(#[source] Held);
+
+impl crate::errors::HttpError for Taken {
+    fn status(&self) -> StatusCode {
+        StatusCode::CONFLICT
+    }
+}
+
+async fn wrapped() -> Result<String> {
+    Err(crate::Error::Http(Box::new(Taken(Held))))
+}
+
 async fn panics() -> Result<String> {
     panic!("boom")
 }
@@ -137,6 +159,8 @@ fn router(ctx: &AppContext) -> Router {
         .route("/api/notes/missing", route(get(fail), "show"))
         .route("/api/broken", route(get(broken), "broken"))
         .route("/api/typed", route(axum::routing::post(typed), "typed"))
+        .route("/api/refused", route(get(refused), "refused"))
+        .route("/api/wrapped", route(get(wrapped), "wrapped"))
         .route("/api/panic", route(get(panics), "panic"))
         .route("/reset/{reset_token}", route(get(broken), "reset"))
         .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_| {
@@ -154,12 +178,19 @@ async fn serve(
     format: &Format,
     request: Request<Body>,
 ) -> (StatusCode, String, String) {
+    serve_filtered(ctx, format, "loco_rs=info,loco_orm=info", request).await
+}
+
+async fn serve_filtered(
+    ctx: &AppContext,
+    format: &Format,
+    filter: &str,
+    request: Request<Body>,
+) -> (StatusCode, String, String) {
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::registry()
         .with(crate::logger::init_layer(buffer.clone(), format, false))
-        .with(tracing_subscriber::EnvFilter::new(
-            "loco_rs=info,loco_orm=info",
-        ));
+        .with(tracing_subscriber::EnvFilter::new(filter));
     let guard = tracing::subscriber::set_default(subscriber);
     let response = router(ctx).oneshot(request).await.expect("response");
     let status = response.status();
@@ -314,6 +345,98 @@ async fn development_says_why_a_body_was_refused() {
         let (_, body, _) = serve(&ctx, &Format::Json, request).await;
         assert!(!body.contains("debug"), "{body}");
     }
+}
+
+fn get_request(path: &str) -> Request<Body> {
+    Request::get(path).body(Body::empty()).expect("request")
+}
+
+fn untitled() -> Request<Body> {
+    Request::post("/api/typed")
+        .header("content-type", "application/json")
+        .body(Body::from("{}"))
+        .expect("request")
+}
+
+#[tokio::test]
+async fn the_line_of_a_refused_request_says_why_and_no_other_event_does() {
+    let ctx = context(Format::Json, Environment::Production).await;
+    for (request, status, message, details) in [
+        (untitled(), 422, "missing field `title`", "JsonDataError"),
+        (
+            get_request("/api/notes/missing"),
+            404,
+            "Couldn't find Note with 'id'=404",
+            "NotFound {",
+        ),
+        (
+            get_request("/api/refused"),
+            401,
+            "no key was sent",
+            "Unauthorized(",
+        ),
+        (get_request("/api/wrapped"), 409, "taken", "Taken("),
+    ] {
+        let (answered, _, log) = serve(&ctx, &Format::Json, request).await;
+        assert_eq!(answered, status);
+        assert_eq!(log.lines().count(), 1, "{log}");
+        let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+        assert_eq!(record["level"], "INFO");
+        assert_eq!(record["status"], status);
+        let said = |field: &str| record[field].as_str().unwrap_or_default().to_string();
+        assert!(said("error").contains(message), "{log}");
+        assert!(said("error_details").contains(details), "{log}");
+        if status == 409 {
+            assert_eq!(said("error_causes"), "it is held");
+        }
+    }
+    let ctx = context(Format::Rails, Environment::Development).await;
+    let (_, _, log) = serve(&ctx, &Format::Rails, get_request("/api/wrapped")).await;
+    assert!(!log.contains("controller_error"), "{log}");
+    assert!(log.contains("  Error: taken"), "{log}");
+    assert!(log.contains("\n  Caused by: it is held\n"), "{log}");
+    assert!(log.contains("\n  Details: Taken("), "{log}");
+}
+
+#[tokio::test]
+async fn a_server_error_is_an_event_of_its_own() {
+    let ctx = context(Format::Json, Environment::Production).await;
+    let (_, _, log) = serve(&ctx, &Format::Json, get_request("/api/broken")).await;
+    assert_eq!(log.matches("controller_error").count(), 1, "{log}");
+    assert!(!log.contains("error_details"), "{log}");
+}
+
+/// Without a line in every log, an error the client made is an event too.
+#[tokio::test]
+async fn a_refusal_is_an_event_where_no_line_tells_of_it() {
+    let compact = context(Format::Compact, Environment::Production).await;
+    let json = context(Format::Json, Environment::Production).await;
+    let mut file = context(Format::Json, Environment::Production).await;
+    file.config.logger.file_appender = Some(
+        serde_json::from_value(serde_json::json!({
+            "enable": true, "non_blocking": false, "level": "info", "format": "compact",
+            "rotation": "never", "max_log_files": 1,
+        }))
+        .expect("file appender"),
+    );
+    for (ctx, format, filter) in [
+        (&compact, Format::Compact, "loco_rs=info"),
+        (&json, Format::Json, "loco_rs=warn"),
+        (&file, Format::Json, "loco_rs=info"),
+    ] {
+        let (status, _, log) = serve_filtered(ctx, &format, filter, untitled()).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(log.matches("controller_error").count(), 1, "{log}");
+        assert!(log.contains("missing field `title`"), "{log}");
+    }
+    // Outside a request there is no line at all.
+    let buffer = Buffer::default();
+    let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(
+        crate::logger::init_layer(buffer.clone(), &Format::Json, false),
+    ));
+    let _ = crate::Error::Unauthorized("no key was sent".into()).into_response();
+    drop(guard);
+    assert!(buffer.text().contains("controller_error"));
 }
 
 #[tokio::test]

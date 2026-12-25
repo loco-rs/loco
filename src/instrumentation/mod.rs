@@ -73,6 +73,8 @@ const MAX_PARAMS_BODY: u64 = 64 * 1024;
 struct State {
     /// Whether SQL, jobs and parameters are recorded, or only the error.
     collect: bool,
+    /// Whether every log gets the request's line.
+    in_every_log: bool,
     record: Mutex<RequestRecord>,
     /// The values it sent under filtered names, for [`scrub::text`].
     secrets: secrets::Secrets,
@@ -135,6 +137,29 @@ pub fn wants_request_log(config: &Config, environment: &Environment) -> bool {
             .file_appender
             .as_ref()
             .is_some_and(|file| file.enable && structured(&file.format))
+}
+
+/// Whether every log `config` writes to has a line for each request, so that
+/// what the line says need not be an event as well.
+fn every_log_is_structured(config: &Config) -> bool {
+    let file = config.logger.file_appender.as_ref();
+    let mut formats = config
+        .logger
+        .enable
+        .then_some(&config.logger.format)
+        .into_iter()
+        .chain(file.filter(|file| file.enable).map(|file| &file.format))
+        .peekable();
+    formats.peek().is_some() && formats.all(|format| matches!(format, Format::Rails | Format::Json))
+}
+
+/// Whether the request being served gets its line in every log, also when it
+/// did not fail.
+pub fn every_log_has_the_line() -> bool {
+    CURRENT
+        .try_with(|state| state.collect && state.in_every_log)
+        .unwrap_or(false)
+        && tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
 }
 
 #[cfg(loco_db)]
@@ -227,8 +252,9 @@ pub fn error_raised(at: &'static Location<'static>) {
     });
 }
 
-/// Remember the error the request answers with.
-pub fn error_answered(message: &str) {
+/// Remember the error the request answers with, which holds no secret, and its
+/// details and causes when only the request's line will have them.
+pub fn error_answered(message: String, details: Option<(String, Option<String>)>) {
     let _ = CURRENT.try_with(|state| {
         let mut record = state.record();
         // `catch_panic` answers a panic with a bare internal server error.
@@ -237,7 +263,11 @@ pub fn error_answered(message: &str) {
             .as_deref()
             .is_some_and(|e| e.starts_with("panic: "))
         {
-            record.error = Some(scrub::text(message));
+            record.error = Some(message);
+            (record.error_details, record.error_causes) = match details {
+                Some((details, causes)) => (Some(details), causes),
+                None => (None, None),
+            };
         }
     });
 }
@@ -298,6 +328,7 @@ fn millis(started: Instant) -> f64 {
 #[derive(Clone)]
 pub struct Observe {
     pub(crate) collect: bool,
+    in_every_log: bool,
     pub(crate) debug_page: bool,
     pub(crate) reporter: ErrorReporter,
 }
@@ -311,6 +342,7 @@ impl Observe {
         }
         Self {
             collect: wants_request_log(config, environment),
+            in_every_log: every_log_is_structured(config),
             debug_page,
             reporter,
         }
@@ -428,6 +460,7 @@ where
     let secrets = secrets::Secrets::new(&req);
     let state = Arc::new(State {
         collect,
+        in_every_log: observe.in_every_log,
         record: Mutex::new(record),
         secrets,
         reported: std::sync::atomic::AtomicBool::new(false),

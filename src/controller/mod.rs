@@ -319,50 +319,68 @@ fn source_chain(err: &dyn std::error::Error) -> Option<String> {
     (!causes.is_empty()).then(|| causes.join(": "))
 }
 
+/// What the log says about an error a request is answered with.
+struct Explained {
+    message: String,
+    /// The `Debug` form. That of an `HttpError` or a wrapper holds its causes.
+    details: String,
+    /// An app's `HttpError` usually wraps the real failure (`#[from]
+    /// loco_orm::Error`); its `Display` is only the outer message, so the chain
+    /// of sources is kept apart.
+    causes: Option<String>,
+}
+
+impl Explained {
+    fn of(err: &Error) -> Self {
+        let (message, details, causes) = match err {
+            Error::WithBacktrace { inner, .. } => (inner.to_string(), format!("{inner:?}"), None),
+            Error::Http(inner) => (
+                inner.to_string(),
+                format!("{inner:?}"),
+                source_chain(inner.as_ref()),
+            ),
+            err => (err.to_string(), format!("{err:?}"), None),
+        };
+        Self {
+            message: scrub::text(&message),
+            details: scrub::text(&details),
+            causes: causes.map(|causes| scrub::text(&causes)),
+        }
+    }
+
+    fn log(&self) {
+        tracing::error!(
+            error.msg = self.message,
+            error.details = self.details,
+            error.causes = self.causes.as_deref(),
+            "controller_error"
+        );
+    }
+
+    /// The request's own line explains the error, with its details if `whole`.
+    fn answered(self, whole: bool) {
+        crate::instrumentation::error_answered(
+            self.message,
+            whole.then_some((self.details, self.causes)),
+        );
+    }
+}
+
+/// Whether an answer with `status` is explained by the line of its request
+/// alone, as in Rails: it is the client's doing, and every log has that line.
+fn explained_by_line(status: StatusCode) -> bool {
+    !status.is_server_error() && crate::instrumentation::every_log_has_the_line()
+}
+
 impl IntoResponse for Error {
     /// Convert an `Error` into an HTTP response.
     #[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
     fn into_response(self) -> Response {
-        // The `Debug` form of an `HttpError` or a wrapper holds its causes.
-        if !matches!(self, Self::WithBacktrace { .. }) {
-            crate::instrumentation::error_answered(&match &self {
-                Self::Http(inner) => inner.to_string(),
-                other => other.to_string(),
-            });
-        }
-        match &self {
-            Self::WithBacktrace {
-                inner,
-                backtrace: _,
-            } => {
-                tracing::error!(
-                    error.msg = scrub::text(&inner.to_string()),
-                    error.details = scrub::text(&format!("{inner:?}")),
-                    "controller_error"
-                );
-            }
-            // An app's `HttpError` usually wraps the real failure (`#[from]
-            // loco_orm::Error`); its `Display` is only the outer message, so the
-            // chain of sources goes in a field of its own.
-            Self::Http(inner) => {
-                let err: &dyn std::error::Error = inner.as_ref();
-                let causes = source_chain(err).map(|causes| scrub::text(&causes));
-                tracing::error!(
-                    error.msg = scrub::text(&err.to_string()),
-                    error.details = scrub::text(&format!("{err:?}")),
-                    error.causes = causes.as_deref(),
-                    "controller_error"
-                );
-            }
-            err => {
-                tracing::error!(
-                    error.msg = scrub::text(&err.to_string()),
-                    error.details = scrub::text(&format!("{err:?}")),
-                    "controller_error"
-                );
-            }
-        }
-
+        let explained = Explained::of(&self);
+        let unauthorized = match &self {
+            Self::Unauthorized(err) => Some(err.clone()),
+            _ => None,
+        };
         let refused_body = matches!(self, Self::JsonRejection(_) | Self::AxumFormRejection(_));
         #[cfg(loco_db)]
         let busy = match &self {
@@ -379,19 +397,14 @@ impl IntoResponse for Error {
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
             ),
-            Self::Unauthorized(err) => {
-                tracing::warn!(err);
-                (
-                    StatusCode::UNAUTHORIZED,
-                    ErrorDetail::new(
-                        "unauthorized",
-                        "You do not have permission to access this resource",
-                    ),
-                )
-            }
+            Self::Unauthorized(_) => (
+                StatusCode::UNAUTHORIZED,
+                ErrorDetail::new(
+                    "unauthorized",
+                    "You do not have permission to access this resource",
+                ),
+            ),
             Self::CustomError(status_code, data) => (status_code, data),
-            // Logged above at `error!` like every error, with its source
-            // chain in `error.causes`.
             Self::Http(err) => (
                 err.status(),
                 ErrorDetail {
@@ -407,7 +420,11 @@ impl IntoResponse for Error {
                 // Delegate to the wrapped error's own response so the real HTTP
                 // status is preserved (e.g. internal errors stay 500) instead of
                 // being flattened to 400 whenever a backtrace was captured.
-                return (*inner).into_response();
+                let response = (*inner).into_response();
+                if !explained_by_line(response.status()) {
+                    explained.log();
+                }
+                return response;
             }
             Self::BadRequest(err) => (
                 StatusCode::BAD_REQUEST,
@@ -529,6 +546,14 @@ impl IntoResponse for Error {
         };
 
         let (status, detail) = public_facing_error;
+        let by_line = explained_by_line(status);
+        if !by_line {
+            explained.log();
+            if let Some(err) = unauthorized {
+                tracing::warn!(err);
+            }
+        }
+        explained.answered(by_line);
         let info = ErrorInfo::from_detail(status, &detail);
         let mut response = (status, Json(detail)).into_response();
         response.extensions_mut().insert(info);

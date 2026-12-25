@@ -369,6 +369,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
+- A request refused with a `4xx` says why in its own log line, at `info`, as in Rails: `error`, `error_details` and `error_causes` with `format: json`. It no longer writes a second event, `controller_error`, at `error`; a `5xx` still does, and so does a `4xx` where the log has no line per request (`compact`, `pretty`, or a level above `info`).
 - The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
 
 ## 1.4.0 - 2026-11-30
