@@ -1517,6 +1517,13 @@ pub struct TaskScope {
     over: Option<Arc<dyn DynExec>>,
 }
 
+impl TaskScope {
+    /// `f` run in this scope, one of many calls: see [`Db::__task_scope`].
+    pub fn __enter(&self, f: &mut dyn FnMut()) {
+        SCOPED.sync_scope(self.clone(), f);
+    }
+}
+
 /// The scope a [`Run::on`] statement was called in.
 #[derive(Clone, Default)]
 struct Caller {
@@ -2564,6 +2571,18 @@ impl Db {
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
         enter_scope(Some(self.__share().0), async move { make().await })
+    }
+
+    /// The scope of [`Db::scope`], to enter at each poll of a future: a caller with many futures
+    /// then compiles it once.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __task_scope(&self) -> TaskScope {
+        TaskScope {
+            exec: Some(self.__share().0),
+            begun: begun::Begun::default().shared(),
+            ..scope_now()
+        }
     }
 
     /// [`Db::scope`] for synchronous code: `f` runs with this database as the one statements

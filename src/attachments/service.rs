@@ -79,6 +79,12 @@ impl Service {
         SCOPED.scope(self, future)
     }
 
+    /// Runs `f` with this service in scope: the synchronous [`scope`](Self::scope).
+    #[cfg(feature = "testing")]
+    pub(crate) fn sync_scope<R>(self: &Arc<Self>, f: impl FnOnce() -> R) -> R {
+        SCOPED.sync_scope(self.clone(), f)
+    }
+
     fn verifier(&self) -> Result<&MessageVerifier> {
         self.verifier.as_ref().ok_or_else(|| {
             Error::string("set `auth.session.secret` to sign attachment URLs and uploads")

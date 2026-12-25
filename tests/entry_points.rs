@@ -7,7 +7,7 @@ use std::{
     task::{Context, Poll},
 };
 
-use loco_rs::{app::Hooks, cli, controller::RouteSet, prelude::*};
+use loco_rs::{app::Hooks, cli, controller::RouteSet, prelude::*, testing::app::TestApp};
 
 struct CountedApp;
 
@@ -72,6 +72,29 @@ fn spawn_adds_few_functions_to_the_framework() {
 
     let count = functions_naming("CountedTask");
     assert!((1..=60).contains(&count), "{count} functions");
+}
+
+struct CountedBody;
+
+impl Future for CountedBody {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<()> {
+        Poll::Ready(())
+    }
+}
+
+fn scope(app: &TestApp) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+    Box::pin(app.scope(CountedBody))
+}
+
+/// The scopes a test's body runs in are compiled in the framework, once for all tests.
+#[test]
+fn a_test_body_adds_few_functions_to_the_framework() {
+    std::hint::black_box(scope as fn(_) -> _);
+
+    let count = functions_naming("CountedBody");
+    assert!((1..=40).contains(&count), "{count} functions");
 }
 
 /// The functions of this program whose names have `marker` in them.

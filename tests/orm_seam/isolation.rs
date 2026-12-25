@@ -684,3 +684,54 @@ async fn test_processes_started_together_prepare_the_database_once() {
     })
     .await;
 }
+
+/// Whether an app's database was in scope when the value was dropped.
+struct InScope(std::sync::Arc<Mutex<Vec<bool>>>);
+
+impl Drop for InScope {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push(Current::db().is_some());
+    }
+}
+
+/// The scope of a test is one from its first poll to its last, and its body is dropped in it.
+#[tokio::test]
+async fn a_scope_lasts_from_the_first_poll_to_the_drop() {
+    on_each_dialect(|test_db| async move {
+        let shared = Shared::new(&test_db);
+        let app = shared.boot_isolated().await;
+
+        app.scope(async {
+            let tx = app.ctx.db.begin().await.unwrap();
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            let err = note("beside").await.expect_err("outside the transaction");
+            assert!(err.to_string().contains("begin()"), "{err}");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            tx.rollback().await.unwrap();
+            note("after").await.unwrap();
+        })
+        .await;
+        sees(&app, &["after"]).await;
+
+        let drops = std::sync::Arc::default();
+        let body = |cut: bool| {
+            let held = InScope(std::sync::Arc::clone(&drops));
+            app.scope(async move {
+                let _held = held;
+                if cut {
+                    std::future::pending::<()>().await;
+                }
+            })
+        };
+        body(false).await;
+        tokio::time::timeout(Duration::from_millis(5), body(true))
+            .await
+            .expect_err("cut short");
+        assert_eq!(*drops.lock().unwrap(), [true, true]);
+        assert!(Current::db().is_none());
+
+        drop(app);
+        shared.drop_with(test_db).await;
+    })
+    .await;
+}

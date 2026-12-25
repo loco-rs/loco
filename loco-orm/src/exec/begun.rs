@@ -44,6 +44,12 @@ impl Begun {
         Note { open, pool }
     }
 
+    /// This record, for its clones to share.
+    pub(super) fn shared(self) -> Self {
+        self.0.get_or_init(Arc::default);
+        self
+    }
+
     /// Whether any guard is open.
     #[inline]
     pub(super) fn any(&self) -> bool {

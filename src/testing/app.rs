@@ -102,10 +102,7 @@ impl TestApp {
     /// `app.scope(Post::count())`.
     #[cfg(loco_db)]
     pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
-        // Boxed before anything wraps it: a test body is one large future, and
-        // its layout counts toward the test crate's `recursion_limit`.
-        let fut = Box::pin(fut.into_future());
-        async move { self.ctx.db_scope(|| fut).await }
+        super::scope::run(&self.ctx, || fut.into_future())
     }
 
     /// Without a database there is nothing to scope: `fut` runs as it is, so
@@ -321,7 +318,7 @@ impl TestApp {
             _db,
             ..
         } = self;
-        ctx.db_scope(|| callback(request, ctx.clone())).await;
+        super::scope::run(&ctx, || callback(request, ctx.clone())).await;
     }
 }
 
