@@ -62,12 +62,13 @@ pub fn template<S>(template: &str, data: S) -> Result<String>
 where
     S: Serialize,
 {
-    let tera = crate::tera::view_instance();
+    static TERA: std::sync::LazyLock<tera::Tera> =
+        std::sync::LazyLock::new(crate::tera::view_instance);
     // Not autoescaped: this renders an arbitrary caller-supplied string with no
     // filename to infer a content type from, matching what Tera 1 did here (its
     // `render_str` named the template `__tera_one_off`, which matched no
     // autoescape suffix). Callers emitting HTML must escape themselves.
-    Ok(tera.render_str(template, &tera::Context::from_serialize(&data)?, false)?)
+    Ok(TERA.render_str(template, &tera::Context::from_serialize(&data)?, false)?)
 }
 
 impl<E> From<E> for ViewEngine<E> {

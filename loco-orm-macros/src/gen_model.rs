@@ -523,16 +523,13 @@ impl Generator<'_> {
                 if *how == "destroy_async" {
                     return Some(self.dependent_async(relation));
                 }
-                Some(if let Some(through) = &relation.through {
-                    quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
-                    }
-                } else {
-                    quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
-                    }
+                let run = relation.through.as_ref().map_or_else(
+                    || quote!(#p::run_dependent::<#module::#name, E>),
+                    |through| quote!(#p::run_dependent_through::<#module::#name, #module::#through, E>),
+                );
+                Some(quote! {
+                    db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                    #run(#p::Dependent::#variant, self, db).await?;
                 })
             })
             .chain(self.framework.as_ref().map(|root| {

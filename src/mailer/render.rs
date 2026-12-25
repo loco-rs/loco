@@ -11,11 +11,18 @@
 //! A mail has an html part, a text part, or both. A template that does not
 //! `{% extends %}` anything is wrapped in the layout, which holds a
 //! `{% block content %}`; one that extends is rendered as it is.
+//!
+//! A release build reads and parses a mail's templates once, as it does the
+//! views. A debug build does so for every mail, so an edit shows at once.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Arc, PoisonError, RwLock},
+};
 
 use serde_json::Value;
-use tera::Context;
+use tera::{Context, Tera};
 
 use crate::{Error, Result};
 
@@ -53,18 +60,78 @@ impl Kind {
 /// When the mail has neither part, a named layout is missing, or a template
 /// fails to parse or render.
 pub fn render(mailer: &str, action: &str, layout: Option<&str>, locals: &Value) -> Result<Parts> {
-    render_in(Path::new(VIEWS_DIR), mailer, action, layout, locals)
+    static KEPT: Kept = Kept(RwLock::new(None));
+    let root = Path::new(VIEWS_DIR);
+    let mail = if cfg!(debug_assertions) {
+        Arc::new(parse(root, mailer, action, layout)?)
+    } else {
+        KEPT.get(root, mailer, action, layout)?
+    };
+    mail.render(mailer, action, locals)
 }
 
-fn render_in(
-    root: &Path,
-    mailer: &str,
-    action: &str,
-    layout: Option<&str>,
-    locals: &Value,
-) -> Result<Parts> {
-    let html = render_part(root, mailer, action, layout, locals, Kind::Html)?;
-    let text = render_part(root, mailer, action, layout, locals, Kind::Text)?;
+/// The templates of one mail, parsed.
+struct Mail {
+    html: Option<Part>,
+    text: Option<Part>,
+}
+
+/// One part's template, and the layouts it may extend.
+struct Part {
+    tera: Tera,
+    name: String,
+}
+
+impl Mail {
+    fn render(&self, mailer: &str, action: &str, locals: &Value) -> Result<Parts> {
+        let context = Context::from_serialize(locals)
+            .map_err(|e| Error::Message(format!("{mailer}#{action}: bad locals: {e}")))?;
+        let part = |part: &Option<Part>| {
+            part.as_ref()
+                .map(|part| part.tera.render(&part.name, &context))
+                .transpose()
+                .map_err(|e| Error::Message(format!("{mailer}#{action}: {e}")))
+        };
+        Ok(Parts {
+            html: part(&self.html)?,
+            text: part(&self.text)?,
+        })
+    }
+}
+
+/// The mails parsed so far, by mailer, action and layout.
+struct Kept(RwLock<Option<HashMap<String, Arc<Mail>>>>);
+
+impl Kept {
+    /// Parses a mail the first time it is asked for. A mail that cannot be
+    /// parsed is not kept.
+    fn get(
+        &self,
+        root: &Path,
+        mailer: &str,
+        action: &str,
+        layout: Option<&str>,
+    ) -> Result<Arc<Mail>> {
+        let key = format!("{mailer}\0{action}\0{}", layout.unwrap_or("\0"));
+        let kept = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let known = kept.as_ref().and_then(|kept| kept.get(&key).cloned());
+        drop(kept);
+        if let Some(mail) = known {
+            return Ok(mail);
+        }
+        let mail = Arc::new(parse(root, mailer, action, layout)?);
+        self.0
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_default()
+            .insert(key, mail.clone());
+        Ok(mail)
+    }
+}
+
+fn parse(root: &Path, mailer: &str, action: &str, layout: Option<&str>) -> Result<Mail> {
+    let html = parse_part(root, mailer, action, layout, Kind::Html)?;
+    let text = parse_part(root, mailer, action, layout, Kind::Text)?;
     if html.is_none() && text.is_none() {
         return Err(Error::Message(format!(
             "missing templates for {mailer}#{action}: add {} or {}",
@@ -72,27 +139,25 @@ fn render_in(
             template_path(root, mailer, action, Kind::Text).display(),
         )));
     }
-    Ok(Parts { html, text })
+    Ok(Mail { html, text })
 }
 
 fn template_path(root: &Path, mailer: &str, action: &str, kind: Kind) -> PathBuf {
     root.join(mailer).join(format!("{action}.{}", kind.ext()))
 }
 
-fn render_part(
+fn parse_part(
     root: &Path,
     mailer: &str,
     action: &str,
     layout: Option<&str>,
-    locals: &Value,
     kind: Kind,
-) -> Result<Option<String>> {
+) -> Result<Option<Part>> {
     let path = template_path(root, mailer, action, kind);
-    let key = format!("{mailer}/{action}.{}", kind.ext());
-    let Some(source) = read_optional(&path)?.or_else(|| embedded(&key)) else {
+    let name = format!("{mailer}/{action}.{}", kind.ext());
+    let Some(source) = read_optional(&path)?.or_else(|| embedded(&name)) else {
         return Ok(None);
     };
-    let name = format!("{mailer}/{action}.{}", kind.ext());
 
     let mut tera = crate::tera::instance();
     // The suffix decides: the html parts escape what they interpolate, the
@@ -121,12 +186,7 @@ fn render_part(
     templates.push((name.clone(), wrapped.unwrap_or(source)));
     tera.add_raw_templates(templates)
         .map_err(|e| Error::Message(format!("{mailer}#{action}: {e}")))?;
-
-    let context = Context::from_serialize(locals)
-        .map_err(|e| Error::Message(format!("{mailer}#{action}: bad locals: {e}")))?;
-    tera.render(&name, &context)
-        .map(Some)
-        .map_err(|e| Error::Message(format!("{mailer}#{action}: {e}")))
+    Ok(Some(Part { tera, name }))
 }
 
 /// Whether the template inherits from another one already.
@@ -200,6 +260,44 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn render_in(
+        root: &Path,
+        mailer: &str,
+        action: &str,
+        layout: Option<&str>,
+        locals: &Value,
+    ) -> Result<Parts> {
+        parse(root, mailer, action, layout)?.render(mailer, action, locals)
+    }
+
+    #[test]
+    fn a_kept_mail_is_parsed_once_for_each_layout() {
+        let tree = views();
+        let kept = Kept(RwLock::new(None));
+        let get = |action, layout| kept.get(&tree.root, "post_mailer", action, layout);
+
+        // A mail that is not there yet is looked for again.
+        assert!(get("late", None).is_err());
+        std::fs::write(tree.root.join("post_mailer/late.text.tera"), "late").unwrap();
+        assert!(get("late", None).is_ok());
+
+        let first = get("updated", Some("mailer")).unwrap();
+        let bare = get("updated", None).unwrap();
+        std::fs::remove_dir_all(&tree.root).unwrap();
+        assert!(Arc::ptr_eq(
+            &first,
+            &get("updated", Some("mailer")).unwrap()
+        ));
+
+        let locals = json!({"name": "Ann"});
+        let html = |mail: Arc<Mail>| {
+            let parts = mail.render("post_mailer", "updated", &locals).unwrap();
+            parts.html.unwrap()
+        };
+        assert_eq!(html(first), "<main><p>Hi Ann</p></main>");
+        assert_eq!(html(bare), "<p>Hi Ann</p>");
+    }
 
     fn views() -> tree_fs::Tree {
         tree_fs::TreeBuilder::default()

@@ -80,8 +80,10 @@ pub(super) async fn submit(
         // No worker sees the jobs before the commit.
         if due > 0 {
             let provider = provider.clone();
+            // One call queues them all, with the same tags.
+            let tags = jobs.into_iter().next().and_then(|job| job.tags);
             let added: Work = Box::new(move || {
-                provider.jobs_added(due);
+                provider.jobs_added(due, tags.as_deref());
                 Box::pin(async { Ok(()) })
             });
             if let Some(added) = after_commit(added)? {
@@ -100,8 +102,9 @@ pub(super) async fn submit(
     let provider = provider.clone();
     let queue: Work = Box::new(move || {
         Box::pin(async move {
+            let tags = jobs.first().and_then(|job| job.tags.clone());
             provider.enqueue_deferred(jobs).await?;
-            provider.jobs_added(due);
+            provider.jobs_added(due, tags.as_deref());
             Ok(())
         })
     });

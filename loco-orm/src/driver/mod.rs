@@ -67,6 +67,8 @@ pub mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 pub mod sqlite_decimal;
+#[cfg(feature = "sqlite")]
+pub mod sqlite_link;
 mod stored;
 pub mod warnings;
 #[cfg(feature = "sqlite")]
@@ -109,7 +111,7 @@ pub type SqlitePool = sqlite::Handle;
 #[cfg(feature = "sqlite")]
 pub type SqliteLease = slots::Lease<SqliteLink>;
 #[cfg(feature = "sqlite")]
-pub type SqliteLink = crate::hidden::Hidden<sqlx::SqliteConnection>;
+pub use sqlite_link::SqliteLink;
 #[cfg(feature = "postgres")]
 pub type PgPool = slots::SlotPool<PgLink>;
 #[cfg(feature = "postgres")]
@@ -147,14 +149,6 @@ pub trait Raw {
         &mut self,
         sql: ControlText,
     ) -> impl std::future::Future<Output = std::result::Result<(), sqlx::Error>> + Send;
-}
-
-#[cfg(feature = "sqlite")]
-impl Raw for SqliteLink {
-    async fn raw_sql(&mut self, sql: ControlText) -> std::result::Result<(), sqlx::Error> {
-        let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut **self);
-        sent.await.map(|_| ())
-    }
 }
 
 #[cfg(feature = "postgres")]
@@ -216,7 +210,7 @@ fn statement_text<T: AsRef<str>>(
 /// `slots::SlotConn` for a sqlx connection: `execute`, `ping` and `close` are the same on every
 /// backend but the dialect errors are translated for; `extra` adds a backend's own methods.
 macro_rules! slot_conn {
-    ($conn:ty $(, $link:ident)?; $dialect:expr $(, $extra:item)*) => {
+    ($conn:ty, $link:ident; $dialect:expr $(, $extra:item)*) => {
         impl slots::SlotConn for $conn {
             fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
                 let sql = sql.to_owned();
@@ -226,11 +220,11 @@ macro_rules! slot_conn {
                 })
             }
             fn ping(&mut self) -> slots::Fut<'_, bool> {
-                Box::pin(async move { sqlx::Connection::ping(&mut *(*self)$(.$link)?).await.is_ok() })
+                Box::pin(async move { sqlx::Connection::ping(&mut *self.$link).await.is_ok() })
             }
             fn close(self) -> slots::Fut<'static, ()> {
                 Box::pin(async move {
-                    let _ = sqlx::Connection::close(self$(.$link)?.into_inner()).await;
+                    let _ = sqlx::Connection::close(self.$link.into_inner()).await;
                 })
             }
             $($extra)*
@@ -240,7 +234,7 @@ macro_rules! slot_conn {
 
 #[cfg(feature = "sqlite")]
 slot_conn!(
-    SqliteLink;
+    SqliteLink, conn;
     Dialect::Sqlite,
     fn ask_cancel_key(&mut self) -> slots::Fut<'_, Option<i64>> {
         Box::pin(async move {
@@ -1221,10 +1215,11 @@ impl Tx {
         };
         match conn {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(conn, mut writer) => {
+            Conn::Sqlite(mut conn, mut writer) => {
                 let started = std::time::Instant::now();
                 // A `BEGIN` that fails drops the writer, and its turn, with the connection.
                 let _ = writer.join(&sql).await?;
+                conn.attach().await;
                 let tx = opentx::SqliteTx::begin(conn, sql, None, writer)
                     .await
                     .map_err(|e| {
@@ -1335,7 +1330,16 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = sqlite::fetch(&mut ***tx, statement).await;
+                let out = if let Some(rows) = tx.run(&statement).await {
+                    rows.map(|rows| {
+                        rows.map_or_else(Vec::new, |rows| sqlite::gather(rows, &statement))
+                    })
+                } else {
+                    let sql = statement.sql.clone();
+                    let out = sqlite::fetch(&mut ***tx, statement).await;
+                    tx.answered(&sql, out.is_ok());
+                    out
+                };
                 tx.place().ran(&joined, out.is_ok());
                 out
             }
@@ -1368,7 +1372,14 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = sqlite::execute(&mut ***tx, statement).await;
+                let out = if let Some(rows) = tx.run(&statement).await {
+                    rows.map(|rows| sqlite::changed(rows, &statement))
+                } else {
+                    let sql = statement.sql.clone();
+                    let out = sqlite::execute(&mut ***tx, statement).await;
+                    tx.answered(&sql, out.is_ok());
+                    out
+                };
                 tx.place().ran(&joined, out.is_ok());
                 out
             }
