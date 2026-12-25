@@ -555,9 +555,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// This row with the given columns set to the given values, in memory only (what
     /// `touch_later` hands back before its `UPDATE` is sent).
     #[doc(hidden)]
-    fn __with_binds(&self, _sets: &[(&'static str, Bind)]) -> Self {
-        self.clone()
+    fn __with_binds(&self, sets: &[(&'static str, Bind)]) -> Self {
+        let mut row = self.clone();
+        for (name, bind) in sets {
+            row.__set_bind(name, bind);
+        }
+        row
     }
+    /// Set one column of this row to `bind`, in memory only.
+    #[doc(hidden)]
+    fn __set_bind(&mut self, _name: &str, _bind: &Bind) {}
 
     /// Whether a column says `#[column(normalize = f)]`.
     #[doc(hidden)]
@@ -1724,6 +1731,7 @@ impl<'a, M: Model> Draft<'a, M> {
         self.record
     }
 
+    #[inline]
     fn bind_of(&self, name: &str) -> Option<&Bind> {
         match self.given() {
             Given::Create(values) => values
@@ -2196,10 +2204,10 @@ impl StaticSql {
     /// Whether the text of `kind` can be sent for `dialect`: [`Prepared::Ready`] once it was
     /// seen equal to the rendered statement, [`Prepared::Unchecked`] before the first one.
     pub(crate) fn prepared(
-        &self,
+        &'static self,
         kind: StaticKind,
         dialect: crate::error::Dialect,
-    ) -> Prepared<'_> {
+    ) -> Prepared {
         match self.slot(kind, dialect).0.get() {
             Some(Some(checked)) => Prepared::Ready(checked),
             Some(None) => Prepared::Refused,
@@ -2246,18 +2254,18 @@ pub struct CheckedSql {
 
 impl CheckedSql {
     /// The statement with this text and `binds`, as the renderer would have written it.
-    pub(crate) fn statement(&self, binds: Vec<Bind>) -> crate::ast::Statement {
+    pub(crate) fn statement(&'static self, binds: Vec<Bind>) -> crate::ast::Statement {
         crate::ast::Statement {
             label: self.label,
-            ..crate::ast::Statement::new(self.sql.clone(), binds)
+            ..crate::ast::Statement::new(self.sql.kept(), binds)
         }
     }
 }
 
 /// [`StaticSql::prepared`]: whether a statement can be sent from the compile-time text.
-pub(crate) enum Prepared<'a> {
+pub(crate) enum Prepared {
     /// The text matched the renderer: send it.
-    Ready(&'a CheckedSql),
+    Ready(&'static CheckedSql),
     /// Not compared yet: render, then [`StaticSql::check`].
     Unchecked,
     /// The text differs from the renderer's for this model: render.
@@ -2283,7 +2291,7 @@ pub(crate) const fn plain_bind(bind: &Bind) -> bool {
 /// `find` from the compile-time text: `None` when the key is not one plain bind or the text was
 /// refused, so the caller renders.
 fn static_find<M: Keyed>(
-    sql: &StaticSql,
+    sql: &'static StaticSql,
     key: &M::Key,
     dialect: crate::error::Dialect,
 ) -> Result<Option<crate::ast::Statement>> {
@@ -2378,7 +2386,7 @@ fn find_statement<M: Keyed>(
             M::NAME,
             crate::ast::StatementKind::Load,
         )),
-        ..crate::ast::Statement::new(sql.clone(), binds)
+        ..crate::ast::Statement::new(sql.kept(), binds)
     }))
 }
 
@@ -2432,7 +2440,7 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
             binds.extend_from_slice(kept);
             Some(Statement {
                 label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
-                ..Statement::new(sql.clone(), binds)
+                ..Statement::new(sql.kept(), binds)
             })
         }
         Some(None) => None,
@@ -3817,4 +3825,42 @@ pub fn __new_from_values<M: Model>(
         }
     }
     values
+}
+
+#[cfg(test)]
+mod static_sql_tests {
+    use super::{Bind, CheckedSql, Prepared, StaticKind, StaticSql};
+    use crate::ast::Statement;
+    use crate::error::Dialect;
+
+    const FIND: &str = "SELECT \"a\".* FROM \"a\" WHERE \"a\".\"id\" = ? LIMIT ?";
+
+    fn checked() -> &'static CheckedSql {
+        static SQL: StaticSql = StaticSql::new([FIND, ""], ["", ""], &[], ["", ""], &[]);
+        let rendered = Statement::new(FIND.to_owned(), vec![Bind::I64(1)]);
+        SQL.check(
+            StaticKind::Find,
+            Dialect::Sqlite,
+            &rendered,
+            &[Bind::I64(1)],
+        );
+        match SQL.prepared(StaticKind::Find, Dialect::Sqlite) {
+            Prepared::Ready(checked) => checked,
+            _ => panic!("the text equals the rendered one"),
+        }
+    }
+
+    /// Every thread that sends the statement uses this text: a count of its users would be one
+    /// cache line all of them write to.
+    #[test]
+    fn a_statement_of_the_compile_time_text_does_not_count_its_users() {
+        let checked = checked();
+        let before = checked.sql.users();
+        let statement = checked.statement(vec![Bind::I64(2)]);
+        assert_eq!(statement.sql, FIND);
+        assert_eq!(statement.clone().sql, checked.sql);
+        assert_eq!(checked.sql.users(), before);
+        drop(statement);
+        assert_eq!(checked.sql.users(), before);
+    }
 }

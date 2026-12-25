@@ -73,9 +73,21 @@ pub(super) async fn submit(
     tx: &Current,
     mut jobs: Vec<NewJob>,
 ) -> Result<std::result::Result<Ids, Vec<NewJob>>> {
+    let due = jobs.iter().filter(|job| job.is_due()).count();
     if !tx.__refuses_writes()
         && let Some(ids) = provider.enqueue_in(tx, &jobs).await?
     {
+        // No worker sees the jobs before the commit.
+        if due > 0 {
+            let provider = provider.clone();
+            let added: Work = Box::new(move || {
+                provider.jobs_added(due);
+                Box::pin(async { Ok(()) })
+            });
+            if let Some(added) = after_commit(added)? {
+                added().await?;
+            }
+        }
         return Ok(Ok(ids.into_iter().map(Some).collect()));
     }
     if !tx.__defers_enqueues() {
@@ -86,8 +98,13 @@ pub(super) async fn submit(
     }
     let ids = jobs.iter().map(|job| job.id.clone()).collect();
     let provider = provider.clone();
-    let queue: Work =
-        Box::new(move || Box::pin(async move { provider.enqueue_deferred(jobs).await }));
+    let queue: Work = Box::new(move || {
+        Box::pin(async move {
+            provider.enqueue_deferred(jobs).await?;
+            provider.jobs_added(due);
+            Ok(())
+        })
+    });
     if let Some(queue) = after_commit(queue)? {
         queue().await?;
     }
@@ -779,5 +796,60 @@ mod tests {
         assert_eq!(app.count().await, 50);
         queue.shutdown().unwrap();
         worker.await.unwrap().unwrap();
+    }
+
+    /// The commit rouses the worker, not the statement: before it there is nothing to find.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_commit_starts_the_jobs_queued_in_it_at_once() {
+        for queue_file in ["app.sqlite", "queue.sqlite"] {
+            let dir = folder();
+            let url = sqlite_url(&dir, "app.sqlite");
+            let config: SqliteQueueConfig = serde_json::from_value(serde_json::json!({
+                "uri": sqlite_url(&dir, queue_file), "num_workers": 1, "poll_interval_sec": 60,
+            }))
+            .unwrap();
+            let queue = sqlt::create_provider(&config, Duration::from_secs(5))
+                .await
+                .unwrap();
+            let inside = queue_file == "app.sqlite";
+            let app = App::new("SQLite", &url, queue, inside, vec![Box::new(dir)]).await;
+            let ctx = &app.ctx;
+            let queue = ctx.queue_provider.clone().unwrap();
+            queue.register_job::<Note>(ctx).await.unwrap();
+            let worker = {
+                let queue = queue.clone();
+                tokio::spawn(async move { queue.run(vec![]).await })
+            };
+            for _ in 0..3 {
+                // After the first job the worker finds nothing and waits for a minute.
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                ctx.db_scope(async || {
+                    loco_orm::transaction(async |_tx| -> Result<()> {
+                        write().await?;
+                        later(ctx).await?;
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        Ok(())
+                    })
+                    .await
+                    .unwrap();
+                })
+                .await;
+                let done = async {
+                    while app
+                        .queued()
+                        .await
+                        .iter()
+                        .any(|job| job.status != crate::bgworker::JobStatus::Completed)
+                    {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                };
+                tokio::time::timeout(Duration::from_secs(10), done)
+                    .await
+                    .expect("the worker runs the job");
+            }
+            queue.shutdown().unwrap();
+            worker.await.unwrap().unwrap();
+        }
     }
 }

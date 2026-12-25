@@ -1291,11 +1291,11 @@ impl RawInsertValues {
     ) -> Result<(String, Vec<crate::types::Value>)> {
         let (sql, binds) = self.statement(dialect);
         let values = binds
-            .iter()
+            .into_iter()
             .map(|b| match b {
-                Bind::Unencodable(message) => Err(Error::Configuration(message.clone())),
+                Bind::Unencodable(message) => Err(Error::Configuration(message)),
                 Bind::Held(held) => Err(Error::Configuration(held.message().to_owned())),
-                other => other.to_value().ok_or_else(|| {
+                other => other.into_value().ok_or_else(|| {
                     Error::Configuration("a bound value cannot be encoded".to_owned())
                 }),
             })

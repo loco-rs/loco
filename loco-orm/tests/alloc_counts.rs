@@ -23,16 +23,23 @@ pub struct Item {
 const ROWS: u64 = 1000;
 
 /// Allocations of the cheapest of a few runs of `work`, after some that fill the caches.
-fn count<F: Future>(runtime: &tokio::runtime::Runtime, mut work: impl FnMut() -> F) -> u64 {
+fn count<F: Future>(runtime: &tokio::runtime::Runtime, work: impl FnMut() -> F) -> u64 {
+    least(runtime, work, |info| info.count_total)
+}
+
+fn least<F: Future>(
+    runtime: &tokio::runtime::Runtime,
+    mut work: impl FnMut() -> F,
+    of: impl Fn(allocation_counter::AllocationInfo) -> u64,
+) -> u64 {
     for _ in 0..5 {
         runtime.block_on(work());
     }
     (0..5)
         .map(|_| {
-            allocation_counter::measure(|| {
+            of(allocation_counter::measure(|| {
                 runtime.block_on(work());
-            })
-            .count_total
+            }))
         })
         .min()
         .unwrap()
@@ -49,6 +56,8 @@ struct Bounds {
     bulk_row_tenths: u64,
     /// What a hook that writes the statement's log line adds to a find, a create and a row (times ten).
     logged: [u64; 3],
+    /// The most bytes held at once by a read of [`ROWS`] rows, for each of them.
+    held: u64,
 }
 
 /// What a request log makes of a statement.
@@ -67,6 +76,10 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
         .enable_all()
         .build()
         .unwrap();
+    // A hook on any database makes the statements of all of them carry a little more. One is set
+    // here first, so that a count doesn't depend on which test of this file came before.
+    let other = runtime.block_on(Db::connect("sqlite::memory:")).unwrap();
+    other.on_statement(|_| {});
     let db = runtime.block_on(async {
         let db = Db::connect(url).await.unwrap();
         for sql in [
@@ -114,6 +127,11 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
         })
     });
     let bulk = count(&runtime, || insert_all(&db));
+    let list = || async {
+        let items = Item::query().order(Item::id.desc()).limit(ROWS);
+        assert_eq!(items.all().on(&db).await.unwrap().len() as u64, ROWS);
+    };
+    let held = least(&runtime, list, |info| info.bytes_max) / ROWS;
     db.on_statement(log);
     let logged_find = count(&runtime, || async {
         Item::find(first.id).on(&db).await.unwrap()
@@ -131,7 +149,7 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
     });
     let bulk = bulk * 10 / ROWS;
     let found =
-        format!("find {find}, create {created}, update {update}, block {block}, row {bulk}/10, logged {logged:?}");
+        format!("find {find}, create {created}, update {update}, block {block}, row {bulk}/10, logged {logged:?}, held {held}");
     eprintln!("{}: {found}", url.split(':').next().unwrap_or_default());
     assert!(
         find <= bounds.find
@@ -139,6 +157,7 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
             && update <= bounds.update
             && block <= bounds.block
             && bulk <= bounds.bulk_row_tenths
+            && held <= bounds.held
             && logged
                 .iter()
                 .zip(&bounds.logged)
@@ -180,12 +199,13 @@ fn sqlite_statements_allocate_little() {
         "INTEGER PRIMARY KEY",
         "TEXT",
         &Bounds {
-            find: 9,
-            create: 16,
-            update: 13,
-            block: 152,
+            find: 10,
+            create: 17,
+            update: 11,
+            block: 157,
             bulk_row_tenths: 40,
-            logged: [6, 10, 20],
+            logged: [5, 9, 20],
+            held: 300,
         },
     );
     for suffix in ["", "-wal", "-shm"] {
@@ -206,10 +226,11 @@ fn postgres_statements_allocate_little() {
         &Bounds {
             find: 11,
             create: 19,
-            update: 20,
+            update: 17,
             block: 120,
             bulk_row_tenths: 40,
-            logged: [6, 10, 20],
+            logged: [5, 9, 20],
+            held: 300,
         },
     );
 }

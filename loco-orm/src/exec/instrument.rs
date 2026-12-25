@@ -220,6 +220,8 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
+    /// Whether `inst_list` has one: asked by every read.
+    counting: std::sync::atomic::AtomicBool,
     /// `ActiveRecord.action_on_strict_loading_violation = :log`: a lazy read on a strict row
     /// runs and is reported to `strict_list` instead of failing.
     strict_log: std::sync::atomic::AtomicBool,
@@ -909,6 +911,8 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+        self.counting
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Report that a result set was turned into `record_count` records of `model` (Rails
@@ -916,7 +920,7 @@ impl Hooks {
     /// joins reports every joined row.
     pub fn instantiated(&self, model: &'static str, record_count: usize) {
         // Rails publishes nothing for an empty result set.
-        if record_count == 0 {
+        if record_count == 0 || !self.counting.load(std::sync::atomic::Ordering::Acquire) {
             return;
         }
         let hooks = match self.inst_list.read() {

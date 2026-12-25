@@ -68,6 +68,8 @@ queue:
 
 Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; `cargo loco db migrate` and `db prepare` create the table, and so does the first enqueue or the first worker, whichever comes first. Any number of processes can do so at the same time. When `queue.uri` names another database than the app's, `db create` and `db prepare` create that database too. Columns an older version lacks are added in the same way.
 
+A job queued in the process that runs the workers, as in `cargo loco start --server-and-worker`, starts at once, or right after the commit when it was queued in a transaction. Workers in other processes find it when they next look at the queue, every `poll_interval_sec`. This holds for all three backends.
+
 In the `status` column a waiting job is `ready` and a running one `running` (Loco 1.x wrote `queued` and `processing`, which are still read); `cargo loco jobs` calls them `queued` and `processing`. The SQLite queue stores the same.
 
 ### SQLite

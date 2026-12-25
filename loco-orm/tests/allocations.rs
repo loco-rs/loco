@@ -265,7 +265,7 @@ fn a_write_allocates_little() {
                 .set(Post::title, format!("title {}", n.get()));
             async move { change.update().on(&db).await }
         });
-        t.at_most("update of one column", count, 29, 25);
+        t.at_most("update of one column", count, 24, 22);
         let stored = t
             .runtime
             .block_on(async { Post::find(post(7)).on(&t.db).await.unwrap() });
@@ -367,4 +367,15 @@ fn a_condition_copies_no_value() {
         Post::title.eq(long.clone()) & Post::body.eq(long.clone())
     }));
     at_most("bytes of a & b", n, 25_000);
+}
+
+#[test]
+fn the_values_of_a_statement_are_not_copied_out() {
+    let long = "x".repeat(100_000);
+    let insert = raw::insert_values("alloc_posts")
+        .columns(["body"])
+        .row([raw::InsertValue::bound(long)]);
+    // One copy, which leaves the statement as it was.
+    let n = count(|| insert.to_sql_with_binds(Dialect::Sqlite).unwrap()).bytes_total;
+    at_most("bytes of to_sql_with_binds", n, 150_000);
 }

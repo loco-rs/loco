@@ -1433,98 +1433,154 @@ pub use crate::error::{AssociationUse, MethodKind, UseContext};
 
 /// Rendered SQL text. Cloning is a reference-count bump, so a statement served by the shape
 /// cache hands out its text without copying it. Reads as `&str`.
-#[derive(Clone, PartialEq, Eq, Hash, Default)]
-pub struct SqlText(std::sync::Arc<str>);
+#[derive(Clone)]
+pub struct SqlText(Text);
+
+#[derive(Clone)]
+enum Text {
+    /// Counted: the text goes with its last user.
+    Shared(std::sync::Arc<str>),
+    /// Kept in a `static`: nothing to count, so threads sending the same statement do not write
+    /// to one shared counter.
+    Kept(&'static std::sync::Arc<str>),
+}
 
 impl SqlText {
     /// The text.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.text()
+    }
+
+    const fn text(&self) -> &std::sync::Arc<str> {
+        match &self.0 {
+            Text::Shared(text) => text,
+            Text::Kept(text) => text,
+        }
+    }
+
+    /// This text, kept for the life of the process: its clones count nothing.
+    pub(crate) const fn kept(&'static self) -> Self {
+        Self(Text::Kept(self.text()))
     }
 
     /// The shared text, for a driver that keeps it (no copy).
     pub(crate) fn shared(&self) -> std::sync::Arc<str> {
-        std::sync::Arc::clone(&self.0)
+        std::sync::Arc::clone(self.text())
+    }
+
+    /// Whether nothing else holds this text: it was made for one statement, and the next one like
+    /// it has another.
+    pub(crate) fn is_one_off(&self) -> bool {
+        match &self.0 {
+            Text::Shared(text) => std::sync::Arc::strong_count(text) == 1,
+            Text::Kept(_) => false,
+        }
+    }
+
+    /// How many hold the shared text.
+    #[cfg(test)]
+    pub(crate) fn users(&self) -> usize {
+        std::sync::Arc::strong_count(self.text())
+    }
+}
+
+impl Default for SqlText {
+    fn default() -> Self {
+        Self::from("")
+    }
+}
+
+impl PartialEq for SqlText {
+    fn eq(&self, other: &Self) -> bool {
+        self.text() == other.text()
+    }
+}
+
+impl Eq for SqlText {}
+
+impl std::hash::Hash for SqlText {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_str().hash(state);
     }
 }
 
 impl std::ops::Deref for SqlText {
     type Target = str;
     fn deref(&self) -> &str {
-        &self.0
+        self.as_str()
     }
 }
 
 impl AsRef<str> for SqlText {
     fn as_ref(&self) -> &str {
-        &self.0
+        self.as_str()
     }
 }
 
 impl std::fmt::Debug for SqlText {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Debug::fmt(&*self.0, f)
+        std::fmt::Debug::fmt(self.as_str(), f)
     }
 }
 
 impl std::fmt::Display for SqlText {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.as_str())
     }
 }
 
 impl From<String> for SqlText {
     fn from(s: String) -> Self {
-        Self(s.into())
+        Self(Text::Shared(s.into()))
     }
 }
 
 impl From<&str> for SqlText {
     fn from(s: &str) -> Self {
-        Self(s.into())
+        Self(Text::Shared(s.into()))
     }
 }
 
 impl From<SqlText> for String {
     fn from(s: SqlText) -> Self {
-        s.0.as_ref().to_owned()
+        s.as_str().to_owned()
     }
 }
 
 impl PartialEq<str> for SqlText {
     fn eq(&self, other: &str) -> bool {
-        &*self.0 == other
+        self.as_str() == other
     }
 }
 
 impl PartialEq<&str> for SqlText {
     fn eq(&self, other: &&str) -> bool {
-        &*self.0 == *other
+        self.as_str() == *other
     }
 }
 
 impl PartialEq<String> for SqlText {
     fn eq(&self, other: &String) -> bool {
-        &*self.0 == other.as_str()
+        self.as_str() == other.as_str()
     }
 }
 
 impl PartialEq<SqlText> for str {
     fn eq(&self, other: &SqlText) -> bool {
-        self == &*other.0
+        self == other.as_str()
     }
 }
 
 impl PartialEq<SqlText> for &str {
     fn eq(&self, other: &SqlText) -> bool {
-        *self == &*other.0
+        *self == other.as_str()
     }
 }
 
 impl PartialEq<SqlText> for String {
     fn eq(&self, other: &SqlText) -> bool {
-        self.as_str() == &*other.0
+        self.as_str() == other.as_str()
     }
 }
 
