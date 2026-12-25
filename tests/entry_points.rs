@@ -1,7 +1,13 @@
-//! What an app compiles to start and to run its commands.
+//! What an app compiles to start, to run its commands and to queue its jobs.
 #![cfg(all(loco_db, feature = "cli"))]
 
-use loco_rs::{app::Hooks, cli, controller::RouteSet};
+use std::{
+    future::Future,
+    pin::Pin,
+    task::{Context, Poll},
+};
+
+use loco_rs::{app::Hooks, cli, controller::RouteSet, prelude::*};
 
 struct CountedApp;
 
@@ -19,13 +25,62 @@ impl Hooks for CountedApp {
 fn an_app_adds_few_functions_to_the_framework() {
     drop(Box::pin(cli::main::<CountedApp>()) as cli::Main);
 
+    let count = functions_naming("CountedApp");
+    assert!((1..=100).contains(&count), "{count} functions");
+}
+
+struct CountedJob;
+
+impl Job for CountedJob {
+    type Args = Json<u32>;
+
+    async fn perform(_ctx: &AppContext, _args: Self::Args) -> Result<()> {
+        Ok(())
+    }
+}
+
+fn queue(ctx: AppContext) -> Pin<Box<dyn Future<Output = Result<String>> + Send>> {
+    Box::pin(async move { CountedJob::perform_later(&ctx, &Json(1)).await })
+}
+
+/// How a job is queued, run and retried is compiled in the framework: the app
+/// builds what reads the job's arguments and performs it.
+#[test]
+fn a_job_adds_few_functions_to_the_framework() {
+    let mut jobs = Jobs::new();
+    jobs.register::<CountedJob>();
+    std::hint::black_box(queue as fn(_) -> _);
+
+    let count = functions_naming("CountedJob");
+    assert!((1..=60).contains(&count), "{count} functions");
+}
+
+struct CountedTask;
+
+impl Future for CountedTask {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<()> {
+        Poll::Ready(())
+    }
+}
+
+/// The scopes a spawned task runs in are compiled in the framework.
+#[test]
+fn spawn_adds_few_functions_to_the_framework() {
+    std::hint::black_box(loco_rs::spawn::<CountedTask> as fn(_) -> _);
+
+    let count = functions_naming("CountedTask");
+    assert!((1..=60).contains(&count), "{count} functions");
+}
+
+/// The functions of this program whose names have `marker` in them.
+fn functions_naming(marker: &str) -> usize {
     let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
-    let functions: Vec<_> = program
+    program
         .split(|byte| *byte == 0)
         .filter_map(|name| std::str::from_utf8(name).ok())
         .filter(|name| name.starts_with("_ZN") || name.starts_with("_R"))
-        .filter(|name| name.contains("CountedApp"))
-        .collect();
-    let count = functions.len();
-    assert!((1..=100).contains(&count), "{count} functions");
+        .filter(|name| name.contains(marker))
+        .count()
 }

@@ -1,6 +1,6 @@
 //! [`spawn`]: `tokio::spawn` that keeps the caller's database, clock and app.
 
-use std::future::Future;
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use crate::bgworker::execution;
 
@@ -41,25 +41,59 @@ where
     F: Future + Send + 'static,
     F::Output: Send + 'static,
 {
-    // Each scope below would hold a copy of it on the stack of the worker.
+    // Each scope would hold a copy of it on the stack of the worker.
     let fut = Box::pin(fut);
-    let clock = crate::clock::current();
-    let fut = execution::queued_by(execution::request_id(), fut);
+    let caller = Caller::here();
+    // Boxed: tokio's own code for a task is then built per output, not per future.
+    let task: Pin<Box<dyn Future<Output = F::Output> + Send>> = Box::pin(async move {
+        let mut output = None;
+        caller
+            .run(Box::pin(async { output = Some(fut.await) }))
+            .await;
+        output.expect("the future has ended")
+    });
+    tokio::spawn(task)
+}
+
+/// What [`spawn`] keeps of the code that calls it. It knows no type of the
+/// future, so an app compiles none of the scopes.
+struct Caller {
+    clock: Option<crate::clock::Clock>,
+    request_id: Option<Arc<str>>,
+    app: Option<Arc<crate::app::AppContext>>,
     #[cfg(loco_db)]
-    let db = loco_orm::Current::db();
+    db: Option<loco_orm::Db>,
     #[cfg(loco_db)]
-    let attachments = crate::attachments::scoped();
-    let app = crate::controller::scope::context();
-    tokio::spawn(async move {
+    attachments: Option<Arc<crate::attachments::Service>>,
+}
+
+impl Caller {
+    fn here() -> Self {
+        Self {
+            clock: crate::clock::current(),
+            request_id: execution::request_id(),
+            app: crate::controller::scope::context(),
+            #[cfg(loco_db)]
+            db: loco_orm::Current::db(),
+            #[cfg(loco_db)]
+            attachments: crate::attachments::scoped(),
+        }
+    }
+
+    fn run<'a>(
+        self,
+        fut: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        let fut = execution::queued_by(self.request_id, fut);
         #[cfg(loco_db)]
         let run = async move {
             let run = async move {
-                match db {
+                match self.db {
                     Some(db) => db.scope_with(|| fut).await,
                     None => fut.await,
                 }
             };
-            match attachments {
+            match self.attachments {
                 Some(service) => service.scope(run).await,
                 None => run.await,
             }
@@ -67,23 +101,25 @@ where
         #[cfg(not(loco_db))]
         let run = fut;
         let run = async move {
-            match app {
+            match self.app {
                 Some(app) => crate::controller::scope::with_context(app, run).await,
                 None => run.await,
             }
         };
-        match clock {
-            Some(clock) => clock.scope(run).await,
-            None => run.await,
-        }
-    })
+        Box::pin(async move {
+            match self.clock {
+                Some(clock) => clock.scope(run).await,
+                None => run.await,
+            }
+        })
+    }
 }
 
 /// Puts a future back in the context [`context`] was called in.
 #[cfg(loco_db)]
 type Carrier = Box<dyn FnOnce(Work) -> Work + Send>;
 #[cfg(loco_db)]
-type Work = std::pin::Pin<Box<dyn Future<Output = ()> + Send>>;
+type Work = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The clock, attachments, route table, app and request of the code running now, for the
 /// callbacks of a transaction whose code is being dropped
