@@ -235,20 +235,17 @@ where
 {
     type Output = Cond<Union<A, B>>;
     fn bitand(self, rhs: Cond<B>) -> Self::Output {
-        let node = self.node.clone().and(rhs.node.clone());
-        let lifted = if self.lifted.is_some() || rhs.lifted.is_some() {
-            let (ln, mut lp) = self.parts();
-            let (rn, rp) = rhs.parts();
-            lp.extend(rp);
-            Some(Lifted {
-                parts: lp,
-                rest: ln.and(rn),
-            })
-        } else {
-            None
-        };
-        let mut cond = Cond::from_node(node);
-        cond.lifted = lifted;
+        if self.lifted.is_none() && rhs.lifted.is_none() {
+            return Cond::from_node(self.node.and(rhs.node));
+        }
+        let mut cond = Cond::from_node(self.node.clone().and(rhs.node.clone()));
+        let (ln, mut lp) = self.parts();
+        let (rn, rp) = rhs.parts();
+        lp.extend(rp);
+        cond.lifted = Some(Lifted {
+            parts: lp,
+            rest: ln.and(rn),
+        });
         cond
     }
 }
@@ -1296,50 +1293,37 @@ pub trait Compare: IntoExpr {
     {
         use std::ops::Bound;
         let expr = self.into_node();
-        let bind = |v: &V| Node::Bind(v.clone().into_bind());
-        if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
+        let (start, end) = bound_binds::<Self, Self::Type, V>(&range);
+        if empty_by_infinity(&start, &end) {
             // Arel: a range that starts at +Infinity or ends at -Infinity is `attribute.in([])`, `1=0`.
             return Cond::from_node(Node::within(expr, Vec::new(), false));
         }
-        let node = match (range.start_bound(), range.end_bound()) {
-            // Arel writes a range with no bounds `attribute.not_in([])`, `1=1`.
-            (Bound::Unbounded, Bound::Unbounded) => Node::within(expr, Vec::new(), true),
+        let node = match (start, end) {
             // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
             (Bound::Included(lo), Bound::Included(hi))
-                if infinite_bind(&lo.clone().into_bind())
-                    && infinite_bind(&hi.clone().into_bind()) =>
+                if infinite_bind(&lo) && infinite_bind(&hi) =>
             {
                 // `attribute.not_in([])`, which Arel writes `1=1`.
                 Node::within(expr, Vec::new(), true)
             }
             // Rails: a range whose ends are equal is an equality.
-            (Bound::Included(lo), Bound::Included(hi))
-                if lo.clone().into_bind() == hi.clone().into_bind() =>
-            {
-                expr.binary(BinOp::Eq, bind(lo))
+            (Bound::Included(lo), Bound::Included(hi)) if lo == hi => {
+                expr.binary(BinOp::Eq, Node::Bind(lo))
             }
             (Bound::Included(lo), Bound::Included(hi)) => Node::Between {
                 expr: Box::new(expr),
-                low: Box::new(bind(lo)),
-                high: Box::new(bind(hi)),
+                low: Box::new(Node::Bind(lo)),
+                high: Box::new(Node::Bind(hi)),
             },
-            (lo, hi) => {
-                let mut parts = Vec::new();
-                match lo {
-                    Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
-                    Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
-                    Bound::Unbounded => {}
-                }
-                match hi {
-                    Bound::Included(v) => parts.push(expr.binary(BinOp::Le, bind(v))),
-                    Bound::Excluded(v) => parts.push(expr.binary(BinOp::Lt, bind(v))),
-                    Bound::Unbounded => {}
-                }
-                parts
-                    .into_iter()
-                    .reduce(Node::and)
-                    .unwrap_or(Node::Const(true))
-            }
+            (lo, hi) => compare_bounds(
+                expr,
+                lo,
+                hi,
+                [BinOp::Ge, BinOp::Gt, BinOp::Le, BinOp::Lt],
+                Node::and,
+            )
+            // Arel writes a range with no bounds `attribute.not_in([])`, `1=1`.
+            .unwrap_or_else(|expr| Node::within(expr, Vec::new(), true)),
         };
         Cond::from_node(node)
     }
@@ -1351,29 +1335,21 @@ pub trait Compare: IntoExpr {
         R: std::ops::RangeBounds<V>,
         V: Clone + Value<Self, Self::Type>,
     {
-        use std::ops::Bound;
         let expr = self.into_node();
-        let bind = |v: &V| Node::Bind(v.clone().into_bind());
-        if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
+        let (start, end) = bound_binds::<Self, Self::Type, V>(&range);
+        if empty_by_infinity(&start, &end) {
             // The range holds no value, so every row is outside it: `attribute.not_in([])`, `1=1`.
             return Cond::from_node(Node::within(expr, Vec::new(), true));
         }
-        let mut parts = Vec::new();
-        match range.start_bound() {
-            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Lt, bind(v))),
-            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Le, bind(v))),
-            Bound::Unbounded => {}
-        }
-        match range.end_bound() {
-            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
-            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
-            Bound::Unbounded => {}
-        }
         Cond::from_node(
-            parts
-                .into_iter()
-                .reduce(Node::or)
-                .unwrap_or_else(|| Node::within(expr, Vec::new(), false)),
+            compare_bounds(
+                expr,
+                start,
+                end,
+                [BinOp::Lt, BinOp::Le, BinOp::Gt, BinOp::Ge],
+                Node::or,
+            )
+            .unwrap_or_else(|expr| Node::within(expr, Vec::new(), false)),
         )
     }
 
@@ -3571,20 +3547,52 @@ fn infinity_sign(bind: &crate::types::Bind) -> Option<i8> {
 }
 
 /// Whether a range holds no value at all: it starts at `+inf` or ends at `-inf` (Arel's `between` writes it `1=0`).
-fn empty_by_infinity<R, V>(range: &R, into_bind: impl Fn(&V) -> crate::types::Bind) -> bool
-where
-    R: std::ops::RangeBounds<V>,
-{
+fn empty_by_infinity(
+    start: &std::ops::Bound<crate::types::Bind>,
+    end: &std::ops::Bound<crate::types::Bind>,
+) -> bool {
     use std::ops::Bound;
-    let start_inf = match range.start_bound() {
-        Bound::Included(v) | Bound::Excluded(v) => infinity_sign(&into_bind(v)) == Some(1),
-        Bound::Unbounded => false,
+    let sign = |bound: &Bound<crate::types::Bind>| match bound {
+        Bound::Included(bind) | Bound::Excluded(bind) => infinity_sign(bind),
+        Bound::Unbounded => None,
     };
-    let end_inf = match range.end_bound() {
-        Bound::Included(v) | Bound::Excluded(v) => infinity_sign(&into_bind(v)) == Some(-1),
-        Bound::Unbounded => false,
+    sign(start) == Some(1) || sign(end) == Some(-1)
+}
+
+/// The bounds of a range as binds.
+fn bound_binds<E, T, V: Clone + Value<E, T>>(
+    range: &impl std::ops::RangeBounds<V>,
+) -> (
+    std::ops::Bound<crate::types::Bind>,
+    std::ops::Bound<crate::types::Bind>,
+) {
+    let bind = |v: &V| v.clone().into_bind();
+    (range.start_bound().map(bind), range.end_bound().map(bind))
+}
+
+/// `expr` compared with the bounds there are, two comparisons put together by `join`; `Err(expr)`
+/// when there is no bound. `ops` are the operators of an included and of an excluded start, then
+/// of an included and of an excluded end.
+fn compare_bounds(
+    expr: Node,
+    start: std::ops::Bound<crate::types::Bind>,
+    end: std::ops::Bound<crate::types::Bind>,
+    ops: [BinOp; 4],
+    join: fn(Node, Node) -> Node,
+) -> std::result::Result<Node, Node> {
+    use std::ops::Bound;
+    let side = |bound, included, excluded| match bound {
+        Bound::Included(bind) => Some((included, Node::Bind(bind))),
+        Bound::Excluded(bind) => Some((excluded, Node::Bind(bind))),
+        Bound::Unbounded => None,
     };
-    start_inf || end_inf
+    match (side(start, ops[0], ops[1]), side(end, ops[2], ops[3])) {
+        (Some((from, low)), Some((to, high))) => {
+            Ok(join(expr.clone().binary(from, low), expr.binary(to, high)))
+        }
+        (Some((op, bind)), None) | (None, Some((op, bind))) => Ok(expr.binary(op, bind)),
+        (None, None) => Err(expr),
+    }
 }
 
 /// Whether a bound is Ruby's `infinite?`: a float infinity, or `infinity` / `-infinity` in a date column.

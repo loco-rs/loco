@@ -32,6 +32,7 @@
 //! message serializer is JSON only. The primitives live in [`crate::crypto`].
 
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -44,6 +45,7 @@ use crate::error::{Error, Result};
 use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::key_provider::{self, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider};
+use crate::once_map::OnceMap;
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
 /// One key or several, oldest first (the last encrypts, every one decrypts), as Rails'
@@ -300,7 +302,7 @@ impl Encryptor {
         if ctx.current_mode() != encryption_context::Mode::Normal {
             return Ok(stored.to_owned());
         }
-        if JsonSerializer::load(stored).is_err() {
+        let Ok(message) = JsonSerializer::load(stored) else {
             return if plain_ok {
                 Ok(stored.to_owned())
             } else {
@@ -309,9 +311,9 @@ impl Encryptor {
                     "value is not an encrypted message",
                 ))
             };
-        }
+        };
         let provider = self.provider(deterministic, own, &ctx);
-        let clear = key_provider::decrypt_with(self.codec(), provider, stored)?;
+        let clear = key_provider::open_with(self.codec(), provider, &message)?;
         String::from_utf8(clear)
             .map_err(|_| EncryptionError::of(ErrorKind::Decryption, "decrypted value is not UTF-8"))
     }
@@ -327,6 +329,17 @@ pub struct Previous {
     pub deterministic: bool,
     /// Whether it stored the lowercased value.
     pub downcase: bool,
+}
+
+impl Previous {
+    /// What this scheme encrypts for `plaintext`.
+    fn clear<'a>(&self, plaintext: &'a str) -> Cow<'a, str> {
+        if self.downcase {
+            Cow::Owned(plaintext.to_lowercase())
+        } else {
+            Cow::Borrowed(plaintext)
+        }
+    }
 }
 
 /// A custom text transform in place of the key-based cipher (Rails `encrypts :x, encryptor: ..`),
@@ -476,15 +489,15 @@ impl<S: Scheme> Encrypted<S> {
         Self::new(String::from_utf8_lossy(bytes).into_owned())
     }
 
-    fn lowered(plaintext: &str) -> String {
+    fn lowered(plaintext: &str) -> Cow<'_, str> {
         // Without encryption the value is stored as given (Rails: the `Null` encryptor skips
         // the downcase along with the cipher).
         if S::DOWNCASE
             && encryption_context::current().current_mode() != encryption_context::Mode::Null
         {
-            plaintext.to_lowercase()
+            Cow::Owned(plaintext.to_lowercase())
         } else {
-            plaintext.to_owned()
+            Cow::Borrowed(plaintext)
         }
     }
 
@@ -498,7 +511,7 @@ impl<S: Scheme> Encrypted<S> {
         match S::codec() {
             Some(c) => {
                 if encryption_context::current().current_mode() == encryption_context::Mode::Null {
-                    Ok(clear)
+                    Ok(clear.into_owned())
                 } else {
                     c.encrypt(&clear)
                 }
@@ -514,11 +527,7 @@ impl<S: Scheme> Encrypted<S> {
             && S::DETERMINISTIC
             && let Some(prev) = S::previous().iter().find(|p| p.deterministic)
         {
-            let clear = if prev.downcase {
-                plaintext.to_lowercase()
-            } else {
-                plaintext.to_owned()
-            };
+            let clear = prev.clear(plaintext);
             return (prev.encryptor)().encrypt(&clear, true);
         }
         Self::current_ciphertext(plaintext)
@@ -574,19 +583,13 @@ impl<S: Scheme> Encrypted<S> {
                 return Ok(clear);
             }
         }
-        if S::codec().is_some() {
-            return if Self::plain_supported() {
-                Ok(stored.to_owned())
-            } else {
-                current
-            };
+        // Clear text is what is not a message: one that no key opens stays an error.
+        let clear_text = S::codec().is_some() || JsonSerializer::load(stored).is_err();
+        if clear_text && Self::plain_supported() {
+            Ok(stored.to_owned())
+        } else {
+            current
         }
-        S::encryptor().decrypt_scheme(
-            stored,
-            S::DETERMINISTIC,
-            S::key_provider(),
-            S::SUPPORT_UNENCRYPTED,
-        )
     }
 
     /// Every value `plaintext` may be stored as: under the current scheme and each previous
@@ -614,11 +617,7 @@ impl<S: Scheme> Encrypted<S> {
             out.push(t);
         }
         for prev in S::previous().iter().filter(|p| p.deterministic) {
-            let clear = if prev.downcase {
-                plaintext.to_lowercase()
-            } else {
-                plaintext.to_owned()
-            };
+            let clear = prev.clear(plaintext);
             if let Ok(t) = (prev.encryptor)().encrypt(&clear, true) {
                 // Rails runs a previous type's query under `without_encryption`, where the attribute's own
                 // `downcase` is applied to the ciphertext TEXT: on a DOWNCASE scheme it can no longer match.
@@ -631,7 +630,7 @@ impl<S: Scheme> Encrypted<S> {
             }
         }
         if Self::plain_supported() {
-            out.push(Self::lowered(plaintext));
+            out.push(Self::lowered(plaintext).into_owned());
         }
         out
     }
@@ -652,11 +651,7 @@ impl<S: Scheme> Encrypted<S> {
             push(t);
         }
         for prev in S::previous().iter().filter(|p| p.deterministic) {
-            let clear = if prev.downcase {
-                plaintext.to_lowercase()
-            } else {
-                plaintext.to_owned()
-            };
+            let clear = prev.clear(plaintext);
             if let Ok(t) = (prev.encryptor)().encrypt(&clear, true) {
                 push(t);
             }
@@ -668,7 +663,7 @@ impl<S: Scheme> Encrypted<S> {
         }
         if Self::plain_supported() {
             // Rails' clean-text type downcases like the scheme does.
-            push(Self::lowered(plaintext));
+            push(Self::lowered(plaintext).into_owned());
         }
         out
     }
@@ -733,8 +728,6 @@ impl<'de, S: Scheme> serde::Deserialize<'de> for Encrypted<S> {
 type DeclaredListener = fn(&'static str, &'static str);
 
 static LISTENERS: std::sync::Mutex<Vec<DeclaredListener>> = std::sync::Mutex::new(Vec::new());
-static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
-    std::sync::Mutex::new(Vec::new());
 static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Rails `ActiveRecord::Encryption.on_encrypted_attribute_declared`: `listener(table, attribute)`
@@ -754,25 +747,33 @@ pub fn declare_encrypted_attributes<M: crate::model::Model>() {
 }
 
 fn declare_columns(table: &'static str, columns: &'static [crate::model::ColumnInfo]) {
+    // Every query of the model comes here, so what was announced is looked up without a lock.
+    static MODELS: OnceMap<(&str, usize), ()> = OnceMap::new();
+    static COLUMNS: OnceMap<(&str, &str), ()> = OnceMap::new();
     if columns.iter().all(|c| c.encryption.is_none()) {
         return;
     }
     if !LISTENING.load(std::sync::atomic::Ordering::Acquire) {
         return;
     }
-    let (Ok(listeners), Ok(mut seen)) = (LISTENERS.lock(), DECLARED.lock()) else {
+    let model = (table, columns.as_ptr() as usize);
+    if MODELS.get(&model).is_some() {
+        return;
+    }
+    // A copy, so that a listener may query the model or add a listener.
+    let Ok(listeners) = LISTENERS.lock().map(|list| list.clone()) else {
         return;
     };
     for column in columns.iter().filter(|c| c.encryption.is_some()) {
-        let key = (table, column.name);
-        if seen.contains(&key) {
-            continue;
-        }
-        seen.push(key);
-        for listener in listeners.iter() {
-            listener(table, column.name);
+        let mut new = false;
+        COLUMNS.get_or_insert_with((table, column.name), || new = true);
+        if new {
+            for listener in &listeners {
+                listener(table, column.name);
+            }
         }
     }
+    MODELS.key(model);
 }
 
 /// How many of the oldest and of the newest rows [`undecryptable_columns`] reads.
@@ -989,11 +990,11 @@ impl Encryptor {
         }
         let message = std::str::from_utf8(stored)
             .ok()
-            .filter(|text| JsonSerializer::load(text).is_ok());
+            .and_then(|text| JsonSerializer::load(text).ok());
         match message {
-            Some(text) => {
+            Some(message) => {
                 let provider = self.provider(deterministic, own, &ctx);
-                key_provider::decrypt_with(self.codec(), provider, text)
+                key_provider::open_with(self.codec(), provider, &message)
             }
             None if support_unencrypted.unwrap_or(self.support_unencrypted) => Ok(stored.to_vec()),
             None => Err(EncryptionError::of(

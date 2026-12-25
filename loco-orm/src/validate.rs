@@ -862,7 +862,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     #[must_use]
     pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
         self.draft
-            .__effective(C::NAME)
+            .effective(C::NAME)
             .and_then(|bind| <C::Type as crate::types::SqlType>::from_bind(&bind))
     }
 
