@@ -304,16 +304,14 @@ pub(crate) mod tera_functions {
     fn flash(kwargs: Kwargs, _: &State<'_>) -> TeraResult<Value> {
         let data = current();
         let messages = data.as_ref().map(|data| &data.m);
-        match kwargs.get::<String>("key")? {
-            Some(key) => {
-                let message = messages.and_then(|messages| messages.get(&key));
-                Ok(Value::from(message.map_or("", String::as_str)))
-            }
-            None => Ok(messages.map_or_else(
-                || Value::from_serializable(&BTreeMap::<String, String>::new()),
-                Value::from_serializable,
-            )),
+        if let Some(key) = kwargs.get::<String>("key")? {
+            let message = messages.and_then(|messages| messages.get(&key));
+            return Ok(Value::from(message.map_or("", String::as_str)));
         }
+        Ok(messages.map_or_else(
+            || Value::from_serializable(&BTreeMap::<String, String>::new()),
+            Value::from_serializable,
+        ))
     }
 
     /// `old(name="title", default="")`: the submitted value before the
