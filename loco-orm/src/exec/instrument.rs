@@ -2,10 +2,10 @@
 //! reported to the hooks registered on its `Db`, with its binds, timing and outcome.
 
 use std::panic::Location;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::ast::{AssociationUse, Statement};
+use crate::ast::{AssociationUse, SqlText, Statement};
 use crate::error::{Dialect, Error, Result};
 use crate::query::listed::{Key as ListKey, Positions};
 use crate::types::Value;
@@ -21,6 +21,7 @@ type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 /// A subscriber whose error comes back to the caller of the statement (a Rails subscriber that raises).
 type FallibleHook = Arc<dyn Fn(&StatementEvent<'_>) -> Result<()> + Send + Sync>;
 
+type Wants = Arc<dyn Fn() -> bool + Send + Sync>;
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
 type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
@@ -193,6 +194,14 @@ impl DynamicCallbacks {
     }
 }
 
+/// A subscriber of statements.
+#[derive(Clone)]
+struct Listener {
+    hook: Hook,
+    /// Asked before a statement, whether the hook wants its details; without it, always.
+    wants: Option<Wants>,
+}
+
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
@@ -209,7 +218,7 @@ pub struct Hooks {
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
     pub dynamic: DynamicCallbacks,
     /// Shared, so that a statement takes the hooks it calls along without copying the list.
-    list: RwLock<Arc<Vec<Hook>>>,
+    list: RwLock<Arc<Vec<Listener>>>,
     fallible: RwLock<Arc<Vec<FallibleHook>>>,
     /// Whether `list` or `fallible` holds a subscriber: read on every statement, so it is kept beside them
     /// instead of taking both locks (the fast path when nothing listens).
@@ -770,7 +779,7 @@ impl Hooks {
                 .list
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            Arc::make_mut(&mut *list).retain(|h| !Arc::ptr_eq(h, hook));
+            Arc::make_mut(&mut *list).retain(|listener| !Arc::ptr_eq(&listener.hook, hook));
             list.is_empty()
         };
         let any = !none_left
@@ -784,6 +793,18 @@ impl Hooks {
     }
 
     pub fn add(&self, hook: Hook) {
+        self.listen(Listener { hook, wants: None });
+    }
+
+    /// Register a hook that gets a statement's details only when `wants` says so.
+    pub fn add_when(&self, wants: Wants, hook: Hook) {
+        self.listen(Listener {
+            hook,
+            wants: Some(wants),
+        });
+    }
+
+    fn listen(&self, listener: Listener) {
         super::erased::track_sources();
         Arc::make_mut(
             &mut *self
@@ -791,7 +812,7 @@ impl Hooks {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
         )
-        .push(hook);
+        .push(listener);
         self.listening
             .store(true, std::sync::atomic::Ordering::Release);
     }
@@ -997,7 +1018,7 @@ impl Hooks {
         }
     }
 
-    fn snapshot(&self) -> Arc<Vec<Hook>> {
+    fn snapshot(&self) -> Arc<Vec<Listener>> {
         match self.list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -1011,6 +1032,12 @@ impl Hooks {
         }
     }
 
+    /// Whether a hook wants the details of the statement about to be sent.
+    fn wants_details(&self) -> bool {
+        let wanted = |listener: &Listener| listener.wants.as_ref().is_none_or(|wants| wants());
+        self.snapshot().iter().any(wanted) || !self.snapshot_fallible().is_empty()
+    }
+
     fn active(&self) -> bool {
         self.listening.load(std::sync::atomic::Ordering::Acquire)
     }
@@ -1021,11 +1048,29 @@ impl Hooks {
         if !self.active() || statement.internal {
             return None;
         }
-        let binds = statement
-            .binds
-            .iter()
-            .map(crate::types::Bind::to_value)
-            .collect::<Option<Vec<_>>>()?;
+        let detailed = self.wants_details();
+        let binds = if detailed {
+            statement
+                .binds
+                .iter()
+                .map(crate::types::Bind::to_value)
+                .collect::<Option<Vec<_>>>()?
+        } else if statement.binds.iter().all(crate::types::Bind::has_value) {
+            Vec::new()
+        } else {
+            return None;
+        };
+        let span = tracing::info_span!(
+            target: "loco_orm::span",
+            "sql.orm",
+            otel.kind = "client",
+            db.system = dialect_name(dialect),
+            db.statement = &*crate::driver::literals::loggable(&statement.sql, Some(dialect)),
+        );
+        let trace = (detailed || !span.is_disabled()).then(|| {
+            let source = super::erased::current_source();
+            Box::new(Trace { source, span })
+        });
         Some(Pending {
             hooks: Arc::clone(self),
             sql: statement.sql.clone(),
@@ -1033,20 +1078,12 @@ impl Hooks {
             dialect,
             started: Instant::now(),
             asynchronous: statement.asynchronous,
+            detailed,
             lock_wait: None,
             label: statement.label,
             transaction: None,
             receiver: statement.receiver.clone(),
-            trace: Some(Box::new(Trace {
-                source: super::erased::current_source(),
-                span: tracing::info_span!(
-                    target: "loco_orm::span",
-                    "sql.orm",
-                    otel.kind = "client",
-                    db.system = dialect_name(dialect),
-                    db.statement = &*crate::driver::literals::loggable(&statement.sql, Some(dialect)),
-                ),
-            })),
+            trace,
         })
     }
 
@@ -1093,18 +1130,20 @@ impl Hooks {
         if !self.active() {
             return None;
         }
+        let detailed = self.wants_details();
         Some(Pending {
             hooks: Arc::clone(self),
-            sql: sql.into(),
+            sql: control_text(sql),
             binds: Vec::new(),
             dialect,
             started: Instant::now(),
             asynchronous: false,
+            detailed,
             lock_wait: None,
             label: None,
             transaction: None,
             receiver: None,
-            trace: super::erased::current_source().map(|at| {
+            trace: (detailed.then(super::erased::current_source).flatten()).map(|at| {
                 Box::new(Trace {
                     source: Some(at),
                     span: tracing::Span::none(),
@@ -1114,14 +1153,24 @@ impl Hooks {
     }
 }
 
+/// `sql`, a transaction-control statement, without a copy of the ones every transaction sends.
+fn control_text(sql: &str) -> SqlText {
+    static KEPT: LazyLock<[SqlText; 3]> =
+        LazyLock::new(|| ["BEGIN", "COMMIT", "ROLLBACK"].map(SqlText::from));
+    KEPT.iter()
+        .find(|kept| kept.as_str() == sql)
+        .map_or_else(|| sql.into(), SqlText::kept)
+}
+
 /// A statement in flight.
 pub struct Pending {
     hooks: Arc<Hooks>,
-    sql: crate::ast::SqlText,
+    sql: SqlText,
     binds: Vec<Value>,
     dialect: Dialect,
     started: Instant,
     asynchronous: bool,
+    detailed: bool,
     lock_wait: Option<Duration>,
     label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
@@ -1142,6 +1191,12 @@ impl Pending {
     pub const fn in_transaction(mut self, id: Option<u64>) -> Self {
         self.transaction = id;
         self
+    }
+
+    /// Whether a hook wants the statement's details, its wait for a connection among them.
+    #[must_use]
+    pub const fn is_detailed(&self) -> bool {
+        self.detailed
     }
 
     /// How long the statement waited for a pooled connection before it was sent.
@@ -1171,8 +1226,8 @@ impl Pending {
             .as_ref()
             .map_or_else(tracing::Span::none, |trace| trace.span.clone());
         span.in_scope(|| {
-            for hook in self.hooks.snapshot().iter() {
-                hook(&event);
+            for listener in self.hooks.snapshot().iter() {
+                (listener.hook)(&event);
             }
             self.hooks
                 .snapshot_fallible()
@@ -1400,6 +1455,12 @@ impl StatementEvent<'_> {
             NamePart::Whole(name) => Some(name.into()),
             NamePart::Model => Some(label.model.into()),
         }
+    }
+
+    /// Whether the ORM read the schema with this statement (Rails' `SCHEMA`).
+    #[must_use]
+    pub fn is_schema(&self) -> bool {
+        self.kind() == Some(crate::ast::StatementKind::Schema)
     }
 
     /// The statement's verb, when a model owns it.

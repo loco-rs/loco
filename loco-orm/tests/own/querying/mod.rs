@@ -15,6 +15,7 @@ mod support;
 
 mod binds;
 mod catalog;
+mod events;
 mod functions;
 mod keyed;
 mod listed;
