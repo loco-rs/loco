@@ -40,16 +40,17 @@ where
         event: &Event<'_>,
     ) -> fmt::Result {
         if event.metadata().target() == REQUEST_TARGET {
-            let mut fields = Fields::default();
-            event.record(&mut fields);
-            return match self.style {
-                Style::Plain => Ok(()),
-                Style::Json => writeln!(writer, "{}", fields.record),
-                Style::Rails => match serde_json::from_str::<RequestRecord>(&fields.record) {
-                    Ok(record) => writeln!(writer, "{}", record.block()),
-                    Err(_) => writeln!(writer, "{}", fields.record),
-                },
+            if self.style == Style::Plain {
+                return Ok(());
+            }
+            let mut record = Record {
+                rails: self.style == Style::Rails,
+                writer,
+                written: Ok(()),
             };
+            event.record(&mut record);
+            record.written?;
+            return record.writer.write_char('\n');
         }
         if self.style != Style::Rails {
             return self.inner.format_event(ctx, writer, event);
@@ -71,9 +72,33 @@ where
     }
 }
 
+/// Writes the `record` of a request's event without a copy of its own.
+struct Record<'a> {
+    rails: bool,
+    writer: Writer<'a>,
+    written: fmt::Result,
+}
+
+impl tracing::field::Visit for Record<'_> {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if field.name() != "record" {
+            return;
+        }
+        let block = self
+            .rails
+            .then(|| serde_json::from_str::<RequestRecord>(value).ok())
+            .flatten()
+            .map(|record| record.block());
+        self.written = self.writer.write_str(block.as_deref().unwrap_or(value));
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+        self.record_str(field, &format!("{value:?}"));
+    }
+}
+
 #[derive(Default)]
 struct Fields {
-    record: String,
     message: String,
     rest: String,
 }
@@ -84,9 +109,6 @@ impl Fields {
         match field.name() {
             "message" => {
                 let _ = self.message.write_fmt(value);
-            }
-            "record" => {
-                let _ = self.record.write_fmt(value);
             }
             name => {
                 if !self.rest.is_empty() {

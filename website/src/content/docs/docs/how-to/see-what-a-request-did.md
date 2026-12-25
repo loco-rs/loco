@@ -31,6 +31,8 @@ Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
 
 `json` writes the same facts as one object per line, for a log aggregator.
 
+The text of SQL statements and their bound values are in the log in development and in tests, and at level `debug` or below. At `info` in production the line has their count and time only, `queries` and `db_ms`, as in Rails. To see the statements of a production app for a while, start it with `RUST_LOG=info,loco_rs::sql=debug`, or set `logger.level: debug`. When no log takes the text, Loco does not build it.
+
 A request refused with a `4xx` says why in its own line, at level `info`: `Error:`, `Caused by:` and `Details:` in `rails`, `error`, `error_causes` and `error_details` in `json`. Only a `5xx` also writes an event at level `error`, `controller_error`. To find refusals in a `json` log, look at `status`:
 
 ```sh

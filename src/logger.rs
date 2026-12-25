@@ -401,6 +401,33 @@ fn env_filter_for_app(
         .expect("logger initialization failed")
 }
 
+/// Whether an output at `level` has the text of the statements the app runs,
+/// decided as [`env_filter_for_app`] does.
+pub(crate) fn logs_statements(override_filter: Option<&str>, level: &LogLevel) -> bool {
+    let from_env = std::env::var(EnvFilter::DEFAULT_ENV)
+        .ok()
+        .filter(|directives| EnvFilter::try_new(directives).is_ok());
+    logs_statements_with(from_env.as_deref().or(override_filter), level)
+}
+
+fn logs_statements_with(directives: Option<&str>, level: &LogLevel) -> bool {
+    let Some(directives) = directives else {
+        return matches!(level, LogLevel::Debug | LogLevel::Trace);
+    };
+    directives
+        .parse::<tracing_subscriber::filter::Targets>()
+        .map_or_else(
+            // Directives for spans or fields: the text may be wanted there.
+            |_| {
+                EnvFilter::try_new(directives)
+                    .ok()
+                    .and_then(|filter| filter.max_level_hint())
+                    .is_none_or(|most| most >= tracing::level_filters::LevelFilter::DEBUG)
+            },
+            |targets| targets.would_enable("loco_rs::sql", &tracing::Level::DEBUG),
+        )
+}
+
 /// Builds a single boxed tracing [`Layer`] for `make_writer` in the given
 /// [`Format`], with ANSI colouring toggled by `ansi` — the same layer [`init`]
 /// installs for stdout and the file appender.
@@ -501,6 +528,27 @@ mod tests {
     use super::*;
     #[cfg(loco_db)]
     use crate::tests_cfg::db::AppHook;
+
+    #[test]
+    fn statements_are_written_where_their_target_is_at_debug() {
+        for (directives, level, written) in [
+            (None, LogLevel::Info, false),
+            (None, LogLevel::Off, false),
+            (None, LogLevel::Debug, true),
+            (None, LogLevel::Trace, true),
+            (Some("info"), LogLevel::Debug, false),
+            (Some("info,loco_rs=debug"), LogLevel::Info, true),
+            (Some("info,loco_rs::sql=debug"), LogLevel::Info, true),
+            (Some("info,my_app=debug"), LogLevel::Info, false),
+            (Some("info,[request{id=1}]=debug"), LogLevel::Info, true),
+        ] {
+            assert_eq!(
+                logs_statements_with(directives, &level),
+                written,
+                "{directives:?} {level:?}"
+            );
+        }
+    }
 
     // A `MakeWriter` that captures everything written to it in an in-memory
     // buffer so we can inspect the *shape* of the formatted output produced

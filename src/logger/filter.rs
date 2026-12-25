@@ -62,6 +62,8 @@ pub struct ParameterFilter {
     /// For each byte, the parts it can be the first and the second byte of, a
     /// bit each: most places in a name are ruled out by one look.
     starts: [[u16; 2]; 256],
+    /// Whether a field of the request log's own line has a filtered name.
+    in_a_record: bool,
 }
 
 impl Default for ParameterFilter {
@@ -76,6 +78,7 @@ impl ParameterFilter {
         let mut filter = Self {
             parts: Vec::new(),
             starts: [[0; 2]; 256],
+            in_a_record: false,
         };
         for part in parts {
             filter.push(part.as_ref());
@@ -98,7 +101,30 @@ impl ParameterFilter {
             Some(&second) => mark(second, 1),
             None => (0..=u8::MAX).for_each(|any| mark(any, 1)),
         }
+        self.in_a_record |= crate::instrumentation::RECORD_FIELDS
+            .iter()
+            .any(|field| field.contains(&part));
         self.parts.push(part);
+    }
+
+    pub(crate) const fn hides_a_record_field(&self) -> bool {
+        self.in_a_record
+    }
+
+    /// [`matches`](Self::matches) for the name of a header, in lower case:
+    /// `x-api-key` is `x_api_key`.
+    pub(crate) fn matches_header(&self, name: &str) -> bool {
+        if !name.contains('-') {
+            return self.matches(name);
+        }
+        let mut short = [0; 64];
+        let Some(copy) = short.get_mut(..name.len()) else {
+            return self.matches(&name.replace('-', "_"));
+        };
+        for (to, from) in copy.iter_mut().zip(name.bytes()) {
+            *to = if from == b'-' { b'_' } else { from };
+        }
+        self.find(copy, 0, |_| true).is_some()
     }
 
     /// This filter without `part`.
@@ -154,7 +180,7 @@ impl ParameterFilter {
 
     /// [`line`](Self::line); with `listed`, a bare `name: some words` is a
     /// field too, up to the next one, as the `pretty` format writes them.
-    fn scan<'a>(&self, line: &'a str, listed: bool) -> Cow<'a, str> {
+    pub(crate) fn scan<'a>(&self, line: &'a str, listed: bool) -> Cow<'a, str> {
         let bytes = line.as_bytes();
         let mut out = String::new();
         let mut copied = 0;
@@ -645,6 +671,7 @@ impl<'a, W: MakeWriter<'a>> MakeWriter<'a> for Filtered<W> {
         FilteredWriter {
             writer: self.writer.make_writer(),
             listed: self.listed,
+            record: false,
         }
     }
 
@@ -652,6 +679,7 @@ impl<'a, W: MakeWriter<'a>> MakeWriter<'a> for Filtered<W> {
         FilteredWriter {
             writer: self.writer.make_writer_for(meta),
             listed: self.listed,
+            record: crate::instrumentation::is_record(meta),
         }
     }
 }
@@ -662,6 +690,8 @@ impl<'a, W: MakeWriter<'a>> MakeWriter<'a> for Filtered<W> {
 pub struct FilteredWriter<W> {
     writer: W,
     listed: bool,
+    /// The event is a request's record, whose JSON was written without secrets.
+    record: bool,
 }
 
 impl<W: Write> Write for FilteredWriter<W> {
@@ -671,6 +701,9 @@ impl<W: Write> Write for FilteredWriter<W> {
     }
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
+        if self.record && data.starts_with(b"{") {
+            return self.writer.write_all(data);
+        }
         // Lossy only when it has to be: the check alone is much faster.
         let line =
             std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
@@ -747,6 +780,29 @@ mod tests {
         assert_eq!(LOOKED_FOR.get(), 0);
         filtered(r#"{"method":"GET","api_token":"abc","status":200}"#);
         assert_eq!(LOOKED_FOR.get(), 1);
+    }
+
+    #[test]
+    fn a_header_is_matched_as_if_it_had_underscores() {
+        let filter = ParameterFilter::default();
+        for name in ["x-api-key", "x-csrf-token", "token", "x-Api-Key"] {
+            assert!(filter.matches_header(name), "{name}");
+        }
+        assert!(filter.matches_header(&format!("{}-api-key", "x".repeat(80))));
+        for name in ["accept", "x-request-id", "sec-websocket-version"] {
+            assert!(!filter.matches_header(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_filter_knows_when_it_names_a_field_of_the_request_log() {
+        assert!(!ParameterFilter::default().hides_a_record_field());
+        for part in ["remote_ip", "ip", "binds", "Duration"] {
+            assert!(
+                ParameterFilter::new([part]).hides_a_record_field(),
+                "{part}"
+            );
+        }
     }
 
     #[test]

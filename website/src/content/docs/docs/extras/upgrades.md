@@ -1271,6 +1271,8 @@ auth:
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
+**Production's request line has no SQL.** At level `info` outside development and tests, the line has the count and time of the statements, `queries` and `db_ms`, and no `sql` with their text and bound values. If you read `sql` from the log of an earlier 2.0 version, set `logger.level: debug` or start the app with `RUST_LOG=info,loco_rs::sql=debug`.
+
 **A refused request is one log line.** With `format: json` or `rails`, a `4xx` no longer writes a `controller_error` event at level `error`. The reason is in the line of the request, at level `info`, as `error`, `error_details` and `error_causes`. An alert that counts `controller_error` now counts server errors only; to count refusals, look at `status` in the lines whose `event` is `request`.
 
 **Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`. Strings and numbers written into raw SQL are `[FILTERED]` too, and the `sqlx::query` target logs nothing any more, slow statements included; the `loco_orm::sql` lines take its place. See [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).

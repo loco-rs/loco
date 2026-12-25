@@ -253,6 +253,45 @@ async fn json_format_writes_one_object_per_request() {
     assert_eq!(record["sql"][0]["name"], "Note Load");
 }
 
+/// What production writes: the count and time of the statements, their text
+/// only at debug level.
+#[tokio::test]
+async fn production_leaves_the_text_of_statements_to_the_debug_level() {
+    use crate::logger::LogLevel;
+    for (level, with_text) in [(LogLevel::Info, false), (LogLevel::Debug, true)] {
+        let mut ctx = context(Format::Json, Environment::Production).await;
+        ctx.config.logger.level = level;
+        let (_, _, log) = serve(&ctx, &Format::Json, patch_request()).await;
+        assert_eq!(log.lines().count(), 1, "{log}");
+        let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+        assert_eq!(record["queries"], 2);
+        assert!(record["db_ms"].as_f64().is_some_and(|ms| ms > 0.0), "{log}");
+        assert_eq!(record["params"]["title"], "new");
+        assert_eq!(record["jobs"][0], "NotifyJob (note 1)");
+        assert_eq!(record.get("sql").is_some(), with_text, "{log}");
+        assert_eq!(log.contains("SELECT"), with_text, "{log}");
+
+        let (_, _, log) = serve(&ctx, &Format::Rails, patch_request()).await;
+        assert!(log.contains(", 2 queries | Jobs: 1)"), "{log}");
+        assert_eq!(log.contains("Note Load ("), with_text, "{log}");
+        assert!(!log.contains("more statements"), "{log}");
+    }
+}
+
+/// Only Loco's own event is written as it is: an app's event with the same
+/// target is searched like any line.
+#[tokio::test]
+async fn an_event_that_only_looks_like_the_record_is_filtered() {
+    let buffer = Buffer::default();
+    let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(
+        crate::logger::init_layer(buffer.clone(), &Format::Json, false),
+    ));
+    let record = r#"{"password":"hunter2"}"#;
+    tracing::info!(target: "loco_rs::request", record);
+    drop(guard);
+    assert_eq!(buffer.text().trim(), r#"{"password":"[FILTERED]"}"#);
+}
+
 /// A layer that asks which request a line belongs to, as an exporter does.
 struct Asks(Arc<Mutex<Vec<serde_json::Value>>>);
 
@@ -714,6 +753,73 @@ async fn report(
     Err(crate::Error::string("it broke"))
 }
 
+/// Answers with all it was sent, in a statement's error and in its own.
+async fn echo(State(ctx): State<AppContext>, request: axum::extract::Request) -> Result<String> {
+    let (parts, body) = request.into_parts();
+    let body = axum::body::to_bytes(body, usize::MAX).await.expect("body");
+    let body = String::from_utf8_lossy(&body);
+    let error = loco_orm::raw::execute(&format!(
+        "SELECT 'path {}', nope FROM \"{}\"",
+        parts.uri.path().replace('/', " "),
+        body.replace('"', "'")
+    ))
+    .run()
+    .on(&ctx.db)
+    .await
+    .expect_err("no such table");
+    tracing::warn!("{error}");
+    Err(crate::Error::Unauthorized(format!(
+        "{} {:?} {body} {error}",
+        parts.uri, parts.headers
+    )))
+}
+
+/// Secrets in the headers, the query, the path and nested in the body, all of
+/// them named again by a statement's error and by the error answered.
+fn echoes() -> Vec<(&'static str, Request<Body>)> {
+    let nested = format!(
+        r#"{{"title":"shown-title","note":"about {PASSWORD}","user":{{"logins":[{{"password":"{PASSWORD}"}}],"token":{{"value":["{TOKEN}"]}}}},"card_number":4111222233334444}}"#
+    );
+    let request = |path: &str, body: &str| {
+        Request::post(path.to_string())
+            .header("content-type", "application/json")
+            .header("content-length", body.len())
+    };
+    vec![
+        (
+            "headers",
+            request("/leak/echo/shown-id", "{}")
+                .header("x-api-key", TOKEN)
+                .header("x-request-id", TOKEN)
+                .header("proxy-authorization", format!("Bearer {PASSWORD}"))
+                .header("cookie", format!("theme=dark; csrf_token={PIN}"))
+                .body(Body::from("{}"))
+                .expect("request"),
+        ),
+        (
+            "query",
+            request(
+                &format!("/leak/echo/{PASSWORD}?user%5Bpassword%5D={PASSWORD}&token={TOKEN}&again={PIN}&otp={PIN}&page=shown-page"),
+                "{}",
+            )
+            .body(Body::from("{}"))
+            .expect("request"),
+        ),
+        (
+            "path",
+            request(&format!("/leak/reset/{TOKEN}"), "{}")
+                .body(Body::from("{}"))
+                .expect("request"),
+        ),
+        (
+            "body",
+            request("/leak/echo/shown-id", &nested)
+                .body(Body::from(nested.clone()))
+                .expect("request"),
+        ),
+    ]
+}
+
 /// Every way a secret got into text: the request that causes it.
 fn leaks() -> Vec<(&'static str, Request<Body>)> {
     let json = "application/json";
@@ -759,7 +865,9 @@ fn leaking_router(ctx: &AppContext) -> Router {
         .route("/leak/headers_error", route(post(headers_error)))
         .route("/leak/headers_panic", route(post(headers_panic)))
         .route("/leak/credential", route(post(credential)))
-        .route("/leak/report", route(post(report)));
+        .route("/leak/report", route(post(report)))
+        .route("/leak/echo/{id}", route(post(echo)))
+        .route("/leak/reset/{reset_token}", route(post(echo)));
     let catch = crate::controller::middleware::catch_panic::CatchPanic { enable: true };
     let router =
         crate::controller::middleware::MiddlewareLayer::apply(&catch, router).expect("layer");
@@ -780,8 +888,22 @@ impl crate::error_reporter::ErrorSink for Reported {
 }
 
 async fn assert_nothing_leaks(format: Format, environment: Environment) {
+    for level in [
+        crate::logger::LogLevel::Debug,
+        crate::logger::LogLevel::Info,
+    ] {
+        assert_nothing_leaks_at(level, format.clone(), environment.clone()).await;
+    }
+}
+
+async fn assert_nothing_leaks_at(
+    level: crate::logger::LogLevel,
+    format: Format,
+    environment: Environment,
+) {
     crate::logger::filter::install(None);
     let mut ctx = context(format.clone(), environment.clone()).await;
+    ctx.config.logger.level = level;
     ctx.errors =
         crate::error_reporter::ErrorReporter::new(vec!["log".to_string(), "reported".to_string()]);
     let reported = Reported::default();
@@ -789,7 +911,7 @@ async fn assert_nothing_leaks(format: Format, environment: Environment) {
     ctx.config.credentials =
         crate::credentials::Credentials::from_yaml(&format!("gateway:\n  pin: {PIN}\n"))
             .expect("credentials");
-    for (path, request) in leaks() {
+    for (path, request) in leaks().into_iter().chain(echoes()) {
         let buffer = Buffer::default();
         let subscriber = tracing_subscriber::registry()
             .with(crate::logger::init_layer(buffer.clone(), &format, false))
@@ -826,6 +948,15 @@ async fn assert_nothing_leaks(format: Format, environment: Environment) {
         if matches!(format, Format::Json) {
             for line in log.lines() {
                 serde_json::from_str::<serde_json::Value>(line).expect(line);
+            }
+            for shown in ["shown-title", "shown-page", "shown-id"] {
+                let sent = match path {
+                    "body" => shown != "shown-page",
+                    "query" => shown == "shown-page",
+                    "headers" => shown == "shown-id",
+                    _ => false,
+                };
+                assert!(!sent || log.contains(shown), "{shown} from {path}:\n{log}");
             }
         }
     }

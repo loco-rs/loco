@@ -8,7 +8,7 @@ use loco_orm::{
     Db,
 };
 
-use super::{add_sql, filter, is_collecting, SqlEntry};
+use super::{add_sql, count_sql, filter, recording, Recording, SqlEntry};
 use crate::{
     bgworker::execution::request_id, config::Config, controller::RouteInfo,
     environment::Environment, logger::Format,
@@ -109,8 +109,10 @@ pub fn install(db: &Db, config: &Config, environment: &Environment) {
 /// One statement: into the current request's record, else (a job, a task) its
 /// own debug line.
 fn statement(event: &StatementEvent<'_>, print: bool) {
-    let collecting = is_collecting();
-    if !(collecting || print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG)) {
+    let recording = recording();
+    if recording.is_none()
+        && !(print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG))
+    {
         return;
     }
     // Rails leaves schema lookups out, and the request block is about queries.
@@ -121,18 +123,22 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     if name.as_deref() == Some("SCHEMA") {
         return;
     }
+    let ms = event.elapsed().as_secs_f64() * 1000.0;
+    if recording == Some(Recording::Count) {
+        return count_sql(ms);
+    }
     let entry = SqlEntry {
         name: name.unwrap_or_else(|| "SQL".to_string()),
         sql: event.loggable_sql().into_owned(),
         binds: binds(event),
-        ms: event.elapsed().as_secs_f64() * 1000.0,
+        ms,
         cached: event.cached(),
         source: event.source().and_then(app_source),
         error: event
             .error()
             .map(|error| super::scrub::text(&error.to_string())),
     };
-    if collecting {
+    if recording.is_some() {
         add_sql(entry);
     } else {
         tracing::debug!(target: "loco_rs::sql", "  {}", entry.line());
