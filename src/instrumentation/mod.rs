@@ -41,6 +41,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tracing::Instrument as _;
 
+use record::Millis;
 pub use record::RequestRecord;
 #[cfg(loco_db)]
 pub use record::SqlEntry;
@@ -160,13 +161,42 @@ fn every_log_is_structured(config: &Config) -> bool {
     formats.peek().is_some() && formats.all(|format| matches!(format, Format::Rails | Format::Json))
 }
 
-/// Whether the request being served gets its line in every log, also when it
-/// did not fail.
-pub fn every_log_has_the_line() -> bool {
+/// Who reads about the error a request is answered with, so that no more is
+/// written than is read.
+#[derive(Clone, Copy)]
+pub struct Readers {
+    /// The error is an event of its own: some log has no line for the request.
+    pub event: bool,
+    /// The request's record gets the message.
+    pub message: bool,
+    /// The request's line has the details and causes too.
+    pub details: bool,
+}
+
+/// The readers of an error answered with a `5xx`, or else with a `4xx`. As in
+/// Rails, the request's line says why, once. The details of a `4xx` may show
+/// what the client sent, so they are only where statements are.
+pub fn readers_of_an_error(server_error: bool) -> Readers {
+    let written = if server_error {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR)
+    } else {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
+    };
     CURRENT
-        .try_with(|state| state.collect && state.in_every_log)
-        .unwrap_or(false)
-        && tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
+        .try_with(|state| {
+            let by_line = written && state.collect && state.in_every_log;
+            Readers {
+                event: !by_line,
+                // The error reporter reads that of a `5xx`.
+                message: state.collect || server_error,
+                details: by_line && (server_error || state.statements),
+            }
+        })
+        .unwrap_or(Readers {
+            event: true,
+            message: false,
+            details: false,
+        })
 }
 
 /// Whether the request log has the text of statements: in development, in
@@ -211,11 +241,16 @@ fn recording() -> Option<Recording> {
 }
 
 #[cfg(loco_db)]
-fn count_sql(ms: f64) {
+fn count_sql(ms: Millis) {
     collecting(|record| {
         record.queries += 1;
         record.db_ms += ms;
     });
+}
+
+#[cfg(loco_db)]
+fn sql_failed(sql: &str) {
+    collecting(|record| record.error_sql = Some(sql.to_string()));
 }
 
 #[cfg(loco_db)]
@@ -285,14 +320,14 @@ pub fn mail_delivered(subject: &str, started: Instant) {
     collecting(|record| {
         record.mails.push(format!(
             "Delivered mail: {subject} ({:.1}ms)",
-            millis(started)
+            Millis::since(started).as_f64()
         ));
     });
 }
 
 /// Count `started.elapsed()` as time spent rendering views.
 pub fn view_rendered(started: Instant) {
-    collecting(|record| *record.views_ms.get_or_insert(0.0) += millis(started));
+    collecting(|record| *record.views_ms.get_or_insert_default() += Millis::since(started));
 }
 
 /// Remember where the error being raised comes from.
@@ -303,7 +338,9 @@ pub fn error_raised(at: &'static Location<'static>) {
         return;
     }
     let _ = CURRENT.try_with(|state| {
-        state.record().error_source = Some(format!("{}:{}", at.file(), at.line()));
+        let mut record = state.record();
+        record.error_source = None;
+        record.raised = Some(at);
     });
 }
 
@@ -325,6 +362,22 @@ pub fn error_answered(message: String, details: Option<(String, Option<String>)>
             };
         }
     });
+}
+
+/// The current request panicked, and has been answered: its line has the
+/// message where no event has it.
+pub fn panicked(message: &str) {
+    if readers_of_an_error(true).details {
+        let _ = CURRENT.try_with(|state| {
+            let mut record = state.record();
+            // In development the panic hook left it as the error.
+            let told = record
+                .error
+                .as_deref()
+                .is_some_and(|error| error.starts_with("panic: "));
+            record.error_details = (!told).then(|| format!("panic: {message}"));
+        });
+    }
 }
 
 /// An error report's context with filtered names masked, and the values the
@@ -373,10 +426,6 @@ pub fn request_context() -> Option<Map<String, Value>> {
             context
         })
         .ok()
-}
-
-fn millis(started: Instant) -> f64 {
-    started.elapsed().as_secs_f64() * 1000.0
 }
 
 /// What the outermost layer needs to observe requests.
@@ -447,7 +496,7 @@ impl Finish {
             && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
         let mut record = self.state.record();
         record.status = status;
-        record.duration_ms = millis(self.started);
+        record.duration_ms = Millis::since(self.started);
         if record.request_id.is_none() {
             record.request_id = response
                 .get("x-request-id")
@@ -459,6 +508,15 @@ impl Finish {
         record.level = if status >= 500 { "ERROR" } else { "INFO" }.into();
         if record.remote_ip.is_none() {
             record.remote_ip = self.state.socket.map(|ip| ip.to_string());
+        }
+        if let Some(at) = record.raised
+            && record.error_source.is_none()
+            && (status >= 500 || (status >= 400 && self.state.statements))
+        {
+            record.error_source = Some(format!("{}:{}", at.file(), at.line()));
+        }
+        if status < 500 {
+            record.error_sql = None;
         }
         if !enabled {
             return;

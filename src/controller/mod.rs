@@ -116,7 +116,7 @@ pub fn bad_request<T: Into<String>, U>(msg: T) -> Result<U> {
 pub fn not_found<T>() -> Result<T> {
     Err(Error::NotFound)
 }
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 /// Structure representing details about an error.
 pub struct ErrorDetail {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -350,8 +350,10 @@ fn written(text: std::fmt::Arguments<'_>) -> String {
 
 /// What the log says about an error a request is answered with.
 struct Explained {
+    readers: crate::instrumentation::Readers,
     message: String,
-    /// The `Debug` form. That of an `HttpError` or a wrapper holds its causes.
+    /// The `Debug` form, which may show what the client sent. That of an
+    /// `HttpError` or a wrapper holds its causes. Empty when nobody reads it.
     details: String,
     /// An app's `HttpError` usually wraps the real failure (`#[from]
     /// loco_orm::Error`); its `Display` is only the outer message, so the chain
@@ -360,28 +362,51 @@ struct Explained {
 }
 
 impl Explained {
-    fn of(err: &Error) -> Self {
-        let (message, details, causes) = match err {
-            Error::WithBacktrace { inner, .. } => (
-                written(format_args!("{inner}")),
-                written(format_args!("{inner:?}")),
-                None,
-            ),
-            Error::Http(inner) => (
-                written(format_args!("{inner}")),
-                written(format_args!("{inner:?}")),
-                source_chain(inner.as_ref()),
-            ),
-            err => (
-                written(format_args!("{err}")),
-                written(format_args!("{err:?}")),
-                None,
-            ),
+    /// Only what somebody reads is written: `None` when nobody does.
+    fn of(err: &Error, status: StatusCode) -> Option<Self> {
+        let mut readers = crate::instrumentation::readers_of_an_error(status.is_server_error());
+        readers.event = readers.event && tracing::enabled!(tracing::Level::ERROR);
+        if !(readers.event || readers.message) {
+            return None;
+        }
+        let mut explained = Self {
+            readers,
+            message: String::new(),
+            details: String::new(),
+            causes: None,
         };
-        Self {
-            message: scrub::owned(message),
-            details: scrub::owned(details),
-            causes: causes.map(scrub::owned),
+        let whole = readers.event || readers.details;
+        match err {
+            Error::Http(inner) => {
+                explained.message = written(format_args!("{inner}"));
+                if whole {
+                    explained.details = written(format_args!("{inner:?}"));
+                    explained.causes = source_chain(inner.as_ref());
+                }
+            }
+            err => {
+                explained.message = written(format_args!("{err}"));
+                if whole {
+                    explained.details = written(format_args!("{err:?}"));
+                }
+            }
+        }
+        explained.message = scrub::owned(explained.message);
+        explained.details = scrub::owned(explained.details);
+        explained.causes = explained.causes.map(scrub::owned);
+        Some(explained)
+    }
+
+    /// Tells the readers.
+    fn tell(self) {
+        if self.readers.event {
+            self.log();
+        }
+        if self.readers.message {
+            crate::instrumentation::error_answered(
+                self.message,
+                self.readers.details.then_some((self.details, self.causes)),
+            );
         }
     }
 
@@ -393,34 +418,25 @@ impl Explained {
             "controller_error"
         );
     }
-
-    /// The request's own line explains the error, with its details if `whole`.
-    fn answered(self, whole: bool) {
-        crate::instrumentation::error_answered(
-            self.message,
-            whole.then_some((self.details, self.causes)),
-        );
-    }
-}
-
-/// Whether an answer with `status` is explained by the line of its request
-/// alone, as in Rails: it is the client's doing, and every log has that line.
-fn explained_by_line(status: StatusCode) -> bool {
-    !status.is_server_error() && crate::instrumentation::every_log_has_the_line()
 }
 
 impl IntoResponse for Error {
     /// Convert an `Error` into an HTTP response.
     #[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
     fn into_response(self) -> Response {
-        let explained = Explained::of(&self);
-        let unauthorized = match &self {
-            Self::Unauthorized(err) => Some(err.clone()),
-            _ => None,
+        let error = match self {
+            Self::WithBacktrace { inner, backtrace } => {
+                // Not on stdout: a command (`eval 'app.get(..)'`) prints its result there.
+                crate::say::say_err!("\n{}", scrub::text(&inner.to_string()).red().underline());
+                let _ = backtrace::print_backtrace(&backtrace);
+                // The wrapped error answers and is logged as if it had none.
+                return (*inner).into_response();
+            }
+            error => error,
         };
-        let refused_body = matches!(self, Self::JsonRejection(_) | Self::AxumFormRejection(_));
+        let refused_body = matches!(error, Self::JsonRejection(_) | Self::AxumFormRejection(_));
         #[cfg(loco_db)]
-        let busy = match &self {
+        let busy = match &error {
             Self::Orm(e) | Self::Model(ModelError::Orm(e)) => {
                 matches!(**e, loco_orm::Error::PasswordQueueFull { .. })
             }
@@ -431,7 +447,7 @@ impl IntoResponse for Error {
 
         #[cfg(loco_db)]
         let mut refused = None;
-        let public_facing_error = match self {
+        let (status, detail) = match &error {
             Self::NotFound => (
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
@@ -443,7 +459,7 @@ impl IntoResponse for Error {
                     "You do not have permission to access this resource",
                 ),
             ),
-            Self::CustomError(status_code, data) => (status_code, data),
+            Self::CustomError(status, detail) => (*status, detail.clone()),
             Self::Http(err) => (
                 err.status(),
                 ErrorDetail {
@@ -452,22 +468,11 @@ impl IntoResponse for Error {
                     errors: None,
                 },
             ),
-            Self::WithBacktrace { inner, backtrace } => {
-                // Not on stdout: a command (`eval 'app.get(..)'`) prints its result there.
-                crate::say::say_err!("\n{}", scrub::text(&inner.to_string()).red().underline());
-                let _ = backtrace::print_backtrace(&backtrace);
-                // Delegate to the wrapped error's own response so the real HTTP
-                // status is preserved (e.g. internal errors stay 500) instead of
-                // being flattened to 400 whenever a backtrace was captured.
-                let response = (*inner).into_response();
-                if !explained_by_line(response.status()) {
-                    explained.log();
-                }
-                return response;
-            }
+            // Answered above.
+            Self::WithBacktrace { .. } => return error.into_response(),
             Self::BadRequest(err) => (
                 StatusCode::BAD_REQUEST,
-                ErrorDetail::new("Bad Request", &err),
+                ErrorDetail::new("Bad Request", err),
             ),
             Self::JsonRejection(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "json rejection");
@@ -488,7 +493,7 @@ impl IntoResponse for Error {
                 (err.status(), ErrorDetail::with_reason(reason))
             }
 
-            Self::Validation(ref errors) => validation_error_response(errors),
+            Self::Validation(errors) => validation_error_response(errors),
 
             #[cfg(loco_db)]
             Self::Model(ModelError::EntityNotFound) => (
@@ -501,7 +506,7 @@ impl IntoResponse for Error {
                 ErrorDetail::new("conflict", "Resource already exists"),
             ),
             #[cfg(loco_db)]
-            Self::Model(ModelError::Validation(ref errors)) => validation_error_response(errors),
+            Self::Model(ModelError::Validation(errors)) => validation_error_response(errors),
 
             // --- Internal / infrastructure errors: deliberately no `_` arm.
             //
@@ -546,9 +551,9 @@ impl IntoResponse for Error {
             ),
 
             #[cfg(loco_db)]
-            Self::Orm(ref err) => orm_error_response(err, &mut refused),
+            Self::Orm(err) => orm_error_response(err, &mut refused),
             #[cfg(loco_db)]
-            Self::Model(ModelError::Orm(ref err)) => orm_error_response(err, &mut refused),
+            Self::Model(ModelError::Orm(err)) => orm_error_response(err, &mut refused),
 
             // Other `ModelError` variants are internal/infrastructure errors
             // (DB, generic `Any`, free-form `Message`, and, when `auth`
@@ -584,15 +589,15 @@ impl IntoResponse for Error {
             ),
         };
 
-        let (status, detail) = public_facing_error;
-        let by_line = explained_by_line(status);
-        if !by_line {
-            explained.log();
-            if let Some(err) = unauthorized {
+        if let Some(explained) = Explained::of(&error, status) {
+            let event = explained.readers.event;
+            explained.tell();
+            if let Self::Unauthorized(err) = &error
+                && event
+            {
                 tracing::warn!(err);
             }
         }
-        explained.answered(by_line);
         #[cfg(loco_db)]
         let written = refused.map(|errors| {
             Json(RefusedWrite {

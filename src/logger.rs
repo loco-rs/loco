@@ -4,7 +4,10 @@ mod fields;
 pub mod filter;
 mod lines;
 
-use std::sync::OnceLock;
+use std::{
+    io::Stdout,
+    sync::{Arc, Once, OnceLock},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_variant::to_variant_name;
@@ -120,6 +123,30 @@ const NO_SPANS: &str = "loco_rs::span=off,loco_orm::span=off";
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
 static DEV_LOG_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
+
+/// The lines for the console.
+static CONSOLE: OnceLock<Arc<lines::Lines<Stdout>>> = OnceLock::new();
+
+fn console() -> &'static Arc<lines::Lines<Stdout>> {
+    CONSOLE.get_or_init(|| Arc::new(lines::Lines::new(std::io::stdout())))
+}
+
+/// Leaves writing the console's lines to a thread of its own until the guard is
+/// dropped, which writes the last ones; a panic writes those there are before
+/// its message, since it may abort the process.
+pub(crate) fn batch() -> Option<lines::Batch<Stdout>> {
+    static FLUSHED: Once = Once::new();
+    // No layer writes to the console.
+    let console = CONSOLE.get()?;
+    FLUSHED.call_once(|| {
+        let next = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            let _ = console.flush();
+            next(panic);
+        }));
+    });
+    console.batch()
+}
 
 ///
 /// Tracing filtering rules:
@@ -291,7 +318,7 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
             init_layer(std::io::stderr, &config.format, colour())
         } else {
             init_layer(
-                lines::Lines::new(std::io::stdout()),
+                lines::Shared(Arc::clone(console())),
                 &config.format,
                 colour(),
             )

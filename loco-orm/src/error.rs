@@ -255,7 +255,7 @@ pub struct Violation {
 }
 
 /// An error the database returned that has no dedicated variant.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DatabaseError {
     /// SQLSTATE (PostgreSQL) or extended result code (SQLite), as text.
     pub code: Option<String>,
@@ -271,6 +271,18 @@ pub struct DatabaseError {
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
     /// known (a connect, a migration reading the catalog).
     pub connection_pool: Option<u64>,
+}
+
+/// Without the pool: its number is an address, which means nothing in a log.
+impl fmt::Debug for DatabaseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DatabaseError")
+            .field("code", &self.code)
+            .field("message", &self.message)
+            .field("dialect", &self.dialect)
+            .field("statement", &self.statement)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Something a validation error is recorded on: a typed column constant. Every

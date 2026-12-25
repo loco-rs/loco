@@ -33,7 +33,7 @@ Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
 
 The text of SQL statements and their bound values are in the log in development and in tests, and at level `debug` or below. At `info` in production the line has their count and time only, `queries` and `db_ms`, as in Rails. To see the statements of a production app for a while, start it with `RUST_LOG=info,loco_rs::sql=debug`, or set `logger.level: debug`. When no log takes the text, Loco does not build it.
 
-A request refused with a `4xx` says why in its own line, at level `info`: `Error:`, `Caused by:` and `Details:` in `rails`, `error`, `error_causes` and `error_details` in `json`. Only a `5xx` also writes an event at level `error`, `controller_error`. To find refusals in a `json` log, look at `status`:
+A failed request says why in its own line and nowhere else. A `4xx` is at level `info` and has `error` (`Error:` in `rails`). A `5xx` is at level `error` and also has `error_details`, `error_causes`, `error_source`, the line that raised it, and `error_sql`, the statement that failed without its bound values. In development and in tests a `4xx` has its details too; in production they are left out, since they may show what the client sent. To find refusals in a `json` log, look at `status`:
 
 ```sh
 jq -c 'select(.event == "request" and .status >= 400)' log/development.jsonl

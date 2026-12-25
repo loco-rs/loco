@@ -191,7 +191,7 @@ fn a_request_allocates_no_more_than_it_did() {
     let [read, write, refused] = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 76 && write <= 126 && refused <= 127, "{counted}");
+    assert!(read <= 75 && write <= 124 && refused <= 118, "{counted}");
 }
 
 /// The last line written, in room it keeps.
@@ -238,5 +238,5 @@ fn a_logged_request_allocates_no_more_than_it_did() {
     assert_eq!(line["status"], 422);
     assert_eq!(line["queries"], 1);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 87 && write <= 146 && refused <= 135, "{counted}");
+    assert!(read <= 87 && write <= 146 && refused <= 132, "{counted}");
 }

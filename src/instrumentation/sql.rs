@@ -8,7 +8,7 @@ use loco_orm::{
     Db,
 };
 
-use super::{add_sql, count_sql, filter, recording, Recording, SqlEntry};
+use super::{add_sql, count_sql, filter, recording, sql_failed, Recording, SqlEntry};
 use crate::{
     bgworker::execution::request_id, config::Config, controller::RouteInfo,
     environment::Environment, logger::Format,
@@ -123,7 +123,10 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     if name.as_deref() == Some("SCHEMA") {
         return;
     }
-    let ms = event.elapsed().as_secs_f64() * 1000.0;
+    let ms = event.elapsed().into();
+    if recording.is_some() && event.error().is_some() {
+        sql_failed(&event.loggable_sql());
+    }
     if recording == Some(Recording::Count) {
         return count_sql(ms);
     }
