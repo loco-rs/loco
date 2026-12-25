@@ -270,20 +270,16 @@ pub fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
     fn go<D: SqlDialect>(ast: &mut InsertAst) -> Out<Statement> {
         let width = ast.columns.len();
         let rows = std::mem::take(&mut ast.rows);
+        let even = rows.all_have(width);
         // A big insert of plain values has the text of every earlier one of its shape.
         let big = rows.len() >= SHAPE_MIN_ROWS
-            && rows
-                .iter()
-                .all(|r| r.len() == width && !r.iter().any(super::sql::needs_normalise));
+            && even
+            && !rows.binds.iter().any(super::sql::needs_normalise);
         if big
             && rows.len() * width <= D::BIND_LIMIT
             && let Some(text) = recall(D::DIALECT, ast, rows.len())
         {
-            let mut binds = Vec::with_capacity(rows.len() * width);
-            for row in rows {
-                binds.extend(row);
-            }
-            return Ok(Statement::new(text, binds));
+            return Ok(Statement::new(text, rows.binds));
         }
         let count = rows.len();
         let mut out =
@@ -293,29 +289,25 @@ pub fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
         out.push(" (");
         out.idents(&ast.columns);
         out.push(")");
+        if !even {
+            return Err(Error::Configuration(
+                "cannot build INSERT: columns and values length mismatch".into(),
+            ));
+        }
         if !rows.is_empty() {
             out.push(" VALUES ");
-            for (i, row) in rows.into_iter().enumerate() {
-                if i > 0 {
-                    out.push(", ");
+            for (at, bind) in rows.binds.into_iter().enumerate() {
+                out.push(match at {
+                    0 => "(",
+                    at if at % width == 0 => "), (",
+                    _ => ", ",
+                });
+                if let Some(column) = ast.columns.get(at % width) {
+                    storable(&bind, column, D::DIALECT)?;
                 }
-                if row.len() != width {
-                    return Err(Error::Configuration(
-                        "cannot build INSERT: columns and values length mismatch".into(),
-                    ));
-                }
-                out.push_char('(');
-                for (j, bind) in row.into_iter().enumerate() {
-                    if j > 0 {
-                        out.push(", ");
-                    }
-                    if let Some(column) = ast.columns.get(j) {
-                        storable(&bind, column, D::DIALECT)?;
-                    }
-                    out.bind_owned(bind)?;
-                }
-                out.push_char(')');
+                out.bind_owned(bind)?;
             }
+            out.push_char(')');
         }
         returning(&mut out, &ast.returning);
         if let Some(error) = out.take_deferred() {
@@ -351,13 +343,13 @@ type Shape = (
     usize,
     crate::ast::SqlText,
 );
-static SHAPES: std::sync::Mutex<Vec<Shape>> = std::sync::Mutex::new(Vec::new());
+static SHAPES: std::sync::RwLock<Vec<Shape>> = std::sync::RwLock::new(Vec::new());
 /// Fewer rows than this are cheap to write out; the cache keeps this many shapes.
 const SHAPE_MIN_ROWS: usize = 16;
 const SHAPES_KEPT: usize = 8;
 
 fn recall(d: Dialect, ast: &InsertAst, rows: usize) -> Option<crate::ast::SqlText> {
-    let shapes = SHAPES.try_lock().ok()?;
+    let shapes = SHAPES.try_read().ok()?;
     let same = |s: &&Shape| {
         (s.0, s.1, s.4) == (d, ast.table, rows) && s.2 == ast.columns && s.3 == ast.returning
     };
@@ -365,7 +357,7 @@ fn recall(d: Dialect, ast: &InsertAst, rows: usize) -> Option<crate::ast::SqlTex
 }
 
 fn remember(d: Dialect, ast: &InsertAst, rows: usize, text: &crate::ast::SqlText) {
-    if let Ok(mut shapes) = SHAPES.try_lock() {
+    if let Ok(mut shapes) = SHAPES.try_write() {
         if shapes.len() >= SHAPES_KEPT {
             shapes.remove(0);
         }

@@ -10,9 +10,12 @@ use std::task::Poll;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
-use loco_orm::{CallbackPhase, Db, Dialect, Error, Isolation, Retry, TxOptions};
+use loco_orm::{
+    raw, CallbackPhase, ConnectOptions, Db, Dialect, Error, Isolation, JournalMode, Retry,
+    TxOptions,
+};
 
-use super::{count, run, statements, targets, Log};
+use super::{count, run, statements, targets, File, Log};
 
 #[model(table_name = "single_shelves")]
 #[has_many(single_books: Book, dependent = delete)]
@@ -34,25 +37,29 @@ pub struct Book {
 async fn shelves(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
     for options in targets(name).await {
-        let db = Db::connect_with(options.max_connections(1)).await.unwrap();
-        let id = match db.dialect() {
-            Dialect::Postgres => "BIGSERIAL PRIMARY KEY",
-            _ => "INTEGER PRIMARY KEY",
-        };
-        let shelves = "title TEXT NOT NULL UNIQUE, size INTEGER NOT NULL DEFAULT 3";
-        run(
-            &db,
-            &format!("CREATE TABLE single_shelves (id {id}, {shelves})"),
-        )
-        .await;
-        run(
-            &db,
-            &format!("CREATE TABLE single_books (id {id}, shelf_id BIGINT NOT NULL)"),
-        )
-        .await;
-        out.push(db);
+        out.push(shelves_on(options).await);
     }
     out
+}
+
+async fn shelves_on(options: ConnectOptions) -> Db {
+    let db = Db::connect_with(options.max_connections(1)).await.unwrap();
+    let id = match db.dialect() {
+        Dialect::Postgres => "BIGSERIAL PRIMARY KEY",
+        _ => "INTEGER PRIMARY KEY",
+    };
+    let shelves = "title TEXT NOT NULL UNIQUE, size INTEGER NOT NULL DEFAULT 3";
+    run(
+        &db,
+        &format!("CREATE TABLE single_shelves (id {id}, {shelves})"),
+    )
+    .await;
+    run(
+        &db,
+        &format!("CREATE TABLE single_books (id {id}, shelf_id BIGINT NOT NULL)"),
+    )
+    .await;
+    db
 }
 
 async fn shelf(title: &str) -> Result<Shelf, Error> {
@@ -138,10 +145,40 @@ async fn an_open_transaction_takes_the_row_back() {
     }
 }
 
+/// Makes every write of the shelves wait: PostgreSQL for the lock of the table, SQLite (a file with a
+/// rollback journal) for a reader, which a write waits for at its commit.
+async fn hold_back(other: &Db) -> loco_orm::Connection {
+    let held = other.acquire().await.unwrap();
+    let wait_for = match other.dialect() {
+        Dialect::Postgres => "LOCK TABLE single_shelves IN SHARE MODE",
+        _ => "SELECT count(*) FROM single_shelves",
+    };
+    for sql in ["BEGIN", wait_for] {
+        raw::execute(sql).run().on(&held).await.unwrap();
+    }
+    held
+}
+
+/// Whether the database has a write of the shelves that waits for [`hold_back`].
+async fn write_waits(held: &loco_orm::Connection, file: &File) -> bool {
+    if held.dialect() != Dialect::Postgres {
+        return file.0.join("a.db-journal").exists();
+    }
+    let sql = "SELECT count(*) FROM pg_locks WHERE NOT granted \
+               AND relation = 'single_shelves'::regclass";
+    let waiting = raw::query::<(i64,)>(sql).one().on(held).await.unwrap().0;
+    waiting > 0
+}
+
 /// A caller that goes away leaves a whole row or none, and a connection the next one can use.
 #[tokio::test]
 async fn a_caller_that_hangs_up_leaves_the_pool_usable() {
-    for db in shelves("own_tx_single_gone").await {
+    let file = File::new("single-gone");
+    let on_file = ConnectOptions::new(file.url()).journal_mode(JournalMode::Delete);
+    let servers = targets("own_tx_single_gone").await.into_iter().skip(1);
+    for options in std::iter::once(on_file).chain(servers) {
+        let other = Db::connect_with(options.clone()).await.unwrap();
+        let db = shelves_on(options).await;
         // While it waits for the connection nothing was sent, so nothing is stored.
         let held = db.acquire().await.unwrap();
         let mut waiting = Box::pin(db.scope(shelf("never")));
@@ -154,22 +191,34 @@ async fn a_caller_that_hangs_up_leaves_the_pool_usable() {
         drop(held);
 
         let mut gone = 0;
-        for polls in 1..8 {
-            let title = format!("gone {polls}");
+        // Free to finish, a write may be done before its caller goes away. Held back it never is, and the
+        // last caller waits until the database has its write.
+        for (polls, hold) in (1..8).flat_map(|polls| [(polls, false), (polls, true)]) {
+            let held = if hold {
+                Some(hold_back(&other).await)
+            } else {
+                None
+            };
+            let title = format!("gone {polls} {hold}");
             let mut future = Box::pin(db.scope(shelf(&title)));
             let mut left = polls;
-            let done = std::future::poll_fn(|cx| {
-                let ready = future.as_mut().poll(cx).is_ready();
+            let mut done = false;
+            while !done && left > 0 {
+                done = std::future::poll_fn(|cx| Poll::Ready(future.as_mut().poll(cx).is_ready()))
+                    .await;
                 left -= 1;
-                if ready || left == 0 {
-                    return Poll::Ready(ready);
+                if let Some(held) = held.as_ref().filter(|_| polls == 7) {
+                    left = usize::from(!write_waits(held, &file).await);
                 }
-                Poll::Pending
-            })
-            .await;
+                tokio::task::yield_now().await;
+            }
+            assert!(!(hold && done), "a write that is held back was answered");
             drop(future);
             gone += usize::from(!done);
-            let title = format!("next {polls}");
+            if let Some(held) = held {
+                raw::execute("ROLLBACK").run().on(&held).await.unwrap();
+            }
+            let title = format!("next {polls} {hold}");
             let next = db.scope(shelf(&title));
             tokio::time::timeout(Duration::from_secs(20), next)
                 .await
@@ -180,8 +229,9 @@ async fn a_caller_that_hangs_up_leaves_the_pool_usable() {
         let titles: Vec<String> = Shelf::query().pluck(Shelf::title).on(&db).await.unwrap();
         assert!(!titles.iter().any(|t| t == "never"), "{titles:?}");
         let next = titles.iter().filter(|t| t.starts_with("next")).count();
-        assert_eq!(next, 7, "{titles:?}");
+        assert_eq!(next, 14, "{titles:?}");
         db.close().await;
+        other.close().await;
     }
 }
 
