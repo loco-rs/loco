@@ -91,6 +91,9 @@ async fn app(logged: bool) -> Router {
             .await
             .unwrap();
     }
+    // The cookie holds the time, and its digits can cost an allocation or two.
+    ctx.clock
+        .travel_to(chrono::DateTime::from_timestamp(1_800_000_001, 0).unwrap());
     ctx.config.auth = Some(Auth {
         session: Some(SessionConfig {
             secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
