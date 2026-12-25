@@ -4,7 +4,7 @@
 //! machine. If a limit fails, find the new copies before raising it.
 #![cfg(all(feature = "sqlite", feature = "auth", feature = "testing"))]
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use axum::{
     body::Body,
@@ -91,6 +91,9 @@ async fn app(logged: bool) -> Router {
             .await
             .unwrap();
     }
+    // The session's cookie holds the time.
+    ctx.clock
+        .travel_to(chrono::DateTime::from_timestamp(1_800_000_001, 0).unwrap());
     ctx.config.auth = Some(Auth {
         session: Some(SessionConfig {
             secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
@@ -176,22 +179,19 @@ fn count(logged: bool) -> [u64; 3] {
     [read, write, refused]
 }
 
-/// One test at a time, with every call site asked again whether a log wants
-/// it: `tracing` keeps the answer of the thread that reached it first.
-fn alone() -> MutexGuard<'static, ()> {
-    static ALONE: Mutex<()> = Mutex::new(());
-    let alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
-    tracing::callsite::rebuild_interest_cache();
-    alone
-}
-
+/// One test: once a log wanted an event, `tracing` allocates more for it in the
+/// same process.
 #[test]
 fn a_request_allocates_no_more_than_it_did() {
-    let _alone = alone();
+    without_a_log();
+    with_the_request_line();
+}
+
+fn without_a_log() {
     let [read, write, refused] = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 74 && write <= 124 && refused <= 116, "{counted}");
+    assert!(read <= 73 && write <= 120 && refused <= 112, "{counted}");
     assert!(refused < write, "{counted}");
 }
 
@@ -213,9 +213,7 @@ impl std::io::Write for LastLine {
 }
 
 /// The request's line, as production writes it.
-#[test]
-fn a_logged_request_allocates_no_more_than_it_did() {
-    let _alone = alone();
+fn with_the_request_line() {
     let line = LastLine::default();
     let writer = line.clone();
     let log = tracing_subscriber::registry()
@@ -239,6 +237,6 @@ fn a_logged_request_allocates_no_more_than_it_did() {
     assert_eq!(line["status"], 422);
     assert_eq!(line["queries"], 1);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 85 && write <= 146 && refused <= 132, "{counted}");
+    assert!(read <= 85 && write <= 144 && refused <= 130, "{counted}");
     assert!(refused < write, "{counted}");
 }
