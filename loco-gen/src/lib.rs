@@ -1,3 +1,6 @@
+//! The generators behind `cargo loco generate`. They write source files, so only a
+//! development build of an app has them: a release build compiles none of this crate.
+#![cfg(debug_assertions)]
 // Without `with-db` some of the items below are unused.
 #![allow(dead_code)]
 mod rrgen;
