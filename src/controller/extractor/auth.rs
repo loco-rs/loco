@@ -2,7 +2,7 @@
 //!
 //! What `auth.strategies: [jwt]` and `[api_key]` read. Handlers take
 //! [`CurrentUser`](crate::auth::session::CurrentUser), whatever the strategy.
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use axum::{
     extract::Query,
@@ -59,10 +59,8 @@ fn get_jwt_from_config(ctx: &AppContext) -> LocoResult<&JWTConfig> {
 ///
 /// Returns an error when the token cannot be extracted from any of the configured locations,
 /// such as missing headers, invalid formats, or inaccessible request data.
-fn extract_token(jwt_config: &JWTConfig, parts: &Parts) -> LocoResult<String> {
-    let locations = get_jwt_locations(jwt_config.location.as_ref());
-
-    for location in &locations {
+fn extract_token<'a>(jwt_config: &JWTConfig, parts: &'a Parts) -> LocoResult<Cow<'a, str>> {
+    for location in get_jwt_locations(jwt_config.location.as_ref()) {
         if let Ok(token) = extract_token_from_location(location, parts) {
             return Ok(token);
         }
@@ -75,23 +73,27 @@ fn extract_token(jwt_config: &JWTConfig, parts: &Parts) -> LocoResult<String> {
 /// Get the list of JWT locations to try, with Bearer as default
 fn get_jwt_locations(
     config: Option<&crate::config::JWTLocationConfig>,
-) -> Vec<&crate::config::JWTLocation> {
+) -> &[crate::config::JWTLocation] {
     match config {
-        Some(crate::config::JWTLocationConfig::Single(location)) => vec![location],
-        Some(crate::config::JWTLocationConfig::Multiple(locations)) => locations.iter().collect(),
-        None => vec![&crate::config::JWTLocation::Bearer],
+        Some(crate::config::JWTLocationConfig::Single(location)) => std::slice::from_ref(location),
+        Some(crate::config::JWTLocationConfig::Multiple(locations)) => locations,
+        None => &[crate::config::JWTLocation::Bearer],
     }
 }
 
 /// Extract token from a specific location
-fn extract_token_from_location(
+fn extract_token_from_location<'a>(
     location: &crate::config::JWTLocation,
-    parts: &Parts,
-) -> LocoResult<String> {
+    parts: &'a Parts,
+) -> LocoResult<Cow<'a, str>> {
     match location {
-        crate::config::JWTLocation::Query { name } => extract_token_from_query(name, parts),
-        crate::config::JWTLocation::Cookie { name } => extract_token_from_cookie(name, parts),
-        crate::config::JWTLocation::Bearer => extract_token_from_header(&parts.headers),
+        crate::config::JWTLocation::Query { name } => {
+            extract_token_from_query(name, parts).map(Cow::Owned)
+        }
+        crate::config::JWTLocation::Cookie { name } => {
+            extract_token_from_cookie(name, parts).map(Cow::Owned)
+        }
+        crate::config::JWTLocation::Bearer => bearer(&parts.headers).map(Cow::Borrowed),
     }
 }
 
@@ -101,15 +103,17 @@ fn extract_token_from_location(
 ///
 /// When token is not valid or not found
 pub fn extract_token_from_header(headers: &HeaderMap) -> LocoResult<String> {
-    let token = headers
+    bearer(headers).map(str::to_string)
+}
+
+fn bearer(headers: &HeaderMap) -> LocoResult<&str> {
+    headers
         .get(AUTH_HEADER)
         .ok_or_else(|| Error::Unauthorized(format!("header {AUTH_HEADER} token not found")))?
         .to_str()
         .map_err(|err| Error::Unauthorized(err.to_string()))?
         .strip_prefix(TOKEN_PREFIX)
-        .ok_or_else(|| Error::Unauthorized(format!("error strip {AUTH_HEADER} value")))?;
-
-    Ok(token.to_string())
+        .ok_or_else(|| Error::Unauthorized(format!("error strip {AUTH_HEADER} value")))
 }
 
 /// Extract a token value from cookie
