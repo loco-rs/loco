@@ -284,7 +284,7 @@ impl Config {
             (true, true) => {
                 let (base, base_sources) = Self::load_yaml_value(&base_path)?;
                 let (local, local_sources) = Self::load_yaml_value(&local_path)?;
-                let sources = base_sources.merge(&local, local_sources);
+                let sources = base_sources.merge(local_sources);
                 (
                     (merge_yaml(base, local), sources),
                     format!(
@@ -448,22 +448,15 @@ impl Config {
     fn load_yaml_value(path: &Path) -> Result<(serde_yaml::Value, Sources)> {
         let content = fs::read_to_string(path)?;
         template::warn_legacy_delimiters(&content, &mut std::io::stderr());
-        let (rendered, reads) =
-            template::render_file(&content, path, crate::tera::Reads::default())?;
-        let with = |replace: &crate::tera::Reads| {
-            let (text, _) = template::render_file(&content, path, replace.clone()).ok()?;
-            serde_yaml::from_str(&text).ok()
-        };
+        let (rendered, reads) = template::render_file(&content, path)?;
+        let file = sources::File { content, reads };
 
         match serde_yaml::from_str(&rendered) {
-            Ok(value) => {
-                let sources = sources::trace(&value, &reads, with);
-                Ok((value, sources))
-            }
+            Ok(value) => Ok((value, Sources::of(file))),
             Err(err) => {
-                let breaking = sources::breaking(&reads, with);
+                let breaking = sources::breaking(&file);
                 let message = if breaking.is_empty() {
-                    redact(&err.to_string(), &reads.values().cloned().collect())
+                    redact(&err.to_string(), &file.reads.values().cloned().collect())
                 } else {
                     let names: Vec<String> = breaking.iter().map(ToString::to_string).collect();
                     format!(

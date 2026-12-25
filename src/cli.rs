@@ -1300,6 +1300,16 @@ impl Reply {
     }
 }
 
+/// The command line, in our spelling or Rails'. What [`Parser::try_parse_from`]
+/// does, but the tree of commands is built once for both.
+fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Cli, clap::Error> {
+    let mut command = <Cli as clap::CommandFactory>::command();
+    let args = spelling::split_command(&command, args);
+    let mut matches = command.try_get_matches_from_mut(args)?;
+    <Cli as clap::FromArgMatches>::from_arg_matches_mut(&mut matches)
+        .map_err(|err| err.format(&mut command))
+}
+
 /// Parses the arguments, runs `run`, and reports the result by the output
 /// contract: JSON or text, and the exit status of [`ExitCode`]. Exits the
 /// process on a failure, so the app's `main` needs nothing but this call.
@@ -1308,11 +1318,7 @@ where
     F: FnOnce(Cli) -> Fut,
     Fut: std::future::Future<Output = Result<Reply, CliError>>,
 {
-    let args = spelling::split_command(
-        &<Cli as clap::CommandFactory>::command(),
-        std::env::args_os(),
-    );
-    let mut cli = match Cli::try_parse_from(args) {
+    let mut cli = match parse(std::env::args_os()) {
         Ok(cli) => cli,
         Err(err) => usage_error(&err, version),
     };

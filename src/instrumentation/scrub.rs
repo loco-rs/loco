@@ -78,12 +78,12 @@ pub(super) fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
     }
 }
 
-/// Runs a job with the values of its filtered arguments known to [`text`].
-pub fn with_arguments<F: Future>(
-    arguments: &Value,
+/// Runs a job with `secrets`, the values of its filtered arguments, known to [`text`].
+pub fn with_secrets_of_job<F: Future>(
+    secrets: Vec<String>,
     job: F,
-) -> impl Future<Output = F::Output> + use<F> {
-    ARGUMENTS.scope(secrets(arguments).into(), job)
+) -> impl Future<Output = F::Output> {
+    ARGUMENTS.scope(secrets.into(), job)
 }
 
 /// `text` without the values of filtered names.
