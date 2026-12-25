@@ -462,6 +462,22 @@ mod tests {
         assert!(default.contains(":: loco_orm"));
     }
 
+    /// What a relation needs beyond its own facts is written once in the ORM, not per relation.
+    #[test]
+    fn a_relation_adds_few_impls() {
+        let impls = |relations: &str| {
+            expand(
+                "",
+                &format!("{relations} pub struct Post {{ pub id: Id<Post> }}"),
+            )
+            .split_whitespace()
+            .filter(|word| *word == "impl")
+            .count()
+        };
+        let (none, one) = (impls(""), impls("#[has_many(comments: Comment)]"));
+        assert!(one - none <= 8, "{} impls for a relation", one - none);
+    }
+
     /// The same for the attributes a generated model writes on its fields, and for a model with
     /// relations, a lock and a password.
     #[test]

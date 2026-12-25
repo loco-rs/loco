@@ -2121,6 +2121,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// neither reads nor keeps it (Rails `has_active_cached_counter?`).
     #[doc(hidden)]
     const COUNTER_ACTIVE: bool = true;
+    /// The key a record serializes the relation's count under; `None` when a column of that name
+    /// already writes it.
+    #[doc(hidden)]
+    const COUNT_KEY: Option<&'static str> = None;
     /// A `belongs_to` with `counter_cache` and `touch`: given the parent record, the write also
     /// runs the parent's touch callbacks (Rails `target.increment!(touch:)` on a loaded target).
     #[doc(hidden)]
@@ -2601,13 +2605,13 @@ pub struct WithCount<R: Relation, A = ()> {
 pub trait CountName: 'static {
     /// Whether an alias names the count (the default accessor is the relation's own).
     const ALIASED: bool;
-    /// The key the count serializes under: the alias, or the relation's `<name>_count`.
-    fn key(default: &'static str) -> &'static str;
+    /// The key the count serializes under: the alias, or the relation's own key.
+    fn key(default: Option<&'static str>) -> Option<&'static str>;
 }
 
 impl CountName for () {
     const ALIASED: bool = false;
-    fn key(default: &'static str) -> &'static str {
+    fn key(default: Option<&'static str>) -> Option<&'static str> {
         default
     }
 }
@@ -2620,8 +2624,8 @@ pub trait CountAlias: 'static {
 
 impl<A: CountAlias> CountName for A {
     const ALIASED: bool = true;
-    fn key(_default: &'static str) -> &'static str {
-        A::NAME
+    fn key(_default: Option<&'static str>) -> Option<&'static str> {
+        Some(A::NAME)
     }
 }
 
@@ -6872,6 +6876,84 @@ pub struct Here;
 /// Witness: the relation is further down the list.
 #[doc(hidden)]
 pub struct There<I>(PhantomData<fn() -> I>);
+
+/// A load list that holds the rows of the relation `R` at the place `I`: what the accessor of a
+/// loaded relation reads, whether an `includes`, a joined `eager_load` or an `inverse_of`
+/// filled it.
+#[doc(hidden)]
+pub trait Holds<R: Relation, I>: LoadSet<R::Source> {
+    type Item: Clone + std::fmt::Debug + Send + Sync + 'static;
+    #[doc(hidden)]
+    fn __held(
+        values: &<Self as LoadSet<R::Source>>::Values,
+    ) -> &<R::Card as Cardinality>::Wrap<Self::Item>;
+}
+
+impl<R: Relation, N: LoadSet<R::Target>, T: LoadSet<R::Source>> Holds<R, Here>
+    for (Include<R, N>, T)
+{
+    type Item = Reached<R, N>;
+    #[inline]
+    fn __held(
+        values: &<Self as LoadSet<R::Source>>::Values,
+    ) -> &<R::Card as Cardinality>::Wrap<Self::Item> {
+        &values.0
+    }
+}
+
+impl<R: Relation, N: LoadSet<R::Target>, T: LoadSet<R::Source>> Holds<R, Here>
+    for (JoinedNested<Include<R, N>>, T)
+{
+    type Item = Reached<R, N>;
+    #[inline]
+    fn __held(
+        values: &<Self as LoadSet<R::Source>>::Values,
+    ) -> &<R::Card as Cardinality>::Wrap<Self::Item> {
+        &values.0
+    }
+}
+
+impl<R: Relation, T: LoadSet<R::Source>> Holds<R, Here> for (Seeded<R>, T) {
+    type Item = R::Target;
+    #[inline]
+    fn __held(
+        values: &<Self as LoadSet<R::Source>>::Values,
+    ) -> &<R::Card as Cardinality>::Wrap<Self::Item> {
+        &values.0
+    }
+}
+
+impl<R: Relation, I, H: Load<R::Source>, T: Holds<R, I>> Holds<R, There<I>> for (H, T) {
+    type Item = T::Item;
+    #[inline]
+    fn __held(
+        values: &<Self as LoadSet<R::Source>>::Values,
+    ) -> &<R::Card as Cardinality>::Wrap<Self::Item> {
+        T::__held(&values.1)
+    }
+}
+
+/// A load list that holds the count of the relation `R` at the place `I`: what
+/// `<relation>_count()` reads.
+#[doc(hidden)]
+pub trait HoldsCount<R: Relation, I>: LoadSet<R::Source> {
+    #[doc(hidden)]
+    fn __held(values: &<Self as LoadSet<R::Source>>::Values) -> i64;
+}
+
+impl<R: Relation, T: LoadSet<R::Source>> HoldsCount<R, Here> for (WithCount<R, ()>, T) {
+    #[inline]
+    fn __held(values: &<Self as LoadSet<R::Source>>::Values) -> i64 {
+        values.0
+    }
+}
+
+impl<R: Relation, I, H: Load<R::Source>, T: HoldsCount<R, I>> HoldsCount<R, There<I>> for (H, T) {
+    #[inline]
+    fn __held(values: &<Self as LoadSet<R::Source>>::Values) -> i64 {
+        T::__held(&values.1)
+    }
+}
 
 /// Load rows by key into a map; used by polymorphic loaders.
 #[doc(hidden)]

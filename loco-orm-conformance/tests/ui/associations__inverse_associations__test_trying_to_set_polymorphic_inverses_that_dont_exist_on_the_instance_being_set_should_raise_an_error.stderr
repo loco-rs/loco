@@ -30,20 +30,6 @@ note: expected this to be `Face`
    |
  8 | #[has_many(interests: Interest, foreign_key = human_id)]
    |                       ^^^^^^^^
-   = note: required for `loco_orm::load::InverseOf<human::interests>` to implement `loco_orm::load::Inverse<face::human>`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0271]: type mismatch resolving `<interests as Relation>::Target == Face`
-  --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:20:1
-   |
-20 | #[model(table_name = "faces")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
-   |
-note: expected this to be `Face`
-  --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:8:23
-   |
- 8 | #[has_many(interests: Interest, foreign_key = human_id)]
-   |                       ^^^^^^^^
 note: required by a bound in `loco_orm::load::check_inverse`
   --> $WORKSPACE/loco-orm/src/load.rs
    |

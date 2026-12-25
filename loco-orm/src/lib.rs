@@ -414,14 +414,14 @@ pub mod __private {
         morph_hop, morph_id_column, morph_source_hop, morph_take, morph_type_column,
         owner_only_last, same_str, scope_last, scope_link, through_owner_scope, uses_inside,
         uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark, CountName,
-        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
-        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
-        Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded,
-        MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith,
-        NestedUses, NoInverse, One, OptionalOne, OwnerScope, PolymorphicInverse, PolymorphicSeeded,
-        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
-        SeededMorph, SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaNone, With,
-        WithCount,
+        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount, Hop,
+        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe,
+        LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet,
+        MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant,
+        MorphView, MorphWith, NestedUses, NoInverse, One, OptionalOne, OwnerScope,
+        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
+        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
+        Under, UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

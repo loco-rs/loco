@@ -2,7 +2,7 @@
 
 use crate::{
     composite_fk_key, format_ident, quote, quote_spanned, FieldInfo, FieldKind, Generator, Ident,
-    IdentExt, RelationKind, Spanned, Tokens, Type,
+    IdentExt, RelationKind, Spanned, Tokens,
 };
 
 impl Generator<'_> {
@@ -787,182 +787,82 @@ impl Generator<'_> {
             name.unraw(),
         );
         let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
-        let key = format!("{}_count", name.unraw());
-        // A model with a column of that name already serializes it (a counter cache).
-        let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
-        let serialize = quote! {
-            #[inline]
-            fn __ser<S: #p::serde::ser::SerializeMap>(
-                __value: &<Self as #p::Load<#model>>::Value,
-                map: &mut S,
-            ) -> ::core::result::Result<(), S::Error> {
-                // An alias (`with_count_as`) names its own key; the default is the
-                // relation's `<name>_count`, unless a column of that name is there already.
-                if !<A as #p::CountName>::ALIASED && #taken {
-                    return ::core::result::Result::Ok(());
-                }
-                map.serialize_entry(<A as #p::CountName>::key(#key), __value)
-            }
-        };
         quote! {
-            impl<A: #p::CountName> #p::SerHead<#model> for #p::WithCount<#name, A> {
-                #serialize
-            }
-
             #[doc(hidden)]
             #[diagnostic::on_unimplemented(message = #message, label = #label)]
             pub trait #has<I>: #p::LoadSet<#model> {
                 fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64;
             }
 
-            impl<T> #has<#p::Here> for (#p::WithCount<#name, ()>, T)
-            where
-                T: #p::LoadSet<#model>,
-            {
-                #[inline]
-                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
-                    __values.0
-                }
-            }
-
             #[diagnostic::do_not_recommend]
-            impl<I, H, T> #has<#p::There<I>> for (H, T)
-            where
-                H: #p::Load<#model>,
-                T: #has<I>,
-            {
+            impl<I, L: #p::HoldsCount<#name, I>> #has<I> for L {
                 #[inline]
                 fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
-                    <T as #has<I>>::__count(&__values.1)
+                    <Self as #p::HoldsCount<#name, I>>::__held(__values)
                 }
             }
         }
     }
 
-    /// The accessor for a relation that was filled from the other side (`inverse_of`).
-    pub(crate) fn seeded_trait(&self, name: &Ident, target: &Type, card: &Tokens) -> Tokens {
-        let p = &self.private;
-        let has = format_ident!("__has_{}", name.unraw());
-        let model = self.model;
-        quote! {
-            impl<T> #has<#p::Here> for (#p::Seeded<#name>, T)
-            where
-                T: #p::LoadSet<#model>,
-            {
-                type Item = #target;
-                #[inline]
-                fn __get(
-                    __values: &<Self as #p::LoadSet<#model>>::Values,
-                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
-                    &__values.0
-                }
-            }
-        }
+    /// The key a loaded count of the relation serializes under. A model with a column of that
+    /// name (a counter cache) already writes it.
+    pub(crate) fn count_key(&self, name: &Ident) -> Option<String> {
+        let key = format!("{}_count", name.unraw());
+        (!self.fields.iter().any(|f| f.ident.unraw() == key)).then_some(key)
     }
 
     /// The trait behind one loaded-relation accessor: implemented for load lists that
     /// contain the relation, wherever it sits in the list.
-    pub(crate) fn has_trait(
-        &self,
-        name: &Ident,
-        head: &Tokens,
-        head_bounds: &Tokens,
-        loader_bounds: &Tokens,
-        card: &Tokens,
-        item: &Tokens,
-    ) -> Tokens {
+    pub(crate) fn has_trait(&self, name: &Ident, card: &Tokens) -> Tokens {
         let p = &self.private;
         let model = self.model;
-        let model_name = &self.model_name;
-        let module = &self.module;
         let has = format_ident!("__has_{}", name.unraw());
-        let message = format!(
-            "relation `{module}::{}` is not loaded; add `.includes({model_name}::{})` to the query",
-            name.unraw(),
-            name.unraw(),
-        );
-        let label = format!("`{}` was not asked for with `.includes(..)`", name.unraw());
-        let is_include = head.to_string().contains("Include");
-        let (generics, loader_generics) = if is_include {
-            (quote!(<N, T>), quote!(<N>))
-        } else {
-            (quote!(<T>), quote!())
-        };
-        let relation_text = name.unraw().to_string();
-        let loader_where = if loader_bounds.is_empty() {
-            quote!()
-        } else {
-            quote!(#loader_bounds,)
-        };
-        let ser_include = |ty: Tokens| {
-            quote! {
-                impl #loader_generics #p::SerHead<#model> for #ty
-                where
-                    #loader_where
-                    #head: #p::Load<#model>,
-                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
-                {
-                    #[inline]
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        __value: &<Self as #p::Load<#model>>::Value,
-                        __map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        __map.serialize_entry(#relation_text, __value)
-                    }
-                }
-            }
-        };
-        let has_here = |ty: Tokens| {
-            quote! {
-                impl #generics #has<#p::Here> for (#ty, T)
-                where
-                    #head_bounds
-                {
-                    type Item = #item;
-                    #[inline]
-                    fn __get(
-                        __values: &<Self as #p::LoadSet<#model>>::Values,
-                    ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
-                        &__values.0
-                    }
-                }
-            }
-        };
-        // A relation is a field named after it. A polymorphic reference's record enum is
-        // not written (its loader is not generic, so it has no bound to wait on).
-        let ser_head = if is_include {
-            ser_include(quote!(#head))
-        } else {
-            quote! {
-                impl #p::SerHead<#model> for #head {
-                    #[inline]
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-            }
-        };
-        // The same relation joined into a parent's `eager_load` reads like an include.
-        let nested_impls = is_include.then(|| has_here(quote!(#p::JoinedNested<#head>)));
-        let head_here = has_here(quote!(#head));
+        let declared = self.has_trait_of(name, card);
         quote! {
-            #ser_head
+            #declared
 
-            #nested_impls
-
-            #[doc(hidden)]
-            #[diagnostic::on_unimplemented(message = #message, label = #label)]
-            pub trait #has<I>: #p::LoadSet<#model> {
-                type Item: ::core::clone::Clone + ::core::fmt::Debug + ::core::marker::Send + ::core::marker::Sync + 'static;
+            #[diagnostic::do_not_recommend]
+            impl<I, L: #p::Holds<#name, I>> #has<I> for L {
+                type Item = <L as #p::Holds<#name, I>>::Item;
+                #[inline]
                 fn __get(
                     __values: &<Self as #p::LoadSet<#model>>::Values,
-                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item>;
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                    <Self as #p::Holds<#name, I>>::__held(__values)
+                }
+            }
+        }
+    }
+
+    /// The same for a polymorphic reference, whose loader is its own marker and whose record
+    /// enum is not written to JSON.
+    pub(crate) fn morph_has_trait(&self, name: &Ident, item: &Tokens) -> Tokens {
+        let p = &self.private;
+        let model = self.model;
+        let has = format_ident!("__has_{}", name.unraw());
+        let declared = self.has_trait_of(name, &quote!(#p::One));
+        quote! {
+            impl #p::SerHead<#model> for #name {
+                #[inline]
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    _value: &<Self as #p::Load<#model>>::Value,
+                    _map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    ::core::result::Result::Ok(())
+                }
             }
 
-            #head_here
+            #declared
+
+            impl<T: #p::LoadSet<#model>> #has<#p::Here> for (#name, T) {
+                type Item = #item;
+                #[inline]
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                    &__values.0
+                }
+            }
 
             #[diagnostic::do_not_recommend]
             impl<I, H, T> #has<#p::There<I>> for (H, T)
@@ -974,9 +874,35 @@ impl Generator<'_> {
                 #[inline]
                 fn __get(
                     __values: &<Self as #p::LoadSet<#model>>::Values,
-                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
                     <T as #has<I>>::__get(&__values.1)
                 }
+            }
+        }
+    }
+
+    /// The declaration of that trait, which carries what the compiler says when the relation
+    /// was not loaded.
+    fn has_trait_of(&self, name: &Ident, card: &Tokens) -> Tokens {
+        let p = &self.private;
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let has = format_ident!("__has_{}", name.unraw());
+        let message = format!(
+            "relation `{module}::{}` is not loaded; add `.includes({model_name}::{})` to the query",
+            name.unraw(),
+            name.unraw(),
+        );
+        let label = format!("`{}` was not asked for with `.includes(..)`", name.unraw());
+        quote! {
+            #[doc(hidden)]
+            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+            pub trait #has<I>: #p::LoadSet<#model> {
+                type Item: ::core::clone::Clone + ::core::fmt::Debug + ::core::marker::Send + ::core::marker::Sync + 'static;
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item>;
             }
         }
     }

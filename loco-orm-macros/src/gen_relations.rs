@@ -969,6 +969,15 @@ impl Generator<'_> {
                 }
                 _ => quote! {},
             };
+            let count_key = matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm)
+                .then(|| self.count_key(name))
+                .flatten()
+                .map(|key| {
+                    quote! {
+                        const COUNT_KEY: ::core::option::Option<&'static str> =
+                            ::core::option::Option::Some(#key);
+                    }
+                });
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -981,6 +990,7 @@ impl Generator<'_> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     #(#relation_consts)*
+                    #count_key
                     #counter_fn
                     const ASSOCIATION_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = #assoc_pk;
                     const SOURCE_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = {
@@ -1146,24 +1156,9 @@ impl Generator<'_> {
                     });
                 }
             }
-            items.push(self.has_trait(
-                name,
-                &quote!(#p::Include<#name, N>),
-                &quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
-                &quote!(N: #p::LoadSet<#target>),
-                &card,
-                &quote!(#p::Reached<#name, N>),
-            ));
+            items.push(self.has_trait(name, &card));
             if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
                 items.push(self.count_trait(name));
-            }
-            if matches!(
-                relation.kind,
-                RelationKind::BelongsTo | RelationKind::HasOne
-            ) && relation.through.is_none()
-            {
-                // The slot an `inverse_of` on the other side fills.
-                items.push(self.seeded_trait(name, target, &card));
             }
         }
         Ok(())

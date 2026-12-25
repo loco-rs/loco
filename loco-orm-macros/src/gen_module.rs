@@ -215,14 +215,7 @@ impl Generator<'_> {
                             }
                         }
                     });
-                    items.push(self.has_trait(
-                        ident,
-                        &quote!(#ident),
-                        &quote!(T: #p::LoadSet<#model>),
-                        &quote!(),
-                        &quote!(#p::One),
-                        &value,
-                    ));
+                    items.push(self.morph_has_trait(ident, &value));
                     {
                         // `.with(field.under::<Target, _>(..))`: the same accessor over
                         // the loaded value that carries what was loaded below the targets.
