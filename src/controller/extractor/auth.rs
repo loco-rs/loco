@@ -736,4 +736,21 @@ mod tests {
         let error_msg = result.unwrap_err().to_string();
         assert!(error_msg.contains("auth.jwt.location configuration"));
     }
+
+    #[test]
+    fn a_bearer_token_is_read_without_a_copy() {
+        let (mut parts, ()) = axum::http::Request::new(()).into_parts();
+        parts
+            .headers
+            .insert(AUTH_HEADER, HeaderValue::from_static("Bearer token-1"));
+        let config = JWTConfig {
+            secret: String::new(),
+            expiration: 1,
+            location: None,
+        };
+        let counted = allocation_counter::measure(|| {
+            assert_eq!(extract_token(&config, &parts).unwrap(), "token-1");
+        });
+        assert_eq!(counted.count_total, 0);
+    }
 }
