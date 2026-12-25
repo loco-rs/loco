@@ -618,7 +618,7 @@ async fn run_in_process(
     let secrets = secrets_of(&data);
     let request_id = envelope_request_id(&data).map(Arc::<str>::from);
     let execution = Execution {
-        name: name,
+        name,
         id: &id,
         attempt: 1,
         request_id: request_id.as_deref(),
