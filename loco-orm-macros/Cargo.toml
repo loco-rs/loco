@@ -11,7 +11,7 @@ repository = "https://github.com/loco-rs/loco"
 readme = "README.md"
 keywords = ["orm", "derive", "macros", "rails", "loco"]
 categories = ["database", "development-tools::procedural-macro-helpers"]
-include = ["/src/**", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
+include = ["/src/**", "!/src/inline_fns.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [lib]
 proc-macro = true
