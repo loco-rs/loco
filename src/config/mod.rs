@@ -191,14 +191,9 @@ impl Config {
     /// When the block does not deserialize into `T`. The error does not quote
     /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
-        let raw = self
-            .settings
-            .clone()
-            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-        match serde_json::from_value(raw.clone()) {
-            Ok(settings) => Ok(settings),
-            Err(err) => self.settings_from_variables(&raw, err),
-        }
+        let empty = serde_json::Value::Object(serde_json::Map::new());
+        let raw = self.settings.as_ref().unwrap_or(&empty);
+        T::deserialize(raw).or_else(|err| self.settings_from_variables(raw, err))
     }
 
     /// The second try for `settings`, after serde failed with `err`: reads a
@@ -600,6 +595,22 @@ mod tests {
             .settings()
             .expect("present");
         assert_eq!(settings, AppSettings { page_size: 25 });
+    }
+
+    #[test]
+    fn settings_are_read_without_copying_the_block() {
+        let read = |len: usize| {
+            let unread = "x".repeat(len);
+            let config = with_settings(Some(serde_json::json!({
+                "page_size": 25,
+                "unread": unread,
+            })));
+            allocation_counter::measure(|| {
+                config.settings::<AppSettings>().expect("settings");
+            })
+            .bytes_total
+        };
+        assert_eq!(read(1), read(100_000));
     }
 
     /// The reason this method exists. Hand-rolling with `.ok()` cannot tell a

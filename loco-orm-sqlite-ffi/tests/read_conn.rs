@@ -331,6 +331,36 @@ async fn a_statement_without_a_row_to_stop_at_is_interrupted() {
     assert!(reader.into_conn().query("SELECT 7", &[]).is_ok());
 }
 
+/// A sort and an unindexed count work through the whole table before their first row.
+#[tokio::test]
+async fn a_sort_or_an_unindexed_count_holds_the_thread_for_milliseconds() {
+    let (mut c, path) = setup("sort").await;
+    let fill = format!(
+        "{} INSERT INTO t(v, f) SELECT 'title ' || i, (i * 7919) % 1000003 FROM n",
+        numbers(500_000)
+    );
+    sqlx::query(sqlx::AssertSqlSafe(fill))
+        .execute(&mut c)
+        .await
+        .unwrap();
+    for sql in [
+        "SELECT v FROM t ORDER BY f",
+        "SELECT count(*) FROM t WHERE f > 5",
+        "SELECT id FROM t WHERE v LIKE '%no such title%'",
+    ] {
+        // The shortest of a few: the system may stop this thread for a while.
+        let held = (0..5)
+            .map(|_| {
+                let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+                let begun = Instant::now();
+                assert!(r.try_query(sql, &[]).is_err(), "{sql}");
+                begun.elapsed()
+            })
+            .min();
+        assert!(held < Some(Duration::from_millis(25)), "{sql}: {held:?}");
+    }
+}
+
 #[tokio::test]
 async fn an_unhurried_read_ends_with_its_guard() {
     let (_c, path) = setup("guard").await;

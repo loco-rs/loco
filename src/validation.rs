@@ -8,8 +8,11 @@
 //! `model.save(&db).await?` in a handler answers `422` with the same body.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
-use validator::ValidationErrors;
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, HashMap},
+};
+use validator::{ValidationErrors, ValidationErrorsKind};
 
 /// One failed rule on one field: its code, an optional message and the rule's
 /// parameters. Rendered in the `422` body of a failed validation.
@@ -29,23 +32,28 @@ pub struct ModelValidationErrors {
 
 impl From<ValidationErrors> for ModelValidationErrors {
     fn from(value: ValidationErrors) -> Self {
-        let mut map: BTreeMap<String, Vec<ValidationError>> = BTreeMap::new();
-        for (field, errs) in &value.field_errors() {
-            let mut list: Vec<ValidationError> = Vec::with_capacity(errs.len());
-            for err in *errs {
-                let mut params: HashMap<String, serde_json::Value> = HashMap::new();
-                for (k, v) in &err.params {
-                    params.insert(k.to_string(), v.clone());
-                }
-                list.push(ValidationError {
-                    code: err.code.to_string(),
-                    message: err.message.as_ref().map(std::string::ToString::to_string),
-                    params,
+        // Moved: `params` holds the whole refused input.
+        let errors = value
+            .into_errors()
+            .into_iter()
+            .filter_map(|(field, kind)| match kind {
+                ValidationErrorsKind::Field(errors) => Some((field, errors)),
+                ValidationErrorsKind::Struct(_) | ValidationErrorsKind::List(_) => None,
+            })
+            .map(|(field, errors)| {
+                let errors = errors.into_iter().map(|err| ValidationError {
+                    code: err.code.into_owned(),
+                    message: err.message.map(Cow::into_owned),
+                    params: err
+                        .params
+                        .into_iter()
+                        .map(|(name, value)| (name.into_owned(), value))
+                        .collect(),
                 });
-            }
-            map.insert((*field).to_string(), list);
-        }
-        Self { errors: map }
+                (field.into_owned(), errors.collect())
+            })
+            .collect();
+        Self { errors }
     }
 }
 
@@ -113,6 +121,60 @@ impl ModelValidationErrors {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.errors.is_empty()
+    }
+}
+
+/// The messages of loco-orm's validation errors as [`ModelValidationErrors::messages`]
+/// has them, written into a response body as they are read.
+#[cfg(loco_db)]
+pub(crate) struct Messages<'a>(pub(crate) &'a loco_orm::error::ValidationErrors);
+
+#[cfg(loco_db)]
+impl<'a> Messages<'a> {
+    /// Each field, as the body names it, with a message.
+    fn entries(&self) -> impl Iterator<Item = (&'a str, &'a str)> + use<'a> {
+        self.0.details().map(|(field, _, message)| {
+            let field = if field == STRUCT_LEVEL_KEY {
+                BASE_FIELD
+            } else {
+                field
+            };
+            (field, message)
+        })
+    }
+}
+
+#[cfg(loco_db)]
+impl Serialize for Messages<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // Most refused writes have one wrong field: nothing to sort.
+        if let Some((only, _)) = self.entries().next()
+            && self.entries().all(|(field, _)| field == only)
+        {
+            return serializer.collect_map([(only, Words(|| self.entries()))]);
+        }
+        let mut entries: Vec<_> = self.entries().collect();
+        entries.sort_by_key(|(field, _)| *field);
+        serializer.collect_map(
+            entries
+                .chunk_by(|(one, _), (other, _)| one == other)
+                .map(|field| (field[0].0, Words(|| field.iter().copied()))),
+        )
+    }
+}
+
+/// The messages of one field, as a list.
+#[cfg(loco_db)]
+struct Words<F>(F);
+
+#[cfg(loco_db)]
+impl<'a, F, I> Serialize for Words<F>
+where
+    F: Fn() -> I,
+    I: Iterator<Item = (&'a str, &'a str)>,
+{
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq((self.0)().map(|(_, message)| message))
     }
 }
 
@@ -246,6 +308,36 @@ mod tests {
     use serde::Deserialize;
     use validator::Validate;
 
+    #[cfg(loco_db)]
+    #[test]
+    fn a_refused_write_lists_its_messages_by_field() {
+        let written = |failures: &[(&str, &str)]| {
+            let mut errors = loco_orm::error::ValidationErrors::new();
+            for (field, message) in failures {
+                errors.add_base(*field, *message);
+            }
+            let body = serde_json::to_string(&Messages(&errors)).unwrap();
+            let messages = ModelValidationErrors::from(&errors).messages();
+            assert_eq!(body, serde_json::to_string(&messages).unwrap());
+            body
+        };
+        assert_eq!(written(&[]), "{}");
+        assert_eq!(
+            written(&[("title", "is short"), ("title", "is \"odd\"")]),
+            r#"{"title":["is short","is \"odd\""]}"#
+        );
+        assert_eq!(
+            written(&[
+                ("title", "one"),
+                (STRUCT_LEVEL_KEY, "two"),
+                ("body", "three"),
+                (BASE_FIELD, "four"),
+                ("title", "five"),
+            ]),
+            r#"{"base":["two","four"],"body":["three"],"title":["one","five"]}"#
+        );
+    }
+
     #[test]
     fn not_blank_rejects_empty_and_whitespace() {
         assert!(not_blank("").is_err());
@@ -262,6 +354,22 @@ mod tests {
     pub struct TestValidator {
         #[validate(length(min = 4, message = "Invalid min characters long."))]
         pub name: String,
+    }
+
+    #[test]
+    fn the_refused_input_is_moved_not_copied() {
+        let converted = |len: usize| {
+            let mut errors = validator::ValidationErrors::new();
+            let mut error = validator::ValidationError::new("length");
+            error.add_param("value".into(), &"x".repeat(len));
+            errors.add("name", error);
+            allocation_counter::measure(|| {
+                let errors = ModelValidationErrors::from(errors);
+                assert_eq!(errors.errors["name"][0].params.len(), 1);
+            })
+            .bytes_total
+        };
+        assert_eq!(converted(1), converted(100_000));
     }
 
     // Custom validator example without the `validator` crate

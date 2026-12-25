@@ -6,7 +6,7 @@
 /// `_id` is dropped (`author_id` is `Author`).
 #[must_use]
 pub fn humanize(name: &str) -> String {
-    let mut words = String::new();
+    let mut words = String::with_capacity(name.len() + 1);
     let mut prev_lower = false;
     for ch in name.chars() {
         if ch == '_' {
@@ -21,13 +21,22 @@ pub fn humanize(name: &str) -> String {
             prev_lower = ch.is_lowercase() || ch.is_ascii_digit();
         }
     }
-    let words = words.trim();
-    let words = words.strip_suffix(" id").unwrap_or(words);
+    let sentence = words.trim();
+    let sentence = sentence.strip_suffix(" id").unwrap_or(sentence);
+    if sentence.as_bytes().first().is_some_and(u8::is_ascii) && words.starts_with(sentence) {
+        let end = sentence.len();
+        words.truncate(end);
+        words[..1].make_ascii_uppercase();
+        return words;
+    }
+    let words = sentence;
     let mut chars = words.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+    let mut sentence = String::with_capacity(words.len());
+    if let Some(first) = chars.next() {
+        sentence.extend(first.to_uppercase());
+        sentence.push_str(chars.as_str());
+    }
+    sentence
 }
 
 /// Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of
@@ -40,6 +49,9 @@ pub fn interpolate(
     value: Option<&str>,
 ) -> String {
     let mut out = text.to_owned();
+    if !text.contains("%{") {
+        return out;
+    }
     for (key, with) in [("attribute", attribute), ("count", count), ("value", value)] {
         if let Some(with) = with {
             out = out.replace(&format!("%{{{key}}}"), with);

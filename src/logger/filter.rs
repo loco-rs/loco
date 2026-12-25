@@ -110,6 +110,16 @@ impl ParameterFilter {
     /// Whether the value of `name` is filtered.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
+        self.holds(name, |_| true)
+    }
+
+    /// [`matches`](Self::matches), as if `part` were not one of the parts.
+    #[cfg(feature = "auth")]
+    pub(crate) fn matches_without(&self, name: &str, part: &str) -> bool {
+        self.holds(name, |found| found != part)
+    }
+
+    fn holds(&self, name: &str, wanted: impl Fn(&str) -> bool) -> bool {
         #[cfg(test)]
         tests::COMPARED.with(|count| count.set(count.get() + 1));
         let name = name.as_bytes();
@@ -119,6 +129,7 @@ impl ParameterFilter {
                 name[at..]
                     .get(..part.len())
                     .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
+                    && wanted(part)
             }) {
                 return true;
             }
@@ -742,6 +753,17 @@ mod tests {
         filtered(r#"{"method":"GET","path":"/posts","status":200,"sql":[{"ms":1.5}]}"#);
         // `path`: `passw` starts so.
         assert_eq!(COMPARED.get(), 1);
+    }
+
+    #[test]
+    fn a_line_with_nothing_to_hide_is_not_copied() {
+        let line = r#"{"method":"GET","path":"/posts/1","status":200,"id":"req-1"}"#;
+        // This thread keeps the filter from here on.
+        with_current(|_| ());
+        let measured = allocation_counter::measure(|| {
+            with_current(|filter| assert!(matches!(filter.line(line), Cow::Borrowed(_))));
+        });
+        assert_eq!(measured.count_total, 0);
     }
 
     #[test]

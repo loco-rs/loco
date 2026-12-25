@@ -188,7 +188,7 @@ impl Flashed {
     fn from_parts(parts: &Parts) -> Self {
         parts
             .extensions
-            .get::<crate::auth::session::FlashData>()
+            .get::<std::sync::Arc<crate::auth::session::FlashData>>()
             .map(|flash| Self {
                 errors: flash
                     .e
