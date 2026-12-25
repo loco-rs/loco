@@ -549,7 +549,7 @@ async fn test_database<H: Hooks>(
 /// A database the app opens besides its own, for the test that runs on `test`:
 /// pinned until `test` is unpinned.
 #[cfg(loco_db)]
-pub(crate) async fn named_database(
+async fn named_database(
     test: &loco_orm::Db,
     mut config: crate::config::Database,
     clock: &crate::clock::Clock,
@@ -593,6 +593,9 @@ type Prepared = HashMap<(String, PathBuf), Arc<OnceCell<()>>>;
 /// then loads the fixtures.
 #[cfg(loco_db)]
 async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
+    crate::db::NAMED.get_or_init(|| {
+        |test, config, clock| Box::pin(async move { named_database(&test, config, &clock).await })
+    });
     let once = {
         let mut prepared = PREPARED.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(

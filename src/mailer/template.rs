@@ -220,17 +220,17 @@ mod tests {
     use super::*;
 
     static TEST_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/test");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/test");
     static INHERITANCE_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/inheritance");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/inheritance");
     static INVALID_INHERITANCE_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/invalid_inheritance");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/invalid_inheritance");
     static SHARED_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/shared");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/shared");
     static WELCOME_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/welcome");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/welcome");
     static RESET_PASSWORD_TEMPLATE_DIR: include_dir::Dir<'_> =
-        include_dir!("tests/fixtures/email_template/reset_password");
+        include_dir!("$CARGO_MANIFEST_DIR/../tests/fixtures/email_template/reset_password");
 
     #[test]
     fn can_render_template() {

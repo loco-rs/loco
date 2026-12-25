@@ -33,6 +33,7 @@
 //! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-13 cargo xtask agent-skill --check`.
 
 use std::{
+    collections::{BTreeMap, BTreeSet},
     // Writing into a `String` is infallible — the `Result` exists only to
     // satisfy the trait — so the `write!` calls in `emit` discard it.
     fmt::Write as _,
@@ -66,6 +67,8 @@ const SKILL_DIR: &str = "skills/loco";
 const CRATES: &[Crate] = &[
     Crate {
         package: "loco-rs",
+        // The framework, and the test helpers the published crate adds to it.
+        parts: &["loco-core", "loco-rs"],
         stem: "loco_rs",
         out: "skills/loco/api-index.md",
         features: Features::All,
@@ -75,6 +78,7 @@ const CRATES: &[Crate] = &[
     },
     Crate {
         package: "loco-orm",
+        parts: &["loco-orm"],
         stem: "loco_orm",
         out: "skills/loco/orm-index.md",
         features: Features::DefaultAnd("console"),
@@ -87,7 +91,10 @@ const CRATES: &[Crate] = &[
 
 /// One indexed crate.
 struct Crate {
+    /// The crate apps depend on.
     package: &'static str,
+    /// The packages its public items are defined in, all with the library name `stem`.
+    parts: &'static [&'static str],
     /// The crate's file stem, as rustdoc names its JSON output.
     stem: &'static str,
     /// Where the index is written, relative to the project root.
@@ -160,6 +167,7 @@ const SKIP_PREFIXES: &[&str] = &["tests", "testing::prelude::__"];
 pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
     for Crate {
         package,
+        parts,
         stem,
         out,
         features,
@@ -168,15 +176,21 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
         style,
     } in CRATES
     {
-        let json = rustdoc_json(project_dir, package, stem, *features)?;
-        // Nested generic types in rustdoc's output pass serde_json's 128 levels.
-        let mut parser = serde_json::Deserializer::from_str(&json);
-        parser.disable_recursion_limit();
-        let doc: Value = parser
-            .into_iter()
-            .next()
-            .ok_or_else(|| eyre::eyre!("rustdoc wrote no JSON for {package}"))??;
-        let rendered = render(&doc, package, root, always, *style)?;
+        let docs = parts
+            .iter()
+            .map(|part| {
+                let json = rustdoc_json(project_dir, part, stem, *features)?;
+                // Nested generic types in rustdoc's output pass serde_json's 128 levels.
+                let mut parser = serde_json::Deserializer::from_str(&json);
+                parser.disable_recursion_limit();
+                let doc: Value = parser
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| eyre::eyre!("rustdoc wrote no JSON for {part}"))??;
+                Ok(doc)
+            })
+            .collect::<eyre::Result<Vec<_>>>()?;
+        let rendered = render(&docs, package, root, always, *style)?;
 
         let target = project_dir.join(out);
         if check {
@@ -209,22 +223,22 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
 /// Regenerate the command references from the command line parser: `cli.md`,
 /// and the copy `loco new` gives an app without a database.
 ///
-/// The parser is private to loco-rs, so its own tests write (or check) the
+/// The parser is private to loco-core, so its own tests write (or check) the
 /// files, each built with the features its reader has.
 fn cli_reference(project_dir: &Path, check: bool) -> eyre::Result<()> {
     let references: [(&str, &[&str]); 3] = [
         ("the_skill_describes_this_command_line", &["--all-features"]),
         (
             "the_skill_of_an_app_without_a_database_describes_this_command_line",
-            &["--no-default-features", "--features", "cli,testing"],
+            &["--no-default-features", "--features", "cli"],
         ),
         (
             "the_skill_of_an_app_without_a_database_describes_this_command_line",
-            &["--no-default-features", "--features", "cli,testing,sqlite"],
+            &["--no-default-features", "--features", "cli,sqlite"],
         ),
     ];
     for (name, features) in references {
-        let mut args = vec!["test", "-q", "-p", "loco-rs", "--lib"];
+        let mut args = vec!["test", "-q", "-p", "loco-core", "--lib"];
         args.extend(features);
         args.push(name);
         let mut test = duct::cmd("cargo", args).dir(project_dir).stdout_null();
@@ -384,6 +398,9 @@ fn rustdoc_json(
             .iter()
             .map(|a| (*a).to_string()),
     );
+    // Packages with one library name write one file, so a package Cargo calls fresh may have had
+    // its file overwritten. A new flag makes rustdoc run every time.
+    args.push(format!("--cfg=api_index_{}", std::process::id()));
 
     duct::cmd("cargo", &args)
         .dir(project_dir)
@@ -459,31 +476,44 @@ impl Item {
 }
 
 /// Render the whole index, grouped by module.
+///
+/// `docs` are the rustdoc JSON of the packages the crate is made of. The ids in one mean
+/// nothing in another, so each is read by itself.
 fn render(
-    doc: &Value,
+    docs: &[Value],
     package: &str,
     root: &str,
     always: &[&str],
     style: Style,
 ) -> eyre::Result<String> {
-    let index = doc
-        .get("index")
-        .and_then(Value::as_object)
-        .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `index` map"))?;
+    let mut items = Vec::new();
+    let mut unnamed = Vec::new();
+    let mut in_preludes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for doc in docs {
+        let index = doc
+            .get("index")
+            .and_then(Value::as_object)
+            .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `index` map"))?;
 
-    let names = Names::resolve(doc, always)?;
-    let mut items = top_level_items(index, &names, always);
-    items.extend(trait_methods(index, &names, always));
-    let (methods, unnamed) = inherent_methods(index, &names, always);
-    items.extend(methods);
-    // Only the ones something in the index hands out.
-    let returned: std::collections::HashSet<&String> =
-        items.iter().flat_map(|i| &i.returns).collect();
-    let mut unnamed: Vec<Item> = unnamed
-        .into_iter()
-        .filter(|(id, _)| returned.contains(id))
-        .map(|(_, item)| item)
-        .collect();
+        let names = Names::resolve(doc, always)?;
+        let mut found = top_level_items(index, &names, always);
+        found.extend(trait_methods(index, &names, always));
+        let (methods, nameless) = inherent_methods(index, &names, always);
+        found.extend(methods);
+        // Only the ones something in the index hands out.
+        let returned: std::collections::HashSet<&String> =
+            found.iter().flat_map(|i| &i.returns).collect();
+        unnamed.extend(
+            nameless
+                .into_iter()
+                .filter(|(id, _)| returned.contains(id))
+                .map(|(_, item)| item),
+        );
+        items.extend(found);
+        for (path, members) in preludes(index, &names) {
+            in_preludes.entry(path).or_default().extend(members);
+        }
+    }
     unnamed.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
 
     items.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
@@ -520,7 +550,7 @@ fn render(
     Ok(emit(
         &items,
         &unnamed,
-        &preludes(index, &names),
+        &in_preludes,
         package,
         root,
         style,
@@ -739,7 +769,7 @@ fn inherent_methods(
 /// the first line of essentially every file in a Loco app. Resolving the
 /// re-exports is what tells a reader which names are *already* in scope.
 fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(String, Vec<String>)> {
-    let mut found: Vec<(String, Vec<String>)> = names
+    names
         .modules
         .iter()
         .filter_map(|(path, id)| {
@@ -759,14 +789,7 @@ fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(Strin
             }
             Some((path.clone(), members))
         })
-        .collect();
-
-    for (_, members) in &mut found {
-        members.sort();
-        members.dedup();
-    }
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+        .collect()
 }
 
 /// Format the collected items as grouped markdown.
@@ -795,7 +818,7 @@ fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(St
 fn emit(
     items: &[Item],
     unnamed: &[Item],
-    preludes: &[(String, Vec<String>)],
+    preludes: &BTreeMap<String, BTreeSet<String>>,
     package: &str,
     root: &str,
     style: Style,

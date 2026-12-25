@@ -10,7 +10,6 @@ pub mod render;
 pub(crate) mod template;
 
 use async_trait::async_trait;
-#[cfg(feature = "testing")]
 pub use email_sender::Deliveries;
 pub use email_sender::EmailSender;
 use include_dir::Dir;

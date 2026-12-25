@@ -218,6 +218,8 @@ stage_docs() {
   run cargo doc --no-deps --all-features --workspace "${UNPUBLISHED[@]}"
   # With what a new app gets: a link to an item behind another feature is dead.
   run cargo doc --no-deps -p loco-rs -p loco-orm
+  # Not a part of `cargo doc`: its pages would overwrite those of `loco-rs`.
+  run cargo rustdoc -p loco-core --all-features
 }
 
 # The feature combinations an app can ask for, each free of warnings. A driver
@@ -256,10 +258,10 @@ stage_hack() {
 
 stage_lib-tests() {
   run need_redis; run need_postgres
-  run_tests . -p loco-rs --lib --all-features
+  run_tests . -p loco-core -p loco-rs --lib --all-features
 }
 
-# loco-rs once more without `embedded-assets` (its on-disk view engine and static
+# The framework once more without `embedded-assets` (its on-disk view engine and static
 # files), and without a database: each compiles tests `--all-features` leaves out.
 NOT_EMBEDDED=auth,cli,sqlite,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
 NO_DATABASE=auth,cli,compression-full,testing,redis
@@ -271,9 +273,9 @@ CONFORMANCE=(loco-orm-conformance loco-orm-conformance-core)
 stage_tests() {
   run need_redis; run need_postgres
   run_tests . --all-features --workspace --exclude loco-gen --exclude loco "${CONFORMANCE[@]/#/--exclude=}"
-  run_tests . -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
-  run_tests . -p loco-rs --lib --tests --no-default-features --features "$NOT_EMBEDDED"
-  run_tests . -p loco-rs --lib --no-default-features --features "$NO_DATABASE"
+  run_tests . -p loco-core -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
+  run_tests . -p loco-core -p loco-rs --lib --tests --no-default-features --features "$NOT_EMBEDDED"
+  run_tests . -p loco-core -p loco-rs --lib --no-default-features --features "$NO_DATABASE"
 }
 
 stage_conformance() {

@@ -1,5 +1,8 @@
 [workspace]
-members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
+members = ["src", "xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
+# What `cargo test`, `cargo clippy` and the like cover without `--workspace`:
+# `loco-rs` and the crate it re-exports.
+default-members = [".", "src"]
 # `loco-new` is its own workspace; `loco-rs` embeds its templates.
 # `loco-orm-bench` is its own workspace too, so the ORMs it compares with never reach this lock file.
 exclude = ["starters", "examples", "tests/golden", "loco-new", "loco-orm-bench"]
@@ -29,21 +32,20 @@ readme = "README.md"
 # What a user of the crate needs, and nothing else: anything not listed here is
 # absent from the published crate.
 include = [
-    "/src/**",
-    "!/src/**/snapshots/**",
-    "!/src/**/tests.rs",
-    "!/src/**/*_tests.rs",
-    "!/src/cache/drivers/contract.rs",
-    "!/src/tests_cfg/postgres.rs",
-    "!/src/tests_cfg/redis.rs",
-    "/build/**",
+    "/facade/**",
+    "!/facade/**/tests.rs",
     "/build.rs",
     "/README.md",
     "/LICENSE",
-    "/THIRD-PARTY-NOTICES.md",
 ]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+# This package is the crate apps depend on: `loco-core` (`src/`), re-exported
+# whole, and the test helpers (`facade/testing`), which only a test build
+# compiles.
+[lib]
+path = "facade/lib.rs"
 
 [features]
 # What a typical new app needs: SQLite, logins, email and the `cargo loco`
@@ -59,119 +61,64 @@ default = ["sqlite", "auth", "mailer", "cli"]
 # when a driver feature is on.
 #
 # SQLite (a C build of SQLite).
-sqlite = [
-    "dep:loco-orm",
-    "dep:sqlx",
-    "dep:ulid",
-    "loco-orm/yaml",
-    "loco-orm/encryption",
-    "loco-orm/fixtures",
-    "loco-orm/msgpack",
-    "loco-orm/sqlite",
-    "sqlx/sqlite",
-    "loco-gen?/with-db",
-    "dep:base64",
-    "dep:md-5",
-    "dep:mime_guess",
-]
+sqlite = ["loco_core/sqlite", "dep:loco-orm", "dep:sqlx", "loco-orm/sqlite", "sqlx/sqlite"]
 # Postgres.
-postgres = [
-    "dep:loco-orm",
-    "dep:sqlx",
-    "dep:ulid",
-    "loco-orm/yaml",
-    "loco-orm/encryption",
-    "loco-orm/fixtures",
-    "loco-orm/msgpack",
-    "loco-orm/postgres",
-    "sqlx/postgres",
-    "loco-gen?/with-db",
-    "dep:base64",
-    "dep:md-5",
-    "dep:mime_guess",
-    # The runtime of the PostgreSQL queue's connections.
-    "tokio/rt-multi-thread",
-]
+postgres = ["loco_core/postgres", "dep:loco-orm", "dep:sqlx", "loco-orm/postgres", "sqlx/postgres"]
 # Logins: HS256/384/512 JWTs on RustCrypto HMAC, argon2 password hashing, API
 # keys, and signed and encrypted (AES-256-GCM) cookies with a cookie-backed
 # session and `CurrentUser`/`MaybeCurrentUser` extractors. Pure Rust.
-auth = [
-    "dep:hmac",
-    "dep:sha2",
-    "dep:base64",
-    "dep:argon2",
-    "dep:cookie",
-    "axum-extra/cookie-signed",
-    "axum-extra/cookie-private",
-]
+auth = ["loco_core/auth"]
 # "Sign in with GitHub / Google / any OAuth2 provider": mountable
 # `/auth/{provider}` routes, an `OAuthHandler` trait and a normalized
 # `Identity`. Brings an HTTP client (reqwest 0.12 on rustls + ring, so still no
 # C toolchain) for the token exchange and profile fetch.
-oauth = ["auth", "dep:reqwest"]
+oauth = ["auth", "loco_core/oauth"]
 # HTTP/2 without TLS (h2c), websockets over it included. Browsers only speak
 # HTTP/2 over TLS, so this is for a proxy or a client that talks it to the app.
-http2 = ["axum/http2", "hyper/http2", "hyper-util/http2"]
+http2 = ["loco_core/http2"]
 # Email: the `Mailer` trait, SMTP delivery and the mailer queue worker. lettre
 # brings an SMTP parser and a rustls TLS stack.
-mailer = ["dep:lettre", "dep:include_dir"]
+mailer = ["loco_core/mailer"]
 # Redis: the Redis job queue, cache and session store, over plain TCP or TLS
 # (`rediss://`, for managed providers) with webpki-bundled roots.
-redis = [
-    "dep:bb8-redis",
-    "dep:bb8",
-    "dep:redis",
-    "dep:ulid",
-    "dep:rustls",
-    "redis/tokio-rustls-comp",
-    "redis/tls-rustls-webpki-roots",
-]
+redis = ["loco_core/redis"]
 # Cloud storage backends, on OpenDAL. The local and in-memory drivers need no
 # feature.
-storage-s3 = [
-    "dep:opendal",
-    "opendal/services-s3",
-    "opendal/http-transport-reqwest",
-    "opendal/auto-register-services",
-]
-storage-azure = [
-    "dep:opendal",
-    "opendal/services-azblob",
-    "opendal/http-transport-reqwest",
-    "opendal/auto-register-services",
-]
-storage-gcs = [
-    "dep:opendal",
-    "opendal/services-gcs",
-    "opendal/http-transport-reqwest",
-    "opendal/auto-register-services",
-]
+storage-s3 = ["loco_core/storage-s3"]
+storage-azure = ["loco_core/storage-azure"]
+storage-gcs = ["loco_core/storage-gcs"]
 # Notifiers delivered in the background to Slack incoming webhooks, signed
 # JSON webhooks and (with `mailer`) email. Brings the same reqwest 0.12 on
 # rustls + ring as `oauth`, and RustCrypto HMAC for webhook signatures.
-notifications = ["dep:reqwest", "dep:hmac", "dep:sha2"]
+notifications = ["loco_core/notifications"]
 # Static assets and templates compiled into the binary.
-embedded-assets = []
+embedded-assets = ["loco_core/embedded-assets"]
 # brotli, deflate and zstd for the `compression` middleware (gzip is always
 # built). zstd is a C build and brotli a large one.
-compression-full = ["tower-http/compression-full"]
+compression-full = ["loco_core/compression-full"]
 # The `cargo loco` command line, including `cargo loco generate` (debug builds
 # only) from `loco-gen`. Off only for embedding Loco as a library.
-cli = [
-    "dep:clap",
-    "dep:rustix",
-    "dep:loco-gen",
-    "loco-gen/app-update",
-    "dep:loco-new",
-    "dep:include_dir",
-]
+cli = ["loco_core/cli"]
 # `cargo loco console`, `eval` and `runner`: a Rhai prompt over the app's
 # models. Needs a database driver. For development: leave it out of a release
 # build (`--no-default-features` in a generated app).
-console = ["cli", "loco-orm?/console", "dep:rustyline"]
+console = ["cli", "loco_core/console"]
 
 # Test helpers for a dev-dependency: request, mailer and database helpers.
-testing = ["dep:axum-test", "dep:tree-fs"]
+testing = [
+    "dep:async-trait",
+    "dep:axum",
+    "dep:axum-test",
+    "dep:chrono",
+    "dep:http",
+    "dep:rand",
+    "dep:regex",
+    "dep:serde_json",
+    "dep:tokio",
+    "dep:tracing",
+    "dep:tree-fs",
+    "dep:url",
+]
 # `assert_css_*` HTML selector assertions (pulls in `scraper`). Separate
 # because `scraper`'s dependency tree turns on extra features of crates that
 # sqlx and url also use, so `cargo test` would recompile ~60 crates.
@@ -196,7 +143,7 @@ worker_redis = ["redis"]
 cache_redis = ["redis"]
 redis_tls = ["redis"]
 # Also kept for `storage::drivers::opendal_adapter` over another service.
-storage_opendal = ["dep:opendal"]
+storage_opendal = ["loco_core/storage_opendal"]
 storage_aws_s3 = ["storage-s3"]
 storage_azure = ["storage-azure"]
 storage_gcp = ["storage-gcs"]
@@ -205,164 +152,26 @@ embedded_assets = ["embedded-assets"]
 testing-core = ["testing"]
 
 [dependencies]
-loco-gen = { version = "2.0.0", path = "./loco-gen", optional = true }
-loco-macros = { version = "2.0.0", path = "./loco-macros" }
-# `cli` only: the templates `app update` compares with. Exactly this release:
-# they are what `loco new` of this version writes. Without its default features
-# the crate is only those files.
-loco-new = { package = "loco", path = "./loco-new", version = "=2.0.0", default-features = false, optional = true }
-loco-orm = { path = "loco-orm", version = "0.1.0", default-features = false, optional = true }
-backtrace_printer = { version = "1.3.0" }
+# Renamed because its library is called `loco_rs` too.
+loco_core = { package = "loco-core", version = "=2.0.0", path = "src", default-features = false }
 
-# cli
-clap = { version = "4.4.7", features = ["derive"], optional = true }
-colored = { workspace = true }
-# `console` only: line editing and the history file of the prompt.
-rustyline = { version = "19", default-features = false, features = ["with-file-history"], optional = true }
-
-tokio = { version = "1.45", default-features = false, features = ["fs", "signal", "sync", "time"] }
-tokio-util = { version = "0.7", features = ["io"] }
-# the rest
-
-serde = { workspace = true }
-serde_json = { workspace = true }
-# serde_yaml (dtolnay) is archived; serde_yaml_ng is the maintained, drop-in
-# continuation. Kept under the `serde_yaml` name so source paths are unchanged.
-serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
-serde_variant = "0.1.2"
-
-async-trait = { workspace = true }
-
-axum = { workspace = true }
-# The router axum itself matches with. Used only to find route conflicts at
-# boot, so they are reported together instead of as one panic. Already in the
-# tree through axum. Pinned to the exact version axum 0.8.9 pins (`=0.8.4`),
-# so the check agrees with the router axum builds; bump it with axum.
-matchit = "=0.8.4"
-axum-extra = { version = "0.10", features = ["cookie"] }
-# `auth` only: named directly for `cookie::time::Duration` (Max-Age).
-# Already in the tree through axum-extra.
-cookie = { version = "0.18", optional = true }
-# `oauth` and `notifications` only: the HTTP client. 0.12 rather than 0.13
-# because 0.12's `rustls-tls` uses the pure-Rust `ring` provider, while
-# 0.13's `rustls` defaults to aws-lc-rs, a C build.
-reqwest = { version = "0.12", default-features = false, features = [
-    "json",
-    "rustls-tls",
-], optional = true }
-regex = { workspace = true }
-# mailer
-tera = { workspace = true }
-heck = { workspace = true }
-cruet = "1.0"
-lettre = { version = "0.11.4", default-features = false, features = [
-    "builder",
-    "hostname",
-    "smtp-transport",
-    "tokio1-rustls-tls",
-], optional = true }
-include_dir = { version = "0.7.3", optional = true }
-thiserror = { workspace = true }
-tracing = { workspace = true }
-tracing-subscriber = { version = "0.3.16", default-features = false, features = [
-    "env-filter",
-    "json",
-    "ansi",
-] }
-tracing-appender = { version = "0.2.3", default-features = false }
-
-duct = { workspace = true }
-shlex = "2.0.1"
-
-tower-http = { workspace = true, features = ["compression-gzip"] }
-
-argon2 = { version = "0.5", features = ["std"], optional = true }
-rand = { version = "0.9", features = ["std"] }
-aes-gcm = "0.10"
-hmac = { version = "0.12", optional = true }
-sha2 = { version = "0.10", optional = true }
-base64 = { version = "0.22", optional = true }
-validator = { version = "0.20.0", features = ["derive"] }
-# `io` is on through sqlx or, in an app without a database, only through
-# `axum-test`: see `hyper` below.
-futures-util = { version = "0.3", features = ["io"] }
-# The web server (`src/server.rs`), on the crates axum's own server uses. The
-# `client` features are for the test harness (`axum-test`), which turns them
-# on: a feature that only `cargo test` enables makes the first test run
-# recompile hyper, axum, sqlx, loco-orm and loco-rs (about 25 crates) that
-# `cargo build` already built. Turning them on here keeps both builds on one
-# feature set; they add two small crates and no measurable build time.
-hyper = { version = "1", default-features = false, features = ["client", "http1", "server"] }
-hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "server", "service", "tokio"] }
-# Named for its `std` feature alone, which `insta` turns on: see `hyper` above.
-# Without it the first `cargo test` compiles loco-orm, the console's script
-# engine and loco-rs again. Already in the tree through tower-http.
-bitflags = { version = "2", features = ["std"] }
-futures-channel = { version = "0.3", features = ["default"] }
-# `util` is already on through axum; named here for `ServiceExt::oneshot`.
-tower = { workspace = true, features = ["util"] }
-http-body-util = "0.1"
-# `Frame`, for the body that keeps a streaming response in the request scope.
-http-body = "1"
-bytes = "1.11"
-axum-client-ip = { version = "1.3", features = ["forwarded-header"] }
-semver = { version = "1", features = ["serde"] }
-url = "2"
-
+# For the test helpers, with the features `loco-core` has on already: one that
+# only `cargo test` turns on makes the first test run compile that crate again.
+async-trait = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
 axum-test = { version = "17.0.1", optional = true }
-tree-fs = { version = "0.3", optional = true }
-
-chrono = { workspace = true }
-
-uuid = { version = "1.10.0", features = ["v4", "fast-rng"] }
-
-# File Upload
-opendal = { version = "0.58.1", default-features = false, features = [
-    "layers-retry",
-], optional = true }
-http = "1"
-
-# cache
-bb8-redis = { version = "0.26", optional = true }
-bb8 = { version = "0.9", optional = true }
-
-# Scheduler
-english-to-cron = { version = "0.1.2" }
-
-# The database (`sqlite`/`postgres`) and its pg + sqlite backed queue workers.
-# `tls-rustls-ring-webpki` gives the pg/sqlite worker pool a TLS backend
-# (matching loco-orm's sqlx TLS backend, with which it unifies) so the queue
-# can reach a TLS-only managed Postgres. Managed Postgres TLS is then opt-in purely via the
-# connection URL (`sslmode=require`, `sslrootcert=...`); see the how-to docs.
-sqlx = { version = "0.9", default-features = false, features = [
-    "json",
-    "chrono",
-    "tls-rustls-ring-webpki",
-], optional = true }
-ulid = { version = "1", optional = true }
-# Attachments: blob checksums, and content types from file names. Both are
-# already in the tree (loco-orm and tower-http).
-md-5 = { version = "0.11", optional = true }
-mime_guess = { version = "2", optional = true }
-
-# `redis`: redis backed queue workers, cache and session store
-redis = { version = "1", features = ["aio", "tokio-comp", "script"], optional = true }
-# `redis` only: redis' TLS path calls `rustls::ClientConfig::builder()`,
-# which resolves rustls' *process-default* crypto provider at build time. redis
-# pulls rustls with no provider of its own, so we bring rustls with the
-# pure-Rust `ring` provider (no C toolchain — matching Loco's zero-friction
-# onboarding) to guarantee a provider is compiled in even for redis-only builds.
-# Unifies with sqlx, which also selects ring.
-rustls = { version = "0.23", default-features = false, features = [
-    "ring",
-], optional = true }
-
+chrono = { workspace = true, optional = true }
+http = { version = "1", optional = true }
+loco-orm = { path = "loco-orm", version = "0.1.0", default-features = false, optional = true }
+rand = { version = "0.9", features = ["std"], optional = true }
+regex = { workspace = true, optional = true }
 scraper = { version = "0.25.0", features = ["deterministic"], optional = true }
-
-dashmap = "6"
-# `.env*` files for config rendering (read into an overlay, never `set_var`).
-dotenvy = "0.15"
-notify = "8.1.0"
+serde_json = { workspace = true, optional = true }
+sqlx = { version = "0.9", default-features = false, optional = true }
+tokio = { version = "1.45", default-features = false, features = ["fs", "sync", "time"], optional = true }
+tracing = { workspace = true, optional = true }
+tree-fs = { version = "0.3", optional = true }
+url = { version = "2", optional = true }
 
 [workspace.dependencies]
 tera = { version = "2.1", features = ["glob_fs"] }
@@ -391,13 +200,6 @@ duct = { version = "1.0.0" }
 [package.metadata.docs.rs]
 features = ["testing", "testing-html", "postgres", "oauth"]
 
-# `cli` only: under `--json` stdout is kept for the one object, whatever a task
-# or a program the command starts prints. Already in the tree through tokio's
-# and tempfile's dependencies.
-[target.'cfg(unix)'.dependencies]
-# `fs` and the defaults are for `cargo test`: `tempfile` turns them on, see `hyper`.
-rustix = { version = "1", features = ["fs", "process", "stdio"], optional = true }
-
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }
 tokio = { version = "1.45", default-features = false, features = ["test-util"] }
@@ -418,6 +220,25 @@ sqlx = { version = "0.9", default-features = false, features = [
 testcontainers = { version = "0.27" }
 serial_test = { version = "3.5.0" }
 uuid = { version = "1.10.0", features = ["serde"] }
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+http = "1"
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+url = "2"
+# What the requests under test take or return.
+axum-extra = { version = "0.10", features = ["cookie"] }
+base64 = "0.22"
+bb8-redis = "0.26"
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
+sha2 = "0.10"
+tera = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3.16", default-features = false }
+validator = { version = "0.20.0", features = ["derive"] }
 
 # Starts itself as an app process, so it has a `main` of its own.
 [[test]]

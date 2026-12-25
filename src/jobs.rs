@@ -666,7 +666,8 @@ fn envelope<J: Job>(queue: &str, arguments: &Value) -> Value {
 /// The serialized arguments of a job [`Job::perform_later`] queued, or
 /// `None` for other queued data (a job queued by Loco 1.x is its bare
 /// arguments).
-pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
+#[doc(hidden)]
+pub fn envelope_arguments(data: &Value) -> Option<&Value> {
     let map = data.as_object()?;
     if !map.get(JOB_CLASS).is_some_and(Value::is_string) {
         return None;
@@ -675,13 +676,15 @@ pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
 }
 
 /// The queue a job [`Job::perform_later`] queued went to.
-pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
+#[doc(hidden)]
+pub fn envelope_queue(data: &Value) -> Option<&str> {
     envelope_arguments(data)?;
     data.get(QUEUE_NAME).and_then(Value::as_str)
 }
 
 /// The id of the request a job was queued by, or by whose job.
-pub(crate) fn envelope_request_id(data: &Value) -> Option<&str> {
+#[doc(hidden)]
+pub fn envelope_request_id(data: &Value) -> Option<&str> {
     envelope_arguments(data)?;
     data.get(REQUEST_ID).and_then(Value::as_str)
 }

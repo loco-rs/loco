@@ -126,6 +126,8 @@ opt-level = 3
 [profile.dev.package.loco-orm]
 opt-level = 1
 {%- endif %}
+[profile.dev.package.loco-core]
+opt-level = 1
 [profile.dev.package.loco-rs]
 opt-level = 1
 

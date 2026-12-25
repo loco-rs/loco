@@ -31,7 +31,7 @@ impl QueueConfig {
     }
 
     /// The URI of the database that holds the jobs, when one does.
-    #[cfg(all(loco_db, any(feature = "cli", feature = "testing", test)))]
+    #[cfg(loco_db)]
     pub(crate) fn database_uri(&self) -> Option<&str> {
         match self {
             #[cfg(feature = "postgres")]

@@ -100,8 +100,6 @@ pub use crate::notifications::{self, Notifier};
 // the definition is not a gate on the re-export.
 #[cfg(loco_db)]
 pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery, PaginationUpTo};
-#[cfg(feature = "testing")]
-pub use crate::testing::prelude::*;
 pub use crate::validator::Validate;
 
 pub use crate::controller::extractor::valid::{Invalid, Valid};

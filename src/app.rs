@@ -428,7 +428,7 @@ impl AppContext {
     /// ```
     ///
     /// Set while a request, job, task, seed, `cargo loco runner` script or
-    /// [`TestApp::scope`](crate::testing::prelude::TestApp::scope) runs, and
+    /// `TestApp::scope` runs, and
     /// kept by [`loco_rs::spawn`](crate::spawn). Where a `ctx` is at hand,
     /// pass that.
     ///
@@ -451,10 +451,8 @@ impl AppContext {
     /// is named (`loco_orm::Current`), and its route table as the one
     /// [`path`](crate::controller::path) reads. Every task and worker job runs inside
     /// it, as every request does. `make` builds the future inside the scope.
-    pub(crate) async fn db_scope<F: std::future::Future>(
-        &self,
-        make: impl FnOnce() -> F,
-    ) -> F::Output {
+    #[doc(hidden)]
+    pub async fn db_scope<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
         // Boxed: each scope below would otherwise hold the whole body again,
         // on the stack of a task, a job or a test.
         let make = || Box::pin(make());

@@ -37,7 +37,6 @@ pub struct EmailSender {
 /// The mails sent so far under the test transport, as Rails'
 /// `ActionMailer::Base.deliveries`. Read it in a test with
 /// `ctx.mailer.deliveries()`; any other transport reports none.
-#[cfg(feature = "testing")]
 #[derive(Default, Debug)]
 pub struct Deliveries {
     /// How many mails were sent.
@@ -132,7 +131,6 @@ impl EmailSender {
         }
     }
 
-    #[cfg(feature = "testing")]
     #[must_use]
     pub fn deliveries(&self) -> Deliveries {
         if let EmailTransport::Test(stub) = &self.transport {

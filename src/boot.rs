@@ -818,7 +818,8 @@ pub async fn create_context<H: Hooks>(
 
 /// How the context's database is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pinned {
+#[doc(hidden)]
+pub enum Pinned {
     /// A pool.
     No,
     /// Not at all: the server cannot be reached. For a command that reads the
@@ -827,7 +828,7 @@ pub(crate) enum Pinned {
     Offline,
     /// One transaction that is never committed: a test's database
     /// ([`loco_orm::Db::pinned`]).
-    #[cfg(all(loco_db, feature = "testing"))]
+    #[cfg(loco_db)]
     Yes,
     /// One transaction that also refuses what it cannot undo, or every write: the
     /// console's database ([`loco_orm::Db::pinned_protected`]).
@@ -864,7 +865,6 @@ impl Pinned {
             Self::No => db,
             #[cfg(feature = "cli")]
             Self::Offline => db,
-            #[cfg(feature = "testing")]
             Self::Yes => db.pinned().await?,
             #[cfg(feature = "console")]
             Self::Protected(protection) => db.pinned_protected(protection).await?,
@@ -899,7 +899,8 @@ fn check_context<H: Hooks>(ctx: &AppContext) -> Result<()> {
 }
 
 /// [`create_context`], with `ctx.db` held as `pinned` says.
-pub(crate) async fn create_context_on<H: Hooks>(
+#[doc(hidden)]
+pub async fn create_context_on<H: Hooks>(
     environment: &Environment,
     config: Config,
     pinned: Pinned,
@@ -1200,7 +1201,8 @@ async fn setup_routes_scoped<H: Hooks>(
     Ok(router)
 }
 
-pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+#[doc(hidden)]
+pub async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);

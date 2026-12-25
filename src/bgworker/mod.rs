@@ -247,13 +247,8 @@ impl RetryPolicy {
 
 /// Why a queued job whose class no registered job has fails. A job queued by
 /// an earlier version of the app ends here once its type is gone.
-#[cfg(any(
-    feature = "redis",
-    feature = "postgres",
-    feature = "sqlite",
-    feature = "testing"
-))]
-pub(crate) fn unregistered(name: &str) -> Error {
+#[doc(hidden)]
+pub fn unregistered(name: &str) -> Error {
     Error::Message(format!(
         "no job named `{name}` is registered: list it in `Hooks::jobs`, or give the job that \
          replaced it this `job_name`"
@@ -1659,7 +1654,7 @@ mod tests {
 
         queue
             .import(
-                PathBuf::from("tests")
+                PathBuf::from("../tests")
                     .join("fixtures")
                     .join("queue")
                     .join("jobs.yaml")

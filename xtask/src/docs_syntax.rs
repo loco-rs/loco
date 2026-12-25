@@ -38,7 +38,7 @@ const DOCS_DIR: &str = "website/src/content/docs";
 /// type from the user's app rather than from `loco-rs` — are never even
 /// parsed, so this is the only thing standing between them and a truncated
 /// snippet in the published API docs.
-const RUST_DIRS: &[&str] = &["src", "loco-gen/src", "loco-new/src"];
+const RUST_DIRS: &[&str] = &["src", "facade", "loco-gen/src", "loco-new/src"];
 /// The agent skill. Its whole purpose is to stop coding agents inventing Loco
 /// that does not exist, so a snippet in it that is not even valid Rust would
 /// actively teach the thing it was written to prevent. Nothing else checks
