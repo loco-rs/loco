@@ -14,9 +14,13 @@
 
 use std::{
     borrow::Cow,
+    cell::RefCell,
     fmt,
     io::{self, Write},
-    sync::{Arc, OnceLock, RwLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, RwLock,
+    },
 };
 
 use tracing::field::{Field, Visit};
@@ -106,20 +110,37 @@ impl ParameterFilter {
     /// Whether the value of `name` is filtered.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
+        #[cfg(test)]
+        tests::COMPARED.with(|count| count.set(count.get() + 1));
         let name = name.as_bytes();
-        // Asked for every name in every log line, so nothing is allocated.
-        (0..name.len()).any(|at| {
-            let [first, _] = self.starts[usize::from(name[at])];
-            let second = name
-                .get(at + 1)
-                .map_or(u8::MAX, |next| self.starts[usize::from(*next)][1]);
-            first & second != 0
-                && self.parts.iter().any(|part| {
-                    name[at..]
-                        .get(..part.len())
-                        .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
-                })
-        })
+        let mut from = 0;
+        while let Some(at) = self.next_start(name, from) {
+            if self.parts.iter().any(|part| {
+                name[at..]
+                    .get(..part.len())
+                    .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
+            }) {
+                return true;
+            }
+            from = at + 1;
+        }
+        false
+    }
+
+    /// The first place at or after `from` where two bytes are those a part starts with.
+    fn next_start(&self, text: &[u8], from: usize) -> Option<usize> {
+        let starts = |pair: &[u8]| {
+            self.starts[usize::from(pair[0])][0] & self.starts[usize::from(pair[1])][1] != 0
+        };
+        let rest = text.get(from..)?;
+        rest.windows(2)
+            .position(starts)
+            .or_else(|| {
+                // The last byte may be a part of its own.
+                let last = *rest.last()?;
+                (self.starts[usize::from(last)][0] != 0).then(|| rest.len() - 1)
+            })
+            .map(|at| from + at)
     }
 
     /// `line` with the value of every filtered name in it replaced.
@@ -135,12 +156,18 @@ impl ParameterFilter {
         let mut out = String::new();
         let mut copied = 0;
         let mut at = 0;
-        while at < bytes.len() {
-            if !is_name(bytes[at]) {
-                at += 1;
+        // From one place a part may start at to the next: most of a line is no part of any
+        // filtered name, and every line comes through here.
+        while let Some(found) = self.next_start(bytes, at) {
+            if !is_name(bytes[found]) {
+                at = found + 1;
                 continue;
             }
-            let start = at;
+            let start = bytes[at..found]
+                .iter()
+                .rposition(|b| !is_name(*b))
+                .map_or(at, |before| at + before + 1);
+            at = found;
             while at < bytes.len() && is_name(bytes[at]) {
                 at += 1;
             }
@@ -417,6 +444,35 @@ pub fn current() -> Arc<ParameterFilter> {
         .clone()
 }
 
+/// Counts the filters there have been.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Runs `f` with [`current`]'s filter. It is asked for several names in every request, so each
+/// thread keeps the one it saw last: the lock and the count of an `Arc` would be passed between
+/// all of them.
+pub fn with_current<R>(f: impl FnOnce(&ParameterFilter) -> R) -> R {
+    thread_local! {
+        static SEEN: RefCell<Option<(u64, Arc<ParameterFilter>)>> = const { RefCell::new(None) };
+    }
+    let generation = GENERATION.load(Ordering::Acquire);
+    let kept = SEEN.try_with(|seen| {
+        // In use when `f` logs: that filter is the current one, or was a moment ago.
+        if let Ok(mut seen) = seen.try_borrow_mut()
+            && seen.as_ref().is_none_or(|(of, _)| *of != generation)
+        {
+            *seen = Some((generation, current()));
+        }
+    });
+    if kept.is_err() {
+        // The thread is ending.
+        return f(&current());
+    }
+    SEEN.with(|seen| match seen.borrow().as_ref() {
+        Some((of, filter)) if *of == generation => f(filter),
+        _ => f(&current()),
+    })
+}
+
 /// The names [`add`] was given: part of every filter installed later.
 static ADDED: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
@@ -436,7 +492,9 @@ pub fn install(parameters: Option<&[String]>) {
     {
         static LISTENING: std::sync::Once = std::sync::Once::new();
         LISTENING.call_once(|| {
-            loco_orm::exec::set_bind_mask(Some(Arc::new(|name| current().matches(name))));
+            loco_orm::exec::set_bind_mask(Some(Arc::new(|name| {
+                with_current(|filter| filter.matches(name))
+            })));
             loco_orm::encryption::on_encrypted_attribute_declared(declared);
         });
     }
@@ -447,6 +505,7 @@ fn set(filter: ParameterFilter) {
     *slot()
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(filter);
+    GENERATION.fetch_add(1, Ordering::Release);
     #[cfg(loco_db)]
     loco_orm::exec::bind_mask_changed();
 }
@@ -606,10 +665,12 @@ impl<W: Write> Write for FilteredWriter<W> {
     }
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
-        let line = String::from_utf8_lossy(data);
-        let filter = current();
-        let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
-        self.writer.write_all(clean.as_bytes())
+        let line =
+            std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
+        with_current(|filter| {
+            let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
+            self.writer.write_all(clean.as_bytes())
+        })
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -671,6 +732,26 @@ mod tests {
     thread_local! {
         /// How many values were looked for on this thread.
         pub static LOOKED_FOR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// How many names were compared with the parts on this thread.
+        pub static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn only_a_name_with_the_start_of_a_part_is_compared() {
+        COMPARED.set(0);
+        filtered(r#"{"method":"GET","path":"/posts","status":200,"sql":[{"ms":1.5}]}"#);
+        // `path`: `passw` starts so.
+        assert_eq!(COMPARED.get(), 1);
+    }
+
+    #[test]
+    fn a_new_filter_is_seen_by_a_thread_that_used_the_old_one() {
+        let hides = || with_current(|filter| filter.matches("seen_later"));
+        assert!(!hides());
+        add("seen_later");
+        assert!(hides());
+        // Also from inside.
+        assert!(with_current(|_| hides()));
     }
 
     #[test]
