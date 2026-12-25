@@ -27,7 +27,8 @@ cache:
   max_capacity: 33554432      # entries (not bytes); optional, defaults to 33554432
 ```
 
-`max_capacity` counts **entries**; the least recently used are evicted first.
+`max_capacity` counts **entries**; the least recently used are evicted first
+(from 16,384 entries up, within one of 16 parts that keys are divided over).
 If a cache "isn't working," check that this block exists before debugging your
 keys. (Rails' test env uses a null store that computes through; Loco's `Null`
 driver errors on writes, so keep a real cache in `test.yaml`.)
