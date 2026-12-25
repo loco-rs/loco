@@ -162,21 +162,11 @@ pub fn time_ago_in_words(from: impl Into<DateTime<Utc>>, include_seconds: bool) 
     distance_of_time_in_words(from, crate::clock::now(), include_seconds)
 }
 
-/// Irregular plurals Rails knows that the inflector used for table names does
-/// not.
-const IRREGULAR_PLURALS: &[(&str, &str)] = &[("person", "people"), ("Person", "People")];
-
-/// The plural of an English noun, using the same inflector Loco uses for
-/// table names, plus Rails' irregulars (`person` → `people`).
+/// The plural of an English noun, with Rails' rules: `person` → `people`. Loco
+/// names tables with the same inflector.
 #[must_use]
 pub fn pluralize_word(word: &str) -> String {
-    IRREGULAR_PLURALS
-        .iter()
-        .find(|(singular, _)| *singular == word)
-        .map_or_else(
-            || cruet::to_plural(word),
-            |(_, plural)| (*plural).to_string(),
-        )
+    loco_inflector::pluralize(word)
 }
 
 /// `count` followed by `singular` or its plural: `"1 person"`, `"2 people"`.

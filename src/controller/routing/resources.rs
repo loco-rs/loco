@@ -570,7 +570,7 @@ fn singular_of(res: &Resources) -> String {
     if res.singular {
         res.name.clone()
     } else {
-        cruet::to_singular(&res.name)
+        loco_inflector::singularize(&res.name)
     }
 }
 
@@ -1065,14 +1065,22 @@ mod tests {
         }
     }
 
+    /// The names Rails gives, irregular and uncountable words included.
     #[test]
-    fn plural_and_singular_names() {
+    fn member_routes_have_the_singular_name() {
         for (plural, singular) in [
             ("posts", "post"),
             ("categories", "category"),
             ("addresses", "address"),
+            ("people", "person"),
+            ("statuses", "status"),
+            ("movies", "movie"),
+            ("databases", "database"),
+            ("equipment", "equipment"),
+            ("salespeople", "salesperson"),
         ] {
-            assert_eq!(cruet::to_singular(plural), singular);
+            let res = super::Resources::plural(plural);
+            assert_eq!(super::singular_of(&res), singular, "{plural}");
         }
     }
 }

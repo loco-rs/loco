@@ -207,6 +207,7 @@ testing-core = ["testing"]
 [dependencies]
 loco-gen = { version = "2.0.0", path = "./loco-gen", optional = true }
 loco-macros = { version = "2.0.0", path = "./loco-macros" }
+loco-inflector = { path = "loco-inflector", version = "0.1.0" }
 # `cli` only: the templates `app update` compares with. Exactly this release:
 # they are what `loco new` of this version writes. Without its default features
 # the crate is only those files.
@@ -254,7 +255,6 @@ regex = { workspace = true }
 # mailer
 tera = { workspace = true }
 heck = { workspace = true }
-cruet = "1.0"
 lettre = { version = "0.11.4", default-features = false, features = [
     "builder",
     "hostname",

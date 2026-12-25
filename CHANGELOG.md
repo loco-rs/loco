@@ -357,6 +357,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- `pluralize` and `pluralize_word` in views follow Rails' own word list: `Child` gives `Children`, `quiz` gives `quizzes`. In 1.4 only `person` was irregular. The inflector no longer compiles regular expressions, so an app keeps about 2 MB less memory.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
 - The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
 - `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
