@@ -11,7 +11,7 @@ pub use crate::logger::filter::FILTERED;
 
 /// Whether `logger.filter_parameters` hides the value of `name`.
 pub fn is_filtered(name: &str) -> bool {
-    crate::logger::filter::with_current(|filter| filter.matches(name))
+    crate::logger::filter::current().matches(name)
 }
 
 /// `value` with every filtered member replaced, at any depth.

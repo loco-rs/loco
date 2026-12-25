@@ -164,7 +164,7 @@ pub fn text_about(text: &str, params: &Value) -> String {
 }
 
 fn filter_names(text: &str) -> String {
-    crate::logger::filter::with_current(|filter| filter.line(text).into_owned())
+    crate::logger::filter::current().line(text).into_owned()
 }
 
 /// Whether `Debug` and JSON write `secret` inside a string as it is.

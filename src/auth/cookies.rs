@@ -28,16 +28,18 @@
 //! stops being accepted at a server-chosen time no matter what the browser
 //! does with `Max-Age`. The session and the OAuth state cookie use them.
 
-use std::sync::OnceLock;
+use std::{cell::RefCell, sync::OnceLock};
 
 use axum::{
     extract::{FromRef, FromRequestParts},
-    http::request::Parts,
+    http::{header, request::Parts, HeaderMap, HeaderValue},
     response::{IntoResponseParts, ResponseParts},
 };
 pub use axum_extra::extract::cookie::PrivateCookieJar;
 pub use axum_extra::extract::cookie::{Cookie, Key, SameSite, SignedCookieJar};
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{
+    encoded_len, engine::general_purpose::URL_SAFE_NO_PAD, write::EncoderStringWriter, Engine as _,
+};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha512};
 
@@ -103,6 +105,62 @@ fn kept_key(ctx: &AppContext) -> Result<&Key> {
 /// In production, when `auth.session.secret` is unset, public, or too easy to
 /// guess.
 pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
+    LAST_KEY
+        .try_with(|last| {
+            if let Some(key) = last
+                .borrow()
+                .as_ref()
+                .and_then(|l| l.get(config, environment))
+            {
+                return Ok(key);
+            }
+            let key = checked_key(config, environment)?;
+            *last.borrow_mut() = Some(LastKey::new(config, environment, key.clone()));
+            Ok(key)
+        })
+        // The thread is ending.
+        .unwrap_or_else(|_| checked_key(config, environment))
+}
+
+thread_local! {
+    /// The key this thread made last. Requests ask for the same one each
+    /// time, and checking the secret and hashing it costs more than the rest
+    /// of reading a cookie. A refused secret is checked again every time.
+    static LAST_KEY: RefCell<Option<LastKey>> = const { RefCell::new(None) };
+}
+
+/// A key and everything it was decided from.
+struct LastKey {
+    secret: Option<String>,
+    production: bool,
+    development_secrets: crate::config::DevelopmentSecrets,
+    key: Key,
+}
+
+impl LastKey {
+    fn new(config: &Config, environment: &Environment, key: Key) -> Self {
+        Self {
+            secret: configured_secret(config).map(str::to_string),
+            production: *environment == Environment::Production,
+            development_secrets: config.development_secrets.clone(),
+            key,
+        }
+    }
+
+    fn get(&self, config: &Config, environment: &Environment) -> Option<Key> {
+        (self.secret.as_deref() == configured_secret(config)
+            && self.production == (*environment == Environment::Production)
+            && self.development_secrets == config.development_secrets)
+            .then(|| self.key.clone())
+    }
+}
+
+fn configured_secret(config: &Config) -> Option<&str> {
+    session_config(config).and_then(|s| s.secret.as_deref())
+}
+
+/// The key for `config`, once its secret is found good enough.
+fn checked_key(config: &Config, environment: &Environment) -> Result<Key> {
     static WARNED: OnceLock<()> = OnceLock::new();
     if *environment == Environment::Production
         && let Some(problem) = crate::config::session_secret_problem(config)
@@ -118,10 +176,9 @@ pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
         });
         return Ok(derive_key(DEV_SESSION_SECRET));
     }
-    let secret = session_config(config)
-        .and_then(|s| s.secret.as_deref())
-        .unwrap_or(DEV_SESSION_SECRET);
-    Ok(derive_key(secret))
+    Ok(derive_key(
+        configured_secret(config).unwrap_or(DEV_SESSION_SECRET),
+    ))
 }
 
 fn is_https(config: &Config) -> bool {
@@ -226,6 +283,14 @@ struct Sealed<T> {
     v: T,
 }
 
+impl<T> Sealed<T> {
+    fn new(v: T, ttl_seconds: u64) -> Self {
+        let ttl = i64::try_from(ttl_seconds).unwrap_or(i64::MAX);
+        let exp = crate::clock::now().timestamp().saturating_add(ttl);
+        Self { exp, v }
+    }
+}
+
 /// Encodes `value` with an expiry `ttl_seconds` from now, as cookie-safe
 /// text (base64url JSON). Put the result in a signed or encrypted cookie;
 /// [`unseal`] reads it back.
@@ -234,10 +299,26 @@ struct Sealed<T> {
 ///
 /// When `value` does not serialize.
 pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
-    let ttl = i64::try_from(ttl_seconds).unwrap_or(i64::MAX);
-    let exp = crate::clock::now().timestamp().saturating_add(ttl);
-    let json = serde_json::to_vec(&Sealed { exp, v: value })?;
-    Ok(URL_SAFE_NO_PAD.encode(json))
+    let mut text = EncoderStringWriter::new(&URL_SAFE_NO_PAD);
+    serde_json::to_writer(&mut text, &Sealed::new(value, ttl_seconds))?;
+    Ok(text.into_inner())
+}
+
+/// How long [`seal`]'s result is, without making it.
+pub(crate) fn sealed_len<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<usize> {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut json = Count(0);
+    serde_json::to_writer(&mut json, &Sealed::new(value, ttl_seconds))?;
+    Ok(encoded_len(json.0, false).unwrap_or(usize::MAX))
 }
 
 /// Reads a value written by [`seal`], or `None` when it is malformed or
@@ -253,26 +334,148 @@ pub(crate) fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> 
     (sealed.exp > now).then_some(sealed.v)
 }
 
+/// How a jar protects the values it writes.
+#[derive(Debug, Clone, Copy)]
+enum Protection {
+    Signed,
+    Encrypted,
+}
+
+/// The cookies a request came with, and what is to change about them.
+///
+/// A cookie is verified when it is asked for: a request carries several, most
+/// of them another reader's.
+#[derive(Debug, Clone)]
+struct Jar {
+    received: Vec<HeaderValue>,
+    /// At most one per name.
+    changes: Vec<Change>,
+    key: Key,
+    protection: Protection,
+}
+
+#[derive(Debug, Clone)]
+enum Change {
+    /// Holds the plain value.
+    Add(Cookie<'static>),
+    Remove(Cookie<'static>),
+}
+
+impl Change {
+    fn name(&self) -> &str {
+        match self {
+            Self::Add(cookie) | Self::Remove(cookie) => cookie.name(),
+        }
+    }
+}
+
+impl Jar {
+    fn new(headers: &HeaderMap, key: Key, protection: Protection) -> Self {
+        Self {
+            received: headers.get_all(header::COOKIE).iter().cloned().collect(),
+            changes: Vec::new(),
+            key,
+            protection,
+        }
+    }
+
+    /// The cookie `name` as the browser sent it, if it verifies. Of several,
+    /// the last that does.
+    fn received(&self, name: &str) -> Option<Cookie<'static>> {
+        self.received
+            .iter()
+            .rev()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.rsplit(';'))
+            // Parsing copies, so not the ones that are plainly another.
+            .filter(|pair| {
+                let sent = pair.split_once('=').map_or(*pair, |(name, _)| name).trim();
+                sent == name || sent.contains('%')
+            })
+            .filter_map(|pair| Cookie::parse_encoded(pair).ok())
+            .filter(|cookie| cookie.name() == name)
+            .find_map(|cookie| {
+                let cookie = cookie.into_owned();
+                let jar = ::cookie::CookieJar::new();
+                match self.protection {
+                    Protection::Signed => jar.signed(&self.key).verify(cookie),
+                    Protection::Encrypted => jar.private(&self.key).decrypt(cookie),
+                }
+            })
+    }
+
+    fn get(&self, name: &str) -> Option<Cookie<'static>> {
+        match self.changes.iter().find(|change| change.name() == name) {
+            Some(Change::Add(cookie)) => Some(cookie.clone()),
+            Some(Change::Remove(_)) => None,
+            None => self.received(name),
+        }
+    }
+
+    fn add(&mut self, cookie: Cookie<'static>) {
+        self.changes.retain(|change| change.name() != cookie.name());
+        self.changes.push(Change::Add(cookie));
+    }
+
+    /// Only a cookie the browser holds has to be removed there.
+    fn remove(&mut self, removal: Cookie<'static>) {
+        self.changes
+            .retain(|change| change.name() != removal.name());
+        if self.received(removal.name()).is_some() {
+            self.changes.push(Change::Remove(removal));
+        }
+    }
+
+    /// The `Set-Cookie` headers for the changes.
+    fn write(self, headers: &mut HeaderMap) {
+        for change in self.changes {
+            let cookie = match change {
+                Change::Remove(cookie) => cookie,
+                Change::Add(cookie) => {
+                    let name = cookie.name().to_string();
+                    let mut jar = ::cookie::CookieJar::new();
+                    match self.protection {
+                        Protection::Signed => jar.signed_mut(&self.key).add(cookie),
+                        Protection::Encrypted => jar.private_mut(&self.key).add(cookie),
+                    }
+                    let Some(cookie) = jar.get(&name) else {
+                        continue;
+                    };
+                    cookie.clone()
+                }
+            };
+            if let Ok(value) = HeaderValue::try_from(cookie.encoded().to_string()) {
+                headers.append(header::SET_COOKIE, value);
+            }
+        }
+    }
+
+    /// The request's `Cookie` headers again, for axum-extra's jars.
+    fn headers(received: Vec<HeaderValue>) -> HeaderMap {
+        received
+            .into_iter()
+            .map(|value| (header::COOKIE, value))
+            .collect()
+    }
+}
+
 /// A signed cookie jar keyed off `auth.session.secret`.
 ///
-/// Wraps axum-extra's [`SignedCookieJar`]; [`get`](Self::get) returns only
+/// Works like axum-extra's [`SignedCookieJar`]; [`get`](Self::get) returns only
 /// cookies whose signature verifies. Return the jar from the handler (it is
 /// [`IntoResponseParts`]) for additions and removals to reach the browser.
 #[derive(Debug, Clone)]
 pub struct SignedCookies {
-    jar: SignedCookieJar,
-    /// Kept for values Loco encrypts itself (the flash cookie).
-    key: Key,
+    jar: Jar,
     options: CookieOptions,
 }
 
 impl SignedCookies {
     /// A jar over `headers`' cookies, verified with `key`.
     #[must_use]
-    pub fn from_headers(headers: &axum::http::HeaderMap, key: Key, options: CookieOptions) -> Self {
+    pub fn from_headers(headers: &HeaderMap, key: Key, options: CookieOptions) -> Self {
         Self {
-            jar: SignedCookieJar::from_headers(headers, key.clone()),
-            key,
+            jar: Jar::new(headers, key, Protection::Signed),
             options,
         }
     }
@@ -287,7 +490,7 @@ impl SignedCookies {
     #[must_use]
     #[allow(clippy::should_implement_trait)] // mirrors axum-extra's jar API
     pub fn add(mut self, cookie: impl Into<Cookie<'static>>) -> Self {
-        self.jar = self.jar.add(cookie);
+        self.jar.add(cookie.into());
         self
     }
 
@@ -295,7 +498,7 @@ impl SignedCookies {
     /// browser matches it.
     #[must_use]
     pub fn remove(mut self, name: &str) -> Self {
-        self.jar = self.jar.remove(self.options.removal(name.to_string()));
+        self.jar.remove(self.options.removal(name));
         self
     }
 
@@ -307,12 +510,19 @@ impl SignedCookies {
 
     /// The key this jar signs with.
     pub(crate) const fn key(&self) -> &Key {
-        &self.key
+        &self.jar.key
     }
 
-    /// The underlying axum-extra jar.
+    /// The same cookies and changes in an axum-extra jar.
     pub fn into_inner(self) -> SignedCookieJar {
+        let jar = SignedCookieJar::from_headers(&Jar::headers(self.jar.received), self.jar.key);
         self.jar
+            .changes
+            .into_iter()
+            .fold(jar, |jar, change| match change {
+                Change::Add(cookie) => jar.add(cookie),
+                Change::Remove(cookie) => jar.remove(cookie),
+            })
     }
 }
 
@@ -337,8 +547,9 @@ where
 impl IntoResponseParts for SignedCookies {
     type Error = std::convert::Infallible;
 
-    fn into_response_parts(self, res: ResponseParts) -> Result<ResponseParts, Self::Error> {
-        self.jar.into_response_parts(res)
+    fn into_response_parts(self, mut res: ResponseParts) -> Result<ResponseParts, Self::Error> {
+        self.jar.write(res.headers_mut());
+        Ok(res)
     }
 }
 
@@ -346,16 +557,16 @@ impl IntoResponseParts for SignedCookies {
 /// the browser can neither read nor alter the values.
 #[derive(Debug, Clone)]
 pub struct EncryptedCookies {
-    jar: PrivateCookieJar,
+    jar: Jar,
     options: CookieOptions,
 }
 
 impl EncryptedCookies {
     /// A jar over `headers`' cookies, decrypted with `key`.
     #[must_use]
-    pub fn from_headers(headers: &axum::http::HeaderMap, key: Key, options: CookieOptions) -> Self {
+    pub fn from_headers(headers: &HeaderMap, key: Key, options: CookieOptions) -> Self {
         Self {
-            jar: PrivateCookieJar::from_headers(headers, key),
+            jar: Jar::new(headers, key, Protection::Encrypted),
             options,
         }
     }
@@ -370,14 +581,14 @@ impl EncryptedCookies {
     #[must_use]
     #[allow(clippy::should_implement_trait)] // mirrors axum-extra's jar API
     pub fn add(mut self, cookie: impl Into<Cookie<'static>>) -> Self {
-        self.jar = self.jar.add(cookie);
+        self.jar.add(cookie.into());
         self
     }
 
     /// Removes the cookie `name`.
     #[must_use]
     pub fn remove(mut self, name: &str) -> Self {
-        self.jar = self.jar.remove(self.options.removal(name.to_string()));
+        self.jar.remove(self.options.removal(name));
         self
     }
 
@@ -387,9 +598,16 @@ impl EncryptedCookies {
         &self.options
     }
 
-    /// The underlying axum-extra jar.
+    /// The same cookies and changes in an axum-extra jar.
     pub fn into_inner(self) -> PrivateCookieJar {
+        let jar = PrivateCookieJar::from_headers(&Jar::headers(self.jar.received), self.jar.key);
         self.jar
+            .changes
+            .into_iter()
+            .fold(jar, |jar, change| match change {
+                Change::Add(cookie) => jar.add(cookie),
+                Change::Remove(cookie) => jar.remove(cookie),
+            })
     }
 }
 
@@ -413,8 +631,9 @@ where
 impl IntoResponseParts for EncryptedCookies {
     type Error = std::convert::Infallible;
 
-    fn into_response_parts(self, res: ResponseParts) -> Result<ResponseParts, Self::Error> {
-        self.jar.into_response_parts(res)
+    fn into_response_parts(self, mut res: ResponseParts) -> Result<ResponseParts, Self::Error> {
+        self.jar.write(res.headers_mut());
+        Ok(res)
     }
 }
 
@@ -676,6 +895,48 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_key_is_made_once_and_again_for_another_secret() {
+        let config = |secret: &str| {
+            let mut config = crate::tests_cfg::config::test_config();
+            config.auth = Some(crate::config::Auth {
+                session: Some(SessionConfig {
+                    secret: Some(secret.to_string()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            config
+        };
+        let key = |config: &Config| key_for(config, &Environment::Production);
+        let first = config("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO");
+        let second = config("Zp4Wc8Yt1Rk6Vb3Nm9Hs2Jd7Lf5Gx0QaUeIo");
+        assert!(key(&first).unwrap() == derive_key("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO"));
+
+        let again = allocation_counter::measure(|| {
+            key(&first).unwrap();
+        });
+        assert_eq!(again.count_total, 0);
+
+        assert!(key(&second).unwrap() == derive_key("Zp4Wc8Yt1Rk6Vb3Nm9Hs2Jd7Lf5Gx0QaUeIo"));
+        // Good for development only: what was kept does not let it through.
+        let weak = config("short");
+        assert!(key_for(&weak, &Environment::Development).is_ok());
+        assert!(key(&weak).is_err());
+        // The same secret, found in the development config as well.
+        assert!(key(&first).is_ok());
+        let folder = tree_fs::TreeBuilder::default()
+            .add(
+                "development.yaml",
+                "auth:\n  session:\n    secret: kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO\n",
+            )
+            .create()
+            .unwrap();
+        let mut shared = first;
+        shared.development_secrets = crate::config::DevelopmentSecrets::in_folder(&folder.root);
+        assert!(key(&shared).is_err());
+    }
+
+    #[test]
     fn an_encrypted_cookie_round_trips_and_hides_its_value() {
         let key = derive_key("encryption-secret");
         let jar = EncryptedCookies::from_headers(&HeaderMap::new(), key.clone(), options());
@@ -693,5 +954,130 @@ pub(crate) mod tests {
         assert_eq!(jar.get("token").unwrap().value(), "s3cr3t-value");
         let other = EncryptedCookies::from_headers(&sent, derive_key("other"), options());
         assert!(other.get("token").is_none());
+    }
+
+    /// Runs the same reads and changes on Loco's jar and axum-extra's.
+    macro_rules! same_as_axum_extra {
+        ($loco:ident, $theirs:ident, $headers:expr, $key:expr) => {{
+            let (headers, key): (&HeaderMap, &Key) = ($headers, $key);
+            let set_cookies = |res: axum::response::Response| {
+                let plain = $theirs::from_headers(&echo_cookies(&res), key.clone());
+                let mut sent: Vec<String> = res
+                    .headers()
+                    .get_all(header::SET_COOKIE)
+                    .iter()
+                    .map(|value| {
+                        let cookie = Cookie::parse_encoded(value.to_str().unwrap()).unwrap();
+                        let mut cookie = cookie.into_owned();
+                        let value = plain.get(cookie.name()).map(|c| c.value().to_string());
+                        cookie.set_value(value.unwrap_or_else(|| cookie.value().to_string()));
+                        cookie.to_string()
+                    })
+                    .collect();
+                sent.sort();
+                sent
+            };
+            // Every sequence of three changes to two cookies the browser may
+            // or may not hold.
+            for steps in 0..216_u32 {
+                let mut ours = $loco::from_headers(headers, key.clone(), options());
+                let mut theirs = $theirs::from_headers(headers, key.clone());
+                for step in [steps % 6, steps / 6 % 6, steps / 36] {
+                    let name = ["held", "a name"][(step % 2) as usize];
+                    if step < 4 {
+                        let cookie = options().cookie(name, format!("new {step}; %"));
+                        ours = ours.add(cookie.clone());
+                        theirs = theirs.add(cookie);
+                    } else {
+                        ours = ours.remove(name);
+                        theirs = theirs.remove(options().removal(name));
+                    }
+                    for name in ["held", "a name", "twice", "forged", "absent"] {
+                        assert_eq!(ours.get(name), theirs.get(name), "{name} in {steps}");
+                    }
+                }
+                let inner = set_cookies((ours.clone().into_inner(), ()).into_response());
+                let expected = set_cookies((theirs, ()).into_response());
+                assert_eq!(set_cookies((ours, ()).into_response()), expected, "{steps}");
+                assert_eq!(inner, expected, "{steps}");
+            }
+        }};
+    }
+
+    /// A request with a cookie sent twice, a forged one, junk, and two
+    /// `Cookie` headers.
+    fn mixed_request(sent: impl Fn(&str, &str) -> String) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        let first = format!(
+            "junk; {}; {}; theme=dark",
+            sent("twice", "one"),
+            sent("held", "old value")
+        );
+        let second = format!(
+            "{}; forged={}x; twice=unsigned;=;",
+            sent("twice", "two"),
+            sent("forged", "value").split_once('=').unwrap().1
+        );
+        for value in [first, second] {
+            headers.append(header::COOKIE, HeaderValue::try_from(value).unwrap());
+        }
+        headers
+    }
+
+    fn pair(res: &axum::response::Response) -> String {
+        let sent = echo_cookies(res);
+        sent[header::COOKIE].to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_jar_reads_and_writes_what_axum_extras_does() {
+        let key = derive_key("a-secret-of-reasonable-length-for-testing");
+        let signed = mixed_request(|name, value| pair(&signed_response(&key, name, value)));
+        let jar = SignedCookies::from_headers(&signed, key.clone(), options());
+        assert_eq!(jar.get("twice").unwrap().value(), "two");
+        same_as_axum_extra!(SignedCookies, SignedCookieJar, &signed, &key);
+        same_as_axum_extra!(SignedCookies, SignedCookieJar, &HeaderMap::new(), &key);
+
+        let encrypted = mixed_request(|name, value| {
+            let jar = PrivateCookieJar::new(key.clone());
+            pair(&(jar.add(options().cookie(name, value)), ()).into_response())
+        });
+        let jar = EncryptedCookies::from_headers(&encrypted, key.clone(), options());
+        assert_eq!(jar.get("twice").unwrap().value(), "two");
+        same_as_axum_extra!(EncryptedCookies, PrivateCookieJar, &encrypted, &key);
+    }
+
+    #[test]
+    fn only_the_cookie_asked_for_is_verified() {
+        let key = derive_key("a-secret-of-reasonable-length-for-testing");
+        let sent = |name: &str| pair(&signed_response(&key, name, "1"));
+        let request = |others: usize| {
+            let mut cookies = sent("session");
+            for other in 0..others {
+                cookies = format!("{}; {cookies}", sent(&format!("other{other}")));
+            }
+            let mut headers = HeaderMap::new();
+            headers.insert(header::COOKIE, HeaderValue::try_from(cookies).unwrap());
+            headers
+        };
+        let reads = |headers: &HeaderMap| {
+            allocation_counter::measure(|| {
+                let jar = SignedCookies::from_headers(headers, key.clone(), options());
+                assert!(jar.get("session").is_some());
+            })
+            .count_total
+        };
+        assert_eq!(reads(&request(0)), reads(&request(20)));
+    }
+
+    #[test]
+    fn the_length_of_a_sealed_value_is_known_without_it() {
+        for size in 0..8 {
+            let value = "é\"".repeat(size);
+            assert_eq!(
+                sealed_len(&value, 60).unwrap(),
+                seal(&value, 60).unwrap().len()
+            );
+        }
     }
 }
