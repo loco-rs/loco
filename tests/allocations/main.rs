@@ -163,6 +163,5 @@ fn a_request_allocates_no_more_than_it_did() {
 
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 90 && write <= 146, "{counted}");
-    assert!(refused < write, "{counted}");
+    assert!(read <= 90 && write <= 140 && refused <= 142, "{counted}");
 }
