@@ -22,6 +22,12 @@ pub(super) fn current() -> Option<Current> {
     Current::__peek().filter(Current::__in_transaction)
 }
 
+/// Whether [`after_commit`] would wait: a transaction is open, and not only the
+/// one a test runs in.
+pub fn defers() -> bool {
+    Current::__peek().is_some_and(|current| current.__defers_enqueues())
+}
+
 /// Work that waits for the commit of the transaction it was asked for in.
 pub type Work = Box<dyn FnOnce() -> BoxFuture<'static, Result<()>> + Send>;
 

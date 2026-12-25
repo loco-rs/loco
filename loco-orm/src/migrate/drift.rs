@@ -1,5 +1,7 @@
 //! The schema check: a model's columns against the live catalog.
 
+use loco_orm_macros::boxed;
+
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Db;
 use crate::model::{ColumnInfo, Model};
@@ -59,6 +61,7 @@ impl Db {
 
     /// [`check_schema`](Self::check_schema) of a model as plain data: a single copy serves them all.
     #[doc(hidden)]
+    #[boxed]
     pub async fn check_table(
         &self,
         table: &'static str,

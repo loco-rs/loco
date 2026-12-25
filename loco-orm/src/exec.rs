@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use loco_orm_macros::boxed;
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
@@ -2273,6 +2274,7 @@ impl Db {
     ///
     /// # Errors
     /// When the URL is unusable.
+    #[boxed]
     pub async fn database_exists(url: &str) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
@@ -2291,6 +2293,7 @@ impl Db {
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
+    #[boxed]
     pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool> {
         let clause = options.unwrap_or("ENCODING='UTF8'");
         Self::create_database_sql(url, |name| {
@@ -2309,6 +2312,7 @@ impl Db {
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
+    #[boxed]
     pub async fn create_database_with(
         url: &str,
         options: &crate::ast::ddl::CreateDatabase,
@@ -2365,6 +2369,7 @@ impl Db {
     ///
     /// # Errors
     /// As [`Db::create_database`].
+    #[boxed]
     pub async fn create_database_options(url: &str, options: &CreateOptions) -> Result<bool> {
         Self::create_database(url, Some(&options.render())).await
     }
@@ -2375,6 +2380,7 @@ impl Db {
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
+    #[boxed]
     pub async fn drop_database(url: &str) -> Result<bool> {
         Self::drop_database_inner(url, false).await
     }
@@ -2386,6 +2392,7 @@ impl Db {
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
+    #[boxed]
     pub async fn drop_database_forced(url: &str) -> Result<bool> {
         Self::drop_database_inner(url, true).await
     }
@@ -2430,12 +2437,14 @@ impl Db {
     }
 
     /// Open a pool with default options.
+    #[boxed]
     pub async fn connect(url: &str) -> Result<Self> {
         Self::connect_with(ConnectOptions::new(url)).await
     }
 
     /// Open a pool.
     #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+    #[boxed]
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
@@ -2559,7 +2568,7 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     /// It takes a call as it is too: `db.scope(Post::count())`.
     #[inline(always)]
-    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> + use<F> {
         enter_scope(Some(self.__share().0), fut.into_future())
     }
 
@@ -3358,6 +3367,7 @@ impl Db {
     }
 
     /// Check that the database answers.
+    #[boxed]
     pub async fn ping(&self) -> Result<()> {
         self.__fetch(plain("SELECT 1".to_owned())).await.map(|_| ())
     }
@@ -3501,6 +3511,7 @@ impl Db {
 
     /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
     /// in the driver's cache of each idle connection.
+    #[boxed]
     pub async fn clear_statement_cache(&self) {
         self.inner.hooks.clear_prepared();
         self.inner.pool.clear_statements().await;
@@ -3568,6 +3579,7 @@ impl Db {
 
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
     /// `flush!`, which keeps `min_connections`). Returns how many it closed.
+    #[boxed]
     pub async fn flush_idle(&self, keep: usize) -> usize {
         let mut closed = self.inner.pool.flush(keep).await;
         if let Some(replica) = &self.inner.replica {
@@ -3581,6 +3593,7 @@ impl Db {
     ///
     /// # Errors
     /// The first connect failure.
+    #[boxed]
     pub async fn prepopulate(&self) -> Result<u32> {
         self.inner
             .pool
@@ -3590,6 +3603,7 @@ impl Db {
 
     /// Close the pool, once the transactions whose caller went away have ended and their callbacks
     /// have run ([`Db::finish_callbacks`]).
+    #[boxed]
     pub async fn close(&self) {
         self.finish_callbacks().await;
         self.inner.pool.close().await;
@@ -4030,6 +4044,7 @@ impl Connection {
     ///
     /// # Errors
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    #[boxed]
     pub async fn verify(&self) -> Result<()> {
         if self.home.inner.schema_cache_lazy {
             self.home.load_schema_cache_file();
@@ -4137,6 +4152,7 @@ impl Connection {
     /// Rails `connection.active?`: whether the server still answers on this connection. A
     /// connection the server closed (`pg_terminate_backend`) or that was [`disconnect`](Self::disconnect)ed
     /// is not active; asking does not reconnect it.
+    #[boxed]
     pub async fn is_active(&self) -> bool {
         if self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
             return false;
@@ -4151,6 +4167,7 @@ impl Connection {
 
     /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
     /// stays so until [`reconnect`](Self::reconnect).
+    #[boxed]
     pub async fn disconnect(&self) {
         self.conn.lock().await.discard();
         *lock(&self.tx) = ConnTx::default();
@@ -4164,6 +4181,7 @@ impl Connection {
     ///
     /// # Errors
     /// The connection is dead (`ConnectionLost`).
+    #[boxed]
     pub async fn reset(&self) -> Result<()> {
         if self.dialect != Dialect::Postgres {
             return Ok(());
@@ -4222,6 +4240,7 @@ impl Connection {
 
     /// Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
     /// connection thinks.
+    #[boxed]
     pub async fn raw_transaction_open(&self) -> bool {
         let mut conn = self.conn.lock().await;
         let open = match self.dialect {
@@ -4362,6 +4381,7 @@ impl Connection {
     ///
     /// # Errors
     /// The role does not exist or the login role may not become it.
+    #[boxed]
     pub async fn set_session_auth(&self, user: Option<&str>) -> Result<()> {
         if self.dialect != Dialect::Postgres {
             return Ok(());
@@ -4380,6 +4400,7 @@ impl Connection {
     ///
     /// # Errors
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    #[boxed]
     pub async fn reconnect(&self) -> Result<()> {
         self.reconnect_with(false).await
     }
@@ -4389,6 +4410,7 @@ impl Connection {
     ///
     /// # Errors
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    #[boxed]
     pub async fn reconnect_restoring_transactions(&self) -> Result<()> {
         self.reconnect_with(true).await
     }
@@ -4470,6 +4492,7 @@ impl Connection {
 
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
+    #[boxed]
     pub async fn retire(&self) {
         self.conn.lock().await.retire(None);
     }
