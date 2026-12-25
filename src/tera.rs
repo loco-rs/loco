@@ -190,7 +190,29 @@ pub fn instance() -> Tera {
     register_functions(&mut tera);
     register_app_functions(&mut tera);
     crate::controller::views::tera_builtins::filters::register_filters(&mut tera);
+    tera.set_escape_fn(escape_html);
     tera
+}
+
+/// Escapes what [`tera::escape_html`] does, and writes what lies between in one
+/// piece, not byte by byte.
+fn escape_html(input: &str, output: &mut dyn std::io::Write) -> std::io::Result<()> {
+    let input = input.as_bytes();
+    let mut written = 0;
+    for (at, byte) in input.iter().enumerate() {
+        let escaped: &[u8] = match byte {
+            b'&' => b"&amp;",
+            b'<' => b"&lt;",
+            b'>' => b"&gt;",
+            b'"' => b"&quot;",
+            b'\'' => b"&#39;",
+            _ => continue,
+        };
+        output.write_all(&input[written..at])?;
+        output.write_all(escaped)?;
+        written = at + 1;
+    }
+    output.write_all(&input[written..])
 }
 
 /// [`instance`] plus the helpers that only mean something on a page:
@@ -315,6 +337,50 @@ fn hide_values(err: Error, reads: &Reads) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Counts what is written to it.
+    #[derive(Default)]
+    struct Writes {
+        text: Vec<u8>,
+        count: usize,
+    }
+
+    impl std::io::Write for Writes {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.count += 1;
+            self.text.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_page_is_escaped_as_tera_does_but_not_byte_by_byte() {
+        let mut tera = view_instance();
+        tera.add_raw_template("page.html", "<p>{{ text }}</p>")
+            .unwrap();
+        let every: String = (0..300).filter_map(char::from_u32).collect();
+        for text in [
+            "",
+            "&",
+            "<a href='x'>\"é\"</a>",
+            "Lorem ipsum dolor sit amet",
+            every.as_str(),
+        ] {
+            let context = serde_json::json!({ "text": text });
+            let context = Context::from_serialize(&context).unwrap();
+            let mut page = Writes::default();
+            tera.render_to("page.html", &context, &mut page).unwrap();
+            let mut expected = b"<p>".to_vec();
+            tera::escape_html(text, &mut expected).unwrap();
+            expected.extend(b"</p>");
+            assert_eq!(page.text, expected);
+            let special = text.matches(['&', '<', '>', '"', '\'']).count();
+            assert!(page.count <= 2 * special + 3, "{} writes", page.count);
+        }
+    }
 
     #[test]
     fn get_env_falls_back_to_default_when_unset() {

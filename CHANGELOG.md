@@ -340,6 +340,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
 - Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
 - The in-memory cache moves an entry to the end of its LRU order in constant time.
+- HTML views escape text in whole pieces, which makes a page of ordinary text render about a quarter faster. The output is the same.
 - `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
