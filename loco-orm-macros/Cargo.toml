@@ -24,5 +24,7 @@ console = []
 syn = { version = "2.0.119", features = ["full", "extra-traits"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"
-regex = "1"
+# Only checks that a `format` pattern compiles: without the parts that make a
+# search fast, which loco-orm would otherwise wait for in every first build.
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
