@@ -478,6 +478,8 @@ pub(super) trait Update: Send {
     fn begin(&mut self, sets: &mut Sets) -> Result<bool>;
     /// The stored row worked out from `sets`, `false` when it has to be read back.
     fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool;
+    /// [`apply`](Self::apply) on the record itself: what it was is gone afterwards, its key is not.
+    fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool;
     fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()>;
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
     /// The row as stored, the record itself before that.
@@ -585,6 +587,9 @@ impl<M: Keyed + Writable, K: callbacks::Interleaved<M>> Update for Updating<M, K
     fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool {
         self.stored = super::updated_in_memory::<M>(&self.record, sets, bump);
         self.stored.is_some()
+    }
+    fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool {
+        super::updated_in_place::<M>(&mut self.record, sets)
     }
     fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
         self.stored = Some(super::decode_returned::<M>(rows)?);

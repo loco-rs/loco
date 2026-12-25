@@ -9,12 +9,23 @@
 use std::sync::OnceLock;
 
 use axum::{
+    extract::Request,
     http::header::{HeaderName, HeaderValue},
+    response::Response,
     Router as AXRouter,
 };
-use tower_http::set_header::SetResponseHeaderLayer;
+use futures_util::future::BoxFuture;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
+
+const X_POWERED_BY: HeaderName = HeaderName::from_static("x-powered-by");
 
 static DEFAULT_IDENT_HEADER_VALUE: OnceLock<HeaderValue> = OnceLock::new();
 
@@ -78,14 +89,27 @@ impl MiddlewareLayer for Middleware {
         )
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let ident = self.ident.clone();
+        let ident = ident.unwrap_or_else(|| get_default_ident_header_value().clone());
+        Ok(Some(Box::new(SendIdent(ident))))
+    }
+
     /// Applies the middleware to the application by adding the `X-Powered-By`
     /// header to each response.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(SetResponseHeaderLayer::overriding(
-            HeaderName::from_static("x-powered-by"),
-            self.ident
-                .clone()
-                .unwrap_or_else(|| get_default_ident_header_value().clone()),
-        )))
+        steps::apply(self, app)
+    }
+}
+
+struct SendIdent(HeaderValue);
+
+impl Step for SendIdent {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let mut response = next.run(req).await;
+            response.headers_mut().insert(X_POWERED_BY, self.0.clone());
+            response
+        })
     }
 }

@@ -56,7 +56,7 @@ include_dir = { version = "0.7" }
 {%- if settings.asset %}
 {%- if settings.asset.kind == "server" %}
 # view engine i18n
-fluent-templates = { version = "0.15", features = ["tera"] }
+fluent-templates = { version = "0.15", default-features = false, features = ["macros", "tera", "walkdir"] }
 unic-langid = { version = "0.9" }
 # /view engine
 {%- endif %}
@@ -110,6 +110,9 @@ opt-level = 3
 opt-level = 3
 {%- if settings.db.kind == "pg" %}
 [profile.dev.package.sqlx-postgres]
+opt-level = 3
+# Every connection hashes the password some thousand times (SCRAM-SHA-256).
+[profile.dev.package.sha2]
 opt-level = 3
 {%- else %}
 [profile.dev.package.libsqlite3-sys]

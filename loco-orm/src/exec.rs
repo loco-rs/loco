@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
-use crate::driver::{self, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
+use crate::compiled_once::once;
+use crate::driver::{self, ControlText, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result, ScopeError};
 use crate::types::{truncate_micros, Timestamp};
@@ -25,6 +26,7 @@ mod erased;
 mod explain;
 mod guard;
 pub(crate) mod pinned;
+pub(crate) mod receive;
 mod routing;
 mod statement_guard;
 pub use explain::{
@@ -34,7 +36,7 @@ pub use explain::{
 mod instrument;
 mod log;
 #[doc(hidden)]
-pub use crate::error::set_bind_mask;
+pub use crate::error::{bind_mask_changed, set_bind_mask};
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
 pub use log::MASK as LOG_MASK;
 pub use log::{
@@ -1020,6 +1022,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// This executor when it is a bare [`Db`], never a wrapper around one.
     #[doc(hidden)]
     fn __as_db(&self) -> Option<&Db> {
+        None
+    }
+    /// The executor this one only forwards to.
+    #[doc(hidden)]
+    fn __face(&self) -> Option<&dyn DynExec> {
         None
     }
     /// The pool a bulk write opens its own transaction on when it needs several statements.
@@ -3632,9 +3639,7 @@ impl Executor for Db {
             }
             instrument::fetched(
                 traced,
-                self.inner
-                    .pool
-                    .fetch(statement)
+                once(self.inner.pool.fetch(statement))
                     .await
                     .map_err(|e| e.in_pool(pool)),
             )
@@ -3660,9 +3665,7 @@ impl Executor for Db {
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched_first(
                 traced,
-                self.inner
-                    .pool
-                    .fetch_first(statement)
+                once(self.inner.pool.fetch_first(statement))
                     .await
                     .map_err(|e| e.in_pool(pool)),
             )
@@ -3675,14 +3678,18 @@ impl Executor for Db {
             }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
-                let tx = self.begin_planned(&TxOptions::new(), false).await?;
-                return match tx.core.execute(statement).await {
-                    Ok(n) => tx.commit().await.map(|()| n),
-                    Err(error) => {
-                        tx.rollback().await.ok();
-                        Err(error)
+                // Boxed, as in `__fetch`.
+                return Box::pin(async move {
+                    let tx = self.begin_planned(&TxOptions::new(), false).await?;
+                    match tx.core.execute(statement).await {
+                        Ok(n) => tx.commit().await.map(|()| n),
+                        Err(error) => {
+                            tx.rollback().await.ok();
+                            Err(error)
+                        }
                     }
-                };
+                })
+                .await;
             }
             self.inner.hooks.report(&statement.reports)?;
             self.inner
@@ -3691,9 +3698,7 @@ impl Executor for Db {
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(
                 traced,
-                self.inner
-                    .pool
-                    .execute(statement)
+                once(self.inner.pool.execute(statement))
                     .await
                     .map_err(|e| e.in_pool(pool)),
             )
@@ -4549,8 +4554,6 @@ async fn end_commit(
     match sent {
         Ok(()) if begun => {
             let text = open.control_text("COMMIT");
-            let rollback = open.control_text("ROLLBACK");
-            let (hooks, dialect) = (open.hooks.clone(), open.dialect);
             let faults = &pool.inner.tx_faults;
             let committed = if let Some(message) = faults.take(TxStep::Commit) {
                 // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
@@ -4563,10 +4566,12 @@ async fn end_commit(
                     Err(Error::Configuration(message))
                 }
             } else {
-                open.close(&text.clone(), tx.commit_with(text)).await
+                open.close(tx, text, true).await
             };
             if committed.is_err()
-                && let Some(p) = hooks.start_control(&rollback, dialect)
+                && let Some(p) = open
+                    .hooks
+                    .start_control(&open.control_text("ROLLBACK"), open.dialect)
             {
                 // The driver rolled the failed commit back; the log sees that statement too
                 // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
@@ -4582,7 +4587,7 @@ async fn end_commit(
                     pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
                     tx.throw_away();
                 } else {
-                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    open.close(tx, text, false).await.ok();
                 }
             }
             Err(e)
@@ -4771,6 +4776,14 @@ fn without_leading_comments(mut sql: &str) -> &str {
 /// have run reads only, and a handle with a default isolation level wraps writes in a
 /// transaction.
 pub(crate) fn writes(sql: &str) -> bool {
+    // The texts written here start with the word itself.
+    match sql.as_bytes() {
+        [b'S', b'E', b'L', b'E', b'C', b'T', b' ', ..] => return false,
+        [b'I', b'N', b'S', b'E', b'R', b'T', b' ', ..]
+        | [b'U', b'P', b'D', b'A', b'T', b'E', b' ', ..]
+        | [b'D', b'E', b'L', b'E', b'T', b'E', b' ', ..] => return true,
+        _ => {}
+    }
     let is_write = |word: &str| {
         ["INSERT", "UPDATE", "DELETE", "REPLACE", "MERGE"]
             .iter()
@@ -4856,17 +4869,30 @@ struct TxOpen {
 impl TxOpen {
     /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
     /// transaction.
-    fn control_text(&self, sql: &str) -> String {
-        let mut statement = plain(pinned::control(sql, self.under));
-        self.hooks.tag(&mut statement, self.context.as_deref());
-        statement.sql.as_str().to_owned()
+    fn control_text(&self, sql: &'static str) -> ControlText {
+        self.tagged(pinned::control(sql, self.under))
     }
 
-    /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
-    async fn close(&self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
+    /// `sql`, a statement without values, with the query-log comment when logs are on.
+    fn tagged(&self, sql: ControlText) -> ControlText {
+        if !self.hooks.query_logs_on() {
+            return sql;
+        }
+        let mut statement = plain(sql.into_owned());
+        self.hooks.tag(&mut statement, self.context.as_deref());
+        String::from(statement.sql).into()
+    }
+
+    /// Send `sql`, the `COMMIT` (or the `ROLLBACK`) that ends `tx`, and report it.
+    async fn close(&self, tx: driver::Tx, sql: ControlText, commit: bool) -> Result<()> {
         self.open.store(false, Ordering::Relaxed);
-        let traced = self.hooks.start_control(sql, self.dialect);
-        instrument::finished(traced, run.await)
+        let traced = self.hooks.start_control(&sql, self.dialect);
+        let out = if commit {
+            once(tx.commit_with(sql)).await
+        } else {
+            once(tx.rollback_with(sql)).await
+        };
+        instrument::finished(traced, out)
     }
 }
 
@@ -4993,6 +5019,18 @@ impl TxCore {
         statement
     }
 
+    /// [`end_committing`](Self::end_committing), boxed in one place, so compiled in one.
+    #[inline(never)]
+    fn committed(self: Arc<Self>, sent: Result<()>, begun: bool) -> BoxFuture<'static> {
+        Box::pin(self.end_committing(sent, begun))
+    }
+
+    /// [`end_rolling_back`](Self::end_rolling_back), as [`committed`](Self::committed).
+    #[inline(never)]
+    fn rolled_back(self: Arc<Self>, quiet: bool) -> BoxFuture<'static> {
+        Box::pin(self.end_rolling_back(quiet))
+    }
+
     /// The `COMMIT` (or the `ROLLBACK`, when what came before it failed) and the callbacks after it.
     async fn end_committing(self: Arc<Self>, sent: Result<()>, begun: bool) -> Result<()> {
         let tx = std::mem::replace(&mut *self.tx.lock().await, driver::Tx::Gone);
@@ -5061,7 +5099,7 @@ impl TxCore {
                 tx.throw_away();
                 Err(Error::Configuration(message))
             } else {
-                self.open.close(&text.clone(), tx.rollback_with(text)).await
+                self.open.close(tx, text, false).await
             }
         };
         self.events.close(
@@ -5116,7 +5154,7 @@ impl TxCore {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
-        self.materialize(&mut tx).await?;
+        once(self.materialize(&mut tx)).await?;
         if let Some(guard) = self.guard.get() {
             Box::pin(guard.before(&mut tx, &statement)).await?;
         }
@@ -5145,7 +5183,7 @@ impl TxCore {
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
-        self.execute_from(statement, false).await
+        once(self.execute_from(statement, false)).await
     }
 
     /// `ours` for the end of a savepoint: the guard judges what others send, and refuses that.
@@ -5153,7 +5191,7 @@ impl TxCore {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
-        self.materialize(&mut tx).await?;
+        once(self.materialize(&mut tx)).await?;
         if !ours && let Some(guard) = self.guard.get() {
             Box::pin(guard.before(&mut tx, &statement)).await?;
         }
@@ -5204,9 +5242,9 @@ impl TxCore {
     async fn materialize(&self, tx: &mut driver::Tx) -> Result<()> {
         if tx.is_pending() {
             // The `BEGIN` carries the query-log comment, as Rails comments it.
-            let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
+            let begin = self.open.tagged(self.plan.sql.clone());
             let traced = self.open.hooks.start_control(&begin, self.dialect);
-            instrument::opened(traced, tx.materialize(begin).await)?;
+            instrument::opened(traced, once(tx.materialize(begin)).await)?;
             if let Some(message) = self.pool.inner.tx_faults.take(TxStep::Begin) {
                 self.pool.inner.tx_faults.fire(TxStep::Begin, tx.slot_id());
                 tx.throw_away();
@@ -5237,7 +5275,7 @@ impl TxCore {
     async fn send_pending(&self) -> Result<()> {
         let mut tx = self.tx.lock().await;
         self.run_pending(&mut tx).await?;
-        self.materialize(&mut tx).await
+        once(self.materialize(&mut tx)).await
     }
 
     fn note_write(&self, sql: &str) {
@@ -5340,7 +5378,7 @@ impl TxCore {
                 // the block, so this is the state it started the block in.
                 self.traced_execute(&mut tx, plain("ROLLBACK".to_owned()))
                     .await?;
-                self.traced_execute(&mut tx, plain(self.plan.sql.clone()))
+                self.traced_execute(&mut tx, plain(self.plan.sql.clone().into_owned()))
                     .await?;
                 for sql in &self.plan.setup {
                     self.traced_execute(&mut tx, plain(sql.clone())).await?;
@@ -5804,7 +5842,7 @@ impl Transaction<'_> {
             begun
         };
         let pool = core.pool.clone();
-        carry::Carried::new(pool, Box::pin(self.core.end_committing(sent, begun))).await
+        carry::Carried::new(pool, self.core.committed(sent, begun)).await
     }
 
     /// A queued `touch_later` is a write: the transaction begins for it even though nothing else was sent.
@@ -5812,7 +5850,7 @@ impl Transaction<'_> {
         if !lock(&self.core.later).is_empty() {
             let mut guard = self.core.tx.lock().await;
             if guard.is_pending() {
-                self.core.materialize(&mut guard).await?;
+                once(self.core.materialize(&mut guard)).await?;
             }
         }
         Ok(())
@@ -5848,7 +5886,7 @@ impl Transaction<'_> {
     pub async fn rollback(self) -> Result<()> {
         self.sole()?;
         let pool = self.core.pool.clone();
-        carry::Carried::new(pool, Box::pin(self.core.end_rolling_back(false))).await
+        carry::Carried::new(pool, self.core.rolled_back(false)).await
     }
 
     /// Roll back for a block that failed: its error is the one returned, so the error of a rollback
@@ -5856,7 +5894,7 @@ impl Transaction<'_> {
     pub(crate) async fn rollback_quietly(self) {
         if self.sole().is_ok() {
             let pool = self.core.pool.clone();
-            let end = Box::pin(self.core.end_rolling_back(true));
+            let end = self.core.rolled_back(true);
             carry::Carried::new(pool, end).await.ok();
         }
     }
@@ -6176,7 +6214,7 @@ impl Savepoint<'_> {
         if sent {
             let sql = format!("RELEASE SAVEPOINT {}", self.name);
             self.releasing = true;
-            self.core.execute_from(plain(sql), true).await?;
+            once(self.core.execute_from(plain(sql), true)).await?;
         }
         self.core.close_block(&self.name, true);
         self.open = false;
@@ -6310,7 +6348,7 @@ impl Drop for Savepoint<'_> {
                 Undo::Restart => {
                     let mut queue = lock(&self.core.pending);
                     queue.push("ROLLBACK".to_owned());
-                    queue.push(self.core.plan.sql.clone());
+                    queue.push(self.core.plan.sql.clone().into_owned());
                     queue.extend(self.core.plan.setup.iter().cloned());
                 }
             }

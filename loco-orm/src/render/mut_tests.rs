@@ -11,8 +11,8 @@ use super::*;
 use crate::ast::plain_join;
 use crate::ast::Node;
 use crate::ast::{
-    BinOp, ConflictAction, ConflictAst, InsertAst, JoinAst, OrderAst, UpdateAst, UpdateFromAst,
-    UPDATE_ALIAS,
+    BinOp, ConflictAction, ConflictAst, InsertAst, InsertRows, JoinAst, OrderAst, UpdateAst,
+    UpdateFromAst, UPDATE_ALIAS,
 };
 use crate::render::dialect::{Postgres, SqlDialect, Sqlite};
 use crate::types::Bind;
@@ -182,12 +182,12 @@ fn insert_owned_writes_rows_and_returning() {
 #[test]
 fn insert_owned_rejects_a_ragged_row() {
     for d in [Dialect::Postgres, Dialect::Sqlite] {
-        let mut ast = ins(2);
-        ast.rows[1].pop();
-        assert!(insert_owned(ast, d).is_err());
-        let mut ast = ins(2);
-        ast.rows[0].push(Bind::I64(9));
-        assert!(insert_owned(ast, d).is_err());
+        // One short, one long, and two that make up for each other.
+        for widths in [[2, 1], [3, 2], [3, 1]] {
+            let mut ast = ins(0);
+            ast.rows = widths.iter().map(|&n| vec![Bind::I64(9); n]).collect();
+            assert!(insert_owned(ast, d).is_err());
+        }
     }
 }
 
@@ -245,7 +245,7 @@ fn insert_owned_general_path_keeps_conflict_and_expression_returning() {
 
         let mut e = ins(1);
         e.columns.clear();
-        e.rows = vec![vec![]];
+        e.rows = InsertRows::one(vec![]);
         let want = text(insert(&e, d).unwrap());
         assert_eq!(text(insert_owned(e, d).unwrap()), want);
     }

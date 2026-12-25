@@ -490,11 +490,17 @@ fn is_source_of(root: &Path, app: &str) -> bool {
     let Ok(manifest) = fs::read_to_string(root.join("Cargo.toml")) else {
         return false;
     };
-    root.join("src").is_dir()
-        && Regex::new(r#"(?m)^name\s*=\s*"([^"]+)""#).is_ok_and(|re| {
-            re.captures_iter(&manifest)
-                .any(|c| c[1].replace('-', "_") == app)
-        })
+    root.join("src").is_dir() && names(&manifest).any(|name| name.replace('-', "_") == app)
+}
+
+/// The values of the lines `name = ".."`. Without a regex: every start of the app
+/// in development asks, and compiling one takes longer than reading the file.
+fn names(manifest: &str) -> impl Iterator<Item = &str> {
+    manifest.lines().filter_map(|line| {
+        let value = line.strip_prefix("name")?.trim_start().strip_prefix('=')?;
+        let (name, _) = value.trim_start().strip_prefix('"')?.split_once('"')?;
+        Some(name)
+    })
 }
 
 /// Fails when a migration file exists that `Hooks::migrations` does not list.
@@ -839,6 +845,15 @@ mod tests {
         assert!(is_source_of(&tree.root, "my_app"));
         assert!(!is_source_of(&tree.root, "other"));
         assert!(!is_source_of(&tree.root.join("src"), "my_app"));
+    }
+
+    #[test]
+    fn the_names_in_a_manifest_are_the_ones_the_pattern_finds() {
+        let manifest = "[package]\nname = \"my-app\"\nname=\"tight\"\nname\t=  \"tabs\" # why\n\
+             # name = \"comment\"\n name = \"indented\"\nnames = \"other\"\nname = 'single'\n\
+             name = \"open\nrust-version = \"1.95\"\r\n[[bin]]\r\nname = \"my_app-cli\"\r\n";
+        let found: Vec<_> = names(manifest).collect();
+        assert_eq!(found, ["my-app", "tight", "tabs", "my_app-cli"]);
     }
 
     #[test]

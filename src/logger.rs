@@ -1,6 +1,7 @@
 //! initialization application logger.
 
 pub mod filter;
+mod lines;
 
 use std::sync::OnceLock;
 
@@ -299,7 +300,11 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
         let console_layer = if crate::say::json_mode() {
             init_layer(std::io::stderr, &config.format, colour())
         } else {
-            init_layer(std::io::stdout, &config.format, colour())
+            init_layer(
+                lines::Lines::new(std::io::stdout()),
+                &config.format,
+                colour(),
+            )
         };
         layers.push(console_layer);
     }
@@ -475,6 +480,18 @@ where
     }
 }
 
+/// Writes to `file` on a thread of its own. The default is a queue of 128,000
+/// lines, 4 MB that every start would write to, which then drops lines when it is
+/// full. This one is small and waits for the file.
+fn dev_log_writer(
+    file: impl std::io::Write + Send + 'static,
+) -> (tracing_appender::non_blocking::NonBlocking, WorkerGuard) {
+    tracing_appender::non_blocking::NonBlockingBuilder::default()
+        .buffered_lines_limit(4096)
+        .lossy(false)
+        .finish(file)
+}
+
 /// JSON lines appended to `path`; `None`, with a warning on stderr, when the
 /// file cannot be opened.
 fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
@@ -489,7 +506,7 @@ fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
     };
     match open() {
         Ok(file) => {
-            let (writer, guard) = tracing_appender::non_blocking(file);
+            let (writer, guard) = dev_log_writer(file);
             DEV_LOG_GUARD_KEEP.set(guard).ok()?;
             Some(init_layer(writer, &Format::Json, false))
         }
@@ -515,6 +532,36 @@ mod tests {
     use super::*;
     #[cfg(loco_db)]
     use crate::tests_cfg::db::AppHook;
+
+    #[test]
+    fn a_slow_disk_loses_no_line_of_the_development_log() {
+        struct Slow(std::sync::mpsc::Receiver<()>, Arc<Mutex<usize>>);
+        impl Write for Slow {
+            fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+                // Waits until the test lets go of the other end.
+                let _ = self.0.recv();
+                *self.1.lock().unwrap() += 1;
+                Ok(line.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (disk, waits) = std::sync::mpsc::channel();
+        let written = Arc::new(Mutex::new(0));
+        let (mut writer, guard) = dev_log_writer(Slow(waits, written.clone()));
+        let app = std::thread::spawn(move || {
+            for _ in 0..130_000 {
+                writer.write_all(b"x\n").unwrap();
+            }
+            writer.error_counter().dropped_lines()
+        });
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        drop(disk);
+        assert_eq!(app.join().unwrap(), 0);
+        drop(guard);
+        assert_eq!(*written.lock().unwrap(), 130_000);
+    }
 
     // A `MakeWriter` that captures everything written to it in an in-memory
     // buffer so we can inspect the *shape* of the formatted output produced

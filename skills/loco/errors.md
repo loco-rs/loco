@@ -340,6 +340,7 @@ order; most of these disappear a step at a time.
 | It compiles, but `no such table`, and `cargo loco db status` lists no migrations | `impl Hooks` has no `migrations`: `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
 | `method register_tasks is not a member of trait Hooks` (E0407) | It is `fn tasks(tasks: &mut Tasks)`. |
 | `struct takes 0 generic arguments` / `function takes 1 generic argument but 2 were supplied` on `create_app` or `cli::main` | Drop `Migrator`: `create_app::<Self>`, `cli::main::<App>()`. |
+| `cannot move out of dereference of AppContext` (E0507) | A clone of the context shares its parts, so a field cannot be moved out: `ctx.config.clone()`, or borrow it with `&ctx.config`. |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` (E0277) | `Id::new(params.user_id)`, or take `Id<User>` in the params. |
 | `expected &Json<ReportArgs>` at `perform_later` (E0308) | It takes a reference: `Report::perform_later(&ctx, &Json(args))`. |
 | `Result is ambiguous` (E0659) | `use loco_rs::orm::*` beside the prelude. Import only the names you need. |
@@ -406,7 +407,7 @@ client or driver, hashing, image work, a long loop.
 | `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
 | `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
-| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production the log line `controller_error` does. |
+| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` and `error_details` in the request's log line do. |
 | `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. |
 
 ## Failures that are not your code

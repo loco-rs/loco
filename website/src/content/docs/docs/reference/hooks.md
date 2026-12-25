@@ -99,7 +99,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext>
 
 Runs after `AppContext` has been fully constructed (db, cache, storage, mailer, queue provider all present) but before routes are built. Takes `ctx` by value and must return a (possibly modified) `AppContext` — the only hook that lets you replace fields on the context itself.
 
-`AppContext` is `#[non_exhaustive]`, so you can't write `AppContext { storage, ..ctx }` in your app. Use `ctx.into_builder()`, which carries every component over and lets you override the ones you want:
+You can't write `AppContext { storage, ..ctx }` in your app. Use `ctx.into_builder()`, which carries every component over and lets you override the ones you want:
 
 ```rust
 async fn after_context(ctx: AppContext) -> Result<AppContext> {

@@ -1814,7 +1814,7 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot = create_app_of(hooks, start_mode, &environment, app_context.config);
+            let boot = create_app_of(hooks, start_mode, &environment, app_context.config.clone());
             let boot_result = Box::pin(boot).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
@@ -2373,7 +2373,7 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
             let boot_result =
-                create_app_of(hooks, start_mode, &environment, app_context.config).await?;
+                create_app_of(hooks, start_mode, &environment, app_context.config.clone()).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding

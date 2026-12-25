@@ -9,6 +9,7 @@
 
 mod hashing;
 
+use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 pub use hashing::{Algorithm, MAX_ARGON2_PASSWORD_BYTES, MAX_PASSWORD_BYTES, MAX_VERIFY_COST};
@@ -717,8 +718,9 @@ pub fn check_password<C: SecurePassword>(
     attribute: &str,
 ) {
     let limit = C::ALGORITHM.max_password_bytes();
-    let text = |name: &str| match draft.__core.effective(name) {
-        Some(Bind::Text(text)) => Some(text),
+    let text = |name: &str| match draft.__core.held(name) {
+        Some(Cow::Borrowed(Bind::Text(text))) => Some(Cow::Borrowed(text.as_str())),
+        Some(Cow::Owned(Bind::Text(text))) => Some(Cow::Owned(text)),
         _ => None,
     };
     let column = format!("{attribute}_digest");
@@ -726,7 +728,7 @@ pub fn check_password<C: SecurePassword>(
     let plain = text(&format!("~{attribute}"));
     let too_long = plain.as_ref().is_some_and(|p| p.len() > limit);
     // A password whose digest is still to be made counts: `settled` makes it.
-    if digest.is_none() && plain.as_ref().is_none_or(String::is_empty) {
+    if digest.is_none() && plain.as_ref().is_none_or(|p| p.is_empty()) {
         errors.add_kind_named(attribute, ErrorKind::Blank);
     }
     if let Some(challenge) = text(&format!("~{attribute}_challenge")) {

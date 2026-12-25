@@ -42,15 +42,21 @@
 use axum::{
     extract::Request,
     http::{header, HeaderMap, Method, StatusCode},
-    middleware::Next,
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     app::AppContext,
-    controller::{middleware::MiddlewareLayer, ErrorDetail},
+    controller::{
+        middleware::{
+            steps::{self, Next, Step},
+            MiddlewareLayer,
+        },
+        ErrorDetail,
+    },
     Error, Result,
 };
 
@@ -245,36 +251,26 @@ impl MiddlewareLayer for Middleware {
         serde_json::to_value(&self.config)
     }
 
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
         match self.config.mode {
-            Mode::Header => {
-                let config = std::sync::Arc::new(self.config.clone());
-                Ok(app.layer(axum::middleware::from_fn(
-                    move |req: Request, next: Next| {
-                        let config = config.clone();
-                        async move { check_header(&config, req, next).await }
-                    },
-                )))
-            }
+            Mode::Header => Ok(Some(Box::new(CheckHeader(self.config.clone())))),
             #[cfg(feature = "auth")]
             Mode::Token => {
-                let settings = std::sync::Arc::new(
-                    self.token
-                        .clone()
-                        .map_err(|e| Error::Message(format!("forgery_protection: {e}")))?,
-                );
-                Ok(app.layer(axum::middleware::from_fn(
-                    move |req: Request, next: Next| {
-                        let settings = settings.clone();
-                        async move { token::check(&settings, req, next).await }
-                    },
-                )))
+                let settings = self
+                    .token
+                    .clone()
+                    .map_err(|e| Error::Message(format!("forgery_protection: {e}")))?;
+                Ok(Some(Box::new(token::CheckToken(settings))))
             }
             #[cfg(not(feature = "auth"))]
             Mode::Token => Err(Error::Message(
                 "forgery_protection: `mode: token` needs the `auth` feature".to_string(),
             )),
         }
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
     }
 }
 
@@ -298,7 +294,15 @@ fn refuse_cross_site(config: &ForgeryProtection, req: &Request) -> Option<Respon
     None
 }
 
-async fn check_header(config: &ForgeryProtection, req: Request, next: Next) -> Response {
+struct CheckHeader(ForgeryProtection);
+
+impl Step for CheckHeader {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(check_header(&self.0, req, next))
+    }
+}
+
+async fn check_header(config: &ForgeryProtection, req: Request, next: Next<'_>) -> Response {
     if let Some(refused) = refuse_cross_site(config, &req) {
         return refused;
     }
@@ -321,10 +325,10 @@ mod token {
         body::{Body, Bytes},
         extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Multipart, Request},
         http::{header, request::Parts, HeaderValue, StatusCode},
-        middleware::Next,
         response::{IntoResponse, Response},
     };
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+    use futures_util::future::BoxFuture;
     use rand::RngCore;
     use tower::{Layer, ServiceExt};
 
@@ -334,7 +338,13 @@ mod token {
     use crate::{
         app::AppContext,
         auth::cookies::{self, CookieOptions, Key, SignedCookies},
-        controller::{middleware::limit_payload::DefaultBodyLimitKind, ErrorDetail},
+        controller::{
+            middleware::{
+                limit_payload::DefaultBodyLimitKind,
+                steps::{Next, Step},
+            },
+            ErrorDetail,
+        },
         Error, Result,
     };
 
@@ -592,7 +602,15 @@ mod token {
         None
     }
 
-    pub async fn check(settings: &Settings, req: Request, next: Next) -> Response {
+    pub struct CheckToken(pub Settings);
+
+    impl Step for CheckToken {
+        fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+            Box::pin(check(&self.0, req, next))
+        }
+    }
+
+    async fn check(settings: &Settings, req: Request, next: Next<'_>) -> Response {
         if let Some(refused) = refuse_cross_site(&settings.config, &req) {
             return refused;
         }

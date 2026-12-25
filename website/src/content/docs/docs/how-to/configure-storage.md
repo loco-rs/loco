@@ -59,7 +59,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 }
 ```
 
-`AppContext` is `#[non_exhaustive]`, so `AppContext { storage, ..ctx }` won't compile in your app — that's what keeps a new field in a future Loco release from breaking your build. `into_builder()` is the replacement: it carries every component the boot sequence already attached (mailer, queue, cache, shared store) across, and you override just the one you care about. Building from `AppContext::builder(..)` instead would compile and silently drop the rest.
+`AppContext { storage, ..ctx }` won't compile in your app — that's what keeps a new field in a future Loco release from breaking your build. `into_builder()` is the replacement: it carries every component the boot sequence already attached (mailer, queue, cache, shared store) across, and you override just the one you care about. Building from `AppContext::builder(..)` instead would compile and silently drop the rest.
 
 ## 3. Pick a driver
 

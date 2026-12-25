@@ -1,174 +1,162 @@
-//! The regular expressions of the rules, and nothing more: letters, `(a|b)`, `(?:a|b)`, `[ab]`,
-//! `[^ab]`, `^`, `$` and `(ab)?`, matched without regard to case.
+//! The part of Ruby's patterns that `inflections.rb` uses, matched as they are written: letters,
+//! `[..]`, `(..)`, `(?:..)`, `(?i:..)`, `|`, a `?` after a group, `^` and `$`.
 //!
-//! `#[model]` pluralizes in the compiler, so an app pays for the rules on every build: compiling
-//! some sixty of them with a regex engine takes longer than expanding a model.
+//! Dozens of rules are tried for one word. Compiled to regular expressions they take milliseconds
+//! and megabytes, in every process that needs the plural of a single word.
 
-/// A group's place in the word.
-type Span = Option<(usize, usize)>;
+/// Where each group matched. `0` is the whole match, as in Ruby.
+#[derive(Clone, Copy, Default)]
+pub struct Groups([Option<(usize, usize)>; 10]);
 
-/// More groups than any rule has.
-const GROUPS: usize = 12;
-
-enum Node {
-    /// `^`
-    Start,
-    /// `$`
-    End,
-    Letter(char),
-    /// `[ab]`, or `[^ab]` when `not`.
-    Class {
-        not: bool,
-        letters: String,
-    },
-    /// `(a|b)` with its number, or `(?:a|b)` without one.
-    Group {
-        number: Option<usize>,
-        choices: Vec<Vec<Node>>,
-        optional: bool,
-    },
-}
-
-/// A rule's pattern.
-pub struct Pattern(Vec<Vec<Node>>);
-
-impl Pattern {
-    /// The rules are a constant table: what this does not know is a letter.
-    pub fn new(text: &str) -> Self {
-        Self(choices(&mut text.chars().peekable(), &mut 0))
+impl Groups {
+    /// Where the pattern matched.
+    pub fn whole(&self) -> (usize, usize) {
+        self.0[0].unwrap_or_default()
     }
 
-    /// `word` with the first match (the leftmost, and at that place the earlier choice) replaced;
-    /// `\1` is the first group. `first`: the letter the match must begin with, in its case.
-    pub fn replace(&self, word: &[char], first: Option<char>, by: &str) -> Option<String> {
-        let mut groups = [None; GROUPS];
-        let (from, to) = (0..=word.len())
-            .filter(|&at| first.is_none_or(|first| word.get(at) == Some(&first)))
-            .find_map(|from| {
-                groups = [None; GROUPS];
-                let mut end = from;
-                any(&self.0, word, from, &mut groups, &mut |at, _| {
-                    end = at;
+    /// What group `n` of `word` matched: empty when it did not, as in Ruby.
+    pub fn text<'w>(&self, word: &'w str, n: usize) -> &'w str {
+        let place = self.0.get(n).copied().flatten();
+        place.map_or("", |(from, to)| &word[from..to])
+    }
+}
+
+/// The first place in `word` where `pattern` matches. `fold` ignores case.
+pub fn find(pattern: &str, word: &str, fold: bool) -> Option<Groups> {
+    let ends = word.char_indices().map(|(at, _)| at).chain([word.len()]);
+    ends.into_iter().find_map(|from| {
+        let mut groups = Groups::default();
+        Matcher { pattern, word }
+            .any(
+                (0, pattern.len()),
+                from,
+                fold,
+                &mut groups,
+                &mut |to, groups| {
+                    groups.0[0] = Some((from, to));
                     true
-                })
-                .then_some((from, end))
-            })?;
-        let mut out: String = word[..from].iter().collect();
-        let mut letters = by.chars();
-        while let Some(letter) = letters.next() {
-            if letter != '\\' {
-                out.push(letter);
-                continue;
-            }
-            let number = letters.next().and_then(|digit| digit.to_digit(10));
-            if let Some((from, to)) = number.and_then(|n| *groups.get(n as usize)?) {
-                out.extend(&word[from..to]);
-            }
-        }
-        out.extend(&word[to..]);
-        Some(out)
-    }
+                },
+            )
+            .then_some(groups)
+    })
 }
 
-/// `a|b|c`, up to the `)` that closes it or the end.
-fn choices(
-    text: &mut std::iter::Peekable<std::str::Chars<'_>>,
-    count: &mut usize,
-) -> Vec<Vec<Node>> {
-    let mut choices = vec![Vec::new()];
-    while let Some(letter) = text.next() {
-        let node = match letter {
-            ')' => break,
-            '|' => {
-                choices.push(Vec::new());
-                continue;
+/// Goes on with the rest of the pattern from a place in the word.
+type Rest<'r> = &'r mut dyn FnMut(usize, &mut Groups) -> bool;
+
+/// A range of the pattern.
+type Part = (usize, usize);
+
+struct Matcher<'a> {
+    pattern: &'a str,
+    word: &'a str,
+}
+
+impl Matcher<'_> {
+    /// One of the alternatives in `part`, the first that lets the rest match.
+    fn any(&self, part: Part, at: usize, fold: bool, groups: &mut Groups, rest: Rest<'_>) -> bool {
+        let (mut from, end) = part;
+        loop {
+            let to = self.end_of(from, end, b'|');
+            if self.sequence((from, to), at, fold, groups, rest) {
+                return true;
             }
-            '^' => Node::Start,
-            '$' => Node::End,
-            '[' => {
-                let letters: String = text.by_ref().take_while(|&c| c != ']').collect();
-                let not = letters.starts_with('^');
-                Node::Class {
-                    not,
-                    letters: letters.trim_start_matches('^').to_owned(),
-                }
+            if to == end {
+                return false;
             }
-            '(' => {
-                let number = if text.next_if_eq(&'?').is_some() {
-                    text.next();
-                    None
-                } else {
-                    *count += 1;
-                    Some(*count)
-                };
-                Node::Group {
-                    number,
-                    choices: self::choices(text, count),
-                    optional: text.next_if_eq(&'?').is_some(),
-                }
-            }
-            letter => Node::Letter(letter),
+            from = to + 1;
+        }
+    }
+
+    /// Everything in `part`, one after the other.
+    fn sequence(
+        &self,
+        part: Part,
+        at: usize,
+        fold: bool,
+        groups: &mut Groups,
+        rest: Rest<'_>,
+    ) -> bool {
+        let (from, end) = part;
+        let mut pattern = self.pattern[from..end].chars();
+        let Some(first) = pattern.next() else {
+            return rest(at, groups);
         };
-        if let Some(last) = choices.last_mut() {
-            last.push(node);
+        match first {
+            '^' => at == 0 && self.sequence((from + 1, end), at, fold, groups, rest),
+            '$' => at == self.word.len() && self.sequence((from + 1, end), at, fold, groups, rest),
+            '(' => {
+                let close = self.end_of(from + 1, end, b')');
+                let after = close + 1;
+                let optional = self.pattern[after..end].starts_with('?');
+                let after = (after + usize::from(optional), end);
+                let inside = &self.pattern[from + 1..close];
+                let (skip, group, inner) = if inside.starts_with("?:") {
+                    (2, None, fold)
+                } else if inside.starts_with("?i:") {
+                    (3, None, true)
+                } else {
+                    (0, Some(self.group_at(from)), fold)
+                };
+                let before = *groups;
+                let matched = self.any(
+                    (from + 1 + skip, close),
+                    at,
+                    inner,
+                    groups,
+                    &mut |to, groups| {
+                        if let Some(group) = group {
+                            groups.0[group] = Some((at, to));
+                        }
+                        self.sequence(after, to, fold, groups, rest)
+                    },
+                );
+                if matched {
+                    return true;
+                }
+                *groups = before;
+                optional && self.sequence(after, at, fold, groups, rest)
+            }
+            _ => {
+                let Some(letter) = self.word[at..].chars().next() else {
+                    return false;
+                };
+                let same = |c: char| c == letter || (fold && c.eq_ignore_ascii_case(&letter));
+                let (fits, after) = if first == '[' {
+                    let close = self.end_of(from + 1, end, b']');
+                    let class = &self.pattern[from + 1..close];
+                    let fits = class
+                        .strip_prefix('^')
+                        .map_or_else(|| class.chars().any(same), |not| !not.chars().any(same));
+                    (fits, close + 1)
+                } else {
+                    (same(first), from + first.len_utf8())
+                };
+                fits && self.sequence((after, end), at + letter.len_utf8(), fold, groups, rest)
+            }
         }
     }
-    choices
-}
 
-/// What a match goes on with, from a place in the word.
-type Then<'a> = &'a mut dyn FnMut(usize, &mut [Span; GROUPS]) -> bool;
-
-/// The first of `choices` that matches at `at` with `then` after it.
-fn any(
-    choices: &[Vec<Node>],
-    word: &[char],
-    at: usize,
-    groups: &mut [Span; GROUPS],
-    then: Then<'_>,
-) -> bool {
-    choices
-        .iter()
-        .any(|nodes| all(nodes, word, at, groups, &mut *then))
-}
-
-/// Whether `nodes` match one after the other from `at`, with `then` after them.
-fn all(
-    nodes: &[Node],
-    word: &[char],
-    at: usize,
-    groups: &mut [Span; GROUPS],
-    then: Then<'_>,
-) -> bool {
-    let Some((node, rest)) = nodes.split_first() else {
-        return then(at, groups);
-    };
-    let next = match node {
-        Node::Start => (at == 0).then_some(at),
-        Node::End => (at == word.len()).then_some(at),
-        Node::Letter(letter) => word
-            .get(at)
-            .is_some_and(|c| c.eq_ignore_ascii_case(letter))
-            .then_some(at + 1),
-        Node::Class { not, letters } => word
-            .get(at)
-            .is_some_and(|c| letters.contains(c.to_ascii_lowercase()) != *not)
-            .then_some(at + 1),
-        Node::Group {
-            number,
-            choices,
-            optional,
-        } => {
-            let matched = any(choices, word, at, groups, &mut |end, groups| {
-                let before = number.map(|n| groups[n].replace((at, end)));
-                let matched = all(rest, word, end, groups, &mut *then);
-                if let (false, Some(n), Some(before)) = (matched, *number, before) {
-                    groups[n] = before;
-                }
-                matched
-            });
-            return matched || (*optional && all(rest, word, at, groups, then));
+    /// The place of the next `mark` that is not inside a group, or `end`.
+    fn end_of(&self, from: usize, end: usize, mark: u8) -> usize {
+        let mut depth = 0;
+        for (i, byte) in self.pattern.as_bytes()[from..end].iter().enumerate() {
+            match byte {
+                _ if depth == 0 && *byte == mark => return from + i,
+                b'(' => depth += 1,
+                b')' => depth -= 1,
+                _ => {}
+            }
         }
-    };
-    next.is_some_and(|at| all(rest, word, at, groups, then))
+        end
+    }
+
+    /// The number of the group that opens at `open`.
+    fn group_at(&self, open: usize) -> usize {
+        let opened = self.pattern.as_bytes()[..=open].windows(2);
+        // The one at `open` has no byte after it here.
+        1 + opened
+            .filter(|two| two[0] == b'(' && two[1] != b'?')
+            .count()
+    }
 }

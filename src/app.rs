@@ -14,8 +14,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use axum::extract::FromRef;
-use axum::Router as AxumRouter;
+use axum::{extract::FromRef, Router as AxumRouter};
 use dashmap::DashMap;
 use futures_util::future::BoxFuture;
 
@@ -251,16 +250,100 @@ impl<T: 'static + Send + Sync> std::ops::Deref for RefGuard<'_, T> {
     }
 }
 
-/// Represents the application context for a web server.
+/// The application context: everything a handler, job or task reaches the app
+/// through.
 ///
-/// This struct encapsulates various components and configurations required by
-/// the web server to operate. It is typically used to store and manage shared
-/// resources and settings that are accessible throughout the application's
-/// lifetime.
-#[derive(Clone, FromRef)]
+/// The parts are the fields of [`Components`], read as `ctx.db` or
+/// `ctx.config`. They are shared, so cloning a context copies nothing, and
+/// every request and every layer can hold one. Setting a field
+/// (`ctx.config.server.port = 5150`) changes this context alone: other clones
+/// keep the value they had.
+///
+/// A field is borrowed or cloned, not moved out: `ctx.config.clone()`.
+#[derive(Clone)]
 #[allow(clippy::module_name_repetitions)]
+pub struct AppContext(Arc<Shared>);
+
+/// What the clones of a context share.
+#[derive(Clone)]
+struct Shared {
+    components: Components,
+    /// The key of `auth.session.secret`, worked out when the first cookie is
+    /// read ([`cookies::key`](crate::auth::cookies::key)).
+    #[cfg(feature = "auth")]
+    cookie_key: std::sync::OnceLock<crate::auth::cookies::Key>,
+}
+
+impl AppContext {
+    #[cfg(feature = "auth")]
+    pub(crate) fn cookie_key(&self) -> &std::sync::OnceLock<crate::auth::cookies::Key> {
+        &self.0.cookie_key
+    }
+}
+
+impl std::ops::Deref for AppContext {
+    type Target = Components;
+
+    fn deref(&self) -> &Components {
+        &self.0.components
+    }
+}
+
+impl std::ops::DerefMut for AppContext {
+    fn deref_mut(&mut self) -> &mut Components {
+        let shared = Arc::make_mut(&mut self.0);
+        // The secret may be about to change.
+        #[cfg(feature = "auth")]
+        {
+            shared.cookie_key = std::sync::OnceLock::new();
+        }
+        &mut shared.components
+    }
+}
+
+impl From<Components> for AppContext {
+    fn from(components: Components) -> Self {
+        Self(Arc::new(Shared {
+            components,
+            #[cfg(feature = "auth")]
+            cookie_key: std::sync::OnceLock::new(),
+        }))
+    }
+}
+
+/// Lets a handler take one part of the context: `State(db): State<Db>`.
+macro_rules! part_of_context {
+    ($($(#[$cfg:meta])* $field:ident: $type:ty),* $(,)?) => {$(
+        $(#[$cfg])*
+        impl FromRef<AppContext> for $type {
+            fn from_ref(ctx: &AppContext) -> Self {
+                ctx.$field.clone()
+            }
+        }
+    )*};
+}
+
+part_of_context! {
+    environment: Environment,
+    #[cfg(loco_db)]
+    db: loco_orm::Db,
+    queue_provider: Option<Arc<bgworker::Queue>>,
+    config: Config,
+    #[cfg(feature = "mailer")]
+    mailer: EmailSender,
+    storage: Arc<Storage>,
+    cache: Arc<cache::Cache>,
+    shared_store: Arc<SharedStore>,
+    clock: Clock,
+    routes: RouteTable,
+    errors: ErrorReporter,
+}
+
+/// The parts of an [`AppContext`], which derefs to this struct. Built with
+/// [`AppContext::builder`].
+#[derive(Clone)]
 #[non_exhaustive]
-pub struct AppContext {
+pub struct Components {
     /// The environment in which the application is running.
     pub environment: Environment,
     /// The database handle (loco-orm): a cloneable pool, also available to
@@ -320,6 +403,11 @@ pub struct AppContextBuilder {
 }
 
 impl AppContext {
+    /// Whether `other` is a clone of this context with nothing changed since.
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Start building an [`AppContext`] around a database handle.
     #[cfg(loco_db)]
     pub fn builder(
@@ -382,20 +470,21 @@ impl AppContext {
     /// }
     /// ```
     pub fn into_builder(self) -> AppContextBuilder {
+        let parts = Arc::unwrap_or_clone(self.0).components;
         AppContextBuilder {
-            environment: self.environment,
+            environment: parts.environment,
             #[cfg(loco_db)]
-            db: self.db,
-            config: self.config,
-            queue_provider: self.queue_provider,
+            db: parts.db,
+            config: parts.config,
+            queue_provider: parts.queue_provider,
             #[cfg(feature = "mailer")]
-            mailer: Some(self.mailer),
-            storage: Some(self.storage),
-            cache: Some(self.cache),
-            shared_store: Some(self.shared_store),
-            clock: Some(self.clock),
-            routes: Some(self.routes),
-            errors: Some(self.errors),
+            mailer: Some(parts.mailer),
+            storage: Some(parts.storage),
+            cache: Some(parts.cache),
+            shared_store: Some(parts.shared_store),
+            clock: Some(parts.clock),
+            routes: Some(parts.routes),
+            errors: Some(parts.errors),
         }
     }
 }
@@ -647,7 +736,7 @@ impl AppContextBuilder {
     /// no-op default.
     #[must_use]
     pub fn build(self) -> AppContext {
-        AppContext {
+        Components {
             environment: self.environment,
             #[cfg(loco_db)]
             db: self.db,
@@ -668,6 +757,7 @@ impl AppContextBuilder {
             routes: self.routes.unwrap_or_default(),
             errors: self.errors.unwrap_or_default(),
         }
+        .into()
     }
 }
 
@@ -1310,6 +1400,27 @@ mod tests {
             panic!("Removed non-cloneable option should be Some");
         }
         assert!(!ctx.shared_store.contains::<TestService>());
+    }
+
+    /// Every request clones the context several times, so a clone must share
+    /// the config, not copy it; setting a field must not reach other clones.
+    #[tokio::test]
+    async fn clones_share_the_parts_until_one_is_changed() {
+        let ctx = get_app_context().await;
+        let mut changed = ctx.clone();
+        assert!(std::ptr::eq(
+            &raw const ctx.config,
+            &raw const changed.config
+        ));
+
+        let port = ctx.config.server.port;
+        changed.config.server.port = port + 1;
+        changed.environment = Environment::Production;
+        assert_eq!(ctx.config.server.port, port);
+        assert_eq!(ctx.environment, Environment::Test);
+        assert_eq!(changed.config.server.port, port + 1);
+        assert_eq!(changed.environment, Environment::Production);
+        assert!(Arc::ptr_eq(&ctx.shared_store, &changed.shared_store));
     }
 
     /// `after_context` is documented as the way to swap a component — storage,

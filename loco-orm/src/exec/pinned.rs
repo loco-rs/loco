@@ -27,6 +27,7 @@ use super::{instrument, lock, plain, writes, DynExec, TxCore, TxOptions};
 use super::{Db, DbInner, PoolConfig, Savepoint, TxFaults};
 use super::{Transaction, TransactionOutcome, TransactionState};
 use crate::ast::Statement;
+use crate::driver::ControlText;
 use crate::driver::{self, Row};
 use crate::error::{Dialect, Error, Result};
 use crate::hidden::Hidden;
@@ -313,7 +314,7 @@ impl Pin {
         owned: bool,
     ) -> Result<(driver::Tx, u64)> {
         let entry = self.enter(owned).await?;
-        plan.sql = format!("SAVEPOINT {}", entry.name());
+        plan.sql = format!("SAVEPOINT {}", entry.name()).into();
         if self.core().dialect == Dialect::Postgres {
             if options.is_read_only() {
                 plan.setup
@@ -337,11 +338,11 @@ fn name(id: u64) -> String {
 }
 
 /// `COMMIT` or `ROLLBACK` as the transaction with savepoint `under` sends it.
-pub fn control(sql: &str, under: Option<u64>) -> String {
+pub fn control(sql: &'static str, under: Option<u64>) -> ControlText {
     match under {
-        Some(id) if sql == "COMMIT" => format!("RELEASE SAVEPOINT {}", name(id)),
-        Some(id) if sql == "ROLLBACK" => format!("ROLLBACK TO SAVEPOINT {}", name(id)),
-        _ => sql.to_owned(),
+        Some(id) if sql == "COMMIT" => format!("RELEASE SAVEPOINT {}", name(id)).into(),
+        Some(id) if sql == "ROLLBACK" => format!("ROLLBACK TO SAVEPOINT {}", name(id)).into(),
+        _ => sql.into(),
     }
 }
 
@@ -476,7 +477,7 @@ impl Nested {
     }
 
     /// Send the `SAVEPOINT`, as `sql` (with its query-log comment).
-    pub(crate) fn open(&mut self, sql: String) -> Boxed<'_, ()> {
+    pub(crate) fn open(&mut self, sql: ControlText) -> Boxed<'_, ()> {
         Box::pin(async move {
             self.0.sent = true;
             let out = self.send(sql).await;
@@ -485,9 +486,9 @@ impl Nested {
         })
     }
 
-    async fn send(&self, sql: String) -> Result<()> {
+    async fn send(&self, sql: ControlText) -> Result<()> {
         let mut tx = self.0.connection().await?;
-        tx.execute(plain(sql)).await.map(drop)
+        tx.execute(plain(sql.into_owned())).await.map(drop)
     }
 
     pub(crate) fn fetch(&mut self, statement: Statement) -> Boxed<'_, Vec<Row>> {
@@ -498,7 +499,7 @@ impl Nested {
         Box::pin(async move { self.0.connection().await?.execute(statement).await })
     }
 
-    pub(crate) fn commit(mut self, sql: String) -> Boxed<'static, ()> {
+    pub(crate) fn commit(mut self, sql: ControlText) -> Boxed<'static, ()> {
         Box::pin(async move {
             if self.0.sent && self.0.is_innermost() {
                 self.0.sent = false;
@@ -516,11 +517,11 @@ impl Nested {
         })
     }
 
-    pub(crate) fn rollback(mut self, sql: String) -> Boxed<'static, ()> {
+    pub(crate) fn rollback(mut self, sql: ControlText) -> Boxed<'static, ()> {
         Box::pin(async move {
             if self.0.sent {
                 let sql = if sql == "ROLLBACK" {
-                    control(&sql, Some(self.0.id))
+                    control("ROLLBACK", Some(self.0.id))
                 } else {
                     sql
                 };

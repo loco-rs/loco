@@ -1093,7 +1093,7 @@ pub(crate) async fn create_context_on(
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.
     let routes = route_table(hooks, &config);
-    let ctx = AppContext {
+    let ctx = AppContext::from(crate::app::Components {
         environment: environment.clone(),
         #[cfg(loco_db)]
         db,
@@ -1107,7 +1107,7 @@ pub(crate) async fn create_context_on(
         clock,
         routes,
         errors,
-    };
+    });
 
     check_context(hooks, &ctx)?;
     crate::jobs::keep_listed(hooks, &ctx);
@@ -1301,7 +1301,7 @@ async fn run_app_in(
         }
     };
     let result = result?;
-    crate::doctor::warn_at_boot(hooks, &result.app_context).await;
+    crate::doctor::warn_at_boot(hooks, &result.app_context);
     // `/up` answers 200 from here on.
     result
         .app_context
@@ -1429,25 +1429,19 @@ fn mount_routes(
     let rows: Vec<RouteRow> = routes.entries().iter().map(RouteRow::of).collect();
     // Fails on any route conflict, all of them in one error, before the
     // router panics on the first.
-    let mut app = app.merge(routes.into_router(&ctx)?);
+    let app = app.merge(routes.into_router(&ctx)?);
     for row in rows {
         tracing::info!("[{}] {}", row.verb, row.uri);
     }
 
     #[cfg(feature = "mailer")]
-    {
-        app = crate::mailer::preview::mount(app, &ctx);
-    }
+    let app = crate::mailer::preview::mount(app, &ctx);
 
     // IMPORTANT: `Router::layer` wraps what is already there, so the last
     // layer added is the first a request meets ("LIFO"). The routes are the
     // core of the onion and come first here; the request id is among the last
     // because a request gets its id before anything else happens to it.
     let layers = crate::controller::middleware::build_stack_of(hooks, &ctx)?.into_layers();
-    for mid in layers.into_iter().filter(|m| m.is_enabled()) {
-        app = mid.apply(app)?;
-        tracing::info!(name = mid.name(), "+middleware");
-    }
     // Always on, and around the whole configured stack: every handler,
     // extractor and middleware (the session store writes after the handler
     // returns) reads `clock::now()` off the app's clock, and the same goes for
@@ -1455,7 +1449,8 @@ fn mount_routes(
     // configurable `MiddlewareLayer`, because correctness must not depend on
     // config. Boot applies it once more after `after_routes`, for routes and
     // layers added there.
-    Ok(crate::controller::scope_requests(app, &ctx).with_state(ctx))
+    let scope = crate::controller::request_scope::RequestScope::of(&ctx);
+    Ok(crate::controller::middleware::steps::mount(app, layers, scope)?.with_state(ctx))
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.

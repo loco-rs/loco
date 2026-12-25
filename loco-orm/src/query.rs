@@ -9,6 +9,7 @@ pub(crate) mod references;
 #[doc(hidden)]
 pub use compose::SameRows;
 mod keyset;
+pub(crate) mod listed;
 pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
 mod load_async;
@@ -48,6 +49,7 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
+use crate::exec::receive::records;
 use crate::exec::{Executor, Suits};
 use crate::expr::{
     self, avg, avg_distinct, sum, sum_distinct, ByExpr, ByGrouping, Cond, Expr, GroupingElement,
@@ -195,8 +197,9 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
+    let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
-    let out = fetch_statement::<M, E>(statement, db).await?;
+    let out = found(statement, ast.limit, listed, db).await?;
     Ok(match in_memory {
         Some(shape) => shape.arrange(out),
         None => out,
@@ -220,10 +223,14 @@ pub(crate) async fn fetch_as<T, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
+    let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
-    let rows = db.__fetch(statement).await?;
-    let out = rows.iter().map(found).collect::<Result<Vec<T>>>()?;
-    db.__instantiated(model, rows.len());
+    let rows = listed.rows(db.__fetch(statement).await?);
+    let out = rows
+        .into_iter()
+        .map(|row| found(&row))
+        .collect::<Result<Vec<T>>>()?;
+    db.__instantiated(model, out.len());
     Ok(match in_memory {
         Some(shape) => shape.arrange_by(out, bind),
         None => out,
@@ -251,13 +258,36 @@ pub(crate) async fn fetch_statement<M: Model, E: Executor>(
     statement: crate::ast::Statement,
     db: &E,
 ) -> Result<Vec<M>> {
-    let rows = db.__fetch(statement).await?;
-    let mut out = Vec::with_capacity(rows.len());
-    for row in &rows {
-        out.push(M::__found(row, 0)?);
-    }
-    db.__instantiated(M::NAME, rows.len());
+    found(statement, None, listed::Listed::Built, db).await
+}
+
+async fn found<M: Model, E: Executor>(
+    statement: crate::ast::Statement,
+    limit: Option<u64>,
+    listed: listed::Listed,
+    db: &E,
+) -> Result<Vec<M>> {
+    let out = load(statement, limit, listed, db).await?;
+    db.__instantiated(M::NAME, out.len());
     Ok(out)
+}
+
+/// Send `statement` and build its records.
+pub(crate) async fn load<M: Model, E: Executor>(
+    statement: crate::ast::Statement,
+    limit: Option<u64>,
+    mut listed: listed::Listed,
+    db: &E,
+) -> Result<Vec<M>> {
+    if M::HOOKED {
+        // A callback is the application's code: it runs once the statement is over.
+        let rows = listed.rows(db.__fetch(statement).await?);
+        return rows.into_iter().map(|row| M::__found(&row, 0)).collect();
+    }
+    records(statement, limit, db, move |row| {
+        M::__found(&listed.row(row), 0)
+    })
+    .await
 }
 
 /// The rows of [`Query::stream`], one at a time.
@@ -267,7 +297,7 @@ pub struct RowStream<M: Model> {
 }
 
 enum StreamSource<M> {
-    Rows(crate::driver::RowCursor),
+    Rows(crate::driver::RowCursor, listed::Listed),
     Models(std::vec::IntoIter<M>),
 }
 
@@ -276,8 +306,8 @@ impl<M: Model> RowStream<M> {
     pub async fn next(&mut self) -> Result<Option<M>> {
         match &mut self.source {
             StreamSource::Models(models) => Ok(models.next()),
-            StreamSource::Rows(cursor) => match cursor.next().await? {
-                Some(row) => M::__found(&row, 0).map(Some),
+            StreamSource::Rows(cursor, listed) => match cursor.next().await? {
+                Some(row) => M::__found(&listed.row(row), 0).map(Some),
                 None => Ok(None),
             },
         }
@@ -323,9 +353,10 @@ impl<M: Model> Query<M, M, ()> {
             let rows = fetch_models_in::<M, E>(&ast, db).await?;
             StreamSource::Models(shape.arrange(rows).into_iter())
         } else {
+            let listed = listed::in_table_order(&mut ast, db);
             let statement =
                 crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            StreamSource::Rows(db.__stream(statement).await?)
+            StreamSource::Rows(db.__stream(statement).await?, listed)
         };
         Ok(RowStream {
             source,
@@ -336,8 +367,7 @@ impl<M: Model> Query<M, M, ()> {
 
 async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Result<Vec<M>> {
     let statement = crate::render::select(&crate::exec::strict_checked(ast, db), db.dialect())?;
-    let rows = db.__fetch(statement).await?;
-    rows.iter().map(|row| M::__found(row, 0)).collect()
+    load(statement, ast.limit, listed::Listed::Built, db).await
 }
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
@@ -520,7 +550,8 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
     }
     ast.kind = crate::ast::StatementKind::Count;
-    let statement = render_shaped(&mut ast, db)?;
+    let mut statement = render_shaped(&mut ast, db)?;
+    statement.single = true;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
         Some(row) => {
@@ -560,7 +591,8 @@ pub(crate) async fn exists_rows<E: Executor>(
     }
     ast.cap(1);
     ast.kind = crate::ast::StatementKind::Exists;
-    let statement = render_shaped(&mut ast, db)?;
+    let mut statement = render_shaped(&mut ast, db)?;
+    statement.single = true;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
 
@@ -3671,7 +3703,7 @@ fn key_bind_of(
 /// A struct declared with `#[projection(M)]`: the select list it stands for and the way it
 /// reads one row of it, by position. `Query::select_as::<T>()` selects it.
 #[doc(hidden)]
-pub trait ProjectionOf<M>: Sized + 'static {
+pub trait ProjectionOf<M>: Sized + Send + 'static {
     /// The select list: one node per field, in field order.
     fn __nodes(out: &mut ProjectionNodes);
     /// Read the fields from `index` on, advancing it.
@@ -3752,7 +3784,7 @@ pub fn __projection_read<S, I, X: Projection<S, I>>(
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
-    type Output: 'static;
+    type Output: Send + 'static;
     #[doc(hidden)]
     fn nodes(self, out: &mut Vec<Node>);
     #[doc(hidden)]
@@ -3977,8 +4009,8 @@ impl<S, M, K> Grouped<S, M, K> {
         value: fn(A::Output) -> V,
     ) -> Result<HashMap<K, V>>
     where
-        K: Eq + std::hash::Hash + 'static,
-        V: 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
+        V: Send + 'static,
         A: Projection<S, I>,
         E: Executor,
     {
@@ -3998,7 +4030,7 @@ impl<S, M, K> Grouped<S, M, K> {
     /// The rows in each group (Rails `Order.group(:status).count`).
     pub async fn count<E: Executor>(self, db: &E) -> Result<HashMap<K, i64>>
     where
-        K: Eq + std::hash::Hash + 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
     {
         self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((expr::count(),), db, |(n,)| n)
             .await
@@ -4011,7 +4043,7 @@ impl<S, M, K> Grouped<S, M, K> {
         db: &E,
     ) -> Result<HashMap<K, Option<<X::Type as Summable>::Sum>>>
     where
-        K: Eq + std::hash::Hash + 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
         X: IntoExpr,
         X::Type: Summable,
         X::Scope: Within<S, I>,
@@ -4028,7 +4060,7 @@ impl<S, M, K> Grouped<S, M, K> {
     /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
     pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>
     where
-        K: Eq + std::hash::Hash + 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
         X: IntoExpr,
         X::Type: Summable,
         X::Scope: Within<S, I>,
@@ -4043,7 +4075,7 @@ impl<S, M, K> Grouped<S, M, K> {
     /// `MIN(expr)` in each group (Rails `group(:status).minimum(:total)`).
     pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
     where
-        K: Eq + std::hash::Hash + 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
@@ -4056,7 +4088,7 @@ impl<S, M, K> Grouped<S, M, K> {
     /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
     pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
     where
-        K: Eq + std::hash::Hash + 'static,
+        K: Eq + std::hash::Hash + Send + 'static,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
@@ -4241,6 +4273,11 @@ impl<S, T> Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    #[doc(hidden)]
+    pub(crate) fn into_ast(self) -> SelectAst {
+        self.ast
+    }
+
     /// Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only.
     /// Conditions, order and grouping stay.
     #[must_use]
@@ -4263,12 +4300,7 @@ impl<S, T> Select<S, T> {
 }
 
 #[loco_orm_macros::terminals]
-impl<S, T> Select<S, T> {
-    #[doc(hidden)]
-    pub(crate) fn into_ast(self) -> SelectAst {
-        self.ast
-    }
-
+impl<S, T: Send + 'static> Select<S, T> {
     /// Keep the rows matching a condition.
     pub fn filter<C, I>(mut self, condition: C) -> Self
     where
@@ -4381,12 +4413,11 @@ impl<S, T> Select<S, T> {
             };
         let statement =
             crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
-        let rows = db.__fetch(statement).await?;
-        let mut out = Vec::with_capacity(rows.len());
-        for row in &rows {
-            out.push((self.decode)(row, &mut 0)?);
-        }
-        Ok(out)
+        let decode = self.decode;
+        records(statement, self.ast.limit, db, move |row| {
+            decode(&row, &mut 0)
+        })
+        .await
     }
 
     /// The first row.

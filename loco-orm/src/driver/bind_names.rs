@@ -1,12 +1,92 @@
 //! Which column each bind of a statement belongs to, read from the SQL, and the values of
 //! filtered columns taken out of what the database says about a statement that failed.
 
-use crate::error::{hides_values_of, hiding_is_on, Dialect, Error, MASK};
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
+
+use crate::error::fx::FxHashMap;
+use crate::error::{hidden_list, hides_values_of, hiding_is_on, Dialect, Error, MASK};
 use crate::types::{Bind, Value};
+
+/// The column of a bind (`None` where the SQL does not say) and whether its values are hidden.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BindName {
+    pub column: Option<Arc<str>>,
+    pub hidden: bool,
+}
+
+/// The bind names of the statements logged lately, by their SQL.
+#[derive(Default)]
+struct Kept(RwLock<Lists>);
+
+#[derive(Default)]
+struct Lists {
+    /// The list of hidden columns the names were worked out with (`hidden_list`).
+    hidden: u64,
+    names: FxHashMap<Box<str>, Arc<[BindName]>>,
+}
+
+/// Statements kept, as many as a connection keeps prepared. When there are more, all are dropped.
+pub const KEPT: usize = 1000;
+/// A longer statement (a bulk insert) is seldom sent twice.
+pub const KEPT_LENGTH: usize = 4096;
+
+static NAMES: LazyLock<Kept> = LazyLock::new(Kept::default);
+
+/// [`bind_names`] with what is hidden, worked out once per statement text.
+pub fn known_names(sql: &str) -> Arc<[BindName]> {
+    NAMES.get(sql, hidden_list, || {
+        // A bulk insert names each column once per row.
+        let mut asked: FxHashMap<Arc<str>, bool> = FxHashMap::default();
+        let named = |column: Option<Arc<str>>| BindName {
+            hidden: column.as_ref().is_some_and(|column| {
+                asked.get(column).copied().unwrap_or_else(|| {
+                    let hidden = hides_values_of(column);
+                    asked.insert(Arc::clone(column), hidden);
+                    hidden
+                })
+            }),
+            column,
+        };
+        bind_names(sql).into_iter().map(named).collect()
+    })
+}
+
+impl Kept {
+    /// The names of `sql`, `work`ed out when they are not known for the `hidden` list of now.
+    fn get(
+        &self,
+        sql: &str,
+        hidden: impl Fn() -> u64,
+        work: impl FnOnce() -> Arc<[BindName]>,
+    ) -> Arc<[BindName]> {
+        let list = hidden();
+        {
+            let kept = self.0.read().unwrap_or_else(PoisonError::into_inner);
+            if kept.hidden == list
+                && let Some(names) = kept.names.get(sql)
+            {
+                return Arc::clone(names);
+            }
+        }
+        let names = work();
+        if sql.len() <= KEPT_LENGTH {
+            let mut kept = self.0.write().unwrap_or_else(PoisonError::into_inner);
+            // A list changed meanwhile may have been read half way.
+            if hidden() == list {
+                if kept.hidden != list || kept.names.len() >= KEPT {
+                    kept.names.clear();
+                    kept.hidden = list;
+                }
+                kept.names.insert(sql.into(), Arc::clone(&names));
+            }
+        }
+        names
+    }
+}
 
 #[derive(Debug, PartialEq)]
 enum Tok {
-    Ident(String),
+    Ident(Arc<str>),
     Word(String),
     /// A bind, and its number when the SQL writes one (`$2`, `?2`).
     Placeholder(Option<usize>),
@@ -25,7 +105,7 @@ fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
         name.push(chars[j]);
         j += 1;
     }
-    (Tok::Ident(name), j + 1)
+    (Tok::Ident(name.into()), j + 1)
 }
 
 /// A string literal starting at `i`: where the scan goes on after its closing quote.
@@ -43,7 +123,13 @@ fn placeholder(chars: &[char], i: usize) -> (Tok, usize) {
     while chars.get(j).is_some_and(char::is_ascii_digit) {
         j += 1;
     }
-    let number = chars[i + 1..j].iter().collect::<String>().parse().ok();
+    let number = (j > i + 1)
+        .then(|| {
+            chars[i + 1..j].iter().try_fold(0_usize, |n, digit| {
+                n.checked_mul(10)?.checked_add(digit.to_digit(10)? as usize)
+            })
+        })
+        .flatten();
     (Tok::Placeholder(number), j)
 }
 
@@ -84,12 +170,12 @@ fn tokenize(sql: &str) -> Vec<Tok> {
 /// The column each bind belongs to, in bind order: `"col" = ?`, `"col" IN (?, ?)`,
 /// `INSERT (cols) VALUES (?, ?)`, `LIMIT ?`; `None` where the SQL does not say. A bind used more
 /// than once (`$1` twice) goes by the column whose values are hidden, if one of them is.
-pub fn bind_names(sql: &str) -> Vec<Option<String>> {
+pub fn bind_names(sql: &str) -> Vec<Option<Arc<str>>> {
     let toks = tokenize(sql);
     let (values_at, insert_cols) = insert_columns(&toks);
     // PostgreSQL numbers every bind; a bare `?` beside them is its jsonb operator.
     let numbered = toks.iter().any(|t| matches!(t, Tok::Placeholder(Some(_))));
-    let mut names: Vec<Option<String>> = Vec::new();
+    let mut names: Vec<Option<Arc<str>>> = Vec::new();
     let mut in_values = 0usize;
     for (i, t) in toks.iter().enumerate() {
         let Tok::Placeholder(number) = t else {
@@ -113,8 +199,8 @@ pub fn bind_names(sql: &str) -> Vec<Option<String>> {
         if names.len() <= at {
             names.resize(at + 1, None);
         }
-        let hidden = name.as_deref().is_some_and(hides_values_of);
-        if names[at].is_none() || (hidden && !names[at].as_deref().is_some_and(hides_values_of)) {
+        let hidden = |name: &Option<Arc<str>>| name.as_deref().is_some_and(hides_values_of);
+        if names[at].is_none() || (hidden(&name) && !hidden(&names[at])) {
             names[at] = name;
         }
     }
@@ -122,8 +208,8 @@ pub fn bind_names(sql: &str) -> Vec<Option<String>> {
 }
 
 /// For an `INSERT`: where `VALUES` is, and the column names listed before it.
-fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<String>) {
-    let mut insert_cols: Vec<String> = Vec::new();
+fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<Arc<str>>) {
+    let mut insert_cols: Vec<Arc<str>> = Vec::new();
     if !matches!(toks.first(), Some(Tok::Word(w)) if w == "INSERT") {
         return (None, insert_cols);
     }
@@ -152,7 +238,7 @@ const NOT_A_COLUMN: [&str; 23] = [
 
 /// The column a placeholder belongs to, from the tokens before it: the nearest quoted name, `LIMIT` / `OFFSET`, or a
 /// bare column of raw SQL (`id = ?`).
-fn column_before(before: &[Tok]) -> Option<String> {
+fn column_before(before: &[Tok]) -> Option<Arc<str>> {
     let mut crossed_operator = false;
     for (i, back) in before.iter().enumerate().rev() {
         match back {
@@ -167,9 +253,9 @@ fn column_before(before: &[Tok]) -> Option<String> {
             // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
             // placeholder is that column, unless it is a keyword.
             Tok::Word(w) if crossed_operator && !NOT_A_COLUMN.contains(&w.as_str()) => {
-                return Some(w.to_ascii_lowercase());
+                return Some(w.to_ascii_lowercase().into());
             }
-            Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => return Some(w.clone()),
+            Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => return Some(w.as_str().into()),
             Tok::Word(w)
                 if ["IN", "NOT", "AND", "BETWEEN", "LIKE", "ILIKE"].contains(&w.as_str()) => {}
             Tok::Other => crossed_operator = true,
@@ -224,7 +310,7 @@ pub fn hide_quoted(error: Error, sql: &str) -> Error {
         return error;
     }
     let error = hide_values(error, sql, &[]);
-    let hidden = |name: &Option<String>| name.as_deref().is_none_or(hides_values_of);
+    let hidden = |name: &Option<Arc<str>>| name.as_deref().is_none_or(hides_values_of);
     if !bind_names(sql).iter().any(hidden) {
         return error;
     }
@@ -363,7 +449,7 @@ mod tests {
     fn names(sql: &str) -> Vec<String> {
         bind_names(sql)
             .into_iter()
-            .map(Option::unwrap_or_default)
+            .map(|name| name.as_deref().unwrap_or_default().to_owned())
             .collect()
     }
 
@@ -413,9 +499,60 @@ mod tests {
         assert_eq!(bind_names("SELECT json_extract('{}', ?1)"), [None]);
         assert_eq!(
             bind_names("SELECT 1 FROM t WHERE age = 1 AND f('x', ?) AND name = ?"),
-            [None, Some("name".to_owned())]
+            [None, Some("name".into())]
         );
         assert_eq!(names("SELECT 1 FROM t WHERE f(name = ?)"), ["name"]);
+    }
+
+    #[test]
+    fn names_are_worked_out_once_per_statement_and_list() {
+        let kept = Kept::default();
+        let worked = std::cell::Cell::new(0);
+        let get = |sql: &str, list: u64| {
+            kept.get(
+                sql,
+                || list,
+                || {
+                    worked.set(worked.get() + 1);
+                    let column = Some(format!("{sql} {list}").into());
+                    [BindName {
+                        column,
+                        hidden: false,
+                    }]
+                    .into()
+                },
+            )[0]
+            .column
+            .clone()
+        };
+        for _ in 0..3 {
+            assert_eq!(get("a", 1).as_deref(), Some("a 1"));
+            assert_eq!(get("b", 1).as_deref(), Some("b 1"));
+        }
+        assert_eq!(worked.get(), 2);
+        // Another list of hidden columns.
+        assert_eq!(get("a", 2).as_deref(), Some("a 2"));
+        assert_eq!(get("a", 2).as_deref(), Some("a 2"));
+        assert_eq!(worked.get(), 3);
+        for n in 0..=KEPT {
+            get(&n.to_string(), 2);
+        }
+        assert!(kept.0.read().unwrap().names.len() <= KEPT);
+    }
+
+    #[test]
+    fn names_worked_out_while_the_list_changed_are_not_kept() {
+        let kept = Kept::default();
+        let list = std::cell::Cell::new(1);
+        kept.get(
+            "a",
+            || list.get(),
+            || {
+                list.set(2);
+                [].into()
+            },
+        );
+        assert!(kept.0.read().unwrap().names.is_empty());
     }
 
     #[test]

@@ -570,7 +570,7 @@ fn singular_of(res: &Resources) -> String {
     if res.singular {
         res.name.clone()
     } else {
-        cruet::to_singular(&res.name)
+        loco_inflector::singularize(&res.name)
     }
 }
 
@@ -1067,12 +1067,14 @@ mod tests {
 
     #[test]
     fn plural_and_singular_names() {
+        use super::{singular_of, Resources};
         for (plural, singular) in [
             ("posts", "post"),
             ("categories", "category"),
             ("addresses", "address"),
+            ("people", "person"),
         ] {
-            assert_eq!(cruet::to_singular(plural), singular);
+            assert_eq!(singular_of(&Resources::plural(plural)), singular);
         }
     }
 }

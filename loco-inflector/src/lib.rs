@@ -3,22 +3,20 @@
 //! `apply_inflections` does: an uncountable word is returned as it is, otherwise the rules run
 //! newest first and the first one that matches rewrites the word.
 
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 mod pattern;
 
-use pattern::Pattern;
-
 #[cfg(test)]
 mod inflector_cases;
 
-/// `inflect.plural(pattern, replacement)`.
+/// What `inflections.rb` writes as `inflect.plural(/pattern/i, 'replacement')`.
 struct Rule {
-    pattern: Pattern,
-    /// The match must begin with this letter, in this case.
-    first: Option<char>,
-    /// `\1` is the pattern's first group.
-    replacement: String,
+    pattern: Cow<'static, str>,
+    /// `\1` is what the first group matched.
+    replacement: Cow<'static, str>,
+    ignore_case: bool,
 }
 
 type Rules = Vec<Rule>;
@@ -29,8 +27,8 @@ struct Inflections {
     singulars: Rules,
 }
 
-/// The words that have no plural.
-const UNCOUNTABLE: [&str; 10] = [
+/// The words with one form, also after a non-word character (`my money`).
+const UNCOUNTABLE: &[&str] = &[
     "equipment",
     "information",
     "rice",
@@ -43,11 +41,42 @@ const UNCOUNTABLE: [&str; 10] = [
     "police",
 ];
 
-fn rule(pattern: &str, replacement: &str) -> Rule {
-    Rule {
-        pattern: Pattern::new(pattern),
-        first: None,
-        replacement: replacement.to_owned(),
+impl Rule {
+    fn new(
+        pattern: impl Into<Cow<'static, str>>,
+        replacement: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            pattern: pattern.into(),
+            replacement: replacement.into(),
+            ignore_case: true,
+        }
+    }
+
+    fn with_case(pattern: String, replacement: String) -> Self {
+        Self {
+            ignore_case: false,
+            ..Self::new(pattern, replacement)
+        }
+    }
+
+    /// `word` with the match replaced, `None` without one.
+    fn apply(&self, word: &str) -> Option<String> {
+        let groups = pattern::find(&self.pattern, word, self.ignore_case)?;
+        let (from, to) = groups.whole();
+        let mut out = word[..from].to_owned();
+        let mut chars = self.replacement.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => {
+                    let group = chars.next().and_then(|n| n.to_digit(10)).unwrap_or(0);
+                    out.push_str(groups.text(word, group as usize));
+                }
+                _ => out.push(c),
+            }
+        }
+        out.push_str(&word[to..]);
+        Some(out)
     }
 }
 
@@ -56,29 +85,31 @@ fn irregular(plurals: &mut Rules, singulars: &mut Rules, singular: &str, plural:
     let (s0, srest) = singular.split_at(1);
     let (p0, prest) = plural.split_at(1);
     if s0.eq_ignore_ascii_case(p0) {
-        plurals.push(rule(&format!("({s0}){srest}$"), &format!("\\1{prest}")));
-        plurals.push(rule(&format!("({p0}){prest}$"), &format!("\\1{prest}")));
-        singulars.push(rule(&format!("({s0}){srest}$"), &format!("\\1{srest}")));
-        singulars.push(rule(&format!("({p0}){prest}$"), &format!("\\1{srest}")));
+        plurals.push(Rule::new(format!("({s0}){srest}$"), format!("\\1{prest}")));
+        plurals.push(Rule::new(format!("({p0}){prest}$"), format!("\\1{prest}")));
+        singulars.push(Rule::new(format!("({s0}){srest}$"), format!("\\1{srest}")));
+        singulars.push(Rule::new(format!("({p0}){prest}$"), format!("\\1{srest}")));
     } else {
-        // The first letters differ (`cow`/`kine`): the first letter keeps its case.
-        for from in [singular, plural] {
-            for (rules, to) in [(&mut *plurals, plural), (&mut *singulars, singular)] {
-                let (letter, rest) = to.split_at(1);
-                for upper in [true, false] {
-                    let case = |text: &str| {
-                        if upper {
-                            text.to_uppercase()
-                        } else {
-                            text.to_lowercase()
-                        }
-                    };
-                    rules.push(Rule {
-                        first: case(&from[..1]).chars().next(),
-                        ..rule(&format!("{from}$"), &format!("{}{rest}", case(letter)))
-                    });
-                }
-            }
+        // The first letters differ (`cow`/`kine`): the first letter keeps its case, the rest is `(?i)`.
+        for (letter, rest, to) in [(s0, srest, (p0, prest)), (p0, prest, (p0, prest))] {
+            plurals.push(Rule::with_case(
+                format!("{}(?i:{rest})$", letter.to_uppercase()),
+                format!("{}{}", to.0.to_uppercase(), to.1),
+            ));
+            plurals.push(Rule::with_case(
+                format!("{}(?i:{rest})$", letter.to_lowercase()),
+                format!("{}{}", to.0.to_lowercase(), to.1),
+            ));
+        }
+        for (letter, rest) in [(s0, srest), (p0, prest)] {
+            singulars.push(Rule::with_case(
+                format!("{}(?i:{rest})$", letter.to_uppercase()),
+                format!("{}{srest}", s0.to_uppercase()),
+            ));
+            singulars.push(Rule::with_case(
+                format!("{}(?i:{rest})$", letter.to_lowercase()),
+                format!("{}{srest}", s0.to_lowercase()),
+            ));
         }
     }
 }
@@ -108,8 +139,8 @@ fn build(extra: &[(&str, &str)]) -> Inflections {
         ("^(oxen)$", "\\1"),
         ("(quiz)$", "\\1zes"),
     ]
-    .iter()
-    .map(|(p, r)| rule(p, r))
+    .into_iter()
+    .map(|(pattern, replacement)| Rule::new(pattern, replacement))
     .collect();
     let mut singulars: Rules = [
         ("s$", ""),
@@ -143,8 +174,8 @@ fn build(extra: &[(&str, &str)]) -> Inflections {
         ("(quiz)zes$", "\\1"),
         ("(database)s$", "\\1"),
     ]
-    .iter()
-    .map(|(p, r)| rule(p, r))
+    .into_iter()
+    .map(|(pattern, replacement)| Rule::new(pattern, replacement))
     .collect();
     for (s, p) in [
         ("person", "people"),
@@ -164,36 +195,30 @@ fn build(extra: &[(&str, &str)]) -> Inflections {
     Inflections { plurals, singulars }
 }
 
+/// Rails' `/\b(?:words)\Z/i`: one of them at the end, after a non-word character or at the start.
+fn is_uncountable(word: &str) -> bool {
+    UNCOUNTABLE.iter().any(|uncountable| {
+        let Some(from) = word.len().checked_sub(uncountable.len()) else {
+            return false;
+        };
+        word.get(from..)
+            .is_some_and(|end| end.eq_ignore_ascii_case(uncountable))
+            && !word[..from].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+    })
+}
+
 fn inflections() -> &'static Inflections {
     static CELL: OnceLock<Inflections> = OnceLock::new();
     CELL.get_or_init(|| build(&[]))
 }
 
-/// Whether `word` ends with an uncountable word, after a non-word character or at the start
-/// (`\b(?:words)\Z`).
-fn uncountable(word: &str) -> bool {
-    UNCOUNTABLE.iter().any(|end| {
-        word.len()
-            .checked_sub(end.len())
-            .and_then(|at| word.split_at_checked(at))
-            .is_some_and(|(before, last)| {
-                last.eq_ignore_ascii_case(end)
-                    && !before.ends_with(|c: char| c.is_alphanumeric() || c == '_')
-            })
-    })
-}
-
 fn apply(word: &str, rules: &Rules) -> String {
-    if word.is_empty() || uncountable(word) {
+    if word.is_empty() || is_uncountable(word) {
         return word.to_owned();
     }
-    let letters: Vec<char> = word.chars().collect();
     rules
         .iter()
-        .find_map(|rule| {
-            rule.pattern
-                .replace(&letters, rule.first, &rule.replacement)
-        })
+        .find_map(|rule| rule.apply(word))
         .unwrap_or_else(|| word.to_owned())
 }
 
@@ -301,5 +326,53 @@ mod tests {
         assert_eq!(pluralize("diagnosis"), "diagnoses");
         assert_eq!(singularize("databases"), "database");
         assert_eq!(pluralize("node_child"), "node_children");
+    }
+
+    /// Every rule finds and replaces what the regular expression it is written as does.
+    #[test]
+    fn rules_match_as_regular_expressions() {
+        let set = build(&[("cow", "kine")]);
+        let parts = [
+            "s", "es", "ies", "ves", "is", "us", "i", "a", "um", "x", "ox", "en", "ch", "ss", "sh",
+            "quy", "y", "f", "fe", "ff", "lf", "o", "ti", "ews", "n", "m", "l", "ice", "ouse",
+            "matr", "vert", "ind", "ix", "ex", "ices", "quiz", "zes", "cris", "test", "octop",
+            "analy", "diagno", "the", "sis", "ses", "hive", "tive", "bus", "shoe", "alias",
+            "status", "database", "series", "movies", "buffalo", "tomato", "person", "people",
+            "man", "men", "child", "ren", "sex", "move", "zombie", "cow", "kine", "K", "C", "S",
+            "é", "_", "-", " ", "1", "money", "Fish",
+        ];
+        let word = |mut n: usize| {
+            let mut word = String::new();
+            while n > 0 {
+                word.push_str(parts[n % parts.len()]);
+                n /= parts.len();
+            }
+            word
+        };
+        let uncountable =
+            regex::Regex::new(&format!(r"(?i)\b(?:{})\z", UNCOUNTABLE.join("|"))).unwrap();
+        // All words of up to two parts, and some longer ones.
+        let words: Vec<String> = (0..parts.len() * parts.len())
+            .chain((0..4000).map(|n| n * 104_729))
+            .map(word)
+            .flat_map(|word| [word.to_uppercase(), word])
+            .collect();
+        for word in &words {
+            assert_eq!(is_uncountable(word), uncountable.is_match(word), "{word}");
+        }
+        for rule in set.plurals.iter().chain(&set.singulars) {
+            let flags = if rule.ignore_case { "(?i)" } else { "" };
+            let regex = regex::Regex::new(&format!("{flags}{}", rule.pattern)).unwrap();
+            let replacement = rule
+                .replacement
+                .replace("\\1", "${1}")
+                .replace("\\2", "${2}");
+            for word in &words {
+                let want = regex
+                    .is_match(word)
+                    .then(|| regex.replace(word, replacement.as_str()).into_owned());
+                assert_eq!(rule.apply(word), want, "/{}/ on {word}", rule.pattern);
+            }
+        }
     }
 }

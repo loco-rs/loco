@@ -114,6 +114,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
   A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
 - `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
+- The fields of `AppContext` are shared by its clones, so cloning it no longer copies the config. A field can no longer be moved out: write `ctx.config.clone()`. Reading `ctx.config` and setting `ctx.config.server.port` work as before, and setting a field still changes that context alone. The fields are in the new `app::Components`, which `AppContext` derefs to.
 - Cargo features: the default set is `sqlite`, `auth`, `mailer`, `cli`, so an app on PostgreSQL that relied on the defaults must add `postgres`. `testing` no longer includes the `assert_css_*` helpers; add `testing-html`. The other former names (`with-db`, `db-sqlite`, `worker_redis`, `auth_session`, ..) still build in this release and will then be removed; the [feature flags page](https://loco.rs/docs/reference/feature-flags) maps each to its new name.
 - Test helpers: `boot_test::<App>().await?` returns a `TestApp`, not a `BootResult`, and runs the test in a transaction that is rolled back when the test ends. `boot_test_with_create_db`, `boot_test_unique_port`, `request_with_create_db`, `request_config_with_create_db` and `BootResultWrapper` are gone; `boot_test::<App>().isolated().await?` gives a test its own database.
 - `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
@@ -335,12 +336,25 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
+- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and a PostgreSQL worker finishes a job and takes the next in one statement.
+- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. Workers in other processes still find it by polling.
+- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
+- Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
+- The in-memory cache moves an entry to the end of its LRU order in constant time.
+- HTML views escape text in whole pieces, which makes a page of ordinary text render about a quarter faster. The output is the same.
+- `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
+- Building the schema from the migrations, which every test process does, no longer compiles the inflection rules for tables with a plain `id` key.
+- The development log file keeps every line when the disk is slow, and `cargo loco start` no longer fills a 4 MB queue for it.
+- Generated apps read their translations in `assets/i18n` with `walkdir` instead of `ignore`, which started a thread per core and read the git ignore files for each language. A `.ftl` file that git ignores is now read too. For an existing app see [the upgrade guide](https://loco.rs/docs/extras/upgrades/#step-1-cargotoml).
+- Files and streamed bodies are sent at once on a connection that is kept open. Each one waited about 40 ms for the client to acknowledge the headers; the server now sets `TCP_NODELAY`, as Puma does.
+- The Redis cache reads and writes in one round trip. It tested the connection with a `PING` before each call; now a call that finds its connection closed runs again on a new one. Counters and locks, which must not run twice, still test first.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
 - `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 - A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
@@ -356,6 +370,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
 - The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
 - `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
@@ -369,7 +384,12 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
+- A create or update that is one statement is sent without `BEGIN` and `COMMIT` also for a model that has dependents or a lock version. The SQL log shows two statements fewer.
+- On PostgreSQL a read with an order lists the columns as the table has them, not as the struct does, so the database can sort the rows as they are stored. The first such read of a table and set of columns still lists them in the struct's order. The SQL log shows the difference; `to_sql` does not.
+- A request refused with a `4xx` says why in its own log line, at `info`, as in Rails: `error`, `error_details` and `error_causes` with `format: json`. It no longer writes a second event, `controller_error`, at `error`; a `5xx` still does, and so does a `4xx` where the log has no line per request (`compact`, `pretty`, or a level above `info`).
 - The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
+- `resources` and the `pluralize` view helper take singulars and plurals from the rules that also name the tables, which are Rails' own. `people` gives the route names `person`, `new_person` and `edit_person`, `moves` gives `move`. Words Rails has no rule for stay as they are: name the resource with `.name(..)`, or pass `plural`. An app no longer keeps 2 MB of compiled patterns for them.
+- A new PostgreSQL app builds `sha2` optimized in development, as it does the other hashes. Every new connection hashes the password thousands of times, and a request test opens several connections. For an existing app, see step 12 of the upgrade guide.
 
 ## 1.4.0 - 2026-11-30
 

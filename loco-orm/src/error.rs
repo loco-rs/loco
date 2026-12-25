@@ -164,6 +164,22 @@ pub fn set_bind_mask(mask: Option<ValueMask>) {
     *VALUE_MASK
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
+    bind_mask_changed();
+}
+
+/// Counts the lists of hidden columns there have been.
+static HIDDEN_LIST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// To be called when the predicate given to [`set_bind_mask`] answers differently from now on.
+#[doc(hidden)]
+pub fn bind_mask_changed() {
+    HIDDEN_LIST.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Which list of hidden columns is in force: what is worked out from it is good for as long as
+/// this stays the same.
+pub(crate) fn hidden_list() -> u64 {
+    HIDDEN_LIST.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 fn value_mask() -> Option<ValueMask> {

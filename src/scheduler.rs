@@ -812,7 +812,7 @@ jobs:
     pub async fn can_load_from_env_config() {
         let app_context = tests_cfg::app::get_app_context().await;
         let scheduler = Scheduler::new::<AppHook>(
-            &app_context.config.scheduler.unwrap(),
+            app_context.config.scheduler.as_ref().unwrap(),
             &Environment::Development,
         );
 

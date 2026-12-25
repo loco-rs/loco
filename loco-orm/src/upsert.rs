@@ -576,17 +576,18 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     }
 
     fn statements(
-        self,
+        mut self,
         now: Timestamp,
         limit: usize,
         returning: &[&'static str],
     ) -> crate::error::Result<Vec<InsertAst>> {
+        let given = std::mem::take(&mut self.rows);
         // An expression target cannot be read off a row: the database refuses a row it
         // would touch twice.
         let mut rows = if self.target_exprs.is_empty() {
-            Self::deduplicated(self.rows.clone(), &self.target)
+            Self::deduplicated(given, &self.target)
         } else {
-            self.rows.clone()
+            given
         };
         crate::write::check_rows::<M>(&mut rows)?;
         Ok(plan_statements::<M>(

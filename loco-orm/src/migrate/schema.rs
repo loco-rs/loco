@@ -3536,11 +3536,16 @@ pub enum PrimaryKeyPrefix {
 impl PrimaryKeyPrefix {
     /// The key column of `table`.
     fn column(self, table: &str) -> String {
-        let base = loco_inflector::singularize(table.rsplit('.').next().unwrap_or(table));
+        self.column_of(|| loco_inflector::singularize(table.rsplit('.').next().unwrap_or(table)))
+    }
+
+    /// `singular` is only called for a key that has it in its name: its first call in a
+    /// process compiles the inflector's rules.
+    fn column_of(self, singular: impl FnOnce() -> String) -> String {
         match self {
             Self::Id => "id".to_owned(),
-            Self::TableName => format!("{base}id"),
-            Self::TableNameWithUnderscore => format!("{base}_id"),
+            Self::TableName => format!("{}id", singular()),
+            Self::TableNameWithUnderscore => format!("{}_id", singular()),
         }
     }
 }
@@ -5469,5 +5474,18 @@ fn validate_constraint_step(step: &DdlOp, limit: usize, errors: &mut Vec<String>
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PrimaryKeyPrefix;
+
+    #[test]
+    fn a_plain_id_needs_no_inflector() {
+        let key = PrimaryKeyPrefix::Id.column_of(|| unreachable!("the key is just `id`"));
+        assert_eq!(key, "id");
+        let key = PrimaryKeyPrefix::TableNameWithUnderscore.column("app.people");
+        assert_eq!(key, "person_id");
     }
 }
