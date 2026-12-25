@@ -1724,6 +1724,7 @@ async fn context_for(
 }
 
 #[cfg(loco_db)]
+#[allow(clippy::too_many_lines)]
 async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
         .environment

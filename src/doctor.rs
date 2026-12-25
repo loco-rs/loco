@@ -190,10 +190,10 @@ pub async fn check_schema<H: crate::app::Hooks>(db: &loco_orm::Db) -> Check {
 }
 
 #[cfg(loco_db)]
-pub(crate) fn check_schema_of<'a>(
+pub(crate) fn check_schema_of(
     hooks: crate::app::object::AnyApp,
-    db: &'a loco_orm::Db,
-) -> futures_util::future::BoxFuture<'a, Check> {
+    db: &loco_orm::Db,
+) -> futures_util::future::BoxFuture<'_, Check> {
     Box::pin(check_schema_in(hooks, db))
 }
 
@@ -316,11 +316,11 @@ pub async fn run_all<H: crate::app::Hooks>(
     run_all_of(crate::app::object::hooks_of::<H>(), app_context, production).await
 }
 
-pub(crate) fn run_all_of<'a>(
+pub(crate) fn run_all_of(
     hooks: crate::app::object::AnyApp,
-    app_context: &'a crate::app::AppContext,
+    app_context: &crate::app::AppContext,
     production: bool,
-) -> futures_util::future::BoxFuture<'a, Result<BTreeMap<Resource, Check>>> {
+) -> futures_util::future::BoxFuture<'_, Result<BTreeMap<Resource, Check>>> {
     Box::pin(run_all_in(hooks, app_context, production))
 }
 
@@ -416,23 +416,7 @@ pub async fn check_wiring<H: crate::app::Hooks>(
     _ctx: &crate::app::AppContext,
     root: &std::path::Path,
 ) -> Result<Vec<Check>> {
-    check_wiring_of(crate::app::object::hooks_of::<H>(), _ctx, root).await
-}
-
-pub(crate) fn check_wiring_of<'a>(
-    hooks: crate::app::object::AnyApp,
-    _ctx: &'a crate::app::AppContext,
-    root: &'a std::path::Path,
-) -> futures_util::future::BoxFuture<'a, Result<Vec<Check>>> {
-    Box::pin(check_wiring_in(hooks, _ctx, root))
-}
-
-async fn check_wiring_in(
-    hooks: crate::app::object::AnyApp,
-    _ctx: &crate::app::AppContext,
-    root: &std::path::Path,
-) -> Result<Vec<Check>> {
-    Ok(wiring::check(hooks, root))
+    Ok(wiring::check(crate::app::object::hooks_of::<H>(), root))
 }
 
 /// [`check_wiring`] for the command line, which has no context to give.

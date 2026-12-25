@@ -593,11 +593,11 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
 }
 
 #[cfg(loco_db)]
-pub(crate) fn run_db_of<'a>(
+pub(crate) fn run_db_of(
     hooks: AnyApp,
-    app_context: &'a AppContext,
+    app_context: &AppContext,
     cmd: RunDbCommand,
-) -> BoxFuture<'a, Result<()>> {
+) -> BoxFuture<'_, Result<()>> {
     Box::pin(run_db_in(hooks, app_context, cmd))
 }
 
@@ -906,11 +906,11 @@ pub async fn create_context<H: Hooks>(
     create_context_of(hooks_of::<H>(), environment, config).await
 }
 
-pub(crate) fn create_context_of<'a>(
+pub(crate) fn create_context_of(
     hooks: AnyApp,
-    environment: &'a Environment,
+    environment: &Environment,
     config: Config,
-) -> BoxFuture<'a, Result<AppContext>> {
+) -> BoxFuture<'_, Result<AppContext>> {
     Box::pin(create_context_in(hooks, environment, config))
 }
 
@@ -1149,12 +1149,12 @@ pub async fn create_app<H: Hooks>(
     create_app_of(hooks_of::<H>(), mode, environment, config).await
 }
 
-pub(crate) fn create_app_of<'a>(
+pub(crate) fn create_app_of(
     hooks: AnyApp,
     mode: StartMode,
-    environment: &'a Environment,
+    environment: &Environment,
     config: Config,
-) -> BoxFuture<'a, Result<BootResult>> {
+) -> BoxFuture<'_, Result<BootResult>> {
     Box::pin(create_app_in(hooks, mode, environment, config))
 }
 
@@ -1200,11 +1200,11 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
     run_app_of(hooks_of::<H>(), mode, app_context).await
 }
 
-pub(crate) fn run_app_of<'a>(
+pub(crate) fn run_app_of(
     hooks: AnyApp,
-    mode: &'a StartMode,
+    mode: &StartMode,
     app_context: AppContext,
-) -> BoxFuture<'a, Result<BootResult>> {
+) -> BoxFuture<'_, Result<BootResult>> {
     Box::pin(run_app_in(hooks, mode, app_context))
 }
 

@@ -178,7 +178,7 @@ impl<H: Hooks + ?Sized> AnyHooks for Of<H> {
     }
 
     fn routes(&self, routes: &mut RouteSet) {
-        H::routes(routes)
+        H::routes(routes);
     }
 
     fn after_context(&self, ctx: AppContext) -> BoxFuture<'static, Result<AppContext>> {
@@ -186,19 +186,19 @@ impl<H: Hooks + ?Sized> AnyHooks for Of<H> {
     }
 
     fn tasks(&self, tasks: &mut Tasks) {
-        H::tasks(tasks)
+        H::tasks(tasks);
     }
 
     fn jobs(&self, jobs: &mut Jobs) {
-        H::jobs(jobs)
+        H::jobs(jobs);
     }
 
     fn models(&self, models: &mut Models) {
-        H::models(models)
+        H::models(models);
     }
 
     fn middleware(&self, stack: &mut MiddlewareStack) {
-        H::middleware(stack)
+        H::middleware(stack);
     }
 
     #[cfg(loco_db)]

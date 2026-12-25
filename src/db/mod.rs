@@ -520,7 +520,7 @@ pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
     migrate_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn migrate_of<'a>(hooks: AnyApp, db: &'a Db) -> BoxFuture<'a, Result<()>> {
+pub(crate) fn migrate_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
     Box::pin(migrate_in(hooks, db))
 }
 
@@ -539,7 +539,7 @@ pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
     down_of(hooks_of::<H>(), db, steps).await
 }
 
-pub(crate) fn down_of<'a>(hooks: AnyApp, db: &'a Db, steps: u32) -> BoxFuture<'a, Result<()>> {
+pub(crate) fn down_of(hooks: AnyApp, db: &Db, steps: u32) -> BoxFuture<'_, Result<()>> {
     Box::pin(down_in(hooks, db, steps))
 }
 
@@ -558,7 +558,7 @@ pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
     redo_of(hooks_of::<H>(), db, steps).await
 }
 
-pub(crate) fn redo_of<'a>(hooks: AnyApp, db: &'a Db, steps: u32) -> BoxFuture<'a, Result<()>> {
+pub(crate) fn redo_of(hooks: AnyApp, db: &Db, steps: u32) -> BoxFuture<'_, Result<()>> {
     Box::pin(redo_in(hooks, db, steps))
 }
 
@@ -577,7 +577,7 @@ pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
     reset_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn reset_of<'a>(hooks: AnyApp, db: &'a Db) -> BoxFuture<'a, Result<()>> {
+pub(crate) fn reset_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
     Box::pin(reset_in(hooks, db))
 }
 
@@ -596,7 +596,7 @@ pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
     status_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn status_of<'a>(hooks: AnyApp, db: &'a Db) -> BoxFuture<'a, Result<Vec<Status>>> {
+pub(crate) fn status_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<Vec<Status>>> {
     Box::pin(status_in(hooks, db))
 }
 
@@ -613,7 +613,7 @@ pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
     status_table_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn status_table_of<'a>(hooks: AnyApp, db: &'a Db) -> BoxFuture<'a, Result<String>> {
+pub(crate) fn status_table_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<String>> {
     Box::pin(status_table_in(hooks, db))
 }
 
@@ -641,7 +641,7 @@ pub async fn check_imported<H: Hooks>(db: &Db) -> Result<()> {
     check_imported_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn check_imported_of<'a>(hooks: AnyApp, db: &'a Db) -> BoxFuture<'a, Result<()>> {
+pub(crate) fn check_imported_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
     Box::pin(check_imported_in(hooks, db))
 }
 
@@ -741,10 +741,10 @@ pub async fn unapplied_migrations<H: Hooks>(db: &Db) -> Result<Option<String>> {
     unapplied_migrations_of(hooks_of::<H>(), db).await
 }
 
-pub(crate) fn unapplied_migrations_of<'a>(
+pub(crate) fn unapplied_migrations_of(
     hooks: AnyApp,
-    db: &'a Db,
-) -> BoxFuture<'a, Result<Option<String>>> {
+    db: &Db,
+) -> BoxFuture<'_, Result<Option<String>>> {
     Box::pin(unapplied_migrations_in(hooks, db))
 }
 
