@@ -373,6 +373,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: `statement_timeout` no longer cuts a migration.
 - `db prepare` works with a role that may not create databases, when the database exists. Processes that create or migrate one database at the same time no longer fail.
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
+- Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 
 ### Changed
 

@@ -441,10 +441,22 @@ impl NewJob {
     /// The id given to the job, or a new one.
     #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
     pub(crate) fn id_or_new(&self) -> JobId {
-        self.id
-            .clone()
-            .unwrap_or_else(|| ulid::Ulid::new().to_string())
+        self.id.clone().unwrap_or_else(new_job_id)
     }
+}
+
+/// An id for a new job, greater than every id this process gave out before. A
+/// queue orders jobs of one time by their id, so they run as they were queued.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+fn new_job_id() -> JobId {
+    static IDS: std::sync::Mutex<ulid::Generator> = std::sync::Mutex::new(ulid::Generator::new());
+
+    let id = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .generate();
+    // An error means that the millisecond has no greater id left.
+    id.unwrap_or_else(|_| ulid::Ulid::new()).to_string()
 }
 
 /// Queues `job` with the method of `provider` that its options call for.
