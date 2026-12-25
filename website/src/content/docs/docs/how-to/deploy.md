@@ -15,6 +15,35 @@ cargo build --release
 
 Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suffix, e.g. `myapp-cli`), and lands in `./target/release/`.
 
+### A smaller binary (optional)
+
+The release build uses Cargo's defaults. Cargo can trade build time for a smaller binary, and a server with less code also keeps less of it in memory. Set one of these in your app's `Cargo.toml`:
+
+```toml
+# Optimise each dependency as one unit.
+[profile.release.package."*"]
+codegen-units = 1
+```
+
+```toml
+# Optimise the whole program at once. This replaces the setting above.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+```
+
+For a small app with a database, on four cores:
+
+| Setting | Code | Memory when idle | Clean release build |
+| --- | --- | --- | --- |
+| Cargo's defaults | 37 to 39 MB | 25 MB | the baseline |
+| `codegen-units = 1` for dependencies | 6% less | 1 MB less | about the same |
+| `lto = "fat"` | 27% less | 3 MB less | almost twice as long |
+
+With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.
+
+On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller. The binary doesn't start on an older glibc.
+
 ## 2. Build an image (optional)
 
 An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles a static binary on `rust:1.98-alpine`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `alpine:3.22` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
