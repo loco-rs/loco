@@ -161,14 +161,25 @@ impl Raw for PgLink {
 
 /// sqlx's `fetch_all`, except that other tasks get their turn. A read that finds data does not wait,
 /// so with a server as fast as this side `fetch_all` keeps the thread for the whole result, and no
-/// timeout around it can fire.
+/// timeout around it can fire. A statement with a receiver gives it each full batch.
 macro_rules! read_all {
-    ($rows:expr) => {{
+    ($rows:expr, $receiver:expr, $row:expr) => {{
         let mut rows = $rows;
-        let mut all = Vec::new();
+        let receiver: Option<crate::exec::receive::Receiver> = $receiver;
+        if let Some(receiver) = &receiver {
+            receiver.restart();
+        }
+        let mut all: Vec<Row> = Vec::new();
         loop {
             match std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
-                Some(Ok(row)) => all.push(row),
+                Some(Ok(row)) => {
+                    if all.len() == crate::exec::receive::BATCH
+                        && let Some(receiver) = &receiver
+                    {
+                        receiver.take(&mut all);
+                    }
+                    all.push($row(row));
+                }
                 Some(Err(error)) => break Err(error),
                 None => break Ok(all),
             }

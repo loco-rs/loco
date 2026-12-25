@@ -25,6 +25,7 @@ mod erased;
 mod explain;
 mod guard;
 pub(crate) mod pinned;
+pub(crate) mod receive;
 mod routing;
 mod statement_guard;
 pub use explain::{

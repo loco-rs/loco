@@ -1556,6 +1556,8 @@ pub struct Statement {
     /// The pool's `default_timezone(Local)`: set when the statement is sent, read by the
     /// driver to write and read `timestamp` text as local wall time.
     pub local: bool,
+    /// Takes the rows of a long read while it runs.
+    pub receiver: Option<crate::exec::receive::Receiver>,
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
@@ -1625,6 +1627,7 @@ impl Statement {
             raw: false,
             label: None,
             local: false,
+            receiver: None,
         }
     }
 
@@ -1645,6 +1648,7 @@ impl Statement {
             && !self.internal
             && !self.asynchronous
             && !self.local
+            && self.receiver.is_none()
     }
 
     /// The statement, named for `model` and `kind`.

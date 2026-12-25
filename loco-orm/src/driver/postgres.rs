@@ -568,22 +568,21 @@ where
     let local = statement.local;
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
+    let mut seen = false;
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        super::read_all!(query.fetch(executor))
-            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
+        super::read_all!(query.fetch(executor), statement.receiver.clone(), |row| {
+            if !std::mem::replace(&mut seen, true) {
+                warn_unknown_oids(&row);
+            }
+            Row::new(RowInner::Postgres(row)).with_local(local)
+        })
+        .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
     })
     .await;
-    let rows = match sent {
-        Ok(rows) => rows,
-        Err(error) => return Err(rejected.named(error, &statement, cfg).await),
-    };
-    if let Some(first) = rows.first() {
-        warn_unknown_oids(first);
+    match sent {
+        Ok(rows) => Ok(rows),
+        Err(error) => Err(rejected.named(error, &statement, cfg).await),
     }
-    Ok(rows
-        .into_iter()
-        .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
-        .collect())
 }
 
 /// Rails' "unknown OID" warning: a result column of a type this crate does not read natively is
