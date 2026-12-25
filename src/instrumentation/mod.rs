@@ -882,12 +882,17 @@ async fn body_params(
     if form {
         state.secrets.keep_form(&bytes);
         add_pairs(params, &bytes);
-    } else if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-        match value {
-            Value::Object(fields) => params.extend(fields),
-            other => {
+    } else {
+        let read = serde_json::from_slice::<secrets::Params>(&bytes);
+        if !matches!(&read, Ok(read) if !read.repeated) {
+            state.secrets.keep_json(&bytes);
+        }
+        match read.map(|read| read.value) {
+            Ok(Value::Object(fields)) => params.extend(fields),
+            Ok(other) => {
                 params.insert("_json".to_string(), other);
             }
+            Err(_) => {}
         }
     }
     Ok((Body::from(bytes), true))

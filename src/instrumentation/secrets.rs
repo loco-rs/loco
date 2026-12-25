@@ -8,6 +8,7 @@
 
 use std::{
     borrow::Cow,
+    fmt,
     pin::Pin,
     sync::{Arc, Mutex, PoisonError},
     task::{Context, Poll},
@@ -17,6 +18,10 @@ use axum::{
     body::{Body, Bytes, HttpBody},
     extract::{RawPathParams, Request},
     http::{header, HeaderMap, HeaderValue, Uri},
+};
+use serde::{
+    de::{DeserializeSeed, MapAccess, SeqAccess, Visitor},
+    Deserialize, Deserializer,
 };
 use serde_json::Value;
 
@@ -98,6 +103,13 @@ impl Secrets {
         self.keep(found);
     }
 
+    /// A JSON body already read, of which not every value is in the parameters.
+    pub(super) fn keep_json(&self, bytes: &[u8]) {
+        let mut found = Vec::new();
+        json(bytes, &mut found);
+        self.keep(found);
+    }
+
     /// Values under filtered names in a body already read.
     pub(super) fn keep(&self, values: Vec<String>) {
         if !values.is_empty() {
@@ -162,15 +174,191 @@ impl Sources {
         }
         match &self.body {
             Some(Kept::Json(bytes)) => {
-                if let Ok(value) = serde_json::from_slice::<Value>(&bytes.whole()) {
-                    found.extend(scrub::secrets(&value));
-                }
+                json(&bytes.whole(), &mut found);
             }
             Some(Kept::Form(bytes)) => pairs(&bytes.whole(), &mut found),
             Some(Kept::Multipart(parts)) => found.extend(parts.values.iter().cloned()),
             None => {}
         }
         scrub::longest_first(found)
+    }
+}
+
+/// The values under filtered names in the JSON `bytes`, also one whose name
+/// comes again and those before a syntax error: an extractor stops at the
+/// first value it refuses and quotes it.
+pub(super) fn json(bytes: &[u8], found: &mut Vec<String>) {
+    let mut json = serde_json::Deserializer::from_slice(bytes);
+    // What was found before an error is kept.
+    let _ = Fields {
+        hidden: false,
+        found,
+    }
+    .deserialize(&mut json);
+}
+
+struct Fields<'a> {
+    hidden: bool,
+    found: &'a mut Vec<String>,
+}
+
+impl Fields<'_> {
+    fn scalar<E>(self, value: impl Into<Value>) -> Result<(), E> {
+        scrub::collect(&value.into(), self.hidden, self.found);
+        Ok(())
+    }
+}
+
+impl<'de> DeserializeSeed<'de> for Fields<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Fields<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("JSON")
+    }
+
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<(), E> {
+        self.scalar(value)
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<(), E> {
+        self.scalar(value)
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<(), E> {
+        self.scalar(value)
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<(), E> {
+        self.scalar(value)
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<(), E> {
+        if self.hidden {
+            return self.scalar(value);
+        }
+        Ok(())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
+        while items
+            .next_element_seed(Fields {
+                hidden: self.hidden,
+                found: self.found,
+            })?
+            .is_some()
+        {}
+        Ok(())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<(), A::Error> {
+        while let Some(name) = fields.next_key::<Cow<'de, str>>()? {
+            fields.next_value_seed(Fields {
+                hidden: self.hidden || filter::is_filtered(&name),
+                found: self.found,
+            })?;
+        }
+        Ok(())
+    }
+}
+
+/// A JSON value, and whether a name in it came twice: only the last value of
+/// one is in it.
+pub(super) struct Params {
+    pub(super) value: Value,
+    pub(super) repeated: bool,
+}
+
+impl<'de> Deserialize<'de> for Params {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut repeated = false;
+        let value = Build(&mut repeated).deserialize(deserializer)?;
+        Ok(Self { value, repeated })
+    }
+}
+
+/// How `serde_json` hands over a number, in a map with this one name, when an
+/// app turns on its `arbitrary_precision` feature.
+const ARBITRARY_PRECISION: &str = "$serde_json::private::Number";
+
+struct Build<'a>(&'a mut bool);
+
+impl<'de> DeserializeSeed<'de> for Build<'_> {
+    type Value = Value;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Build<'_> {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("JSON")
+    }
+
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_string<E>(self, value: String) -> Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<Value, A::Error> {
+        let mut values = Vec::new();
+        while let Some(value) = items.next_element_seed(Build(self.0))? {
+            values.push(value);
+        }
+        Ok(Value::Array(values))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<Value, A::Error> {
+        let mut values = serde_json::Map::new();
+        while let Some(name) = fields.next_key::<String>()? {
+            let value = fields.next_value_seed(Build(self.0))?;
+            if values.insert(name, value).is_some() {
+                *self.0 = true;
+            }
+        }
+        if let Some(Value::String(digits)) = values.get(ARBITRARY_PRECISION)
+            && let Ok(number) = serde_json::from_str(digits)
+        {
+            return Ok(Value::Number(number));
+        }
+        Ok(Value::Object(values))
     }
 }
 
@@ -505,6 +693,50 @@ mod tests {
                 "chunks of {size}"
             );
         }
+    }
+
+    #[test]
+    fn json_is_searched_up_to_an_error_and_under_every_name() {
+        for (body, expected) in [
+            (
+                r#"{"password":"hunter2","password":1}"#,
+                &["hunter2", "1"][..],
+            ),
+            (r#"{"user":{"token":"a-1"},"user":2}"#, &["a-1"]),
+            (r#"{"password":"hunter2","title":"#, &["hunter2"]),
+            (
+                r#"{"password":[-7,1.5,true,null,{"a":"b"}]}"#,
+                &["-7", "1.5", "`true`", "b"],
+            ),
+            (r#"[{"title":"x","count":3},{"token":"y"}]"#, &["y"]),
+            ("no json", &[]),
+        ] {
+            let mut found = Vec::new();
+            json(body.as_bytes(), &mut found);
+            assert_eq!(found, expected, "{body}");
+        }
+    }
+
+    #[test]
+    fn parameters_are_read_as_serde_json_reads_them() {
+        for (body, repeated) in [
+            (r#"{"b":[1,-2,1.5,"x\ny",true,null],"a":{"c":{}}}"#, false),
+            (r#"{"a":1,"b":2,"a":{"c":3}}"#, true),
+            (r#"{"a":{"c":3,"c":4}}"#, true),
+            ("18446744073709551615", false),
+        ] {
+            let read: Params = serde_json::from_str(body).expect("json");
+            assert_eq!(read.repeated, repeated, "{body}");
+            assert_eq!(
+                read.value.to_string(),
+                serde_json::from_str::<Value>(body)
+                    .expect("json")
+                    .to_string()
+            );
+        }
+        let read: Params =
+            serde_json::from_str(r#"{"a":{"$serde_json::private::Number":"1.5"}}"#).expect("json");
+        assert_eq!(read.value, serde_json::json!({"a": 1.5}));
     }
 
     #[test]

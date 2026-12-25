@@ -368,6 +368,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: `statement_timeout` no longer cuts a migration.
 - `db prepare` works with a role that may not create databases, when the database exists. Processes that create or migrate one database at the same time no longer fail.
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
+- The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
 
 ### Changed
 
