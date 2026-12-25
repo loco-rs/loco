@@ -116,6 +116,7 @@ pub async fn start<H: Hooks>(
     if !no_banner {
         print_banner(&boot, &server_config);
     }
+    let _lines = crate::logger::batch();
 
     let BootResult {
         router,

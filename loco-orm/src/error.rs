@@ -1,5 +1,6 @@
 //! The one error type.
 
+use std::borrow::Cow;
 use std::fmt;
 
 /// The SQL dialect an executor talks.
@@ -254,7 +255,7 @@ pub struct Violation {
 }
 
 /// An error the database returned that has no dedicated variant.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DatabaseError {
     /// SQLSTATE (PostgreSQL) or extended result code (SQLite), as text.
     pub code: Option<String>,
@@ -270,6 +271,18 @@ pub struct DatabaseError {
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
     /// known (a connect, a migration reading the catalog).
     pub connection_pool: Option<u64>,
+}
+
+/// Without the pool: its number is an address, which means nothing in a log.
+impl fmt::Debug for DatabaseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DatabaseError")
+            .field("code", &self.code)
+            .field("message", &self.message)
+            .field("dialect", &self.dialect)
+            .field("statement", &self.statement)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Something a validation error is recorded on: a typed column constant. Every
@@ -454,40 +467,49 @@ impl ErrorKind {
     /// Rails' default English message for the kind.
     #[must_use]
     pub fn message(&self) -> String {
+        self.text().into_owned()
+    }
+
+    /// [`message`](Self::message), which most kinds have ready.
+    fn text(&self) -> Cow<'static, str> {
         match self {
             Self::Blank => "can't be blank".into(),
             Self::Empty => "can't be empty".into(),
             Self::Present => "must be blank".into(),
             Self::Accepted => "must be accepted".into(),
-            Self::TooShort { count } => characters("is too short (minimum is", *count),
-            Self::TooLong { count } => characters("is too long (maximum is", *count),
+            Self::TooShort { count } => characters("is too short (minimum is", *count).into(),
+            Self::TooLong { count } => characters("is too long (maximum is", *count).into(),
             Self::PasswordTooLong => "is too long".into(),
-            Self::WrongLength { count } => characters("is the wrong length (should be", *count),
-            Self::In { count } => format!("must be in {count}"),
-            Self::GreaterThanOrEqualTo { count } => {
-                format!("must be greater than or equal to {count}")
+            Self::WrongLength { count } => {
+                characters("is the wrong length (should be", *count).into()
             }
-            Self::LessThanOrEqualTo { count } => format!("must be less than or equal to {count}"),
-            Self::GreaterThan { count } => format!("must be greater than {count}"),
-            Self::LessThan { count } => format!("must be less than {count}"),
-            Self::EqualTo { count } => format!("must be equal to {count}"),
-            Self::OtherThan { count } => format!("must be other than {count}"),
+            Self::In { count } => format!("must be in {count}").into(),
+            Self::GreaterThanOrEqualTo { count } => {
+                format!("must be greater than or equal to {count}").into()
+            }
+            Self::LessThanOrEqualTo { count } => {
+                format!("must be less than or equal to {count}").into()
+            }
+            Self::GreaterThan { count } => format!("must be greater than {count}").into(),
+            Self::LessThan { count } => format!("must be less than {count}").into(),
+            Self::EqualTo { count } => format!("must be equal to {count}").into(),
+            Self::OtherThan { count } => format!("must be other than {count}").into(),
             Self::Odd => "must be odd".into(),
             Self::Even => "must be even".into(),
             Self::NotAnInteger => "must be an integer".into(),
             Self::Inclusion => "is not included in the list".into(),
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),
-            Self::Confirmation { attribute } => format!("doesn't match {attribute}"),
+            Self::Confirmation { attribute } => format!("doesn't match {attribute}").into(),
             Self::Taken => "has already been taken".into(),
             Self::Required => "must exist".into(),
             Self::NotANumber { .. } => "is not a number".into(),
             Self::Restricted { relation, many } => {
-                Self::restricted_text(&humanize(relation).to_lowercase(), *many)
+                Self::restricted_text(&humanize(relation).to_lowercase(), *many).into()
             }
             // What I18n answers for a key no catalog has.
-            Self::Named(code) => format!("Translation missing: en.errors.messages.{code}"),
-            Self::Custom => String::new(),
+            Self::Named(code) => format!("Translation missing: en.errors.messages.{code}").into(),
+            Self::Custom => "".into(),
         }
     }
 
@@ -1479,7 +1501,10 @@ impl fmt::Display for Error {
                 "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
-            Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
+            Self::Validation(errors) => {
+                f.write_str("Validation failed: ")?;
+                errors.write_full_messages(f)
+            }
             Self::StrictValidation { message, .. } => f.write_str(message),
             Self::StrictCustom { error, .. } | Self::Other(error) => error.fmt(f),
             Self::Decode {

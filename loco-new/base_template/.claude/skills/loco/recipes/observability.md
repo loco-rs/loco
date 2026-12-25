@@ -6,7 +6,10 @@ Look before you guess: the app records what each request did.
 
 `logger.format: rails` (development) prints one block per request: handler,
 filtered params, each statement with the line that ran it, jobs enqueued,
-status, timings. `format: json` (production) is one object per line.
+status, timings. `format: json` (production) is one object per line. At level
+`info` in production it has the count and time of the statements (`queries`,
+`db_ms`), not their text or bound values; `RUST_LOG=info,loco_rs::sql=debug`
+adds them.
 
 In development, `cargo loco start` also writes `log/development.jsonl`:
 

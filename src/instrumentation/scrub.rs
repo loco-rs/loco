@@ -60,7 +60,7 @@ pub fn credential_read(value: &str) {
     *credentials = longest_first(values);
 }
 
-fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
+pub(super) fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
     match value {
         Value::Object(fields) => {
             for (name, value) in fields {
@@ -91,6 +91,16 @@ pub fn text(text: &str) -> String {
     values(filter_names(text))
 }
 
+/// [`text`] for one that is not needed any more: it is copied only if it
+/// names a filtered value.
+pub fn owned(text: String) -> String {
+    let masked = crate::logger::filter::with_current(|filter| match filter.line(&text) {
+        Cow::Owned(masked) => Some(masked),
+        Cow::Borrowed(_) => None,
+    });
+    values(masked.unwrap_or(text))
+}
+
 /// `clean` without the values the running request or job received under
 /// filtered names, and without the credentials the app read.
 pub fn values(mut clean: String) -> String {
@@ -100,15 +110,25 @@ pub fn values(mut clean: String) -> String {
 
 /// [`values`] for a written log line. One that is a JSON object stays one.
 pub fn line(line: Cow<'_, str>) -> Cow<'_, str> {
+    let json = line.starts_with('{');
+    without(line, json)
+}
+
+fn without(line: Cow<'_, str>, json: bool) -> Cow<'_, str> {
     let mut found = false;
     with_secrets(|secrets| found = found || holds_any(&line, secrets));
     if !found {
         return line;
     }
-    let json = line.starts_with('{');
     let mut clean = line.into_owned();
     with_secrets(|secrets| replace_all(&mut clean, secrets, json));
     Cow::Owned(clean)
+}
+
+/// A piece of JSON, a whole value, without the values of filtered names and
+/// the secrets known here. It stays JSON.
+pub(super) fn written(json: &str) -> Cow<'_, str> {
+    without(crate::logger::filter::current().scan(json, false), true)
 }
 
 /// [`values`] in every string and number of `value`.
@@ -164,7 +184,7 @@ pub fn text_about(text: &str, params: &Value) -> String {
 }
 
 fn filter_names(text: &str) -> String {
-    crate::logger::filter::with_current(|filter| filter.line(text).into_owned())
+    crate::logger::filter::current().line(text).into_owned()
 }
 
 /// Whether `Debug` and JSON write `secret` inside a string as it is.

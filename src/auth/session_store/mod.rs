@@ -238,35 +238,28 @@ impl SessionStore {
     pub(crate) async fn insert_restored(
         &self,
         id: &str,
-        record: Record,
+        record: &Record,
         series: &str,
     ) -> Result<bool> {
         self.backend
-            .insert_restored(&hash(id), &record, series)
+            .insert_restored(&hash(id), record, series)
             .await
     }
 
     /// Applies `ops` in order (atomically where the store can).
-    pub(crate) async fn apply(&self, ops: Vec<Op>) -> Result<()> {
-        let hashed: Vec<Op> = ops
-            .into_iter()
-            .map(|op| match op {
-                Op::Insert { id, record } => Op::Insert {
-                    id: hash(&id),
-                    record,
-                },
-                Op::Update { id, record } => Op::Update {
-                    id: hash(&id),
-                    record,
-                },
-                Op::Delete { id } => Op::Delete { id: hash(&id) },
-                other => other,
-            })
-            .collect();
-        let wrote = hashed
-            .iter()
-            .any(|op| matches!(op, Op::Insert { .. } | Op::Update { .. }));
-        self.backend.apply(&hashed).await?;
+    pub(crate) async fn apply(&self, mut ops: Vec<Op>) -> Result<()> {
+        let mut wrote = false;
+        for op in &mut ops {
+            match op {
+                Op::Insert { id, .. } | Op::Update { id, .. } => {
+                    wrote = true;
+                    *id = hash(id);
+                }
+                Op::Delete { id } => *id = hash(id),
+                Op::RememberInsert { .. } | Op::RememberDelete { .. } => {}
+            }
+        }
+        self.backend.apply(&ops).await?;
         if wrote && rand::rng().random_range(0..PURGE_ONE_IN) == 0 {
             // Opportunistic and best effort: never fail a request over it.
             if let Err(err) = self.backend.purge_expired(now()).await {
@@ -347,10 +340,9 @@ impl SessionStore {
             if is_current {
                 // The lifetime is fixed at sign-in: rotating never extends it.
                 let rotated = Remember {
-                    user: stored.user.clone(),
                     generation: generation + 1,
                     rotated_at: at,
-                    expires_at: stored.expires_at,
+                    ..stored
                 };
                 if self
                     .backend
@@ -358,9 +350,9 @@ impl SessionStore {
                     .await?
                 {
                     return Ok(Restored::Ok {
-                        user: stored.user,
+                        user: rotated.user,
                         token: Some(self.token(series, generation + 1)),
-                        expires_at: stored.expires_at,
+                        expires_at: rotated.expires_at,
                     });
                 }
                 continue;
