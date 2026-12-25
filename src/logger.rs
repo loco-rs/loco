@@ -6,7 +6,7 @@ pub(crate) mod late;
 mod lines;
 
 use std::{
-    io::Stdout,
+    io::{Stdout, Write as _},
     sync::{Arc, Once, OnceLock},
 };
 
@@ -22,7 +22,7 @@ use crate::{app::AppContext, environment::Environment};
 use crate::{
     app::Hooks,
     config,
-    instrumentation::format::{LocoFormat, Style},
+    instrumentation::format::{LocoFormat, LongLine, Style},
     Error, Result,
 };
 
@@ -485,47 +485,78 @@ pub fn init_layer<W2>(
 where
     W2: for<'writer> MakeWriter<'writer> + Sync + Send + 'static,
 {
+    let writer = Arc::new(match format {
+        Format::Pretty => filter::Filtered::pretty(make_writer),
+        _ => filter::Filtered::new(make_writer),
+    });
+    let long: LongLine = {
+        let writer = SharedWriter(Arc::clone(&writer));
+        Box::new(move |meta, line| {
+            // As the layer does with an error of its writer.
+            let _ = writer.make_writer_for(meta).write_all(line);
+        })
+    };
+    let writer = SharedWriter(writer);
     match format {
         Format::Compact => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
+            .with_writer(writer)
             .fmt_fields(filter::FilteredFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Plain,
             })
             .boxed(),
         Format::Pretty => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::pretty(make_writer))
+            .with_writer(writer)
             .pretty()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Plain,
             })
             .boxed(),
         Format::Json => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
+            .with_writer(writer)
             .json()
             .fmt_fields(fields::JsonObject)
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Json,
             })
             .boxed(),
         Format::Rails => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
+            .with_writer(writer)
             // Its lines are the event's own, and the request's block.
             .fmt_fields(filter::NoFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Rails,
             })
             .boxed(),
+    }
+}
+
+/// A [`MakeWriter`] with two owners.
+struct SharedWriter<M>(Arc<M>);
+
+impl<'a, M: MakeWriter<'a>> MakeWriter<'a> for SharedWriter<M> {
+    type Writer = M::Writer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.0.make_writer()
+    }
+
+    fn make_writer_for(&'a self, meta: &tracing::Metadata<'_>) -> Self::Writer {
+        self.0.make_writer_for(meta)
     }
 }
 
@@ -755,6 +786,20 @@ mod tests {
             "pretty format should render across multiple lines, got: {output}"
         );
         assert!(output.contains("hello world"), "output: {output}");
+    }
+
+    #[test]
+    fn a_request_line_of_any_length_is_written_whole_and_once() {
+        for length in [10, 100_000] {
+            let record = format!(r#"{{"event":"request","path":"/{}"}}"#, "a".repeat(length));
+            let writer = BufferWriter::default();
+            let layer = init_layer(writer.clone(), &Format::Json, false);
+            let subscriber = tracing_subscriber::registry().with(layer);
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::info!(target: "loco_rs::request", record = record.as_str());
+            });
+            assert_eq!(writer.contents(), format!("{record}\n"));
+        }
     }
 
     #[test]

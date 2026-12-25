@@ -338,12 +338,12 @@ where
 /// Run a job inside its `perform.job` span, with its statements tagged and as
 /// work of the request that queued it. The span is always on, as a request's
 /// is: what the job logs says which job and which request it is about.
-pub(crate) async fn performing<F: std::future::Future>(
+pub(crate) fn performing<F: std::future::Future>(
     name: &'static str,
     id: &str,
     request_id: Option<Arc<str>>,
     job: F,
-) -> F::Output {
+) -> impl std::future::Future<Output = F::Output> + use<F> {
     let span = tracing::error_span!(
         "perform.job",
         job = name,
@@ -354,7 +354,7 @@ pub(crate) async fn performing<F: std::future::Future>(
     #[cfg(loco_db)]
     let job =
         crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
-    execution::queued_by(request_id, job).instrument(span).await
+    execution::queued_by(request_id, job).instrument(span)
 }
 
 /// What a queued job runs inside of: the app's clock as the one
