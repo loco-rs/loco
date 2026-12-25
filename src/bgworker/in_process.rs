@@ -127,35 +127,34 @@ pub async fn let_others_run() {
 }
 
 /// Runs a job; its failure, a panic included, is logged and reported.
-pub async fn run(
+pub fn run(
     execution: Execution<'_>,
     errors: &ErrorReporter,
     job: impl Future<Output = Result<()>>,
-) {
-    let_others_run().await;
+) -> impl Future<Output = ()> {
     // Logged and reported there, and nobody waits for the job.
-    let _ = settle(execution, errors, job).await;
+    let_others_run().then(move |()| settle(execution, errors, job).map(drop))
 }
 
 /// Runs a job for a caller that waits for it: [`run`], and the caller gets the
 /// error or the panic too.
-pub async fn run_inline(
+pub fn run_inline(
     execution: Execution<'_>,
     errors: &ErrorReporter,
     job: impl Future<Output = Result<()>>,
-) -> Result<()> {
+) -> impl Future<Output = Result<()>> {
     settle(execution, errors, job)
-        .await
-        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        .map(|result| result.unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
 }
 
-async fn settle(
+/// Not an `async fn`, which would hold the job twice: thousands may wait.
+fn settle(
     execution: Execution<'_>,
     errors: &ErrorReporter,
     job: impl Future<Output = Result<()>>,
-) -> std::thread::Result<Result<()>> {
-    let result = std::panic::AssertUnwindSafe(job).catch_unwind().await;
-    match &result {
+) -> impl Future<Output = std::thread::Result<Result<()>>> {
+    let run = std::panic::AssertUnwindSafe(job).catch_unwind();
+    run.inspect(move |result| match result {
         Ok(Ok(())) => {}
         Ok(Err(err)) => execution.failed(Some(errors), err),
         Err(panic) => {
@@ -163,8 +162,7 @@ async fn settle(
             let err = Error::Message(format!("the job panicked: {message}"));
             execution.failed(Some(errors), &err);
         }
-    }
-    result
+    })
 }
 
 /// Sets how long an ending process waits for its running jobs: the config's

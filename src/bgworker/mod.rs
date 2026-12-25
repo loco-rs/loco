@@ -344,12 +344,12 @@ where
 /// Run a job inside its `perform.job` span, with its statements tagged and as
 /// work of the request that queued it. The span is always on, as a request's
 /// is: what the job logs says which job and which request it is about.
-pub(crate) async fn performing<F: std::future::Future>(
+pub(crate) fn performing<F: std::future::Future>(
     name: &'static str,
     id: &str,
     request_id: Option<Arc<str>>,
     job: F,
-) -> F::Output {
+) -> impl std::future::Future<Output = F::Output> + use<F> {
     let span = tracing::error_span!(
         "perform.job",
         job = name,
@@ -360,7 +360,7 @@ pub(crate) async fn performing<F: std::future::Future>(
     #[cfg(loco_db)]
     let job =
         crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
-    execution::queued_by(request_id, job).instrument(span).await
+    execution::queued_by(request_id, job).instrument(span)
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -447,10 +447,22 @@ impl NewJob {
     /// The id given to the job, or a new one.
     #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
     pub(crate) fn id_or_new(&self) -> JobId {
-        self.id
-            .clone()
-            .unwrap_or_else(|| ulid::Ulid::new().to_string())
+        self.id.clone().unwrap_or_else(new_job_id)
     }
+}
+
+/// An id for a new job, greater than every id this process gave out before. A
+/// queue orders jobs of one time by their id, so they run as they were queued.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+fn new_job_id() -> JobId {
+    static IDS: std::sync::Mutex<ulid::Generator> = std::sync::Mutex::new(ulid::Generator::new());
+
+    let id = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .generate();
+    // An error means that the millisecond has no greater id left.
+    id.unwrap_or_else(|_| ulid::Ulid::new()).to_string()
 }
 
 /// Queues `job` with the method of `provider` that its options call for.

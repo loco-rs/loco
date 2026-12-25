@@ -2,6 +2,8 @@
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
+use futures_util::future::Either;
+
 use crate::bgworker::execution;
 
 /// Spawns a task that runs on the caller's database and clock.
@@ -48,16 +50,15 @@ where
     let task: Pin<Box<dyn Future<Output = F::Output> + Send>> = Box::pin(async move {
         let mut output = None;
         caller
-            .run(Box::pin(async { output = Some(fut.await) }))
+            .run_boxed(Box::pin(async { output = Some(fut.await) }))
             .await;
         output.expect("the future has ended")
     });
     tokio::spawn(task)
 }
 
-/// What [`spawn`] keeps of the code that calls it. It knows no type of the
-/// future, so an app compiles none of the scopes.
-struct Caller {
+/// What [`spawn`] keeps of the code that calls it.
+pub struct Caller {
     clock: Option<crate::clock::Clock>,
     request_id: Option<Arc<str>>,
     app: Option<Arc<crate::app::AppContext>>,
@@ -68,7 +69,7 @@ struct Caller {
 }
 
 impl Caller {
-    fn here() -> Self {
+    pub fn here() -> Self {
         Self {
             clock: crate::clock::current(),
             request_id: execution::request_id(),
@@ -80,38 +81,39 @@ impl Caller {
         }
     }
 
-    fn run<'a>(
+    /// [`run`](Self::run) without the type of the future, so an app compiles
+    /// none of the scopes.
+    fn run_boxed<'a>(
         self,
         fut: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        let fut = execution::queued_by(self.request_id, fut);
+        Box::pin(self.run(fut))
+    }
+
+    /// `fut` in the scopes of the caller. They are entered in the task.
+    /// `Either` and not an `async` block per scope: each of those holds the
+    /// ones inside it twice.
+    pub async fn run<F: Future>(self, fut: F) -> F::Output {
+        let run = execution::queued_by(self.request_id, fut);
         #[cfg(loco_db)]
-        let run = async move {
-            let run = async move {
-                match self.db {
-                    Some(db) => db.scope_with(|| fut).await,
-                    None => fut.await,
-                }
-            };
-            match self.attachments {
-                Some(service) => service.scope(run).await,
-                None => run.await,
-            }
+        let run = match &self.db {
+            Some(db) => Either::Left(db.scope(run)),
+            None => Either::Right(run),
         };
-        #[cfg(not(loco_db))]
-        let run = fut;
-        let run = async move {
-            match self.app {
-                Some(app) => crate::controller::scope::with_context(app, run).await,
-                None => run.await,
-            }
+        #[cfg(loco_db)]
+        let run = match self.attachments {
+            Some(service) => Either::Left(service.scope(run)),
+            None => Either::Right(run),
         };
-        Box::pin(async move {
-            match self.clock {
-                Some(clock) => clock.scope(run).await,
-                None => run.await,
-            }
-        })
+        let run = match self.app {
+            Some(app) => Either::Left(crate::controller::scope::with_context(app, run)),
+            None => Either::Right(run),
+        };
+        let run = match self.clock {
+            Some(clock) => Either::Left(clock.scope(run)),
+            None => Either::Right(run),
+        };
+        run.await
     }
 }
 

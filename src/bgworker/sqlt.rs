@@ -25,7 +25,6 @@ use std::fmt::Write;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
-use ulid::Ulid;
 
 /// `Driver` implementation delegating to the `SQLite`-specific
 /// `dequeue`/`complete_job`/`fail_job` free functions below.
@@ -866,7 +865,7 @@ pub async fn enqueue_unique(
             debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
             return Ok(id);
         }
-        let id = Ulid::new().to_string();
+        let id = super::new_job_id();
         let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
             "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, unique_key, \
              status) VALUES ($1, $2, $3, {NOW}, $4, $5, $6, 'ready') ON CONFLICT (name, unique_key) \
@@ -912,7 +911,7 @@ pub async fn enqueue(
     #[allow(clippy::cast_possible_truncation)]
     let interval_ms: Option<i64> = interval.map(|i| i.as_millis() as i64);
 
-    let id = Ulid::new().to_string();
+    let id = super::new_job_id();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, priority = ?priority, "Enqueueing job");
     sqlx::query(
         "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) VALUES \
@@ -975,7 +974,7 @@ pub async fn enqueue_batch(
         );
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
-            let id = Ulid::new().to_string();
+            let id = super::new_job_id();
             b.push_bind(&id)
                 .push_bind(data)
                 .push_bind(name)
@@ -1768,6 +1767,7 @@ mod tests {
             .await
             .expect("batch enqueue");
         assert_eq!(ids.len(), count);
+        assert!(ids.is_sorted(), "jobs of one time run in id order");
         assert_eq!(
             ids.iter().collect::<std::collections::HashSet<_>>().len(),
             count,

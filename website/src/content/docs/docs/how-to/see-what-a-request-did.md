@@ -27,7 +27,7 @@ Started POST /api/posts for 127.0.0.1 [req 5b0c..]
   Post Create (0.8ms) INSERT INTO ..  [..] ↳ src/controllers/posts.rs:31
   Enqueued NotifySubscribersJob (post 7)
 Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
-```
+``` Of a request that queues more than 200 jobs, `jobs` has the first 200 and `jobs_left_out` the number of the others.
 
 `json` writes the same facts as one object per line, for a log aggregator.
 

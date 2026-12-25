@@ -68,6 +68,8 @@ pub const REQUEST_TARGET: &str = "loco_rs::request";
 /// The statements kept in one request's record; more are only counted.
 #[cfg(loco_db)]
 const MAX_SQL: usize = 200;
+/// The queued jobs named in one request's record; more are only counted.
+const MAX_JOBS: usize = 200;
 /// The largest request body read to log its parameters.
 const MAX_PARAMS_BODY: u64 = 64 * 1024;
 
@@ -305,7 +307,13 @@ pub fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Option<Strin
 /// A job was queued (or run in place) by the current request.
 pub fn job_enqueued(description: Option<String>) {
     if let Some(description) = description {
-        collecting(|record| record.jobs.push(description));
+        collecting(|record| {
+            if record.jobs.len() < MAX_JOBS {
+                record.jobs.push(description);
+            } else {
+                record.jobs_left_out += 1;
+            }
+        });
     }
 }
 

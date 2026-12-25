@@ -585,26 +585,11 @@ impl Order {
                 let ctx = ctx.clone();
                 let own_id = own_id();
                 let id = own_id.clone();
-                let job = move |unfinished: in_process::Unfinished| async move {
-                    if let Some(run_at) = run_at
-                        && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
-                    {
-                        tokio::time::sleep(wait).await;
-                    }
-                    unfinished.start();
-                    let secrets = secrets_of(&data);
-                    let request_id = envelope_request_id(&data).map(Arc::<str>::from);
-                    let execution = Execution {
-                        name,
-                        id: &id,
-                        attempt: 1,
-                        request_id: request_id.as_deref(),
-                    };
-                    let run = || performing(name, &id, request_id.clone(), perform(&ctx, data));
-                    let run = in_process::run(execution, &ctx.errors, ctx.job_scope(run));
-                    scrub::with_secrets_of_job(secrets, run).await;
+                let job = move || {
+                    let unfinished = in_process::add(name, run_at.is_none());
+                    run_in_process(ctx, name, perform, id, data, run_at, unfinished)
                 };
-                spawn_after_commit(move || job(in_process::add(name, run_at.is_none())))?;
+                spawn_after_commit(job)?;
                 Ok(own_id)
             }
         }
@@ -612,6 +597,39 @@ impl Order {
 }
 
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+
+/// Runs a job on a task of this process, once `run_at` has come. Every job that
+/// waits holds one of these.
+async fn run_in_process(
+    ctx: AppContext,
+    name: &'static str,
+    perform: Perform,
+    id: String,
+    data: Value,
+    run_at: Option<DateTime<Utc>>,
+    unfinished: in_process::Unfinished,
+) {
+    if let Some(run_at) = run_at
+        && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
+    {
+        tokio::time::sleep(wait).await;
+    }
+    unfinished.start();
+    let secrets = secrets_of(&data);
+    let request_id = envelope_request_id(&data).map(Arc::<str>::from);
+    let execution = Execution {
+        name: name,
+        id: &id,
+        attempt: 1,
+        request_id: request_id.as_deref(),
+    };
+    let run = || {
+        let job = perform(&ctx, data);
+        performing(name, &id, request_id.clone(), job)
+    };
+    let run = in_process::run(execution, &ctx.errors, ctx.job_scope(run));
+    scrub::with_secrets_of_job(secrets, run).await;
+}
 
 /// Runs a job where it was queued, in a scope of its own.
 fn run_inline<'a>(
@@ -1052,6 +1070,26 @@ pub(crate) mod record_tests {
         let job = performing("large", "1", None, run_queued::<LargeJob>(&ctx, data));
         assert!(size_of_val(&job) < 4096, "{} bytes", size_of_val(&job));
         ctx.db_scope(|| job).await.unwrap();
+    }
+
+    /// Thousands of these may wait in a process, so no scope around the job may
+    /// hold what is inside it twice.
+    #[tokio::test]
+    async fn a_waiting_job_is_a_small_future() {
+        let ctx = tests_cfg::app::get_app_context().await;
+        let unfinished = in_process::add("large", true);
+        let run = run_in_process(
+            ctx,
+            "large",
+            run_queued::<LargeJob>,
+            "1".into(),
+            serde_json::json!({}),
+            None,
+            unfinished,
+        );
+        assert!(size_of_val(&run) < 1024, "{} bytes", size_of_val(&run));
+        let task = crate::spawn::Caller::here().run(Box::pin(run));
+        assert!(size_of_val(&task) < 1024, "{} bytes", size_of_val(&task));
     }
 
     /// Every handler that queues a job holds this future: clippy's

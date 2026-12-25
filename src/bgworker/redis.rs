@@ -26,7 +26,6 @@ use serde_json::Value as JsonValue;
 use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, trace};
-use ulid::Ulid;
 
 pub type RedisPool = Client;
 
@@ -519,7 +518,7 @@ pub async fn enqueue(
     priority: Option<i32>,
 ) -> Result<JobId> {
     let args = serde_json::to_value(args)?;
-    let mut job = Job::new(Ulid::new().to_string(), class, args);
+    let mut job = Job::new(super::new_job_id(), class, args);
     job.tags = tags;
     job.priority = priority.unwrap_or(0);
     let queue = queue.as_deref().unwrap_or("default");
@@ -617,7 +616,7 @@ pub async fn enqueue_batch(
     let mut pipe = redis::pipe();
     pipe.atomic();
     for (args_json, priority) in jobs {
-        let job_id = Ulid::new().to_string();
+        let job_id = super::new_job_id();
         let mut job = Job::new(job_id, class.clone(), args_json);
         job.tags = tags.clone();
         job.priority = priority.unwrap_or(0);
