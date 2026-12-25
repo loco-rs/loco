@@ -33,7 +33,21 @@ def canon(v):
 _CTX = {"app": None, "dialect": "sqlite"}
 
 
+# Loco's strict loading error is Rails' text followed by one sentence that names the fix. That sentence, whole and
+# at the end of the text, is left out of the comparison; everything before it is compared.
+STRICT_LOADING_FIX = re.compile(r" Load it with the records: add `\.preload\(\w+::\w+\)` to the query\.$")
+STRICT_LOADING_APPS = {"nplusonex", "readonlyx"}
+
+
 def expected_diff(app, dialect, value):
+    if app not in STRICT_LOADING_APPS:
+        return value
+    if isinstance(value, str) and " is marked for strict_loading. " in value:
+        return STRICT_LOADING_FIX.sub("", value)
+    if isinstance(value, dict):
+        return {k: expected_diff(app, dialect, v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [expected_diff(app, dialect, v) for v in value]
     return value
 
 
