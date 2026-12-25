@@ -55,40 +55,33 @@ pub struct ColumnInfo {
 
 impl ColumnInfo {
     /// The column of a field, as `#[model]` writes it. The switches are, in order, `nullable`,
-    /// `has_default`, `primary_key`, `readonly` and `generated`; the rest is what its type `T` says.
+    /// `has_default`, `primary_key`, `readonly` and `generated`; `of` is what its type
+    /// says ([`SqlType::FACTS`]).
     #[doc(hidden)]
     #[must_use]
-    pub const fn __of<T: SqlType>(
+    pub const fn __of(
         name: &'static str,
         field: &'static str,
         [nullable, has_default, primary_key, readonly, generated]: [bool; 5],
+        of: TypeFacts,
     ) -> Self {
         Self {
             name,
             field,
-            logical: T::LOGICAL,
+            logical: of.logical,
             nullable,
             has_default,
             primary_key,
             readonly,
             generated,
-            encryption: T::ENCRYPTION,
-            changed: T::CHANGED,
-            inspect: T::INSPECT,
+            encryption: of.encryption,
+            changed: of.changed,
+            inspect: of.inspect,
         }
     }
 }
 
-/// Write `bind` into the field `slot`, when it holds a value of the field's type.
-#[doc(hidden)]
-#[inline(always)]
-pub fn set_field<T: SqlType>(slot: &mut T, bind: &Bind) {
-    if let Some(value) = T::from_bind(bind) {
-        *slot = value;
-    }
-}
-
-pub use crate::types::EncryptedColumn;
+pub use crate::types::{EncryptedColumn, TypeFacts};
 
 /// Where the column `name` is in `columns`: one source for every model, not a closure per model.
 #[inline]
@@ -1784,10 +1777,11 @@ impl<'a> DraftCore<'a> {
         column: &'static str,
         from: usize,
     ) {
-        if errors.len() > from {
-            if let Some(value) = crate::write::unique_value(self, column) {
-                errors.attempted_since(from, &value);
-            }
+        if errors.len() == from {
+            return;
+        }
+        if let Some(value) = crate::write::unique_value(self, column) {
+            errors.attempted_since(from, &value);
         }
     }
 

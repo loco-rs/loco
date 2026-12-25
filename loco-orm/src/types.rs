@@ -474,6 +474,14 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// decoded value, not the column text).
     #[doc(hidden)]
     const INSPECT: Option<InspectFn> = None;
+    /// The four above, for a column of this type.
+    #[doc(hidden)]
+    const FACTS: TypeFacts = TypeFacts {
+        logical: Self::LOGICAL,
+        encryption: Self::ENCRYPTION,
+        changed: Self::CHANGED,
+        inspect: Self::INSPECT,
+    };
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -499,6 +507,24 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
+    /// Write `bind` into the field `slot`, when it holds a value of this type.
+    #[doc(hidden)]
+    #[inline(always)]
+    fn set_field(slot: &mut Self, bind: &Bind) {
+        if let Some(value) = Self::from_bind(bind) {
+            *slot = value;
+        }
+    }
+}
+
+/// What a column takes from its type; see [`SqlType`].
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct TypeFacts {
+    pub(crate) logical: LogicalType,
+    pub(crate) encryption: Option<EncryptedColumn>,
+    pub(crate) changed: Option<ChangedFn>,
+    pub(crate) inspect: Option<InspectFn>,
 }
 
 /// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
