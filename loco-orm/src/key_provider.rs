@@ -260,14 +260,23 @@ pub fn decrypt_with(
     stored: &str,
 ) -> Res<Vec<u8>> {
     let message = JsonSerializer::load(stored).map_err(EncryptionError::decrypting)?;
-    let keys = provider.decryption_keys(&message)?;
+    open_with(content, provider, &message)
+}
+
+/// The clear bytes of `message`, with the keys the provider offers for it.
+pub(crate) fn open_with(
+    content: &dyn ContentCodec,
+    provider: &dyn KeyProvider,
+    message: &Message,
+) -> Res<Vec<u8>> {
+    let keys = provider.decryption_keys(message)?;
     if keys.is_empty() {
         return Err(EncryptionError::of(
             ErrorKind::Decryption,
             "no key matches this message",
         ));
     }
-    content.decrypt_message(&message, &keys)
+    content.decrypt_message(message, &keys)
 }
 
 #[cfg(test)]

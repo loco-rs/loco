@@ -128,6 +128,10 @@ impl<M: Model> Build<M> {
         K: SetKey<M, V, W>,
     {
         let values = self.values_mut();
+        if values.capacity() == 0 {
+            // Every column and the mark `Create::started` adds; a wide table's rows may set few.
+            values.reserve((M::COLUMNS.len() + 1).min(16));
+        }
         let before = values.len();
         key.__put(value, values);
         if let Some((name, _)) = values.get(before) {

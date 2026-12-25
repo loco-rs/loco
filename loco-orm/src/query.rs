@@ -550,7 +550,8 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
     }
     ast.kind = crate::ast::StatementKind::Count;
-    let statement = render_shaped(&mut ast, db)?;
+    let mut statement = render_shaped(&mut ast, db)?;
+    statement.single = true;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
         Some(row) => {
@@ -590,7 +591,8 @@ pub(crate) async fn exists_rows<E: Executor>(
     }
     ast.cap(1);
     ast.kind = crate::ast::StatementKind::Exists;
-    let statement = render_shaped(&mut ast, db)?;
+    let mut statement = render_shaped(&mut ast, db)?;
+    statement.single = true;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
 

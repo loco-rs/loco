@@ -386,6 +386,12 @@ fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
 /// [`inline_limit_view`] with its text kept: a statement sent again with the same text and limit
 /// (the shared text of a cached shape) reuses the rewritten text instead of building it.
 fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<str>, usize)> {
+    let written =
+        || inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    if statement.sql.is_one_off() {
+        // The memo finds a text by its address, which no other statement will have.
+        return written();
+    }
     let sql = statement.sql.as_str();
     let tail = |at: usize| match statement.binds.get(at) {
         Some(Bind::I64(v)) => Some(*v),
@@ -409,7 +415,7 @@ fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<s
     if let Some(out) = found {
         return out;
     }
-    let out = inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    let out = written();
     if let Ok(mut memo) = memo.lock() {
         if memo.len() >= 32 {
             memo.clear();
@@ -1598,7 +1604,7 @@ impl Handle {
     ///
     /// # Errors
     /// The turn to write did not come within the `lock_timeout`.
-    async fn direct(&self, statement: &Statement) -> Result<Option<Arc<Rows>>> {
+    async fn direct(&self, statement: &Statement) -> Result<Option<Rows>> {
         let sql = statement.sql.as_str();
         if super::is_read(sql) {
             return match self
@@ -1742,7 +1748,7 @@ impl Handle {
         }
         pool.give_back(conn);
         self.note_seen(seen);
-        Some(Direct::Whole(Arc::new(result.ok()??)))
+        Some(Direct::Whole(result.ok()??))
     }
 
     /// A turn to write, if `statement` writes; the caller holds the connection it runs on.
@@ -1768,16 +1774,30 @@ impl Handle {
     }
 
     pub(crate) async fn try_direct(&self, statement: &Statement) -> Result<Option<Vec<Row>>> {
-        Ok(self
-            .direct(statement)
-            .await?
-            .map(|rows| rows_of(&rows, statement.local)))
+        let Some(mut rows) = self.direct(statement).await? else {
+            return Ok(None);
+        };
+        let before = std::mem::take(&mut rows.before);
+        let mut out = Vec::new();
+        if let Some(receiver) = &statement.receiver {
+            receiver.restart();
+            for part in before {
+                rows_into(&mut out, part, statement.local);
+                receiver.take(&mut out);
+            }
+        } else {
+            for part in before {
+                rows_into(&mut out, part, statement.local);
+            }
+        }
+        rows_into(&mut out, rows, statement.local);
+        Ok(Some(out))
     }
 }
 
 /// What the calling thread made of a statement.
 enum Direct {
-    Whole(Arc<Rows>),
+    Whole(Rows),
     /// A read that has more rows than the thread should wait for.
     Paused(Held<ReadConn>),
 }
@@ -1824,25 +1844,24 @@ impl<T: IntoConn> Drop for Held<T> {
 
 /// The rest of a paused read, on a blocking thread. A caller that goes away interrupts it.
 /// `None` as in [`Handle::direct`].
-async fn finish(mut held: Held<ReadConn>) -> Option<Arc<Rows>> {
+async fn finish(mut held: Held<ReadConn>) -> Option<Rows> {
     let _stop = held.get().unhurried();
-    tokio::task::spawn_blocking(move || held.get().finish().ok().map(Arc::new))
+    tokio::task::spawn_blocking(move || held.get().finish().ok())
         .await
         .ok()?
 }
 
-fn rows_of(rows: &Arc<Rows>, local: bool) -> Vec<Row> {
-    let width = rows.width();
-    let count = rows.cells.len().checked_div(width).unwrap_or(0);
-    (0..count)
-        .map(|at| {
-            Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
-                rows: Arc::clone(rows),
-                at,
-            })))
-            .with_local(local)
-        })
-        .collect()
+/// Append the rows of one part of a result.
+fn rows_into(out: &mut Vec<Row>, rows: Rows, local: bool) {
+    let count = rows.cells.len().checked_div(rows.width()).unwrap_or(0);
+    let rows = Arc::new(rows);
+    out.extend((0..count).map(|at| {
+        Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
+            rows: Arc::clone(&rows),
+            at,
+        })))
+        .with_local(local)
+    }));
 }
 
 /// Rows of the first chunk of a stream. Each later one may have twice as many as the one before:
@@ -1942,7 +1961,9 @@ impl DirectCursor {
 
     /// Hand out `rows`, then what stopped the read.
     fn take_over(&mut self, rows: Rows, failure: Option<Failure>, took: Duration) {
-        self.rows = rows_of(&Arc::new(rows), self.local).into_iter();
+        let mut out = Vec::new();
+        rows_into(&mut out, rows, self.local);
+        self.rows = out.into_iter();
         self.failed = failure.map(|Failure { code, message }| {
             let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
             super::attach(super::locked_for(error, took), &self.sql, None)

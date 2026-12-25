@@ -6,7 +6,10 @@
 //! its connection is closed), so it never goes back to the pool open.
 
 /// Send one statement of our own (`BEGIN`, `COMMIT`, `ROLLBACK`), cancelled when the caller is dropped.
-async fn send<C>(conn: &mut super::slots::Lease<C>, sql: String) -> Result<(), sqlx::Error>
+async fn send<C>(
+    conn: &mut super::slots::Lease<C>,
+    sql: super::ControlText,
+) -> Result<(), sqlx::Error>
 where
     C: super::slots::SlotConn + super::Raw,
 {
@@ -39,7 +42,7 @@ macro_rules! open_tx {
             /// pool as it was.
             pub(super) async fn begin(
                 conn: $lease,
-                sql: String,
+                sql: super::ControlText,
                 deadline: Option<super::Deadline>,
                 place: $place,
             ) -> Result<Self, sqlx::Error> {
@@ -77,7 +80,7 @@ macro_rules! open_tx {
 
             /// Send `sql` (`COMMIT` or `ROLLBACK`, with its comment). The transaction counts as
             /// ended when the statement succeeds; if it fails the drop rolls back.
-            pub(super) async fn end(mut self, sql: String) -> Result<(), sqlx::Error> {
+            pub(super) async fn end(mut self, sql: super::ControlText) -> Result<(), sqlx::Error> {
                 let Some(conn) = self.conn.as_mut() else {
                     return Ok(());
                 };
@@ -86,7 +89,7 @@ macro_rules! open_tx {
                     // Rails: a `COMMIT` that raises is followed by `rollback_db_transaction`
                     // (SQLite keeps the transaction open after a deferred-constraint failure; the
                     // server answers "no transaction" where it has already ended it).
-                    if commit && Box::pin(send(conn, "ROLLBACK".to_owned())).await.is_ok() {
+                    if commit && Box::pin(send(conn, "ROLLBACK".into())).await.is_ok() {
                         self.ended = true;
                     }
                     return Err(e);
@@ -129,7 +132,7 @@ macro_rules! open_tx {
                 conn.set_unfinished(true);
                 let mut kept = false;
                 for _ in 0..2 {
-                    let run = super::Raw::raw_sql(&mut *conn, "ROLLBACK".to_owned());
+                    let run = super::Raw::raw_sql(&mut *conn, "ROLLBACK".into());
                     let answer = match &deadline {
                         Some((limit, _)) => tokio::time::timeout(*limit, run)
                             .await

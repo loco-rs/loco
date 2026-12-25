@@ -774,3 +774,34 @@ fn every_failed_run_is_logged_and_reported_once() {
         assert_eq!(reports.len(), 1);
     });
 }
+
+/// A worker that found nothing looked again a poll interval later.
+#[test]
+fn a_job_queued_beside_an_idle_worker_starts_at_once() {
+    on_each(|backend| async move {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let quick = handler(&runs, || async { Ok(()) });
+        let worker = Worker::start(&backend, &json!(null), quick).await;
+        enqueue(&worker.queue, "Job").await;
+        until("the worker runs", async || runs.load(Ordering::SeqCst) == 1).await;
+
+        let started = Instant::now();
+        for run in 2..=8 {
+            // Long enough to find nothing and wait.
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            enqueue(&worker.queue, "Job").await;
+            while runs.load(Ordering::SeqCst) < run {
+                assert!(started.elapsed() < PATIENCE);
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+        // Polling every second takes seven.
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_secs(4),
+            "{:?}: {took:?}",
+            backend.kind
+        );
+        worker.stop().await;
+    });
+}

@@ -287,11 +287,15 @@ async fn a_read_with_many_rows_stops_at_a_row_and_goes_on_elsewhere() {
     })
     .join()
     .unwrap();
-    assert_eq!(rows.cells.len(), 400_000);
-    for (at, row) in rows.cells.chunks(2).enumerate() {
-        assert!(matches!(row[0], Cell::Int(i) if i == at as i64 + 1));
+    let mut n = 0;
+    for part in rows.before.iter().chain([&rows]) {
+        for at in (0..part.cells.len()).step_by(2) {
+            n += 1;
+            assert!(matches!(part.get(at), CellRef::Int(i) if i == n));
+            assert!(matches!(part.get(at + 1), CellRef::Text("né")));
+        }
     }
-    assert!(matches!(rows.get(399_999), CellRef::Text("né")));
+    assert_eq!(n, 200_000);
 
     // One that is not finished is forgotten by the next statement.
     let mut r = r;
@@ -304,7 +308,7 @@ async fn a_read_with_many_rows_stops_at_a_row_and_goes_on_elsewhere() {
     assert!(r.finish().is_err());
     // `query` itself goes to the end.
     let rows = r.query(&sql, &[Param::Text("x".into())]).unwrap();
-    assert_eq!(rows.cells.len(), 400_000);
+    assert_eq!(rows.before.len(), 200_000_usize.div_ceil(128) - 1);
 }
 
 #[tokio::test]
@@ -437,4 +441,46 @@ async fn a_big_table_is_not_counted_or_emptied_here() {
     let mut w = ReadConn::open_rw(&path, 50, &[]).unwrap();
     assert!(w.query("DELETE FROM t", &[]).is_err());
     assert!(w.query("DELETE FROM t WHERE id = 1", &[]).is_ok());
+}
+
+/// A long result comes in parts, in order, and none of its text is split between two.
+#[tokio::test]
+async fn a_long_result_comes_in_parts() {
+    let (_c, path) = setup("parts").await;
+    let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+    let numbers = |to: usize, text: &str| {
+        format!("WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < {to}) SELECT n, {text} FROM t")
+    };
+    for (rows, text, parts) in [
+        (0, "'é' || n", 0),
+        (1, "'é' || n", 0),
+        (128, "'é' || n", 0),
+        (129, "'é' || n", 1),
+        (1000, "'é' || n", 7),
+        // Large values end a part sooner.
+        (4, "'é' || n || hex(zeroblob(150000))", 3),
+    ] {
+        let sql = if rows == 0 {
+            "SELECT 1, 'a' WHERE 1 = 0".to_owned()
+        } else {
+            numbers(rows, text)
+        };
+        for _ in 0..2 {
+            let mut last = r.query(&sql, &[]).unwrap();
+            let mut all = std::mem::take(&mut last.before);
+            assert_eq!(all.len(), parts, "{rows} rows");
+            all.push(last);
+            let mut n = 0_i64;
+            for part in &all {
+                for at in (0..part.cells.len()).step_by(part.width()) {
+                    n += 1;
+                    assert!(matches!(part.get(at), CellRef::Int(i) if i == n));
+                    assert!(
+                        matches!(part.get(at + 1), CellRef::Text(t) if t.starts_with(&format!("é{n}")))
+                    );
+                }
+            }
+            assert_eq!(n, i64::try_from(rows).unwrap());
+        }
+    }
 }

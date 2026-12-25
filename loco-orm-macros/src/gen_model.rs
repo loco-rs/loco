@@ -969,7 +969,7 @@ impl Generator<'_> {
                 }
             })
         };
-        let with_binds = {
+        let set_bind = {
             let arms = self.fields.iter().chain(self.transients.iter()).filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
                 let column = &f.column;
@@ -981,31 +981,27 @@ impl Generator<'_> {
                         #column => {
                             let __v = <#ty as #p::SqlType>::from_bind(__bind)
                                 .map(#krate::types::trim_char);
-                            __row.#ident = #trimmed;
+                            self.#ident = #trimmed;
                         }
                     }
                 } else if f.nullable {
-                    quote! { #column => { __row.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
+                    quote! { #column => { self.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
                 } else {
                     quote! {
                         #column => {
                             if let ::core::option::Option::Some(__v) = <#ty as #p::SqlType>::from_bind(__bind) {
-                                __row.#ident = __v;
+                                self.#ident = __v;
                             }
                         }
                     }
                 }
             });
             quote! {
-                fn __with_binds(&self, __sets: &[(&'static str, #p::Bind)]) -> Self {
-                    let mut __row = ::core::clone::Clone::clone(self);
-                    for (__name, __bind) in __sets {
-                        match *__name {
-                            #(#arms)*
-                            _ => {}
-                        }
+                fn __set_bind(&mut self, __name: &str, __bind: &#p::Bind) {
+                    match __name {
+                        #(#arms)*
+                        _ => {}
                     }
-                    __row
                 }
             }
         };
@@ -1394,7 +1390,7 @@ impl Generator<'_> {
                 #generated_check
                 #build_hooks
                 #normalized
-                #with_binds
+                #set_bind
                 #key_bind
                 #address
                 #touches

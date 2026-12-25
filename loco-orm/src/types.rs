@@ -311,29 +311,36 @@ impl Bind {
     #[doc(hidden)]
     #[must_use]
     pub fn to_value(&self) -> Option<Value> {
+        self.clone().into_value()
+    }
+
+    /// [`to_value`](Self::to_value) of a bind that is not needed after it.
+    pub(crate) fn into_value(self) -> Option<Value> {
         Some(match self {
             Self::Null(_) => Value::Null,
-            Self::Bool(v) => Value::Bool(*v),
-            Self::I16(v) => Value::I16(*v),
-            Self::I32(v) => Value::I32(*v),
-            Self::I64(v) => Value::I64(*v),
-            Self::F32(v) => Value::F32(*v),
-            Self::F64(v) => Value::F64(*v),
-            Self::Text(v) => Value::Text(v.clone()),
-            Self::Bytes(v) => Value::Bytes(v.clone()),
-            Self::Timestamp(v) => Value::Timestamp(*v),
-            Self::NaiveDateTime(v) => Value::NaiveDateTime(*v),
-            Self::Date(v) => Value::Date(*v),
-            Self::Time(v) => Value::Time(*v),
-            Self::Uuid(v) => Value::Uuid(*v),
-            Self::Decimal(v) => Value::Decimal(*v),
-            Self::Numeric(v) => Value::Numeric(v.clone()),
-            Self::Json(v) => Value::Json(v.clone()),
-            Self::Array(_, items) => {
-                Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
-            }
-            Self::Pg(_, held) => Value::Text(held.message().to_owned()),
-            Self::Enum(_, label) => Value::Text(label.clone()),
+            Self::Bool(v) => Value::Bool(v),
+            Self::I16(v) => Value::I16(v),
+            Self::I32(v) => Value::I32(v),
+            Self::I64(v) => Value::I64(v),
+            Self::F32(v) => Value::F32(v),
+            Self::F64(v) => Value::F64(v),
+            Self::Text(v) | Self::Enum(_, v) => Value::Text(v),
+            Self::Bytes(v) => Value::Bytes(v),
+            Self::Timestamp(v) => Value::Timestamp(v),
+            Self::NaiveDateTime(v) => Value::NaiveDateTime(v),
+            Self::Date(v) => Value::Date(v),
+            Self::Time(v) => Value::Time(v),
+            Self::Uuid(v) => Value::Uuid(v),
+            Self::Decimal(v) => Value::Decimal(v),
+            Self::Numeric(v) => Value::Numeric(v),
+            Self::Json(v) => Value::Json(v),
+            Self::Array(_, items) => Value::Array(
+                items
+                    .into_iter()
+                    .map(Self::into_value)
+                    .collect::<Option<_>>()?,
+            ),
+            Self::Pg(_, held) => Value::Text(held.message),
             Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }
@@ -1333,7 +1340,7 @@ where
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Json(value) => serde_json::from_value(value.clone()).ok().map(Self),
+            Bind::Json(value) => T::deserialize(value).ok().map(Self),
             _ => None,
         }
     }
@@ -1392,9 +1399,7 @@ where
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Json(value) => serde_json::from_value(value.clone())
-                .ok()
-                .map(|v: T| Self::new(v)),
+            Bind::Json(value) => T::deserialize(value).ok().map(Self::new),
             _ => None,
         }
     }

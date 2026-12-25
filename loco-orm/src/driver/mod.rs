@@ -138,17 +138,20 @@ impl std::ops::DerefMut for PgLink {
     }
 }
 
+/// The text of a `BEGIN`, `COMMIT` or `ROLLBACK`: a constant, but for a query-log comment.
+pub type ControlText = std::borrow::Cow<'static, str>;
+
 /// Text sent as it is, no parameters and nothing prepared: `BEGIN`, `COMMIT`, `ROLLBACK`.
 pub trait Raw {
     fn raw_sql(
         &mut self,
-        sql: String,
+        sql: ControlText,
     ) -> impl std::future::Future<Output = std::result::Result<(), sqlx::Error>> + Send;
 }
 
 #[cfg(feature = "sqlite")]
 impl Raw for SqliteLink {
-    async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
+    async fn raw_sql(&mut self, sql: ControlText) -> std::result::Result<(), sqlx::Error> {
         let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut **self);
         sent.await.map(|_| ())
     }
@@ -156,7 +159,7 @@ impl Raw for SqliteLink {
 
 #[cfg(feature = "postgres")]
 impl Raw for PgLink {
-    async fn raw_sql(&mut self, sql: String) -> std::result::Result<(), sqlx::Error> {
+    async fn raw_sql(&mut self, sql: ControlText) -> std::result::Result<(), sqlx::Error> {
         let sent = sqlx::raw_sql(statement_text(sql)?).execute(&mut *self.conn);
         sent.await.map(|_| ())
     }
@@ -218,7 +221,7 @@ macro_rules! slot_conn {
             fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
                 let sql = sql.to_owned();
                 Box::pin(async move {
-                    let sent = Raw::raw_sql(self, sql).await;
+                    let sent = Raw::raw_sql(self, sql.into()).await;
                     sent.map_err(|e| translate(e, $dialect))
                 })
             }
@@ -1199,7 +1202,7 @@ impl Tx {
     /// Send the `BEGIN` of a pending transaction (`sql`: `BEGIN IMMEDIATE`, `BEGIN ISOLATION
     /// LEVEL ..`). A transaction already begun is left alone. If the `BEGIN` fails the
     /// connection goes with it.
-    pub(crate) async fn materialize(&mut self, sql: String) -> Result<()> {
+    pub(crate) async fn materialize(&mut self, sql: ControlText) -> Result<()> {
         if let Self::Nested(tx) = self {
             return if tx.is_pending() {
                 tx.open(sql).await
@@ -1385,11 +1388,11 @@ impl Tx {
     }
 
     pub(crate) async fn commit(self) -> Result<()> {
-        self.commit_with("COMMIT".to_owned()).await
+        self.commit_with("COMMIT".into()).await
     }
 
     /// Commit with this statement text (`COMMIT /*application:blog*/`).
-    pub(crate) async fn commit_with(self, sql: String) -> Result<()> {
+    pub(crate) async fn commit_with(self, sql: ControlText) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
             Self::Nested(tx) => tx.commit(sql).await,
@@ -1419,11 +1422,11 @@ impl Tx {
     }
 
     pub(crate) async fn rollback(self) -> Result<()> {
-        self.rollback_with("ROLLBACK".to_owned()).await
+        self.rollback_with("ROLLBACK".into()).await
     }
 
     /// Roll back with this statement text.
-    pub(crate) async fn rollback_with(self, sql: String) -> Result<()> {
+    pub(crate) async fn rollback_with(self, sql: ControlText) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
             Self::Nested(tx) => tx.rollback(sql).await,
