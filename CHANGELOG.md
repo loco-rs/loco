@@ -170,6 +170,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Casts of numbers, dates and times match Rails; NaN and infinity cast to nil for an integer column.
 - A password is hashed when its digest is read, or else by the write, off the async workers and before it takes a connection. Past a full queue the write fails with `Error::PasswordQueueFull` (`503` in a response). `hash_passwords()` hashes before a transaction of your own.
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
+- The memory argon2id fills (19 MiB per digest running at once) goes back to the system 5 seconds after the last password. It was kept until the process ended.
 
 - **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`.
 - **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
