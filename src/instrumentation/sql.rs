@@ -105,7 +105,18 @@ pub fn install(db: &Db, config: &Config, environment: &Environment) {
     }
     if super::wants_request_log(config, environment) || config.logger.spans {
         let print = matches!(config.logger.format, Format::Rails | Format::Json);
-        db.on_statement(move |event| statement(event, print));
+        db.on_statement_when(
+            move || wants_details(print),
+            move |event| statement(event, print),
+        );
+    }
+}
+
+/// Whether anything but the count and the time of a statement is logged.
+fn wants_details(print: bool) -> bool {
+    match recording() {
+        Some(recording) => recording == Recording::Text,
+        None => print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG),
     }
 }
 
@@ -122,8 +133,7 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     if event.is_transaction_control() {
         return;
     }
-    let name = event.name();
-    if name.as_deref() == Some("SCHEMA") {
+    if event.is_schema() {
         return;
     }
     let ms = event.elapsed().into();
@@ -134,7 +144,7 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
         return count_sql(ms);
     }
     let entry = SqlEntry {
-        name: name.unwrap_or_else(|| "SQL".to_string()),
+        name: event.name().unwrap_or_else(|| "SQL".to_string()),
         sql: event.loggable_sql().into_owned(),
         binds: binds(event),
         ms,
