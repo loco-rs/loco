@@ -995,8 +995,8 @@ pub async fn enqueue_batch(
 }
 
 /// The query for the next job of a worker with `worker_tags`, which one bind per tag from `$2` on
-/// follow, among the jobs that `also` holds for.
-fn next_job(worker_tags: &[String], also: &str) -> String {
+/// follow, among the jobs that `also` holds for. It looks for none when `limit` is 0.
+fn next_job(worker_tags: &[String], also: &str, limit: &str) -> String {
     // An untagged worker takes only untagged jobs; a tagged one takes any job carrying at least one
     // of its tags.
     let may_take = if worker_tags.is_empty() {
@@ -1012,7 +1012,7 @@ fn next_job(worker_tags: &[String], also: &str) -> String {
     format!(
         "SELECT id FROM sqlt_loco_queue INDEXED BY {NEXT_INDEX} \
          WHERE status IN ('queued', 'ready') AND run_at <= {NOW} AND ({may_take}) AND {also} \
-         ORDER BY priority DESC, run_at, id LIMIT 1"
+         ORDER BY priority DESC, run_at, id LIMIT {limit}"
     )
 }
 
@@ -1025,13 +1025,19 @@ const CLAIMED: &str =
 /// One statement takes `SQLite`'s write lock before it reads, so two workers are never handed the same
 /// job. A process that was taken for dead must not claim jobs: nobody would recover them.
 fn claim_statement(worker_tags: &[String]) -> String {
+    // An idle worker asks every second. The query for the next job passes every job that is scheduled
+    // for later before it finds none, and holds the write lock meanwhile; this one finds out at once.
+    let any_is_due = format!(
+        "(SELECT EXISTS (SELECT 1 FROM sqlt_loco_queue \
+         WHERE status IN ('queued', 'ready') AND run_at <= {NOW}))"
+    );
     format!(
         "UPDATE sqlt_loco_queue SET status = '{running}', updated_at = CURRENT_TIMESTAMP, \
          process_id = $1 WHERE id = ({next}) \
          AND ($1 IS NULL OR EXISTS (SELECT 1 FROM sqlt_loco_queue_processes WHERE id = $1)) \
          RETURNING {CLAIMED}",
         running = stored(&JobStatus::Processing),
-        next = next_job(worker_tags, "TRUE"),
+        next = next_job(worker_tags, "TRUE", &any_is_due),
     )
 }
 
@@ -1049,7 +1055,7 @@ fn complete_and_claim_statement(worker_tags: &[String]) -> String {
          RETURNING {CLAIMED}",
         completed = stored(&JobStatus::Completed),
         running = stored(&JobStatus::Processing),
-        next = next_job(worker_tags, &format!("id <> {id}")),
+        next = next_job(worker_tags, &format!("id <> {id}"), "1"),
     )
 }
 
@@ -2027,6 +2033,14 @@ mod tests {
         let pool = init(&tree_fs.root).await;
         initialize_database(&pool).await.expect("init database");
         let mail = vec!["mail".to_string()];
+        // Whether a job is due is read from another index, that has the scheduled jobs last.
+        let due = "idx_sqlt_queue_status_run_at (status=? AND run_at<?)";
+        let explain = format!("EXPLAIN QUERY PLAN {}", claim_statement(&[]));
+        let plan = sqlx::query(AssertSqlSafe(explain)).fetch_all(&pool).await;
+        let plan = plan.unwrap();
+        assert!(plan
+            .iter()
+            .any(|row| row.get::<&str, _>("detail").contains(due)));
         for statement in [
             claim_statement(&[]),
             claim_statement(&mail),
