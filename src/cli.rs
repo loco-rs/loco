@@ -15,7 +15,7 @@
 //! ```
 #[cfg(loco_db)]
 use {
-    crate::boot::{run_db, RunDbCommand},
+    crate::boot::{run_db_of, RunDbCommand},
     crate::db,
 };
 
@@ -30,6 +30,7 @@ mod spelling;
 mod tree;
 mod write_gate;
 
+use futures_util::future::BoxFuture;
 #[cfg(loco_db)]
 pub(crate) use write_gate::record_start;
 use write_gate::Effect;
@@ -57,10 +58,13 @@ use crate::config::Config;
 use crate::controller;
 use crate::say::say;
 use crate::{
-    app::{AppContext, Hooks},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks,
+    },
     boot::{
-        self, create_app, create_context, list_middlewares, run_scheduler, run_task, start,
-        ServeParams, StartMode,
+        self, create_app_of, create_context_of, list_middlewares_of, run_scheduler_of, run_task_of,
+        start_of, ServeParams, StartMode,
     },
     doctor,
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
@@ -1209,14 +1213,24 @@ fn parse_field(s: &str) -> std::result::Result<(String, String), String> {
 ///
 /// When could not create app context
 pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
+    playground_of(hooks_of::<H>()).await
+}
+
+#[cfg(loco_db)]
+pub(crate) fn playground_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<AppContext>> {
+    Box::pin(playground_in(hooks))
+}
+
+#[cfg(loco_db)]
+async fn playground_in(hooks: AnyApp) -> crate::Result<AppContext> {
     let cli = Playground::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
-    let config = H::load_config(&environment).await?;
-    let app_context = create_context::<H>(&environment, config).await?;
+    let config = hooks.load_config(&environment).await?;
+    let app_context = create_context_of(hooks, &environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
+    if !hooks.init_logger(&app_context)? {
+        logger::init_of(hooks, &app_context.config.logger)?;
     }
 
     Ok(app_context)
@@ -1266,7 +1280,17 @@ pub type Main = std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result
 /// ```
 #[cfg(loco_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    run_cli(&H::app_version(), |cli| Box::pin(main_with::<H>(cli))).await
+    main_of(hooks_of::<H>()).await
+}
+
+#[cfg(loco_db)]
+pub(crate) fn main_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<()>> {
+    Box::pin(main_in(hooks))
+}
+
+#[cfg(loco_db)]
+async fn main_in(hooks: AnyApp) -> crate::Result<()> {
+    run_cli(&hooks.app_version(), |cli| Box::pin(main_with(hooks, cli))).await
 }
 
 /// What a command reports on success: the JSON fields printed under
@@ -1459,7 +1483,8 @@ fn help_document(path: &[String], version: &str) -> Reply {
 /// The commands that run before the app boots: they must work when the
 /// config cannot load (a credential it needs is what `credentials edit`
 /// adds) and need no database.
-async fn before_boot<H: Hooks>(
+async fn before_boot(
+    hooks: AnyApp,
     command: &Commands,
     environment: &Environment,
     output: &OutputArgs,
@@ -1482,16 +1507,16 @@ async fn before_boot<H: Hooks>(
         Commands::Config {
             command: ConfigCommands::Show,
         } => {
-            let config = H::load_config(environment).await?;
+            let config = hooks.load_config(environment).await?;
             Ok(Some(credentials::config_show(&config, environment)?))
         }
-        Commands::Help { command } => Ok(Some(help_reply::<H>(command)?)),
+        Commands::Help { command } => Ok(Some(help_reply(hooks, command)?)),
         _ => Ok(None),
     }
 }
 
 /// `cargo loco help [command..]`.
-fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
+fn help_reply(hooks: AnyApp, path: &[String]) -> Result<Reply, CliError> {
     let mut cmd = Cli::command();
     // An alias (`help g`) is the command's own name in the document.
     let mut named = Vec::new();
@@ -1507,14 +1532,15 @@ fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
     }
     Ok(Reply {
         text: cmd.render_long_help().to_string(),
-        ..help_document(&named, &H::app_version())
+        ..help_document(&named, &hooks.app_version())
     })
 }
 
 /// The `db` commands that act before the app context exists, because the context
 /// connects to the database. `Some` when the command is then done.
 #[cfg(loco_db)]
-async fn database_before_boot<H: Hooks>(
+async fn database_before_boot(
+    hooks: AnyApp,
     command: &Commands,
     environment: &Environment,
     config: &Config,
@@ -1527,7 +1553,7 @@ async fn database_before_boot<H: Hooks>(
         // PostgreSQL: the database is missing, so `db::create` connects to the
         // maintenance database.
         DbCommands::Create => {
-            logger::init::<H>(&config.logger)?;
+            logger::init_of(hooks, &config.logger)?;
             audit.into_iter().for_each(Audit::log);
             // First: `create` refuses a database that is there.
             db::create_queue_database(config).await?;
@@ -1539,7 +1565,7 @@ async fn database_before_boot<H: Hooks>(
         }
         // `db drop` never connects to the database it drops.
         DbCommands::Drop => {
-            logger::init::<H>(&config.logger)?;
+            logger::init_of(hooks, &config.logger)?;
             audit.into_iter().for_each(Audit::log);
             let dropped = db::drop_all(config, environment).await?;
             Ok(Some(Reply {
@@ -1581,22 +1607,26 @@ async fn database_before_boot<H: Hooks>(
 
 /// The logger the command runs with.
 #[cfg(loco_db)]
-fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<(), CliError> {
+fn init_command_logger(hooks: AnyApp, cli: &Cli, app_context: &AppContext) -> Result<(), CliError> {
     // Under `--json` the app's own logger is skipped, and ours writes its
     // console lines to stderr: stdout holds the one object.
     let quiet = prints_only_its_result(&cli.command);
-    if quiet || (!cli.output.json && H::init_logger(app_context)?) {
+    if quiet || (!cli.output.json && hooks.init_logger(app_context)?) {
         return Ok(());
     }
     match &cli.command {
         #[cfg(feature = "console")]
-        Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
+        Commands::Console { .. } => logger::init_for_console(hooks, &app_context.config.logger)?,
         // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
         Commands::Db { verbose, .. } => {
-            logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
+            logger::init_for_db_command(hooks, &app_context.config.logger, *verbose)?;
         }
         command => {
-            logger::init_for_command::<H>(app_context, matches!(command, Commands::Start { .. }))?;
+            logger::init_for_command(
+                hooks,
+                app_context,
+                matches!(command, Commands::Start { .. }),
+            )?;
         }
     }
     Ok(())
@@ -1670,7 +1700,8 @@ fn check_production_config(
 /// The app's context. `middleware` and `doctor` have something to say without
 /// the database, so they get one when it cannot be reached.
 #[cfg(loco_db)]
-async fn context_for<H: Hooks>(
+async fn context_for(
+    hooks: AnyApp,
     command: &Commands,
     environment: &Environment,
     config: Config,
@@ -1681,19 +1712,19 @@ async fn context_for<H: Hooks>(
         Commands::Middleware { .. } | Commands::Doctor { .. }
     )
     .then(|| config.clone());
-    let context = Box::pin(boot::create_context_on::<H>(environment, config, pinned)).await;
+    let context = Box::pin(boot::create_context_on(hooks, environment, config, pinned)).await;
     let (Err(error), Some(config)) = (&context, offline) else {
         return context;
     };
     tracing::debug!(%error, "going on without the database");
     let offline = boot::Pinned::Offline;
-    Box::pin(boot::create_context_on::<H>(environment, config, offline))
+    Box::pin(boot::create_context_on(hooks, environment, config, offline))
         .await
         .or(context)
 }
 
 #[cfg(loco_db)]
-async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
+async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
         .environment
         .clone()
@@ -1703,18 +1734,24 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     show_logs(&cli.command, &environment, cli.output);
 
     let audit = gate(&mut cli, &environment, typed())?;
-    if let Some(reply) =
-        before_boot::<H>(&cli.command, &environment, &cli.output, audit.as_ref()).await?
+    if let Some(reply) = before_boot(
+        hooks,
+        &cli.command,
+        &environment,
+        &cli.output,
+        audit.as_ref(),
+    )
+    .await?
     {
         return Ok(reply);
     }
 
-    let config = H::load_config(&environment).await?;
+    let config = hooks.load_config(&environment).await?;
     let code = code_to_run(&cli.command)?;
     record(audit.as_ref(), &config, code.as_deref())?;
 
     if let Some(reply) =
-        database_before_boot::<H>(&cli.command, &environment, &config, audit.as_ref()).await?
+        database_before_boot(hooks, &cli.command, &environment, &config, audit.as_ref()).await?
     {
         return Ok(reply);
     }
@@ -1723,12 +1760,19 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     #[cfg(feature = "console")]
     if let Commands::Runner { source, args } = &cli.command {
         let code = code.unwrap_or_default();
-        return run_program::<H>(&environment, source, &code, args, cli.output.format());
+        return run_program(
+            hooks,
+            &environment,
+            source,
+            &code,
+            args,
+            cli.output.format(),
+        );
     }
     if reads_only_the_app(&cli.command) {
-        logger::init::<H>(&config.logger)?;
+        logger::init_of(hooks, &config.logger)?;
         audit.iter().for_each(Audit::log);
-        return Box::pin(without_connecting::<H>(cli.command, &environment, config)).await;
+        return Box::pin(without_connecting(hooks, cli.command, &environment, config)).await;
     }
 
     // A sandboxed or read-only console is one transaction from the start, so
@@ -1742,7 +1786,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     #[cfg(not(feature = "console"))]
     let pinned = boot::Pinned::No;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
-    let app_context = context_for::<H>(&cli.command, &environment, config, pinned).await;
+    let app_context = context_for(hooks, &cli.command, &environment, config, pinned).await;
     let app_context = app_context.inspect_err(|_| {
         if let Some(check) = &unsafe_config {
             crate::say::say_err!("{check}");
@@ -1751,7 +1795,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
-    init_command_logger::<H>(&cli, &app_context)?;
+    init_command_logger(hooks, &cli, &app_context)?;
     audit.iter().for_each(Audit::log);
 
     let task_span = create_root_span(&environment);
@@ -1769,7 +1813,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot = create_app::<H>(start_mode, &environment, app_context.config);
+            let boot = create_app_of(hooks, start_mode, &environment, app_context.config);
             let boot_result = Box::pin(boot).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
@@ -1777,7 +1821,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
             exit_after_shutdown(&boot_result.app_context);
-            start::<H>(boot_result, serve_params, no_banner).await?;
+            start_of(hooks, boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
             Ok(Reply::silent())
         }
@@ -1785,7 +1829,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             let command = command.into();
             #[cfg(debug_assertions)]
             let dumped = matches!(command, RunDbCommand::Schema);
-            run_db::<H>(&app_context, command).await?;
+            run_db_of(hooks, &app_context, command).await?;
             #[cfg(debug_assertions)]
             if dumped && loco_gen::schema::wire(std::path::Path::new("."))? {
                 say!("`Hooks::schema` in src/app.rs returns it, for `cargo loco db schema load`");
@@ -1794,21 +1838,24 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         }
         #[cfg(feature = "console")]
         Commands::Console { limit, .. } => {
-            crate::console::console::<H>(app_context, console_mode, limit, audit).await?;
+            crate::console::console(hooks, app_context, console_mode, limit, audit).await?;
             Ok(Reply::silent())
         }
         #[cfg(feature = "console")]
         Commands::Eval {
             expression, limit, ..
-        } => crate::console::eval::<H>(app_context, expression, console_mode, limit, format).await,
-        command => dispatch_common::<H>(command, &environment, app_context, cli.output.yes).await,
+        } => {
+            crate::console::eval(hooks, app_context, expression, console_mode, limit, format).await
+        }
+        command => dispatch_common(hooks, command, &environment, app_context, cli.output.yes).await,
     }
 }
 
 /// `cargo loco runner`. The program's exit status is the command's own; under
 /// `--json` what it prints is `output`, and a failure is 1 like any other.
 #[cfg(all(feature = "console", loco_db))]
-fn run_program<H: Hooks>(
+fn run_program(
+    hooks: AnyApp,
     environment: &Environment,
     source: &str,
     code: &str,
@@ -1816,7 +1863,7 @@ fn run_program<H: Hooks>(
     format: OutputFormat,
 ) -> Result<Reply, CliError> {
     let json = matches!(format, OutputFormat::Json);
-    let (status, printed) = crate::console::runner::<H>(environment, source, code, args, json)?;
+    let (status, printed) = crate::console::runner(hooks, environment, source, code, args, json)?;
     if !json {
         exit(status);
     }
@@ -1895,7 +1942,8 @@ impl ComponentArg {
 
 /// Runs a command of [`reads_only_the_app`].
 #[cfg_attr(not(debug_assertions), allow(clippy::unused_async))]
-async fn without_connecting<H: Hooks>(
+async fn without_connecting(
+    hooks: AnyApp,
     command: Commands,
     environment: &Environment,
     config: Config,
@@ -1907,7 +1955,8 @@ async fn without_connecting<H: Hooks>(
             expanded,
             format,
         } => {
-            let (routes, check) = show_list_endpoints::<H>(
+            let (routes, check) = show_list_endpoints(
+                hooks,
                 &crate::controller::routing::RouteFilter { controller, grep },
                 expanded,
                 format,
@@ -1920,7 +1969,7 @@ async fn without_connecting<H: Hooks>(
         }
         #[cfg(debug_assertions)]
         Commands::Generate { component } => {
-            handle_generate_command::<H>(component, &config)?;
+            handle_generate_command(hooks, component, &config)?;
         }
         #[cfg(debug_assertions)]
         Commands::Destroy {
@@ -1929,8 +1978,15 @@ async fn without_connecting<H: Hooks>(
             force,
             ..
         } => {
-            return destroy_generated::<H>(&generator, name.as_deref(), force, environment, config)
-                .await;
+            return destroy_generated(
+                hooks,
+                &generator,
+                name.as_deref(),
+                force,
+                environment,
+                config,
+            )
+            .await;
         }
         Commands::Doctor { config: true, .. } => {
             let shown = config
@@ -1948,15 +2004,15 @@ async fn without_connecting<H: Hooks>(
         }
         Commands::Doctor { .. } => {
             let root = std::env::current_dir().map_err(Error::from)?;
-            return doctor_reply(&doctor::wiring_checks::<H>(&root));
+            return doctor_reply(&doctor::wiring_checks(hooks, &root));
         }
         Commands::Version {} => {
-            return Ok(version_reply(&H::app_version()));
+            return Ok(version_reply(&hooks.app_version()));
         }
         Commands::Describe {} => {
-            let app = crate::describe::describe::<H>();
+            let app = crate::describe::describe_of(hooks);
             #[cfg(loco_db)]
-            for note in doctor::unlisted_model_notes::<H>() {
+            for note in doctor::unlisted_model_notes(hooks) {
                 crate::say::say_err!("note: {note}");
             }
             return Ok(Reply {
@@ -1965,7 +2021,7 @@ async fn without_connecting<H: Hooks>(
             });
         }
         Commands::Skills { check } => {
-            let app = crate::describe::describe::<H>();
+            let app = crate::describe::describe_of(hooks);
             let root = std::env::current_dir().map_err(Error::from)?;
             return skills::run(&root, Cli::command(), &app, check);
         }
@@ -2085,7 +2141,8 @@ fn missing_feature(command: &str, built: bool) -> Option<CliError> {
 /// no-database flavors of [`main`].
 #[allow(clippy::too_many_lines)]
 #[allow(clippy::cognitive_complexity)]
-async fn dispatch_common<H: Hooks>(
+async fn dispatch_common(
+    hooks: AnyApp,
     command: Commands,
     environment: &Environment,
     app_context: AppContext,
@@ -2094,7 +2151,7 @@ async fn dispatch_common<H: Hooks>(
     match command {
         Commands::Middleware { show_config } => {
             return Ok(middleware_reply(
-                &list_middlewares::<H>(&app_context)?,
+                &list_middlewares_of(hooks, &app_context)?,
                 show_config,
             ));
         }
@@ -2105,7 +2162,7 @@ async fn dispatch_common<H: Hooks>(
             } else {
                 task::Consent::Ask
             };
-            run_task::<H>(&app_context, name.as_ref(), &vars).await?;
+            run_task_of(hooks, &app_context, name.as_ref(), &vars).await?;
         }
         Commands::Jobs { command } => {
             return handle_job_command(command, &app_context).await;
@@ -2118,20 +2175,20 @@ async fn dispatch_common<H: Hooks>(
         } => {
             if list {
                 let scheduler =
-                    boot::scheduler::<H>(&app_context, config_path.as_ref(), name, tag)?;
+                    boot::scheduler(hooks, &app_context, config_path.as_ref(), name, tag)?;
                 return Ok(Reply {
                     json: scheduler.to_json(),
                     text: scheduler.to_string(),
                 });
             }
             exit_after_shutdown(&app_context);
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, false).await?;
+            run_scheduler_of(hooks, &app_context, config_path.as_ref(), name, tag, false).await?;
         }
         Commands::Doctor { .. } => {
             // Which checks apply follows from the environment, not from a
             // separate flag that could disagree with it.
             let production = environment == &Environment::Production;
-            let checks: Vec<doctor::Check> = doctor::run_all::<H>(&app_context, production)
+            let checks: Vec<doctor::Check> = doctor::run_all_of(hooks, &app_context, production)
                 .await?
                 .into_values()
                 .collect();
@@ -2235,11 +2292,21 @@ fn middleware_reply(layers: &[boot::MiddlewareInfo], show_config: bool) -> Reply
 
 #[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    run_cli(&H::app_version(), |cli| Box::pin(main_with::<H>(cli))).await
+    main_of(hooks_of::<H>()).await
 }
 
 #[cfg(not(loco_db))]
-async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
+pub(crate) fn main_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<()>> {
+    Box::pin(main_in(hooks))
+}
+
+#[cfg(not(loco_db))]
+async fn main_in(hooks: AnyApp) -> crate::Result<()> {
+    run_cli(&hooks.app_version(), |cli| Box::pin(main_with(hooks, cli))).await
+}
+
+#[cfg(not(loco_db))]
+async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
         .environment
         .clone()
@@ -2249,21 +2316,27 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     show_logs(&cli.command, &environment, cli.output);
 
     let audit = gate(&mut cli, &environment, typed())?;
-    if let Some(reply) =
-        before_boot::<H>(&cli.command, &environment, &cli.output, audit.as_ref()).await?
+    if let Some(reply) = before_boot(
+        hooks,
+        &cli.command,
+        &environment,
+        &cli.output,
+        audit.as_ref(),
+    )
+    .await?
     {
         return Ok(reply);
     }
 
-    let config = H::load_config(&environment).await?;
+    let config = hooks.load_config(&environment).await?;
     record(audit.as_ref(), &config, None)?;
     if reads_only_the_app(&cli.command) {
-        logger::init::<H>(&config.logger)?;
+        logger::init_of(hooks, &config.logger)?;
         audit.iter().for_each(Audit::log);
-        return Box::pin(without_connecting::<H>(cli.command, &environment, config)).await;
+        return Box::pin(without_connecting(hooks, cli.command, &environment, config)).await;
     }
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
-    let app_context = create_context::<H>(&environment, config)
+    let app_context = create_context_of(hooks, &environment, config)
         .await
         .inspect_err(|_| {
             unsafe_config
@@ -2274,8 +2347,12 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     // Under `--json` the app's own logger is skipped, and ours writes its
     // console lines to stderr: stdout holds the one object.
     let quiet = prints_only_its_result(&cli.command);
-    if !quiet && (cli.output.json || !H::init_logger(&app_context)?) {
-        logger::init_for_command::<H>(&app_context, matches!(cli.command, Commands::Start { .. }))?;
+    if !quiet && (cli.output.json || !hooks.init_logger(&app_context)?) {
+        logger::init_for_command(
+            hooks,
+            &app_context,
+            matches!(cli.command, Commands::Start { .. }),
+        )?;
     }
     audit.iter().for_each(Audit::log);
 
@@ -2294,18 +2371,19 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result = create_app::<H>(start_mode, &environment, app_context.config).await?;
+            let boot_result =
+                create_app_of(hooks, start_mode, &environment, app_context.config).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
             exit_after_shutdown(&boot_result.app_context);
-            start::<H>(boot_result, serve_params, no_banner).await?;
+            start_of(hooks, boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
             Ok(Reply::silent())
         }
-        command => dispatch_common::<H>(command, &environment, app_context, cli.output.yes).await,
+        command => dispatch_common(hooks, command, &environment, app_context, cli.output.yes).await,
     }
 }
 
@@ -2657,7 +2735,8 @@ fn dump_reply(path: &std::path::Path) -> Reply {
 }
 
 #[cfg(debug_assertions)]
-fn handle_generate_command<H: Hooks>(
+fn handle_generate_command(
+    hooks: AnyApp,
     component: ComponentArg,
     config: &Config,
 ) -> Result<(), CliError> {
@@ -2719,7 +2798,7 @@ fn handle_generate_command<H: Hooks>(
             &loco_gen::new_generator(),
             component.into_gen_component(config)?,
             &loco_gen::AppInfo {
-                app_name: H::app_name().to_string(),
+                app_name: hooks.app_name().to_string(),
                 // `new_generator()` builds an `RRgen` without a working
                 // directory, so it writes relative to the cwd — the app root,
                 // since that is where `cargo loco` runs.
@@ -2743,7 +2822,8 @@ fn handle_generate_command<H: Hooks>(
         unused_variables
     )
 )]
-async fn destroy_generated<H: Hooks>(
+async fn destroy_generated(
+    hooks: AnyApp,
     generator: &str,
     name: Option<&str>,
     force: bool,
@@ -2772,8 +2852,8 @@ async fn destroy_generated<H: Hooks>(
         .any(|file| file.starts_with("src/migrations/"))
     {
         // Without its file, an applied migration can no longer be rolled back.
-        let ctx = Box::pin(boot::create_context::<H>(environment, config)).await?;
-        let applied: Vec<String> = db::status::<H>(&ctx.db)
+        let ctx = Box::pin(boot::create_context_of(hooks, environment, config)).await?;
+        let applied: Vec<String> = db::status_of(hooks, &ctx.db)
             .await?
             .into_iter()
             .filter(|migration| migration.applied_at.is_some())

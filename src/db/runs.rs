@@ -12,7 +12,7 @@ use loco_orm::{
 };
 
 use crate::{
-    app::Hooks,
+    app::object::AnyApp,
     errors::Error,
     say::{say, say_args},
     Result,
@@ -244,8 +244,8 @@ impl<'a> Runs<'a> {
 ///
 /// Right after a migration failed and was undone, no number is refused: the last applied
 /// migration is then the one before it, which is hardly the one meant.
-pub(crate) async fn rollback<H: Hooks>(db: &Db, steps: Option<u32>) -> Result<()> {
-    rollback_with(super::cli_runs::<H>(db), steps, |line| {
+pub(crate) async fn rollback(hooks: AnyApp, db: &Db, steps: Option<u32>) -> Result<()> {
+    rollback_with(super::cli_runs(hooks, db), steps, |line| {
         say_args(format_args!("{line}"));
     })
     .await
@@ -305,15 +305,15 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 /// # Errors
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
-pub(crate) async fn show_status<H: Hooks>(db: &Db) -> Result<()> {
-    let migrator = super::migrator::<H>(db);
+pub(crate) async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
+    let migrator = super::migrator_of(hooks, db);
     say!("{}", migrator.status_table().await?);
     let status = migrator.status().await?;
     for line in missing_lines(&status) {
         say!("{line}");
     }
     super::say_unconverted_values(db).await?;
-    super::refuse_dirty::<H>(db).await
+    super::refuse_dirty(hooks, db).await
 }
 
 /// A warning for each migration the code does not have. Not an error: while a new version of
@@ -333,8 +333,8 @@ fn missing_lines(status: &[Status]) -> Vec<String> {
 ///
 /// Without a `mark`, when something the migration did may be in the database: only a person can
 /// say whether to undo or to finish it.
-pub(crate) async fn repair<H: Hooks>(db: &Db, mark: Option<Mark>) -> Result<()> {
-    repair_with(super::cli_runs::<H>(db), mark, |line| {
+pub(crate) async fn repair(hooks: AnyApp, db: &Db, mark: Option<Mark>) -> Result<()> {
+    repair_with(super::cli_runs(hooks, db), mark, |line| {
         say_args(format_args!("{line}"));
     })
     .await

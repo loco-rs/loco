@@ -21,7 +21,7 @@ use super::{
     http,
 };
 use crate::{
-    app::{AppContext, Hooks},
+    app::{object::AnyApp, AppContext},
     environment::Environment,
     Result,
 };
@@ -143,11 +143,11 @@ impl Prepared {
     }
 
     /// The session, on the thread that will run it.
-    pub(super) fn session<H: Hooks>(self) -> Session {
+    pub(super) fn session(self, hooks: AnyApp) -> Session {
         let runtime = ConsoleRuntime::new(self.handle, self.ctx.db.clone());
         let mut engine = console::engine();
         engine.register_fn("sql", run_sql);
-        crate::describe::models::<H>().register_on(&mut engine);
+        crate::describe::models_of(hooks).register_on(&mut engine);
         http::register(&mut engine);
 
         let reload = Rc::new(Cell::new(false));
@@ -159,7 +159,10 @@ impl Prepared {
             .as_ref()
             .map(|refusals| HeldMail::of(&self.ctx, refusals));
         let mut scope = Scope::new();
-        scope.push_constant("app", http::App::new::<H>(self.ctx, self.contained.clone()));
+        scope.push_constant(
+            "app",
+            http::App::new(hooks, self.ctx, self.contained.clone()),
+        );
         Session {
             runtime,
             interrupt: None,

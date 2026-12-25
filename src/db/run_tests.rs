@@ -312,7 +312,12 @@ async fn what_is_not_applied_is_named() {
             "2 migrations are not applied to the database: 1 posts, 2 title_index. Run `cargo \
              loco db migrate`"
         );
-        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::NotOk);
+        assert_eq!(
+            check_unapplied(crate::app::object::hooks_of::<App>(), db)
+                .await
+                .status,
+            CheckStatus::NotOk
+        );
 
         up(db, Migrations::new().add(1, "posts", Posts))
             .await
@@ -322,7 +327,12 @@ async fn what_is_not_applied_is_named() {
 
         up(db, two()).await.unwrap();
         assert_eq!(unapplied_migrations::<App>(db).await.unwrap(), None);
-        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::Ok);
+        assert_eq!(
+            check_unapplied(crate::app::object::hooks_of::<App>(), db)
+                .await
+                .status,
+            CheckStatus::Ok
+        );
     })
     .await;
 }

@@ -439,10 +439,11 @@ pub fn add(name: &str) {
 /// logged about a request: those `migrations!` read from the app's source and
 /// those of the models in `Hooks::models`.
 #[cfg(loco_db)]
-pub(crate) fn add_encrypted_columns<H: crate::app::Hooks>() {
+pub(crate) fn add_encrypted_columns(hooks: crate::app::object::AnyApp) {
     let mut models = crate::describe::Models::new();
-    H::models(&mut models);
-    H::migrations()
+    hooks.models(&mut models);
+    hooks
+        .migrations()
         .__encrypted()
         .iter()
         .copied()

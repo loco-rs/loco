@@ -24,7 +24,7 @@ use std::{
 use regex::Regex;
 
 use super::{Check, CheckStatus};
-use crate::{app::Hooks, jobs::Jobs, task::Tasks};
+use crate::{app::object::AnyApp, jobs::Jobs, task::Tasks};
 
 /// What the hooks registered while the recorder was installed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -463,14 +463,14 @@ fn all_good(kind: Kind, files: usize) -> Check {
 }
 
 /// Calls the app's hooks with the recorder installed.
-fn record_hooks<H: Hooks>() -> Recorded {
+fn record_hooks(hooks: AnyApp) -> Recorded {
     RECORDER.sync_scope(RefCell::new(Recorded::default()), || {
-        H::jobs(&mut Jobs::new());
-        H::tasks(&mut Tasks::default());
+        hooks.jobs(&mut Jobs::new());
+        hooks.tasks(&mut Tasks::default());
         #[cfg(loco_db)]
         {
-            let _ = crate::describe::models::<H>();
-            let migrations = H::migrations().list();
+            let _ = crate::describe::models_of(hooks);
+            let migrations = hooks.migrations().list();
             record(|recorded| {
                 recorded.migrations = migrations.into_iter().map(|(version, _)| version).collect();
             });
@@ -481,9 +481,9 @@ fn record_hooks<H: Hooks>() -> Recorded {
 
 /// The app's source directory, when the process runs in it: a checkout, not a
 /// deployed binary. The crate there must be the app's own.
-fn source_root<H: Hooks>() -> Option<PathBuf> {
+fn source_root(hooks: AnyApp) -> Option<PathBuf> {
     let root = std::env::current_dir().ok()?;
-    is_source_of(&root, H::app_name()).then_some(root)
+    is_source_of(&root, hooks.app_name()).then_some(root)
 }
 
 fn is_source_of(root: &Path, app: &str) -> bool {
@@ -503,14 +503,14 @@ fn is_source_of(root: &Path, app: &str) -> bool {
 /// rebuild the crate because a file nobody mentions was added. Looks only when
 /// the process runs in the app's source directory.
 #[cfg(loco_db)]
-pub fn check_migrations<H: Hooks>() -> crate::Result<()> {
-    source_root::<H>().map_or(Ok(()), |root| check_migrations_in::<H>(&root))
+pub fn check_migrations(hooks: AnyApp) -> crate::Result<()> {
+    source_root(hooks).map_or(Ok(()), |root| check_migrations_in(hooks, &root))
 }
 
 #[cfg(loco_db)]
-fn check_migrations_in<H: Hooks>(root: &Path) -> crate::Result<()> {
+fn check_migrations_in(hooks: AnyApp, root: &Path) -> crate::Result<()> {
     let recorded = Recorded {
-        migrations: H::migrations().list().into_iter().map(|m| m.0).collect(),
+        migrations: hooks.migrations().list().into_iter().map(|m| m.0).collect(),
         ..Recorded::default()
     };
     let missing = unlisted_migrations(&root.join("src/migrations"), &recorded);
@@ -532,11 +532,11 @@ fn unlisted_migrations_message(missing: &[String]) -> String {
 /// The models of the app's source that `Hooks::models` does not list, as notes
 /// for the commands that print or use the list.
 #[cfg(all(loco_db, feature = "cli"))]
-pub fn unlisted_model_notes<H: Hooks>() -> Vec<String> {
-    let Some(root) = source_root::<H>() else {
+pub fn unlisted_model_notes(hooks: AnyApp) -> Vec<String> {
+    let Some(root) = source_root(hooks) else {
         return vec![];
     };
-    let recorded = record_hooks::<H>();
+    let recorded = record_hooks(hooks);
     unlisted_models(&root.join("src/models"), &recorded)
         .iter()
         .map(|(module, name)| {
@@ -553,11 +553,11 @@ pub fn unlisted_model_notes<H: Hooks>() -> Vec<String> {
 /// Logs every job, task, model or migration that exists and is not registered.
 ///
 /// Once per process, and only when it runs in the app's source directory.
-pub fn warn_at_boot<H: Hooks>() {
+pub fn warn_at_boot(hooks: AnyApp) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    if let Some(root) = source_root::<H>() {
+    if let Some(root) = source_root(hooks) {
         ONCE.call_once(|| {
-            for check in check::<H>(&root).iter().filter(|check| !check.valid()) {
+            for check in check(hooks, &root).iter().filter(|check| !check.valid()) {
                 tracing::warn!(
                     fix = check.description.as_deref().unwrap_or_default(),
                     "{}",
@@ -568,7 +568,7 @@ pub fn warn_at_boot<H: Hooks>() {
     }
 }
 
-pub fn check<H: Hooks>(root: &Path) -> Vec<Check> {
+pub fn check(hooks: AnyApp, root: &Path) -> Vec<Check> {
     if !root.join("src").is_dir() {
         return vec![make_check(
             CheckStatus::NotConfigure,
@@ -576,7 +576,7 @@ pub fn check<H: Hooks>(root: &Path) -> Vec<Check> {
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),
         )];
     }
-    let recorded = record_hooks::<H>();
+    let recorded = record_hooks(hooks);
     Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
@@ -860,9 +860,12 @@ mod tests {
             ])
         };
         let tree = files(format!("{list});\n"));
-        let error = check_migrations_in::<crate::tests_cfg::db::AppHook>(&tree.root)
-            .unwrap_err()
-            .to_string();
+        let error = check_migrations_in(
+            crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>(),
+            &tree.root,
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
             error.starts_with(
                 "the migration `m20260102_000001_comments` is not listed, so it would never run"
@@ -871,7 +874,11 @@ mod tests {
         );
 
         let tree = files(format!("{list}    // m20260102_000001_comments,\n);\n"));
-        check_migrations_in::<crate::tests_cfg::db::AppHook>(&tree.root).unwrap();
+        check_migrations_in(
+            crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>(),
+            &tree.root,
+        )
+        .unwrap();
     }
 
     #[test]
@@ -985,7 +992,8 @@ mod tests {
     #[cfg(loco_db)]
     #[test]
     fn the_hooks_are_called_to_see_what_they_register() {
-        let recorded = record_hooks::<crate::tests_cfg::db::AppHook>();
+        let recorded =
+            record_hooks(crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>());
         assert!(
             recorded.tasks.iter().any(|t| t.ends_with("::Foo")),
             "{recorded:?}"
@@ -1000,7 +1008,10 @@ mod tests {
     #[test]
     fn without_a_src_directory_it_asks_for_the_app_root() {
         let tree = app(&[("README.md", "")]);
-        let checks = check::<crate::tests_cfg::db::AppHook>(&tree.root);
+        let checks = check(
+            crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>(),
+            &tree.root,
+        );
         assert_eq!(statuses(&checks), [&CheckStatus::NotConfigure]);
         assert!(checks[0].valid());
     }

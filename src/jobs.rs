@@ -715,9 +715,9 @@ fn connect<'a, J: Job>(
 struct Listed(Vec<&'static str>);
 
 /// Keeps the names `H` lists, for [`check_listed`].
-pub(crate) fn keep_listed<H: crate::app::Hooks>(ctx: &AppContext) {
+pub(crate) fn keep_listed(hooks: crate::app::object::AnyApp, ctx: &AppContext) {
     let mut jobs = Jobs::new();
-    H::jobs(&mut jobs);
+    hooks.jobs(&mut jobs);
     #[cfg_attr(
         not(any(feature = "mailer", feature = "notifications")),
         allow(unused_mut)

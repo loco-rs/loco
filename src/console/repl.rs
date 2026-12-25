@@ -14,7 +14,7 @@ use super::{
     session::{Mode, Prepared, Session},
 };
 use crate::{
-    app::Hooks,
+    app::object::AnyApp,
     cli::{output::CliError, Audit},
     environment::Environment,
     say::say,
@@ -36,7 +36,8 @@ reload()                     rebuild the app and start again, keeping the histor
 exit                         leave";
 
 /// Runs the prompt until `exit` or end of input.
-pub(super) fn run<H: Hooks>(
+pub(super) fn run(
+    hooks: AnyApp,
     prepared: Prepared,
     limit: Option<usize>,
     binary: Option<&Binary>,
@@ -45,7 +46,7 @@ pub(super) fn run<H: Hooks>(
     let mode = prepared.mode();
     let prompt = prompt(prepared.environment(), mode);
     say!("{}", banner(prepared.environment(), mode));
-    let mut session = prepared.session::<H>();
+    let mut session = prepared.session(hooks);
     if std::io::stdin().is_terminal() {
         session.stop_line_on_ctrl_c()?;
     }

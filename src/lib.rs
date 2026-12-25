@@ -73,10 +73,6 @@ pub mod mailer;
 pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
-// Only a development build shares instances across crates.
-#[cfg(all(feature = "cli", debug_assertions))]
-#[doc(hidden)]
-pub mod precompiled;
 mod say;
 pub mod scheduler;
 mod server;

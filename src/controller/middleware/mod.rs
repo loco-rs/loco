@@ -254,8 +254,15 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
 /// Every anchor `H::middleware` named that is not in the stack, in one
 /// error.
 pub fn build_stack<H: crate::app::Hooks>(ctx: &AppContext) -> Result<MiddlewareStack> {
+    build_stack_of(crate::app::object::hooks_of::<H>(), ctx)
+}
+
+pub(crate) fn build_stack_of(
+    hooks: crate::app::object::AnyApp,
+    ctx: &AppContext,
+) -> Result<MiddlewareStack> {
     let mut stack = default_stack(ctx);
-    H::middleware(&mut stack);
+    hooks.middleware(&mut stack);
     stack.check()?;
     Ok(stack)
 }

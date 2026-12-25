@@ -131,32 +131,32 @@ pub enum Resource {
 /// Fails when a migration file exists that is not listed. See
 /// [`check_wiring`].
 #[cfg(loco_db)]
-pub(crate) fn check_migrations<H: crate::app::Hooks>() -> Result<()> {
-    wiring::check_migrations::<H>()
+pub(crate) fn check_migrations(hooks: crate::app::object::AnyApp) -> Result<()> {
+    wiring::check_migrations(hooks)
 }
 
 /// The models that exist and `Hooks::models` does not list.
 #[cfg(all(loco_db, feature = "cli"))]
-pub(crate) fn unlisted_model_notes<H: crate::app::Hooks>() -> Vec<String> {
-    wiring::unlisted_model_notes::<H>()
+pub(crate) fn unlisted_model_notes(hooks: crate::app::object::AnyApp) -> Vec<String> {
+    wiring::unlisted_model_notes(hooks)
 }
 
 /// In development, logs what is written and never used: the problems of
 /// [`check_wiring`], and models that do not match their table.
 #[cfg_attr(not(loco_db), allow(clippy::unused_async))]
-pub(crate) async fn warn_at_boot<H: crate::app::Hooks>(ctx: &crate::app::AppContext) {
+pub(crate) async fn warn_at_boot(hooks: crate::app::object::AnyApp, ctx: &crate::app::AppContext) {
     if ctx.environment != crate::environment::Environment::Development {
         return;
     }
-    wiring::warn_at_boot::<H>();
+    wiring::warn_at_boot(hooks);
     #[cfg(loco_db)]
-    warn_of_schema::<H>(&ctx.db).await;
+    warn_of_schema(hooks, &ctx.db).await;
 }
 
 /// Logs each model that does not match its table.
 #[cfg(loco_db)]
-pub(crate) async fn warn_of_schema<H: crate::app::Hooks>(db: &loco_orm::Db) {
-    match crate::describe::models::<H>().schema_problems(db).await {
+pub(crate) async fn warn_of_schema(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) {
+    match crate::describe::models_of(hooks).schema_problems(db).await {
         Ok(problems) => {
             for problem in problems {
                 tracing::warn!("{problem}");
@@ -186,7 +186,20 @@ fn no_database(err: &Error) -> bool {
 /// Compares each model of `Hooks::models` with its table.
 #[cfg(loco_db)]
 pub async fn check_schema<H: crate::app::Hooks>(db: &loco_orm::Db) -> Check {
-    let models = crate::describe::models::<H>();
+    check_schema_of(crate::app::object::hooks_of::<H>(), db).await
+}
+
+#[cfg(loco_db)]
+pub(crate) fn check_schema_of<'a>(
+    hooks: crate::app::object::AnyApp,
+    db: &'a loco_orm::Db,
+) -> futures_util::future::BoxFuture<'a, Check> {
+    Box::pin(check_schema_in(hooks, db))
+}
+
+#[cfg(loco_db)]
+async fn check_schema_in(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -> Check {
+    let models = crate::describe::models_of(hooks);
     match models.schema_problems(db).await {
         Ok(problems) if problems.is_empty() => Check {
             status: CheckStatus::Ok,
@@ -210,7 +223,11 @@ pub async fn check_schema<H: crate::app::Hooks>(db: &loco_orm::Db) -> Check {
 /// would refuse, and the routes that are probably a mistake.
 #[must_use]
 pub fn check_routes<H: crate::app::Hooks>() -> Check {
-    let routes = crate::boot::drawn_routes::<H>();
+    check_routes_of(crate::app::object::hooks_of::<H>())
+}
+
+pub(crate) fn check_routes_of(hooks: crate::app::object::AnyApp) -> Check {
+    let routes = crate::boot::drawn_routes_of(hooks);
     let report = routes.check();
     if !report.is_ok() {
         return Check {
@@ -296,6 +313,22 @@ pub async fn run_all<H: crate::app::Hooks>(
     app_context: &crate::app::AppContext,
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
+    run_all_of(crate::app::object::hooks_of::<H>(), app_context, production).await
+}
+
+pub(crate) fn run_all_of<'a>(
+    hooks: crate::app::object::AnyApp,
+    app_context: &'a crate::app::AppContext,
+    production: bool,
+) -> futures_util::future::BoxFuture<'a, Result<BTreeMap<Resource, Check>>> {
+    Box::pin(run_all_in(hooks, app_context, production))
+}
+
+async fn run_all_in(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+    production: bool,
+) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
         #[cfg(loco_db)]
         [(
@@ -309,17 +342,20 @@ pub async fn run_all<H: crate::app::Hooks>(
     #[cfg(loco_db)]
     checks.insert(
         Resource::Migrations,
-        crate::db::check_unapplied::<H>(&app_context.db).await,
+        crate::db::check_unapplied(hooks, &app_context.db).await,
     );
     #[cfg(loco_db)]
-    checks.insert(Resource::Schema, check_schema::<H>(&app_context.db).await);
+    checks.insert(
+        Resource::Schema,
+        check_schema_of(hooks, &app_context.db).await,
+    );
 
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
         checks.insert(Resource::Queue, check_queue(&app_context.config).await);
     }
 
     // Add initializer checks
-    if let Ok(initializers) = H::initializers(app_context).await {
+    if let Ok(initializers) = hooks.initializers(app_context).await {
         for initializer in initializers {
             if let Ok(Some(mut check)) = initializer.check(app_context).await {
                 // Format the message to include "Initializer [name]: " prefix
@@ -331,7 +367,7 @@ pub async fn run_all<H: crate::app::Hooks>(
 
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
-    checks.insert(Resource::Routes, check_routes::<H>());
+    checks.insert(Resource::Routes, check_routes_of(hooks));
 
     if production {
         checks.insert(
@@ -380,13 +416,32 @@ pub async fn check_wiring<H: crate::app::Hooks>(
     _ctx: &crate::app::AppContext,
     root: &std::path::Path,
 ) -> Result<Vec<Check>> {
-    Ok(wiring::check::<H>(root))
+    check_wiring_of(crate::app::object::hooks_of::<H>(), _ctx, root).await
+}
+
+pub(crate) fn check_wiring_of<'a>(
+    hooks: crate::app::object::AnyApp,
+    _ctx: &'a crate::app::AppContext,
+    root: &'a std::path::Path,
+) -> futures_util::future::BoxFuture<'a, Result<Vec<Check>>> {
+    Box::pin(check_wiring_in(hooks, _ctx, root))
+}
+
+async fn check_wiring_in(
+    hooks: crate::app::object::AnyApp,
+    _ctx: &crate::app::AppContext,
+    root: &std::path::Path,
+) -> Result<Vec<Check>> {
+    Ok(wiring::check(hooks, root))
 }
 
 /// [`check_wiring`] for the command line, which has no context to give.
 #[cfg(feature = "cli")]
-pub(crate) fn wiring_checks<H: crate::app::Hooks>(root: &std::path::Path) -> Vec<Check> {
-    wiring::check::<H>(root)
+pub(crate) fn wiring_checks(
+    hooks: crate::app::object::AnyApp,
+    root: &std::path::Path,
+) -> Vec<Check> {
+    wiring::check(hooks, root)
 }
 
 /// Records that a job was registered in `Hooks::jobs`. Does nothing outside
