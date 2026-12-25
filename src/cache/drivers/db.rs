@@ -264,7 +264,18 @@ impl CacheDriver for Database {
     }
 
     async fn contains_key(&self, key: &str) -> CacheResult<bool> {
-        Ok(self.get(key).await?.is_some())
+        self.ensure_table().await?;
+        // Not the value: it may be large.
+        let found = raw::query::<(i64,)>(&format!(
+            "SELECT 1 FROM {TABLE} WHERE \"key\" = ? AND (expires_at IS NULL OR expires_at > ?)"
+        ))
+        .portable()
+        .bind(key.to_string())
+        .bind(self.now_ms())
+        .first()
+        .on(&self.db)
+        .await;
+        Ok(self.failed_if_err(found)?.is_some())
     }
 
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
@@ -523,6 +534,20 @@ mod tests {
             .await
             .unwrap()
             .0
+    }
+
+    #[tokio::test]
+    async fn contains_key_does_not_read_the_value() {
+        let (cache, _tree) = sqlite().await;
+        cache.insert("key", "loco").await.unwrap();
+        // Bytes that no value of ours can be: reading them back is an error.
+        raw::execute(&format!("UPDATE {TABLE} SET value = x'ff'"))
+            .run()
+            .on(&cache.db)
+            .await
+            .unwrap();
+        assert!(cache.get("key").await.is_err());
+        assert!(cache.contains_key("key").await.unwrap());
     }
 
     /// The same behaviors the in-memory and Redis drivers are tested for.
