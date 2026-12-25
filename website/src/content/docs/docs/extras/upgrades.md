@@ -118,6 +118,15 @@ Three of them mean something else now:
 - `testing` no longer includes the HTML assertions (`assert_css_*`); add
   `testing-html` if you use them.
 
+Optional: an app that renders HTML starts faster, and so does each of its tests, when
+`fluent-templates` reads the translations without its default `ignore` feature:
+
+```toml
+fluent-templates = { version = "0.15", default-features = false, features = ["macros", "tera", "walkdir"] }
+```
+
+It then also reads `.ftl` files that git ignores.
+
 ### Step 2: migrations
 
 Port each file of `migration/src/` to `src/migrations/`, then delete the

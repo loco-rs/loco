@@ -430,6 +430,10 @@ impl NewJob {
         }
     }
 
+    fn is_due(&self) -> bool {
+        self.run_at.is_none_or(|at| at <= Utc::now())
+    }
+
     /// The id given to the job, or a new one.
     #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
     pub(crate) fn id_or_new(&self) -> JobId {
@@ -596,6 +600,13 @@ pub trait QueueProvider: Send + Sync {
         }
         Ok(())
     }
+
+    /// Told by [`Queue`] once `count` jobs that are due have been queued, so that
+    /// workers this provider runs in the same process need not wait for their
+    /// next look at the queue.
+    ///
+    /// The default does nothing: the jobs are found by polling.
+    fn jobs_added(&self, _count: usize) {}
 
     /// Queues `jobs` as part of the open transaction `tx` and answers their
     /// ids in order, or `None` when `tx` is not on the database this queue
@@ -1049,7 +1060,9 @@ impl Queue {
         } else {
             jobs
         };
-        self.0.enqueue_batch(class, queue, jobs, tags).await
+        let ids = self.0.enqueue_batch(class, queue, jobs, tags).await?;
+        self.0.jobs_added(ids.len());
+        Ok(ids)
     }
 
     /// Queues one job: with the open transaction, after its commit, or now
@@ -1067,7 +1080,10 @@ impl Queue {
         } else {
             job
         };
-        enqueue_one(&*self.0, job).await
+        let due = usize::from(job.is_due());
+        let id = enqueue_one(&*self.0, job).await?;
+        self.0.jobs_added(due);
+        Ok(id)
     }
 
     /// Add a job that becomes eligible to run at `run_at`.

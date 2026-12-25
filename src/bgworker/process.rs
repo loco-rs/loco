@@ -17,6 +17,25 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{config::WorkerProcessConfig, Error, Result};
 
+/// Rouses the workers of this process that wait for the next look at the queue, so that a job queued
+/// here starts at once. Jobs queued elsewhere are found by polling.
+#[derive(Clone, Debug, Default)]
+pub struct Wake(std::sync::Arc<tokio::sync::Notify>);
+
+impl Wake {
+    /// `jobs` have been queued: as many waiting workers look for one now. When none waits, the next
+    /// one that would looks once more first.
+    pub(super) fn jobs(&self, jobs: usize) {
+        for _ in 0..jobs.min(1024) {
+            self.0.notify_one();
+        }
+    }
+
+    pub(super) async fn queued(&self) {
+        self.0.notified().await;
+    }
+}
+
 /// The id jobs are claimed under. `None` until the process is registered, and
 /// a new one when the process was taken for dead and had to register again.
 pub(super) type ProcessId = watch::Receiver<Option<String>>;
