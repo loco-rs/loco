@@ -286,7 +286,12 @@ fn handler(
             let run = run_guarded(&scope, || {
                 crate::controller::scope::with_context(
                     ctx.clone(),
-                    performing(name, &job_id, request_id, perform(&ctx, job_data)),
+                    performing(
+                        name,
+                        &job_id,
+                        request_id,
+                        perform(&ctx, crate::jobs::into_arguments(job_data)),
+                    ),
                 )
             });
             scrub::with_secrets_of_job(secrets, run).await
@@ -350,17 +355,22 @@ pub(crate) fn performing<F: std::future::Future>(
     request_id: Option<Arc<str>>,
     job: F,
 ) -> impl std::future::Future<Output = F::Output> + use<F> {
-    let span = tracing::error_span!(
-        "perform.job",
-        job = name,
-        job_id = id,
-        request_id = request_id.as_deref(),
-        otel.kind = "consumer"
-    );
+    let job = in_job_span(name, id, request_id.as_ref(), job);
+    execution::queued_by(request_id, job)
+}
+
+/// [`performing`], for a job that is run as the work of its request already.
+pub(crate) fn in_job_span<F: std::future::Future>(
+    name: &'static str,
+    id: &str,
+    request_id: Option<&Arc<str>>,
+    job: F,
+) -> impl std::future::Future<Output = F::Output> + use<F> {
+    let span = crate::logger::late::job_span(name, id, request_id);
     #[cfg(loco_db)]
     let job =
         crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
-    execution::queued_by(request_id, job).instrument(span)
+    job.instrument(span)
 }
 
 /// What a queued job runs inside of: the app's clock as the one

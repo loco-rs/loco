@@ -3,9 +3,11 @@
 //! (`alter_table`) is built on it; here it is a method of the schema reader for the one place a
 //! caller wants the copy itself (a scratch copy, a column renamed on the way).
 
+use loco_orm_macros::boxed;
+
 use crate::ast::ddl::{DdlOp, Presence};
 use crate::error::{Dialect, Error, Result};
-use crate::exec::Executor;
+use crate::exec::{Erased, Executor};
 use crate::render::ddl::{quote, quote_table, render};
 
 use super::live::{read, text_stmt};
@@ -57,8 +59,9 @@ impl CopyTable {
 /// # Errors
 /// `Error::Unsupported` on PostgreSQL; `Error::Configuration` when `from` does not exist; the
 /// database's error when `to` already exists and `force` is not set.
-pub(super) async fn copy_table<E: Executor>(
-    exec: &E,
+#[boxed]
+pub(super) async fn copy_table(
+    exec: Erased<'_>,
     from: &str,
     to: &str,
     options: &CopyTable,

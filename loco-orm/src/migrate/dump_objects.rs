@@ -7,10 +7,11 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
+use loco_orm_macros::boxed;
+
 use super::reflect::{DbTable, SchemaReader};
 use crate::driver::Row;
 use crate::error::Result;
-use crate::exec::Executor;
 use crate::render::ddl::quote;
 use crate::render::quote::text as lit;
 
@@ -67,9 +68,10 @@ fn own(class: &str, oid: &str) -> String {
     )
 }
 
-impl<E: Executor> SchemaReader<'_, E> {
+impl SchemaReader<'_> {
     /// The PostgreSQL objects of `schemas`. `qualified` writes every name with its schema: the
     /// search path must then hold no user schema, and `schemas` is one.
+    #[boxed]
     pub(super) async fn dump_objects(
         &self,
         schemas: &[String],
@@ -155,6 +157,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The PostgreSQL objects outside what a dump of `schemas` writes, by kind and name.
     /// `on_path` are schemas whose tables (only) are written as well.
+    #[boxed]
     pub(super) async fn not_dumped(
         &self,
         schemas: &[String],
@@ -170,6 +173,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// In a dump of several schemas: the names that need their schema in front, inside what the
     /// tables and views were read with. `(relation, column, type, default)`; a view has its
     /// query in `default` and no column.
+    #[boxed]
     pub(super) async fn qualified_texts(
         &self,
         schema: &str,
@@ -202,6 +206,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// The triggers of a SQLite database: `(table or view, name, statement)`.
+    #[boxed]
     pub(super) async fn sqlite_triggers(&self) -> Result<Vec<(String, String, String)>> {
         self.schema_text(
             "SELECT tbl_name, name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY rowid"
@@ -215,6 +220,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The columns of every SQLite `UNIQUE` constraint, in order: `(table, index, column,
     /// collation when it is not the column's own)`.
+    #[boxed]
     pub(super) async fn sqlite_unique_columns(
         &self,
     ) -> Result<Vec<(String, String, String, String)>> {
@@ -232,6 +238,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Every SQLite table and index as it was written: `(type, table, statement)`.
+    #[boxed]
     pub(super) async fn sqlite_statements(&self) -> Result<Vec<(String, String, String)>> {
         self.schema_text(
             "SELECT type, tbl_name, sql FROM sqlite_master \

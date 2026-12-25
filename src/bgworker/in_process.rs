@@ -5,15 +5,16 @@
 
 #[cfg(any(feature = "cli", test))]
 use std::time::Duration;
-use std::{collections::BTreeMap, future::Future, sync::Mutex};
-#[cfg(feature = "cli")]
 use std::{
+    collections::BTreeMap,
+    future::Future,
     sync::{
-        atomic::{AtomicU64, Ordering},
-        OnceLock,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Mutex, MutexGuard, PoisonError,
     },
-    time::Instant,
 };
+#[cfg(feature = "cli")]
+use std::{sync::OnceLock, time::Instant};
 
 use futures_util::FutureExt as _;
 use tokio::sync::Notify;
@@ -33,15 +34,23 @@ static JOBS: Jobs = Jobs::new();
 
 /// The unfinished jobs of this process.
 struct Jobs {
-    unfinished: Mutex<State>,
+    next: AtomicU64,
+    /// In parts, so that threads seldom wait for each other.
+    parts: [Part; PARTS],
+    /// Set once the process ends: until then nobody waits for `changed`.
+    ending: AtomicBool,
     changed: Notify,
 }
 
-struct State {
-    next: u64,
-    /// Name, and whether the job has started: a delayed one waits for its time.
-    jobs: BTreeMap<u64, (&'static str, bool)>,
-}
+const PARTS: usize = 16;
+
+/// By id: the name, and whether the job has started. A delayed one waits for
+/// its time.
+type Names = BTreeMap<u64, (&'static str, bool)>;
+
+/// On a cache line of its own.
+#[repr(align(64))]
+struct Part(Mutex<Names>);
 
 /// One unfinished job; dropping it marks the job as finished.
 pub struct Unfinished {
@@ -52,39 +61,47 @@ pub struct Unfinished {
 impl Jobs {
     const fn new() -> Self {
         Self {
-            unfinished: Mutex::new(State {
-                next: 0,
-                jobs: BTreeMap::new(),
-            }),
+            next: AtomicU64::new(0),
+            parts: [const { Part(Mutex::new(BTreeMap::new())) }; PARTS],
+            ending: AtomicBool::new(false),
             changed: Notify::const_new(),
         }
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
-        self.unfinished
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    /// The part that has the job `id`.
+    fn part_of(&self, id: u64) -> MutexGuard<'_, Names> {
+        #[allow(clippy::cast_possible_truncation)] // only the last bits count
+        self.parts[id as usize % PARTS].lock()
     }
 
     fn add(&'static self, name: &'static str, started: bool) -> Unfinished {
-        let mut state = self.state();
-        let id = state.next;
-        state.next += 1;
-        state.jobs.insert(id, (name, started));
-        drop(state);
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        self.part_of(id).insert(id, (name, started));
         Unfinished { jobs: self, id }
+    }
+
+    /// The unfinished jobs, in the order they were queued.
+    #[cfg(any(feature = "cli", test))]
+    fn unfinished(&self) -> Names {
+        self.parts
+            .iter()
+            .flat_map(|part| part.lock().clone())
+            .collect()
     }
 
     /// Waits at most `patience` for the started jobs, and gives the names of
     /// the jobs that are not finished then.
     #[cfg(any(feature = "cli", test))]
     async fn finish(&self, patience: Duration) -> Vec<&'static str> {
+        // A job that ends takes the lock of its part and then reads this: it
+        // is seen as ended below, or it sees this.
+        self.ending.store(true, Ordering::SeqCst);
         let idle = async {
             loop {
                 let changed = self.changed.notified();
                 tokio::pin!(changed);
                 changed.as_mut().enable();
-                if !self.state().jobs.values().any(|(_, started)| *started) {
+                if !self.unfinished().values().any(|(_, started)| *started) {
                     break;
                 }
                 changed.await;
@@ -92,14 +109,20 @@ impl Jobs {
         };
         // When the time is up, what is left is reported below.
         let _ = tokio::time::timeout(patience, idle).await;
-        self.state().jobs.values().map(|(name, _)| *name).collect()
+        self.unfinished().values().map(|(name, _)| *name).collect()
+    }
+}
+
+impl Part {
+    fn lock(&self) -> MutexGuard<'_, Names> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Unfinished {
     /// The time a delayed job waited for has come.
     pub fn start(&self) {
-        if let Some((_, started)) = self.jobs.state().jobs.get_mut(&self.id) {
+        if let Some((_, started)) = self.jobs.part_of(self.id).get_mut(&self.id) {
             *started = true;
         }
     }
@@ -107,8 +130,10 @@ impl Unfinished {
 
 impl Drop for Unfinished {
     fn drop(&mut self) {
-        self.jobs.state().jobs.remove(&self.id);
-        self.jobs.changed.notify_waiters();
+        self.jobs.part_of(self.id).remove(&self.id);
+        if self.jobs.ending.load(Ordering::SeqCst) {
+            self.jobs.changed.notify_waiters();
+        }
     }
 }
 
@@ -126,14 +151,15 @@ pub async fn let_others_run() {
     tokio::task::yield_now().await;
 }
 
-/// Runs a job; its failure, a panic included, is logged and reported.
+/// Runs a job; its failure, a panic included, is logged and reported. Call [`let_others_run`]
+/// first.
 pub fn run(
     execution: Execution<'_>,
     errors: &ErrorReporter,
     job: impl Future<Output = Result<()>>,
 ) -> impl Future<Output = ()> {
     // Logged and reported there, and nobody waits for the job.
-    let_others_run().then(move |()| settle(execution, errors, job).map(drop))
+    settle(execution, errors, job).map(drop)
 }
 
 /// Runs a job for a caller that waits for it: [`run`], and the caller gets the
@@ -188,7 +214,7 @@ fn time_left(limit: Duration, stopped_at: Option<Instant>, now: Instant) -> Dura
 /// then logs the ones that are lost. A signal to stop ends the wait.
 #[cfg(feature = "cli")]
 pub async fn finish() {
-    if JOBS.state().jobs.is_empty() {
+    if JOBS.unfinished().is_empty() {
         return;
     }
     let limit = Duration::from_millis(LIMIT.load(Ordering::Relaxed));
@@ -266,6 +292,7 @@ pub mod tests {
                 attempt: 1,
                 request_id: None,
             };
+            let_others_run().await;
             run(execution, &ErrorReporter::default(), job).await;
         });
     }
@@ -307,6 +334,12 @@ pub mod tests {
         assert!(log.contains("Job failed"), "{log}");
         assert!(log.contains("Broken"), "{log}");
         assert!(log.contains("out of paper"), "{log}");
+    }
+
+    /// Whether an unfinished job `name` of this process has started.
+    pub fn has_started(name: &str) -> bool {
+        let jobs = JOBS.unfinished();
+        jobs.values().any(|job| *job == (name, true))
     }
 
     fn jobs() -> &'static Jobs {
