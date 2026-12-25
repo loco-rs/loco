@@ -3,60 +3,28 @@
 
 use std::sync::Arc;
 
-use axum::{
-    extract::{Request, State},
-    middleware::{from_fn_with_state, Next},
-    response::Response,
-    Router as AXRouter,
-};
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 
 use super::{
-    routing::RouteTable,
+    middleware::steps::{Next, Step, Steps},
     scope,
     scoped_body::{self, BodyScope},
 };
 use crate::{
     app::AppContext,
-    clock::Clock,
     config::Errors,
     instrumentation::{self, Observe},
 };
 
-/// Runs every request `router` serves (so far) inside [`scope_request`]
-/// with `ctx`'s clock, `errors:` config and route table. Nesting is harmless:
-/// the innermost scope wins, and it holds the same values.
+/// Runs every request `router` serves (so far) inside a [`RequestScope`] of
+/// `ctx`. Nesting is harmless: a request that is in the scope of `ctx` already
+/// goes straight on.
 pub fn scope_requests<S>(router: AXRouter<S>, ctx: &AppContext) -> AXRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    router.layer(from_fn_with_state(
-        RequestScope {
-            clock: ctx.clock.clone(),
-            observe: Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone()),
-            errors: Arc::new(ctx.config.errors.clone()),
-            routes: ctx.routes.clone(),
-            #[cfg(loco_db)]
-            db: ctx.db.clone(),
-            #[cfg(loco_db)]
-            attachments: Arc::new(crate::attachments::Service::of(ctx)),
-            ctx: Arc::new(ctx.clone()),
-        },
-        scope_request,
-    ))
-}
-
-/// What every request runs inside of; see [`scope_request`].
-#[derive(Clone)]
-struct RequestScope {
-    clock: Clock,
-    observe: Observe,
-    errors: Arc<Errors>,
-    routes: RouteTable,
-    #[cfg(loco_db)]
-    db: loco_orm::Db,
-    #[cfg(loco_db)]
-    attachments: Arc<crate::attachments::Service>,
-    ctx: Arc<AppContext>,
+    router.layer(Steps::one(RequestScope::of(ctx)))
 }
 
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
@@ -69,32 +37,87 @@ struct RequestScope {
 /// A streaming body (`Body::from_stream`, SSE) is polled after this returns;
 /// [`scoped_body::scope_body`] keeps the clock, route table and database in
 /// scope for it.
-async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
-    let observe = scope.observe.clone();
-    instrumentation::observe(observe, req, |req| serve_scoped(scope, req, next)).await
+pub struct RequestScope {
+    observe: Observe,
+    errors: Arc<Errors>,
+    #[cfg(loco_db)]
+    attachments: Arc<crate::attachments::Service>,
+    ctx: Arc<AppContext>,
 }
 
-async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response {
-    let errors = scope.errors;
-    let run = || {
-        let routes = scope.routes.clone();
-        let run = scope::with_errors(errors, next.run(req));
-        scope::with_context(scope.ctx.clone(), scope::with_routes(routes, run))
-    };
-    // The handler's future is built inside the database scope, not moved into it.
-    #[cfg(loco_db)]
-    let run = scope.attachments.clone().scope(scope.db.scope_with(run));
-    #[cfg(not(loco_db))]
-    let run = run();
-    let response = scope.clock.scope(run).await;
-    let body_scope = BodyScope {
-        clock: scope.clock,
-        routes: scope.routes,
-        ctx: scope.ctx,
+impl RequestScope {
+    pub fn of(ctx: &AppContext) -> Self {
+        Self {
+            observe: Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone()),
+            errors: Arc::new(ctx.config.errors.clone()),
+            #[cfg(loco_db)]
+            attachments: Arc::new(crate::attachments::Service::of(ctx)),
+            ctx: Arc::new(ctx.clone()),
+        }
+    }
+
+    async fn serve(&self, req: Request, next: Next<'_>) -> Response {
+        let run = || {
+            let run = scope::with_errors(self.errors.clone(), next.run(req));
+            scope::with_context(
+                self.ctx.clone(),
+                scope::with_routes(self.ctx.routes.clone(), run),
+            )
+        };
+        // The handler's future is built inside the database scope, not moved into it.
         #[cfg(loco_db)]
-        db: scope.db,
-        #[cfg(loco_db)]
-        attachments: scope.attachments,
-    };
-    scoped_body::scope_body(response, body_scope)
+        let run = self.attachments.clone().scope(self.ctx.db.scope_with(run));
+        #[cfg(not(loco_db))]
+        let run = run();
+        let response = self.ctx.clock.scope(run).await;
+        scoped_body::scope_body(response, || BodyScope {
+            ctx: self.ctx.clone(),
+            #[cfg(loco_db)]
+            attachments: self.attachments.clone(),
+        })
+    }
+}
+
+impl Step for RequestScope {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        let in_scope = instrumentation::is_serving()
+            && scope::context().is_some_and(|ctx| ctx.is_same(&self.ctx));
+        if in_scope {
+            return next.run(req);
+        }
+        Box::pin(instrumentation::observe(&self.observe, req, move |req| {
+            self.serve(req, next)
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, middleware::from_fn, routing::get};
+    use tower::ServiceExt as _;
+
+    use super::*;
+
+    /// Which entered scope the code runs in.
+    fn entered() -> usize {
+        Arc::as_ptr(&scope::context().expect("a scope")) as usize
+    }
+
+    #[tokio::test]
+    async fn a_request_enters_the_scope_of_its_app_once() {
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let router = AXRouter::new().route("/", get(|| async { entered().to_string() }));
+        let router = scope_requests(router, &ctx).layer(from_fn(
+            |req: Request, next: axum::middleware::Next| async move {
+                let outer = entered().to_string();
+                let inner = next.run(req).await.into_body();
+                let inner = axum::body::to_bytes(inner, usize::MAX).await.unwrap();
+                assert_eq!(outer, String::from_utf8_lossy(&inner));
+                "same"
+            },
+        ));
+        let router = scope_requests(router, &ctx).with_state(ctx);
+        let response = router.oneshot(Request::new(Body::empty())).await.unwrap();
+        assert_eq!(response.status(), 200);
+    }
 }

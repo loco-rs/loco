@@ -881,6 +881,12 @@ impl Hooks for App {
 - `Hooks::middlewares` returned a list; `Hooks::middleware(stack)` changes the
   default one, outermost layer first: `stack.push(..)`, `insert_before::<M>(..)`,
   `swap::<M>(..)`, `remove::<M>()`.
+- `AppContext` shares its fields, so one cannot be moved out of it. Where the
+  compiler says `cannot move out of dereference of AppContext`, clone the field:
+  `ctx.config` → `ctx.config.clone()`. Reading a field and
+  `ctx.config.server.port = 5150` work as before, except that two fields of one
+  `mut ctx` cannot be borrowed at once when either borrow is mutable. A
+  pattern, `let AppContext { config, .. } = ctx`, becomes one `let` per field.
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
 - Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}` and your own
@@ -975,6 +981,16 @@ sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > t
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
 `dropdb myapp_test && createdb myapp_test`.
+
+On PostgreSQL, let development builds optimize the hash that checks the
+password of every new connection. Without it, each connection a test opens takes
+tens of milliseconds:
+
+```toml
+# Cargo.toml
+[profile.dev.package.sha2]
+opt-level = 3
+```
 
 Then `cargo check`, `cargo loco routes` and `cargo test` must pass before you
 touch a database with data in it.
@@ -1152,6 +1168,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
+| `cannot move out of dereference of AppContext` (E0507) | 11: clone the field |
 | `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
 | `Run<..> is not a future` at `app.scope` | 12: `app.scope(async { .. })` |
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
@@ -1253,6 +1270,8 @@ auth:
 **CORS has no default origin.** `cors: { enable: true }` without `allow_origins` allowed every site. It is now an error. List the origins, or write `allow_origins: ["*"]`.
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
+
+**A refused request is one log line.** With `format: json` or `rails`, a `4xx` no longer writes a `controller_error` event at level `error`. The reason is in the line of the request, at level `info`, as `error`, `error_details` and `error_causes`. An alert that counts `controller_error` now counts server errors only; to count refusals, look at `status` in the lines whose `event` is `request`.
 
 **Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`. Strings and numbers written into raw SQL are `[FILTERED]` too, and the `sqlx::query` target logs nothing any more, slow statements included; the `loco_orm::sql` lines take its place. See [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
 

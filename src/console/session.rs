@@ -134,7 +134,7 @@ impl Prepared {
         })
     }
 
-    pub(super) const fn environment(&self) -> &Environment {
+    pub(super) fn environment(&self) -> &Environment {
         &self.ctx.environment
     }
 

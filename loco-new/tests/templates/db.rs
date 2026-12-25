@@ -66,6 +66,20 @@ fn development_and_test_agree_on_strict_loading(
     assert_eq!(strict("development"), strict("test"));
 }
 
+/// `PostgreSQL` checks the password of every new connection with thousands of
+/// rounds of SHA-256, and a test opens several connections.
+#[test]
+fn development_builds_optimize_the_password_hash_of_a_connection() {
+    let generator = run_generator(DBOption::Postgres);
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    for package in ["sqlx-postgres", "sha2"] {
+        let level = content["profile"]["dev"]["package"]
+            .get(package)
+            .and_then(|package| package["opt-level"].as_integer());
+        assert_eq!(level, Some(3), "{package}");
+    }
+}
+
 #[rstest]
 fn test_cargo_toml(#[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption) {
     let generator = run_generator(db.clone());

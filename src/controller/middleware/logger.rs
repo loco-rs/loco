@@ -7,13 +7,21 @@
 //! into the log context, allowing environment-specific logging (e.g.,
 //! "development", "production").
 
-use axum::{http, Router as AXRouter};
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use tower_http::{add_extension::AddExtensionLayer, trace::TraceLayer};
+use tower_http::{
+    classify::{ServerErrorsAsFailures, SharedClassifier},
+    trace::TraceLayer,
+};
 
 use crate::{
     app::AppContext,
-    controller::middleware::{request_id::LocoRequestId, MiddlewareLayer},
+    controller::middleware::{
+        request_id::LocoRequestId,
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
     environment::Environment,
     Result,
 };
@@ -56,47 +64,55 @@ impl MiddlewareLayer for Middleware {
         serde_json::to_value(self)
     }
 
-    /// Applies the logger middleware to the application router by adding layers
-    /// for:
-    ///
-    /// - `TraceLayer`: Logs detailed information about each HTTP request.
-    /// - `AddExtensionLayer`: Adds the current environment to the request
-    ///   extensions, making it accessible to the `TraceLayer` for logging.
-    ///
-    /// The `TraceLayer` is customized with `make_span_with` to extract
-    /// request-specific details like method, URI, version, user agent, and
-    /// request ID, then create a tracing span for the request.
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app
-            .layer(
-                TraceLayer::new_for_http().make_span_with(|request: &http::Request<_>| {
-                    let ext = request.extensions();
-                    let request_id = ext
-                        .get::<LocoRequestId>()
-                        .map_or_else(|| "req-id-none".to_string(), |r| r.get().to_string());
-                    let user_agent = request
-                        .headers()
-                        .get(axum::http::header::USER_AGENT)
-                        .map_or("", |h| h.to_str().unwrap_or(""));
-
-                    let env: String = request
-                        .extensions()
-                        .get::<Environment>()
-                        .map(std::string::ToString::to_string)
-                        .unwrap_or_default();
-
-                    tracing::error_span!(
-                        "http-request",
-                        "http.method" = tracing::field::display(request.method()),
-                        "http.uri" =
-                            tracing::field::display(crate::instrumentation::masked_uri(request)),
-                        "http.version" = tracing::field::debug(request.version()),
-                        "http.user_agent" = tracing::field::display(user_agent),
-                        "environment" = tracing::field::display(env),
-                        request_id = tracing::field::display(request_id),
-                    )
-                }),
-            )
-            .layer(AddExtensionLayer::new(self.environment.clone())))
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(Trace {
+            environment: self.environment.clone(),
+            layer: TraceLayer::new_for_http().make_span_with(span),
+        })))
     }
+
+    /// Applies the logger middleware: a `TraceLayer` whose span has the
+    /// request's method, URI, version, user agent and request ID, and the
+    /// current environment, which it also leaves in the request's extensions.
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
+    }
+}
+
+struct Trace {
+    environment: Environment,
+    layer: TraceLayer<SharedClassifier<ServerErrorsAsFailures>, fn(&Request) -> tracing::Span>,
+}
+
+impl Step for Trace {
+    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        req.extensions_mut().insert(self.environment.clone());
+        Box::pin(steps::through(&self.layer, req, next))
+    }
+}
+
+/// The span of a request.
+fn span(request: &Request) -> tracing::Span {
+    let ext = request.extensions();
+    let request_id = ext
+        .get::<LocoRequestId>()
+        .map_or("req-id-none", |r| r.get());
+    let user_agent = request
+        .headers()
+        .get(axum::http::header::USER_AGENT)
+        .map_or("", |h| h.to_str().unwrap_or(""));
+    let env = ext
+        .get::<Environment>()
+        .map(std::string::ToString::to_string)
+        .unwrap_or_default();
+
+    tracing::error_span!(
+        "http-request",
+        "http.method" = tracing::field::display(request.method()),
+        "http.uri" = tracing::field::display(crate::instrumentation::masked_uri(request)),
+        "http.version" = tracing::field::debug(request.version()),
+        "http.user_agent" = tracing::field::display(user_agent),
+        "environment" = tracing::field::display(env),
+        request_id = tracing::field::display(request_id),
+    )
 }

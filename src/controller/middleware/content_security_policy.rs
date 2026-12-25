@@ -30,13 +30,20 @@ use std::{borrow::Cow, fmt::Write as _};
 use axum::{
     extract::{FromRequestParts, Request},
     http::{header, request::Parts, HeaderName, HeaderValue, StatusCode},
-    middleware::{from_fn, Next},
     response::Response,
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Error, Result,
+};
 
 tokio::task_local! {
     static CURRENT: CspNonce;
@@ -290,24 +297,32 @@ impl MiddlewareLayer for Middleware {
         serde_json::to_value(self)
     }
 
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
         let Some(policy) = self.policy.clone() else {
-            return Ok(app);
+            return Ok(None);
         };
         policy.check()?;
         // A value a header cannot hold is a config error now, not a missing
         // header later.
         HeaderValue::from_str(&policy.header_value("nonce"))
             .map_err(|err| Error::Message(format!("server.csp is not a header value: {err}")))?;
-        let policy = std::sync::Arc::new(policy);
-        Ok(app.layer(from_fn(move |req: Request, next: Next| {
-            let policy = policy.clone();
-            async move { run(&policy, req, next).await }
-        })))
+        Ok(Some(Box::new(SendPolicy(policy))))
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
     }
 }
 
-async fn run(policy: &ContentSecurityPolicy, mut req: Request, next: Next) -> Response {
+struct SendPolicy(ContentSecurityPolicy);
+
+impl Step for SendPolicy {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(run(&self.0, req, next))
+    }
+}
+
+async fn run(policy: &ContentSecurityPolicy, mut req: Request, next: Next<'_>) -> Response {
     let nonce = CspNonce(crate::hash::random_string(24));
     req.extensions_mut().insert(nonce.clone());
     let mut res = CURRENT.scope(nonce.clone(), next.run(req)).await;

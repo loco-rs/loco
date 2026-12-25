@@ -1,11 +1,11 @@
 //! What one request did, and how it prints.
 
-use std::fmt::Write as _;
+use std::{borrow::Cow, fmt::Write as _};
 
 use serde::{Deserialize, Serialize};
 
 /// One statement a request sent.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct SqlEntry {
     /// `Post Load`; `SQL` when no model owns the statement.
     pub name: String,
@@ -22,6 +22,10 @@ pub struct SqlEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
+
+/// Room for a record without its statements: the names of the fields and
+/// short values, with a few parameters.
+const ROOM: usize = 768;
 
 impl SqlEntry {
     /// `Post Load (0.4ms) SELECT .. [["id", 1]] ↳ src/..:31`
@@ -45,12 +49,13 @@ impl SqlEntry {
 }
 
 /// Everything one request did: the object `format: json` writes on one line
-/// and the block `format: rails` prints.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// and the block `format: rails` prints. Not `Clone`: each request writes the
+/// one it has.
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct RequestRecord {
     pub timestamp: String,
-    pub level: String,
-    pub event: String,
+    pub level: Cow<'static, str>,
+    pub event: Cow<'static, str>,
     pub method: String,
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,11 +63,11 @@ pub struct RequestRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub controller: Option<String>,
+    pub controller: Option<Cow<'static, str>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action: Option<String>,
+    pub action: Option<Cow<'static, str>>,
     /// `HTML`, `JSON` or `*/*`.
-    pub format: String,
+    pub format: Cow<'static, str>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<serde_json::Value>,
     pub status: u16,
@@ -79,12 +84,41 @@ pub struct RequestRecord {
     pub mails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The `Debug` form of an error that was not the app's (`4xx`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_details: Option<String>,
+    /// The errors behind it, outermost first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_causes: Option<String>,
     /// Where the error was raised.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_source: Option<String>,
 }
 
 impl RequestRecord {
+    /// The record on one line. Most fit the room it starts with, so the text
+    /// is not moved while it is written.
+    pub(crate) fn json(&self) -> serde_json::Result<String> {
+        let mut line = Vec::with_capacity(self.room());
+        serde_json::to_writer(&mut line, self)?;
+        String::from_utf8(line).map_err(serde::ser::Error::custom)
+    }
+
+    /// About how long [`json`](Self::json) is.
+    fn room(&self) -> usize {
+        let sql: usize = self
+            .sql
+            .iter()
+            .map(|entry| (entry.sql.len() + entry.binds.len()) * 5 / 4 + 160)
+            .sum();
+        let error = [&self.error, &self.error_details, &self.error_causes]
+            .into_iter()
+            .flatten()
+            .map(String::len)
+            .sum::<usize>();
+        ROOM + sql + error * 5 / 4
+    }
+
     /// The Rails-style block.
     pub(crate) fn block(&self) -> String {
         let mut out = format!("Started {} {}", self.method, self.path);
@@ -126,6 +160,12 @@ impl RequestRecord {
                 let _ = write!(out, " \u{21b3} {source}");
             }
             out.push('\n');
+            if let Some(causes) = &self.error_causes {
+                let _ = writeln!(out, "  Caused by: {causes}");
+            }
+            if let Some(details) = &self.error_details {
+                let _ = writeln!(out, "  Details: {details}");
+            }
         }
         let reason = axum::http::StatusCode::from_u16(self.status)
             .ok()
@@ -161,6 +201,53 @@ impl RequestRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether a type is `Clone`: the inherent constant wins where it exists.
+    struct Copies<T>(std::marker::PhantomData<T>);
+    trait Once {
+        const CLONE: bool = false;
+    }
+    impl<T> Once for Copies<T> {}
+    #[allow(dead_code)]
+    impl<T: Clone> Copies<T> {
+        const CLONE: bool = true;
+    }
+
+    #[test]
+    fn a_record_is_never_copied() {
+        const { assert!(Copies::<String>::CLONE) };
+        const { assert!(!Copies::<RequestRecord>::CLONE) };
+        const { assert!(!Copies::<SqlEntry>::CLONE) };
+    }
+
+    #[test]
+    fn a_record_is_written_without_growing() {
+        let sql = "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ".repeat(6);
+        let entry = || SqlEntry {
+            name: "Post Load".into(),
+            sql: sql.clone(),
+            binds: r#"[["id", 1]]"#.into(),
+            ms: 1.234_567_890_123,
+            source: Some("src/controllers/api/posts.rs:31".into()),
+            ..SqlEntry::default()
+        };
+        let mut record = RequestRecord {
+            timestamp: "2026-01-01T00:00:00.000000Z".into(),
+            level: "INFO".into(),
+            event: "request".into(),
+            method: "GET".into(),
+            path: "/api/posts/7".into(),
+            request_id: Some("0123456789abcdef0123456789abcdef".into()),
+            ..RequestRecord::default()
+        };
+        for _ in 0..5 {
+            let room = record.room();
+            let line = record.json().unwrap();
+            assert_eq!(line, serde_json::to_string(&record).unwrap());
+            assert!(line.len() <= room, "{} > {room}", line.len());
+            record.sql.push(entry());
+        }
+    }
 
     #[test]
     fn prints_a_rails_block() {

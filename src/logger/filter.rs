@@ -14,9 +14,13 @@
 
 use std::{
     borrow::Cow,
+    cell::RefCell,
     fmt,
     io::{self, Write},
-    sync::{Arc, OnceLock, RwLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, RwLock,
+    },
 };
 
 use tracing::field::{Field, Visit};
@@ -52,7 +56,11 @@ pub const DEFAULT_PARAMETERS: [&str; 13] = [
 /// Which names have their values filtered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParameterFilter {
+    /// In lower case, none empty.
     parts: Vec<String>,
+    /// For each byte, the parts it can be the first and the second byte of, a
+    /// bit each: most places in a name are ruled out by one look.
+    starts: [[u8; 2]; 256],
 }
 
 impl Default for ParameterFilter {
@@ -64,28 +72,75 @@ impl Default for ParameterFilter {
 impl ParameterFilter {
     /// Filters every name that contains one of `parts`, ignoring case.
     pub fn new<S: AsRef<str>>(parts: impl IntoIterator<Item = S>) -> Self {
-        Self {
-            parts: parts
-                .into_iter()
-                .map(|part| part.as_ref().trim().to_ascii_lowercase())
-                .filter(|part| !part.is_empty())
-                .collect(),
+        let mut filter = Self {
+            parts: Vec::new(),
+            starts: [[0; 2]; 256],
+        };
+        for part in parts {
+            filter.push(part.as_ref());
         }
+        filter
+    }
+
+    fn push(&mut self, part: &str) {
+        let part = part.trim().to_ascii_lowercase();
+        let Some(&first) = part.as_bytes().first() else {
+            return;
+        };
+        // More than eight parts share the bits; `matches` compares them all.
+        let bit = 1 << (self.parts.len() % 8);
+        let mut mark = |byte: u8, at: usize| {
+            self.starts[usize::from(byte)][at] |= bit;
+            self.starts[usize::from(byte.to_ascii_uppercase())][at] |= bit;
+        };
+        mark(first, 0);
+        match part.as_bytes().get(1) {
+            Some(&second) => mark(second, 1),
+            None => (0..=u8::MAX).for_each(|any| mark(any, 1)),
+        }
+        self.parts.push(part);
     }
 
     /// This filter without `part`.
     #[must_use]
     pub fn without(&self, part: &str) -> Self {
-        Self {
-            parts: self.parts.iter().filter(|p| *p != part).cloned().collect(),
-        }
+        Self::new(self.parts.iter().filter(|p| *p != part))
     }
 
     /// Whether the value of `name` is filtered.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
-        let name = name.to_ascii_lowercase();
-        self.parts.iter().any(|part| name.contains(part.as_str()))
+        #[cfg(test)]
+        tests::COMPARED.with(|count| count.set(count.get() + 1));
+        let name = name.as_bytes();
+        let mut from = 0;
+        while let Some(at) = self.next_start(name, from) {
+            if self.parts.iter().any(|part| {
+                name[at..]
+                    .get(..part.len())
+                    .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
+            }) {
+                return true;
+            }
+            from = at + 1;
+        }
+        false
+    }
+
+    /// The first place at or after `from` where two bytes are those a part starts with.
+    fn next_start(&self, text: &[u8], from: usize) -> Option<usize> {
+        let starts = |pair: &[u8]| {
+            self.starts[usize::from(pair[0])][0] & self.starts[usize::from(pair[1])][1] != 0
+        };
+        let rest = text.get(from..)?;
+        rest.windows(2)
+            .position(starts)
+            .or_else(|| {
+                // The last byte may be a part of its own.
+                let last = *rest.last()?;
+                (self.starts[usize::from(last)][0] != 0).then(|| rest.len() - 1)
+            })
+            .map(|at| from + at)
     }
 
     /// `line` with the value of every filtered name in it replaced.
@@ -101,26 +156,29 @@ impl ParameterFilter {
         let mut out = String::new();
         let mut copied = 0;
         let mut at = 0;
-        while at < bytes.len() {
-            if !is_name(bytes[at]) {
-                at += 1;
+        // From one place a part may start at to the next: most of a line is no part of any
+        // filtered name, and every line comes through here.
+        while let Some(found) = self.next_start(bytes, at) {
+            if !is_name(bytes[found]) {
+                at = found + 1;
                 continue;
             }
-            let start = at;
+            let start = bytes[at..found]
+                .iter()
+                .rposition(|b| !is_name(*b))
+                .map_or(at, |before| at + before + 1);
+            at = found;
             while at < bytes.len() && is_name(bytes[at]) {
                 at += 1;
             }
             // `loco_rs::auth::token_store: ..` is a path, not a name.
             let path = start >= 2 && &bytes[start - 2..start] == b"::";
-            let Some(value) = (!path)
-                .then(|| value_after(bytes, start, at, listed))
-                .flatten()
-            else {
-                continue;
-            };
-            if !self.matches(&line[start..at]) {
+            if path || !self.matches(&line[start..at]) {
                 continue;
             }
+            let Some(value) = value_after(bytes, start, at, listed) else {
+                continue;
+            };
             out.push_str(&line[copied..value.start]);
             out.push_str(&value.replacement);
             copied = value.end;
@@ -149,6 +207,8 @@ struct Found {
 
 /// The value written after the name at `start..end`, if one is.
 fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Found> {
+    #[cfg(test)]
+    tests::LOOKED_FOR.with(|count| count.set(count.get() + 1));
     // `"name"`, or `\"name\"` inside a string that holds JSON.
     let opening = &line[..start];
     let quote = opening.ends_with(b"\"").then(|| {
@@ -384,6 +444,35 @@ pub fn current() -> Arc<ParameterFilter> {
         .clone()
 }
 
+/// Counts the filters there have been.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Runs `f` with [`current`]'s filter. It is asked for several names in every request, so each
+/// thread keeps the one it saw last: the lock and the count of an `Arc` would be passed between
+/// all of them.
+pub fn with_current<R>(f: impl FnOnce(&ParameterFilter) -> R) -> R {
+    thread_local! {
+        static SEEN: RefCell<Option<(u64, Arc<ParameterFilter>)>> = const { RefCell::new(None) };
+    }
+    let generation = GENERATION.load(Ordering::Acquire);
+    let kept = SEEN.try_with(|seen| {
+        // In use when `f` logs: that filter is the current one, or was a moment ago.
+        if let Ok(mut seen) = seen.try_borrow_mut()
+            && seen.as_ref().is_none_or(|(of, _)| *of != generation)
+        {
+            *seen = Some((generation, current()));
+        }
+    });
+    if kept.is_err() {
+        // The thread is ending.
+        return f(&current());
+    }
+    SEEN.with(|seen| match seen.borrow().as_ref() {
+        Some((of, filter)) if *of == generation => f(filter),
+        _ => f(&current()),
+    })
+}
+
 /// The names [`add`] was given: part of every filter installed later.
 static ADDED: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
@@ -392,18 +481,20 @@ static ADDED: RwLock<Vec<String>> = RwLock::new(Vec::new());
 /// the same columns' values as `[FILTERED]`.
 pub fn install(parameters: Option<&[String]>) {
     let mut filter = parameters.map_or_else(ParameterFilter::default, ParameterFilter::new);
-    filter.parts.extend(
-        ADDED
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .cloned(),
-    );
+    for name in ADDED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+    {
+        filter.push(name);
+    }
     #[cfg(loco_db)]
     {
         static LISTENING: std::sync::Once = std::sync::Once::new();
         LISTENING.call_once(|| {
-            loco_orm::exec::set_bind_mask(Some(Arc::new(|name| current().matches(name))));
+            loco_orm::exec::set_bind_mask(Some(Arc::new(|name| {
+                with_current(|filter| filter.matches(name))
+            })));
             loco_orm::encryption::on_encrypted_attribute_declared(declared);
         });
     }
@@ -414,6 +505,9 @@ fn set(filter: ParameterFilter) {
     *slot()
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(filter);
+    GENERATION.fetch_add(1, Ordering::Release);
+    #[cfg(loco_db)]
+    loco_orm::exec::bind_mask_changed();
 }
 
 /// Adds `name` to the filter, as Rails does for an `encrypts` column.
@@ -430,7 +524,7 @@ pub fn add(name: &str) {
     }
     let mut filter = (*current()).clone();
     if !filter.matches(&name) {
-        filter.parts.push(name);
+        filter.push(&name);
         set(filter);
     }
 }
@@ -571,10 +665,12 @@ impl<W: Write> Write for FilteredWriter<W> {
     }
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
-        let line = String::from_utf8_lossy(data);
-        let filter = current();
-        let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
-        self.writer.write_all(clean.as_bytes())
+        let line =
+            std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
+        with_current(|filter| {
+            let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
+            self.writer.write_all(clean.as_bytes())
+        })
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -633,8 +729,89 @@ impl<V: Visit> Visit for FilteredVisitor<V> {
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// How many values were looked for on this thread.
+        pub static LOOKED_FOR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// How many names were compared with the parts on this thread.
+        pub static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn only_a_name_with_the_start_of_a_part_is_compared() {
+        COMPARED.set(0);
+        filtered(r#"{"method":"GET","path":"/posts","status":200,"sql":[{"ms":1.5}]}"#);
+        // `path`: `passw` starts so.
+        assert_eq!(COMPARED.get(), 1);
+    }
+
+    #[test]
+    fn a_new_filter_is_seen_by_a_thread_that_used_the_old_one() {
+        let hides = || with_current(|filter| filter.matches("seen_later"));
+        assert!(!hides());
+        add("seen_later");
+        assert!(hides());
+        // Also from inside.
+        assert!(with_current(|_| hides()));
+    }
+
+    #[test]
+    fn only_a_filtered_name_has_its_value_looked_for() {
+        LOOKED_FOR.set(0);
+        filtered(r#"{"method":"GET","path":"/posts","status":200,"sql":[{"ms":1.5}]}"#);
+        assert_eq!(LOOKED_FOR.get(), 0);
+        filtered(r#"{"method":"GET","api_token":"abc","status":200}"#);
+        assert_eq!(LOOKED_FOR.get(), 1);
+    }
+
+    #[test]
+    fn a_name_matches_when_it_holds_a_part_in_any_case() {
+        let filter = ParameterFilter::new(["Pass", "ssn", "clé"]);
+        for name in ["pass", "userPASSword", "sssn", "SSN", "xclé", "passs"] {
+            assert!(filter.matches(name), "{name}");
+        }
+        assert!(ParameterFilter::new(["x"]).matches("ax"));
+        assert!(ParameterFilter::new(["x"]).matches("xa"));
+        for name in ["", "pas", "sn", "pa_ss", "cle", "title"] {
+            assert!(!filter.matches(name), "{name}");
+        }
+    }
+
     fn filtered(line: &str) -> String {
         ParameterFilter::default().line(line).into_owned()
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_name_added_later_hides_the_values_of_a_statement_logged_before() {
+        install(None);
+        let db = loco_orm::Db::connect("sqlite::memory:").await.unwrap();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let logged = Arc::clone(&log);
+        db.on_statement(move |event| {
+            if event.sql().contains("late_column") {
+                logged.lock().unwrap().push(event.loggable_binds());
+            }
+        });
+        let read = || async {
+            loco_orm::raw::query::<(i64,)>(
+                "SELECT 1 FROM (SELECT 1 AS late_column) WHERE late_column = ?",
+            )
+            .bind(1_i64)
+            .one()
+            .on(&db)
+            .await
+            .unwrap();
+        };
+        read().await;
+        add("late_column");
+        read().await;
+        assert_eq!(
+            *log.lock().unwrap(),
+            [
+                r#"[["late_column", 1]]"#,
+                r#"[["late_column", "[FILTERED]"]]"#
+            ]
+        );
     }
 
     #[test]

@@ -164,19 +164,20 @@ pub fn text_about(text: &str, params: &Value) -> String {
 }
 
 fn filter_names(text: &str) -> String {
-    crate::logger::filter::current().line(text).into_owned()
+    crate::logger::filter::with_current(|filter| filter.line(text).into_owned())
+}
+
+/// Whether `Debug` and JSON write `secret` inside a string as it is.
+fn is_plain(secret: &str) -> bool {
+    secret
+        .bytes()
+        .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
 }
 
 /// `secret` as it is, and as `Debug` or JSON writes it inside a string, also
 /// one that is itself in a string (`error.details` of a wrapped message).
 fn forms(secret: &str) -> Vec<String> {
     let mut forms = vec![secret.to_string()];
-    if !secret
-        .chars()
-        .any(|c| c == '"' || c == '\\' || c.is_control() || !c.is_ascii())
-    {
-        return forms;
-    }
     for at in 0..=2 {
         let Some(form) = forms.get(at) else { break };
         for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
@@ -193,6 +194,9 @@ fn forms(secret: &str) -> Vec<String> {
 
 fn holds_any(text: &str, secrets: &[String]) -> bool {
     secrets.iter().any(|secret| {
+        if is_plain(secret) {
+            return text.contains(secret.as_str());
+        }
         forms(secret)
             .iter()
             .any(|form| text.contains(form.as_str()))
@@ -201,6 +205,10 @@ fn holds_any(text: &str, secrets: &[String]) -> bool {
 
 fn replace_all(text: &mut String, secrets: &[String], json: bool) {
     for secret in secrets {
+        if is_plain(secret) {
+            replace(text, secret, json);
+            continue;
+        }
         for form in forms(secret) {
             replace(text, &form, json);
         }
@@ -377,6 +385,18 @@ mod tests {
             text_about(&nested, &json!({ "secret": secret })),
             r#""Message(\"[FILTERED]\")""#
         );
+    }
+
+    /// The short way for a plain secret finds what the long one would.
+    #[test]
+    fn a_plain_secret_has_one_form() {
+        for secret in ["s3cret~value", "two words", "a.b/c+d=="] {
+            assert!(is_plain(secret));
+            assert_eq!(forms(secret), [secret]);
+        }
+        for secret in ["a\"b", "a\\b", "a\nb", "\u{7f}", "caf\u{e9}"] {
+            assert!(!is_plain(secret), "{secret:?}");
+        }
     }
 
     #[test]

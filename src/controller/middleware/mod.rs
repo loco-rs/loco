@@ -32,6 +32,7 @@ pub mod spa;
 mod stack;
 #[cfg(feature = "embedded-assets")]
 pub mod static_assets_embedded;
+pub(crate) mod steps;
 #[cfg(feature = "embedded-assets")]
 pub use static_assets_embedded as static_assets;
 
@@ -74,6 +75,17 @@ pub trait MiddlewareLayer {
     /// # Errors
     /// when could not convert middleware to [`serde_json::Value`]
     fn config(&self) -> serde_json::Result<serde_json::Value>;
+
+    /// The middleware as a step the framework's own list runs, or `None` to
+    /// be applied as a layer.
+    ///
+    /// # Errors
+    ///
+    /// As [`MiddlewareLayer::apply`].
+    #[doc(hidden)]
+    fn step(&self) -> Result<Option<Box<dyn steps::Step>>> {
+        Ok(None)
+    }
 
     /// Applies the middleware to the given Axum router and returns the modified
     /// router.

@@ -31,6 +31,12 @@ pub enum Param<'a> {
     Inline([u8; 26], u8),
 }
 
+impl Param<'_> {
+    const fn is_number(&self) -> bool {
+        matches!(self, Self::Int(_) | Self::Real(_))
+    }
+}
+
 /// One result cell, by SQLite storage class; text and blob live in the [`Rows`] heaps.
 #[derive(Debug, Clone, Copy)]
 pub enum Cell {
@@ -69,7 +75,13 @@ pub struct Rows {
     bytes: Vec<u8>,
     /// Rows a write changed (`sqlite3_changes`); meaningless for a read.
     pub changed: u64,
+    /// The rows before these, in parts of their own: a long result can be freed as it is used.
+    pub before: Vec<Self>,
 }
+
+/// A part of a result ends with this many rows, or once its text and blobs take [`PART_BYTES`].
+const PART_ROWS: usize = 128;
+const PART_BYTES: usize = 1 << 18;
 
 impl Rows {
     #[inline]
@@ -117,6 +129,10 @@ pub struct ReadConn {
     last: usize,
     /// [`SEEN_CONNECTION`] / [`SEEN_SESSION`] bits of statements refused for naming connection state.
     seen: u8,
+    /// Whether the bindings of the running statement go when it ends. Numbers stay: in an analyzed
+    /// database SQLite plans a statement again once they are cleared, but not when the same
+    /// number is bound again.
+    clears: bool,
 }
 
 /// A read that asks for state of the connection that wrote (`last_insert_rowid()` and friends).
@@ -175,7 +191,7 @@ struct Prepared {
     decl: Arc<[Box<str>]>,
     /// SQLite's count of automatic re-prepares when the shape was last checked.
     reprepared: std::cell::Cell<c_int>,
-    /// Sizes of the last result (cells, text bytes, blob bytes): the next run reserves them
+    /// Sizes of the last result's first part (cells, text bytes, blob bytes): the next run reserves them
     /// up front instead of growing (and copying) its buffers row by row.
     sizes: std::cell::Cell<[usize; 3]>,
     /// Runs still to be refused: the statement was interrupted a short while ago, and trying it
@@ -194,6 +210,20 @@ const WALKED_BYTES: u64 = 16 << 20;
 const MEASURED_EVERY: u32 = 64;
 
 impl Prepared {
+    /// Every cell starts on a character boundary (checked per cell), so a valid buffer means
+    /// every cell's text is valid on its own.
+    fn rows(&self, part: Part, before: Vec<Rows>) -> Result<Rows, Fallback> {
+        Ok(Rows {
+            names: Arc::clone(&self.names),
+            decl: Arc::clone(&self.decl),
+            cells: part.cells,
+            text: String::from_utf8(part.text).map_err(|_| Fallback)?,
+            bytes: part.bytes,
+            changed: 0,
+            before,
+        })
+    }
+
     /// Whether this run is to be refused, because it would likely hold the thread for long.
     #[inline]
     fn declines(&self, path: &std::path::Path) -> bool {
@@ -223,9 +253,39 @@ struct Paused {
 /// The rows of a statement that is running. Text is gathered as bytes and checked as UTF-8 once,
 /// when the statement is done.
 struct Gathered {
+    /// The parts that are full, before `part`.
+    full: Vec<Part>,
+    part: Part,
+}
+
+#[derive(Default)]
+struct Part {
     cells: Vec<Cell>,
     text: Vec<u8>,
     bytes: Vec<u8>,
+}
+
+impl Part {
+    fn with_capacity([cells, text, bytes]: [usize; 3]) -> Self {
+        Self {
+            cells: Vec::with_capacity(cells),
+            text: Vec::with_capacity(text),
+            bytes: Vec::with_capacity(bytes),
+        }
+    }
+
+    const fn sizes(&self) -> [usize; 3] {
+        [self.cells.len(), self.text.len(), self.bytes.len()]
+    }
+}
+
+impl Gathered {
+    /// Go on in a new part of the size of the one that is full.
+    #[cold]
+    fn turn(&mut self) {
+        let next = Part::with_capacity(self.part.sizes());
+        self.full.push(std::mem::replace(&mut self.part, next));
+    }
 }
 
 // SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
@@ -304,6 +364,7 @@ impl ReadConn {
             index: std::collections::HashMap::default(),
             last: usize::MAX,
             seen: 0,
+            clears: true,
         };
         // SAFETY: `db` is the open handle just made.
         unsafe { ffi::sqlite3_busy_timeout(db, c_int::try_from(busy_ms).unwrap_or(c_int::MAX)) };
@@ -409,10 +470,12 @@ impl ReadConn {
     fn end(&self, stmt: *mut ffi::sqlite3_stmt) -> c_int {
         // SAFETY: `stmt` is a live statement of this connection; reset ends its implicit
         // transaction, and clearing the bindings drops the pointers into the caller's `params`
-        // before they can dangle.
+        // before they can dangle: numbers have none.
         unsafe {
             ffi::sqlite3_reset(stmt);
-            ffi::sqlite3_clear_bindings(stmt);
+            if self.clears {
+                ffi::sqlite3_clear_bindings(stmt);
+            }
             ffi::sqlite3_changes(self.db)
         }
     }
@@ -550,6 +613,7 @@ impl ReadConn {
     pub fn read(mut self, sql: &str, params: &[Param<'_>]) -> Result<RowReader, Self> {
         self.abandon();
         self.watch().begin();
+        self.clears = !params.iter().all(Param::is_number);
         let Ok(slot) = self.slot(sql) else {
             return Err(self);
         };
@@ -598,6 +662,7 @@ impl ReadConn {
     pub fn try_query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Option<Rows>, Fallback> {
         self.abandon();
         self.watch().begin();
+        self.clears = !params.iter().all(Param::is_number);
         let slot = self.slot(sql)?;
         let p = &self.slots[slot].1;
         if p.declines(&self.path) {
@@ -610,11 +675,10 @@ impl ReadConn {
             ffi::SQLITE_TRANSIENT()
         };
         // Capped, so one large result does not make every later run reserve as much.
-        let [cells, text, bytes] = p.sizes.get().map(|n| n.min(1 << 16));
+        let [cells, text, bytes] = p.sizes.get();
         let mut gathered = Gathered {
-            cells: Vec::with_capacity(cells),
-            text: Vec::with_capacity(text),
-            bytes: Vec::with_capacity(bytes),
+            full: Vec::new(),
+            part: Part::with_capacity([cells, text.min(PART_BYTES), bytes.min(PART_BYTES)]),
         };
         let out = bind(p.stmt, params, keep).and_then(|()| {
             run(
@@ -656,21 +720,19 @@ impl ReadConn {
     ) -> Result<Rows, Fallback> {
         let p = &self.slots[slot].1;
         let changed = self.end(p.stmt);
-        let Gathered { cells, text, bytes } = gathered;
-        // Every cell starts on a character boundary (checked per cell), so a valid buffer means
-        // every cell's text is valid on its own.
-        let text = out.and_then(|()| {
-            p.sizes.set([cells.len(), text.len(), bytes.len()]);
-            String::from_utf8(text).map_err(|_| Fallback)
+        let rows = out.and_then(|()| {
+            let Gathered { full, part } = gathered;
+            p.sizes.set(full.first().unwrap_or(&part).sizes());
+            let before = full
+                .into_iter()
+                .map(|part| p.rows(part, Vec::new()))
+                .collect::<Result<_, _>>()?;
+            p.rows(part, before)
         });
-        match text {
-            Ok(text) => Ok(Rows {
-                names: Arc::clone(&p.names),
-                decl: Arc::clone(&p.decl),
-                cells,
-                text,
-                bytes,
+        match rows {
+            Ok(rows) => Ok(Rows {
                 changed: u64::try_from(changed).unwrap_or(0),
+                ..rows
             }),
             Err(e) => {
                 if self.watch().is_interrupted() {
@@ -776,6 +838,7 @@ impl RowReader {
             text: String::new(),
             bytes: Vec::new(),
             changed: 0,
+            before: Vec::new(),
         };
         let mut failure = None;
         let mut taken = 0;
@@ -934,7 +997,7 @@ fn run(
     watch: Option<&Watch>,
 ) -> Result<bool, Fallback> {
     let (stmt, ncols) = (p.stmt, p.names.len());
-    let Gathered { cells, text, bytes } = into;
+    let full = ncols * PART_ROWS;
     loop {
         // SAFETY: `stmt` is live.
         let rc = unsafe { ffi::sqlite3_step(stmt) };
@@ -957,6 +1020,11 @@ fn run(
         }
         match rc {
             ffi::SQLITE_ROW => {
+                let part = &into.part;
+                if part.cells.len() >= full || part.text.len() + part.bytes.len() >= PART_BYTES {
+                    into.turn();
+                }
+                let Part { cells, text, bytes } = &mut into.part;
                 cells.reserve(ncols);
                 for i in 0..ncols {
                     // SAFETY: after SQLITE_ROW every column index < ncols is readable (the
@@ -1145,4 +1213,50 @@ unsafe fn c_str(p: *const c_char) -> Option<Box<str>> {
     // SAFETY: caller contract.
     let s = unsafe { std::ffi::CStr::from_ptr(p) };
     s.to_str().ok().map(Into::into)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::Connection;
+
+    /// In an analyzed database SQLite plans for the bound value. The same number again is the
+    /// same plan.
+    #[tokio::test]
+    async fn a_repeated_number_is_not_planned_again() {
+        let path = std::env::temp_dir().join(format!("loco-replan-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let url = format!("sqlite://{}?mode=rwc", path.display());
+        let mut db = sqlx::SqliteConnection::connect(&url).await.unwrap();
+        sqlx::raw_sql(
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER);
+             CREATE INDEX t_n ON t (n);
+             WITH RECURSIVE s (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 1000)
+             INSERT INTO t SELECT i, i % 50 FROM s;
+             ANALYZE;",
+        )
+        .execute(&mut db)
+        .await
+        .unwrap();
+        let mut conn = ReadConn::open(&path, 10, &[]).unwrap();
+        let mut planned = |n: i64| {
+            let rows = conn
+                .query("SELECT id FROM t WHERE n = ?", &[Param::Int(n)])
+                .unwrap();
+            assert_eq!(rows.cells.len(), 20);
+            // SAFETY: a live statement of `conn`; the count is only read.
+            unsafe {
+                ffi::sqlite3_stmt_status(conn.slots[0].1.stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0)
+            }
+        };
+        let first = planned(7);
+        assert_eq!([planned(7), planned(7), planned(7)], [first; 3]);
+        assert!(
+            planned(8) > first,
+            "SQLite no longer plans by value: drop `clears`"
+        );
+        drop(conn);
+        db.close().await.unwrap();
+        let _ = std::fs::remove_file(&path);
+    }
 }

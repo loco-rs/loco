@@ -2,7 +2,7 @@
 //!
 //! The query is built once with typed [`Param`] slots, rendered once per dialect into SQL text
 //! and a bind template, and every [`StatementCache::execute`] sends the same text with the
-//! caller's values in the slots. The text is shared (`Arc`), not re-rendered; the values of one
+//! caller's values in the slots. The text is shared, not re-rendered; the values of one
 //! call never reach the next.
 //!
 //! ```
@@ -17,7 +17,7 @@
 
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::ast::{Node, SelectAst, SqlText, Statement};
 use crate::error::{Dialect, Error, Result};
@@ -25,7 +25,7 @@ use crate::exec::Executor;
 use crate::expr::{Fragment, IntoExpr, Operand};
 use crate::model::Model;
 use crate::query::Query;
-use crate::types::{Bind, Id, NotNull, SqlType, Uuid};
+use crate::types::{Bind, Id, LogicalType, NotNull, SqlType, Uuid};
 
 /// A value the statement is called with: a slot of the cached query, filled by
 /// [`StatementCache::execute`] (Rails `params.bind`). It stands where a value of `T` goes.
@@ -173,14 +173,19 @@ struct Template {
 
 enum Slot {
     Fixed(Bind),
+    /// The value of a slot the statement binds again further on.
     Param(usize),
+    /// The value of a slot, where it is bound last.
+    Last(usize),
 }
 
 /// A query built once, rendered once per dialect, and run any number of times with fresh
 /// values (Rails `ActiveRecord::StatementCache`).
 pub struct StatementCache<M: Model, A: Params> {
     ast: SelectAst,
-    templates: [Mutex<Option<Arc<Template>>>; 2],
+    templates: [OnceLock<Template>; 2],
+    /// Held to render: first calls at the same time render once.
+    rendering: Mutex<()>,
     renders: AtomicUsize,
     _args: PhantomData<fn(A) -> M>,
 }
@@ -192,7 +197,8 @@ impl<M: Model, A: Params> StatementCache<M, A> {
     pub fn new<S>(build: impl FnOnce(A::Slots) -> Query<M, S>) -> Self {
         Self {
             ast: build(A::slots()).into_ast(),
-            templates: [Mutex::new(None), Mutex::new(None)],
+            templates: [OnceLock::new(), OnceLock::new()],
+            rendering: Mutex::new(()),
             renders: AtomicUsize::new(0),
             _args: PhantomData,
         }
@@ -205,22 +211,23 @@ impl<M: Model, A: Params> StatementCache<M, A> {
         self.renders.load(Ordering::Relaxed)
     }
 
-    // reason: the render runs under the lock so concurrent first callers render once.
-    #[allow(clippy::significant_drop_tightening)]
-    fn template(&self, dialect: Dialect) -> Result<Arc<Template>> {
+    fn template(&self, dialect: Dialect) -> Result<&Template> {
         let cell = &self.templates[usize::from(dialect == Dialect::Postgres)];
-        let mut cell = match cell.lock() {
-            Ok(cell) => cell,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if let Some(template) = cell.as_ref() {
-            return Ok(template.clone());
+        if let Some(template) = cell.get() {
+            return Ok(template);
+        }
+        let _rendering = self
+            .rendering
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(template) = cell.get() {
+            return Ok(template);
         }
         let rendered = crate::render::select(&self.ast, dialect)?;
         self.renders.fetch_add(1, Ordering::Relaxed);
         let probes = A::probes();
         let mut found = vec![false; probes.len()];
-        let binds = rendered
+        let mut binds: Vec<Slot> = rendered
             .binds
             .iter()
             .map(|bind| match probes.iter().position(|p| p == bind) {
@@ -236,14 +243,20 @@ impl<M: Model, A: Params> StatementCache<M, A> {
                 "a StatementCache parameter is never used by the query".into(),
             ));
         }
-        let template = Arc::new(Template {
+        for slot in 0..probes.len() {
+            let last = binds
+                .iter_mut()
+                .rfind(|bind| matches!(bind, Slot::Param(at) if *at == slot));
+            if let Some(last) = last {
+                *last = Slot::Last(slot);
+            }
+        }
+        Ok(cell.get_or_init(|| Template {
             sql: rendered.sql,
             binds,
             skip_cache: rendered.skip_cache,
             reports: rendered.reports,
-        });
-        *cell = Some(template.clone());
-        Ok(template)
+        }))
     }
 
     /// Run the statement with `args` in its slots: the rows it finds, decoded as `M`.
@@ -252,7 +265,7 @@ impl<M: Model, A: Params> StatementCache<M, A> {
             return Ok(Vec::new());
         }
         let template = self.template(db.dialect())?;
-        let values = args.binds();
+        let mut values = args.binds();
         let statement = Statement {
             reports: template.reports.clone(),
             skip_cache: template.skip_cache,
@@ -264,11 +277,19 @@ impl<M: Model, A: Params> StatementCache<M, A> {
                     .map(|slot| match slot {
                         Slot::Fixed(bind) => bind.clone(),
                         Slot::Param(i) => values[*i].clone(),
+                        Slot::Last(i) => {
+                            std::mem::replace(&mut values[*i], Bind::Null(LogicalType::Text))
+                        }
                     })
                     .collect(),
             )
         };
-        let rows = db.__fetch(statement).await?;
-        rows.iter().map(|row| M::__found(row, 0)).collect()
+        crate::query::load(
+            statement,
+            self.ast.limit,
+            crate::query::listed::Listed::Built,
+            db,
+        )
+        .await
     }
 }

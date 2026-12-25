@@ -548,7 +548,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.now()
     }
 
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             match kind_of(&statement.sql) {
                 Kind::Write => {
@@ -568,6 +568,8 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     }
                     self.state.misses.fetch_add(1, Ordering::Relaxed);
                     let generation = self.state.entries().generation;
+                    // The cache keeps the rows themselves.
+                    statement.receiver = None;
                     let rows = self.inner.__fetch(statement).await?;
                     Ok(self.store(key, rows, generation))
                 }

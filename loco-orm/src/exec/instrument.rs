@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use crate::ast::{AssociationUse, Statement};
 use crate::error::{Dialect, Error, Result};
+use crate::query::listed::{Key as ListKey, Positions};
 use crate::types::Value;
 
 const fn dialect_name(dialect: Dialect) -> &'static str {
@@ -207,8 +208,9 @@ pub struct Hooks {
     pub caches: crate::exec::cache::CacheGroup,
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
     pub dynamic: DynamicCallbacks,
-    list: RwLock<Vec<Hook>>,
-    fallible: RwLock<Vec<FallibleHook>>,
+    /// Shared, so that a statement takes the hooks it calls along without copying the list.
+    list: RwLock<Arc<Vec<Hook>>>,
+    fallible: RwLock<Arc<Vec<FallibleHook>>>,
     /// Whether `list` or `fallible` holds a subscriber: read on every statement, so it is kept beside them
     /// instead of taking both locks (the fast path when nothing listens).
     listening: std::sync::atomic::AtomicBool,
@@ -218,6 +220,8 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
+    /// Whether `inst_list` has one: asked by every read.
+    counting: std::sync::atomic::AtomicBool,
     /// `ActiveRecord.action_on_strict_loading_violation = :log`: a lazy read on a strict row
     /// runs and is reported to `strict_list` instead of failing.
     strict_log: std::sync::atomic::AtomicBool,
@@ -252,6 +256,8 @@ pub struct Hooks {
     /// until `reset_column_information`, a `create_table` / `drop_table` / `rename_table`, or
     /// `clear_schema_cache` (an `add_column` does not clear it, as in Rails).
     column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
+    /// Where each column of a model stands in its table (`query/listed.rs`).
+    column_positions: std::sync::RwLock<std::collections::HashMap<ListKey, Positions>>,
     /// The pool's signing verifiers.
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
@@ -431,6 +437,21 @@ impl Hooks {
         };
     }
 
+    pub(crate) fn column_positions(&self, list: ListKey) -> Option<Positions> {
+        self.column_positions
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&list)
+            .cloned()
+    }
+
+    pub(crate) fn keep_column_positions(&self, list: ListKey, positions: Positions) {
+        self.column_positions
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(list, positions);
+    }
+
     pub fn cached_columns(&self, table: &str) -> Option<Arc<Vec<CachedColumn>>> {
         self.column_cache
             .lock()
@@ -452,6 +473,10 @@ impl Hooks {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(table);
+        self.column_positions
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(_, listed), _| *listed != table);
         self.default_cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -478,6 +503,12 @@ impl Hooks {
         }
         self.query_logs_on
             .store(on, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Whether statements carry the query-log comment.
+    pub(crate) fn query_logs_on(&self) -> bool {
+        self.query_logs_on
+            .load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// The most statements the registry keeps (the driver's cache capacity).
@@ -726,6 +757,10 @@ impl Hooks {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clear();
+        self.column_positions
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 
     /// Take `hook` off again (a scoped subscription, Rails `Notifications.subscribed`).
@@ -735,7 +770,7 @@ impl Hooks {
                 .list
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            list.retain(|h| !Arc::ptr_eq(h, hook));
+            Arc::make_mut(&mut *list).retain(|h| !Arc::ptr_eq(h, hook));
             list.is_empty()
         };
         let any = !none_left
@@ -750,10 +785,13 @@ impl Hooks {
 
     pub fn add(&self, hook: Hook) {
         super::erased::track_sources();
-        match self.list.write() {
-            Ok(mut list) => list.push(hook),
-            Err(poisoned) => poisoned.into_inner().push(hook),
-        }
+        Arc::make_mut(
+            &mut *self
+                .list
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+        .push(hook);
         self.listening
             .store(true, std::sync::atomic::Ordering::Release);
     }
@@ -762,10 +800,13 @@ impl Hooks {
     /// translate an exception a `sql.active_record` subscriber raises).
     pub fn add_fallible(&self, hook: FallibleHook) {
         super::erased::track_sources();
-        match self.fallible.write() {
-            Ok(mut list) => list.push(hook),
-            Err(poisoned) => poisoned.into_inner().push(hook),
-        }
+        Arc::make_mut(
+            &mut *self
+                .fallible
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+        .push(hook);
         self.listening
             .store(true, std::sync::atomic::Ordering::Release);
     }
@@ -870,6 +911,8 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+        self.counting
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Report that a result set was turned into `record_count` records of `model` (Rails
@@ -877,7 +920,7 @@ impl Hooks {
     /// joins reports every joined row.
     pub fn instantiated(&self, model: &'static str, record_count: usize) {
         // Rails publishes nothing for an empty result set.
-        if record_count == 0 {
+        if record_count == 0 || !self.counting.load(std::sync::atomic::Ordering::Acquire) {
             return;
         }
         let hooks = match self.inst_list.read() {
@@ -954,14 +997,14 @@ impl Hooks {
         }
     }
 
-    fn snapshot(&self) -> Vec<Hook> {
+    fn snapshot(&self) -> Arc<Vec<Hook>> {
         match self.list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         }
     }
 
-    fn snapshot_fallible(&self) -> Vec<FallibleHook> {
+    fn snapshot_fallible(&self) -> Arc<Vec<FallibleHook>> {
         match self.fallible.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -993,6 +1036,7 @@ impl Hooks {
             lock_wait: None,
             label: statement.label,
             transaction: None,
+            receiver: statement.receiver.clone(),
             trace: Some(Box::new(Trace {
                 source: super::erased::current_source(),
                 span: tracing::info_span!(
@@ -1059,6 +1103,7 @@ impl Hooks {
             lock_wait: None,
             label: None,
             transaction: None,
+            receiver: None,
             trace: super::erased::current_source().map(|at| {
                 Box::new(Trace {
                     source: Some(at),
@@ -1080,6 +1125,7 @@ pub struct Pending {
     lock_wait: Option<Duration>,
     label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
+    receiver: Option<super::receive::Receiver>,
     /// Boxed, so a statement's future grows by one pointer whether or not anything listens.
     trace: Option<Box<Trace>>,
 }
@@ -1125,7 +1171,7 @@ impl Pending {
             .as_ref()
             .map_or_else(tracing::Span::none, |trace| trace.span.clone());
         span.in_scope(|| {
-            for hook in self.hooks.snapshot() {
+            for hook in self.hooks.snapshot().iter() {
                 hook(&event);
             }
             self.hooks
@@ -1137,7 +1183,13 @@ impl Pending {
 
     pub fn fetched<T>(self, result: &Result<Vec<T>>) -> Option<Error> {
         self.emit(match result {
-            Ok(rows) => Outcome::Returned(u64::try_from(rows.len()).unwrap_or(u64::MAX)),
+            Ok(rows) => {
+                let taken = self
+                    .receiver
+                    .as_ref()
+                    .map_or(0, |receiver| receiver.taken());
+                Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
+            }
             Err(error) => Outcome::Failed(error),
         })
     }

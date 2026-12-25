@@ -11,7 +11,7 @@ use axum::{
 };
 use serde_json::{json, Value};
 
-use super::RequestRecord;
+use super::{RequestRecord, State};
 
 /// Lines of source shown around the raising line.
 const CONTEXT: usize = 4;
@@ -141,7 +141,7 @@ fn page(record: &RequestRecord) -> String {
 
 /// Replace a server error's body: a page for a browser, the usual JSON with a
 /// `debug` member for a client that asked for JSON.
-pub async fn render(record: &RequestRecord, json: bool, response: Response) -> Response {
+pub(super) async fn render(state: &State, json: bool, response: Response) -> Response {
     let (mut parts, body) = response.into_parts();
     let (content_type, body) = if json {
         let original = axum::body::to_bytes(body, MAX_BODY)
@@ -152,10 +152,10 @@ pub async fn render(record: &RequestRecord, json: bool, response: Response) -> R
             Some(Value::Object(fields)) => Value::Object(fields),
             _ => json!({ "error": "internal_server_error" }),
         };
-        body["debug"] = debug_json(record);
+        body["debug"] = debug_json(&state.record());
         ("application/json", body.to_string())
     } else {
-        ("text/html; charset=utf-8", page(record))
+        ("text/html; charset=utf-8", page(&state.record()))
     };
     for name in [
         header::CONTENT_LENGTH,

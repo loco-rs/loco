@@ -12,7 +12,8 @@ readme = "README.md"
 keywords = ["inflector", "pluralize", "singularize", "rails", "loco"]
 categories = ["text-processing"]
 # The cases file is Rails' own test table: it stays in the repository.
-include = ["/src/lib.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
+include = ["/src/lib.rs", "/src/pattern.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
-[dependencies]
+[dev-dependencies]
+# What the rules are compared with.
 regex = "1"

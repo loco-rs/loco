@@ -6,6 +6,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher as _;
 use std::time::Duration;
 
+use crate::driver::ControlText;
 use crate::error::{Dialect, Error, Result};
 
 /// A transaction isolation level (Rails `isolation: :read_committed`, ..). A closed set: a
@@ -310,23 +311,23 @@ impl TxOptions {
                 } else {
                     "BEGIN IMMEDIATE"
                 }
-                .to_owned(),
+                .into(),
                 setup,
                 teardown,
                 isolation,
                 lazy,
             })
         } else {
-            let mut sql = String::from("BEGIN");
+            let mut sql = ControlText::from("BEGIN");
             if let Some(level) = isolation {
-                sql.push_str(" ISOLATION LEVEL ");
-                sql.push_str(level.sql());
+                sql += " ISOLATION LEVEL ";
+                sql += level.sql();
             }
             if self.read_only {
-                sql.push_str(" READ ONLY");
+                sql += " READ ONLY";
             }
             if self.deferrable {
-                sql.push_str(" DEFERRABLE");
+                sql += " DEFERRABLE";
             }
             let mut setup = Vec::new();
             if let Some(d) = self.lock_timeout {
@@ -352,7 +353,7 @@ impl TxOptions {
 /// A transaction's `BEGIN` and the statements that follow it.
 #[derive(Clone, Debug)]
 pub struct BeginPlan {
-    pub sql: String,
+    pub sql: ControlText,
     /// `SET LOCAL ..`, run right after the `BEGIN`.
     pub setup: Vec<String>,
     /// Run before the `COMMIT` or `ROLLBACK` (SQLite resets `read_uncommitted`, a connection setting).
