@@ -375,6 +375,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
 - The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
+- When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 
 ### Changed

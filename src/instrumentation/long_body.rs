@@ -7,13 +7,16 @@ use super::{filter, scrub};
 
 /// `serde_json` refuses what is nested deeper.
 const DEPTH: usize = 128;
-/// A name longer than this is not looked at.
+/// A name longer than this is not kept.
 const NAME: usize = 64 * 1024;
 
 /// What a scanner found, up to a limit.
 struct Found {
     values: Vec<String>,
     room: usize,
+    /// There may be a value that is not in `values`. Nothing more is read then:
+    /// no text about the request is shown as it is (see [`scrub`]).
+    missed: bool,
 }
 
 impl Found {
@@ -21,6 +24,8 @@ impl Found {
         if let Some(room) = self.room.checked_sub(value.len().max(1)) {
             self.room = room;
             self.values.push(value);
+        } else {
+            self.missed = true;
         }
     }
 
@@ -29,6 +34,8 @@ impl Found {
             let mut values = Vec::new();
             scrub::collect(&value, true, &mut values);
             values.into_iter().for_each(|value| self.add(value));
+        } else {
+            self.missed = true;
         }
     }
 }
@@ -55,8 +62,6 @@ enum At {
     },
     /// A number, `true`, `false` or `null`.
     Bare,
-    /// Nested too deep: nothing after it is read.
-    Refused,
 }
 
 impl Json {
@@ -66,6 +71,7 @@ impl Json {
             found: Found {
                 values: Vec::new(),
                 room,
+                missed: false,
             },
             open: Vec::new(),
             hidden: None,
@@ -77,9 +83,10 @@ impl Json {
 
     pub(super) fn feed(&mut self, bytes: &[u8]) {
         let mut rest = bytes;
-        while let Some(&byte) = rest.first() {
+        while !self.found.missed
+            && let Some(&byte) = rest.first()
+        {
             match self.at {
-                At::Refused => return,
                 At::Between => {
                     self.between(byte);
                     rest = &rest[1..];
@@ -110,10 +117,7 @@ impl Json {
                         return self.take(rest);
                     };
                     self.take(&rest[..end]);
-                    if self.hidden.is_some() {
-                        self.found.add_json(&self.token);
-                    }
-                    self.end_value();
+                    self.end_bare();
                     rest = &rest[end..];
                 }
             }
@@ -126,7 +130,7 @@ impl Json {
                 self.open.push(byte == b'{');
                 self.name = byte == b'{';
                 if self.open.len() > DEPTH {
-                    self.at = At::Refused;
+                    self.found.missed = true;
                 }
             }
             b'}' | b']' => {
@@ -159,7 +163,21 @@ impl Json {
         };
         if self.token.len() + bytes.len() <= room {
             self.token.extend_from_slice(bytes);
+        } else {
+            self.found.missed = true;
         }
+    }
+
+    fn end_bare(&mut self) {
+        if self.hidden.is_some() {
+            self.found.add_json(&self.token);
+        } else if self.name {
+            // A name without its quotes: no JSON, but told all the same.
+            self.at = At::Between;
+            let filtered = filter::is_filtered(&String::from_utf8_lossy(&self.token));
+            return self.end_name(filtered);
+        }
+        self.end_value();
     }
 
     fn end_string(&mut self) {
@@ -170,10 +188,14 @@ impl Json {
             return self.end_value();
         }
         self.at = At::Between;
-        if self.hidden.is_none()
-            && serde_json::from_slice::<String>(&self.token)
-                .is_ok_and(|name| filter::is_filtered(&name))
-        {
+        match serde_json::from_slice::<String>(&self.token) {
+            Ok(name) => self.end_name(filter::is_filtered(&name)),
+            Err(_) => self.found.missed = true,
+        }
+    }
+
+    fn end_name(&mut self, filtered: bool) {
+        if filtered && self.hidden.is_none() {
             self.hidden = Some(self.open.len());
         }
     }
@@ -185,14 +207,22 @@ impl Json {
         }
     }
 
-    /// The values so far, also a number the body ends with.
-    pub(super) fn values(&self, found: &mut Vec<String>) {
+    /// The values so far, also a number the body ends with. Says whether that
+    /// is all of them.
+    pub(super) fn values(&self, found: &mut Vec<String>) -> bool {
         found.extend(self.found.values.iter().cloned());
-        if self.at == At::Bare
-            && self.hidden.is_some()
-            && let Ok(value) = serde_json::from_slice(&self.token)
-        {
-            scrub::collect(&value, true, found);
+        if self.found.missed {
+            return false;
+        }
+        if self.hidden.is_none() || self.at == At::Between {
+            return true;
+        }
+        match serde_json::from_slice(&self.token) {
+            Ok(value) => {
+                scrub::collect(&value, true, found);
+                true
+            }
+            Err(_) => false,
         }
     }
 }
@@ -213,6 +243,7 @@ impl Form {
             found: Found {
                 values: Vec::new(),
                 room,
+                missed: false,
             },
             keep: None,
             token: Vec::new(),
@@ -221,7 +252,7 @@ impl Form {
 
     pub(super) fn feed(&mut self, bytes: &[u8]) {
         let mut rest = bytes;
-        while !rest.is_empty() {
+        while !rest.is_empty() && !self.found.missed {
             let name = self.keep.is_none();
             let end = rest
                 .iter()
@@ -230,9 +261,13 @@ impl Form {
             let room = match self.keep {
                 None => NAME,
                 Some(true) => self.found.room,
-                Some(false) => 0,
+                Some(false) => usize::MAX,
             };
-            if self.token.len() + end <= room {
+            if self.token.len() + end > room {
+                self.found.missed = true;
+                return;
+            }
+            if self.keep != Some(false) {
                 self.token.extend_from_slice(&rest[..end]);
             }
             let Some(&byte) = rest.get(end) else { return };
@@ -249,12 +284,14 @@ impl Form {
         }
     }
 
-    /// The values so far, the one the body ends with too.
-    pub(super) fn values(&self, found: &mut Vec<String>) {
+    /// The values so far, the one the body ends with too. Says whether that is
+    /// all of them.
+    pub(super) fn values(&self, found: &mut Vec<String>) -> bool {
         found.extend(self.found.values.iter().cloned());
         if self.keep == Some(true) {
             found.push(decoded(&self.token));
         }
+        !self.found.missed
     }
 }
 
@@ -338,10 +375,57 @@ mod tests {
         assert!(form.token.capacity() <= 4 * ROOM);
         let mut found = Vec::new();
         form.values(&mut found);
-        assert_eq!(found, ["", "t-1"]);
+        assert!(found.iter().map(String::len).sum::<usize>() <= ROOM);
 
         let mut deep = Json::new(ROOM);
         deep.feed("[".repeat(ROOM * 100).as_bytes());
         assert!(deep.open.len() <= DEPTH + 1);
+    }
+
+    /// What is too long to keep is told, and no piece of it is taken for the
+    /// value, wherever the chunks end.
+    #[test]
+    fn what_is_not_kept_is_told() {
+        let text = |len: usize| "x".repeat(len);
+        let sizes = [1, 3, ROOM - 1, ROOM, ROOM + 1, usize::MAX];
+        for (body, all) in [
+            (format!(r#"{{"password":"{}"}}"#, text(ROOM)), true),
+            (format!(r#"{{"password":"{}"}}"#, text(ROOM + 1)), false),
+            (format!(r#"{{"password":"{}"}}"#, text(ROOM * 9)), false),
+            (
+                format!(r#"{{"password":["{}","ab"]}}"#, text(ROOM - 1)),
+                false,
+            ),
+            (format!(r#"{{"title":"{}","otp":1}}"#, text(ROOM * 9)), true),
+            (format!(r#"{{"{}":1,"otp":1}}"#, text(NAME - 2)), true),
+            (format!(r#"{{"password{}":1}}"#, text(NAME)), false),
+            (format!(r#"{}{{"otp":1}}"#, "[".repeat(DEPTH - 1)), true),
+            (format!(r#"{}{{"otp":1}}"#, "[".repeat(DEPTH)), false),
+        ] {
+            for size in sizes {
+                let mut scan = Json::new(ROOM);
+                body.as_bytes().chunks(size).for_each(|c| scan.feed(c));
+                let mut found = Vec::new();
+                let start = &body[..body.len().min(20)];
+                assert_eq!(scan.values(&mut found), all, "{start} by {size}");
+                let whole = |value: &String| body.contains(&format!("\"{value}\"")) || value == "1";
+                assert!(found.iter().all(whole), "{start} by {size}");
+            }
+        }
+        for (body, all) in [
+            (format!("password={}", text(ROOM)), true),
+            (format!("password={}&a=b", text(ROOM + 1)), false),
+            (format!("password={}&otp=1", text(ROOM)), false),
+            (format!("title={}&otp=1", text(ROOM * 9)), true),
+            (format!("{}=1&otp=1", text(NAME)), true),
+            (format!("password{}=1", text(NAME)), false),
+        ] {
+            for size in sizes {
+                let mut scan = Form::new(ROOM);
+                body.as_bytes().chunks(size).for_each(|c| scan.feed(c));
+                let start = &body[..body.len().min(20)];
+                assert_eq!(scan.values(&mut Vec::new()), all, "{start} by {size}");
+            }
+        }
     }
 }
