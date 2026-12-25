@@ -285,17 +285,22 @@ impl Generator<'_> {
                 }
             });
         }
+        let block = crate::terminals::in_place(
+            krate,
+            quote! {
+                #[allow(non_upper_case_globals)]
+                impl #model {
+                    /// The `#[delegated_type]` declarations of this model.
+                    pub const DELEGATED: &'static [#krate::DelegatedInfo] = &[#(#infos),*];
+
+                    #(#methods)*
+                }
+            },
+        );
         Ok(quote! {
             #(#enums)*
 
-            #[allow(non_upper_case_globals)]
-            #[#krate::terminals(crate = #krate)]
-            impl #model {
-                /// The `#[delegated_type]` declarations of this model.
-                pub const DELEGATED: &'static [#krate::DelegatedInfo] = &[#(#infos),*];
-
-                #(#methods)*
-            }
+            #block
         })
     }
 

@@ -183,12 +183,14 @@ impl Generator<'_> {
         });
         let update = (self.writable && self.has_key() && (self.has_rules() || self.callbacks))
             .then(|| {
-                quote! {
-                    #[#p::terminals(crate = #p)]
-                    impl #changes<#p::OneRow> {
-                        #update_extra
-                    }
-                }
+                crate::terminals::in_place(
+                    p,
+                    quote! {
+                        impl #changes<#p::OneRow> {
+                            #update_extra
+                        }
+                    },
+                )
             });
         let change_set = quote! {
             impl<T: ::core::marker::Send + ::core::marker::Sync> #p::ChangeSet for #changes<T> {
@@ -360,22 +362,24 @@ impl Generator<'_> {
 
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
         let reload_impl = self.has_key().then(|| {
-            quote! {
-            #[#p::terminals(crate = #p)]
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                    /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                    /// preloaded goes (Rails clears the association cache), so the record comes back
-                    /// strict with nothing loaded.
-                    #[inline]
-                    pub async fn reload<E: #p::Executor>(
-                        &self,
-                        db: &E,
-                    ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                        let fresh = <#model as #p::Record>::__in_reload(&self.model, db).await?;
-                        ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+            crate::terminals::in_place(
+                p,
+                quote! {
+                impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                        /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                        /// preloaded goes (Rails clears the association cache), so the record comes back
+                        /// strict with nothing loaded.
+                        #[inline]
+                        pub async fn reload<E: #p::Executor>(
+                            &self,
+                            db: &E,
+                        ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                            let fresh = <#model as #p::Record>::__in_reload(&self.model, db).await?;
+                            ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                        }
                     }
-                }
-            }
+                },
+            )
         });
         quote! {
             /// A record together with the relations the query loaded. It dereferences

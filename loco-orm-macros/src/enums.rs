@@ -263,8 +263,7 @@ pub fn enum_methods(
         }
     }
     let warnings_fn = syn::Ident::new(&format!("{}_enum_warnings", column.unraw()), column.span());
-    Ok(quote! {
-        #[#krate::terminals(crate = #krate)]
+    let block = quote! {
         impl #model {
             #(#items)*
             /// What Rails logs when the enum's values clash with the generated negative scopes.
@@ -273,7 +272,8 @@ pub fn enum_methods(
                 ::std::vec![#(#warnings),*]
             }
         }
-    })
+    };
+    Ok(crate::terminals::in_place(krate, block))
 }
 
 pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {

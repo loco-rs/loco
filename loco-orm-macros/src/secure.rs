@@ -358,11 +358,9 @@ impl Generator<'_> {
                 #reset
             }
         });
-        Some(quote! {
-            #[#p::terminals(crate = #p)]
-            impl #model {
-                #(#items)*
-            }
-        })
+        Some(crate::terminals::in_place(
+            p,
+            quote! { impl #model { #(#items)* } },
+        ))
     }
 }

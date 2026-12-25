@@ -519,6 +519,26 @@ mod tests {
         }
     }
 
+    /// Wrapping the finders is part of the one expansion. An attribute left in the output sends the
+    /// block through the compiler and back once more for every model, on every build.
+    #[test]
+    fn no_generated_block_is_expanded_again() {
+        for (args, item) in [
+            ("", POST),
+            ("params, callbacks, timestamps, to_param = title", RICH),
+        ] {
+            let out = expand(args, item);
+            assert!(!out.contains(":: terminals"), "{out}");
+        }
+        let out = enums::db_enum_impl(
+            Tokens::new(),
+            "pub enum Status { Draft, Live }".parse().unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains(":: terminals"), "{out}");
+    }
+
     /// The generated code names the ORM through its two imports. Spelled in full, the path was a
     /// third of the tokens the compiler reads for a model on every build.
     #[test]
