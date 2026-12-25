@@ -226,5 +226,5 @@ fn a_logged_request_allocates_no_more_than_it_did() {
     assert_eq!(line["status"], 422);
     assert_eq!(line["queries"], 1);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 105 && write <= 166 && refused <= 191, "{counted}");
+    assert!(read <= 93 && write <= 152 && refused <= 177, "{counted}");
 }

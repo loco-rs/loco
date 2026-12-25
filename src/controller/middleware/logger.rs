@@ -101,10 +101,10 @@ fn span(request: &Request) -> tracing::Span {
         .headers()
         .get(axum::http::header::USER_AGENT)
         .map_or("", |h| h.to_str().unwrap_or(""));
-    let env = ext
-        .get::<Environment>()
-        .map(std::string::ToString::to_string)
-        .unwrap_or_default();
+    let env: &dyn std::fmt::Display = match ext.get::<Environment>() {
+        Some(env) => env,
+        None => &"",
+    };
 
     tracing::error_span!(
         "http-request",

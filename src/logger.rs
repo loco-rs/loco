@@ -1,5 +1,6 @@
 //! initialization application logger.
 
+mod fields;
 pub mod filter;
 mod lines;
 
@@ -470,6 +471,7 @@ where
             .with_ansi(ansi)
             .with_writer(filter::Filtered::new(make_writer))
             .json()
+            .fmt_fields(fields::JsonObject)
             .map_event_format(|inner| LocoFormat {
                 inner,
                 style: Style::Json,
