@@ -603,22 +603,23 @@ fn insert_boxed(
         } else {
             None
         };
-        let Some(pool) = pool else {
-            if let Some(pool) = probe::listened(kind, &db) {
-                return insert_carried(new, given, pool).await;
-            }
-            insert_row(&mut *new, given, db).await?;
+        // One statement needs no transaction: nothing after it can fail it or wait for a commit.
+        let alone = match pool {
+            None => match probe::listened(kind, &db) {
+                Some(pool) => return insert_carried(new, given, pool).await,
+                None => Some(db),
+            },
+            Some(_) => match probe::bare(kind, &db, Op::Create) {
+                Some(bare) if bare.carried => return insert_carried(new, given, bare.pool).await,
+                bare => bare.map(|bare| Erased::new(bare.pool)),
+            },
+        };
+        let Some(pool) = pool.filter(|_| alone.is_none()) else {
+            let on = alone.unwrap_or(db);
+            declared(&*new, &on)?;
+            insert_body(&mut *new, given, on).await?;
             return Ok(new);
         };
-        // Nothing after the statement can fail it or wait for a commit: one statement, no
-        // transaction.
-        if let Some(bare) = probe::bare(kind, &db, Op::Create) {
-            if bare.carried {
-                return insert_carried(new, given, bare.pool).await;
-            }
-            insert_row(&mut *new, given, Erased::new(bare.pool)).await?;
-            return Ok(new);
-        }
         let mut body = (new, Some(given));
         in_transaction(pool, &mut body).await?;
         probe::probed(kind, Op::Create);
@@ -960,6 +961,10 @@ struct Marks {
 /// Take the markers (`skip_validation()`, `context(..)`, [`REQUIRED`]) out of a create's values.
 fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> Marks {
     let mut marks = Marks::default();
+    // Every marker starts with a NUL, which no column's name does.
+    if !given.iter().any(|(name, _)| name.starts_with('\0')) {
+        return marks;
+    }
     given.retain(|(name, bind)| {
         if *name == SKIP_VALIDATION {
             marks.skip = true;
@@ -1485,14 +1490,20 @@ where
 
 /// [`insert_steps`] of a row that is not part of a graph.
 fn insert_row<'a>(new: &'a mut dyn Create, given: Values, db: Erased<'a>) -> TxFuture<'a> {
+    if let Err(refused) = declared(new, &db) {
+        return Box::pin(std::future::ready(Err(refused)));
+    }
+    insert_steps(new, given, db)
+}
+
+/// What [`insert_row`] does first: a suppressed model writes nothing.
+fn declared(new: &dyn Create, db: &Erased<'_>) -> Result<()> {
     new.declare();
     let model = new.kind().facts;
     if db.__suppressed(model.table) {
-        return Box::pin(std::future::ready(Err(Error::Suppressed {
-            model: model.name,
-        })));
+        return Err(Error::Suppressed { model: model.name });
     }
-    insert_steps(new, given, db)
+    Ok(())
 }
 
 /// `INSERT … RETURNING` with every step around it. One body for every model, boxed here.
@@ -1531,7 +1542,8 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
     new.begin(&mut given, required)?;
     let (columns, binds) = stored_row(model, given, db.now(), model.record_timestamps);
     let kept = kept_decimals(&columns, &binds, db.dialect());
-    let statement = create_statement(model, columns, binds, db.dialect())?;
+    let mut statement = create_statement(model, columns, binds, db.dialect())?;
+    statement.single = true;
     let rows = db.__fetch(statement).await?;
     new.decode(&rows)?;
     if !kept.is_empty() {
@@ -2823,64 +2835,119 @@ pub(crate) fn stored_row_into(
     columns: &mut Vec<&'static str>,
 ) -> Vec<Bind> {
     let mut binds = Vec::new();
-    let hint = &mut RowHint::default();
-    stored_row_hinted(model, given, now, record, columns, &mut binds, hint);
+    place_row(model, &mut { given }, now, record, columns, &mut binds);
     binds
 }
 
-/// The last fast-path row's names and slots: a bulk insert's rows nearly always repeat them.
+/// How the row before was stored, for a bulk insert: its rows nearly always repeat one shape.
 #[derive(Default)]
-pub(crate) struct RowHint {
+struct RowHint {
+    /// The names it was given, in the order given; empty when the row says nothing of the next.
     names: Vec<&'static str>,
-    at: Option<[u8; 64]>,
-    pub(crate) explicit: Vec<&'static str>,
+    /// Where each column's value comes from.
+    steps: Vec<Step>,
+    /// Its values were given in the order of the columns.
+    ordered: bool,
+    /// The managed timestamps it set itself.
+    explicit: Vec<&'static str>,
 }
 
-/// [`stored_row_into`] appending the row's values to `binds`, with what the row before it left.
-#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-pub(crate) fn stored_row_hinted(
-    model: &crate::facts::Facts,
-    given: Vec<(&'static str, Bind)>,
-    now: Timestamp,
-    record: bool,
-    columns: &mut Vec<&'static str>,
-    binds: &mut Vec<Bind>,
-    hint: &mut RowHint,
-) {
-    let mut values = given;
-    let stamps: &[&str] = if record { model.created_at } else { &[] };
-    let updated: &[&str] = if record { model.updated_at } else { &[] };
-    let stamped = |name: &str| stamps.iter().chain(updated).any(|s| same(s, name));
-    let again = hint.at.filter(|_| {
-        values.len() == hint.names.len()
-            && values.iter().zip(&hint.names).all(|((n, _), h)| same(n, h))
-    });
-    let slots = again.or_else(|| {
-        // A `#[transient]` value is read by the validations and stored nowhere.
-        values.retain(|(name, _)| !name.starts_with('~'));
-        hint.explicit.clear();
-        hint.explicit.extend(
+/// Where the value of a column comes from, for a row like the one before.
+enum Step {
+    /// The value given at this place.
+    Given(usize, LogicalType),
+    /// The same for every row: a managed timestamp, or a lock version's start.
+    Same(Bind),
+}
+
+impl RowHint {
+    /// Append the values of a row to `binds`. `true` when it has the columns of the row before, and
+    /// `columns` still holds them.
+    fn store(
+        &mut self,
+        model: &crate::facts::Facts,
+        mut given: Vec<(&'static str, Bind)>,
+        now: Timestamp,
+        record: bool,
+        columns: &mut Vec<&'static str>,
+        binds: &mut Vec<Bind>,
+    ) -> bool {
+        let repeats = !self.names.is_empty()
+            && given.len() == self.names.len()
+            && given.iter().zip(&self.names).all(|((n, _), h)| same(n, h));
+        if repeats && self.ordered {
+            let mut values = given.into_iter();
+            binds.reserve(self.steps.len());
+            for step in &self.steps {
+                match step {
+                    Step::Given(..) => binds.extend(values.next().map(|(_, bind)| bind)),
+                    Step::Same(bind) => binds.push(bind.clone()),
+                }
+            }
+            return true;
+        }
+        if repeats {
+            binds.extend(self.steps.iter().map(|step| match step {
+                Step::Given(at, logical) => {
+                    std::mem::replace(&mut given[*at].1, Bind::Null(*logical))
+                }
+                Step::Same(bind) => bind.clone(),
+            }));
+            return true;
+        }
+        self.explicit.clear();
+        self.explicit.extend(
             model
                 .updated_at
                 .iter()
                 .chain(model.created_at)
                 .copied()
-                .filter(|c| values.iter().any(|(name, _)| same(name, c))),
+                .filter(|c| given.iter().any(|(name, _)| same(name, c))),
         );
-        let at = column_slots(model, &values, stamps, updated);
-        hint.at = at;
-        if at.is_some() {
-            hint.names.clear();
-            hint.names.extend(values.iter().map(|(n, _)| *n));
+        self.names.clear();
+        self.steps.clear();
+        let start = binds.len();
+        if let Some(slots) = place_row(model, &mut given, now, record, columns, binds) {
+            self.names.extend(given.iter().map(|(name, _)| *name));
+            let mut stored = binds[start..].iter();
+            for (info, &slot) in model.columns.iter().zip(&slots) {
+                let slot = usize::from(slot);
+                if slot < given.len() {
+                    stored.next();
+                    self.steps.push(Step::Given(slot, info.logical));
+                } else if columns.get(self.steps.len()) == Some(&info.name) {
+                    self.steps.extend(stored.next().cloned().map(Step::Same));
+                }
+            }
+            self.ordered = slots
+                .iter()
+                .filter(|slot| usize::from(**slot) < given.len())
+                .is_sorted();
         }
-        at
-    });
-    if let Some(at) = slots {
+        false
+    }
+}
+
+/// [`stored_row_into`] appending the row's values to `binds`. The place of each column's value in
+/// `values`, whose names it leaves, when every name was a column set once.
+fn place_row(
+    model: &crate::facts::Facts,
+    values: &mut Vec<(&'static str, Bind)>,
+    now: Timestamp,
+    record: bool,
+    columns: &mut Vec<&'static str>,
+    binds: &mut Vec<Bind>,
+) -> Option<[u8; 64]> {
+    let stamps: &[&str] = if record { model.created_at } else { &[] };
+    let updated: &[&str] = if record { model.updated_at } else { &[] };
+    let stamped = |name: &str| stamps.iter().chain(updated).any(|s| same(s, name));
+    // A `#[transient]` value is read by the validations and stored nowhere.
+    values.retain(|(name, _)| !name.starts_with('~'));
+    columns.clear();
+    if let Some(at) = column_slots(model, values, stamps, updated) {
         // Every name is a column set once: each value moves straight to its column.
-        let width = again.map_or(model.columns.len(), |_| columns.len()); // a repeat shape: its width
-        columns.clear();
-        columns.reserve(width);
-        binds.reserve(width);
+        columns.reserve(model.columns.len());
+        binds.reserve(model.columns.len());
         for (info, &slot) in model.columns.iter().zip(&at) {
             if let Some(slot) = values.get_mut(usize::from(slot)) {
                 columns.push(slot.0);
@@ -2893,7 +2960,7 @@ pub(crate) fn stored_row_hinted(
                 binds.push(lock_start(info.logical));
             }
         }
-        return;
+        return Some(at);
     }
     // A column set twice keeps the first slot and the last value.
     let mut at = 1;
@@ -2917,7 +2984,6 @@ pub(crate) fn stored_row_hinted(
             missing += 1;
         }
     }
-    columns.clear();
     columns.reserve(values.len() + missing + 1);
     let start = binds.len();
     binds.reserve(values.len() + missing + 1);
@@ -2940,7 +3006,7 @@ pub(crate) fn stored_row_hinted(
     if taken < values.len() || filled < missing {
         // Names that are not columns go first, as their (absent) position sorts first: the
         // row's own in the order given, then the managed timestamps the table lacks.
-        let mut front: Vec<(&'static str, Bind)> = values
+        let mut front: Vec<(&'static str, Bind)> = std::mem::take(values)
             .into_iter()
             .filter(|(name, _)| *name != TAKEN)
             .collect();
@@ -2955,6 +3021,7 @@ pub(crate) fn stored_row_hinted(
         columns.splice(0..0, names);
         binds.splice(start..start, front_binds);
     }
+    None
 }
 
 /// Two column names are equal. Names are `&'static str`s from the same macro expansion, so
@@ -2992,8 +3059,13 @@ fn column_slots(
         return None;
     }
     let mut at = [NONE; 64];
+    // Values nearly always come in the order of the columns: look from the last one's on first.
+    let mut next = 0;
     for (i, (name, _)) in values.iter().enumerate() {
-        let column = model.columns.iter().position(|c| same(c.name, name))?;
+        let column = (next..model.columns.len())
+            .chain(0..next)
+            .find(|&at| same(model.columns[at].name, name))?;
+        next = column + 1;
         if at[column] != NONE {
             return None;
         }
@@ -3108,15 +3180,8 @@ pub(crate) fn plan_statements<M: Model>(
             }
             None => (&mut own, 0),
         };
-        stored_row_hinted(
-            crate::facts::facts::<M>(),
-            given,
-            now,
-            record,
-            &mut columns,
-            binds,
-            &mut hint,
-        );
+        let facts = crate::facts::facts::<M>();
+        let repeats = hint.store(facts, given, now, record, &mut columns, binds);
         let explicit = &hint.explicit;
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
         let room = if columns.is_empty() {
@@ -3127,8 +3192,8 @@ pub(crate) fn plan_statements<M: Model>(
         match out.last_mut() {
             Some((last, was))
                 if last.rows.len() < room
-                    && same_names(&last.columns, &columns)
-                    && same_names(was, explicit) =>
+                    && (repeats
+                        || same_names(&last.columns, &columns) && same_names(was, explicit)) =>
             {
                 last.rows.end_row();
             }
@@ -3803,8 +3868,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 column_names(crate::facts::facts::<M>())
             },
         };
-        let statement = crate::render::update(&ast, db.dialect())?
+        let mut statement = crate::render::update(&ast, db.dialect())?
             .labelled(M::NAME, crate::ast::StatementKind::Update);
+        statement.single = true;
         let rows = db.__fetch(statement).await?;
         if rows.is_empty() {
             return Err(crate::model::record_gone(&record));
@@ -4396,7 +4462,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     let record = row.record();
     let dialect = db.dialect();
     let unscoped = scope.is_none();
-    let statement = update_statement(
+    let mut statement = update_statement(
         model,
         sets,
         // The row is addressed by its key alone, and nothing is read back.
@@ -4415,6 +4481,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
             _ => {}
         }
     } else {
+        statement.single = true;
         let rows = db.__fetch(statement).await?;
         if rows.is_empty() {
             return Err(match model.lock_version {
@@ -5321,9 +5388,9 @@ where
         filter: Some(record_filter(record)),
         returning: column_names(crate::facts::facts::<M>()),
     };
-    let rows = db
-        .__fetch(crate::render::update(&ast, db.dialect())?)
-        .await?;
+    let mut statement = crate::render::update(&ast, db.dialect())?;
+    statement.single = true;
+    let rows = db.__fetch(statement).await?;
     decode_returned::<M>(&rows)
 }
 
@@ -5405,9 +5472,9 @@ where
         filter: Some(record_filter(record)),
         returning: column_names(crate::facts::facts::<M>()),
     };
-    let rows = db
-        .__fetch(crate::render::update(&ast, db.dialect())?)
-        .await?;
+    let mut statement = crate::render::update(&ast, db.dialect())?;
+    statement.single = true;
+    let rows = db.__fetch(statement).await?;
     let stored = match rows.first() {
         None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,

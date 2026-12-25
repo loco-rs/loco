@@ -1556,6 +1556,8 @@ pub struct Statement {
     /// The pool's `default_timezone(Local)`: set when the statement is sent, read by the
     /// driver to write and read `timestamp` text as local wall time.
     pub local: bool,
+    /// The statement returns one row at most: a count, or a write that returns its record.
+    pub single: bool,
     /// Takes the rows of a long read while it runs.
     pub receiver: Option<crate::exec::receive::Receiver>,
 }
@@ -1627,6 +1629,7 @@ impl Statement {
             raw: false,
             label: None,
             local: false,
+            single: false,
             receiver: None,
         }
     }

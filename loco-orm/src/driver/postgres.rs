@@ -399,6 +399,41 @@ fn prepare(statement: &Statement) -> Result<Query> {
         .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
 }
 
+/// 2000-01-01, which PostgreSQL counts from, in microseconds since 1970.
+const EPOCH_MICROS: i64 = 946_684_800_000_000;
+
+/// A `timestamptz` without a part below the microsecond, as the server stores it. The driver's own
+/// encoding subtracts two dates to get there.
+struct WholeMicros(i64);
+
+impl WholeMicros {
+    /// Neither a finer part nor a leap second.
+    const fn holds(at: Timestamp) -> bool {
+        let nanos = at.timestamp_subsec_nanos();
+        nanos.is_multiple_of(1_000) && nanos < 1_000_000_000
+    }
+}
+
+impl sqlx::Type<sqlx::Postgres> for WholeMicros {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <Timestamp as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for WholeMicros {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        buf.extend_from_slice(&self.0.to_be_bytes());
+        Ok(sqlx::encode::IsNull::No)
+    }
+
+    fn size_hint(&self) -> usize {
+        8
+    }
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 fn encode(statement: &Statement) -> Result<Query> {
     use sqlx::Arguments as _;
@@ -480,6 +515,9 @@ fn encode(statement: &Statement) -> Result<Query> {
             Bind::Text(v) if v.ends_with(' ') => args.add(Untyped(v)),
             Bind::Text(v) => args.add(v.as_str()),
             Bind::Bytes(v) => args.add(v.as_slice()),
+            Bind::Timestamp(v) if WholeMicros::holds(*v) => {
+                args.add(WholeMicros(v.timestamp_micros() - EPOCH_MICROS))
+            }
             Bind::Timestamp(v) => args.add(*v),
             Bind::NaiveDateTime(v) => args.add(crate::types::whole_micros(*v)),
             Bind::Date(v) => args.add(*v),
@@ -564,6 +602,11 @@ pub(super) async fn fetch<'c, X>(
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
+    // The driver collects the rows of `fetch` through one more stream than those of `fetch_optional`.
+    if statement.single {
+        let row = fetch_first(executor, statement, cfg).await?;
+        return Ok(row.into_iter().collect());
+    }
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
@@ -919,7 +962,10 @@ where
         Ok(row) => row,
         Err(error) => return Err(rejected.named(error, &statement, cfg).await),
     };
-    Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
+    Ok(row.map(|row| {
+        warn_unknown_oids(&row);
+        Row::new(RowInner::Postgres(row)).with_local(local)
+    }))
 }
 
 pub(super) async fn execute<'c, X>(

@@ -82,7 +82,26 @@ impl Refusal {
 }
 
 /// Why `bind` would not read back equal on `dialect`, if so.
+#[inline]
 fn refusal(bind: &Bind, dialect: Dialect) -> Option<Refusal> {
+    // Nearly every value is of a kind with nothing to refuse: settled without a call.
+    match bind {
+        Bind::Null(_)
+        | Bind::Bool(_)
+        | Bind::I16(_)
+        | Bind::I32(_)
+        | Bind::I64(_)
+        | Bind::Text(_)
+        | Bind::Bytes(_)
+        | Bind::Uuid(_)
+        | Bind::Date(_) => None,
+        Bind::Timestamp(v) if v.timestamp_subsec_nanos() < 1_000_000_000 => None,
+        _ => refused(bind, dialect),
+    }
+}
+
+/// [`refusal`] of the kinds that have one.
+fn refused(bind: &Bind, dialect: Dialect) -> Option<Refusal> {
     let sqlite = dialect == Dialect::Sqlite;
     let message = match bind {
         Bind::F64(v) if sqlite && v.is_nan() => return Some(Refusal::NotANumber),
