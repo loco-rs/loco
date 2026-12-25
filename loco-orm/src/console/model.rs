@@ -9,8 +9,14 @@
 //! here: a model gives its [`Kind`], a table of constants and a few small functions, and scripts
 //! hold its records as [`Dynamic`]s. Code generic over the model is compiled again in the app for
 //! every model it has, at every rebuild, so keep it out of here.
+//!
+//! What is left of it is in traits implemented for the model itself, [`Kinded`], [`AnyModel`] and
+//! [`Stored`]. The compiler puts a trait's method next to the type it is implemented for, so an
+//! edit to one model compiles that model's; a method of `ConsoleRecord<M>` would sit in one unit
+//! with those of every other model and be compiled again with them. For the same reason
+//! [`ConsoleRecord`] holds its model boxed: its code is the same whatever columns the model has.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::marker::PhantomData;
@@ -24,6 +30,8 @@ use crate::ast::{BinOp, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::exec::Erased;
 use crate::exec::{Current, Executor, Suits};
+use crate::facts::{facts, Facts};
+use crate::filter::AttrFilter;
 use crate::load::{Cardinality, Relation};
 use crate::model::{ColumnInfo, Model, Record, Writable};
 use crate::query::Query;
@@ -104,130 +112,232 @@ type Sets = Vec<(&'static str, Bind)>;
 
 /// What the console knows of a model: everything it does with one goes through this table.
 struct Kind {
-    name: &'static str,
-    table: &'static str,
-    columns: &'static [ColumnInfo],
-    lock_version: Option<&'static str>,
+    facts: &'static Facts,
     /// The types of a record and of a query in a script.
-    record: fn() -> TypeId,
-    query: fn() -> TypeId,
+    record: TypeId,
+    query: TypeId,
     /// `M::query()` with its default scope, without the eager loads the model declares: the
     /// console reads associations when a script asks for them.
     plain: fn() -> SelectAst,
     /// The query of a script value that is one, and back.
     select: fn(&Dynamic) -> Option<SelectAst>,
     wrap: fn(SelectAst) -> Dynamic,
-    /// The record of a row.
-    found: fn(&Row) -> crate::Result<Dynamic>,
-    /// The query for the first or the last row.
-    end: fn(SelectAst, bool) -> SelectAst,
+    /// The record of a row, and the script value that holds one.
+    found: fn(&Row) -> crate::Result<Box<dyn AnyModel>>,
+    hold: fn(Held) -> Dynamic,
     /// Runs the function on a script value that is a record; `false` when it is not one.
-    see: fn(&Dynamic, &mut dyn FnMut(&dyn AnyRecord)) -> bool,
-    edit: fn(&mut Dynamic, &mut dyn FnMut(&mut dyn AnyRecord)) -> bool,
-    /// Whether `filter_attributes` hides a field.
-    hides: fn(&str) -> bool,
+    see: fn(&Dynamic, &mut dyn FnMut(&Held)) -> bool,
+    edit: fn(&mut Dynamic, &mut dyn FnMut(&mut Held)) -> bool,
+    filters: fn() -> Option<&'static [AttrFilter]>,
 }
 
-/// The [`Kind`] of every model.
-trait Kinded {
-    const KIND: &'static Kind;
+impl std::ops::Deref for Kind {
+    type Target = Facts;
+
+    fn deref(&self) -> &Facts {
+        self.facts
+    }
+}
+
+/// The [`Kind`] of every model, and the functions in it.
+trait Kinded: Model {
+    fn kind() -> &'static Kind;
+    fn plain() -> SelectAst;
+    fn select(value: &Dynamic) -> Option<SelectAst>;
+    fn wrap(ast: SelectAst) -> Dynamic;
+    fn found(row: &Row) -> crate::Result<Box<dyn AnyModel>>;
+    fn hold(record: Held) -> Dynamic;
+    fn see(value: &Dynamic, f: &mut dyn FnMut(&Held)) -> bool;
+    fn edit(value: &mut Dynamic, f: &mut dyn FnMut(&mut Held)) -> bool;
 }
 
 impl<M: Model> Kinded for M {
-    const KIND: &'static Kind = &Kind {
-        name: M::NAME,
-        table: M::TABLE,
-        columns: M::COLUMNS,
-        lock_version: M::LOCK_VERSION,
-        record: TypeId::of::<ConsoleRecord<M>>,
-        query: TypeId::of::<ConsoleQuery<M>>,
-        plain: || M::query().into_ast(),
-        select: |value| Some(value.read_lock::<ConsoleQuery<M>>()?.0.clone().into_ast()),
-        wrap: |ast| Dynamic::from(ConsoleQuery::<M>(Query::from_ast(ast))),
-        found: |row| Ok(Dynamic::from(ConsoleRecord::new(M::__found(row, 0)?))),
-        end: |mut ast, last| {
-            crate::query::default_order(crate::facts::facts::<M>(), &mut ast);
-            if last {
-                return crate::query::reversed_window(crate::facts::facts::<M>(), ast, 1, 0);
+    fn kind() -> &'static Kind {
+        const {
+            &Kind {
+                facts: facts::<M>(),
+                record: TypeId::of::<ConsoleRecord<M>>(),
+                query: TypeId::of::<ConsoleQuery<M>>(),
+                plain: <M as Kinded>::plain,
+                select: <M as Kinded>::select,
+                wrap: <M as Kinded>::wrap,
+                found: <M as Kinded>::found,
+                hold: <M as Kinded>::hold,
+                see: <M as Kinded>::see,
+                edit: <M as Kinded>::edit,
+                filters: M::__filters,
             }
-            ast.cap(1);
-            ast
-        },
-        see: |value, f| match value.read_lock::<ConsoleRecord<M>>() {
+        }
+    }
+
+    fn plain() -> SelectAst {
+        M::query().into_ast()
+    }
+
+    fn select(value: &Dynamic) -> Option<SelectAst> {
+        match value.read_lock::<ConsoleQuery<M>>() {
+            Some(query) => Some(query.ast.clone()),
+            None => None,
+        }
+    }
+
+    fn wrap(ast: SelectAst) -> Dynamic {
+        Dynamic::from(ConsoleQuery::<M> {
+            ast,
+            _model: PhantomData,
+        })
+    }
+
+    fn found(row: &Row) -> crate::Result<Box<dyn AnyModel>> {
+        match M::__found(row, 0) {
+            Ok(record) => Ok(Box::new(record)),
+            Err(failed) => Err(failed),
+        }
+    }
+
+    fn hold(held: Held) -> Dynamic {
+        Dynamic::from(ConsoleRecord::<M> {
+            held,
+            _model: PhantomData,
+        })
+    }
+
+    fn see(value: &Dynamic, f: &mut dyn FnMut(&Held)) -> bool {
+        match value.read_lock::<ConsoleRecord<M>>() {
             Some(record) => {
-                f(&*record);
+                f(&record.held);
                 true
             }
             None => false,
-        },
-        edit: |value, f| match value.write_lock::<ConsoleRecord<M>>() {
+        }
+    }
+
+    fn edit(value: &mut Dynamic, f: &mut dyn FnMut(&mut Held)) -> bool {
+        match value.write_lock::<ConsoleRecord<M>>() {
             Some(mut record) => {
-                f(&mut *record);
+                f(&mut record.held);
                 true
             }
             None => false,
-        },
-        hides: |field| crate::filter::Active::<M>::of().shown(field, &()).is_some(),
-    };
+        }
+    }
 }
 
-/// A [`ConsoleRecord`] of any model, by the position of its columns.
-trait AnyRecord {
+/// A record of any model, by the position of its columns.
+trait AnyModel: Any {
+    fn bind(&self, at: usize) -> Option<Bind>;
+    /// A copy with the columns set.
+    fn with(&self, sets: &[(&'static str, Bind)]) -> Box<dyn AnyModel>;
+    fn copy(&self) -> Box<dyn AnyModel>;
+    fn text(&self) -> String;
+}
+
+impl<M: Model> AnyModel for M {
+    fn bind(&self, at: usize) -> Option<Bind> {
+        self.__bind_at(at)
+    }
+
+    fn with(&self, sets: &[(&'static str, Bind)]) -> Box<dyn AnyModel> {
+        Box::new(self.__with_binds(sets))
+    }
+
+    fn copy(&self) -> Box<dyn AnyModel> {
+        Box::new(self.clone())
+    }
+
+    fn text(&self) -> String {
+        self.inspect()
+    }
+}
+
+/// What a [`ConsoleRecord`] holds.
+struct Held {
+    /// The record as the script sees it, with its assignments.
+    record: Box<dyn AnyModel>,
+    /// The row as it was read or last saved: what `save` compares with, and whose
+    /// `lock_version` it checks.
+    stored: Box<dyn AnyModel>,
+}
+
+impl Clone for Held {
+    fn clone(&self) -> Self {
+        Self {
+            record: self.record.copy(),
+            stored: self.stored.copy(),
+        }
+    }
+}
+
+impl Held {
+    fn new(record: Box<dyn AnyModel>) -> Self {
+        Self {
+            stored: record.copy(),
+            record,
+        }
+    }
+
     /// The column as the script sees it.
-    fn now(&self, at: usize) -> Option<Bind>;
+    fn now(&self, at: usize) -> Option<Bind> {
+        self.record.bind(at)
+    }
+
     /// The column as it is stored.
-    fn was(&self, at: usize) -> Option<Bind>;
+    fn was(&self, at: usize) -> Option<Bind> {
+        self.stored.bind(at)
+    }
+
     /// Sets the columns, when `keep` agrees with what the one at `at` then holds.
     fn set(
         &mut self,
         sets: &[(&'static str, Bind)],
         at: usize,
         keep: &dyn Fn(Option<&Bind>) -> bool,
-    ) -> bool;
-    /// Moves what `save` compares with.
-    fn rebase(&mut self, sets: &[(&'static str, Bind)]);
-    fn inspect(&self) -> String;
-}
-
-/// A record in a script.
-#[derive(Clone, Debug)]
-pub struct ConsoleRecord<M: Model> {
-    /// The record as the script sees it, with its assignments.
-    record: M,
-    /// The row as it was read or last saved: what `save` compares with, and whose
-    /// `lock_version` it checks.
-    stored: M,
-}
-
-impl<M: Model> AnyRecord for ConsoleRecord<M> {
-    fn now(&self, at: usize) -> Option<Bind> {
-        self.record.__bind_at(at)
-    }
-
-    fn was(&self, at: usize) -> Option<Bind> {
-        self.stored.__bind_at(at)
-    }
-
-    fn set(
-        &mut self,
-        sets: &[(&'static str, Bind)],
-        at: usize,
-        keep: &dyn Fn(Option<&Bind>) -> bool,
     ) -> bool {
-        let record = self.record.__with_binds(sets);
-        let kept = keep(record.__bind_at(at).as_ref());
+        let record = self.record.with(sets);
+        let kept = keep(record.bind(at).as_ref());
         if kept {
             self.record = record;
         }
         kept
     }
 
+    /// Moves what `save` compares with.
     fn rebase(&mut self, sets: &[(&'static str, Bind)]) {
-        self.stored = self.stored.__with_binds(sets);
+        self.stored = self.stored.with(sets);
     }
 
     fn inspect(&self) -> String {
-        self.record.inspect()
+        self.record.text()
+    }
+}
+
+/// The record of `held`, which is one of `M`.
+fn model<M: Model>(held: &dyn AnyModel) -> &M {
+    let held: &dyn Any = held;
+    held.downcast_ref().expect("a record holds its own model")
+}
+
+/// A record in a script.
+pub struct ConsoleRecord<M: Model> {
+    held: Held,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for ConsoleRecord<M> {
+    fn clone(&self) -> Self {
+        Self {
+            held: self.held.clone(),
+            _model: PhantomData,
+        }
+    }
+}
+
+impl<M: Model> std::fmt::Debug for ConsoleRecord<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConsoleRecord")
+            .field("record", self.record())
+            .field("stored", model::<M>(&*self.held.stored))
+            .finish()
     }
 }
 
@@ -235,19 +345,20 @@ impl<M: Model> ConsoleRecord<M> {
     #[must_use]
     pub fn new(record: M) -> Self {
         Self {
-            stored: record.clone(),
-            record,
+            held: Held::new(Box::new(record)),
+            _model: PhantomData,
         }
     }
 
     #[must_use]
-    pub const fn record(&self) -> &M {
-        &self.record
+    pub fn record(&self) -> &M {
+        model(&*self.held.record)
     }
 
     /// Runs `f` on the record; what it changes is what the script sees, and what `save` writes.
-    pub const fn record_mut(&mut self) -> &mut M {
-        &mut self.record
+    pub fn record_mut(&mut self) -> &mut M {
+        let record: &mut dyn Any = &mut *self.held.record;
+        record.downcast_mut().expect("a record holds its own model")
     }
 
     /// After a method that took `&mut self`: what it wrote to the row is now stored. The row is
@@ -257,12 +368,12 @@ impl<M: Model> ConsoleRecord<M> {
     /// # Errors
     /// When the row cannot be read.
     pub fn written(&mut self) -> ScriptResult<()> {
-        written(M::KIND, self)
+        written(M::kind(), &mut self.held)
     }
 }
 
 /// [`ConsoleRecord::written`].
-fn written(kind: &'static Kind, record: &mut dyn AnyRecord) -> ScriptResult<()> {
+fn written(kind: &'static Kind, record: &mut Held) -> ScriptResult<()> {
     let mut ast = (kind.plain)();
     for (at, info) in kind.columns.iter().enumerate() {
         if info.primary_key {
@@ -298,22 +409,18 @@ fn written(kind: &'static Kind, record: &mut dyn AnyRecord) -> ScriptResult<()> 
 
 impl Kind {
     /// `f` of a script value that is a record of this model.
-    fn with<T>(&self, value: &Dynamic, f: impl FnOnce(&dyn AnyRecord) -> T) -> Option<T> {
+    fn with<T>(&self, value: &Dynamic, f: impl FnOnce(&Held) -> T) -> Option<T> {
         let (mut f, mut out) = (Some(f), None);
         (self.see)(value, &mut |record| out = f.take().map(|f| f(record)));
         out
     }
 
     /// [`with`](Self::with) for the receiver of a method, which the engine picked by its type.
-    fn of<T>(&self, it: &Dynamic, f: impl FnOnce(&dyn AnyRecord) -> T) -> ScriptResult<T> {
+    fn of<T>(&self, it: &Dynamic, f: impl FnOnce(&Held) -> T) -> ScriptResult<T> {
         self.with(it, f).ok_or_else(|| self.not_one(it))
     }
 
-    fn change<T>(
-        &self,
-        it: &mut Dynamic,
-        f: impl FnOnce(&mut dyn AnyRecord) -> T,
-    ) -> ScriptResult<T> {
+    fn change<T>(&self, it: &mut Dynamic, f: impl FnOnce(&mut Held) -> T) -> ScriptResult<T> {
         let (mut f, mut out) = (Some(f), None);
         (self.edit)(it, &mut |record| out = f.take().map(|f| f(record)));
         out.ok_or_else(|| self.not_one(it))
@@ -335,7 +442,8 @@ impl Kind {
             let bind = |record: &Dynamic, column: &str| {
                 self.with(record, |record| record.now(self.index(column)?))?
             };
-            crate::query::fetch_as(ast, self.name, &self.found, &bind, &db).await
+            let found = |row: &Row| Ok((self.hold)(Held::new((self.found)(row)?)));
+            crate::query::fetch_as(ast, self.name, &found, &bind, &db).await
         })
     }
 
@@ -345,8 +453,15 @@ impl Kind {
         Ok(self.load(ast)?.into_iter().next().unwrap_or(Dynamic::UNIT))
     }
 
-    fn end(&'static self, ast: SelectAst, last: bool) -> ScriptResult<Dynamic> {
-        let found = self.load((self.end)(ast, last))?.into_iter().next();
+    /// The first or the last row.
+    fn end(&'static self, mut ast: SelectAst, last: bool) -> ScriptResult<Dynamic> {
+        crate::query::default_order(self.facts, &mut ast);
+        if last {
+            ast = crate::query::reversed_window(self.facts, ast, 1, 0);
+        } else {
+            ast.cap(1);
+        }
+        let found = self.load(ast)?.into_iter().next();
         Ok(found.unwrap_or(Dynamic::UNIT))
     }
 
@@ -386,6 +501,11 @@ impl Kind {
             .ok_or_else(|| error(format!("{} has no column `{name}`", self.name)))
     }
 
+    /// Whether `filter_attributes` hides a field.
+    fn hides(&self, field: &str) -> bool {
+        crate::filter::hides(self.facts, (self.filters)(), field)
+    }
+
     /// Whether a script may not assign the column.
     fn is_fixed(&self, info: &ColumnInfo) -> bool {
         info.primary_key || info.readonly || info.generated || self.lock_version == Some(info.name)
@@ -395,7 +515,7 @@ impl Kind {
 /// Assigns a column, refusing a value the model's field cannot hold.
 fn assign(
     kind: &Kind,
-    record: &mut dyn AnyRecord,
+    record: &mut Held,
     info: &'static ColumnInfo,
     value: &Dynamic,
 ) -> ScriptResult<()> {
@@ -427,7 +547,7 @@ fn assign(
 }
 
 /// The columns that differ from the stored row.
-fn changes(kind: &Kind, record: &dyn AnyRecord) -> Sets {
+fn changes(kind: &Kind, record: &Held) -> Sets {
     kind.columns
         .iter()
         .enumerate()
@@ -441,7 +561,7 @@ fn changes(kind: &Kind, record: &dyn AnyRecord) -> Sets {
 }
 
 /// The column as the script reads it: an encrypted one as its plaintext.
-fn read(kind: &Kind, record: &dyn AnyRecord, at: usize, info: &ColumnInfo) -> Dynamic {
+fn read(kind: &Kind, record: &Held, at: usize, info: &ColumnInfo) -> Dynamic {
     if is_opaque(kind, info) {
         return "[FILTERED]".into();
     }
@@ -455,7 +575,7 @@ fn read(kind: &Kind, record: &dyn AnyRecord, at: usize, info: &ColumnInfo) -> Dy
 }
 
 /// The columns as a script map, with filtered and encrypted ones masked.
-fn attributes(kind: &Kind, record: &dyn AnyRecord) -> Map {
+fn attributes(kind: &Kind, record: &Held) -> Map {
     kind.columns
         .iter()
         .enumerate()
@@ -463,7 +583,7 @@ fn attributes(kind: &Kind, record: &dyn AnyRecord) -> Map {
             let value = record.now(at).map_or(Dynamic::UNIT, |bind| {
                 let null = matches!(bind, Bind::Null(_));
                 if is_opaque(kind, info)
-                    || !null && (info.encryption.is_some() || (kind.hides)(info.field))
+                    || !null && (info.encryption.is_some() || kind.hides(info.field))
                 {
                     "[FILTERED]".into()
                 } else {
@@ -491,7 +611,7 @@ fn pluck(kind: &'static Kind, ast: SelectAst, columns: &[Dynamic]) -> ScriptResu
                 .ok_or_else(|| error(format!("{} has no column `{name}`", kind.name)))
         })
         .collect::<ScriptResult<Vec<_>>>()?;
-    let values = |record: &dyn AnyRecord| match columns.as_slice() {
+    let values = |record: &Held| match columns.as_slice() {
         [(at, info)] => read(kind, record, *at, info),
         several => several
             .iter()
@@ -604,13 +724,27 @@ fn matched_binds(kind: &Kind, info: &ColumnInfo, value: &Dynamic) -> ScriptResul
 }
 
 /// A query in a script: the dynamic query value.
-#[derive(Clone)]
-pub struct ConsoleQuery<M: Model>(Query<M>);
+pub struct ConsoleQuery<M: Model> {
+    ast: SelectAst,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for ConsoleQuery<M> {
+    fn clone(&self) -> Self {
+        Self {
+            ast: self.ast.clone(),
+            _model: PhantomData,
+        }
+    }
+}
 
 impl<M: Model> ConsoleQuery<M> {
     #[must_use]
-    pub const fn new(query: Query<M>) -> Self {
-        Self(query)
+    pub fn new(query: Query<M>) -> Self {
+        Self {
+            ast: query.into_ast(),
+            _model: PhantomData,
+        }
     }
 }
 
@@ -619,7 +753,7 @@ impl<M: Model> IntoIterator for ConsoleQuery<M> {
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        match M::KIND.load(self.0.into_ast()) {
+        match M::kind().load(self.ast) {
             Ok(records) => records
                 .into_iter()
                 .filter_map(|record| record.try_cast().map(Ok))
@@ -872,23 +1006,74 @@ struct Registering<'e> {
 /// What a `writable` model does with its rows.
 struct Writes {
     defaults: fn() -> Sets,
-    /// The row of a record, to write to, and a record of what was then stored.
-    edited: fn(&Dynamic) -> Option<Edited>,
-    saved: fn(Edited) -> crate::Result<Dynamic>,
-    /// Puts a record in the place of another.
-    put: fn(&mut Dynamic, Dynamic),
-    doomed: fn(&Dynamic) -> Option<Doomed>,
+    /// The row of a record, to write to, and the record of what was then stored.
+    edited: fn(&dyn AnyModel) -> Edited,
+    saved: fn(Edited) -> crate::Result<Box<dyn AnyModel>>,
+    doomed: fn(&dyn AnyModel) -> Doomed,
     made: fn(Sets) -> (Made, Sets),
-    created: fn(Made) -> crate::Result<Dynamic>,
+    created: fn(Made) -> crate::Result<Box<dyn AnyModel>>,
+}
+
+/// The functions of [`Writes`], for the models that have them.
+trait Stored: Record + Writable {
+    fn edited(stored: &dyn AnyModel) -> Edited;
+    fn saved(row: Edited) -> crate::Result<Box<dyn AnyModel>>;
+    fn doomed(record: &dyn AnyModel) -> Doomed;
+    fn made(values: Sets) -> (Made, Sets);
+    fn created(row: Made) -> crate::Result<Box<dyn AnyModel>>;
+}
+
+impl<M: Record + Writable> Stored for M {
+    fn edited(stored: &dyn AnyModel) -> Edited {
+        Edited::new(model::<M>(stored).clone())
+    }
+
+    fn saved(row: Edited) -> crate::Result<Box<dyn AnyModel>> {
+        match row.into_record::<M>() {
+            Ok(record) => Ok(Box::new(record)),
+            Err(failed) => Err(failed),
+        }
+    }
+
+    fn doomed(record: &dyn AnyModel) -> Doomed {
+        Doomed::new(model::<M>(record))
+    }
+
+    fn made(values: Sets) -> (Made, Sets) {
+        Made::new::<M>(values)
+    }
+
+    fn created(row: Made) -> crate::Result<Box<dyn AnyModel>> {
+        match row.into_record::<M>() {
+            Ok(record) => Ok(Box::new(record)),
+            Err(failed) => Err(failed),
+        }
+    }
+}
+
+/// The query for a record's association, `None` when its key is `NULL`.
+trait Related: Relation {
+    fn related(owner: &dyn AnyModel) -> Option<SelectAst>;
+}
+
+impl<R: Relation> Related for R {
+    fn related(owner: &dyn AnyModel) -> Option<SelectAst> {
+        let owner = model::<R::Source>(owner);
+        let key = R::source_key(owner)?;
+        Some(crate::query::related_query_of::<R>(owner, &key).into_ast())
+    }
 }
 
 impl<'e, M: Model> Registration<'e, M> {
     /// Starts on the model `name` (`"Post"`): its record type and columns.
     pub fn new(engine: &'e mut Engine, name: &'static str) -> Self {
-        engine.register_type_with_name::<ConsoleRecord<M>>(name);
-        engine.register_type_with_name::<ConsoleQuery<M>>(&format!("{name}Query"));
+        engine.register_type_with_name_raw(std::any::type_name::<ConsoleRecord<M>>(), name);
+        engine.register_type_with_name_raw(
+            std::any::type_name::<ConsoleQuery<M>>(),
+            format!("{name}Query"),
+        );
         Self {
-            model: Registering::new(engine, name, M::KIND),
+            model: Registering::new(engine, name, M::kind()),
             _model: PhantomData,
         }
     }
@@ -904,16 +1089,12 @@ impl<'e, M: Model> Registration<'e, M> {
         self.model.relation(
             R::NAME,
             <R::Card as Cardinality>::SINGLE,
-            <R::Target as Kinded>::KIND,
-            |it| {
-                let it = it.read_lock::<ConsoleRecord<M>>()?;
-                let key = R::source_key(&it.record)?;
-                Some(crate::query::related_query_of::<R>(&it.record, &key).into_ast())
-            },
+            <R::Target as Kinded>::kind(),
+            <R as Related>::related,
         );
         if R::KIND == "belongs_to" {
             self.model
-                .parent(R::NAME, <R::Target as Kinded>::KIND, R::hops());
+                .parent(R::NAME, <R::Target as Kinded>::kind(), R::hops());
         }
     }
 
@@ -1036,23 +1217,11 @@ where
     pub fn writable(&mut self, defaults: fn() -> Vec<(&'static str, Bind)>) {
         self.model.writable(Writes {
             defaults,
-            // The row as this record read it is the baseline, so a `lock_version` refuses a
-            // stale write.
-            edited: |it| {
-                let stored = it.read_lock::<ConsoleRecord<M>>()?.stored.clone();
-                Some(Edited::new(stored))
-            },
-            saved: |row| Ok(Dynamic::from(ConsoleRecord::<M>::new(row.into_record()?))),
-            put: |it, record| {
-                if let (Some(mut it), Some(record)) =
-                    (it.write_lock::<ConsoleRecord<M>>(), record.try_cast())
-                {
-                    *it = record;
-                }
-            },
-            doomed: |it| Some(Doomed::new(&it.read_lock::<ConsoleRecord<M>>()?.record)),
-            made: Made::new::<M>,
-            created: |row| Ok(Dynamic::from(ConsoleRecord::<M>::new(row.into_record()?))),
+            edited: <M as Stored>::edited,
+            saved: <M as Stored>::saved,
+            doomed: <M as Stored>::doomed,
+            made: <M as Stored>::made,
+            created: <M as Stored>::created,
         });
     }
 }
@@ -1119,13 +1288,7 @@ impl<'e> Registering<'e> {
         takes: &[TypeId],
         does: impl Fn(&mut Dynamic, &mut [&mut Dynamic]) -> ScriptResult<Dynamic> + 'static,
     ) {
-        method(
-            self.engine,
-            name,
-            (self.kind.record)(),
-            takes,
-            Box::new(does),
-        );
+        method(self.engine, name, self.kind.record, takes, Box::new(does));
     }
 
     /// Adds a method of the model's queries, given the query.
@@ -1139,7 +1302,7 @@ impl<'e> Registering<'e> {
         method(
             self.engine,
             name,
-            (kind.query)(),
+            kind.query,
             takes,
             Box::new(move |it, args| does(kind.query_of(it)?, args)),
         );
@@ -1160,14 +1323,17 @@ impl<'e> Registering<'e> {
         name: &'static str,
         single: bool,
         target: &'static Kind,
-        related: fn(&Dynamic) -> Option<SelectAst>,
+        related: fn(&dyn AnyModel) -> Option<SelectAst>,
     ) {
+        let kind = self.kind;
         self.on_record(name, &[], move |it, _| {
-            let query = related(it).unwrap_or_else(|| {
-                let mut none = (target.plain)();
-                none.match_nothing();
-                none
-            });
+            let query = kind
+                .of(it, |record| related(&*record.record))?
+                .unwrap_or_else(|| {
+                    let mut none = (target.plain)();
+                    none.match_nothing();
+                    none
+                });
             if single {
                 target.one(query)
             } else {
@@ -1308,7 +1474,7 @@ impl<'e> Registering<'e> {
         });
 
         let mut iterated = Module::new();
-        iterated.set_iter_result((kind.query)(), move |it| {
+        iterated.set_iter_result(kind.query, move |it| {
             match kind.query_of(&it).and_then(|ast| kind.load(ast)) {
                 Ok(records) => Box::new(records.into_iter().map(Ok)),
                 Err(failed) => Box::new(std::iter::once(Err(failed))),
@@ -1358,12 +1524,12 @@ impl<'e> Registering<'e> {
         let writes = Rc::new(writes);
         let with = writes.clone();
         self.on_record("save", &[], move |it, _| {
-            save(kind, &with, it)?;
+            kind.change(it, |record| save(kind, &with, record))??;
             Ok(true.into())
         });
         let (with, parents) = (writes.clone(), self.parents.clone());
         self.on_record("update", &[TypeId::of::<Map>()], move |it, args| {
-            let mut next = it.flatten_clone();
+            let mut next = kind.of(it, Held::clone)?;
             for given in given(kind, &parents, argument(args, 0)?)? {
                 let (name, value) = match given {
                     Given::One(name, value) => (name, value),
@@ -1371,20 +1537,26 @@ impl<'e> Registering<'e> {
                     Given::Any(name, _) => return Err(one_value(name)),
                 };
                 let info = kind.column(name)?;
-                kind.change(&mut next, |record| assign(kind, record, info, &value))??;
+                assign(kind, &mut next, info, &value)?;
             }
             save(kind, &with, &mut next)?;
-            (with.put)(it, next);
+            kind.change(it, |record| *record = next)?;
             Ok(true.into())
         });
         let with = writes.clone();
         self.on_record("destroy", &[], move |it, _| {
-            wait((with.doomed)(it).ok_or_else(|| kind.not_one(it))?.destroy())?;
+            wait(
+                kind.of(it, |record| (with.doomed)(&*record.record))?
+                    .destroy(),
+            )?;
             Ok(true.into())
         });
         let with = writes.clone();
         self.on_record("delete", &[], move |it, _| {
-            wait((with.doomed)(it).ok_or_else(|| kind.not_one(it))?.delete())?;
+            wait(
+                kind.of(it, |record| (with.doomed)(&*record.record))?
+                    .delete(),
+            )?;
             Ok(true.into())
         });
 
@@ -1409,8 +1581,11 @@ impl<'e> Registering<'e> {
             // In a transaction: a value the model cannot read back (an unknown enum label)
             // fails the insert's `RETURNING`, and no row is left behind.
             wait(async move {
-                db.transaction(async |tx| created(row.insert(values, Erased::new(tx)).await?))
-                    .await
+                db.transaction(async |tx| {
+                    let record = created(row.insert(values, Erased::new(tx)).await?)?;
+                    Ok::<_, crate::Error>((kind.hold)(Held::new(record)))
+                })
+                .await
             })
         });
     }
@@ -1428,14 +1603,15 @@ fn one_value(name: &str) -> Box<EvalAltResult> {
     error(format!("`{name}` takes one value"))
 }
 
-fn save(kind: &Kind, writes: &Writes, it: &mut Dynamic) -> ScriptResult<()> {
-    let sets = kind.of(it, |record| changes(kind, record))?;
+fn save(kind: &Kind, writes: &Writes, record: &mut Held) -> ScriptResult<()> {
+    let sets = changes(kind, record);
     if sets.is_empty() {
         return Ok(());
     }
-    let row = (writes.edited)(it).ok_or_else(|| kind.not_one(it))?;
+    // The row as this record read it is the baseline, so a `lock_version` refuses a stale write.
+    let row = (writes.edited)(&*record.stored);
     let saved = (writes.saved)(wait(row.update(sets))?).map_err(error)?;
-    (writes.put)(it, saved);
+    *record = Held::new(saved);
     Ok(())
 }
 
@@ -1446,7 +1622,7 @@ pub trait ConsoleValue {
 
 impl<M: Model> ConsoleValue for M {
     fn into_script(self) -> Dynamic {
-        Dynamic::from(ConsoleRecord::new(self))
+        M::hold(Held::new(Box::new(self)))
     }
 }
 
@@ -1474,7 +1650,7 @@ narrow_values!(i8, i16, i32, u8, u16, u32, u64, usize, isize);
 
 impl<M: Model> ConsoleValue for Query<M> {
     fn into_script(self) -> Dynamic {
-        Dynamic::from(ConsoleQuery::new(self))
+        M::wrap(self.into_ast())
     }
 }
 

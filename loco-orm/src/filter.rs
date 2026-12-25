@@ -219,6 +219,18 @@ impl<M: Model> Active<M> {
     }
 }
 
+/// Whether the filters in force, `own` ones or else the default ones, hide a field.
+#[cfg(feature = "console")]
+pub(crate) fn hides(
+    facts: &crate::facts::Facts,
+    own: Option<&'static [AttrFilter]>,
+    field: &str,
+) -> bool {
+    let default = own.map_or_else(default_filters, |_| None);
+    let filters = own.unwrap_or_else(|| default.as_ref().map_or(&[], |list| list.as_slice()));
+    !filters.is_empty() && shown_of(facts.type_id, facts.columns, filters, field, &()).is_some()
+}
+
 /// [`Active::shown`] once some filter is set.
 fn shown_of(
     model: TypeId,
