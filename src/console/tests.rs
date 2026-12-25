@@ -280,7 +280,7 @@ async fn with_session<T: Send + 'static>(
 ) -> T {
     let prepared = Prepared::new(ctx.clone(), mode).await.expect("prepares");
     on_console_thread(move || {
-        let mut session = prepared.session::<App>();
+        let mut session = prepared.session(crate::app::object::hooks_of::<App>());
         let out = f(&mut session);
         session.close();
         out
@@ -661,10 +661,17 @@ async fn read_only_refuses_whatever_way_a_handler_writes_and_says_why() {
         .await;
         let source = r#"app.get("/way/begin").status"#.to_string();
         let format = crate::cli::output::OutputFormat::Json;
-        let error = super::eval::<App>(ctx.clone(), source, Mode::ReadOnly, None, format)
-            .await
-            .err()
-            .expect("refused");
+        let error = super::eval(
+            crate::app::object::hooks_of::<App>(),
+            ctx.clone(),
+            source,
+            Mode::ReadOnly,
+            None,
+            format,
+        )
+        .await
+        .err()
+        .expect("refused");
         assert_eq!(error.exit, ExitCode::NeedsConfirmation);
         assert!(error.message.contains("INSERT"), "{}", error.message);
         with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
@@ -846,7 +853,8 @@ async fn a_refusal_of_eval_exits_3() {
             r#"try { sql("DELETE FROM console_posts") } catch { 1 }"#,
             r#"app.post("/posts", #{title: "b"}).status"#,
         ] {
-            let error = super::eval::<App>(
+            let error = super::eval(
+                crate::app::object::hooks_of::<App>(),
                 ctx.clone(),
                 source.to_string(),
                 Mode::ReadOnly,

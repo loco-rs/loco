@@ -96,7 +96,7 @@ impl<M: Model> Unsaved<M> {
             &self.binds,
             &self.extra,
             crate::inspect::listed::<M>().as_deref(),
-            &|_, s| s,
+            None,
         ))
     }
 
@@ -131,7 +131,7 @@ impl<M: Model> Unsaved<M> {
             &self.binds,
             &self.extra,
             None,
-            &|_, s| s,
+            None,
         ))
     }
 
@@ -139,8 +139,7 @@ impl<M: Model> Unsaved<M> {
     #[must_use]
     pub fn pretty_print(&self) -> String {
         let listed = crate::inspect::listed::<M>();
-        let lines =
-            crate::inspect::lines::<M>(&self.binds, &self.extra, listed.as_deref(), &|_, s| s);
+        let lines = crate::inspect::lines::<M>(&self.binds, &self.extra, listed.as_deref(), None);
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 

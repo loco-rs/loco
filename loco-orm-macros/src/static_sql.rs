@@ -111,6 +111,7 @@ pub fn static_sql_fn(
     let [insert_lite, insert_pg] = [false, true].map(|pg| insert(table, &inserted, columns, pg));
     let [update_lite, update_pg] = [false, true].map(|pg| update(table, key, &updated, pg));
     Some(quote! {
+        #[inline]
         fn __static_sql() -> ::core::option::Option<&'static #krate::model::StaticSql> {
             static SQL: #krate::model::StaticSql = #krate::model::StaticSql::new(
                 [#find_lite, #find_pg],

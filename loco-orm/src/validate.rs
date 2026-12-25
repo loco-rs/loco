@@ -861,9 +861,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     /// stored one. `None` for NULL, and for a value the write computes in SQL (`views + 1`).
     #[must_use]
     pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        self.draft
-            .effective(C::NAME)
-            .and_then(|bind| <C::Type as crate::types::SqlType>::from_bind(&bind))
+        self.draft.__core.current(C::NAME)
     }
 
     /// Whether this write sets the column (Rails `attribute_changed?` for a create or a changeset).
@@ -930,7 +928,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     where
         C::Type: Blank,
     {
-        if !self.draft.__unknown(column)
+        if !self.draft.__core.unknown(C::NAME)
             && let Some(kind) = presence(self.get(column).as_ref())
         {
             self.error_kind(column, kind);
@@ -957,7 +955,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
         C::Type: Measure,
     {
         use std::ops::Bound;
-        if self.draft.__unknown(column) {
+        if self.draft.__core.unknown(C::NAME) {
             return;
         }
         let bounds = LengthBounds {

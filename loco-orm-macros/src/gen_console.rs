@@ -41,6 +41,7 @@ impl Generator<'_> {
             #krate::__console_items! {
                 const _: () = {
                     impl #krate::console::ConsoleRegister for #model {
+                        #[inline]
                         fn register(engine: &mut #krate::console::rhai::Engine) {
                             #[allow(unused_imports)]
                             use #krate::console::model::NoHooks as _;
@@ -161,6 +162,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         #krate::__console_items! {
             impl #model {
                 #[doc(hidden)]
+                #[inline]
                 pub fn __console_methods(
                     __console: &mut #krate::console::model::Registration<'_, Self>,
                 ) {

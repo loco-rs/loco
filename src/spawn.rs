@@ -1,6 +1,6 @@
 //! [`spawn`]: `tokio::spawn` that keeps the caller's database, clock and app.
 
-use std::future::Future;
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use futures_util::future::Either;
 
@@ -44,38 +44,72 @@ where
     F::Output: Send + 'static,
 {
     // Each scope would hold a copy of it on the stack of the worker.
-    tokio::spawn(in_scopes_of_caller(Box::pin(fut)))
+    let fut = Box::pin(fut);
+    let caller = Caller::here();
+    // Boxed: tokio's own code for a task is then built per output, not per future.
+    let task: Pin<Box<dyn Future<Output = F::Output> + Send>> = Box::pin(async move {
+        let mut output = None;
+        caller
+            .run_boxed(Box::pin(async { output = Some(fut.await) }))
+            .await;
+        output.expect("the future has ended")
+    });
+    tokio::spawn(task)
 }
 
-/// `fut` in the scopes of the code running now.
-pub fn in_scopes_of_caller<F: Future>(fut: F) -> impl Future<Output = F::Output> + use<F> {
-    let clock = crate::clock::current();
-    let fut = execution::queued_by(execution::request_id(), fut);
+/// What [`spawn`] keeps of the code that calls it.
+pub struct Caller {
+    clock: Option<crate::clock::Clock>,
+    request_id: Option<Arc<str>>,
+    app: Option<Arc<crate::app::AppContext>>,
     #[cfg(loco_db)]
-    let db = loco_orm::Current::db();
+    db: Option<loco_orm::Db>,
     #[cfg(loco_db)]
-    let attachments = crate::attachments::scoped();
-    let app = crate::controller::scope::context();
-    // The scopes are entered in the task. `Either` and not an `async` block per
-    // scope: each of those holds the ones inside it twice.
-    async move {
+    attachments: Option<Arc<crate::attachments::Service>>,
+}
+
+impl Caller {
+    pub fn here() -> Self {
+        Self {
+            clock: crate::clock::current(),
+            request_id: execution::request_id(),
+            app: crate::controller::scope::context(),
+            #[cfg(loco_db)]
+            db: loco_orm::Current::db(),
+            #[cfg(loco_db)]
+            attachments: crate::attachments::scoped(),
+        }
+    }
+
+    /// [`run`](Self::run) without the type of the future, so an app compiles
+    /// none of the scopes.
+    fn run_boxed<'a>(
+        self,
+        fut: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.run(fut))
+    }
+
+    /// `fut` in the scopes of the caller. They are entered in the task.
+    /// `Either` and not an `async` block per scope: each of those holds the
+    /// ones inside it twice.
+    pub async fn run<F: Future>(self, fut: F) -> F::Output {
+        let run = execution::queued_by(self.request_id, fut);
         #[cfg(loco_db)]
-        let run = match &db {
-            Some(db) => Either::Left(db.scope(fut)),
-            None => Either::Right(fut),
+        let run = match &self.db {
+            Some(db) => Either::Left(db.scope(run)),
+            None => Either::Right(run),
         };
         #[cfg(loco_db)]
-        let run = match attachments {
+        let run = match self.attachments {
             Some(service) => Either::Left(service.scope(run)),
             None => Either::Right(run),
         };
-        #[cfg(not(loco_db))]
-        let run = fut;
-        let run = match app {
+        let run = match self.app {
             Some(app) => Either::Left(crate::controller::scope::with_context(app, run)),
             None => Either::Right(run),
         };
-        let run = match clock {
+        let run = match self.clock {
             Some(clock) => Either::Left(clock.scope(run)),
             None => Either::Right(run),
         };
@@ -87,7 +121,7 @@ pub fn in_scopes_of_caller<F: Future>(fut: F) -> impl Future<Output = F::Output>
 #[cfg(loco_db)]
 type Carrier = Box<dyn FnOnce(Work) -> Work + Send>;
 #[cfg(loco_db)]
-type Work = std::pin::Pin<Box<dyn Future<Output = ()> + Send>>;
+type Work = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The clock, attachments, route table, app and request of the code running now, for the
 /// callbacks of a transaction whose code is being dropped

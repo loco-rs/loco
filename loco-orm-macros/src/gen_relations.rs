@@ -14,8 +14,7 @@ impl Generator<'_> {
         decoys: &mut Vec<Tokens>,
         checks: &mut Vec<Tokens>,
     ) -> Result<()> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         for relation in self.relations {
             let name = &relation.name;
@@ -43,8 +42,8 @@ impl Generator<'_> {
             } else {
                 quote! {{
                     #[allow(unused_imports)]
-                    use #p::{KeyProbe, ViaKeyed, ViaNone};
-                    (&KeyProbe::<#target>::new()).key_column()
+                    use #p::ViaNone;
+                    #p::KeyProbe::<#target>::KEY_COLUMN
                 }}
             };
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
@@ -65,6 +64,7 @@ impl Generator<'_> {
                 let through_ty = quote!(<#through as #p::Relation>);
                 link_items = quote! {
                     const LINK_OWNER_SCOPED: bool = #through_ty::OWNER_SCOPED;
+                    #[inline]
                     fn link_owner_scope_ast(
                         __owner: &#model,
                     ) -> #p::LinkScope {
@@ -99,17 +99,22 @@ impl Generator<'_> {
                         quote!(),
                     ));
                 nested = quote! {
-                    fn nested_uses(
-                        __outer: ::core::option::Option<#p::UseContext>,
-                    ) -> ::std::vec::Vec<#p::AssociationUse> {
-                        let __context = __outer.unwrap_or(#p::UseContext::Through {
-                            association: #relation_name,
-                            model: <#model as #p::Model>::NAME,
-                        });
-                        #uses
-                    }
+                    const NESTED_USES: ::core::option::Option<#p::NestedUses> = {
+                        #[inline]
+                        fn __uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            #uses
+                        }
+                        ::core::option::Option::Some(__uses)
+                    };
                 };
                 chain_fn = quote! {
+                    #[inline]
                     fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
                         let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
                         #via_chain
@@ -282,6 +287,7 @@ impl Generator<'_> {
                                 fn part(&self) -> ::core::option::Option<__T>;
                             }
                             impl<__T, __F: #p::KeyField<__T>> __Component<__T> for __F {
+                                #[inline]
                                 fn part(&self) -> ::core::option::Option<__T> {
                                     #p::KeyField::<__T>::key_option(self)
                                 }
@@ -692,26 +698,26 @@ impl Generator<'_> {
             let through_merge = relation
                 .through
                 .as_ref()
-                .filter(|_| !relation.disable_joins)
+                .filter(|_| relation.goes_through())
                 .map(|through| {
                     quote! {
-                        fn link_scope_merge(
-                            __query: #p::Query<#target>,
-                            __owner: &#model,
-                        ) -> #p::Query<#target> {
-                            #p::through_owner_scope::<#through, #target>(__query, __owner)
-                        }
+                        const LINK_SCOPE_MERGE: ::core::option::Option<#p::OwnerScope<Self>> =
+                            #p::link_scope_merge::<#through, #target>();
                     }
                 });
             let owner_scope = relation.scope_with.as_ref().map(|scope| {
                 quote! {
-                    fn owner_scope(
-                        __query: #p::Query<#target>,
-                        __owner: &#model,
-                    ) -> #p::Query<#target> {
-                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
-                        #p::requery(__scope(__query, __owner))
-                    }
+                    const OWNER_SCOPE: ::core::option::Option<#p::OwnerScope<Self>> = {
+                        #[inline]
+                        fn __owner_scope(
+                            __query: #p::Query<#target>,
+                            __owner: &#model,
+                        ) -> #p::Query<#target> {
+                            let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
+                            #p::requery(__scope(__query, __owner))
+                        }
+                        ::core::option::Option::Some(__owner_scope)
+                    };
                 }
             });
             let owner_scoped_const = relation
@@ -895,12 +901,11 @@ impl Generator<'_> {
             ) {
                 (Some(column), true) => quote! {
                     const COUNTER_ACTIVE: bool = #active_flag;
-                    fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
+                    const COUNTER_CACHE: ::core::option::Option<#p::RelColumn> =
                         ::core::option::Option::Some(#p::RelColumn::new(
                             <#model as #p::Model>::TABLE,
                             #p::counter_column::<#model, _>(<#model>::#column),
-                        ))
-                    }
+                        ));
                 },
                 (Some(_), false) if relation.kind == RelationKind::BelongsTo && relation.touch => {
                     quote! {
@@ -911,8 +916,8 @@ impl Generator<'_> {
             };
             // A `through` read joins the middle table, so a query of the target over it may merge a
             // query of that table (`mary.related_through(Author::comments).merge_joined(..)`).
-            let through_scope = match (&relation.through, relation.disable_joins) {
-                (Some(through), false) => quote! {
+            let through_scope = match &relation.through {
+                Some(through) if relation.goes_through() => quote! {
                     impl #p::ThroughScope for #name {
                         type Scope = (#target, <#through as #p::Relation>::Target);
                     }
@@ -927,6 +932,7 @@ impl Generator<'_> {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
                         const ACTIVE: bool = #active;
+                        #[inline]
                         fn counter() -> &'static str {
                             #p::counter_column::<#model, _>(<#model>::#column)
                         }
@@ -947,9 +953,11 @@ impl Generator<'_> {
                     quote! {
                         impl #p::Counted for #name {
                             const ACTIVE: bool = <#through as #p::Counted>::ACTIVE;
+                            #[inline]
                             fn counter() -> &'static str {
                                 <#through as #p::Counted>::counter()
                             }
+                            #[inline]
                             fn live_count<E: #p::Executor>(
                                 key: &Self::Key,
                                 db: &E,
@@ -961,6 +969,15 @@ impl Generator<'_> {
                 }
                 _ => quote! {},
             };
+            let count_key = matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm)
+                .then(|| self.count_key(name))
+                .flatten()
+                .map(|key| {
+                    quote! {
+                        const COUNT_KEY: ::core::option::Option<&'static str> =
+                            ::core::option::Option::Some(#key);
+                    }
+                });
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -973,20 +990,21 @@ impl Generator<'_> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     #(#relation_consts)*
+                    #count_key
                     #counter_fn
-                    fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
-                        #assoc_pk
-                    }
-                    fn source_primary_key() -> ::core::option::Option<#p::RelColumn> {
+                    const ASSOCIATION_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = #assoc_pk;
+                    const SOURCE_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = {
                         #[allow(unused_imports)]
-                        use #p::{KeyProbe, ViaKeyed, ViaNone};
-                        (&KeyProbe::<#model>::new()).key_column()
-                    }
+                        use #p::ViaNone;
+                        #p::KeyProbe::<#model>::KEY_COLUMN
+                    };
                     #chain_fn
                     #(#callback_consts)*
+                    #[inline]
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #p::keyed_hops({ #hops }, #p::decode_key::<Self::Key>)
                     }
+                    #[inline]
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
@@ -1025,7 +1043,7 @@ impl Generator<'_> {
                 let limit_of = nested.limit_of.as_ref().map_or_else(|| quote!(), |f| quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);));
                 let reject_of = nested.reject_of.as_ref().map_or_else(|| quote!(), |f| quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);));
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
-                let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
+                let replace = dependent_tokens(p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
                     impl #p::NestedRel for #name {
                         const REPLACE: ::core::option::Option<#p::Dependent> = #replace;
@@ -1041,12 +1059,13 @@ impl Generator<'_> {
                 });
             }
             {
-                let dependent = dependent_tokens(&p, relation.dependent.as_ref(), "Restrict");
+                let dependent = dependent_tokens(p, relation.dependent.as_ref(), "Restrict");
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         // `counter_cache = col` on a `through` names the owner's count column, which
                         // a `dependent` unlink moves.
                         let counter_items = relation.counter_cache.as_ref().map_or_else(|| quote! {}, |cache_col| quote! {
+                                #[inline]
                                 fn counter() -> ::core::option::Option<&'static str> {
                                     ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#cache_col))
                                 }
@@ -1129,6 +1148,7 @@ impl Generator<'_> {
                     items.push(quote! {
                         impl #p::Assoc for #name {
                             type Proxy<'__a> = #proxy<'__a, #name>;
+                            #[inline]
                             fn __proxy(__owner: &#model) -> Self::Proxy<'_> {
                                 #proxy::<'_, #name>::__new(__owner)
                             }
@@ -1136,24 +1156,9 @@ impl Generator<'_> {
                     });
                 }
             }
-            items.push(self.has_trait(
-                name,
-                &quote!(#p::Include<#name, N>),
-                &quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
-                &quote!(N: #p::LoadSet<#target>),
-                &card,
-                &quote!(#p::Reached<#name, N>),
-            ));
+            items.push(self.has_trait(name, &card));
             if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
                 items.push(self.count_trait(name));
-            }
-            if matches!(
-                relation.kind,
-                RelationKind::BelongsTo | RelationKind::HasOne
-            ) && relation.through.is_none()
-            {
-                // The slot an `inverse_of` on the other side fills.
-                items.push(self.seeded_trait(name, target, &card));
             }
         }
         Ok(())

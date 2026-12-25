@@ -24,6 +24,9 @@ pub(crate) struct Facts {
     pub(crate) composite_order: &'static [&'static str],
     pub(crate) required: &'static [&'static str],
     pub(crate) required_as: &'static [(&'static str, &'static str, bool)],
+    /// The relations a new record must have ([`Model::PRESENT_RELATIONS`], [`Model::REQUIRED_RELATIONS`]).
+    pub(crate) present_relations: &'static [&'static str],
+    pub(crate) required_relations: &'static [&'static str],
     pub(crate) static_sql: fn() -> Option<&'static StaticSql>,
     pub(crate) type_id: TypeId,
 }
@@ -45,6 +48,8 @@ impl Facts {
             composite_order: M::COMPOSITE_ORDER,
             required: M::REQUIRED,
             required_as: M::REQUIRED_AS,
+            present_relations: M::PRESENT_RELATIONS,
+            required_relations: M::REQUIRED_RELATIONS,
             static_sql: M::__static_sql,
             type_id: TypeId::of::<M>(),
         }
@@ -52,6 +57,7 @@ impl Facts {
 }
 
 /// The facts of `M`, built by the compiler.
+#[inline(always)]
 pub(crate) const fn facts<M: Model>() -> &'static Facts {
     const { &Facts::new::<M>() }
 }

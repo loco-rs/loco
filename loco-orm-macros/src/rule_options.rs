@@ -233,7 +233,7 @@ pub fn bound(p: &Tokens, value: &Expr) -> Tokens {
 
 /// `message = ".."`: a string, or a function returning one (Rails' proc: it may take the record,
 /// and what failed). The tokens give a `&str` or a `&String`.
-pub fn message_value(p: &Tokens, col: &Tokens, value: &Expr) -> Result<Tokens> {
+pub fn message_value(p: &Tokens, column: &str, value: &Expr) -> Result<Tokens> {
     match value {
         Expr::Lit(_) => {
             let text = crate::string_value(value)?;
@@ -242,7 +242,7 @@ pub fn message_value(p: &Tokens, col: &Tokens, value: &Expr) -> Result<Tokens> {
         Expr::Closure(closure) if closure.inputs.len() == 2 => Ok(quote! {
             &::std::string::String::from(#p::validate::with_message_data(
                 __d,
-                #p::validate::column_name(#col),
+                #column,
                 #value,
             ))
         }),

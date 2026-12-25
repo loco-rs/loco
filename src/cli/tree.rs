@@ -7,8 +7,8 @@ use crate::say::say;
 use colored::Colorize;
 
 use crate::{
-    app::Hooks,
-    boot::drawn_routes,
+    app::object::AnyApp,
+    boot::drawn_routes_of,
     controller::{
         routing::{RouteFilter, RouteReport},
         RouteCheck, RouteTable,
@@ -24,12 +24,13 @@ pub enum RoutesFormat {
     Json,
 }
 
-pub fn show_list_endpoints<H: Hooks>(
+pub fn show_list_endpoints(
+    hooks: AnyApp,
     filter: &RouteFilter,
     expanded: bool,
     format: RoutesFormat,
 ) -> (serde_json::Value, RouteCheck) {
-    let routes = drawn_routes::<H>();
+    let routes = drawn_routes_of(hooks);
     let report = RouteReport::of(&RouteTable::from_routes(&routes)).filtered(filter);
     match (format, expanded) {
         (RoutesFormat::Json, _) => say!("{}", report.json()),

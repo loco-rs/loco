@@ -8,6 +8,7 @@ use std::{
 };
 
 use axum::Router;
+use futures_util::future::BoxFuture;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
@@ -15,7 +16,10 @@ use tracing::{debug, error, info, warn};
 use crate::db;
 use crate::say::say;
 use crate::{
-    app::{AppContext, Hooks, Initializer},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks, Initializer,
+    },
     banner::print_banner,
     bgworker, cache,
     config::{Config, WorkerMode},
@@ -94,8 +98,26 @@ pub async fn start<H: Hooks>(
     server_config: ServeParams,
     no_banner: bool,
 ) -> Result<()> {
+    start_of(hooks_of::<H>(), boot, server_config, no_banner).await
+}
+
+pub(crate) fn start_of(
+    hooks: AnyApp,
+    boot: BootResult,
+    server_config: ServeParams,
+    no_banner: bool,
+) -> BoxFuture<'static, Result<()>> {
+    Box::pin(start_in(hooks, boot, server_config, no_banner))
+}
+
+async fn start_in(
+    hooks: AnyApp,
+    boot: BootResult,
+    server_config: ServeParams,
+    no_banner: bool,
+) -> Result<()> {
     let scheduler = if boot.run_scheduler {
-        let scheduler = scheduler::<H>(&boot.app_context, None, None, None)?;
+        let scheduler = scheduler(hooks, &boot.app_context, None, None, None)?;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let handle = tokio::spawn(async move {
             let stop = async {
@@ -127,7 +149,7 @@ pub async fn start<H: Hooks>(
 
     match (router, worker) {
         (Some(router), None) => {
-            H::serve(router, &app_context, &server_config).await?;
+            hooks.serve(router, &app_context, &server_config).await?;
         }
         (Some(router), Some(tags)) => {
             if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
@@ -135,7 +157,7 @@ pub async fn start<H: Hooks>(
                 // An override of `Hooks::serve` may return without a signal.
                 let served = tokio::sync::Notify::new();
                 let serve = async {
-                    H::serve(router, &app_context, &server_config).await?;
+                    hooks.serve(router, &app_context, &server_config).await?;
                     served.notify_one();
                     Ok(())
                 };
@@ -150,7 +172,7 @@ pub async fn start<H: Hooks>(
                 };
                 tokio::try_join!(serve, work)?;
             } else {
-                H::serve(router, &app_context, &server_config).await?;
+                hooks.serve(router, &app_context, &server_config).await?;
             }
         }
         (None, Some(tags)) => {
@@ -162,7 +184,8 @@ pub async fn start<H: Hooks>(
 
             shutdown_signal().await;
             let hook = async {
-                let hook = await_shutdown_then_run_hook::<H>(&app_context, std::future::ready(()));
+                let hook =
+                    await_shutdown_then_run_hook(hooks, &app_context, std::future::ready(()));
                 if tokio::time::timeout(shutdown_limit(&app_context), hook)
                     .await
                     .is_err()
@@ -213,12 +236,15 @@ async fn finish_database_work(app_context: &AppContext) {
 /// "wait, then hook" sequence can be exercised in tests with an
 /// already-resolved `shutdown` future, instead of the real
 /// [`shutdown_signal`] (which blocks on OS signals).
-async fn await_shutdown_then_run_hook<H: Hooks>(
+async fn await_shutdown_then_run_hook(
+    hooks: AnyApp,
     app_context: &AppContext,
     shutdown: impl std::future::Future<Output = ()>,
 ) {
     shutdown.await;
-    app_context.db_scope(|| H::on_shutdown(app_context)).await;
+    app_context
+        .db_scope(|| hooks.on_shutdown(app_context))
+        .await;
 }
 
 fn start_queue_worker(app_context: &AppContext, tags: Vec<String>) -> Result<JoinHandle<()>> {
@@ -281,8 +307,26 @@ pub async fn run_task<H: Hooks>(
     task: Option<&String>,
     vars: &task::Vars,
 ) -> Result<()> {
+    run_task_of(hooks_of::<H>(), app_context, task, vars).await
+}
+
+pub(crate) fn run_task_of<'a>(
+    hooks: AnyApp,
+    app_context: &'a AppContext,
+    task: Option<&'a String>,
+    vars: &'a task::Vars,
+) -> BoxFuture<'a, Result<()>> {
+    Box::pin(run_task_in(hooks, app_context, task, vars))
+}
+
+async fn run_task_in(
+    hooks: AnyApp,
+    app_context: &AppContext,
+    task: Option<&String>,
+    vars: &task::Vars,
+) -> Result<()> {
     let mut tasks = Tasks::default();
-    H::tasks(&mut tasks);
+    hooks.tasks(&mut tasks);
 
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
@@ -313,7 +357,8 @@ fn has_schedule(app_context: &AppContext) -> bool {
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
-pub(crate) fn scheduler<H: Hooks>(
+pub(crate) fn scheduler(
+    hooks: AnyApp,
     app_context: &AppContext,
     config: Option<&PathBuf>,
     name: Option<String>,
@@ -327,10 +372,10 @@ pub(crate) fn scheduler<H: Hooks>(
     );
 
     let scheduler = match config_path {
-        Some(path) => Scheduler::from_config::<H>(path, &app_context.environment)?,
+        Some(path) => Scheduler::from_config_of(hooks, path, &app_context.environment)?,
         None => {
             if let Some(config) = &app_context.config.scheduler {
-                Scheduler::new::<H>(config, &app_context.environment)?
+                Scheduler::new_of(hooks, config, &app_context.environment)?
             } else {
                 return Err(Error::Scheduler(scheduler::Error::Empty));
             }
@@ -372,10 +417,39 @@ pub async fn run_scheduler<H: Hooks>(
     tag: Option<String>,
     list: bool,
 ) -> Result<()> {
+    run_scheduler_of(hooks_of::<H>(), app_context, config, name, tag, list).await
+}
+
+pub(crate) fn run_scheduler_of<'a>(
+    hooks: AnyApp,
+    app_context: &'a AppContext,
+    config: Option<&'a PathBuf>,
+    name: Option<String>,
+    tag: Option<String>,
+    list: bool,
+) -> BoxFuture<'a, Result<()>> {
+    Box::pin(run_scheduler_in(
+        hooks,
+        app_context,
+        config,
+        name,
+        tag,
+        list,
+    ))
+}
+
+async fn run_scheduler_in(
+    hooks: AnyApp,
+    app_context: &AppContext,
+    config: Option<&PathBuf>,
+    name: Option<String>,
+    tag: Option<String>,
+    list: bool,
+) -> Result<()> {
     let task_span = tracing::span!(tracing::Level::DEBUG, "scheduler_jobs");
     let _guard = task_span.enter();
 
-    let scheduler = scheduler::<H>(app_context, config, name, tag)?;
+    let scheduler = scheduler(hooks, app_context, config, name, tag)?;
     if list {
         say!("{scheduler}");
         Ok(())
@@ -516,10 +590,24 @@ fn refuse_old_seeds(root: &Path, from: &Path) -> Result<()> {
 ///
 /// Return an error when the given command fails.
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
+    run_db_of(hooks_of::<H>(), app_context, cmd).await
+}
+
+#[cfg(loco_db)]
+pub(crate) fn run_db_of(
+    hooks: AnyApp,
+    app_context: &AppContext,
+    cmd: RunDbCommand,
+) -> BoxFuture<'_, Result<()>> {
+    Box::pin(run_db_in(hooks, app_context, cmd))
+}
+
+#[cfg(loco_db)]
+async fn run_db_in(hooks: AnyApp, app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     // Migrations, seeds and the rest run with the app's database in scope, so
     // model code inside them finds it as a request would.
     app_context
-        .db_scope(|| Box::pin(run_db_scoped::<H>(app_context, cmd)))
+        .db_scope(|| Box::pin(run_db_scoped(hooks, app_context, cmd)))
         .await
 }
 
@@ -535,10 +623,10 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
 
 /// `db prepare`: create or migrate the database, and seed a new one.
 #[cfg(loco_db)]
-async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
-    let runs = db::cli_runs::<H>(&app_context.db);
+async fn prepare_database(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
+    let runs = db::cli_runs(hooks, &app_context.db);
     let prepared = runs
-        .finish(runs.migrator.prepare(H::schema(), db::IGNORED_TABLES))
+        .finish(runs.migrator.prepare(hooks.schema(), db::IGNORED_TABLES))
         .await?;
     if prepared.loaded {
         say!("Loaded the schema from `Hooks::schema`");
@@ -548,7 +636,9 @@ async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if prepared.first {
         let seeds = Path::new(SEED_DIR);
         refuse_old_seeds(Path::new(""), seeds)?;
-        let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
+        let seeded = app_context
+            .db_scope(|| hooks.seed(app_context, seeds))
+            .await;
         unless_no_seeds(seeded, seeds)?;
     }
     Ok(())
@@ -556,41 +646,42 @@ async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
 
 /// What every command that applies migrations does after them.
 #[cfg(loco_db)]
-async fn after_migrating<H: Hooks>(app_context: &AppContext) -> Result<()> {
+async fn after_migrating(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     db::say_unconverted_values(&app_context.db).await?;
     set_up_queue(app_context).await?;
-    crate::doctor::warn_of_schema::<H>(&app_context.db).await;
+    crate::doctor::warn_of_schema(hooks, &app_context.db).await;
     Ok(())
 }
 
 /// `db migrate --to`: down when the database is past `version`, else up.
 #[cfg(loco_db)]
-async fn migrate_to<H: Hooks>(app_context: &AppContext, version: i64) -> Result<()> {
-    let runs = db::cli_runs::<H>(&app_context.db);
+async fn migrate_to(hooks: AnyApp, app_context: &AppContext, version: i64) -> Result<()> {
+    let runs = db::cli_runs(hooks, &app_context.db);
     let migrator = &runs.migrator;
     if migrator.current_version().await?.unwrap_or(0) > version {
         runs.finish(migrator.down_to(version)).await?;
         return Ok(());
     }
     runs.finish(migrator.up_to(version)).await?;
-    after_migrating::<H>(app_context).await
+    after_migrating(hooks, app_context).await
 }
 
 /// `db migrate --up` and `--down`.
 #[cfg(loco_db)]
-async fn migrate_one<H: Hooks>(
+async fn migrate_one(
+    hooks: AnyApp,
     app_context: &AppContext,
     version: i64,
     direction: Direction,
 ) -> Result<()> {
-    let runs = db::cli_runs::<H>(&app_context.db);
+    let runs = db::cli_runs(hooks, &app_context.db);
     let migrator = &runs.migrator;
     let ran = runs
         .finish(migrator.run(version, direction))
         .await?
         .is_some();
     match direction {
-        Direction::Up if ran => after_migrating::<H>(app_context).await?,
+        Direction::Up if ran => after_migrating(hooks, app_context).await?,
         Direction::Up => say!("Nothing to do: migration {version} is already applied"),
         Direction::Down if ran => {}
         Direction::Down => say!("Nothing to do: migration {version} is not applied"),
@@ -600,8 +691,8 @@ async fn migrate_one<H: Hooks>(
 
 /// `db forward`: to the version `steps` migrations after the current one.
 #[cfg(loco_db)]
-async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Result<()> {
-    let runs = db::cli_runs::<H>(&app_context.db);
+async fn migrate_forward(hooks: AnyApp, app_context: &AppContext, steps: u32) -> Result<()> {
+    let runs = db::cli_runs(hooks, &app_context.db);
     let migrator = &runs.migrator;
     let current = migrator.current_version().await?.unwrap_or(0);
     let mut later: Vec<i64> = migrator
@@ -615,7 +706,7 @@ async fn migrate_forward<H: Hooks>(app_context: &AppContext, steps: u32) -> Resu
     later.truncate(steps as usize);
     if let Some(version) = later.last() {
         runs.finish(migrator.up_to(*version)).await?;
-        after_migrating::<H>(app_context).await?;
+        after_migrating(hooks, app_context).await?;
     }
     if left == 0 {
         say!("Nothing to apply: the last migration is applied");
@@ -640,7 +731,8 @@ fn say_redone(done: usize, asked: u32) {
 
 /// `db seed`.
 #[cfg(loco_db)]
-async fn run_seeds<H: Hooks>(
+async fn run_seeds(
+    hooks: AnyApp,
     app_context: &AppContext,
     from: &Path,
     reset: bool,
@@ -654,14 +746,14 @@ async fn run_seeds<H: Hooks>(
     }
 
     if dump {
-        H::dump(app_context, from).await?;
+        hooks.dump(app_context, from).await?;
     } else {
         if reset {
-            let runs = db::cli_runs::<H>(&app_context.db);
+            let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
         }
-        H::seed(app_context, from).await?;
+        hooks.seed(app_context, from).await?;
         finish_database_work(app_context).await;
     }
     Ok(())
@@ -687,52 +779,52 @@ async fn write_schema(app_context: &AppContext) -> Result<()> {
 
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
-async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
+async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
-            crate::doctor::check_migrations::<H>()?;
-            let runs = db::cli_runs::<H>(&app_context.db);
+            crate::doctor::check_migrations(hooks)?;
+            let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.up()).await?;
-            after_migrating::<H>(app_context).await?;
+            after_migrating(hooks, app_context).await?;
         }
         RunDbCommand::MigrateTo(version) => {
-            crate::doctor::check_migrations::<H>()?;
-            migrate_to::<H>(app_context, version).await?;
+            crate::doctor::check_migrations(hooks)?;
+            migrate_to(hooks, app_context, version).await?;
         }
         RunDbCommand::MigrateUp(version) => {
-            crate::doctor::check_migrations::<H>()?;
-            migrate_one::<H>(app_context, version, Direction::Up).await?;
+            crate::doctor::check_migrations(hooks)?;
+            migrate_one(hooks, app_context, version, Direction::Up).await?;
         }
         RunDbCommand::MigrateDown(version) => {
-            migrate_one::<H>(app_context, version, Direction::Down).await?;
+            migrate_one(hooks, app_context, version, Direction::Down).await?;
         }
         RunDbCommand::Forward(steps) => {
-            crate::doctor::check_migrations::<H>()?;
-            migrate_forward::<H>(app_context, steps).await?;
+            crate::doctor::check_migrations(hooks)?;
+            migrate_forward(hooks, app_context, steps).await?;
         }
         RunDbCommand::MigrateReset => {
-            crate::doctor::check_migrations::<H>()?;
-            let runs = db::cli_runs::<H>(&app_context.db);
+            crate::doctor::check_migrations(hooks)?;
+            let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
         }
         RunDbCommand::Version => {
-            let migrator = db::cli_migrator::<H>(&app_context.db);
+            let migrator = db::cli_migrator(hooks, &app_context.db);
             let version = migrator.current_version().await?;
             say!("Current version: {}", version.unwrap_or(0));
         }
         RunDbCommand::AbortIfPendingMigrations => {
-            crate::doctor::check_migrations::<H>()?;
-            db::cli_migrator::<H>(&app_context.db)
+            crate::doctor::check_migrations(hooks)?;
+            db::cli_migrator(hooks, &app_context.db)
                 .check_pending()
                 .await?;
         }
         RunDbCommand::Down(steps) => {
-            db::rollback::<H>(&app_context.db, steps).await?;
+            db::rollback(hooks, &app_context.db, steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            let runs = db::cli_runs::<H>(&app_context.db);
+            let runs = db::cli_runs(hooks, &app_context.db);
             let done = runs.finish(runs.migrator.redo(steps)).await?.len();
             // Each one went down and up.
             say_redone(done / 2, steps);
@@ -741,45 +833,45 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             // Before the reset empties the database.
             let seeds = Path::new(SEED_DIR);
             refuse_old_seeds(Path::new(""), seeds)?;
-            let runs = db::cli_runs::<H>(&app_context.db);
+            let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
-            unless_no_seeds(H::seed(app_context, seeds).await, seeds)?;
+            unless_no_seeds(hooks.seed(app_context, seeds).await, seeds)?;
             crate::attachments::finish_deletes().await;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
-            crate::doctor::check_migrations::<H>()?;
-            db::show_status::<H>(&app_context.db).await?;
+            crate::doctor::check_migrations(hooks)?;
+            db::show_status(hooks, &app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
-            db::check_imported::<H>(&app_context.db).await?;
-            H::truncate(app_context).await?;
+            db::check_imported_of(hooks, &app_context.db).await?;
+            hooks.truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
-            run_seeds::<H>(app_context, &from, reset, dump).await?;
+            run_seeds(hooks, app_context, &from, reset, dump).await?;
         }
         RunDbCommand::Schema => {
             write_schema(app_context).await?;
         }
         RunDbCommand::SchemaLoad => {
-            load_schema::<H>(app_context).await?;
+            load_schema(hooks, app_context).await?;
         }
         RunDbCommand::Prepare => {
-            prepare_database::<H>(app_context).await?;
+            prepare_database(hooks, app_context).await?;
         }
         RunDbCommand::FixturesLoad(from) => {
-            db::check_imported::<H>(&app_context.db).await?;
+            db::check_imported_of(hooks, &app_context.db).await?;
             must_be_folder(&from, "tests/fixtures")?;
             let loaded = db::load_fixtures(&app_context.db, &from).await?;
             say!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
         RunDbCommand::MigrationsImport { dry_run } => {
-            db::import_migrations::<H>(&app_context.db, dry_run).await?;
+            db::import_migrations(hooks, &app_context.db, dry_run).await?;
         }
         RunDbCommand::MigrationsRepair(mark) => {
-            db::repair::<H>(&app_context.db, mark).await?;
+            db::repair(hooks, &app_context.db, mark).await?;
         }
     }
     Ok(())
@@ -787,17 +879,17 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
 
 /// `db schema load`: empties the database and builds it from `Hooks::schema`.
 #[cfg(loco_db)]
-async fn load_schema<H: Hooks>(app_context: &AppContext) -> Result<()> {
+async fn load_schema(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     db::refuse_in_production(&app_context.environment, "db schema load")?;
-    let schema = H::schema().ok_or_else(|| {
+    let schema = hooks.schema().ok_or_else(|| {
         Error::string(&format!(
             "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
              which also returns it from `Hooks::schema` in src/app.rs"
         ))
     })?;
-    let runs = db::cli_runs::<H>(&app_context.db);
+    let runs = db::cli_runs(hooks, &app_context.db);
     runs.finish(runs.migrator.load_schema(schema)).await?;
-    if let Some(message) = db::unapplied_migrations::<H>(&app_context.db).await? {
+    if let Some(message) = db::unapplied_migrations_of(hooks, &app_context.db).await? {
         say!("Warning: the schema is older than the code. {message}");
     }
     set_up_queue(app_context).await
@@ -812,9 +904,26 @@ pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<AppContext> {
+    create_context_of(hooks_of::<H>(), environment, config).await
+}
+
+#[doc(hidden)]
+pub fn create_context_of(
+    hooks: AnyApp,
+    environment: &Environment,
+    config: Config,
+) -> BoxFuture<'_, Result<AppContext>> {
+    Box::pin(create_context_in(hooks, environment, config))
+}
+
+async fn create_context_in(
+    hooks: AnyApp,
+    environment: &Environment,
+    config: Config,
+) -> Result<AppContext> {
     #[cfg(feature = "cli")]
     crate::bgworker::in_process::set_limit(config.shutdown_timeout);
-    Box::pin(create_context_on::<H>(environment, config, Pinned::No)).await
+    Box::pin(create_context_on(hooks, environment, config, Pinned::No)).await
 }
 
 /// How the context's database is held.
@@ -876,9 +985,9 @@ impl Pinned {
 /// Warn about a configuration that works badly, and refuse one that cannot work.
 #[cfg_attr(
     not(feature = "auth"),
-    allow(clippy::unnecessary_wraps, clippy::extra_unused_type_parameters)
+    allow(unused_variables, clippy::unnecessary_wraps)
 )]
-fn check_context<H: Hooks>(ctx: &AppContext) -> Result<()> {
+fn check_context(hooks: AnyApp, ctx: &AppContext) -> Result<()> {
     if let Some(warning) = ctx.config.server.host_warning() {
         tracing::warn!("{warning}");
     }
@@ -893,7 +1002,7 @@ fn check_context<H: Hooks>(ctx: &AppContext) -> Result<()> {
     #[cfg(feature = "auth")]
     crate::auth::session_store::validate(&ctx.config)?;
     #[cfg(feature = "auth")]
-    ctx.shared_store.insert(H::authentication());
+    ctx.shared_store.insert(hooks.authentication());
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
     Ok(())
@@ -901,7 +1010,8 @@ fn check_context<H: Hooks>(ctx: &AppContext) -> Result<()> {
 
 /// [`create_context`], with `ctx.db` held as `pinned` says.
 #[doc(hidden)]
-pub async fn create_context_on<H: Hooks>(
+pub async fn create_context_on(
+    hooks: AnyApp,
     environment: &Environment,
     config: Config,
     pinned: Pinned,
@@ -967,7 +1077,7 @@ pub async fn create_context_on<H: Hooks>(
     // and error reports are filtered with the same list.
     crate::logger::filter::install(config.logger.filter_parameters.as_deref());
     #[cfg(loco_db)]
-    crate::logger::filter::add_encrypted_columns::<H>();
+    crate::logger::filter::add_encrypted_columns(hooks);
     crate::instrumentation::scrub::filter_panics();
     let errors = crate::error_reporter::ErrorReporter::new(config.errors.sinks.clone());
     #[cfg(loco_db)]
@@ -985,7 +1095,7 @@ pub async fn create_context_on<H: Hooks>(
     // Every process has the route table, not just the server: a task, a seed,
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.
-    let routes = route_table::<H>(&config);
+    let routes = route_table(hooks, &config);
     let ctx = AppContext::from(crate::app::Components {
         environment: environment.clone(),
         #[cfg(loco_db)]
@@ -1002,8 +1112,8 @@ pub async fn create_context_on<H: Hooks>(
         errors,
     });
 
-    check_context::<H>(&ctx)?;
-    crate::jobs::keep_listed::<H>(&ctx);
+    check_context(hooks, &ctx)?;
+    crate::jobs::keep_listed(hooks, &ctx);
 
     // Scoped to this app's database: there is no process default.
     #[cfg(loco_db)]
@@ -1013,14 +1123,14 @@ pub async fn create_context_on<H: Hooks>(
         let service = Arc::new(crate::attachments::Service::of(&ctx));
         let scope_db = ctx.db.clone();
         let ctx = service
-            .scope(scope_db.scope_with(|| H::after_context(ctx)))
+            .scope(scope_db.scope_with(|| hooks.after_context(ctx)))
             .await?;
         // `after_context` may have replaced the storage.
         crate::attachments::register(&ctx.db, Arc::new(crate::attachments::Service::of(&ctx)));
         ctx
     };
     #[cfg(not(loco_db))]
-    let ctx = H::after_context(ctx).await?;
+    let ctx = hooks.after_context(ctx).await?;
     // Last: `after_context` may have replaced the reporter.
     #[cfg(loco_db)]
     ctx.errors.take_unseen_scope_errors();
@@ -1039,19 +1149,37 @@ pub async fn create_app<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<BootResult> {
+    create_app_of(hooks_of::<H>(), mode, environment, config).await
+}
+
+pub(crate) fn create_app_of(
+    hooks: AnyApp,
+    mode: StartMode,
+    environment: &Environment,
+    config: Config,
+) -> BoxFuture<'_, Result<BootResult>> {
+    Box::pin(create_app_in(hooks, mode, environment, config))
+}
+
+async fn create_app_in(
+    hooks: AnyApp,
+    mode: StartMode,
+    environment: &Environment,
+    config: Config,
+) -> Result<BootResult> {
     crate::config::refuse_unsafe(&config, environment)?;
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
-    let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    let app_context = Box::pin(create_context_of(hooks, environment, config)).await?;
     // A bad `Hooks::middleware` anchor fails here, before the database is
     // migrated, not at the first request.
-    crate::controller::middleware::build_stack::<H>(&app_context)?;
+    crate::controller::middleware::build_stack_of(hooks, &app_context)?;
     #[cfg(loco_db)]
     app_context
         .db_scope(|| {
             Box::pin(async {
-                db::converge::<H>(&app_context, &app_context.config.database).await?;
-                crate::describe::models::<H>()
+                db::converge_of(hooks, &app_context, &app_context.config.database).await?;
+                crate::describe::models_of(hooks)
                     .report_wrong_keys(&app_context.db)
                     .await;
                 cache::converge(&app_context).await
@@ -1063,7 +1191,7 @@ pub async fn create_app<H: Hooks>(
         Box::pin(bgworker::converge(queue, config)).await?;
     }
 
-    Box::pin(run_app::<H>(&mode, app_context)).await
+    Box::pin(run_app_of(hooks, &mode, app_context)).await
 }
 
 /// Run the application with the  given mode
@@ -1071,7 +1199,21 @@ pub async fn create_app<H: Hooks>(
 ///
 /// When could not create the application, or in production when a secret or
 /// `server.hosts` is unsafe
-pub async fn run_app<H: Hooks>(
+pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Result<BootResult> {
+    run_app_of(hooks_of::<H>(), mode, app_context).await
+}
+
+#[doc(hidden)]
+pub fn run_app_of(
+    hooks: AnyApp,
+    mode: &StartMode,
+    app_context: AppContext,
+) -> BoxFuture<'_, Result<BootResult>> {
+    Box::pin(run_app_in(hooks, mode, app_context))
+}
+
+async fn run_app_in(
+    hooks: AnyApp,
     mode: &StartMode,
     mut app_context: AppContext,
 ) -> Result<BootResult> {
@@ -1081,11 +1223,13 @@ pub async fn run_app<H: Hooks>(
     }
     // A context made with the builder has no route table yet.
     if app_context.routes.is_empty() {
-        app_context.routes = route_table::<H>(&app_context.config);
+        app_context.routes = route_table(hooks, &app_context.config);
     }
-    app_context.db_scope(|| H::before_run(&app_context)).await?;
+    app_context
+        .db_scope(|| hooks.before_run(&app_context))
+        .await?;
     let initializers = app_context
-        .db_scope(|| H::initializers(&app_context))
+        .db_scope(|| hooks.initializers(&app_context))
         .await?;
 
     info!(
@@ -1101,7 +1245,7 @@ pub async fn run_app<H: Hooks>(
 
     let result: Result<BootResult> = match mode {
         StartMode::ServerOnly => {
-            let router = setup_routes::<H>(&app_context, &initializers).await?;
+            let router = setup_routes(hooks, &app_context, &initializers).await?;
             Ok(BootResult {
                 app_context,
                 router: Some(router),
@@ -1110,8 +1254,8 @@ pub async fn run_app<H: Hooks>(
             })
         }
         StartMode::ServerAndWorker => {
-            register_workers::<H>(&app_context).await?;
-            let router = setup_routes::<H>(&app_context, &initializers).await?;
+            register_workers(hooks, &app_context).await?;
+            let router = setup_routes(hooks, &app_context, &initializers).await?;
             Ok(BootResult {
                 app_context,
                 router: Some(router),
@@ -1120,7 +1264,7 @@ pub async fn run_app<H: Hooks>(
             })
         }
         StartMode::ServerAndScheduler => {
-            let router = setup_routes::<H>(&app_context, &initializers).await?;
+            let router = setup_routes(hooks, &app_context, &initializers).await?;
             Ok(BootResult {
                 app_context,
                 router: Some(router),
@@ -1129,8 +1273,8 @@ pub async fn run_app<H: Hooks>(
             })
         }
         StartMode::All => {
-            register_workers::<H>(&app_context).await?;
-            let router = setup_routes::<H>(&app_context, &initializers).await?;
+            register_workers(hooks, &app_context).await?;
+            let router = setup_routes(hooks, &app_context, &initializers).await?;
             // `--all` is everything the app has: with nothing scheduled, there
             // is no scheduler to start. `--scheduler` still insists on one.
             let run_scheduler = has_schedule(&app_context);
@@ -1142,7 +1286,7 @@ pub async fn run_app<H: Hooks>(
             })
         }
         StartMode::WorkerOnly { tags } => {
-            register_workers::<H>(&app_context).await?;
+            register_workers(hooks, &app_context).await?;
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -1151,7 +1295,7 @@ pub async fn run_app<H: Hooks>(
             })
         }
         StartMode::WorkerAndScheduler { tags } => {
-            register_workers::<H>(&app_context).await?;
+            register_workers(hooks, &app_context).await?;
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -1161,7 +1305,7 @@ pub async fn run_app<H: Hooks>(
         }
     };
     let result = result?;
-    crate::doctor::warn_at_boot::<H>(&result.app_context);
+    crate::doctor::warn_at_boot(hooks, &result.app_context);
     // `/up` answers 200 from here on.
     result
         .app_context
@@ -1171,22 +1315,30 @@ pub async fn run_app<H: Hooks>(
 }
 
 /// Sets up the application's routes based on the provided initializers and hooks.
-async fn setup_routes<H: Hooks>(
+async fn setup_routes(
+    hooks: AnyApp,
     app_context: &AppContext,
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
     app_context
-        .db_scope(|| setup_routes_scoped::<H>(app_context, initializers))
+        .db_scope(|| setup_routes_scoped(hooks, app_context, initializers))
         .await
 }
 
-async fn setup_routes_scoped<H: Hooks>(
+async fn setup_routes_scoped(
+    hooks: AnyApp,
     app_context: &AppContext,
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
-    let app = H::before_routes(app_context).await?;
-    let mounted = mount_routes::<H>(drawn_routes::<H>(), app_context.clone(), app, false)?;
-    let mut router = H::after_routes(mounted, app_context).await?;
+    let app = hooks.before_routes(app_context).await?;
+    let mounted = mount_routes(
+        hooks,
+        drawn_routes_of(hooks),
+        app_context.clone(),
+        app,
+        false,
+    )?;
+    let mut router = hooks.after_routes(mounted, app_context).await?;
 
     for initializer in initializers {
         router = initializer.after_routes(router, app_context).await?;
@@ -1203,7 +1355,7 @@ async fn setup_routes_scoped<H: Hooks>(
 }
 
 #[doc(hidden)]
-pub async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+pub async fn register_workers(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
@@ -1219,7 +1371,7 @@ pub async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> 
             app_context
                 .db_scope(|| async {
                     let mut jobs = crate::jobs::Jobs::new();
-                    H::jobs(&mut jobs);
+                    hooks.jobs(&mut jobs);
                     jobs.connect(queue, app_context).await
                 })
                 .await?;
@@ -1236,16 +1388,20 @@ pub async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> 
 /// own monitoring routes.
 #[must_use]
 pub fn drawn_routes<H: Hooks>() -> RouteSet {
+    drawn_routes_of(hooks_of::<H>())
+}
+
+pub(crate) fn drawn_routes_of(hooks: AnyApp) -> RouteSet {
     let mut routes = RouteSet::new();
-    H::routes(&mut routes);
+    hooks.routes(&mut routes);
     routes.with_framework_routes()
 }
 
 /// The table of [`drawn_routes`], building URLs on the configured host. It is
 /// drawn when it is first read: at start in a server or worker ([`run_app`]
 /// looks whether it is empty), in a command only if it builds a URL.
-fn route_table<H: Hooks>(config: &Config) -> RouteTable {
-    RouteTable::lazy(drawn_routes::<H>, config.server.full_url())
+fn route_table(hooks: AnyApp, config: &Config) -> RouteTable {
+    RouteTable::lazy(move || drawn_routes_of(hooks), config.server.full_url())
 }
 
 /// Serves `routes` alone the way boot serves an app's.
@@ -1260,16 +1416,26 @@ fn route_table<H: Hooks>(config: &Config) -> RouteTable {
 /// middleware cannot be built.
 pub fn build_router<H: Hooks>(
     routes: RouteSet,
+    ctx: AppContext,
+    app: Router<AppContext>,
+) -> Result<Router> {
+    build_router_of(hooks_of::<H>(), routes, ctx, app)
+}
+
+pub(crate) fn build_router_of(
+    hooks: AnyApp,
+    routes: RouteSet,
     mut ctx: AppContext,
     app: Router<AppContext>,
 ) -> Result<Router> {
     ctx.routes = RouteTable::from_routes(&routes).with_host(ctx.config.server.full_url());
-    mount_routes::<H>(routes, ctx, app, true)
+    mount_routes(hooks, routes, ctx, app, true)
 }
 
 /// Mounts `routes` on `app` behind the middleware stack, and in the scope of
 /// `ctx` if `scoped`. Without it the caller has to add it.
-fn mount_routes<H: Hooks>(
+fn mount_routes(
+    hooks: AnyApp,
     routes: RouteSet,
     ctx: AppContext,
     app: Router<AppContext>,
@@ -1291,7 +1457,7 @@ fn mount_routes<H: Hooks>(
     // layer added is the first a request meets ("LIFO"). The routes are the
     // core of the onion and come first here; the request id is among the last
     // because a request gets its id before anything else happens to it.
-    let layers = crate::controller::middleware::build_stack::<H>(&ctx)?.into_layers();
+    let layers = crate::controller::middleware::build_stack_of(hooks, &ctx)?.into_layers();
     // Always there, and around the whole configured stack: every handler,
     // extractor and middleware (the session store writes after the handler
     // returns) reads `clock::now()` off the app's clock, and the same goes for
@@ -1346,8 +1512,12 @@ pub struct MiddlewareInfo {
 /// # Errors
 /// When `Hooks::middleware` names a layer that is not in the stack.
 pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
+    list_middlewares_of(hooks_of::<H>(), ctx)
+}
+
+pub(crate) fn list_middlewares_of(hooks: AnyApp, ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
     // The layers are innermost first; the listing is outermost first.
-    Ok(crate::controller::middleware::build_stack::<H>(ctx)?
+    Ok(crate::controller::middleware::build_stack_of(hooks, ctx)?
         .into_layers()
         .iter()
         .rev()
@@ -1747,8 +1917,12 @@ mod tests {
 
         // An already-resolved future stands in for `shutdown_signal()`, so
         // the test doesn't have to wait on (or fake) an OS signal.
-        await_shutdown_then_run_hook::<ShutdownFlagHooks>(&app_context, std::future::ready(()))
-            .await;
+        await_shutdown_then_run_hook(
+            crate::app::object::hooks_of::<ShutdownFlagHooks>(),
+            &app_context,
+            std::future::ready(()),
+        )
+        .await;
 
         assert!(
             shutdown_hook_fired.load(Ordering::SeqCst),
@@ -1767,7 +1941,11 @@ mod tests {
             let _ = rx.await;
         };
 
-        let fut = await_shutdown_then_run_hook::<ShutdownFlagHooks>(&app_context, shutdown);
+        let fut = await_shutdown_then_run_hook(
+            crate::app::object::hooks_of::<ShutdownFlagHooks>(),
+            &app_context,
+            shutdown,
+        );
         futures_util::pin_mut!(fut);
 
         // Poll once: the shutdown future hasn't resolved yet, so the hook
@@ -1984,9 +2162,10 @@ mod tests {
         ] {
             let mut ctx = get_app_context().await;
             ctx.environment = environment;
-            let router = setup_routes_scoped::<BlockingHooks>(&ctx, &[])
-                .await
-                .unwrap();
+            let router =
+                setup_routes_scoped(crate::app::object::hooks_of::<BlockingHooks>(), &ctx, &[])
+                    .await
+                    .unwrap();
             let (log, _logging) = crate::server::tests::Log::collect();
             let request = axum::http::Request::get("/block?token=secret")
                 .body(axum::body::Body::empty())

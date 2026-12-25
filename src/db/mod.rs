@@ -10,6 +10,7 @@
 
 use std::{collections::HashMap, path::Path, time::Duration};
 
+use futures_util::future::BoxFuture;
 use loco_orm::{
     migrate::{DatabaseTasks, DbConfig, MigrationState, Migrator, Status},
     Db, Writable,
@@ -30,7 +31,10 @@ pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
 
 use crate::{
-    app::{AppContext, Hooks},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks,
+    },
     config, env_vars,
     environment::Environment,
     errors::Error,
@@ -427,8 +431,12 @@ fn redact(uri: &str) -> String {
 
 /// The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO.
 pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
+    migrator_of(hooks_of::<H>(), db)
+}
+
+pub(crate) fn migrator_of(hooks: AnyApp, db: &Db) -> Migrator<'_> {
     use loco_orm::migrate::Event;
-    Migrator::new(db, H::migrations()).on_event(|event| match event {
+    Migrator::new(db, hooks.migrations()).on_event(|event| match event {
         Event::MigrationStarted {
             version,
             name,
@@ -505,16 +513,16 @@ where
 }
 
 /// The migrator `cargo loco db` uses: one plain [`progress_line`] per migration on stdout.
-pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
-    with_progress(Migrator::new(db, H::migrations()), |line| {
+pub(crate) fn cli_migrator(hooks: AnyApp, db: &Db) -> Migrator<'_> {
+    with_progress(Migrator::new(db, hooks.migrations()), |line| {
         // One line on stdout (stderr under `--json`).
         crate::say::say_args(format_args!("{line}"));
     })
 }
 
 /// [`cli_migrator`], with failures that name the migration.
-pub(crate) fn cli_runs<H: Hooks>(db: &Db) -> Runs<'_> {
-    Runs::new(db, cli_migrator::<H>(db))
+pub(crate) fn cli_runs(hooks: AnyApp, db: &Db) -> Runs<'_> {
+    Runs::new(db, cli_migrator(hooks, db))
 }
 
 /// Apply every pending migration.
@@ -523,7 +531,15 @@ pub(crate) fn cli_runs<H: Hooks>(db: &Db) -> Runs<'_> {
 ///
 /// When a migration fails or another process holds the migration lock.
 pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
-    let runs = Runs::new(db, migrator::<H>(db));
+    migrate_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn migrate_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
+    Box::pin(migrate_in(hooks, db))
+}
+
+async fn migrate_in(hooks: AnyApp, db: &Db) -> Result<()> {
+    let runs = Runs::new(db, migrator_of(hooks, db));
     runs.finish(runs.migrator.up()).await?;
     Ok(())
 }
@@ -534,7 +550,15 @@ pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
 ///
 /// When a migration cannot be reversed or fails.
 pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
-    let runs = Runs::new(db, migrator::<H>(db));
+    down_of(hooks_of::<H>(), db, steps).await
+}
+
+pub(crate) fn down_of(hooks: AnyApp, db: &Db, steps: u32) -> BoxFuture<'_, Result<()>> {
+    Box::pin(down_in(hooks, db, steps))
+}
+
+async fn down_in(hooks: AnyApp, db: &Db, steps: u32) -> Result<()> {
+    let runs = Runs::new(db, migrator_of(hooks, db));
     runs.finish(runs.migrator.down(steps)).await?;
     Ok(())
 }
@@ -545,7 +569,15 @@ pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
 ///
 /// When a migration cannot be reversed or fails.
 pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
-    let runs = Runs::new(db, migrator::<H>(db));
+    redo_of(hooks_of::<H>(), db, steps).await
+}
+
+pub(crate) fn redo_of(hooks: AnyApp, db: &Db, steps: u32) -> BoxFuture<'_, Result<()>> {
+    Box::pin(redo_in(hooks, db, steps))
+}
+
+async fn redo_in(hooks: AnyApp, db: &Db, steps: u32) -> Result<()> {
+    let runs = Runs::new(db, migrator_of(hooks, db));
     runs.finish(runs.migrator.redo(steps)).await?;
     Ok(())
 }
@@ -556,7 +588,15 @@ pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
 ///
 /// When dropping or a migration fails.
 pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
-    let runs = Runs::new(db, migrator::<H>(db));
+    reset_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn reset_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
+    Box::pin(reset_in(hooks, db))
+}
+
+async fn reset_in(hooks: AnyApp, db: &Db) -> Result<()> {
+    let runs = Runs::new(db, migrator_of(hooks, db));
     runs.finish(runs.migrator.reset()).await?;
     Ok(())
 }
@@ -567,7 +607,15 @@ pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
 ///
 /// When the migration table cannot be read.
 pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
-    Ok(migrator::<H>(db).status().await?)
+    status_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn status_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<Vec<Status>>> {
+    Box::pin(status_in(hooks, db))
+}
+
+async fn status_in(hooks: AnyApp, db: &Db) -> Result<Vec<Status>> {
+    Ok(migrator_of(hooks, db).status().await?)
 }
 
 /// The table `cargo loco db status` prints: `Migrator::status_table`.
@@ -576,13 +624,21 @@ pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
 ///
 /// When the migration table cannot be read.
 pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
-    Ok(migrator::<H>(db).status_table().await?)
+    status_table_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn status_table_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<String>> {
+    Box::pin(status_table_in(hooks, db))
+}
+
+async fn status_table_in(hooks: AnyApp, db: &Db) -> Result<String> {
+    Ok(migrator_of(hooks, db).status_table().await?)
 }
 
 /// Refuse a database in which a migration stopped half way: no other one runs until
 /// `Migrator::repair` says what became of it.
-pub(crate) async fn refuse_dirty<H: Hooks>(db: &Db) -> Result<()> {
-    match migrator::<H>(db).check_pending().await {
+pub(crate) async fn refuse_dirty(hooks: AnyApp, db: &Db) -> Result<()> {
+    match migrator_of(hooks, db).check_pending().await {
         Err(dirty @ loco_orm::Error::MigrationDirty { .. }) => Err(dirty.into()),
         Err(loco_orm::Error::PendingMigrations { .. }) | Ok(()) => Ok(()),
         Err(other) => Err(other.into()),
@@ -596,7 +652,15 @@ pub(crate) async fn refuse_dirty<H: Hooks>(db: &Db) -> Result<()> {
 ///
 /// [`loco_orm::Error::UnimportedMigrations`], or when the database cannot be read.
 pub async fn check_imported<H: Hooks>(db: &Db) -> Result<()> {
-    Ok(migrator::<H>(db).check_imported().await?)
+    check_imported_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn check_imported_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
+    Box::pin(check_imported_in(hooks, db))
+}
+
+async fn check_imported_in(hooks: AnyApp, db: &Db) -> Result<()> {
+    Ok(migrator_of(hooks, db).check_imported().await?)
 }
 
 /// What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
@@ -642,8 +706,8 @@ pub(crate) async fn say_unconverted_values(db: &Db) -> Result<()> {
 /// # Errors
 ///
 /// When `seaql_migrations` names a migration the app does not have; nothing is changed then.
-pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Result<()> {
-    let migrator = migrator::<H>(db);
+pub(crate) async fn import_migrations(hooks: AnyApp, db: &Db, dry_run: bool) -> Result<()> {
+    let migrator = migrator_of(hooks, db);
     let plan = migrator.import_plan().await?;
     crate::say::say_args(format_args!("{plan}"));
     if !plan.unmatched.is_empty() {
@@ -688,7 +752,18 @@ fn record_start(ctx: &AppContext, changes: impl FnOnce() -> Vec<String>) {
 ///
 /// [`loco_orm::Error::UnimportedMigrations`], or when the database cannot be read.
 pub async fn unapplied_migrations<H: Hooks>(db: &Db) -> Result<Option<String>> {
-    Ok(unapplied_line(&migrator::<H>(db).status().await?))
+    unapplied_migrations_of(hooks_of::<H>(), db).await
+}
+
+pub(crate) fn unapplied_migrations_of(
+    hooks: AnyApp,
+    db: &Db,
+) -> BoxFuture<'_, Result<Option<String>>> {
+    Box::pin(unapplied_migrations_in(hooks, db))
+}
+
+async fn unapplied_migrations_in(hooks: AnyApp, db: &Db) -> Result<Option<String>> {
+    Ok(unapplied_line(&migrator_of(hooks, db).status().await?))
 }
 
 fn unapplied_line(status: &[Status]) -> Option<String> {
@@ -721,8 +796,8 @@ fn unapplied_line(status: &[Status]) -> Option<String> {
 
 /// Boot without `auto_migrate`: refuse a database of Loco 1.x, and log what is not applied. A
 /// database that cannot be read is left to whoever needs it.
-async fn warn_of_unapplied<H: Hooks>(db: &Db) -> Result<()> {
-    match unapplied_migrations::<H>(db).await {
+async fn warn_of_unapplied(hooks: AnyApp, db: &Db) -> Result<()> {
+    match unapplied_migrations_of(hooks, db).await {
         Ok(Some(message)) => tracing::warn!("{message}"),
         Ok(None) => {}
         Err(Error::Orm(err)) if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) => {
@@ -734,9 +809,9 @@ async fn warn_of_unapplied<H: Hooks>(db: &Db) -> Result<()> {
 }
 
 /// `cargo loco doctor`: whether every migration of the code is applied.
-pub(crate) async fn check_unapplied<H: Hooks>(db: &Db) -> crate::doctor::Check {
+pub(crate) async fn check_unapplied(hooks: AnyApp, db: &Db) -> crate::doctor::Check {
     use crate::doctor::{Check, CheckStatus};
-    let (status, message, description) = match unapplied_migrations::<H>(db).await {
+    let (status, message, description) = match unapplied_migrations_of(hooks, db).await {
         Ok(None) => (CheckStatus::Ok, "migrations: all applied", None),
         Ok(problem) => (CheckStatus::NotOk, "migrations: not all applied", problem),
         Err(err) => (
@@ -765,32 +840,45 @@ pub(crate) async fn check_unapplied<H: Hooks>(db: &Db) -> crate::doctor::Check {
 ///
 /// When a migration or the app's `truncate` fails.
 pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> Result<()> {
+    converge_of(hooks_of::<H>(), ctx, config).await
+}
+
+#[doc(hidden)]
+pub fn converge_of<'a>(
+    hooks: AnyApp,
+    ctx: &'a AppContext,
+    config: &'a config::Database,
+) -> BoxFuture<'a, Result<()>> {
+    Box::pin(converge_in(hooks, ctx, config))
+}
+
+async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database) -> Result<()> {
     if config.dangerously_recreate {
         record_start(ctx, || vec!["recreate the schema".to_string()]);
         tracing::info!("recreating schema");
-        reset::<H>(&ctx.db).await?;
+        reset_of(hooks, &ctx.db).await?;
         return Ok(());
     }
 
     if config.auto_migrate {
         tracing::info!("auto migrating");
-        crate::doctor::check_migrations::<H>()?;
+        crate::doctor::check_migrations(hooks)?;
         // `migrate` says what is wrong when the status cannot be read.
         if ctx.environment == Environment::Production
-            && let Ok(all) = status::<H>(&ctx.db).await
+            && let Ok(all) = status_of(hooks, &ctx.db).await
         {
             record_start(ctx, || pending(&all));
         }
-        migrate::<H>(&ctx.db).await?;
+        migrate_of(hooks, &ctx.db).await?;
     } else {
-        warn_of_unapplied::<H>(&ctx.db).await?;
+        warn_of_unapplied(hooks, &ctx.db).await?;
     }
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
-        check_imported::<H>(&ctx.db).await?;
+        check_imported_of(hooks, &ctx.db).await?;
         record_start(ctx, || vec!["truncate the tables".to_string()]);
-        ctx.db_scope(|| H::truncate(ctx)).await?;
+        ctx.db_scope(|| hooks.truncate(ctx)).await?;
     }
 
     // Reads only, so a database that cannot be read is left to whoever needs it.

@@ -39,7 +39,10 @@ use super::{
     request::RequestConfig,
 };
 use crate::{
-    app::{AppContext, Hooks},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks,
+    },
     bgworker::{self, Queue},
     boot,
     config::{Config, WorkerMode},
@@ -343,10 +346,12 @@ impl TestApp {
 /// [`isolated`](BootTest::isolated) instead.
 pub fn boot_test<H: Hooks>() -> BootTest<H> {
     BootTest {
-        isolated: false,
-        config: None,
-        request: None,
-        fixtures: PathBuf::from(FIXTURES),
+        with: Setup {
+            isolated: false,
+            config: None,
+            request: None,
+            fixtures: PathBuf::from(FIXTURES),
+        },
         app: PhantomData,
     }
 }
@@ -354,11 +359,15 @@ pub fn boot_test<H: Hooks>() -> BootTest<H> {
 /// [`boot_test`]'s options; `.await` it to boot.
 #[must_use = "a test app boots only when awaited"]
 pub struct BootTest<H> {
+    with: Setup,
+    app: PhantomData<fn() -> H>,
+}
+
+struct Setup {
     isolated: bool,
     config: Option<Config>,
     request: Option<RequestConfig>,
     fixtures: PathBuf,
-    app: PhantomData<fn() -> H>,
 }
 
 impl<H: Hooks> BootTest<H> {
@@ -366,92 +375,27 @@ impl<H: Hooks> BootTest<H> {
     /// `self.use_transactional_tests = false`): the test's writes are
     /// committed, to a database of its own that is dropped when the test ends.
     pub fn isolated(mut self) -> Self {
-        self.isolated = true;
+        self.with.isolated = true;
         self
     }
 
     /// Boot with this configuration instead of `config/test.yaml`.
     pub fn config(mut self, config: Config) -> Self {
-        self.config = Some(config);
+        self.with.config = Some(config);
         self
     }
 
     /// Read the fixtures from `dir` instead of `tests/fixtures` (Rails
     /// `fixture_paths`).
     pub fn fixture_path(mut self, dir: impl Into<PathBuf>) -> Self {
-        self.fixtures = dir.into();
+        self.with.fixtures = dir.into();
         self
     }
 
     /// Settings of the test server behind [`TestApp::request`].
     pub fn request_config(mut self, config: RequestConfig) -> Self {
-        self.request = Some(config);
+        self.with.request = Some(config);
         self
-    }
-
-    async fn boot(self) -> Result<TestApp> {
-        let environment = Environment::Test;
-        let mut config = match self.config {
-            Some(config) => config,
-            None => H::load_config(&environment).await?,
-        };
-        // The test queue below replaces whatever queue the config names.
-        let inline = config.workers.mode != WorkerMode::BackgroundQueue;
-        config.workers.mode = WorkerMode::ForegroundBlocking;
-        #[cfg(loco_db)]
-        let db = test_database::<H>(&mut config, self.isolated, &self.fixtures).await?;
-        #[cfg(not(loco_db))]
-        let db = Database { fresh: true };
-        #[cfg(loco_db)]
-        let pinned = if db.pinned {
-            boot::Pinned::Yes
-        } else {
-            boot::Pinned::No
-        };
-        #[cfg(not(loco_db))]
-        let pinned = boot::Pinned::No;
-        let mut ctx = Box::pin(boot::create_context_on::<H>(&environment, config, pinned)).await?;
-        if db.fresh {
-            Box::pin(converge::<H>(&ctx)).await?;
-            #[cfg(loco_db)]
-            crate::db::load_fixtures(&ctx.db, &self.fixtures).await?;
-        }
-        // Rails' `:test` queue adapter and `:test` delivery method.
-        let queue = std::sync::Arc::new(TestQueue::new(inline));
-        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
-        ctx.queue_provider = Some(std::sync::Arc::new(Queue::from_provider(queue.clone())));
-        #[cfg(feature = "mailer")]
-        {
-            ctx.mailer = crate::mailer::EmailSender::stub();
-        }
-        let handlers = ReleaseHandlers {
-            queue: queue.clone(),
-            #[cfg(loco_db)]
-            db: ctx.db.clone(),
-        };
-        Box::pin(boot::register_workers::<H>(&ctx)).await?;
-        let mut tasks = Tasks::default();
-        H::tasks(&mut tasks);
-        let booted = Box::pin(boot::run_app::<H>(&boot::StartMode::ServerOnly, ctx)).await?;
-        let router = booted.router.clone().unwrap_or_default();
-        let request = TestServer::new_with_config(
-            router.into_make_service_with_connect_info::<SocketAddr>(),
-            self.request.unwrap_or_default(),
-        )
-        .map_err(|err| Error::string(&format!("could not start the test server: {err}")))?;
-        Ok(TestApp {
-            ctx: booted.app_context.clone(),
-            request,
-            app_context: booted.app_context,
-            router: booted.router,
-            queue,
-            tasks: std::sync::Arc::new(tasks),
-            _handlers: handlers,
-            #[cfg(loco_db)]
-            fixtures: Arc::new(FixtureFolder::read(&self.fixtures)?),
-            #[cfg(loco_db)]
-            _db: db.made,
-        })
     }
 }
 
@@ -460,8 +404,77 @@ impl<H: Hooks> IntoFuture for BootTest<H> {
     type IntoFuture = Pin<Box<dyn Future<Output = Result<TestApp>>>>;
 
     fn into_future(self) -> Self::IntoFuture {
-        Box::pin(self.boot())
+        boot_of(hooks_of::<H>(), self.with)
     }
+}
+
+fn boot_of(hooks: AnyApp, with: Setup) -> Pin<Box<dyn Future<Output = Result<TestApp>>>> {
+    Box::pin(boot_in(hooks, with))
+}
+
+async fn boot_in(hooks: AnyApp, with: Setup) -> Result<TestApp> {
+    let environment = Environment::Test;
+    let mut config = match with.config {
+        Some(config) => config,
+        None => hooks.load_config(&environment).await?,
+    };
+    // The test queue below replaces whatever queue the config names.
+    let inline = config.workers.mode != WorkerMode::BackgroundQueue;
+    config.workers.mode = WorkerMode::ForegroundBlocking;
+    #[cfg(loco_db)]
+    let db = test_database(hooks, &mut config, with.isolated, &with.fixtures).await?;
+    #[cfg(not(loco_db))]
+    let db = Database { fresh: true };
+    #[cfg(loco_db)]
+    let pinned = if db.pinned {
+        boot::Pinned::Yes
+    } else {
+        boot::Pinned::No
+    };
+    #[cfg(not(loco_db))]
+    let pinned = boot::Pinned::No;
+    let mut ctx = Box::pin(boot::create_context_on(hooks, &environment, config, pinned)).await?;
+    if db.fresh {
+        Box::pin(converge(hooks, &ctx)).await?;
+        #[cfg(loco_db)]
+        crate::db::load_fixtures(&ctx.db, &with.fixtures).await?;
+    }
+    // Rails' `:test` queue adapter and `:test` delivery method.
+    let queue = std::sync::Arc::new(TestQueue::new(inline));
+    ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+    ctx.queue_provider = Some(std::sync::Arc::new(Queue::from_provider(queue.clone())));
+    #[cfg(feature = "mailer")]
+    {
+        ctx.mailer = crate::mailer::EmailSender::stub();
+    }
+    let handlers = ReleaseHandlers {
+        queue: queue.clone(),
+        #[cfg(loco_db)]
+        db: ctx.db.clone(),
+    };
+    Box::pin(boot::register_workers(hooks, &ctx)).await?;
+    let mut tasks = Tasks::default();
+    hooks.tasks(&mut tasks);
+    let booted = Box::pin(boot::run_app_of(hooks, &boot::StartMode::ServerOnly, ctx)).await?;
+    let router = booted.router.clone().unwrap_or_default();
+    let request = TestServer::new_with_config(
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+        with.request.unwrap_or_default(),
+    )
+    .map_err(|err| Error::string(&format!("could not start the test server: {err}")))?;
+    Ok(TestApp {
+        ctx: booted.app_context.clone(),
+        request,
+        app_context: booted.app_context,
+        router: booted.router,
+        queue,
+        tasks: std::sync::Arc::new(tasks),
+        _handlers: handlers,
+        #[cfg(loco_db)]
+        fixtures: Arc::new(FixtureFolder::read(&with.fixtures)?),
+        #[cfg(loco_db)]
+        _db: db.made,
+    })
 }
 
 /// The database one test runs on.
@@ -495,7 +508,8 @@ impl Drop for TestDb {
 /// transaction locks the whole file, each test runs on a copy of it instead.
 /// An isolated test gets a database of its own.
 #[cfg(loco_db)]
-async fn test_database<H: Hooks>(
+async fn test_database(
+    hooks: AnyApp,
     config: &mut Config,
     isolated: bool,
     fixtures: &Path,
@@ -511,7 +525,7 @@ async fn test_database<H: Hooks>(
                 fresh: true,
             });
         }
-        prepare::<H>(config, fixtures).await?;
+        prepare(hooks, config, fixtures).await?;
         let support = super::db::SqliteTest::new(&uri)?;
         let copy = SqliteFile::parse(support.get_connection_str())
             .ok_or_else(|| Error::string("the SQLite test database has no file"))?;
@@ -529,7 +543,7 @@ async fn test_database<H: Hooks>(
         });
     }
     if !isolated {
-        prepare::<H>(config, fixtures).await?;
+        prepare(hooks, config, fixtures).await?;
         return Ok(Database {
             made: None,
             pinned: true,
@@ -592,7 +606,7 @@ type Prepared = HashMap<(String, PathBuf), Arc<OnceCell<()>>>;
 /// config asks for at boot (`auto_migrate`, `dangerously_truncate`, ...),
 /// then loads the fixtures.
 #[cfg(loco_db)]
-async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
+async fn prepare(hooks: AnyApp, config: &Config, fixtures: &Path) -> Result<()> {
     crate::db::NAMED.get_or_init(|| {
         |test, config, clock| Box::pin(async move { named_database(&test, config, &clock).await })
     });
@@ -620,12 +634,13 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
             loco_orm::Db::create_database(uri, None).await?;
         }
         crate::db::create_queue_database(config).await?;
-        let ctx = Box::pin(boot::create_context::<H>(
+        let ctx = Box::pin(boot::create_context_of(
+            hooks,
             &Environment::Test,
             config.clone(),
         ))
         .await?;
-        Box::pin(converge::<H>(&ctx)).await?;
+        Box::pin(converge(hooks, &ctx)).await?;
         crate::db::load_fixtures(&ctx.db, fixtures).await?;
         // Closed before any test copies the file or opens its own pool.
         ctx.db.close().await;
@@ -640,10 +655,10 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
 const FIXTURES: &str = "tests/fixtures";
 
 /// What `create_app` does to the database, the cache and the queue at boot.
-#[cfg_attr(not(loco_db), allow(clippy::extra_unused_type_parameters))]
-async fn converge<H: Hooks>(ctx: &AppContext) -> Result<()> {
+#[cfg_attr(not(loco_db), allow(unused_variables))]
+async fn converge(hooks: AnyApp, ctx: &AppContext) -> Result<()> {
     #[cfg(loco_db)]
-    Box::pin(crate::db::converge::<H>(ctx, &ctx.config.database)).await?;
+    Box::pin(crate::db::converge_of(hooks, ctx, &ctx.config.database)).await?;
     #[cfg(loco_db)]
     Box::pin(crate::cache::converge(ctx)).await?;
     if let (Some(queue), Some(config)) = (&ctx.queue_provider, &ctx.config.queue) {

@@ -1005,7 +1005,7 @@ impl When {
     }
 
     const fn applies<M: Model>(self, draft: &Draft<'_, M>) -> bool {
-        let active = draft.active_contexts();
+        let active = draft.__core.active_contexts();
         let on = match self.on {
             Some(on) => active & on != 0,
             None => true,
