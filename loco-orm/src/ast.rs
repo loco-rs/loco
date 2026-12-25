@@ -1471,6 +1471,7 @@ impl SqlText {
 
     /// Whether nothing else holds this text: it was made for one statement, and the next one like
     /// it has another.
+    #[cfg(feature = "sqlite")]
     pub(crate) fn is_one_off(&self) -> bool {
         match &self.0 {
             Text::Shared(text) => std::sync::Arc::strong_count(text) == 1,
