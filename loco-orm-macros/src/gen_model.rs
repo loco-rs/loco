@@ -10,11 +10,10 @@ impl Generator<'_> {
     fn dependent_async(&self, relation: &RelationDecl) -> Tokens {
         let p = &self.private;
         let (module, name) = (&self.module, &relation.name);
-        let run = match &relation.ensuring_owner_was {
-            Some((_, check)) => {
-                quote!(#p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check))
-            }
-            None => quote!(#p::run_dependent_async::<#module::#name, E>(self, db)),
+        let run = if let Some((_, check)) = &relation.ensuring_owner_was {
+            quote!(#p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check))
+        } else {
+            quote!(#p::run_dependent_async::<#module::#name, E>(self, db))
         };
         quote! {
             db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -527,15 +526,16 @@ impl Generator<'_> {
                 if *how == "destroy_async" {
                     return Some(self.dependent_async(relation));
                 }
-                Some(match &relation.through {
-                    Some(through) => quote! {
+                Some(if let Some(through) = &relation.through {
+                    quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
-                    },
-                    None => quote! {
+                    }
+                } else {
+                    quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
-                    },
+                    }
                 })
             })
             .chain(self.framework.as_ref().map(|root| {
@@ -742,7 +742,7 @@ impl Generator<'_> {
                     let column = r.foreign_key.as_ref()?;
                     Some(quote! {
                         if !::core::matches!(
-                            __d.__effective(#krate::validate::column_name(Self::#column)),
+                            __d.__core.effective(const { #krate::validate::column_name(Self::#column) }),
                             ::core::option::Option::Some(__b) if !::core::matches!(__b, #p::Bind::Null(_))
                         ) {
                             if let ::core::option::Option::Some(__v) = #path(&*__d, __db).await? {
@@ -822,12 +822,12 @@ impl Generator<'_> {
                 }
             }
         });
-        let unfilled: Vec<&Ident> = self
+        let (unfilled, unfilled_types): (Vec<&str>, Vec<&syn::Type>) = self
             .fields
             .iter()
             .filter(|f| matches!(f.generate, Some(Generate::Callback)))
-            .map(|f| &f.ident)
-            .collect();
+            .map(|f| (f.column.as_str(), &f.ty))
+            .unzip();
         // `#[column(generate)]`: still unset when the INSERT is about to be sent is `Blank`.
         let generated_check = (!unfilled.is_empty()).then(|| {
             quote! {
@@ -836,8 +836,8 @@ impl Generator<'_> {
                 fn __check_generated(__d: &#p::Draft<'_, Self>) -> #p::Result<()> {
                     let mut __e = #krate::error::ValidationErrors::new();
                     #(
-                        if __d.get(Self::#unfilled).is_none() {
-                            __e.add_kind(Self::#unfilled, #krate::error::ErrorKind::Blank);
+                        if __d.__core.read::<#unfilled_types>(#unfilled).is_none() {
+                            __e.add_kind_named(#unfilled, #krate::error::ErrorKind::Blank);
                         }
                     )*
                     if __e.is_empty() {

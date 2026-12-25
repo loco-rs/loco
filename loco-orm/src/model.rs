@@ -463,31 +463,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const QUERY_RULES: bool = false;
 
-    /// The `#[validate(uniqueness)]` rules: each one a `SELECT` on the write's executor.
-    #[doc(hidden)]
-    fn __validate_queries<E: Executor>(
-        _draft: &Draft<'_, Self>,
-        _db: &E,
-        _errors: &mut crate::error::ValidationErrors,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-
     /// Every rule in the order the fields and rules are declared (Rails runs validations in declaration
     /// order, so `errors` lists a `taken` where its `validates` stood). The default is the sync
-    /// rules and then the query rules; a model with query rules generates the interleaved version.
+    /// rules; a model with query rules generates both, interleaved.
     #[doc(hidden)]
     fn __validate_ordered<E: Executor>(
         draft: &Draft<'_, Self>,
-        db: &E,
+        _db: &E,
         errors: &mut crate::error::ValidationErrors,
     ) -> impl Future<Output = Result<()>> + Send {
         async move {
             if Self::VALIDATED {
                 Self::__validate(draft, errors);
-            }
-            if Self::QUERY_RULES {
-                Self::__validate_queries(draft, db, errors).await?;
             }
             Ok(())
         }
@@ -1520,11 +1507,34 @@ pub trait Callbacks: Record {
     fn after_rollback(&self, _op: Op) {}
 }
 
+/// A stored record as a draft reads it: its columns by position.
+#[doc(hidden)]
+pub trait Bound: Send + Sync {
+    fn bound(&self, at: usize) -> Option<Bind>;
+}
+
+impl<M: Model> Bound for M {
+    fn bound(&self, at: usize) -> Option<Bind> {
+        self.__bind_at(at)
+    }
+}
+
 /// The values a `before_*` hook sees and may change: the columns the create shape or
 /// the changeset sets, by typed column.
 pub struct Draft<'a, M: Model> {
+    #[doc(hidden)]
+    pub __core: DraftCore<'a>,
+    pub(crate) record: Option<&'a M>,
+}
+
+/// A [`Draft`] without its model: what a model's own checks read, by column name. Its methods are
+/// compiled with this crate, not once per model or column of an application.
+#[doc(hidden)]
+pub struct DraftCore<'a> {
     slot: DraftSlot<'a>,
-    record: Option<&'a M>,
+    /// The record an update applies to.
+    stored: Option<&'a dyn Bound>,
+    pub(crate) facts: &'static crate::facts::Facts,
     /// The validation contexts asked for (a set of bits); 0 is the write's own.
     contexts: u64,
     /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
@@ -1541,60 +1551,16 @@ pub(crate) enum DraftSlot<'a> {
     Update(&'a mut Vec<(&'static str, Node)>),
 }
 
-impl<'a, M: Model> Draft<'a, M> {
-    /// This write seen as a write of another model over the same table (a subtype's write read by its
-    /// base's callbacks): the same values, `record` as the base holds it.
-    pub(crate) fn view_as<N: Model, R>(
-        &mut self,
-        record: Option<&N>,
-        f: impl FnOnce(&mut Draft<'_, N>) -> R,
-    ) -> R {
-        let slot = match &mut self.slot {
-            DraftSlot::Create(values) => DraftSlot::Create(values),
-            DraftSlot::Update(sets) => DraftSlot::Update(sets),
-        };
-        let mut view = Draft {
-            slot,
-            record,
-            contexts: self.contexts,
-            full: self.full,
-            attached: self.attached,
-        };
-        f(&mut view)
-    }
-
-    /// [`view_as`](Self::view_as) of a write that is only read (a `validate` callback).
-    pub(crate) fn view_ref_as<N: Model, R>(
-        &self,
-        record: Option<&N>,
-        f: impl FnOnce(&Draft<'_, N>) -> R,
-    ) -> R {
-        let mut creates;
-        let mut updates;
-        let slot = match &self.slot {
-            DraftSlot::Create(values) => {
-                creates = (**values).clone();
-                DraftSlot::Create(&mut creates)
-            }
-            DraftSlot::Update(sets) => {
-                updates = (**sets).clone();
-                DraftSlot::Update(&mut updates)
-            }
-        };
-        let view = Draft {
-            slot,
-            record,
-            contexts: self.contexts,
-            full: self.full,
-            attached: self.attached,
-        };
-        f(&view)
-    }
-
-    pub(crate) const fn creating(values: &'a mut Vec<(&'static str, Bind)>) -> Self {
+impl<'a> DraftCore<'a> {
+    pub(crate) const fn new(
+        slot: DraftSlot<'a>,
+        stored: Option<&'a dyn Bound>,
+        facts: &'static crate::facts::Facts,
+    ) -> Self {
         Self {
-            slot: DraftSlot::Create(values),
-            record: None,
+            slot,
+            stored,
+            facts,
             contexts: 0,
             full: false,
             attached: false,
@@ -1608,16 +1574,26 @@ impl<'a, M: Model> Draft<'a, M> {
         self
     }
 
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(mut self) -> Self {
+        self.full = true;
+        self
+    }
+
+    /// Whether the write makes a new record.
+    pub(crate) const fn is_new(&self) -> bool {
+        self.stored.is_none()
+    }
+
     /// Whether a graph attached the children (so `has_many .. presence` is not a plain create's failure).
-    pub(crate) const fn __attached(&self) -> bool {
+    pub(crate) const fn attached(&self) -> bool {
         self.attached
     }
 
     /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
     /// applies to this write.
-    #[doc(hidden)]
     #[must_use]
-    pub const fn __in_context(&self, rule: u64) -> bool {
+    pub const fn in_context(&self, rule: u64) -> bool {
         rule == 0 || self.active_contexts() & rule != 0
     }
 
@@ -1625,17 +1601,15 @@ impl<'a, M: Model> Draft<'a, M> {
     pub(crate) const fn active_contexts(&self) -> u64 {
         if self.contexts != 0 {
             self.contexts
-        } else if self.record.is_none() {
+        } else if self.stored.is_none() {
             1
         } else {
             2
         }
     }
 
-    /// Whether a rule on the column applies by name (see `__applies`).
-    #[doc(hidden)]
-    #[must_use]
-    pub fn __sets(&self, name: &str) -> bool {
+    /// Whether a rule on the column applies by name (see [`applies`](Self::applies)).
+    pub(crate) fn sets(&self, name: &str) -> bool {
         match &self.slot {
             DraftSlot::Create(_) => true,
             DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == name),
@@ -1645,19 +1619,17 @@ impl<'a, M: Model> Draft<'a, M> {
     /// Whether this write changes the column (Rails `attribute_changed?`): a new record sets
     /// it, a stored one changes it only when the value set differs from the loaded one. An
     /// expression counts as a change.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn __changes(&self, name: &str) -> bool {
+    pub(crate) fn changes(&self, name: &str) -> bool {
         match &self.slot {
             DraftSlot::Create(_) => true,
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
-                    let stored = crate::model::column_index(M::COLUMNS, name)
-                        .and_then(|at| self.record.and_then(|r| r.__bind_at(at)));
-                    !stored.as_ref().is_some_and(|s| {
-                        crate::write::same_value(crate::facts::facts::<M>(), name, s, bind)
-                    })
+                    let stored = crate::model::column_index(self.facts.columns, name)
+                        .and_then(|at| self.stored.and_then(|r| r.bound(at)));
+                    !stored
+                        .as_ref()
+                        .is_some_and(|s| crate::write::same_value(self.facts, name, s, bind))
                 }
                 Some(_) => true,
             },
@@ -1666,49 +1638,25 @@ impl<'a, M: Model> Draft<'a, M> {
 
     /// What the record would hold in the column after this write: the value the write
     /// sets, else the stored one. `None` when the write sets an expression.
-    #[doc(hidden)]
     #[must_use]
-    pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
+    pub fn effective(&self, name: &str) -> Option<Bind> {
+        let Some(at) = crate::model::column_index(self.facts.columns, name) else {
             // A `#[transient]` attribute has no column and no stored value: only what the write
             // sets.
             return self.bind_of(name).cloned();
         };
-        let stored = || self.record.and_then(|r| r.__bind_at(at));
         match &self.slot {
             // A nullable column the write leaves unset is stored as NULL.
             DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
-                let c = &M::COLUMNS[at];
+                let c = &self.facts.columns[at];
                 (c.nullable && !c.has_default).then(|| Bind::Null(c.logical))
             }),
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 Some((_, Node::Bind(bind))) => Some(bind.clone()),
                 Some(_) => None,
-                None => stored(),
+                None => self.stored.and_then(|r| r.bound(at)),
             },
         }
-    }
-
-    pub(crate) const fn updating(record: &'a M, sets: &'a mut Vec<(&'static str, Node)>) -> Self {
-        Self {
-            slot: DraftSlot::Update(sets),
-            record: Some(record),
-            contexts: 0,
-            full: false,
-            attached: false,
-        }
-    }
-
-    /// Check every column's rules, as `valid?` does on a stored record.
-    pub(crate) const fn in_full(mut self) -> Self {
-        self.full = true;
-        self
-    }
-
-    /// The stored row an update applies to; `None` while creating.
-    #[must_use]
-    pub const fn record(&self) -> Option<&M> {
-        self.record
     }
 
     fn bind_of(&self, name: &str) -> Option<&Bind> {
@@ -1731,49 +1679,47 @@ impl<'a, M: Model> Draft<'a, M> {
 
     /// Whether a rule on the column applies: a create always checks it (an unset column
     /// is NULL), an update only when it sets the column.
-    #[doc(hidden)]
     #[must_use]
-    pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
-        self.full || self.record.is_none() || self.is_set(column)
+    pub fn applies(&self, name: &str) -> bool {
+        self.full || self.stored.is_none() || self.is_set(name)
     }
 
     /// Whether only the database knows the column's value: an SQL expression, or the column's own
     /// default on a create that leaves it unset. A rule that refuses NULL leaves it alone.
-    #[doc(hidden)]
     #[must_use]
-    pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
+    pub fn unknown(&self, name: &str) -> bool {
         match &self.slot {
             DraftSlot::Create(_) => {
-                self.bind_of(C::NAME).is_none()
-                    && crate::model::column_index(M::COLUMNS, C::NAME)
-                        .is_some_and(|at| M::COLUMNS[at].has_default)
+                self.bind_of(name).is_none()
+                    && crate::model::column_info(self.facts.columns, name)
+                        .is_some_and(|c| c.has_default)
             }
             DraftSlot::Update(sets) => sets
                 .iter()
-                .any(|(n, node)| *n == C::NAME && !matches!(node, Node::Bind(_))),
+                .any(|(n, node)| *n == name && !matches!(node, Node::Bind(_))),
         }
     }
 
-    /// Whether this write sets the column (to a value, an expression or NULL).
-    #[must_use]
-    pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
+    fn is_set(&self, name: &str) -> bool {
         match &self.slot {
-            DraftSlot::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
-            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
+            DraftSlot::Create(values) => values.iter().any(|(n, _)| *n == name),
+            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == name),
         }
     }
 
-    /// The value this write gives the column; `None` when it sets none, sets NULL, or
-    /// (in an update) sets an expression such as `views + 1`.
+    /// The value this write gives the column ([`Draft::get`]).
     #[must_use]
-    pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+    pub fn read<T: SqlType>(&self, name: &str) -> Option<T> {
         if self.full {
-            return self
-                .__effective(C::NAME)
-                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
+            return self.current(name);
         }
-        self.bind_of(C::NAME)
-            .and_then(<C::Type as SqlType>::from_bind)
+        self.bind_of(name).and_then(T::from_bind)
+    }
+
+    /// What the record holds in the column once this write is applied ([`Draft::current`]).
+    #[must_use]
+    pub fn current<T: SqlType>(&self, name: &str) -> Option<T> {
+        T::from_bind(&self.effective(name)?)
     }
 
     fn put(&mut self, name: &'static str, bind: Bind) {
@@ -1789,24 +1735,155 @@ impl<'a, M: Model> Draft<'a, M> {
         }
     }
 
+    /// This write over another model's facts, `stored` as that model holds the record.
+    const fn seen_as<'b>(
+        &self,
+        slot: DraftSlot<'b>,
+        stored: Option<&'b dyn Bound>,
+        facts: &'static crate::facts::Facts,
+    ) -> DraftCore<'b> {
+        DraftCore {
+            slot,
+            stored,
+            facts,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        }
+    }
+}
+
+/// A record without its type.
+const fn bound<M: Model>(record: Option<&M>) -> Option<&dyn Bound> {
+    match record {
+        Some(record) => Some(record),
+        None => None,
+    }
+}
+
+impl<'a, M: Model> Draft<'a, M> {
+    /// This write seen as a write of another model over the same table (a subtype's write read by its
+    /// base's callbacks): the same values, `record` as the base holds it.
+    pub(crate) fn view_as<N: Model, R>(
+        &mut self,
+        record: Option<&N>,
+        f: impl FnOnce(&mut Draft<'_, N>) -> R,
+    ) -> R {
+        let core = &mut self.__core;
+        let (contexts, full, attached) = (core.contexts, core.full, core.attached);
+        let slot = match &mut core.slot {
+            DraftSlot::Create(values) => DraftSlot::Create(values),
+            DraftSlot::Update(sets) => DraftSlot::Update(sets),
+        };
+        let mut view = Draft {
+            __core: DraftCore {
+                slot,
+                stored: bound(record),
+                facts: crate::facts::facts::<N>(),
+                contexts,
+                full,
+                attached,
+            },
+            record,
+        };
+        f(&mut view)
+    }
+
+    /// [`view_as`](Self::view_as) of a write that is only read (a `validate` callback).
+    pub(crate) fn view_ref_as<N: Model, R>(
+        &self,
+        record: Option<&N>,
+        f: impl FnOnce(&Draft<'_, N>) -> R,
+    ) -> R {
+        let mut creates;
+        let mut updates;
+        let slot = match &self.__core.slot {
+            DraftSlot::Create(values) => {
+                creates = (**values).clone();
+                DraftSlot::Create(&mut creates)
+            }
+            DraftSlot::Update(sets) => {
+                updates = (**sets).clone();
+                DraftSlot::Update(&mut updates)
+            }
+        };
+        let view = Draft {
+            __core: self
+                .__core
+                .seen_as(slot, bound(record), crate::facts::facts::<N>()),
+            record,
+        };
+        f(&view)
+    }
+
+    /// A draft over `core`, whose stored record is `record`.
+    pub(crate) const fn over(core: DraftCore<'a>, record: Option<&'a M>) -> Self {
+        Self {
+            __core: core,
+            record,
+        }
+    }
+
+    pub(crate) const fn creating(values: &'a mut Vec<(&'static str, Bind)>) -> Self {
+        let facts = crate::facts::facts::<M>();
+        Self::over(DraftCore::new(DraftSlot::Create(values), None, facts), None)
+    }
+
+    pub(crate) const fn updating(record: &'a M, sets: &'a mut Vec<(&'static str, Node)>) -> Self {
+        let facts = crate::facts::facts::<M>();
+        Self::over(
+            DraftCore::new(DraftSlot::Update(sets), Some(record), facts),
+            Some(record),
+        )
+    }
+
+    /// Check the rules of these contexts instead of the write's own.
+    pub(crate) const fn in_contexts(self, contexts: u64) -> Self {
+        Self::over(self.__core.in_contexts(contexts), self.record)
+    }
+
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(self) -> Self {
+        Self::over(self.__core.in_full(), self.record)
+    }
+
+    /// The stored row an update applies to; `None` while creating.
+    #[must_use]
+    pub const fn record(&self) -> Option<&M> {
+        self.record
+    }
+
+    /// Whether this write sets the column (to a value, an expression or NULL).
+    #[must_use]
+    pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.__core.is_set(C::NAME)
+    }
+
+    /// The value this write gives the column; `None` when it sets none, sets NULL, or
+    /// (in an update) sets an expression such as `views + 1`.
+    #[must_use]
+    pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.__core.read(C::NAME)
+    }
+
     /// What the record holds in the column once this write is applied: the value the write sets,
     /// else the stored one (Rails reading `qty` in a callback, where `qty_changed?` is the
     /// difference between this and [`Draft::record`]). `None` when the write sets NULL or an
     /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
     #[must_use]
     pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        self.__effective(C::NAME)
-            .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
+        self.__core.current(C::NAME)
     }
 
     /// Give the column a value, replacing what the write set before.
     pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: impl Into<C::Type>) {
-        self.put(C::NAME, value.into().to_bind());
+        self.__core.put(C::NAME, value.into().to_bind());
     }
 
     /// Set a nullable column to NULL.
     pub fn clear<C: Column<Model = M, Null = crate::types::Nullable>>(&mut self, _column: C) {
-        self.put(C::NAME, Bind::Null(<C::Type as SqlType>::LOGICAL));
+        self.__core
+            .put(C::NAME, Bind::Null(<C::Type as SqlType>::LOGICAL));
     }
 }
 

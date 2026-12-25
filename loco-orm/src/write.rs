@@ -365,7 +365,7 @@ fn lock_value(record: &dyn Row) -> Option<(&'static str, Bind)> {
     let model = record.kind().facts;
     let column = model.lock_version?;
     let at = crate::model::column_index(model.columns, column)?;
-    record.bind_at(at).map(|bind| (column, bind))
+    record.bound(at).map(|bind| (column, bind))
 }
 
 /// The lock version a write expects: `expect` (as the column's integer width) when the caller
@@ -1052,17 +1052,18 @@ pub async fn validate_new_with<M: Model, E: Executor>(
 
 /// Rails `validate_encryption_allowed`: in protected mode a write may not set an encrypted
 /// attribute (`protecting_encrypted_data`).
-fn protected_encryption_rule<M: Model>(
-    draft: &Draft<'_, M>,
+fn protected_encryption_rule(
+    draft: &crate::model::DraftCore<'_>,
     errors: &mut crate::error::ValidationErrors,
 ) {
-    if M::COLUMNS.iter().all(|c| c.encryption.is_none())
+    let columns = draft.facts.columns;
+    if columns.iter().all(|c| c.encryption.is_none())
         || crate::encryption_context::ensure_writable().is_ok()
     {
         return;
     }
-    for c in M::COLUMNS {
-        if c.encryption.is_some() && draft.__sets(c.name) {
+    for c in columns {
+        if c.encryption.is_some() && draft.sets(c.name) {
             errors.add_base(c.field, "can't be modified because it is encrypted");
         }
     }
@@ -1075,6 +1076,15 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     } else {
         Err(errors.into_error())
     }
+}
+
+/// The end of a check whose rules are the model's own: the relations, then the verdict.
+fn validation_checked<'a>(
+    draft: &crate::model::DraftCore<'_>,
+    mut errors: crate::error::ValidationErrors,
+) -> steps::DynFuture<'a, ()> {
+    missing_relations(draft, &mut errors);
+    Box::pin(std::future::ready(validation_result(errors)))
 }
 
 /// The errors of a failed [`check_rules`], or none when it passed (or failed otherwise).
@@ -1093,7 +1103,7 @@ fn rule_errors(checked: Result<()>) -> Result<(), crate::error::ValidationErrors
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     let chain = if M::HOOKED { M::__chain() } else { None };
     let mut errors = crate::error::ValidationErrors::new();
-    protected_encryption_rule::<M>(draft, &mut errors);
+    protected_encryption_rule(&draft.__core, &mut errors);
     if errors.is_empty() && !M::VALIDATED && chain.is_none() {
         return Ok(());
     }
@@ -1147,25 +1157,24 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
 
 /// The one rule of a model that declares none ([`steps::validates`]): an encrypted column is not
 /// written outside a writable context.
-fn plain_validation<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
+fn plain_validation(draft: &crate::model::DraftCore<'_>) -> Result<()> {
     let mut errors = crate::error::ValidationErrors::new();
-    protected_encryption_rule::<M>(draft, &mut errors);
-    if errors.is_empty() {
-        return Ok(());
-    }
-    missing_relations(draft, &mut errors);
+    protected_encryption_rule(draft, &mut errors);
     validation_result(errors)
 }
 
 /// The relations a new record must have.
-fn missing_relations<M: Model>(draft: &Draft<'_, M>, errors: &mut crate::error::ValidationErrors) {
+fn missing_relations(
+    draft: &crate::model::DraftCore<'_>,
+    errors: &mut crate::error::ValidationErrors,
+) {
     // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
     // `Team.create(name: ..)` fails `validates :players, presence: true`); a graph attaches them first.
-    if draft.record().is_none() && !draft.__attached() {
-        for name in M::PRESENT_RELATIONS {
+    if draft.is_new() && !draft.attached() {
+        for name in draft.facts.present_relations {
             errors.push_named(name, crate::error::ErrorKind::Blank);
         }
-        for name in M::REQUIRED_RELATIONS {
+        for name in draft.facts.required_relations {
             errors.push_named(name, crate::error::ErrorKind::Required);
         }
     }
@@ -1175,7 +1184,7 @@ fn missing_relations<M: Model>(draft: &Draft<'_, M>, errors: &mut crate::error::
 async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
     let chain = if M::HOOKED { M::__chain() } else { None };
     let mut errors = crate::error::ValidationErrors::new();
-    protected_encryption_rule::<M>(draft, &mut errors);
+    protected_encryption_rule(&draft.__core, &mut errors);
     if errors.is_empty() && !M::VALIDATED && !M::QUERY_RULES && chain.is_none() {
         return Ok(());
     }
@@ -1183,18 +1192,18 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         chain.validate_all(draft, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
-    missing_relations(draft, &mut errors);
+    missing_relations(&draft.__core, &mut errors);
     validation_result(errors)
 }
 
 /// The value a rule checked, as `errors.details` shows it; `None` when only the database knows it.
 #[doc(hidden)]
 #[must_use]
-pub fn unique_value<M: Model>(
-    draft: &Draft<'_, M>,
+pub fn unique_value(
+    draft: &crate::model::DraftCore<'_>,
     column: &'static str,
 ) -> Option<serde_json::Value> {
-    Some(match draft.__effective(column)? {
+    Some(match draft.effective(column)? {
         Bind::Text(t) | Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),
         Bind::I32(n) => n.into(),
@@ -1223,7 +1232,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
 ) -> Result<usize> {
-    let Some(value) = draft.__effective(spec.column) else {
+    let Some(value) = draft.__core.effective(spec.column) else {
         return Ok(0);
     };
     if spec.allow_null && matches!(value, Bind::Null(_)) {
@@ -1238,9 +1247,8 @@ pub async fn unique_taken<M: Model, E: Executor>(
     if draft.record().is_some() && !always {
         let mut settled = true;
         for name in std::iter::once(&spec.column).chain(spec.scope) {
-            let filled =
-                matches!(draft.__effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
-            if draft.__sets(name) || !filled {
+            let filled = matches!(draft.__core.effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
+            if draft.__core.sets(name) || !filled {
                 settled = false;
             }
         }
@@ -1299,7 +1307,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
         }
     }
     for name in spec.scope {
-        let Some(value) = draft.__effective(name) else {
+        let Some(value) = draft.__core.effective(name) else {
             return Ok(0);
         };
         for ast in &mut asts {
@@ -4319,7 +4327,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     let record = row.record();
     let held = |at: usize| match &current {
         Some(binds) => binds.get(at).cloned(),
-        None => record.bind_at(at),
+        None => record.bound(at),
     };
     let mut sets = differing_sets(model, sets, &forced, &held);
     if sets.is_empty() {
@@ -4394,7 +4402,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
             .iter()
             .enumerate()
             .filter(|(_, c)| c.generated)
-            .filter_map(|(at, c)| Some((c.name, record.bind_at(at)?)))
+            .filter_map(|(at, c)| Some((c.name, record.bound(at)?)))
             .collect();
         row.put_back(&held);
     }
@@ -4402,8 +4410,8 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         row.count_parents(!no_touch, db).await?;
     }
     for cascade in &cascades {
-        let keys = assoc::cascade_keys(model, cascade, &|at| row.record().bind_at(at), &|at| {
-            row.stored().bind_at(at)
+        let keys = assoc::cascade_keys(model, cascade, &|at| row.record().bound(at), &|at| {
+            row.stored().bound(at)
         });
         assoc::cascade_values(keys, cascade, &db).await?;
     }
@@ -4438,7 +4446,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
 /// The value of every column.
 fn every_bind(row: &dyn Row) -> Vec<Bind> {
     (0..row.kind().facts.columns.len())
-        .map_while(|at| row.bind_at(at))
+        .map_while(|at| row.bound(at))
         .collect()
 }
 
@@ -5452,7 +5460,7 @@ fn already_marked(record: &dyn Row) -> bool {
         return false;
     };
     record
-        .bind_at(at)
+        .bound(at)
         .is_some_and(|bind| !matches!(bind, Bind::Null(_)))
 }
 
@@ -6028,7 +6036,7 @@ mod tests {
         let mut sets = vec![(column, Node::Bind(Bind::Text("s".into())))];
         let mut errors = crate::error::ValidationErrors::new();
         let mut check =
-            || protected_encryption_rule::<Vault>(&Draft::updating(&vault, &mut sets), &mut errors);
+            || protected_encryption_rule(&Draft::updating(&vault, &mut sets).__core, &mut errors);
         if protected {
             crate::encryption_context::protecting_encrypted_data_sync(check);
         } else {
@@ -6048,10 +6056,10 @@ mod tests {
     fn a_plain_write_has_no_validation_to_run() {
         let mut note = vec![("note", Bind::Text("n".into()))];
         assert!(!steps::validates::<Vault>());
-        assert!(plain_validation::<Vault>(&Draft::creating(&mut note)).is_ok());
+        assert!(plain_validation(&Draft::<Vault>::creating(&mut note).__core).is_ok());
         let mut secret = vec![("secret", Bind::Text("s".into()))];
         assert!(crate::encryption_context::protecting_encrypted_data_sync(
-            || plain_validation::<Vault>(&Draft::creating(&mut secret)).is_err()
+            || plain_validation(&Draft::<Vault>::creating(&mut secret).__core).is_err()
         ));
     }
 

@@ -9,7 +9,7 @@ use crate::ast::Node;
 use crate::error::{Error, Result};
 use crate::exec::Erased;
 use crate::facts::{facts, Facts};
-use crate::model::{ColumnInfo, Keyed, Model, Writable};
+use crate::model::{Bound, ColumnInfo, DraftCore, DraftSlot, Keyed, Model, Writable};
 use crate::prelude::Draft;
 use crate::types::{Bind, SqlType};
 use steps::DynFuture;
@@ -87,9 +87,8 @@ const fn encrypts(columns: &[ColumnInfo]) -> bool {
 }
 
 /// A stored record.
-pub(super) trait Row: Written {
+pub(super) trait Row: Written + Bound {
     fn kind(&self) -> &'static Kind;
-    fn bind_at(&self, at: usize) -> Option<Bind>;
     /// Queue what its commit and rollback call ([`super::defer_write`]).
     fn defer(&self, op: Op, written: Option<crate::exec::Written>, db: &Erased<'_>) -> Result<()>;
     fn count_parents<'a>(&'a self, by: i8, touch: bool, db: Erased<'a>) -> DynFuture<'a, ()>;
@@ -99,9 +98,6 @@ pub(super) trait Row: Written {
 impl<M: Model> Row for M {
     fn kind(&self) -> &'static Kind {
         Kind::of::<M>()
-    }
-    fn bind_at(&self, at: usize) -> Option<Bind> {
-        self.__bind_at(at)
     }
     fn defer(&self, op: Op, written: Option<crate::exec::Written>, db: &Erased<'_>) -> Result<()> {
         super::defer_write::<M, _>(self, op, written, db)
@@ -311,21 +307,6 @@ fn hashed<M: Model>(values: Values) -> DynFuture<'static, Values> {
     Box::pin(crate::password::settled::<M, _>(values))
 }
 
-/// The rules of `draft`.
-fn validated<'a, M: Model>(draft: Draft<'a, M>, db: Erased<'a>) -> DynFuture<'a, ()> {
-    if const { steps::validates::<M>() } {
-        return Box::pin(async move {
-            let mut draft = draft;
-            steps::validation(&mut draft, db).await
-        });
-    }
-    Box::pin(std::future::ready(if const { encrypts(M::COLUMNS) } {
-        super::plain_validation(&draft)
-    } else {
-        Ok(())
-    }))
-}
-
 /// A row to insert, as [`super::insert_row`] sees it.
 pub(super) trait Create: Send {
     fn kind(&self) -> &'static Kind;
@@ -428,7 +409,8 @@ impl<M: Model, K: callbacks::Interleaved<M>> Create for Creating<M, K> {
         contexts: u64,
         db: Erased<'a>,
     ) -> DynFuture<'a, ()> {
-        validated(Draft::<M>::creating(values).in_contexts(contexts), db)
+        let core = DraftCore::new(DraftSlot::Create(values), None, facts::<M>());
+        steps::validation::<M>(core.in_contexts(contexts), None, db)
     }
     fn begin(&mut self, values: &mut Values, required: bool) -> Result<()> {
         if M::HOOKED
@@ -577,8 +559,9 @@ impl<M: Keyed + Writable, K: callbacks::Interleaved<M>> Update for Updating<M, K
         contexts: u64,
         db: Erased<'a>,
     ) -> DynFuture<'a, ()> {
-        let draft = Draft::updating(&self.record, sets);
-        validated(draft.in_contexts(contexts).in_full(), db)
+        let record = &self.record;
+        let core = DraftCore::new(DraftSlot::Update(sets), Some(record), facts::<M>());
+        steps::validation::<M>(core.in_contexts(contexts).in_full(), Some(record), db)
     }
     fn begin(&mut self, sets: &mut Sets) -> Result<bool> {
         if M::HOOKED

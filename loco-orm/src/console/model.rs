@@ -355,7 +355,10 @@ impl<M: Model> ConsoleRecord<M> {
         model(&*self.held.record)
     }
 
-    /// Runs `f` on the record; what it changes is what the script sees, and what `save` writes.
+    /// The record to change; what changes is what the script sees, and what `save` writes.
+    ///
+    /// # Panics
+    /// Never: a record holds its own model.
     pub fn record_mut(&mut self) -> &mut M {
         let record: &mut dyn Any = &mut *self.held.record;
         record.downcast_mut().expect("a record holds its own model")

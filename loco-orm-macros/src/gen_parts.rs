@@ -171,7 +171,7 @@ impl Generator<'_> {
             }
         });
         Some(quote! {
-            let __missing = match __d.__effective(#type_column) {
+            let __missing = match __d.__core.effective(#type_column) {
                 ::core::option::Option::Some(#p::Bind::Text(__kind)) => match __kind.as_str() {
                     #(#arms)*
                     _ => true,
@@ -190,44 +190,36 @@ impl Generator<'_> {
         let p = &self.private;
         self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
-            let blocks_of = |query: bool| -> Vec<Tokens> {
-                self.fields
-                    .iter()
-                    .chain(self.transients.iter())
-                    .filter(|f| f.rules.iter().any(|r| r.query == query))
-                    .map(|f| {
-                        let ident = &f.ident;
-                        // `confirmation` also runs when the write sets only the confirmation: its block
-                        // is entered for either, and each other rule keeps its own gate.
-                        let also: Vec<&Ident> =
-                            f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
-                        let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = r.in_context(p, &ctx_enum);
-                            if !also.is_empty() && r.also.is_none() && !query {
-                                quote! { if __d.__applies(Self::#ident) { #stmt } }
-                            } else {
-                                stmt
-                            }
-                        });
-                        // A query rule gates itself: `unique` also looks at its scope columns
-                        // and at an unchanged NULL.
-                        let applies = if query {
-                            quote!(true)
+            let mut sync_blocks: Vec<Tokens> = self
+                .fields
+                .iter()
+                .chain(self.transients.iter())
+                .filter(|f| f.rules.iter().any(|r| !r.query))
+                .map(|f| {
+                    let (column, ty) = (f.draft_name(), &f.ty);
+                    // `confirmation` also runs when the write sets only the confirmation: its block
+                    // is entered for either, and each other rule keeps its own gate.
+                    let also: Vec<&Ident> =
+                        f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
+                    let rules = f.rules.iter().filter(|r| !r.query).map(|r| {
+                        let stmt = r.in_context(p, &ctx_enum);
+                        if !also.is_empty() && r.also.is_none() {
+                            quote! { if __d.__core.applies(#column) { #stmt } }
                         } else {
-                            quote!(__d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))*)
-                        };
-                        quote! {
-                            if #applies {
-                                let __value = __d.get(Self::#ident);
-                                let __v = __value.as_ref();
-                                let _ = __v;
-                                #(#rules)*
-                            }
+                            stmt
                         }
-                    })
-                    .collect()
-            };
-            // Every rule of a field in declaration order, the sync ones gated by `__applies` and the query ones
+                    });
+                    quote! {
+                        if __d.__core.applies(#column) #(|| __d.__core.applies(const { #krate::validate::column_name(Self::#also) }))* {
+                            let __value = __d.__core.read::<#ty>(#column);
+                            let __v = __value.as_ref();
+                            let _ = __v;
+                            #(#rules)*
+                        }
+                    }
+                })
+                .collect();
+            // Every rule of a field in declaration order, the sync ones gated by `applies` and the query ones
             // gating themselves: the order Rails lists errors in. A `#[polymorphic(.., required)]` check stands
             // at its field.
             let ordered_field_blocks: Vec<Tokens> = self
@@ -239,20 +231,20 @@ impl Generator<'_> {
                     if f.rules.is_empty() {
                         return quote!(#morph);
                     }
-                    let ident = &f.ident;
+                    let (column, ty) = (f.draft_name(), &f.ty);
                     let rules = f.rules.iter().map(|r| {
                         let body = r.in_context(p, &ctx_enum);
                         if r.query {
                             body
                         } else {
                             let also = r.also.iter();
-                            quote! { if __d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))* { #body } }
+                            quote! { if __d.__core.applies(#column) #(|| __d.__core.applies(const { #krate::validate::column_name(Self::#also) }))* { #body } }
                         }
                     });
                     quote! {
                         #morph
                         {
-                            let __value = __d.get(Self::#ident);
+                            let __value = __d.__core.read::<#ty>(#column);
                             let __v = __value.as_ref();
                             let _ = __v;
                             #(#rules)*
@@ -273,7 +265,6 @@ impl Generator<'_> {
                     quote!(#krate::validate::RuleInfo { column: #column, rule: #name, options: &[#(#options),*] })
                 })
                 .collect();
-            let mut sync_blocks = blocks_of(false);
             let sync_field_blocks = sync_blocks.len();
             // Model-level validators: after the field rules, in the order written.
             for check in &self.validators {
@@ -289,7 +280,7 @@ impl Generator<'_> {
                         .contexts
                         .iter()
                         .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                    gates.push(quote!(__d.__in_context(0u64 #(#masks)*)));
+                    gates.push(quote!(__d.__core.in_context(0u64 #(#masks)*)));
                 }
                 for (negate, value) in &check.gates {
                     match crate::rule_options::conditions(&quote!(#krate), value) {
@@ -340,7 +331,7 @@ impl Generator<'_> {
                     if #p::parent_missing::<Self, #target, _>(
                         __d,
                         __db,
-                        &[#(#krate::validate::column_name(Self::#columns)),*],
+                        const { &[#(#krate::validate::column_name(Self::#columns)),*] },
                         &[],
                         #always,
                         #scope,
@@ -351,12 +342,13 @@ impl Generator<'_> {
                     }
                 });
             }
-            let query_blocks: Vec<Tokens> = parent_blocks
-                .iter()
-                .cloned()
-                .chain(blocks_of(true))
-                .chain(self.fields.iter().filter_map(|f| self.morph_required(f)))
-                .collect();
+            let asks_database = !parent_blocks.is_empty()
+                || self.fields.iter().any(|f| self.morph_required(f).is_some())
+                || self
+                    .fields
+                    .iter()
+                    .chain(self.transients.iter())
+                    .any(|f| f.rules.iter().any(|r| r.query));
             // The parent checks, the field rules in declaration order, then the model-level validators.
             let ordered_blocks: Vec<Tokens> = parent_blocks
                 .iter()
@@ -364,7 +356,7 @@ impl Generator<'_> {
                 .chain(sync_blocks[sync_field_blocks..].iter())
                 .cloned()
                 .collect();
-            let queries = (!query_blocks.is_empty()).then(|| {
+            let queries = asks_database.then(|| {
                 quote! {
                     #[inline]
                     fn __validate_ordered<E: #p::Executor>(
@@ -378,17 +370,6 @@ impl Generator<'_> {
                         }
                     }
                     const QUERY_RULES: bool = true;
-                    #[inline]
-                    fn __validate_queries<E: #p::Executor>(
-                        __d: &#p::Draft<'_, Self>,
-                        __db: &E,
-                        __e: &mut #krate::error::ValidationErrors,
-                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
-                        async move {
-                            #(#query_blocks)*
-                            ::core::result::Result::Ok(())
-                        }
-                    }
                 }
             });
             let present: Vec<String> = self

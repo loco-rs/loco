@@ -327,6 +327,17 @@ pub struct FieldInfo {
     pub(crate) alias_of: Option<usize>,
 }
 
+impl FieldInfo {
+    /// What a draft calls the field: its column, `~name` for a `#[transient]` attribute.
+    pub(crate) fn draft_name(&self) -> String {
+        if self.transient {
+            format!("~{}", self.ident.unraw())
+        } else {
+            self.column.clone()
+        }
+    }
+}
+
 pub fn opt_u32(v: Option<u32>) -> Tokens {
     v.map_or_else(
         || quote!(::core::option::Option::None),
@@ -340,6 +351,15 @@ pub enum Generate {
     Path(syn::Path),
     /// `generate`: a callback fills it with `Draft::set`; unset at the INSERT is `Blank`.
     Callback,
+}
+
+/// What the generated rules of a field call it. The text itself, not the typed column: a call that
+/// takes a column is compiled once for every column.
+pub struct RuleNames<'a> {
+    /// The column's name in a draft (`~name` for a `#[transient]` attribute).
+    pub(crate) column: String,
+    /// The name its errors are filed under.
+    pub(crate) key: &'a str,
 }
 
 /// One `#[validate]` rule, as the statement the model's check runs.
@@ -366,7 +386,7 @@ impl Rule {
     pub(crate) fn in_context(&self, p: &Tokens, ctx_enum: &Ident) -> Tokens {
         let within = |names: &[Ident]| {
             quote! {
-                __d.__in_context(0u64 #(| #p::ValidationContext::mask(#ctx_enum::#names))*)
+                __d.__core.in_context(0u64 #(| #p::ValidationContext::mask(#ctx_enum::#names))*)
             }
         };
         let stmt = &self.stmt;
@@ -429,13 +449,13 @@ impl FieldInfo {
 
 /// `add` with a message of the rule's own when it has one (Rails' `message:`): the kind
 /// stays typed, only the text changes.
-pub fn add_with(col: &Tokens, add: &Tokens, message: Option<Tokens>) -> Tokens {
+pub fn add_with(key: &Tokens, add: &Tokens, message: Option<Tokens>) -> Tokens {
     message.map_or_else(
         || add.clone(),
         |message| {
             quote! {
                 if let ::core::option::Option::Some(__k) = __r {
-                    __e.add_kind_with(#col, __k, #message);
+                    __e.add_kind_with_named(#key, __k, #message);
                 }
             }
         },
@@ -444,12 +464,12 @@ pub fn add_with(col: &Tokens, add: &Tokens, message: Option<Tokens>) -> Tokens {
 
 /// `add`, then the refused value on the entry it added (Rails records `value:` in `errors.details`
 /// for `inclusion`, `exclusion`, `format`: `{error: :inclusion, value: "x"}`).
-pub fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
+pub fn add_valued(p: &Tokens, column: &str, add: &Tokens) -> Tokens {
     quote! {
         let __bad = __r.is_some();
         #add
         if __bad {
-            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+            if let ::core::option::Option::Some(__val) = #p::__private::unique_value(&__d.__core, #column) {
                 __e.with_last_value(__val);
             }
         }
@@ -457,7 +477,7 @@ pub fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
 }
 
 /// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
-pub fn message_only(p: &Tokens, col: &Tokens, meta: &Meta) -> Result<Option<Tokens>> {
+pub fn message_only(p: &Tokens, column: &str, meta: &Meta) -> Result<Option<Tokens>> {
     let Meta::List(list) = meta else {
         return Ok(None);
     };
@@ -465,7 +485,7 @@ pub fn message_only(p: &Tokens, col: &Tokens, meta: &Meta) -> Result<Option<Toke
     for pair in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
         match &pair {
             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                message = Some(message_value(p, col, &pair.value)?);
+                message = Some(message_value(p, column, &pair.value)?);
             }
             _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
         }
@@ -579,12 +599,16 @@ fn list_first(meta: Meta) -> Result<Meta> {
 pub fn parse_validate(
     attr: &Attribute,
     ident: &Ident,
+    names: &RuleNames<'_>,
     krate: &Tokens,
     text: bool,
     ty: &Type,
 ) -> Result<Vec<Rule>> {
     let p = krate.clone();
-    let col = quote!(Self::#ident);
+    let inner = crate::option_inner(ty).unwrap_or(ty);
+    let column = names.column.as_str();
+    let key = names.key;
+    let key = quote!(#key);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     // `options(extra = "..")` beside the rules: values of your own a message reads as `%{extra}`.
     let mut user_options: Vec<(String, Expr)> = Vec::new();
@@ -638,11 +662,11 @@ pub fn parse_validate(
         let (shared, meta) = beside.for_rule(&p, meta)?;
         let cx = RuleCx {
             p: &p,
-            col: &col,
+            column,
+            key: &key,
             shared: &shared,
         };
-        let add =
-            quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+        let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind_named(#key, __k); } };
         let mut query = false;
         // The attribute the errors are filed under, when it is not the rule's own.
         let mut also: Option<Ident> = None;
@@ -669,7 +693,7 @@ pub fn parse_validate(
                             }
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(message_value(&p, &col, &pair.value)?);
+                                message = Some(message_value(&p, column, &pair.value)?);
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
                                 conditions = Some(path_value(
@@ -715,22 +739,22 @@ pub fn parse_validate(
                     },
                 );
                 let add = message.map_or_else(
-                    || quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
+                    || quote! { __e.add_kind_named(#key, #p::error::ErrorKind::Taken); },
                     |message| {
-                        quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
+                        quote! { __e.add_kind_with_named(#key, #p::error::ErrorKind::Taken, #message); }
                     },
                 );
                 // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
                 let add = quote! {
                     #add
-                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value(&__d.__core, #column) {
                         __e.with_last_value(__v);
                     }
                 };
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
-                        column: #p::validate::column_name(#col),
-                        scope: &[#(#p::validate::column_name(Self::#scope)),*],
+                        column: #column,
+                        scope: const { &[#(#p::validate::column_name(Self::#scope)),*] },
                         case_insensitive: #ci,
                         case_option: #explicit_case,
                         allow_null: #allow_null,
@@ -752,7 +776,7 @@ pub fn parse_validate(
                     for pair in pairs {
                         match &pair {
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(message_value(&p, &col, &pair.value)?);
+                                message = Some(message_value(&p, column, &pair.value)?);
                             }
                             _ => {
                                 return Err(Error::new(pair.span(), "expected `message = \"..\"`"))
@@ -765,7 +789,7 @@ pub fn parse_validate(
                 } else {
                     quote!(#p::validate::absence(__v))
                 };
-                let add = add_with(&col, &add, message);
+                let add = add_with(&key, &add, message);
                 quote! { let __r = #call; #add }
             }
             ("acceptance", Meta::Path(_) | Meta::List(_)) => rule_checks::acceptance(&cx, &meta)?,
@@ -793,8 +817,8 @@ pub fn parse_validate(
                         format!("`#[validate({name})]` checks a `String` column"),
                     ));
                 }
-                let message = message_only(&p, &col, &meta)?;
-                let add = add_valued(&p, &col, &add_with(&col, &add, message));
+                let message = message_only(&p, column, &meta)?;
+                let add = add_valued(&p, column, &add_with(&key, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
@@ -811,7 +835,7 @@ pub fn parse_validate(
                                 sensitive = pair.value.to_token_stream();
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(message_value(&p, &col, &pair.value)?);
+                                message = Some(message_value(&p, column, &pair.value)?);
                             }
                             _ => {
                                 return Err(Error::new(
@@ -825,15 +849,16 @@ pub fn parse_validate(
                 let raw = ident.unraw().to_string();
                 let other = Ident::new(&format!("{raw}_confirmation"), ident.span());
                 let other_col = quote!(Self::#other);
+                let other_key = quote!(#p::error::ErrorKey::error_key(#other_col));
                 let add = add_with(
-                    &other_col,
+                    &other_key,
                     &quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#other_col, __k); } },
                     message,
                 );
                 also = Some(other);
                 quote! {
                     let __given = __d.get(#other_col);
-                    let __r = #p::validate::confirmation(#raw, __d.current(#col).as_ref(), __given.as_ref(), #sensitive);
+                    let __r = #p::validate::confirmation(#raw, __d.__core.current::<#inner>(#column).as_ref(), __given.as_ref(), #sensitive);
                     #add
                 }
             }
@@ -843,7 +868,7 @@ pub fn parse_validate(
                 // Not of the expression's span: written inside a macro, that one does not see them.
                 let (each, seen) = (quote!(&__each), quote!(__v));
                 let run = quote_spanned! { value.span() =>
-                    #p::validate::EachValidator::validate_each(&(#value), #each, #p::validate::column_name(#col), #seen);
+                    #p::validate::EachValidator::validate_each(&(#value), #each, #column, #seen);
                 };
                 quote! {
                     let __each = #p::validate::Validator::new(__d);
@@ -874,7 +899,7 @@ pub fn parse_validate(
                                     by = Some(pair.value.clone());
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                    message = Some(message_value(&p, &col, &pair.value)?);
+                                    message = Some(message_value(&p, column, &pair.value)?);
                                 }
                                 _ => return Err(Error::new(pair.span(), expected)),
                             }
@@ -895,7 +920,7 @@ pub fn parse_validate(
                         ))
                     }
                 };
-                let add = add_valued(&p, &col, &add_with(&col, &add, message));
+                let add = add_valued(&p, column, &add_with(&key, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { #list let __r = #p::validate::#func(__v, __list); #add }
             }
@@ -922,7 +947,7 @@ pub fn parse_validate(
                                     Meta::NameValue(pair),
                                 ) => given.push((key, pair.value.clone())),
                                 ("message", Meta::NameValue(pair)) => {
-                                    message = Some(message_value(&p, &col, &pair.value)?);
+                                    message = Some(message_value(&p, column, &pair.value)?);
                                 }
                                 ("multiline", Meta::Path(_)) => multiline = true,
                                 _ => {
@@ -937,17 +962,17 @@ pub fn parse_validate(
                     }
                     Meta::Path(_) => {}
                 }
-                let [(key, value)] = given.as_slice() else {
+                let [(option, value)] = given.as_slice() else {
                     return Err(Error::new(
                         meta.span(),
                         "`format` takes one of `with = ..` and `without = ..`",
                     ));
                 };
-                let add = add_valued(&p, &col, &add_with(&col, &add, message));
-                let wanted = key.starts_with("with") && !key.starts_with("without");
+                let add = add_valued(&p, column, &add_with(&key, &add, message));
+                let wanted = option.starts_with("with") && !option.starts_with("without");
                 let is_text =
                     matches!(value, Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Str(_)));
-                let by = key.ends_with("_by");
+                let by = option.ends_with("_by");
                 if (is_text || by) && !text {
                     return Err(Error::new(
                         value.span(),
@@ -1009,7 +1034,7 @@ pub fn parse_validate(
                                     value = Some(pair.value.clone());
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                    message = Some(message_value(&p, &col, &pair.value)?);
+                                    message = Some(message_value(&p, column, &pair.value)?);
                                 }
                                 _ => {
                                     return Err(Error::new(
@@ -1032,9 +1057,9 @@ pub fn parse_validate(
                     }
                 };
                 let report = message.map_or_else(
-                    || quote! { __e.add(#col, __m); },
+                    || quote! { __e.add_base(#key, __m); },
                     |message| {
-                        quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
+                        quote! { __e.add_kind_with_named(#key, #p::error::ErrorKind::Invalid, #message); }
                     },
                 );
                 quote! {
@@ -1062,9 +1087,10 @@ pub fn parse_validate(
             None => rule,
         };
         // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
-        let filed = also
-            .as_ref()
-            .map_or_else(|| col.clone(), |also| quote!(Self::#also));
+        let filed = also.as_ref().map_or_else(
+            || quote!(#column),
+            |also| quote!(const { #p::validate::column_name(Self::#also) }),
+        );
         let extras = (!user_options.is_empty()).then(|| {
             let (names, values): (Vec<_>, Vec<_>) = user_options.iter().cloned().unzip();
             quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
@@ -1075,7 +1101,7 @@ pub fn parse_validate(
                 #rule
                 if __e.len() > __from {
                     #extras
-                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#filed)) {
+                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value(&__d.__core, #filed) {
                         __e.attempted_since(__from, &__val);
                     }
                 }
@@ -1093,7 +1119,7 @@ pub fn parse_validate(
                 | "exclusion"
                 | "format"
         ) {
-            quote! { if !__d.__unknown(#col) { #stmt } }
+            quote! { if !__d.__core.unknown(#column) { #stmt } }
         } else {
             stmt
         };

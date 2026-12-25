@@ -5212,7 +5212,7 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
 ) -> Result<bool> {
     let mut values = Vec::with_capacity(columns.len());
     for column in columns {
-        match draft.__effective(column) {
+        match draft.__core.effective(column) {
             Some(bind) if !matches!(bind, Bind::Null(_)) => values.push(bind),
             _ => return Ok(true),
         }
@@ -5222,7 +5222,7 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
         || columns
             .iter()
             .chain(also_changed)
-            .any(|c| draft.__changes(c));
+            .any(|c| draft.__core.changes(c));
     if !changed && !always {
         return Ok(false);
     }

@@ -717,7 +717,7 @@ pub fn check_password<C: SecurePassword>(
     attribute: &str,
 ) {
     let limit = C::ALGORITHM.max_password_bytes();
-    let text = |name: &str| match draft.__effective(name) {
+    let text = |name: &str| match draft.__core.effective(name) {
         Some(Bind::Text(text)) => Some(text),
         _ => None,
     };

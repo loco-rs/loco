@@ -5,8 +5,9 @@
 //! without the step gets the shared [`nothing`], and none of the step's own code.
 
 use super::{callbacks, settle_deleted as settle_destroyed, settle_with, validation_phase, Op};
+use crate::error::ValidationErrors;
 use crate::exec::{AsPrimary, Erased, Executor};
-use crate::model::Model;
+use crate::model::{DraftCore, Model};
 use crate::prelude::Draft;
 
 pub(super) type DynFuture<'a, T> =
@@ -21,14 +22,55 @@ pub(super) const fn validates<M: Model>() -> bool {
     M::HOOKED || M::DEFAULTS || M::VALIDATED || M::QUERY_RULES
 }
 
+/// How a write of `M` is checked.
+type Check<M> = for<'a> fn(DraftCore<'a>, Option<&'a M>, Erased<'a>) -> DynFuture<'a, ()>;
+
+/// Run the model's checks over what a write sets. Which of them a model needs is settled by its
+/// constants, so the others are not compiled for it.
 pub(super) fn validation<'a, M: Model>(
-    draft: &'a mut Draft<'_, M>,
+    core: DraftCore<'a>,
+    record: Option<&'a M>,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    if const { !validates::<M>() } {
-        return nothing();
+    let check: Option<Check<M>> = const {
+        if M::HOOKED || M::DEFAULTS || M::QUERY_RULES {
+            Some(every_phase::<M>)
+        } else if M::VALIDATED {
+            Some(own_rules::<M>)
+        } else {
+            None
+        }
+    };
+    match check {
+        Some(check) => check(core, record, db),
+        None => Box::pin(std::future::ready(super::plain_validation(&core))),
     }
-    Box::pin(async move { validation_phase::<M, _>(draft, &db).await })
+}
+
+/// The callbacks, the defaults, and the rules that ask the database.
+fn every_phase<'a, M: Model>(
+    core: DraftCore<'a>,
+    record: Option<&'a M>,
+    db: Erased<'a>,
+) -> DynFuture<'a, ()> {
+    let mut draft = Draft::over(core, record);
+    Box::pin(async move { validation_phase::<M, _>(&mut draft, &db).await })
+}
+
+/// Rules that need nothing but the values.
+fn own_rules<'a, M: Model>(
+    core: DraftCore<'a>,
+    record: Option<&'a M>,
+    _db: Erased<'a>,
+) -> DynFuture<'a, ()> {
+    let draft = Draft {
+        __core: core,
+        record,
+    };
+    let mut errors = ValidationErrors::new();
+    super::protected_encryption_rule(&draft.__core, &mut errors);
+    M::__validate(&draft, &mut errors);
+    super::validation_checked(&draft.__core, errors)
 }
 
 pub(super) fn before_write_in<'a, M: Model>(
