@@ -4477,10 +4477,10 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         _ if recast_by_the_column(&sets, db.dialect(), kind.normalize) => false,
         Some(None) => false,
         Some(Some(bump)) => row.apply(&sets, Some(bump)),
-        // Nothing after the statement asks what the row was, and its key stays: no copy.
+        // Nothing after the statement asks what the row was, and it is found as before: no copy.
         None if !(kind.hooked || kind.counts || kind.touches || kind.generates)
             && cascades.is_empty()
-            && !sets.iter().any(|(name, _)| is_key(model, name)) =>
+            && !moves_the_row(record, &sets) =>
         {
             row.apply_in_place(&sets)
         }
@@ -4568,9 +4568,12 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     Ok(changes)
 }
 
-/// Whether `name` is a column of the key.
-fn is_key(model: &crate::facts::Facts, name: &str) -> bool {
-    crate::model::column_info(model.columns, name).is_some_and(|c| c.primary_key)
+/// Whether `sets` changes a column the row is found by: its key, or its `query_constraints`.
+fn moves_the_row(record: &dyn KeyedRow, sets: &[(&'static str, Node)]) -> bool {
+    let address = record.address().unwrap_or_default();
+    sets.iter().any(|(name, _)| {
+        record.key_columns().contains(name) || address.iter().any(|(column, _)| column == name)
+    })
 }
 
 /// The value of every column.

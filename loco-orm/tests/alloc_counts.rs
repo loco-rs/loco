@@ -67,6 +67,10 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
         .enable_all()
         .build()
         .unwrap();
+    // A hook on any database makes the statements of all of them carry a little more. One is set
+    // here first, so that a count doesn't depend on which test of this file came before.
+    let other = runtime.block_on(Db::connect("sqlite::memory:")).unwrap();
+    other.on_statement(|_| {});
     let db = runtime.block_on(async {
         let db = Db::connect(url).await.unwrap();
         for sql in [
@@ -180,12 +184,12 @@ fn sqlite_statements_allocate_little() {
         "INTEGER PRIMARY KEY",
         "TEXT",
         &Bounds {
-            find: 9,
-            create: 16,
-            update: 13,
-            block: 152,
+            find: 10,
+            create: 17,
+            update: 11,
+            block: 157,
             bulk_row_tenths: 40,
-            logged: [6, 10, 20],
+            logged: [5, 9, 20],
         },
     );
     for suffix in ["", "-wal", "-shm"] {
@@ -206,10 +210,10 @@ fn postgres_statements_allocate_little() {
         &Bounds {
             find: 11,
             create: 19,
-            update: 20,
+            update: 17,
             block: 120,
             bulk_row_tenths: 40,
-            logged: [6, 10, 20],
+            logged: [5, 9, 20],
         },
     );
 }

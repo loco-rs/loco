@@ -265,7 +265,7 @@ fn a_write_allocates_little() {
                 .set(Post::title, format!("title {}", n.get()));
             async move { change.update().on(&db).await }
         });
-        t.at_most("update of one column", count, 29, 25);
+        t.at_most("update of one column", count, 24, 22);
         let stored = t
             .runtime
             .block_on(async { Post::find(post(7)).on(&t.db).await.unwrap() });
