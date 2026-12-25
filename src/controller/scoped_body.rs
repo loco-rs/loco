@@ -18,21 +18,14 @@ use axum::{
 };
 use http_body::{Frame, SizeHint};
 
-use crate::{clock::Clock, controller::routing::RouteTable};
-
 /// Set on a response whose body is already scoped, so a nested request scope
 /// does not wrap it a second time.
 #[derive(Clone, Copy)]
 struct Scoped;
 
 /// What a streaming body runs inside of: the request's scope.
-#[derive(Clone)]
 pub struct BodyScope {
-    pub clock: Clock,
-    pub routes: RouteTable,
     pub ctx: std::sync::Arc<crate::app::AppContext>,
-    #[cfg(loco_db)]
-    pub db: loco_orm::Db,
     #[cfg(loco_db)]
     pub(crate) attachments: std::sync::Arc<crate::attachments::Service>,
 }
@@ -44,7 +37,7 @@ pub struct BodyScope {
 /// redirects are). Polling those runs no app code. `Body::from_stream` and
 /// SSE bodies do not know their length and are wrapped. A hand-written lazy
 /// body that reports an exact length is not wrapped either.
-pub fn scope_body(response: Response, scope: BodyScope) -> Response {
+pub fn scope_body(response: Response, scope: impl FnOnce() -> BodyScope) -> Response {
     let body = response.body();
     if body.is_end_stream()
         || body.size_hint().exact().is_some()
@@ -56,7 +49,13 @@ pub fn scope_body(response: Response, scope: BodyScope) -> Response {
     parts.extensions.insert(Scoped);
     #[cfg(test)]
     WRAPS.with(|wraps| wraps.set(wraps.get() + 1));
-    Response::from_parts(parts, Body::new(ScopedBody { inner, scope }))
+    Response::from_parts(
+        parts,
+        Body::new(ScopedBody {
+            inner,
+            scope: scope(),
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -94,8 +93,8 @@ impl HttpBody for ScopedBody {
         let this = self.get_mut();
         let (inner, scope) = (&mut this.inner, &this.scope);
         let mut poll = |cx: &mut Context<'_>| {
-            scope.clock.sync_scope(|| {
-                crate::controller::scope::sync_with_routes(scope.routes.clone(), || {
+            scope.ctx.clock.sync_scope(|| {
+                crate::controller::scope::sync_with_routes(scope.ctx.routes.clone(), || {
                     crate::controller::scope::sync_with_context(scope.ctx.clone(), || {
                         Pin::new(&mut *inner).poll_frame(cx)
                     })
@@ -108,6 +107,7 @@ impl HttpBody for ScopedBody {
             // polls the body once and is always ready is a synchronous entry.
             let scoped = scope.attachments.clone().scope(
                 scope
+                    .ctx
                     .db
                     .scope(std::future::poll_fn(|cx| Poll::Ready(poll(cx)))),
             );

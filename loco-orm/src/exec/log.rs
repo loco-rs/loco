@@ -3,8 +3,8 @@
 
 use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
-use crate::driver::bind_names::bind_names;
-use crate::error::{hides_values_of, Dialect};
+use crate::driver::bind_names::known_names;
+use crate::error::Dialect;
 use crate::types::Value;
 use std::fmt::Write as _;
 
@@ -141,7 +141,10 @@ impl StatementEvent<'_> {
     /// The column each bind belongs to, in bind order (`None` where the SQL does not say).
     #[must_use]
     pub fn bind_names(&self) -> Vec<Option<String>> {
-        bind_names(self.sql())
+        known_names(self.sql())
+            .iter()
+            .map(|name| name.column.clone())
+            .collect()
     }
 
     /// The binds as Rails logs them: `[["id", 1], ["title", "x"]]`; binary values show
@@ -158,29 +161,27 @@ impl StatementEvent<'_> {
         if self.binds().is_empty() {
             return String::new();
         }
-        let names = self.bind_names();
-        let pairs: Vec<String> = self
-            .binds()
-            .iter()
-            .enumerate()
-            .map(|(i, value)| {
-                let name = names
-                    .get(i)
-                    .cloned()
-                    .flatten()
-                    .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
-                let column = names.get(i).and_then(Option::as_deref);
-                let shown = if !matches!(value, Value::Null)
-                    && (column.is_some_and(hides_values_of) || hide(column))
-                {
-                    format!("{MASK:?}")
-                } else {
-                    show(value, self.dialect())
-                };
-                format!("[{name}, {shown}]")
-            })
-            .collect();
-        format!("[{}]", pairs.join(", "))
+        let names = known_names(self.sql());
+        let mut out = String::from("[");
+        for (i, value) in self.binds().iter().enumerate() {
+            let name = names.get(i);
+            let column = name.and_then(|name| name.column.as_deref());
+            let separator = if i == 0 { "" } else { ", " };
+            let _ = match column {
+                Some(column) => write!(out, "{separator}[{column:?}, "),
+                None => write!(out, "{separator}[nil, "),
+            };
+            if !matches!(value, Value::Null)
+                && (name.is_some_and(|name| name.hidden) || hide(column))
+            {
+                let _ = write!(out, "{MASK:?}]");
+            } else {
+                out.push_str(&show(value, self.dialect()));
+                out.push(']');
+            }
+        }
+        out.push(']');
+        out
     }
 
     /// Rails' log line: `Book Load (0.3ms)  SELECT ...  [["id", 1]]`, `CACHE ` first for

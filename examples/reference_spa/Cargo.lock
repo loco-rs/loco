@@ -786,15 +786,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
-name = "cruet"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28049cb85be0d073a0e90983c15b50d730f59292985cd17bfab0ce090f158c31"
-dependencies = [
- "regex",
-]
-
-[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1814,9 +1805,6 @@ dependencies = [
 [[package]]
 name = "loco-inflector"
 version = "0.1.0"
-dependencies = [
- "regex",
-]
 
 [[package]]
 name = "loco-macros"
@@ -1897,7 +1885,6 @@ dependencies = [
  "clap",
  "colored 3.1.1",
  "cookie",
- "cruet",
  "dashmap",
  "dotenvy",
  "duct",
@@ -1915,6 +1902,7 @@ dependencies = [
  "lettre",
  "loco",
  "loco-gen",
+ "loco-inflector",
  "loco-macros",
  "loco-orm",
  "matchit",

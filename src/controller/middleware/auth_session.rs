@@ -16,16 +16,19 @@ use std::sync::Arc;
 
 use axum::{
     extract::Request,
-    middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::Serialize;
 
 use crate::{
     app::AppContext,
     auth::session::{Handled, Pending, Runtime},
-    controller::middleware::MiddlewareLayer,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
     Error, Result,
 };
 
@@ -64,12 +67,24 @@ impl MiddlewareLayer for AuthSession {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(WriteSession)))
+    }
+
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(from_fn(run)))
+        steps::apply(self, app)
     }
 }
 
-async fn run(mut req: Request, next: Next) -> Response {
+struct WriteSession;
+
+impl Step for WriteSession {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(run(req, next))
+    }
+}
+
+async fn run(mut req: Request, next: Next<'_>) -> Response {
     let runtime = Arc::new(Runtime::default());
     req.extensions_mut().insert(runtime.clone());
     let mut res = next.run(req).await;

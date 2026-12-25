@@ -9,11 +9,19 @@
 use axum::{
     extract::Request, http::HeaderValue, middleware::Next, response::Response, Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 const X_REQUEST_ID: &str = "x-request-id";
 const MAX_LEN: usize = 255;
@@ -46,6 +54,10 @@ impl MiddlewareLayer for RequestId {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(IdentifyRequest)))
+    }
+
     /// Applies the request ID middleware to the Axum router.
     ///
     /// This function sets up the middleware in the router and ensures that
@@ -55,7 +67,7 @@ impl MiddlewareLayer for RequestId {
     /// # Errors
     /// This function returns an error if the middleware cannot be applied.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(axum::middleware::from_fn(request_id_middleware)))
+        steps::apply(self, app)
     }
 }
 
@@ -78,15 +90,38 @@ impl LocoRequestId {
 /// UUID if absent. The resulting request ID is added to both the request
 /// extensions and the response headers.
 pub async fn request_id_middleware(mut request: Request, next: Next) -> Response {
+    let id = identify(&mut request);
+    let mut res = next.run(request).await;
+    send_id(&id, &mut res);
+    res
+}
+
+struct IdentifyRequest;
+
+impl Step for IdentifyRequest {
+    fn call<'a>(&'a self, mut req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let id = identify(&mut req);
+            let mut res = next.run(req).await;
+            send_id(&id, &mut res);
+            res
+        })
+    }
+}
+
+/// Gives `request` its id.
+fn identify(request: &mut Request) -> String {
     let header_request_id = request.headers().get(X_REQUEST_ID).cloned();
     let request_id = make_request_id(header_request_id);
     crate::instrumentation::request_identified(&request_id);
     request
         .extensions_mut()
         .insert(LocoRequestId(request_id.clone()));
-    let mut res = next.run(request).await;
+    request_id
+}
 
-    match HeaderValue::from_str(request_id.as_str()) {
+fn send_id(request_id: &str, res: &mut Response) {
+    match HeaderValue::from_str(request_id) {
         Ok(v) => {
             res.headers_mut().insert(X_REQUEST_ID, v);
         }
@@ -94,7 +129,6 @@ pub async fn request_id_middleware(mut request: Request, next: Next) -> Response
             tracing::warn!("could not set request ID into response headers: `{request_id}`",);
         }
     }
-    res
 }
 
 /// Generates or sanitizes a request ID.

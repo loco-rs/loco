@@ -7,11 +7,19 @@
 
 use std::time::Duration;
 
-use axum::Router as AXRouter;
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tower_http::cors::{self, Any};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Error, Result,
+};
 
 /// CORS middleware configuration
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -208,9 +216,21 @@ impl MiddlewareLayer for Cors {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(AllowOrigins(self.cors()?))))
+    }
+
     /// Applies the CORS middleware layer to the Axum router.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(self.cors()?))
+        steps::apply(self, app)
+    }
+}
+
+struct AllowOrigins(cors::CorsLayer);
+
+impl Step for AllowOrigins {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(steps::through(&self.0, req, next))
     }
 }
 

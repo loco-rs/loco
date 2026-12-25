@@ -5,7 +5,7 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
     task::{Context, Poll},
 };
 
@@ -20,7 +20,14 @@ use serde::{Deserialize, Serialize};
 use serde_json;
 use tower::{Layer, Service};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Error, Result,
+};
 
 /// Security headers a browser knows, to tell a misspelled override from the
 /// app's own header.
@@ -150,8 +157,12 @@ impl MiddlewareLayer for SecureHeader {
     }
 
     /// Applies the secure headers layer to the application router
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(SecureHeaders::new(self)?)))
+    }
+
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(SecureHeaders::new(self)?))
+        steps::apply(self, app)
     }
 }
 
@@ -194,9 +205,13 @@ impl SecureHeader {
 
 /// The [`SecureHeaders`] layer which wraps around the service and injects
 /// security headers
+/// Headers that the steps around this one, and the server, add to a response:
+/// `x-powered-by`, `x-request-id`, `vary`, `date`.
+const ADDED_AFTER: usize = 4;
+
 #[derive(Clone, Debug)]
 pub struct SecureHeaders {
-    headers: Vec<(HeaderName, HeaderValue)>,
+    headers: Arc<[(HeaderName, HeaderValue)]>,
 }
 
 impl SecureHeaders {
@@ -207,7 +222,30 @@ impl SecureHeaders {
     /// Returns an error if any header values are invalid.
     pub fn new(config: &SecureHeader) -> Result<Self> {
         Ok(Self {
-            headers: config.as_headers()?,
+            headers: config.as_headers()?.into(),
+        })
+    }
+
+    /// Adds each header `response` does not have.
+    fn add_to(&self, response: &mut Response) {
+        let headers = response.headers_mut();
+        // A map that grows moves every header it has.
+        headers.reserve(self.headers.len() + ADDED_AFTER);
+        for (k, v) in &*self.headers {
+            if headers.contains_key(k) {
+                continue;
+            }
+            headers.insert(k, v.clone());
+        }
+    }
+}
+
+impl Step for SecureHeaders {
+    fn call<'a>(&'a self, req: Request<Body>, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let mut response = next.run(req).await;
+            self.add_to(&mut response);
+            response
         })
     }
 }
@@ -250,13 +288,7 @@ where
         let future = self.inner.call(request);
         Box::pin(async move {
             let mut response: Response = future.await?;
-            let headers = response.headers_mut();
-            for (k, v) in &layer.headers {
-                if headers.contains_key(k) {
-                    continue;
-                }
-                headers.insert(k, v.clone());
-            }
+            layer.add_to(&mut response);
             Ok(response)
         })
     }
@@ -303,6 +335,15 @@ mod tests {
             .unwrap();
         let response = app.oneshot(req).await.unwrap();
         assert_debug_snapshot!(normalize_headers(response.headers()));
+    }
+
+    #[test]
+    fn the_header_map_grows_once() {
+        let layer = SecureHeaders::new(&SecureHeader::default()).unwrap();
+        let mut response = axum::response::IntoResponse::into_response("text");
+        layer.add_to(&mut response);
+        let headers = response.headers();
+        assert!(headers.capacity() >= headers.len() + ADDED_AFTER);
     }
 
     #[tokio::test]

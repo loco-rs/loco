@@ -1,5 +1,5 @@
 use crate::{
-    app::{AppContext, SharedStore},
+    app::{AppContext, Components, SharedStore},
     cache,
     environment::Environment,
     storage::{self, Storage},
@@ -18,7 +18,7 @@ pub async fn get_app_context() -> AppContext {
         cache::drivers::inmem::Inmem::new(32 * 1024 * 1024).with_clock(clock.clone()),
     ));
 
-    AppContext {
+    Components {
         environment: Environment::Test,
         #[cfg(loco_db)]
         db: loco_orm::Db::connect("sqlite::memory:")
@@ -35,4 +35,5 @@ pub async fn get_app_context() -> AppContext {
         routes: crate::controller::RouteTable::default(),
         errors: crate::error_reporter::ErrorReporter::default(),
     }
+    .into()
 }

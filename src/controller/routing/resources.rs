@@ -570,142 +570,8 @@ fn singular_of(res: &Resources) -> String {
     if res.singular {
         res.name.clone()
     } else {
-        singularize(&res.name)
+        loco_inflector::singularize(&res.name)
     }
-}
-
-/// `cruet::to_singular`, without the 27 regexes it compiles the first time it is
-/// called: more work than everything else a small app does before it answers.
-fn singularize(name: &str) -> String {
-    singularize_ascii(name).unwrap_or_else(|| cruet::to_singular(name))
-}
-
-/// The singular by the rules of `cruet`, which only look at the end of the last
-/// word. `None` when that has more than ASCII letters and digits in it.
-fn singularize_ascii(name: &str) -> Option<String> {
-    let start = name.rfind(['-', '_']).map_or(0, |at| at + 1);
-    let (prefix, word) = name.split_at(start);
-    word.bytes()
-        .all(|b| b.is_ascii_alphanumeric())
-        .then(|| match singular_word(word) {
-            Some((stem, ending)) => format!("{prefix}{stem}{ending}"),
-            None => name.to_string(),
-        })
-}
-
-/// What is left of `word` and the ending it gets, or `None` when it stays as it is.
-fn singular_word(word: &str) -> Option<(&str, &'static str)> {
-    /// `(ends of what is left, endings taken off, ending put on)`; the first that matches counts.
-    type Rule = (
-        &'static [&'static str],
-        &'static [&'static str],
-        &'static str,
-    );
-    const AT_FIRST: &[Rule] = &[
-        (&["database"], &["s"], ""),
-        (&["quiz"], &["zes"], ""),
-        (&["matr"], &["ices"], "ix"),
-        (&["vert", "ind"], &["ices"], "ex"),
-    ];
-    const AFTER_OX: &[Rule] = &[
-        (&["alias", "status"], &["es", ""], ""),
-        (&["octop", "vir"], &["us", "i"], "us"),
-    ];
-    const AFTER_AXIS: &[Rule] = &[
-        (&["cris", "test"], &["is", "es"], "is"),
-        (&["shoe"], &["s"], ""),
-        (&["bus"], &["es", ""], ""),
-        (&["m", "l"], &["ice"], "ouse"),
-        (&["x", "ch", "ss", "sh"], &["es"], ""),
-        (&["m"], &["ovies"], "ovie"),
-        (&["s"], &["eries"], "eries"),
-    ];
-    const AFTER_Y: &[Rule] = &[
-        (&["l", "r"], &["ves"], "f"),
-        (&["tive", "hive"], &["s"], ""),
-    ];
-    const LAST: &[Rule] = &[
-        (
-            &[
-                "analy", "ba", "diagno", "parenthe", "progno", "synop", "the",
-            ],
-            &["sis", "ses"],
-            "sis",
-        ),
-        (&["t", "i"], &["a"], "um"),
-        (&["o"], &["es"], ""),
-        (&["n"], &["ews"], "ews"),
-        (&["ss"], &[""], ""),
-        (&[""], &["s"], ""),
-    ];
-    const IRREGULAR: &[(&str, &str)] = &[
-        ("oxen", "ox"),
-        ("boxes", "box"),
-        ("men", "man"),
-        ("women", "woman"),
-        ("dice", "die"),
-        ("yeses", "yes"),
-        ("feet", "foot"),
-        ("eaves", "eave"),
-        ("geese", "goose"),
-        ("teeth", "tooth"),
-        ("quizzes", "quiz"),
-    ];
-    /// Words without a plural that a rule would change.
-    const UNCOUNTABLE: &[&str] = &[
-        "athletics",
-        "chaos",
-        "chess",
-        "crossroads",
-        "economics",
-        "ethics",
-        "gallows",
-        "genetics",
-        "gymnastics",
-        "happiness",
-        "linguistics",
-        "loneliness",
-        "mathematics",
-        "measles",
-        "mumps",
-        "news",
-        "pasta",
-        "physics",
-        "series",
-        "species",
-        "tennis",
-    ];
-    if UNCOUNTABLE.contains(&word) {
-        return None;
-    }
-    let first_of = |rules: &[Rule]| {
-        rules.iter().find_map(|(ends, endings, ending)| {
-            endings
-                .iter()
-                .filter_map(|taken| word.strip_suffix(taken))
-                .find(|stem| ends.iter().any(|end| stem.ends_with(end)))
-                .map(|stem| (stem, *ending))
-        })
-    };
-    if let Some((_, singular)) = IRREGULAR.iter().find(|(plural, _)| *plural == word) {
-        return Some(("", singular));
-    }
-    first_of(AT_FIRST)
-        .or_else(|| word.starts_with("oxen").then_some(("ox", "")))
-        .or_else(|| first_of(AFTER_OX))
-        .or_else(|| ["axis", "axes"].contains(&word).then_some(("a", "xis")))
-        .or_else(|| first_of(AFTER_AXIS))
-        .or_else(|| {
-            let stem = word.strip_suffix("ies")?;
-            let vowel = stem.is_empty() || stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']);
-            (!vowel || stem.ends_with("qu")).then_some((stem, "y"))
-        })
-        .or_else(|| first_of(AFTER_Y))
-        .or_else(|| {
-            let stem = word.strip_suffix("ves")?;
-            (!stem.is_empty() && !stem.ends_with('f')).then_some((stem, "fe"))
-        })
-        .or_else(|| first_of(LAST))
 }
 
 fn constrain_last(set: &mut RouteSet, constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>) {
@@ -865,7 +731,6 @@ mod tests {
     use axum::http::Method;
     use tower::ServiceExt;
 
-    use super::{singularize, singularize_ascii};
     use crate::controller::{RouteSet, Verbs};
 
     macro_rules! controller {
@@ -1202,99 +1067,14 @@ mod tests {
 
     #[test]
     fn plural_and_singular_names() {
+        use super::{singular_of, Resources};
         for (plural, singular) in [
             ("posts", "post"),
             ("categories", "category"),
             ("addresses", "address"),
+            ("people", "person"),
         ] {
-            assert_eq!(singularize(plural), singular);
-        }
-    }
-
-    /// Every ending a rule of `cruet` names, after every beginning that could decide between two.
-    #[test]
-    fn singular_names_are_the_ones_cruet_gives() {
-        let endings = [
-            "", "s", "ss", "ews", "es", "a", "sis", "ses", "ves", "ies", "eries", "ovies", "ice",
-            "is", "xis", "xes", "us", "i", "en", "ices", "zes", "e", "y", "men", "z",
-        ];
-        let stems = [
-            "", "n", "o", "t", "i", "f", "x", "ch", "ss", "sh", "m", "l", "r", "s", "a", "e", "u",
-            "y", "qu", "q", "b", "analy", "ba", "diagno", "parenthe", "progno", "synop", "the",
-            "hive", "tive", "bus", "shoe", "cris", "test", "octop", "vir", "alias", "status", "ox",
-            "oxen", "vert", "ind", "matr", "quiz", "database", "box", "wom", "di", "yes", "fe",
-            "eav", "gee", "tee", "item2", "Post", "BUS",
-        ];
-        let words = stems
-            .iter()
-            .flat_map(|stem| endings.iter().map(move |ending| format!("{stem}{ending}")))
-            .chain(
-                [
-                    "men",
-                    "women",
-                    "dice",
-                    "feet",
-                    "geese",
-                    "teeth",
-                    "quizzes",
-                    "eaves",
-                    "yeses",
-                    "posts",
-                    "people",
-                    "news",
-                    "caf\u{e9}s",
-                    "a.posts",
-                    "posts/",
-                    "oxenfoo",
-                    "advice",
-                    "athletics",
-                    "chaos",
-                    "chess",
-                    "crossroads",
-                    "economics",
-                    "ethics",
-                    "gallows",
-                    "genetics",
-                    "gymnastics",
-                    "happiness",
-                    "ice",
-                    "lava",
-                    "linguini",
-                    "linguistics",
-                    "loneliness",
-                    "macaroni",
-                    "mathematics",
-                    "measles",
-                    "mumps",
-                    "pasta",
-                    "physics",
-                    "rice",
-                    "series",
-                    "spaghetti",
-                    "species",
-                    "tennis",
-                    "yoga",
-                    "aircraft",
-                ]
-                .map(String::from),
-            );
-        for word in words {
-            for name in [
-                word.clone(),
-                format!("x{word}"),
-                format!("line_{word}"),
-                format!("line-{word}"),
-            ] {
-                assert_eq!(singularize(&name), cruet::to_singular(&name), "{name}");
-            }
-        }
-    }
-
-    /// Compiling them is most of the time a small app takes to start.
-    #[test]
-    fn naming_a_route_compiles_no_regex() {
-        for name in ["posts", "line_items", "people", "api_v2_keys", "Posts", ""] {
-            assert!(singularize_ascii(name).is_some(), "{name}");
+            assert_eq!(singular_of(&Resources::plural(plural)), singular);
         }
     }
 }

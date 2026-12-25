@@ -34,7 +34,7 @@ pub use explain::{
 mod instrument;
 mod log;
 #[doc(hidden)]
-pub use crate::error::set_bind_mask;
+pub use crate::error::{bind_mask_changed, set_bind_mask};
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
 pub use log::MASK as LOG_MASK;
 pub use log::{

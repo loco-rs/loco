@@ -12,15 +12,24 @@
 use std::net::{IpAddr, SocketAddr};
 
 use axum::{
-    extract::{ConnectInfo, FromRequestParts},
+    extract::{ConnectInfo, FromRequestParts, Request},
     http::request::Parts,
+    response::Response,
     Router as AXRouter,
 };
 use axum_client_ip::ClientIp;
 pub use axum_client_ip::ClientIpSource;
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 ///
 /// Resolves the client's IP address from a single, configured, trusted
@@ -113,6 +122,10 @@ impl MiddlewareLayer for RemoteIpMiddleware {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(TrustSource(self.source.clone()))))
+    }
+
     /// Applies the Remote IP middleware to the given Axum router.
     ///
     /// Under the hood this just makes the configured [`ClientIpSource`]
@@ -120,7 +133,16 @@ impl MiddlewareLayer for RemoteIpMiddleware {
     /// [`axum_client_ip::ClientIp`] directly, if you prefer to use it)
     /// consumes.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(self.source.clone().into_extension()))
+        steps::apply(self, app)
+    }
+}
+
+struct TrustSource(ClientIpSource);
+
+impl Step for TrustSource {
+    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        req.extensions_mut().insert(self.0.clone());
+        next.run(req)
     }
 }
 

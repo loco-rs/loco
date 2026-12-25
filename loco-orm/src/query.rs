@@ -9,6 +9,7 @@ pub(crate) mod references;
 #[doc(hidden)]
 pub use compose::SameRows;
 mod keyset;
+pub(crate) mod listed;
 pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
 mod load_async;
@@ -195,8 +196,9 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
+    let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
-    let out = fetch_statement::<M, E>(statement, db).await?;
+    let out = found(&listed.rows(db.__fetch(statement).await?), db)?;
     Ok(match in_memory {
         Some(shape) => shape.arrange(out),
         None => out,
@@ -220,8 +222,9 @@ pub(crate) async fn fetch_as<T, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
+    let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
-    let rows = db.__fetch(statement).await?;
+    let rows = listed.rows(db.__fetch(statement).await?);
     let out = rows.iter().map(found).collect::<Result<Vec<T>>>()?;
     db.__instantiated(model, rows.len());
     Ok(match in_memory {
@@ -251,9 +254,12 @@ pub(crate) async fn fetch_statement<M: Model, E: Executor>(
     statement: crate::ast::Statement,
     db: &E,
 ) -> Result<Vec<M>> {
-    let rows = db.__fetch(statement).await?;
+    found(&db.__fetch(statement).await?, db)
+}
+
+fn found<M: Model, E: Executor>(rows: &[Row], db: &E) -> Result<Vec<M>> {
     let mut out = Vec::with_capacity(rows.len());
-    for row in &rows {
+    for row in rows {
         out.push(M::__found(row, 0)?);
     }
     db.__instantiated(M::NAME, rows.len());
@@ -267,7 +273,7 @@ pub struct RowStream<M: Model> {
 }
 
 enum StreamSource<M> {
-    Rows(crate::driver::RowCursor),
+    Rows(crate::driver::RowCursor, listed::Listed),
     Models(std::vec::IntoIter<M>),
 }
 
@@ -276,8 +282,8 @@ impl<M: Model> RowStream<M> {
     pub async fn next(&mut self) -> Result<Option<M>> {
         match &mut self.source {
             StreamSource::Models(models) => Ok(models.next()),
-            StreamSource::Rows(cursor) => match cursor.next().await? {
-                Some(row) => M::__found(&row, 0).map(Some),
+            StreamSource::Rows(cursor, listed) => match cursor.next().await? {
+                Some(row) => M::__found(&listed.row(row), 0).map(Some),
                 None => Ok(None),
             },
         }
@@ -323,9 +329,10 @@ impl<M: Model> Query<M, M, ()> {
             let rows = fetch_models_in::<M, E>(&ast, db).await?;
             StreamSource::Models(shape.arrange(rows).into_iter())
         } else {
+            let listed = listed::in_table_order(&mut ast, db);
             let statement =
                 crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            StreamSource::Rows(db.__stream(statement).await?)
+            StreamSource::Rows(db.__stream(statement).await?, listed)
         };
         Ok(RowStream {
             source,
