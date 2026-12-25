@@ -369,6 +369,30 @@ impl Change {
     }
 }
 
+/// The parts of the `Cookie` headers `received` that may be the cookie `name`,
+/// the last first.
+fn pairs<'a>(
+    received: impl DoubleEndedIterator<Item = &'a HeaderValue>,
+    name: &str,
+) -> impl Iterator<Item = &'a str> {
+    received
+        .rev()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.rsplit(';'))
+        // Parsing copies, so not the ones that are plainly another.
+        .filter(move |pair| {
+            let sent = pair.split_once('=').map_or(*pair, |(name, _)| name).trim();
+            sent == name || sent.contains('%')
+        })
+}
+
+/// Whether a cookie `name` may be in `headers`: worth a jar to verify it.
+pub(crate) fn may_hold(headers: &HeaderMap, name: &str) -> bool {
+    pairs(headers.get_all(header::COOKIE).iter(), name)
+        .next()
+        .is_some()
+}
+
 impl Jar {
     fn new(headers: &HeaderMap, key: Key, protection: Protection) -> Self {
         Self {
@@ -382,16 +406,7 @@ impl Jar {
     /// The cookie `name` as the browser sent it, if it verifies. Of several,
     /// the last that does.
     fn received(&self, name: &str) -> Option<Cookie<'static>> {
-        self.received
-            .iter()
-            .rev()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.rsplit(';'))
-            // Parsing copies, so not the ones that are plainly another.
-            .filter(|pair| {
-                let sent = pair.split_once('=').map_or(*pair, |(name, _)| name).trim();
-                sent == name || sent.contains('%')
-            })
+        pairs(self.received.iter(), name)
             .filter_map(|pair| Cookie::parse_encoded(pair).ok())
             .filter(|cookie| cookie.name() == name)
             .find_map(|cookie| {
@@ -971,7 +986,10 @@ pub(crate) mod tests {
                         let mut cookie = cookie.into_owned();
                         let value = plain.get(cookie.name()).map(|c| c.value().to_string());
                         cookie.set_value(value.unwrap_or_else(|| cookie.value().to_string()));
-                        cookie.to_string()
+                        // A removal expires a year before the second it was made in.
+                        let expires = cookie.expires().is_some();
+                        cookie.set_expires(None);
+                        format!("{cookie}; expires: {expires}")
                     })
                     .collect();
                 sent.sort();

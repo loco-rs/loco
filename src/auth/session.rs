@@ -106,7 +106,7 @@ pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
 /// Whether [`Session::flash_input`] drops the field `name`.
 fn is_filtered(name: &str) -> bool {
     // The log's filter, minus the email address: a form wants that back.
-    crate::logger::filter::current().matches_without(name, "email")
+    crate::logger::filter::with_current(|filter| filter.matches_without(name, "email"))
 }
 
 /// `value` without the filtered fields of every object in it, however deeply
@@ -133,7 +133,7 @@ fn encode_flash(flash: &FlashData, key: &Key, cookie: &str) -> Result<String> {
 }
 
 /// Reads a value written by [`encode_flash`].
-fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
+pub(crate) fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
     let sealed = ::cookie::CookieJar::new()
         .private(key)
         .decrypt(cookies::Cookie::new(cookie.to_string(), value.to_string()))?;
@@ -998,11 +998,11 @@ impl IntoResponseParts for Session {
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Flash {
-    data: FlashData,
+    data: Arc<FlashData>,
 }
 
 impl Flash {
-    pub(crate) const fn new(data: FlashData) -> Self {
+    pub(crate) const fn new(data: Arc<FlashData>) -> Self {
         Self { data }
     }
 
@@ -1043,7 +1043,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         Ok(parts
             .extensions
-            .get::<FlashData>()
+            .get::<Arc<FlashData>>()
             .cloned()
             .map(Self::new)
             .unwrap_or_default())
@@ -2078,7 +2078,7 @@ mod tests {
             .insert("title".to_string(), vec!["blank".to_string()]);
         data.i.insert("title".to_string(), Value::from(""));
         let (mut p, ()) = Request::builder()
-            .extension(data)
+            .extension(Arc::new(data))
             .body(())
             .unwrap()
             .into_parts();

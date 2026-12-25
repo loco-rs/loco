@@ -116,6 +116,11 @@ async fn app(logged: bool) -> Router {
     loco_rs::boot::build_router::<AppHook>(routes, ctx, Router::new()).unwrap()
 }
 
+/// The requests counted, each with a cookie of its own. What a cookie holds is random, and
+/// whether the database's thread has answered yet when it is asked is too: the median says
+/// what a request usually allocates.
+const COOKIES: usize = 301;
+
 /// The allocations of one request, once caches are filled.
 fn allocations(
     runtime: &tokio::runtime::Runtime,
@@ -123,7 +128,7 @@ fn allocations(
     status: u16,
     request: impl Fn() -> Request<Body>,
 ) -> u64 {
-    (0..20)
+    let mut counts: Vec<u64> = (0..COOKIES)
         .map(|_| {
             let (app, request) = (app.clone(), request());
             let mut answered = 0;
@@ -134,8 +139,9 @@ fn allocations(
             assert_eq!(answered, status);
             counted.count_total
         })
-        .min()
-        .unwrap()
+        .collect();
+    counts.sort_unstable();
+    counts[COOKIES / 2]
 }
 
 /// The allocations of a read, a write and a refused write.
@@ -145,12 +151,18 @@ fn count(logged: bool) -> [u64; 3] {
         .build()
         .unwrap();
     let app = runtime.block_on(app(logged));
-    let signed_in = Request::get("/sign_in").body(Body::empty()).unwrap();
-    let response = runtime.block_on(app.clone().oneshot(signed_in)).unwrap();
-    let cookie = response.headers()[header::SET_COOKIE].clone();
+    let cookies: Vec<_> = (0..COOKIES)
+        .map(|_| {
+            let signed_in = Request::get("/sign_in").body(Body::empty()).unwrap();
+            let response = runtime.block_on(app.clone().oneshot(signed_in)).unwrap();
+            response.headers()[header::SET_COOKIE].clone()
+        })
+        .collect();
+    let next = std::cell::Cell::new(0);
     let post = |title: &str| {
+        next.set((next.get() + 1) % cookies.len());
         Request::post("/posts")
-            .header(header::COOKIE, &cookie)
+            .header(header::COOKIE, &cookies[next.get()])
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(format!(r#"{{"title":"{title}"}}"#)))
             .unwrap()
@@ -179,7 +191,7 @@ fn a_request_allocates_no_more_than_it_did() {
     let [read, write, refused] = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 83 && write <= 135 && refused <= 172, "{counted}");
+    assert!(read <= 76 && write <= 126 && refused <= 127, "{counted}");
 }
 
 /// The last line written, in room it keeps.
@@ -226,5 +238,5 @@ fn a_logged_request_allocates_no_more_than_it_did() {
     assert_eq!(line["status"], 422);
     assert_eq!(line["queries"], 1);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 93 && write <= 152 && refused <= 177, "{counted}");
+    assert!(read <= 87 && write <= 146 && refused <= 135, "{counted}");
 }

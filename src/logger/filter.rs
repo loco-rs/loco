@@ -500,6 +500,11 @@ pub fn current() -> Arc<ParameterFilter> {
     .unwrap_or_else(|_| shared())
 }
 
+/// Runs `f` with [`current`]'s filter.
+pub fn with_current<R>(f: impl FnOnce(&ParameterFilter) -> R) -> R {
+    f(&current())
+}
+
 fn shared() -> Arc<ParameterFilter> {
     slot()
         .read()

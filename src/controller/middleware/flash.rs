@@ -25,6 +25,8 @@
 //! without a flash cookie. The extractor and the Tera functions see nothing
 //! when [`Hooks::middleware`](crate::app::Hooks::middleware) removes it.
 
+use std::sync::Arc;
+
 use axum::{
     extract::Request,
     http::{header, HeaderMap, HeaderValue, Method},
@@ -39,7 +41,7 @@ use crate::{
     auth::{
         cookies::{self, CookieOptions, Key, SignedCookies},
         session::{
-            add_flash_cookie, flash_cookie_name, read_flash, FlashData, FreshFlash, Session,
+            add_flash_cookie, decode_flash, flash_cookie_name, FlashData, FreshFlash, Session,
         },
     },
     controller::{
@@ -53,7 +55,8 @@ use crate::{
 };
 
 tokio::task_local! {
-    static CURRENT: FlashData;
+    /// Set only in a request that holds a flash.
+    static CURRENT: Arc<FlashData>;
 }
 
 /// The `flash` middleware.
@@ -230,6 +233,24 @@ fn is_page(res: &Response) -> bool {
     !res.status().is_redirection() && (res.headers().contains_key(X_INERTIA) || is_html())
 }
 
+/// The flash in the request's cookie, empty when the cookie is ours but too
+/// old. `None` without such a cookie, which is most requests.
+fn held_flash(
+    headers: &HeaderMap,
+    cookie: &str,
+    key: &Key,
+    options: &CookieOptions,
+) -> Option<Arc<FlashData>> {
+    if !cookies::may_hold(headers, cookie) {
+        return None;
+    }
+    let jar = SignedCookies::from_headers(headers, key.clone(), options.clone());
+    let held = jar.get(cookie)?;
+    Some(Arc::new(
+        decode_flash(held.value(), key, cookie).unwrap_or_default(),
+    ))
+}
+
 async fn run(
     cookie: &str,
     key: &Key,
@@ -237,16 +258,16 @@ async fn run(
     mut req: Request,
     next: Next<'_>,
 ) -> Response {
+    let Some(held) = held_flash(req.headers(), cookie, key, options) else {
+        return next.run(req).await;
+    };
     let consumes = req.method() != Method::HEAD && !is_prefetch(req.headers());
-    let jar = SignedCookies::from_headers(req.headers(), key.clone(), options.clone());
-    let held = jar.get(cookie).is_some();
-    let data = read_flash(&jar, cookie).unwrap_or_default();
-    req.extensions_mut().insert(data.clone());
+    req.extensions_mut().insert(held.clone());
 
-    let mut res = CURRENT.scope(data, next.run(req)).await;
+    let mut res = CURRENT.scope(held, next.run(req)).await;
     let fresh = res.extensions_mut().remove::<FreshFlash>();
 
-    if !(held && consumes && is_page(&res)) {
+    if !(consumes && is_page(&res)) {
         return res;
     }
     match fresh {
@@ -267,12 +288,14 @@ async fn run(
 /// Loco Tera instance; outside a request (or without the middleware) they
 /// return empty values rather than erroring.
 pub(crate) mod tera_functions {
+    use std::{collections::BTreeMap, sync::Arc};
+
     use tera::{Kwargs, State, TeraResult, Value};
 
     use super::{FlashData, CURRENT};
 
-    fn current() -> FlashData {
-        CURRENT.try_with(Clone::clone).unwrap_or_default()
+    fn current() -> Option<Arc<FlashData>> {
+        CURRENT.try_with(Arc::clone).ok()
     }
 
     /// `flash()` is every message as a map; `flash(key="notice")` is one
@@ -280,9 +303,16 @@ pub(crate) mod tera_functions {
     #[allow(clippy::needless_pass_by_value)]
     fn flash(kwargs: Kwargs, _: &State<'_>) -> TeraResult<Value> {
         let data = current();
+        let messages = data.as_ref().map(|data| &data.m);
         match kwargs.get::<String>("key")? {
-            Some(key) => Ok(Value::from(data.m.get(&key).cloned().unwrap_or_default())),
-            None => Ok(Value::from_serializable(&data.m)),
+            Some(key) => {
+                let message = messages.and_then(|messages| messages.get(&key));
+                Ok(Value::from(message.map_or("", String::as_str)))
+            }
+            None => Ok(messages.map_or_else(
+                || Value::from_serializable(&BTreeMap::<String, String>::new()),
+                Value::from_serializable,
+            )),
         }
     }
 
@@ -291,7 +321,8 @@ pub(crate) mod tera_functions {
     #[allow(clippy::needless_pass_by_value)]
     fn old(kwargs: Kwargs, _: &State<'_>) -> TeraResult<Value> {
         let name: String = kwargs.must_get("name")?;
-        match current().i.get(&name) {
+        let data = current();
+        match data.as_ref().and_then(|data| data.i.get(&name)) {
             Some(value) => Ok(Value::from_serializable(value)),
             None => Ok(kwargs
                 .get::<Value>("default")?
@@ -304,8 +335,11 @@ pub(crate) mod tera_functions {
     #[allow(clippy::needless_pass_by_value)]
     fn field_errors(kwargs: Kwargs, _: &State<'_>) -> TeraResult<Value> {
         let name: String = kwargs.must_get("name")?;
-        let messages = current().e.get(&name).cloned().unwrap_or_default();
-        Ok(Value::from_serializable(&messages))
+        let data = current();
+        let messages = data.as_ref().and_then(|data| data.e.get(&name));
+        Ok(Value::from_serializable(
+            messages.map_or(&[][..], Vec::as_slice),
+        ))
     }
 
     pub fn register(tera: &mut tera::Tera) {
@@ -320,6 +354,7 @@ mod tests {
     use axum::{body::Body, http::StatusCode};
 
     use super::*;
+    use crate::auth::session::read_flash;
 
     fn data() -> FlashData {
         let mut data = FlashData::default();
@@ -337,7 +372,7 @@ mod tests {
         tera.add_raw_template("t.html", template).unwrap();
         let render = || tera.render("t.html", &tera::Context::new()).unwrap();
         match scope {
-            Some(data) => CURRENT.sync_scope(data, render),
+            Some(data) => CURRENT.sync_scope(Arc::new(data), render),
             None => render(),
         }
     }

@@ -91,6 +91,16 @@ pub fn text(text: &str) -> String {
     values(filter_names(text))
 }
 
+/// [`text`] for one that is not needed any more: it is copied only if it
+/// names a filtered value.
+pub fn owned(text: String) -> String {
+    let masked = crate::logger::filter::with_current(|filter| match filter.line(&text) {
+        Cow::Owned(masked) => Some(masked),
+        Cow::Borrowed(_) => None,
+    });
+    values(masked.unwrap_or(text))
+}
+
 /// `clean` without the values the running request or job received under
 /// filtered names, and without the credentials the app read.
 pub fn values(mut clean: String) -> String {
