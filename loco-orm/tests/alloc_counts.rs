@@ -181,11 +181,11 @@ fn sqlite_statements_allocate_little() {
         "TEXT",
         &Bounds {
             find: 9,
-            create: 18,
+            create: 16,
             update: 13,
-            block: 178,
-            bulk_row_tenths: 44,
-            logged: [7, 11, 22],
+            block: 152,
+            bulk_row_tenths: 40,
+            logged: [6, 10, 20],
         },
     );
     for suffix in ["", "-wal", "-shm"] {
@@ -205,11 +205,11 @@ fn postgres_statements_allocate_little() {
         "TIMESTAMPTZ",
         &Bounds {
             find: 11,
-            create: 25,
+            create: 19,
             update: 20,
-            block: 164,
-            bulk_row_tenths: 44,
-            logged: [7, 11, 22],
+            block: 120,
+            bulk_row_tenths: 40,
+            logged: [6, 10, 20],
         },
     );
 }
