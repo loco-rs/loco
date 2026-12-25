@@ -22,6 +22,7 @@ Check out Loco resources and links from around the Web.
 
 - [rhai-loco](https://docs.rs/rhai-loco/latest/rhai_loco/) - This crate adds [Rhai](https://rhai.rs) script support to [Loco](https://loco.rs)
 - [loco-oauth2](https://github.com/yinho999/loco-oauth2) - Loco OAuth2 is a simple OAuth2 initializer for the Loco API. It is designed to be a tiny and easy-to-use library for implementing OAuth2 in your application.
+- [ActiveAdmin](https://github.com/TOMOSIA-VIETNAM/activeadmin) - An admin panel for Loco: describe your tables in Rust and get lists, forms, permissions and history at `/admin`. Reads SeaORM entities.
 
 ## App Examples
 
