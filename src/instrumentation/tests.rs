@@ -734,6 +734,40 @@ async fn a_drawn_route_names_its_action_and_the_jobs_it_queued() {
     }
 }
 
+/// The span a handler runs in, before and after it waited, with `directives`.
+async fn span_of_an_action(directives: &str) -> [Option<&'static str>; 2] {
+    let (seen, mut found) = tokio::sync::mpsc::unbounded_channel();
+    let name = || tracing::Span::current().metadata().map(|span| span.name());
+    let handler = move || async move {
+        let before = name();
+        tokio::task::yield_now().await;
+        seen.send([before, name()]).unwrap();
+    };
+    let app = axum::Router::new().route(
+        "/",
+        super::instrument(
+            axum::routing::get(handler),
+            Some(RouteInfo::new("api/notes", "show")),
+            None,
+        ),
+    );
+    let subscriber =
+        tracing_subscriber::registry().with(tracing_subscriber::EnvFilter::new(directives));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let request = Request::get("/").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    drop(guard);
+    assert_eq!(response.status(), 200);
+    found.recv().await.expect("the handler ran")
+}
+
+#[tokio::test]
+async fn an_action_runs_in_its_span_where_spans_are_on() {
+    let action = Some("process_action.controller");
+    assert_eq!(span_of_an_action("info").await, [action; 2]);
+    assert_eq!(span_of_an_action("info,loco_rs::span=off").await, [None; 2]);
+}
+
 struct ReadNotesJob;
 
 impl crate::jobs::Job for ReadNotesJob {
