@@ -14,9 +14,14 @@
 
 use std::{
     borrow::Cow,
+    cell::RefCell,
     fmt,
     io::{self, Write},
-    sync::{Arc, OnceLock, RwLock},
+    ops::Range,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, RwLock,
+    },
 };
 
 use tracing::field::{Field, Visit};
@@ -56,7 +61,7 @@ pub struct ParameterFilter {
     parts: Vec<String>,
     /// For each byte, the parts it can be the first and the second byte of, a
     /// bit each: most places in a name are ruled out by one look.
-    starts: [[u8; 2]; 256],
+    starts: [[u16; 2]; 256],
 }
 
 impl Default for ParameterFilter {
@@ -83,8 +88,7 @@ impl ParameterFilter {
         let Some(&first) = part.as_bytes().first() else {
             return;
         };
-        // More than eight parts share the bits; `matches` compares them all.
-        let bit = 1 << (self.parts.len() % 8);
+        let bit = bit_of(self.parts.len());
         let mut mark = |byte: u8, at: usize| {
             self.starts[usize::from(byte)][at] |= bit;
             self.starts[usize::from(byte.to_ascii_uppercase())][at] |= bit;
@@ -106,20 +110,39 @@ impl ParameterFilter {
     /// Whether the value of `name` is filtered.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
-        let name = name.as_bytes();
-        // Asked for every name in every log line, so nothing is allocated.
-        (0..name.len()).any(|at| {
-            let [first, _] = self.starts[usize::from(name[at])];
-            let second = name
-                .get(at + 1)
-                .map_or(u8::MAX, |next| self.starts[usize::from(*next)][1]);
-            first & second != 0
-                && self.parts.iter().any(|part| {
-                    name[at..]
+        self.find(name.as_bytes(), 0, |_| true).is_some()
+    }
+
+    /// [`matches`](Self::matches), as if `part` were not one of the parts.
+    pub(crate) fn matches_without(&self, name: &str, part: &str) -> bool {
+        self.find(name.as_bytes(), 0, |found| found != part)
+            .is_some()
+    }
+
+    /// Where the first part that `wanted` takes starts in `text`, from `from`.
+    /// Every byte of every log line goes through here: nothing is allocated,
+    /// and a part is compared only where its first two bytes are.
+    fn find(&self, text: &[u8], from: usize, wanted: impl Fn(&str) -> bool) -> Option<usize> {
+        let starts_at = |at: usize, bits: u16| {
+            self.parts.iter().enumerate().any(|(index, part)| {
+                bits & bit_of(index) != 0
+                    && text[at..]
                         .get(..part.len())
                         .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
-                })
-        })
+                    && wanted(part)
+            })
+        };
+        let last = text.len().checked_sub(1).filter(|last| *last >= from)?;
+        let mut first = self.starts[usize::from(text[from])][0];
+        for (at, next) in (from..).zip(&text[from + 1..]) {
+            let next = self.starts[usize::from(*next)];
+            let bits = first & next[1];
+            if bits != 0 && starts_at(at, bits) {
+                return Some(at);
+            }
+            first = next[0];
+        }
+        (first != 0 && starts_at(last, first)).then_some(last)
     }
 
     /// `line` with the value of every filtered name in it replaced.
@@ -135,25 +158,32 @@ impl ParameterFilter {
         let mut out = String::new();
         let mut copied = 0;
         let mut at = 0;
-        while at < bytes.len() {
-            if !is_name(bytes[at]) {
-                at += 1;
-                continue;
-            }
-            let start = at;
-            while at < bytes.len() && is_name(bytes[at]) {
-                at += 1;
-            }
+        // A part that holds a byte no name in a line has is in none of them.
+        let in_a_name = |part: &str| part.bytes().all(is_name);
+        while let Some(found) = self.find(bytes, at, in_a_name) {
+            let start = at
+                + bytes[at..found]
+                    .iter()
+                    .rposition(|byte| !is_name(*byte))
+                    .map_or(0, |before| before + 1);
+            at = bytes[found..]
+                .iter()
+                .position(|byte| !is_name(*byte))
+                .map_or(bytes.len(), |length| found + length);
             // `loco_rs::auth::token_store: ..` is a path, not a name.
-            let path = start >= 2 && &bytes[start - 2..start] == b"::";
-            if path || !self.matches(&line[start..at]) {
+            if start >= 2 && &bytes[start - 2..start] == b"::" {
                 continue;
             }
             let Some(value) = value_after(bytes, start, at, listed) else {
                 continue;
             };
-            out.push_str(&line[copied..value.start]);
-            out.push_str(&value.replacement);
+            if out.is_empty() {
+                out.reserve(line.len() + FILTERED.len());
+            }
+            let marks = &line[value.marks];
+            for text in [&line[copied..value.start], marks, FILTERED, marks] {
+                out.push_str(text);
+            }
             copied = value.end;
             at = value.end;
         }
@@ -163,6 +193,11 @@ impl ParameterFilter {
         out.push_str(&line[copied..]);
         Cow::Owned(out)
     }
+}
+
+/// The bit of the part at `index`. More than sixteen parts share them.
+const fn bit_of(index: usize) -> u16 {
+    1 << (index % 16)
 }
 
 /// A byte of a parameter's name. `%` keeps an encoded `user%5Bpassword%5D`
@@ -175,7 +210,8 @@ const fn is_name(byte: u8) -> bool {
 struct Found {
     start: usize,
     end: usize,
-    replacement: String,
+    /// Where the line has the quotes that go around the stand-in, if any do.
+    marks: Range<usize>,
 }
 
 /// The value written after the name at `start..end`, if one is.
@@ -260,14 +296,13 @@ fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Fo
     }
     // What stands in keeps the text well formed: a JSON key gets a string.
     let marks = quote
-        .map(|len| &line[start - len..start])
-        .or_else(|| (next == b'"').then_some(&b"\""[..]))
+        .map(|len| start - len..start)
+        .or_else(|| (next == b'"').then_some(at..at + 1))
         .unwrap_or_default();
-    let marks = String::from_utf8_lossy(marks);
     Some(Found {
         start: at,
         end: value_end,
-        replacement: format!("{marks}{FILTERED}{marks}"),
+        marks,
     })
 }
 
@@ -408,9 +443,37 @@ fn slot() -> &'static RwLock<Arc<ParameterFilter>> {
     CURRENT.get_or_init(RwLock::default)
 }
 
+/// How many filters were installed, counted once each is in place.
+static INSTALLED: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// This thread's own copy of the filter, and the count it was made at.
+    static OWN: RefCell<Option<(u64, Arc<ParameterFilter>)>> = const { RefCell::new(None) };
+}
+
 /// The filter log lines go through now.
+///
+/// Every thread reads its own copy, made again after a change: this runs
+/// several times a request, and a shared lock or count would be written by
+/// all threads each time.
 #[must_use]
 pub fn current() -> Arc<ParameterFilter> {
+    // Before the filter: one installed in between is seen by the next call.
+    let installed = INSTALLED.load(Ordering::Acquire);
+    OWN.try_with(|own| {
+        let mut own = own.borrow_mut();
+        if let Some((_, filter)) = own.as_ref().filter(|(at, _)| *at == installed) {
+            return Arc::clone(filter);
+        }
+        let filter = Arc::new(shared().as_ref().clone());
+        *own = Some((installed, Arc::clone(&filter)));
+        filter
+    })
+    // The thread is ending.
+    .unwrap_or_else(|_| shared())
+}
+
+fn shared() -> Arc<ParameterFilter> {
     slot()
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -447,6 +510,7 @@ fn set(filter: ParameterFilter) {
     *slot()
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(filter);
+    INSTALLED.fetch_add(1, Ordering::Release);
     #[cfg(loco_db)]
     loco_orm::exec::bind_mask_changed();
 }
@@ -463,7 +527,7 @@ pub fn add(name: &str) {
     if !added.contains(&name) {
         added.push(name.clone());
     }
-    let mut filter = (*current()).clone();
+    let mut filter = shared().as_ref().clone();
     if !filter.matches(&name) {
         filter.push(&name);
         set(filter);
@@ -606,7 +670,9 @@ impl<W: Write> Write for FilteredWriter<W> {
     }
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
-        let line = String::from_utf8_lossy(data);
+        // Lossy only when it has to be: the check alone is much faster.
+        let line =
+            std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
         let filter = current();
         let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
         self.writer.write_all(clean.as_bytes())
@@ -680,6 +746,35 @@ mod tests {
         assert_eq!(LOOKED_FOR.get(), 0);
         filtered(r#"{"method":"GET","api_token":"abc","status":200}"#);
         assert_eq!(LOOKED_FOR.get(), 1);
+    }
+
+    #[test]
+    fn a_line_with_nothing_to_hide_is_not_copied() {
+        let line = r#"{"method":"GET","path":"/posts/1","status":200,"id":"req-1"}"#;
+        // This thread's copy of the filter is made here.
+        let _ = current();
+        let measured = allocation_counter::measure(|| {
+            assert!(matches!(current().line(line), Cow::Borrowed(_)));
+        });
+        assert_eq!(measured.count_total, 0);
+
+        let line = r#"{"path":"/","token":"abc"}"#;
+        let measured = allocation_counter::measure(|| {
+            let _ = current().line(line);
+        });
+        assert_eq!(measured.count_total, 1, "the new line only");
+    }
+
+    #[test]
+    fn each_thread_reads_its_own_copy_and_sees_a_name_added_by_another() {
+        let here = current();
+        let there = std::thread::spawn(current).join().unwrap();
+        assert!(!Arc::ptr_eq(&here, &there));
+
+        std::thread::spawn(|| add("added_elsewhere"))
+            .join()
+            .unwrap();
+        assert!(current().matches("added_elsewhere"));
     }
 
     #[test]

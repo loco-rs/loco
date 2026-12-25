@@ -401,6 +401,7 @@ rustix = { version = "1", features = ["fs", "process", "stdio"], optional = true
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }
 tokio = { version = "1.45", default-features = false, features = ["test-util"] }
+allocation-counter = "0.8.1"
 rstest = "0.26.1"
 trybuild = "1"
 insta = { version = "1.34.0", features = ["filters"] }
