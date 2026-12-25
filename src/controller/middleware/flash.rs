@@ -545,4 +545,36 @@ mod tests {
             .unwrap();
         assert!(last.to_str().unwrap().starts_with("s_flash=;"), "{last:?}");
     }
+
+    #[test]
+    fn only_a_request_with_a_flash_cookie_gets_a_flash() {
+        let key = cookies::derive_key("flash-test-secret");
+        let options = CookieOptions {
+            secure: false,
+            max_age: None,
+        };
+        let with = |cookie: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::COOKIE, cookie.parse().unwrap());
+            headers
+        };
+        let held = |headers: &HeaderMap| held_flash(headers, "s_flash", &key, &options);
+
+        for headers in [HeaderMap::new(), with("s=1; other_flash=2; s_flash2=3")] {
+            let counted = allocation_counter::measure(|| assert!(held(&headers).is_none()));
+            assert_eq!(counted.count_total, 0, "{headers:?}");
+        }
+        assert!(held(&with("s_flash=not-signed")).is_none());
+
+        let jar = SignedCookies::from_headers(&HeaderMap::new(), key.clone(), options.clone());
+        let jar = add_flash_cookie(jar, &data(), "s_flash").unwrap();
+        let sent = crate::auth::cookies::tests::echo_cookies(&(jar, ()).into_response());
+        assert_eq!(*held(&sent).unwrap(), data());
+
+        // Signed by this app but not readable: held, so that it is removed.
+        let jar = SignedCookies::from_headers(&HeaderMap::new(), key.clone(), options.clone());
+        let old = jar.options().cookie("s_flash", "old");
+        let sent = crate::auth::cookies::tests::echo_cookies(&(jar.add(old), ()).into_response());
+        assert_eq!(*held(&sent).unwrap(), FlashData::default());
+    }
 }

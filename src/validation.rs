@@ -326,6 +326,13 @@ mod tests {
             written(&[("title", "is short"), ("title", "is \"odd\"")]),
             r#"{"title":["is short","is \"odd\""]}"#
         );
+        let mut one = loco_orm::error::ValidationErrors::new();
+        one.add_base("title", "is short");
+        let mut body = Vec::with_capacity(256);
+        let counted = allocation_counter::measure(|| {
+            serde_json::to_writer(&mut body, &Messages(&one)).unwrap();
+        });
+        assert_eq!(counted.count_total, 0);
         assert_eq!(
             written(&[
                 ("title", "one"),
