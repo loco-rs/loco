@@ -1,11 +1,11 @@
-//! The fields of a request's span, written when a line needs them.
+//! The fields of the span of a request or a job, written when a line needs them.
 //!
-//! Every request opens a span, for the lines the app writes meanwhile to say
-//! which request they are of. Most requests have no such line, so where the
+//! Every request and every job opens a span, for the lines the app writes
+//! meanwhile to say which one they are of. Most have no such line, so where the
 //! subscriber is Loco's own the span keeps what its fields are made of, and
 //! the first line inside it writes them.
 
-use std::{borrow::Cow, fmt::Display, marker::PhantomData};
+use std::{borrow::Cow, fmt::Display, marker::PhantomData, sync::Arc};
 
 use axum::{
     extract::{MatchedPath, OriginalUri, Request},
@@ -28,7 +28,8 @@ use crate::{
     instrumentation::filter::uri_text,
 };
 
-const NAME: &str = "http-request";
+const REQUEST: &str = "http-request";
+const JOB: &str = "perform.job";
 
 /// Marks a subscriber whose every output writes the fields a span kept
 /// ([`write`]), and whose filter asks for none.
@@ -45,6 +46,13 @@ struct Kept {
     user_agent: Option<HeaderValue>,
     environment: Option<Environment>,
     request_id: Option<LocoRequestId>,
+}
+
+/// What the fields of a job's span are made of.
+struct KeptJob {
+    job: &'static str,
+    job_id: Box<str>,
+    request_id: Option<Arc<str>>,
 }
 
 /// Says that the outputs whose fields are `N`'s have them.
@@ -103,7 +111,7 @@ struct Fields<'a> {
 /// The span of a request.
 pub fn request_span(req: &Request) -> Span {
     let kept = Kept::of(req);
-    let late = get_default(|to| to.is::<LateFields>());
+    let late = is_late();
     let now = (!late).then(|| kept.fields());
     let now = now.as_ref();
     // `write` has the fields in this order too.
@@ -117,13 +125,45 @@ pub fn request_span(req: &Request) -> Span {
         request_id = now.map(|f| &f.request_id),
     );
     if late {
-        span.with_subscriber(|(id, to)| {
-            if let Some(span) = to.downcast_ref::<Registry>().and_then(|all| all.span(id)) {
-                span.extensions_mut().insert(kept);
-            }
-        });
+        keep(&span, kept);
     }
     span
+}
+
+/// The span of a job, which the request `request_id` led to.
+pub fn job_span(job: &'static str, job_id: &str, request_id: Option<&Arc<str>>) -> Span {
+    let late = is_late();
+    // `write` has the fields in this order too.
+    let span = tracing::error_span!(
+        "perform.job",
+        job = (!late).then_some(job),
+        job_id = (!late).then_some(job_id),
+        request_id = request_id.filter(|_| !late).map(|id| &**id),
+        otel.kind = (!late).then_some(CONSUMER),
+    );
+    if late {
+        let kept = KeptJob {
+            job,
+            job_id: job_id.into(),
+            request_id: request_id.cloned(),
+        };
+        keep(&span, kept);
+    }
+    span
+}
+
+const CONSUMER: &str = "consumer";
+
+fn is_late() -> bool {
+    get_default(|to| to.is::<LateFields>())
+}
+
+fn keep<T: Send + Sync + 'static>(span: &Span, kept: T) {
+    span.with_subscriber(|(id, to)| {
+        if let Some(span) = to.downcast_ref::<Registry>().and_then(|all| all.span(id)) {
+            span.extensions_mut().insert(kept);
+        }
+    });
 }
 
 /// Writes the fields that the spans around `ctx`'s event kept.
@@ -133,7 +173,7 @@ where
     N: for<'a> FormatFields<'a> + 'static,
 {
     for span in ctx.event_scope().into_iter().flatten() {
-        if span.name() != NAME {
+        if !matches!(span.name(), REQUEST | JOB) {
             continue;
         }
         let mut ext = span.extensions_mut();
@@ -144,19 +184,13 @@ where
         let Some(mut text) = ext.remove::<FormattedFields<N>>() else {
             continue;
         };
-        if let Some(kept) = ext.get_mut::<Kept>() {
-            let fields = kept.fields();
-            let values: [(&str, &dyn Value); 6] = [
-                ("http.method", &fields.method),
-                ("http.uri", &fields.uri),
-                ("http.version", &fields.version),
-                ("http.user_agent", &fields.user_agent),
-                ("environment", &fields.environment),
-                ("request_id", &fields.request_id),
-            ];
+        let mut add = |values: &[(&str, &dyn Value)]| {
             // What the app recorded meanwhile stays.
             let recorded = !matches!(text.fields.as_str(), "" | "{}");
-            let values = values.map(|(name, value)| (!text.fields.contains(name)).then_some(value));
+            let values: Vec<_> = values
+                .iter()
+                .map(|(name, value)| (!text.fields.contains(name)).then_some(*value))
+                .collect();
             let values = span.metadata().fields().value_set_all(&values);
             let record = Record::new(&values);
             // Only a value that fails to print fails here.
@@ -166,6 +200,25 @@ where
                 text.fields.clear();
                 ctx.field_format().format_fields(text.as_writer(), record)
             };
+        };
+        if let Some(kept) = ext.get_mut::<Kept>() {
+            let fields = kept.fields();
+            add(&[
+                ("http.method", &fields.method),
+                ("http.uri", &fields.uri),
+                ("http.version", &fields.version),
+                ("http.user_agent", &fields.user_agent),
+                ("environment", &fields.environment),
+                ("request_id", &fields.request_id),
+            ]);
+            ext.insert(Written::<N>(PhantomData));
+        } else if let Some(kept) = ext.get_mut::<KeptJob>() {
+            add(&[
+                ("job", &kept.job),
+                ("job_id", &&*kept.job_id),
+                ("request_id", &kept.request_id.as_deref()),
+                ("otel.kind", &CONSUMER),
+            ]);
             ext.insert(Written::<N>(PhantomData));
         }
         ext.insert(text);
@@ -220,7 +273,7 @@ mod tests {
 
     /// What a request writes that logs in itself, in a span of the app's and
     /// in a task it starts, to an output of each of `formats`.
-    fn logged(formats: &[Format], late: bool) -> Vec<String> {
+    fn logged(formats: &[Format], late: bool, span: impl Fn() -> Span) -> Vec<String> {
         let outs: Vec<Out> = formats.iter().map(|_| Out::default()).collect();
         let layers: Vec<_> = formats
             .iter()
@@ -232,7 +285,7 @@ mod tests {
             .collect();
         let subscriber = tracing_subscriber::registry().with(layers);
         let run = || {
-            let span = request_span(&request());
+            let span = span();
             let task = span.in_scope(|| {
                 tracing::info!(post = 7, "first");
                 tracing::info_span!("inner", part = "body").in_scope(|| tracing::info!("second"));
@@ -252,8 +305,9 @@ mod tests {
     #[test]
     fn a_line_in_a_request_has_the_requests_fields() {
         let formats = [Format::Json, Format::Compact, Format::Pretty];
-        let late = logged(&formats, true);
-        assert_eq!(late, logged(&formats, false));
+        let span = || request_span(&request());
+        let late = logged(&formats, true, span);
+        assert_eq!(late, logged(&formats, false, span));
         for text in &late {
             assert!(text.matches("/posts/7?password=").count() >= 3, "{text}");
             assert!(text.matches("req-id-none").count() >= 3, "{text}");
@@ -263,23 +317,41 @@ mod tests {
     }
 
     #[test]
-    fn a_request_that_logs_nothing_writes_no_fields() {
+    fn a_line_in_a_job_has_the_jobs_fields() {
+        let formats = [Format::Json, Format::Compact, Format::Pretty];
+        for request_id in [Some(Arc::from("req-7")), None] {
+            let span = || job_span("NotifyJob", "id-of-job", request_id.as_ref());
+            let late = logged(&formats, true, span);
+            assert_eq!(late, logged(&formats, false, span));
+            for text in &late {
+                for part in ["NotifyJob", "id-of-job", "consumer"] {
+                    assert!(text.matches(part).count() >= 3, "{text}");
+                }
+                let requests = text.matches("req-7").count();
+                assert!(requests >= 3 || request_id.is_none(), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_request_or_job_that_logs_nothing_writes_no_fields() {
         let out = Out::default();
         let writer = out.clone();
         let subscriber = tracing_subscriber::registry()
             .with(init_layer(move || writer.clone(), &Format::Json, false))
             .with(LateFields);
         tracing::subscriber::with_default(subscriber, || {
-            let span = request_span(&request());
-            let text = span
-                .with_subscriber(|(id, to)| {
-                    let span = to.downcast_ref::<Registry>().unwrap().span(id).unwrap();
-                    let ext = span.extensions();
-                    ext.get::<FormattedFields<crate::logger::fields::JsonObject>>()
-                        .map(|text| text.fields.clone())
-                })
-                .flatten();
-            assert_eq!(text.as_deref(), Some("{}"));
+            for span in [request_span(&request()), job_span("NotifyJob", "1", None)] {
+                let text = span
+                    .with_subscriber(|(id, to)| {
+                        let span = to.downcast_ref::<Registry>().unwrap().span(id).unwrap();
+                        let ext = span.extensions();
+                        ext.get::<FormattedFields<crate::logger::fields::JsonObject>>()
+                            .map(|text| text.fields.clone())
+                    })
+                    .flatten();
+                assert_eq!(text.as_deref(), Some("{}"));
+            }
         });
     }
 

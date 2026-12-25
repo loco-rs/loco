@@ -110,13 +110,16 @@ async fn update(
         .set(Note::title, title)
         .update_all()
         .await?;
-    super::job_enqueued(super::describe_job("NotifyJob", &note));
+    super::job_enqueued(super::describe_job(
+        "NotifyJob",
+        &crate::jobs::JobArgs::serialize_args(&note)?,
+    ));
     Ok("ok".to_string())
 }
 
 async fn queue_many() -> Result<String> {
     for id in 0..1000 {
-        super::job_enqueued(super::describe_job("NotifyJob", &id));
+        super::job_enqueued(super::describe_job("NotifyJob", &id.into()));
     }
     Ok("ok".to_string())
 }

@@ -2552,7 +2552,7 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     /// It takes a call as it is too: `db.scope(Post::count())`.
     #[inline(always)]
-    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> {
+    pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> + use<F> {
         enter_scope(Some(self.__share().0), fut.into_future())
     }
 

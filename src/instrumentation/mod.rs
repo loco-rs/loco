@@ -37,7 +37,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{MethodRouter, Route},
 };
-use serde::Serialize;
 use serde_json::{Map, Value};
 use tower::{layer::layer_fn, service_fn, ServiceExt as _};
 use tracing::Instrument as _;
@@ -262,46 +261,36 @@ fn add_sql(entry: SqlEntry) {
 
 /// The line a job is logged as when queued, `NotifyJob (post 7)`: built only
 /// while a request is being recorded.
-pub fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Option<String> {
+pub fn describe_job(name: &str, args: &Value) -> Option<String> {
     if !is_collecting() {
         return None;
     }
-    let type_name = std::any::type_name::<A>();
-    let subject = type_name
-        .rsplit("::")
-        .next()
-        .unwrap_or(type_name)
-        .to_ascii_lowercase();
-    // A plain JSON value has no name worth printing.
-    let subject = if subject == "value" {
-        String::new()
-    } else {
-        format!("{subject} ")
-    };
     // Only an id is shown: any other argument may hold what the log must not
     // (a mail job's argument is the whole message).
-    Some(match serde_json::to_value(args).ok()? {
-        Value::Number(id) => format!("{name} ({id})"),
-        // A record, queued as `gid://<app>/<Model>/<key>`.
-        Value::Object(fields) if fields.contains_key("_aj_globalid") => {
-            let mut parts = fields["_aj_globalid"]
-                .as_str()
-                .unwrap_or_default()
-                .rsplit('/');
-            match (parts.next(), parts.next()) {
-                (Some(key), Some(model)) => {
-                    format!("{name} ({} {key})", model.to_ascii_lowercase())
-                }
-                _ => name.to_string(),
+    let subject = match args {
+        Value::Number(id) => Some(id.to_string()),
+        Value::Object(fields) => match fields.get("_aj_globalid") {
+            // A record, queued as `gid://<app>/<Model>/<key>`.
+            Some(gid) => {
+                let mut parts = gid.as_str().unwrap_or_default().rsplit('/');
+                let key = parts.next();
+                parts
+                    .next()
+                    .zip(key)
+                    .map(|(model, key)| format!("{} {key}", model.to_ascii_lowercase()))
             }
-        }
-        Value::Object(fields) => match fields.get("id") {
-            Some(Value::Number(id)) => format!("{name} ({subject}{id})"),
-            Some(Value::String(id)) => format!("{name} ({subject}{id})"),
-            _ => name.to_string(),
+            None => match fields.get("id") {
+                Some(Value::Number(id)) => Some(id.to_string()),
+                Some(Value::String(id)) => Some(id.clone()),
+                _ => None,
+            },
         },
-        _ => name.to_string(),
-    })
+        _ => None,
+    };
+    Some(subject.map_or_else(
+        || name.to_string(),
+        |subject| [name, " (", &subject, ")"].concat(),
+    ))
 }
 
 /// A job was queued (or run in place) by the current request.
@@ -403,9 +392,9 @@ pub fn request_identified(id: &Arc<str>) {
 }
 
 /// The id of the request being served.
-pub fn served_request_id() -> Option<String> {
+pub fn served_request_id() -> Option<Arc<str>> {
     CURRENT
-        .try_with(|state| state.record().request_id.as_deref().map(str::to_string))
+        .try_with(|state| state.record().request_id.clone())
         .ok()
         .flatten()
 }
