@@ -982,6 +982,16 @@ The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
 `dropdb myapp_test && createdb myapp_test`.
 
+On PostgreSQL, let development builds optimize the hash that checks the
+password of every new connection. Without it, each connection a test opens takes
+tens of milliseconds:
+
+```toml
+# Cargo.toml
+[profile.dev.package.sha2]
+opt-level = 3
+```
+
 Then `cargo check`, `cargo loco routes` and `cargo test` must pass before you
 touch a database with data in it.
 

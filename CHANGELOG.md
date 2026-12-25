@@ -375,6 +375,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - On PostgreSQL a read with an order lists the columns as the table has them, not as the struct does, so the database can sort the rows as they are stored. The first such read of a table and set of columns still lists them in the struct's order. The SQL log shows the difference; `to_sql` does not.
 - A request refused with a `4xx` says why in its own log line, at `info`, as in Rails: `error`, `error_details` and `error_causes` with `format: json`. It no longer writes a second event, `controller_error`, at `error`; a `5xx` still does, and so does a `4xx` where the log has no line per request (`compact`, `pretty`, or a level above `info`).
 - The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
+- `resources` and the `pluralize` view helper take singulars and plurals from the rules that also name the tables, which are Rails' own. `people` gives the route names `person`, `new_person` and `edit_person`, `moves` gives `move`. Words Rails has no rule for stay as they are: name the resource with `.name(..)`, or pass `plural`. An app no longer keeps 2 MB of compiled patterns for them.
+- A new PostgreSQL app builds `sha2` optimized in development, as it does the other hashes. Every new connection hashes the password thousands of times, and a request test opens several connections. For an existing app, see step 12 of the upgrade guide.
 
 ## 1.4.0 - 2026-11-30
 
