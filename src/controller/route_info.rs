@@ -219,7 +219,7 @@ mod tests {
         let info = RouteInfo::new("posts", "show");
         let app: Router = Router::new().route(
             "/posts/{id}",
-            crate::instrumentation::instrument(get(show), Some(info)),
+            crate::instrumentation::instrument(get(show), Some(info), None),
         );
         let res = app
             .oneshot(Request::get("/posts/7").body(Body::empty()).unwrap())

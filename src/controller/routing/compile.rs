@@ -456,11 +456,7 @@ pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>>
             continue;
         }
         let method = if members.iter().all(|r| r.constraints().is_empty()) {
-            members
-                .iter()
-                .map(|route| method_router(route))
-                .reduce(MethodRouter::merge)
-                .unwrap_or_default()
+            unconstrained(&members, ctx)
         } else {
             dispatcher(&members, ctx)?
         };
@@ -478,9 +474,47 @@ pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>>
     Ok(app)
 }
 
+/// The routes of one path, by verb.
+///
+/// A form's `POST` that names its method (`method_override`) is routed as a
+/// `POST`. What answers a `POST` here hands it on to the handler of the method
+/// it names.
+fn unconstrained(members: &[&Route], ctx: &AppContext) -> MethodRouter<AppContext> {
+    let merge = |routers: Vec<MethodRouter<AppContext>>| {
+        routers
+            .into_iter()
+            .reduce(MethodRouter::merge)
+            .unwrap_or_default()
+    };
+    let routers: Vec<_> = members.iter().map(|r| method_router(r, None)).collect();
+    let answers = |verbs| members.iter().any(|r| r.verbs().overlaps(verbs));
+    if !answers(Verbs::POST | Verbs::PATCH | Verbs::PUT | Verbs::DELETE) {
+        return merge(routers);
+    }
+    let siblings = merge(routers.clone()).with_state(ctx.clone());
+    if !answers(Verbs::POST) {
+        // `any`, for the `Allow` of a `405` to be the siblings' own.
+        return merge(routers).merge(axum::routing::any_service(siblings));
+    }
+    // The other routes are clones, which share what their layers keep.
+    merge(
+        members
+            .iter()
+            .zip(routers)
+            .map(|(route, router)| {
+                if route.verbs().contains(Verbs::POST) {
+                    method_router(route, Some(siblings.clone()))
+                } else {
+                    router
+                }
+            })
+            .collect(),
+    )
+}
+
 /// One route's method router: its endpoint, wrapped in its layers
 /// (outermost first), with its [`RouteInfo`] around them all.
-fn method_router(route: &Route) -> MethodRouter<AppContext> {
+fn method_router(route: &Route, siblings: Option<MethodRouter>) -> MethodRouter<AppContext> {
     let mut method = match route.endpoint() {
         Endpoint::Handler(handler) => handler.method_router(route.verbs()),
         Endpoint::Redirect(redirect) => {
@@ -500,7 +534,7 @@ fn method_router(route: &Route) -> MethodRouter<AppContext> {
             None => info,
         }
     });
-    crate::instrumentation::instrument(method, info)
+    crate::instrumentation::instrument(method, info, siblings)
 }
 
 fn redirect_router(to: Pattern, status: u16, verbs: Verbs) -> MethodRouter<AppContext> {
@@ -580,7 +614,7 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
             verbs: route.verbs(),
             params,
             requests,
-            service: method_router(route).with_state(ctx.clone()),
+            service: method_router(route, None).with_state(ctx.clone()),
         });
     }
     let candidates: Arc<[Candidate]> = candidates.into();

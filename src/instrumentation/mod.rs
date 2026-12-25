@@ -39,6 +39,7 @@ use axum::{
 use futures_util::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{Map, Value};
+use tower::ServiceExt as _;
 use tracing::Instrument as _;
 
 use record::Millis;
@@ -52,6 +53,7 @@ use crate::{
     controller::{
         middleware::{
             format::RespondTo,
+            method_override::Overridden,
             remote_ip::RemoteIP,
             request_id::LocoRequestId,
             steps::{Next, Step, Steps},
@@ -177,11 +179,7 @@ pub struct Readers {
 /// Rails, the request's line says why, once. The details of a `4xx` may show
 /// what the client sent, so they are only where statements are.
 pub fn readers_of_an_error(server_error: bool) -> Readers {
-    let written = if server_error {
-        tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR)
-    } else {
-        tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
-    };
+    let written = is_line_wanted(server_error);
     CURRENT
         .try_with(|state| {
             let by_line = written && state.collect && state.in_every_log;
@@ -395,14 +393,14 @@ pub fn mark_reported() {
 }
 
 /// The request being served has the id `id`.
-pub fn request_identified(id: &str) {
-    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.to_string()));
+pub fn request_identified(id: &Arc<str>) {
+    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.clone()));
 }
 
 /// The id of the request being served.
 pub fn served_request_id() -> Option<String> {
     CURRENT
-        .try_with(|state| state.record().request_id.clone())
+        .try_with(|state| state.record().request_id.as_deref().map(str::to_string))
         .ok()
         .flatten()
 }
@@ -492,8 +490,7 @@ struct Finish {
 impl Finish {
     fn finish(&mut self, status: u16, response: &HeaderMap) {
         self.done = true;
-        let enabled = self.state.collect
-            && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
+        let enabled = self.state.collect && is_line_wanted(status >= 500);
         let mut record = self.state.record();
         record.status = status;
         record.duration_ms = Millis::since(self.started);
@@ -501,13 +498,16 @@ impl Finish {
             record.request_id = response
                 .get("x-request-id")
                 .and_then(|id| id.to_str().ok())
-                .map(str::to_string);
+                .map(Into::into);
         }
-        record.timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+        if !self.state.collect {
+            return;
+        }
+        record.timestamp = record::Stamp::now();
         record.event = "request".into();
         record.level = if status >= 500 { "ERROR" } else { "INFO" }.into();
         if record.remote_ip.is_none() {
-            record.remote_ip = self.state.socket.map(|ip| ip.to_string());
+            record.remote_ip = self.state.socket;
         }
         if let Some(at) = record.raised
             && record.error_source.is_none()
@@ -571,6 +571,15 @@ fn method_name(method: &Method) -> Cow<'static, str> {
         Method::HEAD => "HEAD".into(),
         Method::OPTIONS => "OPTIONS".into(),
         _ => method.to_string().into(),
+    }
+}
+
+/// Whether a log takes the event [`emit`] writes, an error for a `5xx`.
+fn is_line_wanted(server_error: bool) -> bool {
+    if server_error {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR)
+    } else {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
     }
 }
 
@@ -663,21 +672,42 @@ pub fn masked_uri<B>(req: &axum::http::Request<B>) -> Cow<'_, str> {
 /// Records which route a request took and what it sent, inside the route's
 /// [`RouteInfo`], which it puts in the request's extensions before any
 /// extractor runs. A redirect runs no action and has none.
-pub fn instrument<S>(method: MethodRouter<S>, info: Option<RouteInfo>) -> MethodRouter<S>
+///
+/// `siblings` are the handlers of the route's path. A form that named another
+/// method than the one it was routed by goes to them.
+pub fn instrument<S>(
+    method: MethodRouter<S>,
+    info: Option<RouteInfo>,
+    siblings: Option<MethodRouter>,
+) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    method.layer(Steps::one(Action(info)))
+    method.layer(Steps::one(Action { info, siblings }))
 }
 
-struct Action(Option<RouteInfo>);
+struct Action {
+    info: Option<RouteInfo>,
+    siblings: Option<MethodRouter>,
+}
 
 impl Step for Action {
     fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        if let Some(info) = &self.0 {
+        if let Some(siblings) = &self.siblings
+            && req.extensions_mut().remove::<Overridden>().is_some()
+        {
+            let response = siblings.clone().oneshot(req);
+            return Box::pin(async move {
+                match response.await {
+                    Ok(response) => response,
+                    Err(never) => match never {},
+                }
+            });
+        }
+        if let Some(info) = &self.info {
             req.extensions_mut().insert(info.clone());
         }
-        Box::pin(process_action(self.0.as_ref(), req, next))
+        Box::pin(process_action(self.info.as_ref(), req, next))
     }
 }
 
@@ -763,7 +793,7 @@ async fn record_request(
         }
     }
     let ip = match RemoteIP::from_request_parts(parts, &()).await {
-        Ok(RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip)) => Some(ip.to_string()),
+        Ok(RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip)) => Some(ip),
         _ => None,
     };
     if let Some(query) = parts.uri.query() {
@@ -790,7 +820,7 @@ async fn record_request(
     if let Some(id) = id
         && record.request_id.as_deref() != Some(id.get())
     {
-        record.request_id = Some(id.get().to_string());
+        record.request_id = Some(id.get().into());
     }
     record.format = request_format(&parts.headers, &parts.uri, &parts.extensions).into();
     if params.is_some() {

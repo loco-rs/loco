@@ -188,7 +188,7 @@ async fn panics() -> Result<String> {
 
 fn router(ctx: &AppContext) -> Router {
     let route =
-        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)));
+        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)), None);
     let router = Router::new()
         .route("/api/notes/{id}", route(patch(update), "update"))
         .route("/api/notes/missing", route(get(fail), "show"))
@@ -978,7 +978,7 @@ fn leaks() -> Vec<(&'static str, Request<Body>)> {
 
 fn leaking_router(ctx: &AppContext) -> Router {
     use axum::routing::post;
-    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")));
+    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")), None);
     let router = Router::new()
         .route("/leak/typed", route(post(typed_password)))
         .route("/leak/typed_form", route(post(typed_form)))
@@ -1114,4 +1114,20 @@ async fn a_job_reports_no_value_of_a_filtered_argument() {
     .await;
     assert_eq!(context["note"], "[FILTERED]");
     assert_eq!(context["post"], 7);
+}
+
+#[tokio::test]
+async fn a_line_is_built_only_for_a_log_that_takes_its_level() {
+    let ctx = context(Format::Json, Environment::Production).await;
+    for (filter, request, status, built) in [
+        ("loco_rs=warn", untitled(), 422, false),
+        ("loco_rs=info", untitled(), 422, true),
+        ("loco_rs=warn", get_request("/api/broken"), 500, true),
+    ] {
+        super::LINE.take();
+        let (answered, _, log) = serve_filtered(&ctx, &Format::Json, filter, request).await;
+        assert_eq!(answered, status);
+        assert_eq!(log.contains(r#""event":"request""#), built, "{log}");
+        assert_eq!(!super::LINE.take().is_empty(), built, "{filter} {status}");
+    }
 }
