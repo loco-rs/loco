@@ -1238,9 +1238,11 @@ pub fn drawn_routes<H: Hooks>() -> RouteSet {
     routes.with_framework_routes()
 }
 
-/// The table of [`drawn_routes`], building URLs on the configured host.
+/// The table of [`drawn_routes`], building URLs on the configured host. It is
+/// drawn when it is first read: at start in a server or worker ([`run_app`]
+/// looks whether it is empty), in a command only if it builds a URL.
 fn route_table<H: Hooks>(config: &Config) -> RouteTable {
-    RouteTable::from_routes(&drawn_routes::<H>()).with_host(config.server.full_url())
+    RouteTable::lazy(drawn_routes::<H>, config.server.full_url())
 }
 
 /// Serves `routes` alone the way boot serves an app's.
