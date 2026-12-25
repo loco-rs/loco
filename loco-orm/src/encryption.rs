@@ -44,6 +44,7 @@ use crate::error::{Error, Result};
 use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::key_provider::{self, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider};
+use crate::once_map::OnceMap;
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
 /// One key or several, oldest first (the last encrypts, every one decrypts), as Rails'
@@ -733,8 +734,6 @@ impl<'de, S: Scheme> serde::Deserialize<'de> for Encrypted<S> {
 type DeclaredListener = fn(&'static str, &'static str);
 
 static LISTENERS: std::sync::Mutex<Vec<DeclaredListener>> = std::sync::Mutex::new(Vec::new());
-static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
-    std::sync::Mutex::new(Vec::new());
 static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Rails `ActiveRecord::Encryption.on_encrypted_attribute_declared`: `listener(table, attribute)`
@@ -754,25 +753,33 @@ pub fn declare_encrypted_attributes<M: crate::model::Model>() {
 }
 
 fn declare_columns(table: &'static str, columns: &'static [crate::model::ColumnInfo]) {
+    // Every query of the model comes here, so what was announced is looked up without a lock.
+    static MODELS: OnceMap<(&str, usize), ()> = OnceMap::new();
+    static COLUMNS: OnceMap<(&str, &str), ()> = OnceMap::new();
     if columns.iter().all(|c| c.encryption.is_none()) {
         return;
     }
     if !LISTENING.load(std::sync::atomic::Ordering::Acquire) {
         return;
     }
-    let (Ok(listeners), Ok(mut seen)) = (LISTENERS.lock(), DECLARED.lock()) else {
+    let model = (table, columns.as_ptr() as usize);
+    if MODELS.get(&model).is_some() {
+        return;
+    }
+    // A copy, so that a listener may query the model or add a listener.
+    let Ok(listeners) = LISTENERS.lock().map(|list| list.clone()) else {
         return;
     };
     for column in columns.iter().filter(|c| c.encryption.is_some()) {
-        let key = (table, column.name);
-        if seen.contains(&key) {
-            continue;
-        }
-        seen.push(key);
-        for listener in listeners.iter() {
-            listener(table, column.name);
+        let mut new = false;
+        COLUMNS.get_or_insert_with((table, column.name), || new = true);
+        if new {
+            for listener in &listeners {
+                listener(table, column.name);
+            }
         }
     }
+    MODELS.key(model);
 }
 
 /// How many of the oldest and of the newest rows [`undecryptable_columns`] reads.

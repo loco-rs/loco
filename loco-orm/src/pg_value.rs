@@ -15,6 +15,7 @@ use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 
 use crate::driver::Row;
 use crate::error::{Error, Result};
+use crate::once_map::OnceMap;
 use crate::types::{Bind, Date, Decimal, Held, LogicalType, SqlType, Timestamp};
 
 /// The PostgreSQL type of a [`Bind::Pg`] value.
@@ -158,24 +159,11 @@ pub(crate) fn array_of(name: &'static str) -> &'static str {
 }
 
 fn interned(name: &'static str, array: bool) -> &'static str {
-    use std::collections::HashMap;
-    use std::sync::{OnceLock, PoisonError, RwLock};
-    type Names = RwLock<HashMap<(&'static str, bool), &'static str>>;
-    static NAMES: OnceLock<Names> = OnceLock::new();
-    let names = NAMES.get_or_init(Names::default);
-    let known = names.read().unwrap_or_else(PoisonError::into_inner);
-    if let Some(sql) = known.get(&(name, array)) {
-        return sql;
-    }
-    drop(known);
-    names
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .entry((name, array))
-        .or_insert_with(|| {
-            let suffix = if array { "[]" } else { "" };
-            Box::leak(format!("{}{suffix}", type_name(name)).into_boxed_str())
-        })
+    static NAMES: OnceMap<(&str, bool), String> = OnceMap::new();
+    NAMES.get_or_insert_with((name, array), || {
+        let suffix = if array { "[]" } else { "" };
+        format!("{}{suffix}", type_name(name))
+    })
 }
 
 /// A PostgreSQL type as SQL, from its name as the database holds it: `order` is `"order"`,
@@ -2824,20 +2812,11 @@ pub const MULTIRANGE_MARK: &str = "\u{1}";
 
 /// The name a `RETURNING` list uses for a column: marked when it is a multirange.
 pub fn returning_name(name: &'static str, logical: LogicalType) -> &'static str {
-    use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceMap<&str, String> = OnceMap::new();
     if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
         return name;
     }
-    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
-    static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
-    let mut names = NAMES
-        .get_or_init(Mutex::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    names
-        .entry(name)
-        .or_insert_with(|| Box::leak(format!("{MULTIRANGE_MARK}{name}").into_boxed_str()))
+    NAMES.get_or_insert_with(name, || format!("{MULTIRANGE_MARK}{name}"))
 }
 
 impl PgKind {

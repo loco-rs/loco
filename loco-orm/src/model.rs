@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
 use crate::expr::{Cond, IntoCond};
 use crate::load::{LoadSet, Relation};
+use crate::once_map::OnceMap;
 use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
@@ -1906,34 +1907,30 @@ pub trait Keyed: Ordered {
             if keys.is_empty() {
                 return Ok(Vec::new());
             }
-            let mut unique: Vec<Self::Key> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
-            for key in &keys {
-                if seen.insert(key.clone()) {
-                    unique.push(key.clone());
-                }
-            }
-            let per_statement = keys_per_statement::<Self>(unique.len());
-            let mut by_key = std::collections::HashMap::new();
-            for chunk in unique.chunks(per_statement) {
+            // Rails' `ids.uniq`: a repeated key is one row, and is named and counted once in the error.
+            let keys = without_repeats(keys);
+            let per_statement = keys_per_statement::<Self>(keys.len());
+            let places: std::collections::HashMap<&Self::Key, usize> =
+                keys.iter().enumerate().map(|(at, key)| (key, at)).collect();
+            let mut rows: Vec<Option<Self>> = keys.iter().map(|_| None).collect();
+            let mut found = 0;
+            for chunk in keys.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
                 ast.and_filter(keys_filter::<Self>(chunk));
                 for row in crate::query::fetch_models::<Self, E>(ast, db).await? {
-                    by_key.insert(row.key(), row);
+                    found += 1;
+                    if let Some(&at) = places.get(&row.key()) {
+                        rows[at] = Some(row);
+                    }
                 }
             }
-            // Rails' `ids.uniq`: a repeated key is one row.
-            let mut out = Vec::with_capacity(unique.len());
-            for key in &unique {
-                if let Some(row) = by_key.get(key) {
-                    out.push(row.clone());
-                } else {
-                    // Rails' `ids.uniq`: each id is named and counted once.
-                    let asked: Vec<&Self::Key> = unique.iter().collect();
-                    return Err(key_not_found::<Self>(&asked, by_key.len()));
-                }
+            match rows.into_iter().collect() {
+                Some(rows) => Ok(rows),
+                None => Err(key_not_found::<Self>(
+                    &keys.iter().collect::<Vec<_>>(),
+                    found,
+                )),
             }
-            Ok(out)
         }
     }
 
@@ -1945,19 +1942,13 @@ pub trait Keyed: Ordered {
     ) -> impl Future<Output = Result<Vec<Self>>> + Send {
         let keys: Vec<Self::Key> = keys.into_iter().map(Into::into).collect();
         async move {
-            let mut unique: Vec<Self::Key> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
-            for key in keys {
-                if seen.insert(key.clone()) {
-                    unique.push(key);
-                }
-            }
-            if unique.is_empty() {
+            if keys.is_empty() {
                 return Ok(Vec::new());
             }
-            let per_statement = keys_per_statement::<Self>(unique.len());
+            let keys = without_repeats(keys);
+            let per_statement = keys_per_statement::<Self>(keys.len());
             let mut found = Vec::new();
-            for chunk in unique.chunks(per_statement) {
+            for chunk in keys.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
                 ast.and_filter(keys_filter::<Self>(chunk));
                 found.extend(crate::query::fetch_models::<Self, E>(ast, db).await?);
@@ -2305,12 +2296,19 @@ fn static_find<M: Keyed>(
     }
 }
 
-type FindCache = std::sync::RwLock<
-    crate::error::fx::FxHashMap<
-        (std::any::TypeId, crate::error::Dialect),
-        Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>,
-    >,
->;
+/// `keys` with each one once, in the order given.
+fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
+    let mut seen = std::collections::HashSet::with_capacity(keys.len());
+    let first: Vec<&K> = keys.iter().filter(|key| seen.insert(*key)).collect();
+    if first.len() < keys.len() {
+        return first.into_iter().cloned().collect();
+    }
+    drop((seen, first));
+    keys
+}
+
+/// A statement's text and the binds that are the same each time.
+type Kept = (crate::ast::SqlText, Vec<Bind>);
 
 /// The statement `find` sends: the SQL text of `SELECT .. WHERE key = ? LIMIT 1` is rendered
 /// once per model type and dialect and reused; only the key binds change. `None` when the
@@ -2320,7 +2318,7 @@ fn find_statement<M: Keyed>(
     key: &M::Key,
     dialect: crate::error::Dialect,
 ) -> Result<Option<crate::ast::Statement>> {
-    static CACHE: std::sync::OnceLock<FindCache> = std::sync::OnceLock::new();
+    static CACHE: OnceMap<(std::any::TypeId, crate::error::Dialect), Option<Kept>> = OnceMap::new();
     if M::SCOPED || M::STI {
         return Ok(None);
     }
@@ -2330,49 +2328,46 @@ fn find_statement<M: Keyed>(
         return Ok(Some(found));
     }
     // A NULL key component is `IS NULL`, a different shape from the cached `= ?`.
-    if let Bind::Row(items) = key.to_bind()
+    let key_bind = key.to_bind();
+    if let Bind::Row(items) = &key_bind
         && items.iter().any(|item| matches!(item, Bind::Null(_)))
     {
         return Ok(None);
     }
-    let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
-    let hit = cache.read().ok().and_then(|map| map.get(&slot).cloned());
-    let key_binds = match normalize_key_bind::<M>(key.to_bind()) {
+    let hit = CACHE.get(&slot);
+    if matches!(hit, Some(None)) {
+        return Ok(None);
+    }
+    let mut binds = match normalize_key_bind::<M>(key_bind) {
         Bind::Row(items) => items,
         bind => vec![bind],
     };
-    let entry = match hit {
+    let n = binds.len();
+    let (sql, kept) = match hit {
         Some(Some(entry)) => entry,
-        Some(None) => return Ok(None),
-        None => {
+        _ => {
             let mut ast = Query::<M>::new().into_ast();
             ast.and_filter(key_filter::<M>(key));
             ast.limit = Some(1);
             let statement = crate::render::select(&ast, dialect)?;
-            let n = key_binds.len();
             let usable = statement.reports.is_empty()
                 && !statement.skip_cache
                 && statement.binds.len() > n
-                && statement.binds[..n] == key_binds[..];
-            let entry = usable
-                .then(|| std::sync::Arc::new((statement.sql.clone(), statement.binds.clone())));
-            if let Ok(mut map) = cache.write() {
-                map.insert(slot, entry);
-            }
+                && statement.binds[..n] == binds[..];
+            CACHE.get_or_insert_with(slot, || {
+                usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
+            });
             return Ok(Some(statement));
         }
     };
-    let n = key_binds.len();
-    let mut binds = Vec::with_capacity(entry.1.len());
-    binds.extend(key_binds);
-    binds.extend_from_slice(&entry.1[n..]);
+    binds.extend_from_slice(kept);
     Ok(Some(crate::ast::Statement {
         label: Some(crate::ast::Label::new(
             M::NAME,
             crate::ast::StatementKind::Load,
         )),
-        ..crate::ast::Statement::new(entry.0.clone(), binds)
+        ..crate::ast::Statement::new(sql.clone(), binds)
     }))
 }
 
@@ -2385,7 +2380,6 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
     dialect: crate::error::Dialect,
 ) -> Option<crate::ast::Statement> {
     use crate::ast::{Statement, StatementKind};
-    use std::sync::{OnceLock, RwLock};
     type Key = (
         std::any::TypeId,
         crate::error::Dialect,
@@ -2393,8 +2387,7 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         std::mem::Discriminant<BinOp>,
         u8,
     );
-    type Cache = RwLock<crate::error::fx::FxHashMap<Key, Option<(crate::ast::SqlText, Vec<Bind>)>>>;
-    static CACHE: OnceLock<Cache> = OnceLock::new();
+    static CACHE: OnceMap<Key, Option<Kept>> = OnceMap::new();
     if M::SCOPED || M::STI || M::SOFT_DELETE.is_some() {
         return None;
     }
@@ -2421,13 +2414,16 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         std::mem::discriminant(op),
         kind,
     );
-    let cache = CACHE.get_or_init(Default::default);
-    let hit = cache.read().ok().and_then(|map| map.get(&key).cloned());
-    match hit {
-        Some(Some((sql, rest))) => Some(Statement {
-            label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
-            ..Statement::new(sql, std::iter::once(bind.clone()).chain(rest).collect())
-        }),
+    match CACHE.get(&key) {
+        Some(Some((sql, kept))) => {
+            let mut binds = Vec::with_capacity(1 + kept.len());
+            binds.push(bind.clone());
+            binds.extend_from_slice(kept);
+            Some(Statement {
+                label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
+                ..Statement::new(sql.clone(), binds)
+            })
+        }
         Some(None) => None,
         None => {
             let mut ast = Query::<M>::new().into_ast();
@@ -2435,12 +2431,9 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
             ast.limit = Some(1);
             let statement = crate::render::select(&ast, dialect).ok()?;
             let usable = statement.is_plain() && statement.binds.first() == Some(bind);
-            if let Ok(mut map) = cache.write() {
-                map.insert(
-                    key,
-                    usable.then(|| (statement.sql.clone(), statement.binds[1..].to_vec())),
-                );
-            }
+            CACHE.get_or_insert_with(key, || {
+                usable.then(|| (statement.sql.clone(), statement.binds[1..].to_vec()))
+            });
             Some(statement)
         }
     }

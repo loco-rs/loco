@@ -1598,20 +1598,11 @@ impl Label {
     /// [`Label::new`] for a read that may (`retryable`) or may not be retried after a connection error.
     #[must_use]
     pub fn with_retry(model: &'static str, kind: StatementKind, retryable: bool) -> &'static Self {
-        use std::collections::HashMap;
-        use std::sync::{Mutex, OnceLock, PoisonError};
-        type Key = (&'static str, StatementKind, bool);
-        static LABELS: OnceLock<Mutex<HashMap<Key, &'static Label>>> = OnceLock::new();
-        let mut labels = LABELS
-            .get_or_init(Default::default)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        labels.entry((model, kind, retryable)).or_insert_with(|| {
-            Box::leak(Box::new(Self {
-                model,
-                kind,
-                retryable,
-            }))
+        static LABELS: crate::once_map::OnceMap<Label, ()> = crate::once_map::OnceMap::new();
+        LABELS.key(Self {
+            model,
+            kind,
+            retryable,
         })
     }
 }
