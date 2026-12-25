@@ -1,6 +1,7 @@
 //! The model traits. `#[model]` implements them; nothing here is meant
 //! to be implemented by hand.
 
+use std::borrow::Cow;
 use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
@@ -1540,9 +1541,26 @@ pub(crate) const ATTACHED_BIT: u64 = 1 << 63;
 pub(crate) enum DraftSlot<'a> {
     Create(&'a mut Vec<(&'static str, Bind)>),
     Update(&'a mut Vec<(&'static str, Node)>),
+    /// The write of another draft, only to be read ([`Draft::view_ref_as`]).
+    Read(Given<'a>),
+}
+
+/// What a write gives the columns, to read.
+#[derive(Clone, Copy)]
+pub(crate) enum Given<'a> {
+    Create(&'a [(&'static str, Bind)]),
+    Update(&'a [(&'static str, Node)]),
 }
 
 impl<'a, M: Model> Draft<'a, M> {
+    const fn given(&self) -> Given<'_> {
+        match &self.slot {
+            DraftSlot::Create(values) => Given::Create(values.as_slice()),
+            DraftSlot::Update(sets) => Given::Update(sets.as_slice()),
+            DraftSlot::Read(given) => *given,
+        }
+    }
+
     /// This write seen as a write of another model over the same table (a subtype's write read by its
     /// base's callbacks): the same values, `record` as the base holds it.
     pub(crate) fn view_as<N: Model, R>(
@@ -1553,6 +1571,7 @@ impl<'a, M: Model> Draft<'a, M> {
         let slot = match &mut self.slot {
             DraftSlot::Create(values) => DraftSlot::Create(values),
             DraftSlot::Update(sets) => DraftSlot::Update(sets),
+            DraftSlot::Read(given) => DraftSlot::Read(*given),
         };
         let mut view = Draft {
             slot,
@@ -1570,20 +1589,8 @@ impl<'a, M: Model> Draft<'a, M> {
         record: Option<&N>,
         f: impl FnOnce(&Draft<'_, N>) -> R,
     ) -> R {
-        let mut creates;
-        let mut updates;
-        let slot = match &self.slot {
-            DraftSlot::Create(values) => {
-                creates = (**values).clone();
-                DraftSlot::Create(&mut creates)
-            }
-            DraftSlot::Update(sets) => {
-                updates = (**sets).clone();
-                DraftSlot::Update(&mut updates)
-            }
-        };
         let view = Draft {
-            slot,
+            slot: DraftSlot::Read(self.given()),
             record,
             contexts: self.contexts,
             full: self.full,
@@ -1637,9 +1644,9 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __sets(&self, name: &str) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => true,
-            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == name),
+        match self.given() {
+            Given::Create(_) => true,
+            Given::Update(sets) => sets.iter().any(|(n, _)| *n == name),
         }
     }
 
@@ -1649,9 +1656,9 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __changes(&self, name: &str) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => true,
-            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+        match self.given() {
+            Given::Create(_) => true,
+            Given::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
                     let stored = crate::model::column_index(M::COLUMNS, name)
@@ -1670,20 +1677,25 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
+        self.effective(name).map(Cow::into_owned)
+    }
+
+    /// [`__effective`](Self::__effective), without a copy of a value the write sets.
+    pub(crate) fn effective(&self, name: &str) -> Option<Cow<'_, Bind>> {
         let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
             // A `#[transient]` attribute has no column and no stored value: only what the write
             // sets.
-            return self.bind_of(name).cloned();
+            return self.bind_of(name).map(Cow::Borrowed);
         };
-        let stored = || self.record.and_then(|r| r.__bind_at(at));
-        match &self.slot {
+        let stored = || self.record.and_then(|r| r.__bind_at(at)).map(Cow::Owned);
+        match self.given() {
             // A nullable column the write leaves unset is stored as NULL.
-            DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
+            Given::Create(_) => self.bind_of(name).map(Cow::Borrowed).or_else(|| {
                 let c = &M::COLUMNS[at];
-                (c.nullable && !c.has_default).then(|| Bind::Null(c.logical))
+                (c.nullable && !c.has_default).then(|| Cow::Owned(Bind::Null(c.logical)))
             }),
-            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
-                Some((_, Node::Bind(bind))) => Some(bind.clone()),
+            Given::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+                Some((_, Node::Bind(bind))) => Some(Cow::Borrowed(bind)),
                 Some(_) => None,
                 None => stored(),
             },
@@ -1713,13 +1725,13 @@ impl<'a, M: Model> Draft<'a, M> {
     }
 
     fn bind_of(&self, name: &str) -> Option<&Bind> {
-        match &self.slot {
-            DraftSlot::Create(values) => values
+        match self.given() {
+            Given::Create(values) => values
                 .iter()
                 .rev()
                 .find(|(n, _)| *n == name)
                 .map(|(_, b)| b),
-            DraftSlot::Update(sets) => {
+            Given::Update(sets) => {
                 sets.iter()
                     .find(|(n, _)| *n == name)
                     .and_then(|(_, node)| match node {
@@ -1743,13 +1755,13 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => {
+        match self.given() {
+            Given::Create(_) => {
                 self.bind_of(C::NAME).is_none()
                     && crate::model::column_index(M::COLUMNS, C::NAME)
                         .is_some_and(|at| M::COLUMNS[at].has_default)
             }
-            DraftSlot::Update(sets) => sets
+            Given::Update(sets) => sets
                 .iter()
                 .any(|(n, node)| *n == C::NAME && !matches!(node, Node::Bind(_))),
         }
@@ -1758,9 +1770,9 @@ impl<'a, M: Model> Draft<'a, M> {
     /// Whether this write sets the column (to a value, an expression or NULL).
     #[must_use]
     pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
-        match &self.slot {
-            DraftSlot::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
-            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
+        match self.given() {
+            Given::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
+            Given::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
         }
     }
 
@@ -1770,7 +1782,7 @@ impl<'a, M: Model> Draft<'a, M> {
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
         if self.full {
             return self
-                .__effective(C::NAME)
+                .effective(C::NAME)
                 .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
         }
         self.bind_of(C::NAME)
@@ -1787,6 +1799,8 @@ impl<'a, M: Model> Draft<'a, M> {
                 sets.retain(|(n, _)| *n != name);
                 sets.push((name, Node::Bind(bind)));
             }
+            // Such a draft is only ever lent as `&Draft`.
+            DraftSlot::Read(_) => {}
         }
     }
 
@@ -1796,7 +1810,7 @@ impl<'a, M: Model> Draft<'a, M> {
     /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
     #[must_use]
     pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        self.__effective(C::NAME)
+        self.effective(C::NAME)
             .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
     }
 

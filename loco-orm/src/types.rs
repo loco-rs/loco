@@ -1333,7 +1333,7 @@ where
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Json(value) => serde_json::from_value(value.clone()).ok().map(Self),
+            Bind::Json(value) => T::deserialize(value).ok().map(Self),
             _ => None,
         }
     }
@@ -1392,9 +1392,7 @@ where
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Json(value) => serde_json::from_value(value.clone())
-                .ok()
-                .map(|v: T| Self::new(v)),
+            Bind::Json(value) => T::deserialize(value).ok().map(Self::new),
             _ => None,
         }
     }

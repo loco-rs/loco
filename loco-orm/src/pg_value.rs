@@ -468,7 +468,8 @@ fn read_array<T: PgElem>(bytes: &[u8], index: usize) -> Result<Vec<T>> {
     }
     let len = cur.i32()?;
     let _lower = cur.i32()?;
-    let mut out = Vec::new();
+    // Four bytes hold the length of an element, so no more of them can follow.
+    let mut out = Vec::with_capacity(usize::try_from(len).unwrap_or(0).min(bytes.len() / 4));
     for _ in 0..len {
         let n = cur.i32()?;
         let n = usize::try_from(n).map_err(|_| bad(index, "array with a null element"))?;
@@ -508,10 +509,10 @@ macro_rules! pg_array {
             fn to_bind(&self) -> Bind {
                 // `box[]` separates its elements with `;`, every other array type with `,`.
                 let delimiter = if matches!($kind, PgKind::Box) { ';' } else { ',' };
-                let text = array_text(self.iter().map(|v| match v.to_bind() {
-                    Bind::Pg(_, held) => held.message().to_owned(),
-                    _ => String::new(),
-                }), delimiter);
+                let text = braced(self, delimiter, |out, v| match v.to_bind() {
+                    Bind::Pg(_, held) => quoted(out, held.message()),
+                    _ => quoted(out, ""),
+                });
                 Bind::Pg(
                     PgKind::Array(&$kind),
                     Held::new(text, self.clone()),

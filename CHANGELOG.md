@@ -342,6 +342,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
 - `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 - A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
