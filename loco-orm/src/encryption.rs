@@ -739,11 +739,12 @@ pub fn on_encrypted_attribute_declared(listener: fn(&'static str, &'static str))
 }
 
 /// Register `M`'s encrypted columns: each one not seen before is announced to the listeners.
+#[inline(always)]
 pub fn declare_encrypted_attributes<M: crate::model::Model>() {
     declare_columns(M::TABLE, M::COLUMNS);
 }
 
-fn declare_columns(table: &'static str, columns: &'static [crate::model::ColumnInfo]) {
+pub(crate) fn declare_columns(table: &'static str, columns: &'static [crate::model::ColumnInfo]) {
     // Every query of the model comes here, so what was announced is looked up without a lock.
     static MODELS: OnceMap<(&str, usize), ()> = OnceMap::new();
     static COLUMNS: OnceMap<(&str, &str), ()> = OnceMap::new();

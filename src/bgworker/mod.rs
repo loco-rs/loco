@@ -264,6 +264,17 @@ pub(crate) fn unregistered(name: &str) -> Error {
 /// the job's arguments again (loading a record on the app's database) and
 /// runs `perform` with `ctx`.
 pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -> JobHandler {
+    handler(J::job_name(), crate::jobs::run_queued::<J>, ctx, scope)
+}
+
+/// The [`JobHandler`] of the job `name`, which `perform` runs. It knows no job
+/// type, so an app compiles it for none of its jobs.
+fn handler(
+    name: &'static str,
+    perform: crate::jobs::Perform,
+    ctx: AppContext,
+    scope: JobScope,
+) -> JobHandler {
     let ctx = Arc::new(ctx);
     let scope = Arc::new(scope);
     Box::new(move |job_id: JobId, job_data: JobData| {
@@ -275,12 +286,7 @@ pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -
             let run = run_guarded(&scope, || {
                 crate::controller::scope::with_context(
                     ctx.clone(),
-                    performing(
-                        J::job_name(),
-                        &job_id,
-                        request_id,
-                        crate::jobs::run_queued::<J>(&ctx, job_data),
-                    ),
+                    performing(name, &job_id, request_id, perform(&ctx, job_data)),
                 )
             });
             scrub::with_secrets_of_job(secrets, run).await
@@ -441,10 +447,22 @@ impl NewJob {
     /// The id given to the job, or a new one.
     #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
     pub(crate) fn id_or_new(&self) -> JobId {
-        self.id
-            .clone()
-            .unwrap_or_else(|| ulid::Ulid::new().to_string())
+        self.id.clone().unwrap_or_else(new_job_id)
     }
+}
+
+/// An id for a new job, greater than every id this process gave out before. A
+/// queue orders jobs of one time by their id, so they run as they were queued.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+fn new_job_id() -> JobId {
+    static IDS: std::sync::Mutex<ulid::Generator> = std::sync::Mutex::new(ulid::Generator::new());
+
+    let id = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .generate();
+    // An error means that the millisecond has no greater id left.
+    id.unwrap_or_else(|_| ulid::Ulid::new()).to_string()
 }
 
 /// Queues `job` with the method of `provider` that its options call for.
@@ -1293,15 +1311,35 @@ impl Queue {
     /// When the provider refuses the handler, or `J` asks for retries the
     /// provider cannot do.
     pub async fn register_job<J: crate::jobs::Job>(&self, ctx: &AppContext) -> Result<()> {
-        let name = self.register_job_handler::<J>(ctx).await?;
-        if J::max_retries() > 0 {
-            let policy = RetryPolicy {
-                max_retries: J::max_retries(),
-                backoff: J::retry_backoff(),
-            };
-            self.0.set_retry_policy(name, policy).await?;
-        }
-        Ok(())
+        self.connect_job::<J>(ctx).await
+    }
+
+    /// [`Queue::register_job`], built here and not in the app that calls it.
+    pub(crate) fn connect_job<'a, J: crate::jobs::Job>(
+        &'a self,
+        ctx: &AppContext,
+    ) -> futures_util::future::BoxFuture<'a, Result<()>> {
+        let policy = (J::max_retries() > 0).then(|| RetryPolicy {
+            max_retries: J::max_retries(),
+            backoff: J::retry_backoff(),
+        });
+        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
+        self.connect(J::job_name(), handler, policy)
+    }
+
+    fn connect(
+        &self,
+        name: &'static str,
+        handler: JobHandler,
+        policy: Option<RetryPolicy>,
+    ) -> futures_util::future::BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            self.register_job_handler(name, handler).await?;
+            if let Some(policy) = policy {
+                self.0.set_retry_policy(name.to_string(), policy).await?;
+            }
+            Ok(())
+        })
     }
 
     /// Registers `J` with a retry policy read at boot (from config, say)
@@ -1318,9 +1356,11 @@ impl Queue {
         ctx: &AppContext,
         policy: RetryPolicy,
     ) -> Result<()> {
-        let name = self.register_job_handler::<J>(ctx).await?;
+        let name = J::job_name();
+        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
+        self.register_job_handler(name, handler).await?;
         if policy.max_retries > 0
-            && let Err(err) = self.0.set_retry_policy(name.clone(), policy).await
+            && let Err(err) = self.0.set_retry_policy(name.to_string(), policy).await
         {
             tracing::warn!(
                 job = name,
@@ -1331,12 +1371,9 @@ impl Queue {
         Ok(())
     }
 
-    async fn register_job_handler<J: crate::jobs::Job>(&self, ctx: &AppContext) -> Result<String> {
-        let name = J::job_name().to_string();
+    async fn register_job_handler(&self, name: &'static str, handler: JobHandler) -> Result<()> {
         tracing::info!(job = name, "Registering job");
-        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
-        self.0.register_handler(name.clone(), handler).await?;
-        Ok(name)
+        self.0.register_handler(name.to_string(), handler).await
     }
 
     /// Cancels jobs based on the given job name for the configured queue provider.

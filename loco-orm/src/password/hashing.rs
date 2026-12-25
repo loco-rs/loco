@@ -1,7 +1,10 @@
 //! The digests themselves: making one, checking one in a time that does not depend on what is
 //! stored, and the threads that work runs on.
 
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::str::FromStr as _;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -480,30 +483,41 @@ impl Gate {
         &self,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T> {
-        let place =
-            Arc::clone(&self.places)
-                .try_acquire_owned()
-                .map_err(|_| Error::PasswordQueueFull {
+        let done = self.turn(Box::new(move || Box::new(work()))).await?;
+        Ok(*done.downcast().expect("the work gives a `T`"))
+    }
+
+    /// [`Gate::run`] for work of any type, so that an app compiles none of it.
+    fn turn(&self, work: Turn) -> Pin<Box<dyn Future<Output = Result<Done>> + Send + '_>> {
+        Box::pin(async move {
+            let place = Arc::clone(&self.places).try_acquire_owned().map_err(|_| {
+                Error::PasswordQueueFull {
                     waiting: self.waiting,
-                })?;
-        let permit = Arc::clone(&self.running)
-            .acquire_owned()
-            .await
-            .map_err(|_| Error::Configuration("password hashing has stopped".into()))?;
-        let done = tokio::task::spawn_blocking(move || {
-            let _permits = (permit, place);
-            work()
+                }
+            })?;
+            let permit = Arc::clone(&self.running)
+                .acquire_owned()
+                .await
+                .map_err(|_| Error::Configuration("password hashing has stopped".into()))?;
+            let done = tokio::task::spawn_blocking(move || {
+                let _permits = (permit, place);
+                work()
+            })
+            .await;
+            match done {
+                Ok(value) => Ok(value),
+                Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+                Err(_) => Err(Error::Configuration(
+                    "the runtime stopped before a password was hashed".into(),
+                )),
+            }
         })
-        .await;
-        match done {
-            Ok(value) => Ok(value),
-            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-            Err(_) => Err(Error::Configuration(
-                "the runtime stopped before a password was hashed".into(),
-            )),
-        }
     }
 }
+
+/// Hash work, and what it gave.
+type Turn = Box<dyn FnOnce() -> Done + Send>;
+type Done = Box<dyn Any + Send>;
 
 static GATE: LazyLock<Gate> = LazyLock::new(Gate::of_this_machine);
 

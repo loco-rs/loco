@@ -5,8 +5,8 @@ use crate::{
     is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
     string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
     MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
-    RelationKind, Result, Rule, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens, Type,
-    RESERVED,
+    RelationKind, Result, Rule, RuleNames, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens,
+    Type, RESERVED,
 };
 
 /// `special_case` is the context variant `SpecialCase`.
@@ -355,6 +355,8 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     let mut gen_col = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
+    // Read last: a rule names its column, which `#[column(name = ..)]` may set after it.
+    let mut validate_attrs = Vec::new();
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut field.attrs) {
         if attr.path().is_ident("column") {
@@ -620,13 +622,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         } else if attr.path().is_ident("lock_version") {
             lock_version = true;
         } else if attr.path().is_ident("validate") {
-            rules.extend(parse_validate(
-                &attr,
-                &ident,
-                krate,
-                is_string(&field.ty),
-                &field.ty,
-            )?);
+            validate_attrs.push(attr);
         } else if attr.path().is_ident("soft_delete") {
             soft_delete = true;
         } else if attr.path().is_ident("param") {
@@ -638,6 +634,24 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         } else {
             kept.push(attr);
         }
+    }
+    for attr in &validate_attrs {
+        let names = RuleNames {
+            column: if transient {
+                format!("~{name}")
+            } else {
+                column.clone()
+            },
+            key: if transient { &name } else { &column },
+        };
+        rules.extend(parse_validate(
+            attr,
+            &ident,
+            &names,
+            krate,
+            is_string(&field.ty),
+            &field.ty,
+        )?);
     }
     field.attrs = kept;
     let (ty, nullable) = match option_inner(&field.ty) {

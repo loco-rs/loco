@@ -16,7 +16,14 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{app::Hooks, environment::Environment, task::Tasks};
+use crate::{
+    app::{
+        object::{hooks_of, AnyApp},
+        Hooks,
+    },
+    environment::Environment,
+    task::Tasks,
+};
 
 mod cron;
 
@@ -273,6 +280,14 @@ impl Scheduler {
     ///
     /// When could not parse the given file content into a [`Config`] struct.
     pub fn from_config<H: Hooks>(config: &Path, environment: &Environment) -> Result<Self> {
+        Self::from_config_of(hooks_of::<H>(), config, environment)
+    }
+
+    pub(crate) fn from_config_of(
+        hooks: AnyApp,
+        config: &Path,
+        environment: &Environment,
+    ) -> Result<Self> {
         let config_str =
             std::fs::read_to_string(config).map_err(|error| Error::ConfigNotFound {
                 path: config.to_path_buf(),
@@ -282,7 +297,7 @@ impl Scheduler {
         let config: Config = serde_yaml::from_str(&config_str)
             .map_err(|error| Error::InvalidConfigSchema { error })?;
 
-        Self::new::<H>(&config, environment)
+        Self::new_of(hooks, &config, environment)
     }
 
     /// Creates a new scheduler instance from the provided configuration data.
@@ -294,8 +309,12 @@ impl Scheduler {
     ///
     /// When there is not job in the given config
     pub fn new<H: Hooks>(data: &Config, environment: &Environment) -> Result<Self> {
+        Self::new_of(hooks_of::<H>(), data, environment)
+    }
+
+    pub(crate) fn new_of(hooks: AnyApp, data: &Config, environment: &Environment) -> Result<Self> {
         let mut tasks = Tasks::default();
-        H::tasks(&mut tasks);
+        hooks.tasks(&mut tasks);
 
         let mut jobs = HashMap::new();
         for (job_name, job) in &data.jobs {

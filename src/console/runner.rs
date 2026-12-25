@@ -2,7 +2,6 @@
 //! compiled as an example of the app (Rails' `bin/rails runner`).
 
 use std::{
-    any::type_name,
     env, fs,
     hash::{DefaultHasher, Hash, Hasher},
     io::Read,
@@ -11,8 +10,13 @@ use std::{
 };
 
 use super::reload::Binary;
+use futures_util::future::BoxFuture;
+
 use crate::{
-    app::{AppContext, Hooks},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks,
+    },
     cli::output::CliError,
     env_vars,
     environment::{resolve_from_env, Environment},
@@ -28,22 +32,30 @@ use crate::{
 pub async fn run_script<H: Hooks>(
     script: impl AsyncFnOnce(&AppContext, &[String]) -> Result<()>,
 ) -> Result<()> {
-    let environment: Environment = resolve_from_env().into();
-    let config = H::load_config(&environment).await?;
-    let ctx = crate::boot::create_context::<H>(&environment, config).await?;
-    if !H::init_logger(&ctx)? {
-        logger::init::<H>(&ctx.config.logger)?;
-    }
+    let ctx = script_context(hooks_of::<H>()).await?;
     let args: Vec<String> = env::args().skip(1).collect();
-    crate::cli::output::end_on_closed_pipe();
     let result = ctx.db_scope(|| script(&ctx, &args)).await;
     crate::bgworker::in_process::finish().await;
     result
 }
 
+fn script_context(hooks: AnyApp) -> BoxFuture<'static, Result<AppContext>> {
+    Box::pin(async move {
+        let environment: Environment = resolve_from_env().into();
+        let config = hooks.load_config(&environment).await?;
+        let ctx = crate::boot::create_context_of(hooks, &environment, config).await?;
+        if !hooks.init_logger(&ctx)? {
+            logger::init_of(hooks, &ctx.config.logger)?;
+        }
+        crate::cli::output::end_on_closed_pipe();
+        Ok(ctx)
+    })
+}
+
 /// Compiles and runs `code`, which [`runner_source`] read from `source`.
 /// Returns the program's exit status and, with `capture`, what it printed.
-pub fn runner<H: Hooks>(
+pub fn runner(
+    hooks: AnyApp,
     environment: &Environment,
     source: &str,
     code: &str,
@@ -61,7 +73,7 @@ pub fn runner<H: Hooks>(
         );
     }
     let example =
-        Example::write(source, &program(code, type_name::<H>())).map_err(|e| failed(e.into()))?;
+        Example::write(source, &program(code, hooks.type_name())).map_err(|e| failed(e.into()))?;
     let built = binary.build_example(&example.name).map_err(failed);
     drop(example);
 

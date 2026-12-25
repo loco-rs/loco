@@ -9,8 +9,7 @@ impl Generator<'_> {
     /// `Model::__generated`: the columns the caller left unset get their `#[column(generate = path)]`
     /// value or secure token, then the normalizers run, before anything validates or writes.
     pub(crate) fn generated_values(&self) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let generated = self.fields.iter().filter_map(|f| {
             let Some(Generate::Path(path)) = &f.generate else {
@@ -59,6 +58,7 @@ impl Generator<'_> {
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
         quote! {
             #[allow(unused_mut)]
+            #[inline]
             fn __generated(
                 mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
             ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
@@ -75,7 +75,7 @@ impl Generator<'_> {
     /// `impl Valid for Post`: a stored record checks the model's rules.
     pub(crate) fn record_valid(&self) -> Option<Tokens> {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let record_check_in = if self.has_rules() {
             let ctx_enum = self.context_enum_name();
@@ -90,9 +90,11 @@ impl Generator<'_> {
             quote! {
                 impl #p::Valid for #model {
                     type Model = #model;
+                    #[inline]
                     fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #krate::Record::valid_without_queries(self)
                     }
+                    #[inline]
                     fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #record_check_in
                     }
@@ -106,7 +108,7 @@ impl Generator<'_> {
     /// needs is `T`; a nullable, defaulted, generated or `#[param(skip)]` one is `Option<T>`.
     pub(crate) fn new_struct(&self) -> Tokens {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let (vis, model) = (self.vis, self.model);
         let name = format_ident!("New{}", self.model_name);
         let columns = self.fields.iter().filter(|f| {
@@ -186,11 +188,13 @@ impl Generator<'_> {
             #vis struct #name { #(#fields)* }
             #de
             impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
+                #[inline]
                 fn default() -> Self {
                     Self { #(#idents: ::core::default::Default::default(),)* }
                 }
             }
             impl #name {
+                #[inline]
                 fn __binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut __v = ::std::vec::Vec::new();
                     #(#binds)*
@@ -198,21 +202,25 @@ impl Generator<'_> {
                 }
                 /// Whether the row passes the model's `#[validate]` rules, without writing
                 /// (Rails `valid?` on a new record). Uniqueness is checked by `create`.
+                #[inline]
                 pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #p::validate_new::<#model>(&<#model as #p::Model>::__generated(self.__binds()))
                 }
             }
             impl #p::NewRow<#model> for #name {
+                #[inline]
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     <#model as #p::Model>::__generated(self.__binds())
                 }
             }
             impl #p::PartialRow<#model> for #name {
+                #[inline]
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     <#model as #p::Model>::__generated(self.__binds())
                 }
             }
             impl #p::NewRecord<#model> for #name {
+                #[inline]
                 fn __given(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     self.__binds()
                 }
@@ -235,10 +243,10 @@ impl Generator<'_> {
     /// `for<'__d>`, so it is checked where it is used and a model with a field type that cannot
     /// be deserialized still compiles.
     fn de_impl(&self, name: &Ident, reads: &[Tokens], types: &[&syn::Type]) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         quote! {
             impl<'de> #p::serde::Deserialize<'de> for #name where #(for<'__d> #types: #p::serde::de::DeserializeOwned,)* {
+                #[inline]
                 fn deserialize<__D: #p::serde::Deserializer<'de>>(__d: __D) -> ::core::result::Result<Self, __D::Error> {
                     let mut __m = #p::DeMap::read(__d)?;
                     ::core::result::Result::Ok(Self { #(#reads)* })
@@ -251,8 +259,7 @@ impl Generator<'_> {
     /// (`post.update(PostChanges { title: Some(..), ..Default::default() }).on(&db)`). `None` leaves
     /// the column alone; a nullable column is `Option<Option<T>>`, so `Some(None)` writes NULL.
     pub(crate) fn changes_struct(&self) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let (vis, model) = (self.vis, self.model);
         let name = format_ident!("{}Changes", self.model_name);
         let columns = self.fields.iter().filter(|f| {
@@ -296,6 +303,7 @@ impl Generator<'_> {
             #vis struct #name { #(#fields)* }
             #de
             impl #p::ChangeRow<#model> for #name {
+                #[inline]
                 fn __sets(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut __v = ::std::vec::Vec::new();
                     #(#sets)*
@@ -310,7 +318,7 @@ impl Generator<'_> {
     /// `<Model>Params`: the serde shape one nested record arrives in.
     pub(crate) fn params_struct(&self) -> Tokens {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let root_text = krate.to_string().replace(' ', "");
         let serde_crate = format!("{root_text}::__private::serde");
         let nested_nullable = format!("{root_text}::__private::nested_nullable");
@@ -354,6 +362,7 @@ impl Generator<'_> {
                 });
                 setters.push(quote! {
                     #[must_use]
+                    #[inline]
                     pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
                         self.#ident = ::core::option::Option::Some(::core::option::Option::Some(value.into()));
                         self
@@ -381,6 +390,7 @@ impl Generator<'_> {
                 });
                 setters.push(quote! {
                     #[must_use]
+                    #[inline]
                     pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
                         self.#ident = ::core::option::Option::Some(value.into());
                         self
@@ -418,6 +428,7 @@ impl Generator<'_> {
             child_setters.push(quote! {
                 /// Nested attributes of this relation, inside this record's attributes.
                 #[must_use]
+                #[inline]
                 pub fn #field(mut self, entries: impl ::core::convert::Into<#many>) -> Self {
                     self.#field = ::core::option::Option::Some(entries.into());
                     self
@@ -441,6 +452,7 @@ impl Generator<'_> {
             quote! {}
         } else {
             quote! {
+                #[inline]
                 fn __validate_children(
                     params: &Self::Params,
                     errors: &mut #p::ValidationErrors,
@@ -448,6 +460,7 @@ impl Generator<'_> {
                     #(#child_checks)*
                 }
 
+                #[inline]
                 fn __children<E: #p::Executor>(
                     params: &Self::Params,
                     saved: &Self,
@@ -477,12 +490,14 @@ impl Generator<'_> {
             impl #name {
                 /// An empty record: `new()` adds a record, `.id(..)` names an existing one.
                 #[must_use]
+                #[inline]
                 pub fn new() -> Self {
                     ::core::default::Default::default()
                 }
 
                 /// The existing record these attributes are for.
                 #[must_use]
+                #[inline]
                 pub fn id(mut self, id: impl ::core::convert::Into<#key_ty>) -> Self {
                     self.id = ::core::option::Option::Some(id.into());
                     self
@@ -490,6 +505,7 @@ impl Generator<'_> {
 
                 /// Mark the record for destruction (`_destroy`).
                 #[must_use]
+                #[inline]
                 pub fn destroy(mut self) -> Self {
                     self.destroy = ::core::option::Option::Some(true);
                     self
@@ -500,14 +516,17 @@ impl Generator<'_> {
             }
 
             impl #p::NestedParams for #name {
+                #[inline]
                 fn __id(&self) -> ::core::option::Option<#p::Bind> {
                     self.id.as_ref().map(#p::SqlType::to_bind)
                 }
 
+                #[inline]
                 fn __destroy(&self) -> bool {
                     self.destroy.unwrap_or(false)
                 }
 
+                #[inline]
                 fn __values(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut out = ::std::vec::Vec::new();
                     #(#values)*
@@ -519,6 +538,7 @@ impl Generator<'_> {
                 type Params = #name;
                 #children_fn
 
+                #[inline]
                 fn __assign_transients(params: &Self::Params, record: &mut Self) {
                     let _ = (&params, &record);
                     #(#assigns)*
