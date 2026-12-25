@@ -1,4 +1,4 @@
-use loco::settings;
+use loco::{settings, wizard::DBOption};
 
 use super::*;
 use crate::assertion;
@@ -13,6 +13,13 @@ pub fn run_generator(default_features: bool, names: &[&str]) -> TestGenerator {
     };
 
     TestGenerator::generate(settings)
+}
+
+fn with_database() -> TestGenerator {
+    TestGenerator::generate(settings::Settings {
+        db: DBOption::Sqlite.into(),
+        ..Default::default()
+    })
 }
 
 #[test]
@@ -100,7 +107,7 @@ fn test_optimised_dependencies_build_without_lto() {
 /// These are the crates a first build waits for the longest.
 #[test]
 fn test_the_framework_builds_unoptimised_in_development() {
-    let generator = run_generator(true, &[]);
+    let generator = with_database();
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     let packages = content["profile"]["dev"]["package"].as_table().unwrap();
     for name in ["loco-orm", "loco-core", "loco-rs", "libsqlite3-sys"] {
@@ -121,7 +128,7 @@ fn test_cache_block_is_present() {
 /// for them.
 #[test]
 fn test_release_dependencies_build_as_one_unit() {
-    let generator = run_generator(true, &[]);
+    let generator = with_database();
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     let packages = &content["profile"]["release"]["package"];
     let units = |name: &str| packages[name]["codegen-units"].as_integer();
