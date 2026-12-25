@@ -61,6 +61,7 @@ mod scope_joins;
 mod sqlite_open_race;
 mod sqlite_slow;
 mod sqlite_stream;
+mod sqlite_write_once;
 mod sqlite_write_queue;
 mod sr_pool_preconnect;
 mod sr_role_pool_size;
