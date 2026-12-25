@@ -218,11 +218,7 @@ mod capture {
 
     /// Run `work` and apply the pool's warning policy to what the server said meanwhile. The
     /// statement's own error always wins over a warning that would raise.
-    pub async fn watch<T>(
-        slot: &Slot,
-        sql: &str,
-        work: impl std::future::Future<Output = Result<T>>,
-    ) -> Result<T> {
+    pub async fn watch<T>(slot: &Slot, sql: &str, work: crate::driver::Work<'_, T>) -> Result<T> {
         let policy = super::current(slot);
         if !policy.watching() {
             return work.await;

@@ -1,5 +1,6 @@
 //! PostgreSQL through sqlx.
 
+use std::pin::pin;
 use std::str::FromStr;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
@@ -561,15 +562,19 @@ where
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let mut seen = false;
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        super::read_all!(query.fetch(executor), statement.receiver.clone(), |row| {
-            if !std::mem::replace(&mut seen, true) {
-                warn_unknown_oids(&row);
-            }
-            Row::new(RowInner::Postgres(row)).with_local(local)
-        })
-        .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
-    })
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            super::read_all!(query.fetch(executor), statement.receiver.clone(), |row| {
+                if !std::mem::replace(&mut seen, true) {
+                    warn_unknown_oids(&row);
+                }
+                Row::new(RowInner::Postgres(row)).with_local(local)
+            })
+            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
+        }),
+    )
     .await;
     match sent {
         Ok(rows) => Ok(rows),
@@ -677,7 +682,13 @@ pub(super) async fn copy_or_run(
     let sent = super::warnings::watch(
         &cfg.warnings,
         &sql,
-        copy_or_run_inner(conn, plan, &statement, cfg, &mut rejected),
+        pin!(copy_or_run_inner(
+            conn,
+            plan,
+            &statement,
+            cfg,
+            &mut rejected
+        )),
     )
     .await;
     match sent {
@@ -776,46 +787,51 @@ where
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
     let mut ended = true;
-    let result = super::warnings::watch(&cfg.warnings, &sql, async {
-        let mut rows = query.fetch(executor);
-        let mut left = std::pin::pin!(out.closed());
-        loop {
-            // `None`: the receiver left while the server was still working.
-            let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
-                std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
-                ready => ready.map(Some),
-            });
-            let Some(next) = next.await else {
-                ended = rest_ends(&mut rows).await;
-                return Err(crate::error::Error::PoolClosed);
-            };
-            let Some(next) = next else {
-                return Ok(());
-            };
-            let item = match next {
-                Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
-                Err(e) => Err(super::attach(
-                    super::translate_for(e, Dialect::Postgres, read),
-                    &sql,
-                    Some(&binds),
-                )),
-            };
-            // A database error ends the statement; any other leaves its state unknown.
-            ended = !matches!(
-                item,
-                Err(crate::error::Error::ConnectionLost { .. } | crate::error::Error::PoolClosed)
-            );
-            let failed = item.is_err();
-            let gone = out.send(item).await.is_err();
-            if gone && !failed {
-                ended = rest_ends(&mut rows).await;
+    let result = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            let mut rows = query.fetch(executor);
+            let mut left = pin!(out.closed());
+            loop {
+                // `None`: the receiver left while the server was still working.
+                let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
+                    std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
+                    ready => ready.map(Some),
+                });
+                let Some(next) = next.await else {
+                    ended = rest_ends(&mut rows).await;
+                    return Err(crate::error::Error::PoolClosed);
+                };
+                let Some(next) = next else {
+                    return Ok(());
+                };
+                let item = match next {
+                    Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
+                    Err(e) => Err(super::attach(
+                        super::translate_for(e, Dialect::Postgres, read),
+                        &sql,
+                        Some(&binds),
+                    )),
+                };
+                // A database error ends the statement; any other leaves its state unknown.
+                ended = !matches!(
+                    item,
+                    Err(crate::error::Error::ConnectionLost { .. }
+                        | crate::error::Error::PoolClosed)
+                );
+                let failed = item.is_err();
+                let gone = out.send(item).await.is_err();
+                if gone && !failed {
+                    ended = rest_ends(&mut rows).await;
+                }
+                if gone || failed {
+                    // Already reported (or nobody is listening): no warning verdict on top.
+                    return Err(crate::error::Error::PoolClosed);
+                }
             }
-            if gone || failed {
-                // Already reported (or nobody is listening): no warning verdict on top.
-                return Err(crate::error::Error::PoolClosed);
-            }
-        }
-    })
+        }),
+    )
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
@@ -872,12 +888,16 @@ where
     let local = statement.local;
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .fetch_optional(executor)
-            .await
-            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
-    })
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            query
+                .fetch_optional(executor)
+                .await
+                .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
+        }),
+    )
     .await;
     let row = match sent {
         Ok(row) => row,
@@ -900,22 +920,30 @@ where
     if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
         let text =
             super::statement_text(sql.clone()).map_err(|e| translate(e, Dialect::Postgres))?;
-        let done = super::warnings::watch(&cfg.warnings, &sql, async {
-            sqlx::raw_sql(text)
-                .execute(executor)
-                .await
-                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
-        })
+        let done = super::warnings::watch(
+            &cfg.warnings,
+            &sql,
+            pin!(async {
+                sqlx::raw_sql(text)
+                    .execute(executor)
+                    .await
+                    .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
+            }),
+        )
         .await?;
         return Ok(done.rows_affected());
     }
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        read_past(sqlx::Executor::fetch_many(executor, query))
-            .await
-            .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
-    })
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            read_past(sqlx::Executor::fetch_many(executor, query))
+                .await
+                .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
+        }),
+    )
     .await;
     let done = match sent {
         Ok(done) => done,

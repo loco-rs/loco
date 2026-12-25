@@ -1,9 +1,12 @@
 //! Pools, connections, statement execution, row access and error translation. The
 //! only module that names `sqlx`.
 
+#[cfg(feature = "postgres")]
+use std::pin::pin;
 use std::time::Duration;
 
 use crate::ast::Statement;
+use crate::compiled_once::once;
 use crate::error::Dialect;
 use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation};
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
@@ -571,6 +574,11 @@ fn landed<T>(on: slots::Flight<'_, PgLink>, limit: Option<Duration>, out: Result
     out
 }
 
+/// One round-trip, pinned where its caller keeps it. [`bounded`] and [`warnings::watch`] await it in
+/// more than one place: a future taken by value would be stored, and compiled, once for each.
+#[cfg(feature = "postgres")]
+type Work<'a, T> = std::pin::Pin<&'a mut (dyn std::future::Future<Output = Result<T>> + Send + 'a)>;
+
 /// Run one statement round-trip under the client deadline. On expiry the future is dropped
 /// (its connection goes through the pool's release check, which discards it) and the caller
 /// gets the connection-lost error of `phase`.
@@ -578,7 +586,7 @@ fn landed<T>(on: slots::Flight<'_, PgLink>, limit: Option<Duration>, out: Result
 async fn bounded<T>(
     limit: Option<Duration>,
     phase: crate::error::Phase,
-    work: impl std::future::Future<Output = Result<T>>,
+    work: Work<'_, T>,
 ) -> Result<T> {
     match limit {
         None => work.await,
@@ -593,12 +601,18 @@ async fn bounded<T>(
 /// a blackhole is `ConnectionLost` too. Otherwise the wait is `acquire_timeout`: a
 /// saturated pool is waiting for a free connection, not for the network.
 #[cfg(feature = "postgres")]
-async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
+fn pg_acquire<'a>(
+    pool: &'a PgPool,
+    opts: &'a PgOpts,
+) -> impl std::future::Future<Output = Result<PgLease>> + Send + 'a {
+    once(pg_acquire_inner(pool, opts))
+}
+
+#[cfg(feature = "postgres")]
+async fn pg_acquire_inner(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
     use std::sync::atomic::Ordering;
-    let work = async {
-        // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
-        pool.checkout().await
-    };
+    // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
+    let work = pin!(pool.checkout());
     let out = match opts.timeout {
         // The ping that sets the flag runs after the release, so an acquire already waiting
         // watches for it: once the path is known dead it has one more deadline to connect.
@@ -703,7 +717,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut **on, statement, o),
+                    pin!(postgres::fetch(&mut **on, statement, o)),
                 )
                 .await;
                 landed(on, o.timeout, out)
@@ -736,7 +750,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut **on, statement, o),
+                    pin!(postgres::fetch(&mut **on, statement, o)),
                 )
                 .await;
                 let out = landed(on, o.timeout, out);
@@ -765,7 +779,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch_first(&mut **on, statement, o),
+                    pin!(postgres::fetch_first(&mut **on, statement, o)),
                 )
                 .await;
                 landed(on, o.timeout, out)
@@ -798,7 +812,7 @@ impl Pool {
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
-                        postgres::execute(&mut **on, statement, copy_at),
+                        pin!(postgres::execute(&mut **on, statement, copy_at)),
                     )
                     .await;
                     landed(on, copy_at.timeout, out)
@@ -1134,7 +1148,7 @@ impl Conn {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut **on, statement, o),
+                    pin!(postgres::fetch(&mut **on, statement, o)),
                 )
                 .await;
                 landed(on, o.timeout, out)
@@ -1163,7 +1177,7 @@ impl Conn {
                 let out = bounded(
                     copy_at.timeout,
                     Phase::AutocommitWrite,
-                    postgres::execute(&mut **on, statement, copy_at),
+                    pin!(postgres::execute(&mut **on, statement, copy_at)),
                 )
                 .await;
                 landed(on, copy_at.timeout, out)
@@ -1221,11 +1235,15 @@ impl Tx {
                 // Under the deadline like any round-trip: on expiry the half-begun
                 // transaction is dropped, and its drop rolls back or closes the connection.
                 let deadline = copy_at.timeout.map(|d| (d, copy_at.lost.clone()));
-                let tx = bounded(copy_at.timeout, Phase::InTransaction, async {
-                    opentx::PgTx::begin(conn, sql, deadline, ())
-                        .await
-                        .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
-                })
+                let tx = bounded(
+                    copy_at.timeout,
+                    Phase::InTransaction,
+                    pin!(async {
+                        opentx::PgTx::begin(conn, sql, deadline, ())
+                            .await
+                            .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
+                    }),
+                )
                 .await?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
@@ -1234,7 +1252,7 @@ impl Tx {
     }
 
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
-        let out = in_transaction(self.fetch_inner(statement).await);
+        let out = in_transaction(once(self.fetch_inner(statement)).await);
         self.abandon_if_lost(&out);
         out
     }
@@ -1321,7 +1339,7 @@ impl Tx {
                 let out = bounded(
                     o.timeout,
                     Phase::InTransaction,
-                    postgres::fetch(&mut **on, statement, o),
+                    pin!(postgres::fetch(&mut **on, statement, o)),
                 )
                 .await;
                 landed(on, o.timeout, out)
@@ -1330,7 +1348,7 @@ impl Tx {
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
-        let out = in_transaction(self.execute_inner(statement).await);
+        let out = in_transaction(once(self.execute_inner(statement)).await);
         self.abandon_if_lost(&out);
         out
     }
@@ -1358,7 +1376,7 @@ impl Tx {
                 let out = bounded(
                     copy_at.timeout,
                     Phase::InTransaction,
-                    postgres::execute(&mut **on, statement, copy_at),
+                    pin!(postgres::execute(&mut **on, statement, copy_at)),
                 )
                 .await;
                 landed(on, copy_at.timeout, out)
@@ -1385,12 +1403,16 @@ impl Tx {
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
-                bounded(o.timeout, Phase::Commit, async move {
-                    tx.ok_or_else(not_begun)?
-                        .end(sql)
-                        .await
-                        .map_err(|e| commit_error(e, Dialect::Postgres))
-                })
+                bounded(
+                    o.timeout,
+                    Phase::Commit,
+                    pin!(async move {
+                        tx.ok_or_else(not_begun)?
+                            .end(sql)
+                            .await
+                            .map_err(|e| commit_error(e, Dialect::Postgres))
+                    }),
+                )
                 .await
             }
         }
@@ -1410,12 +1432,16 @@ impl Tx {
             Self::Sqlite(tx) => tx.end(sql).await.map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
-                bounded(o.timeout, Phase::InTransaction, async move {
-                    tx.ok_or_else(not_begun)?
-                        .end(sql)
-                        .await
-                        .map_err(|e| translate(e, Dialect::Postgres))
-                })
+                bounded(
+                    o.timeout,
+                    Phase::InTransaction,
+                    pin!(async move {
+                        tx.ok_or_else(not_begun)?
+                            .end(sql)
+                            .await
+                            .map_err(|e| translate(e, Dialect::Postgres))
+                    }),
+                )
                 .await
             }
         }
@@ -1474,7 +1500,8 @@ async fn copy(
     opts: &PgOpts,
 ) -> Result<u64> {
     let mut on = flight(conn).await?.fatal().brief(true);
-    let out = postgres::copy_or_run(&mut on, plan, statement, opts).await;
+    // Boxed so this rare path does not size every write.
+    let out = Box::pin(postgres::copy_or_run(&mut on, plan, statement, opts)).await;
     landed(on, None, out)
 }
 
@@ -2049,6 +2076,27 @@ async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
     let lease = pool.checkout().await?;
     crate::exec::carry::reached();
     Ok(lease)
+}
+
+#[cfg(all(test, feature = "postgres"))]
+mod round_trip_tests {
+    use super::*;
+
+    fn size_of_future<A, F: std::future::Future>(_: fn(A) -> F) -> usize {
+        std::mem::size_of::<F>()
+    }
+
+    type Sent = (&'static mut sqlx::PgConnection, Statement, &'static PgOpts);
+
+    #[test]
+    fn a_transaction_stores_its_statement_once() {
+        let sent = size_of_future(|(on, statement, o): Sent| postgres::execute(on, statement, o));
+        let around = size_of_future(|(tx, statement): (&'static mut Tx, _)| tx.execute(statement));
+        assert!(around < 2 * sent, "execute: {around} bytes for {sent}");
+        let sent = size_of_future(|(on, statement, o): Sent| postgres::fetch(on, statement, o));
+        let around = size_of_future(|(tx, statement): (&'static mut Tx, _)| tx.fetch(statement));
+        assert!(around < 2 * sent, "fetch: {around} bytes for {sent}");
+    }
 }
 
 #[cfg(test)]
