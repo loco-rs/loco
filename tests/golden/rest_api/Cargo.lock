@@ -1873,9 +1873,6 @@ dependencies = [
 [[package]]
 name = "loco-inflector"
 version = "0.1.0"
-dependencies = [
- "regex",
-]
 
 [[package]]
 name = "loco-macros"

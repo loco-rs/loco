@@ -43,6 +43,7 @@ pub fn hooks_of<H: Hooks + ?Sized>() -> AnyApp {
 struct Of<H: ?Sized>(PhantomData<fn() -> H>);
 
 /// [`Hooks`] with every method on a value and every future boxed.
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub trait AnyHooks: Send + Sync {
     /// The path of the app's type.
     #[cfg(feature = "console")]
