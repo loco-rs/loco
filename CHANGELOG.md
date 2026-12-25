@@ -358,6 +358,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
 - A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
 - The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.

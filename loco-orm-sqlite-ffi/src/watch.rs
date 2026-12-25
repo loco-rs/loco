@@ -88,9 +88,11 @@ impl Watch {
             return self.stopped().unwrap_or(false);
         };
         let spent = since.elapsed();
-        self.tired.set(spent >= SLICE);
+        let was_tired = self.tired.replace(spent >= SLICE);
         self.stopped().unwrap_or_else(|| {
-            let over = spent >= BUDGET && !self.committing.get();
+            // Not at the first look that finds it tired: the system may have stopped this thread
+            // for longer than the budget, and the next row may be near.
+            let over = was_tired && spent >= BUDGET && !self.committing.get();
             self.interrupted.set(over);
             over
         })
@@ -179,5 +181,17 @@ mod tests {
             assert_eq!((done, stored), (ffi::SQLITE_OK, 1));
         }
         assert!(watch.is_tired(), "nothing looked after the commit");
+    }
+
+    /// The system may stop the thread for longer than the budget between two looks.
+    #[test]
+    fn a_statement_may_stop_at_a_row_before_it_is_interrupted() {
+        let watch = Watch::default();
+        watch.begin();
+        watch.since.set(Instant::now().checked_sub(BUDGET * 4));
+        assert!(!watch.look(), "interrupted without a chance to stop");
+        assert!(watch.is_tired());
+        assert!(watch.look());
+        assert!(watch.is_interrupted());
     }
 }

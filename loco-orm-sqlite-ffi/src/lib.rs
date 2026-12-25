@@ -9,6 +9,7 @@
 //! `sqlite3_db_config(SQLITE_DBCONFIG_DQS_DML / DQS_DDL)`; sqlx has no option for it.
 
 pub mod interrupt;
+pub mod memory;
 mod strict;
 pub use strict::{install_strict_strings_hook, STRICT_THREAD_PREFIX};
 
