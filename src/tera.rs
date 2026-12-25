@@ -44,9 +44,10 @@ impl std::fmt::Display for Variable {
 pub type Reads = BTreeMap<Variable, String>;
 
 thread_local! {
-    /// Set while a config file renders: the variables it read, and the values
-    /// to hand out in place of the real ones.
-    static READS: RefCell<Option<(Reads, Reads)>> = const { RefCell::new(None) };
+    /// Set while a config file renders: the variables it read.
+    static READS: RefCell<Option<Reads>> = const { RefCell::new(None) };
+    /// Set while a config file renders again: the only variables there are.
+    static REPLAY: RefCell<Option<Reads>> = const { RefCell::new(None) };
 }
 
 thread_local! {
@@ -55,17 +56,19 @@ thread_local! {
     static DEFAULTS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Notes that `variable` was read as `value`, and returns the value to use.
-fn record(variable: Variable, value: String) -> String {
-    READS.with(|reads| {
-        let mut reads = reads.borrow_mut();
-        let Some((seen, replace)) = reads.as_mut() else {
-            return value;
-        };
-        let used = replace.get(&variable).cloned();
-        seen.insert(variable, value.clone());
-        used.unwrap_or(value)
-    })
+/// Notes that `variable` was read as `value`.
+fn record(variable: Variable, value: &str) {
+    READS.with_borrow_mut(|reads| {
+        if let Some(reads) = reads {
+            reads.insert(variable, value.to_string());
+        }
+    });
+}
+
+/// What `variable` holds while a config file renders again: `None` when none
+/// does, `Some(None)` when the variable was not read the first time.
+fn replayed(variable: &Variable) -> Option<Option<String>> {
+    REPLAY.with_borrow(|reads| reads.as_ref().map(|reads| reads.get(variable).cloned()))
 }
 
 /// Makes `credentials` readable by `credential(name="a.b")` in config
@@ -102,13 +105,20 @@ fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     if DEFAULTS_ONLY.get() {
         return Ok(Value::from(""));
     }
+    let variable = Variable::Credential(name.clone());
+    if let Some(value) = replayed(&variable) {
+        return Ok(Value::from(value.unwrap_or_default()));
+    }
     CREDENTIALS.with(|c| match c.borrow().as_ref() {
         None => Err(tera::Error::message(
             "`credential()` is only available in config files",
         )),
         Some((creds, file)) => creds
             .get(&name)
-            .map(|value| Value::from(record(Variable::Credential(name.clone()), value)))
+            .map(|value| {
+                record(variable, &value);
+                Value::from(value)
+            })
             .ok_or_else(|| {
                 tera::Error::message(format!(
                     "credential `{name}` not found in {file}: run `cargo loco credentials edit` \
@@ -141,11 +151,18 @@ fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
             .get::<Value>("default")?
             .unwrap_or_else(|| Value::from("")));
     }
-    if let Some(value) = env_vars::var(&name) {
-        return Ok(Value::from(record(Variable::Env(name), value)));
+    let variable = Variable::Env(name.clone());
+    let again = replayed(&variable);
+    let replaying = again.is_some();
+    if let Some(value) = again.unwrap_or_else(|| env_vars::var(&name)) {
+        record(variable, &value);
+        return Ok(Value::from(value));
     }
     if let Some(default) = kwargs.get::<Value>("default")? {
         return Ok(default);
+    }
+    if replaying {
+        return Ok(Value::from(""));
     }
     let collected = MISSING_ENV.with(|missing| {
         missing.borrow_mut().as_mut().is_some_and(|names| {
@@ -250,7 +267,7 @@ struct CollectGuard;
 impl Drop for CollectGuard {
     fn drop(&mut self) {
         MISSING_ENV.with(|missing| *missing.borrow_mut() = None);
-        READS.with(|reads| *reads.borrow_mut() = None);
+        READS.set(None);
     }
 }
 
@@ -268,22 +285,15 @@ impl Drop for CollectGuard {
 /// # Errors
 /// [`Error::MissingEnvVars`] when variables are missing, otherwise whatever
 /// rendering returns, without the values of the variables read.
-pub fn render_config_string(
-    tera_template: &str,
-    file: &Path,
-    replace: Reads,
-) -> Result<(String, Reads)> {
+pub fn render_config_string(tera_template: &str, file: &Path) -> Result<(String, Reads)> {
     MISSING_ENV.with(|missing| *missing.borrow_mut() = Some(BTreeSet::new()));
-    READS.with(|reads| *reads.borrow_mut() = Some((Reads::new(), replace)));
+    READS.set(Some(Reads::new()));
     let guard = CollectGuard;
     let rendered = render_string(tera_template, &serde_json::json!({}));
     let missing = MISSING_ENV
         .with(|missing| missing.borrow_mut().take())
         .unwrap_or_default();
-    let reads = READS
-        .with(|reads| reads.borrow_mut().take())
-        .unwrap_or_default()
-        .0;
+    let reads = READS.take().unwrap_or_default();
     drop(guard);
     // A filter that fails (`| int`) may quote its input.
     let rendered = rendered.map_err(|err| hide_values(err, &reads));
@@ -296,6 +306,24 @@ pub fn render_config_string(
         names: missing.into_iter().collect(),
         cause: rendered.err().map(Box::new),
     })
+}
+
+/// Renders a config file's template again with `reads` as the only variables:
+/// the environment and the credentials are not looked at. A variable that is
+/// not in `reads` gives its `default`, or `""`.
+///
+/// # Errors
+/// Whatever rendering returns.
+pub fn render_config_again(tera_template: &str, reads: Reads) -> Result<String> {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            REPLAY.set(None);
+        }
+    }
+    REPLAY.set(Some(reads));
+    let _reset = Reset;
+    render_string(tera_template, &serde_json::json!({}))
 }
 
 /// Renders a config file's template as if no environment variable were set:

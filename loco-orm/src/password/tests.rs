@@ -282,3 +282,90 @@ fn argon2id_agrees_with_the_crate_in_used_memory() {
         assert!(!hashing::verify(&small, "other"));
     }
 }
+
+/// The memory of a digest is there for the next one while passwords come in, and goes back to the
+/// system when none has come for a while.
+#[tokio::test]
+async fn the_memory_of_a_digest_is_freed_when_no_password_comes() {
+    use hashing::{Memory, KEPT_FOR};
+    use std::sync::Mutex;
+    use std::time::Duration;
+    static SHARED: Mutex<Memory> = Mutex::new(Memory::new());
+    let digest = || {
+        let memory = Memory::take(&SHARED, 64);
+        let at = memory.as_ptr() as usize;
+        Memory::give_back(&SHARED, memory);
+        at
+    };
+    tokio::task::yield_now().await;
+    tokio::time::pause();
+    let first = digest();
+    for _ in 0..3 {
+        tokio::time::sleep(KEPT_FOR - Duration::from_secs(1)).await;
+        assert_eq!(digest(), first, "the next digest uses the same memory");
+    }
+    tokio::time::sleep(KEPT_FOR * 2 + Duration::from_secs(1)).await;
+    assert_eq!(Memory::kept(&SHARED), 0);
+    // And again after that.
+    digest();
+    assert_eq!(Memory::kept(&SHARED), 1);
+    tokio::time::sleep(KEPT_FOR * 2 + Duration::from_secs(1)).await;
+    assert_eq!(Memory::kept(&SHARED), 0);
+}
+
+/// The memory goes with the runtime that would have freed it, and outside a runtime none is kept.
+#[test]
+fn the_memory_of_a_digest_does_not_outlive_its_runtime() {
+    use hashing::Memory;
+    use std::sync::Mutex;
+    static SHARED: Mutex<Memory> = Mutex::new(Memory::new());
+    let digest = || Memory::give_back(&SHARED, Memory::take(&SHARED, 64));
+    digest();
+    assert_eq!(Memory::kept(&SHARED), 0);
+    for _ in 0..2 {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        runtime.block_on(async { digest() });
+        assert_eq!(Memory::kept(&SHARED), 1);
+        drop(runtime);
+        assert_eq!(Memory::kept(&SHARED), 0);
+    }
+}
+
+/// Threads that hashed a password hold none of its memory afterwards.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[test]
+fn threads_that_hashed_keep_no_memory() {
+    fn resident_kib() -> usize {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        let line = status.lines().find(|l| l.starts_with("RssAnon")).unwrap();
+        line.split_whitespace().nth(1).unwrap().parse().unwrap()
+    }
+    let digest = argon2id("right");
+    let before = resident_kib();
+    let hold = std::sync::Barrier::new(9);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for _ in 0..3 {
+                    assert!(hashing::verify(&digest, "right"));
+                }
+                hold.wait();
+                hold.wait();
+            });
+        }
+        hold.wait();
+        // Other tests of this process hash too: the least of a few readings counts.
+        let held = (0..60)
+            .map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                resident_kib().saturating_sub(before)
+            })
+            .find(|held| *held < 40 * 1024);
+        hold.wait();
+        // One digest's memory is 19 MiB.
+        assert!(held.is_some(), "8 idle threads hold the memory of digests");
+    });
+}

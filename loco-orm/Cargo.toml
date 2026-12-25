@@ -83,7 +83,7 @@ loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
 
 [dev-dependencies]
 futures = "0.3"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
 trybuild = "1.0.126"
 serde_json = { version = "1.0.154" }
 futures-util = "0.3"

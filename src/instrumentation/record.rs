@@ -1,8 +1,66 @@
 //! What one request did, and how it prints.
 
-use std::{borrow::Cow, fmt::Write as _};
+use std::{
+    borrow::Cow,
+    fmt::Write as _,
+    io::Write as _,
+    panic::Location,
+    time::{Duration, Instant},
+};
 
 use serde::{Deserialize, Serialize};
+
+use super::scrub;
+
+/// A duration in milliseconds, to the microsecond.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Millis(u64);
+
+impl Millis {
+    pub(super) fn since(started: Instant) -> Self {
+        started.elapsed().into()
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    pub(super) fn as_f64(self) -> f64 {
+        self.0 as f64 / 1000.0
+    }
+
+    /// The text of [`Self::as_f64`] in JSON, `1.25` or `2.0`.
+    fn write(self, out: &mut Vec<u8>) {
+        let (whole, part) = (self.0 / 1000, self.0 % 1000);
+        let _ = write!(out, "{whole}.");
+        let digits = [part / 100, part / 10 % 10, part % 10].map(|digit| b'0' + digit as u8);
+        let shown = digits.iter().rposition(|digit| *digit != b'0').unwrap_or(0);
+        out.extend_from_slice(&digits[..=shown]);
+    }
+}
+
+impl From<Duration> for Millis {
+    fn from(duration: Duration) -> Self {
+        let nanos = duration.as_nanos() + 500;
+        Self(u64::try_from(nanos / 1000).unwrap_or(u64::MAX))
+    }
+}
+
+impl std::ops::AddAssign for Millis {
+    fn add_assign(&mut self, other: Self) {
+        self.0 = self.0.saturating_add(other.0);
+    }
+}
+
+impl Serialize for Millis {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(self.as_f64())
+    }
+}
+
+impl<'de> Deserialize<'de> for Millis {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        f64::deserialize(deserializer).map(|ms| Self((ms * 1000.0).round() as u64))
+    }
+}
 
 /// One statement a request sent.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -13,7 +71,7 @@ pub struct SqlEntry {
     /// The bound values as Rails prints them, filtered ones masked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub binds: String,
-    pub ms: f64,
+    pub ms: Millis,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cached: bool,
     /// `src/controllers/posts.rs:31`: where the program asked for it.
@@ -23,10 +81,6 @@ pub struct SqlEntry {
     pub error: Option<String>,
 }
 
-/// Room for a record without its statements: the names of the fields and
-/// short values, with a few parameters.
-const ROOM: usize = 768;
-
 impl SqlEntry {
     /// `Post Load (0.4ms) SELECT .. [["id", 1]] ↳ src/..:31`
     pub(crate) fn line(&self) -> String {
@@ -34,7 +88,13 @@ impl SqlEntry {
         if self.cached {
             line.push_str("CACHE ");
         }
-        let _ = write!(line, "{} ({:.1}ms) {}", self.name, self.ms, self.sql);
+        let _ = write!(
+            line,
+            "{} ({:.1}ms) {}",
+            self.name,
+            self.ms.as_f64(),
+            self.sql
+        );
         if !self.binds.is_empty() {
             let _ = write!(line, "  {}", self.binds);
         }
@@ -51,12 +111,13 @@ impl SqlEntry {
 /// Everything one request did: the object `format: json` writes on one line
 /// and the block `format: rails` prints. Not `Clone`: each request writes the
 /// one it has.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct RequestRecord {
     pub timestamp: String,
     pub level: Cow<'static, str>,
     pub event: Cow<'static, str>,
-    pub method: String,
+    pub method: Cow<'static, str>,
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_ip: Option<String>,
@@ -71,11 +132,12 @@ pub struct RequestRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<serde_json::Value>,
     pub status: u16,
-    pub duration_ms: f64,
+    pub duration_ms: Millis,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub views_ms: Option<f64>,
-    pub db_ms: f64,
+    pub views_ms: Option<Millis>,
+    pub db_ms: Millis,
     pub queries: u32,
+    /// Empty when no log wants the text of the statements.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sql: Vec<SqlEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -84,7 +146,8 @@ pub struct RequestRecord {
     pub mails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// The `Debug` form of an error that was not the app's (`4xx`).
+    /// The `Debug` form of the error, or the message of a panic: for a `5xx`,
+    /// and for a `4xx` where the text of statements is logged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_details: Option<String>,
     /// The errors behind it, outermost first.
@@ -93,30 +156,86 @@ pub struct RequestRecord {
     /// Where the error was raised.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_source: Option<String>,
+    /// Its text is made when the line needs it.
+    #[serde(skip)]
+    pub(super) raised: Option<&'static Location<'static>>,
+    /// The last statement that failed, of a request that did (`5xx`): without
+    /// the values bound to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_sql: Option<String>,
 }
 
 impl RequestRecord {
-    /// The record on one line. Most fit the room it starts with, so the text
-    /// is not moved while it is written.
-    pub(crate) fn json(&self) -> serde_json::Result<String> {
-        let mut line = Vec::with_capacity(self.room());
-        serde_json::to_writer(&mut line, self)?;
-        String::from_utf8(line).map_err(serde::ser::Error::custom)
-    }
-
-    /// About how long [`json`](Self::json) is.
-    fn room(&self) -> usize {
-        let sql: usize = self
-            .sql
-            .iter()
-            .map(|entry| (entry.sql.len() + entry.binds.len()) * 5 / 4 + 160)
-            .sum();
-        let error = [&self.error, &self.error_details, &self.error_causes]
-            .into_iter()
-            .flatten()
-            .map(String::len)
-            .sum::<usize>();
-        ROOM + sql + error * 5 / 4
+    /// Appends the record to `out` as one JSON object without secrets.
+    ///
+    /// Filtered parameters and columns were masked when they were recorded.
+    /// What a client or an error wrote as free text is searched here, field by
+    /// field; names, numbers and what Loco wrote itself are not.
+    pub(crate) fn write(&self, out: &mut Vec<u8>) -> serde_json::Result<()> {
+        let from = out.len();
+        let mut line = Line { out };
+        line.out.push(b'{');
+        line.plain("timestamp", &self.timestamp)?;
+        line.plain("level", &self.level)?;
+        line.plain("event", &self.event)?;
+        match &self.method {
+            method @ Cow::Borrowed(_) => line.plain("method", method)?,
+            method @ Cow::Owned(_) => line.text("method", method)?,
+        }
+        line.text("path", &self.path)?;
+        if let Some(ip) = &self.remote_ip {
+            line.plain("remote_ip", ip)?;
+        }
+        if let Some(id) = &self.request_id {
+            line.text("request_id", id)?;
+        }
+        if let Some(controller) = &self.controller {
+            line.plain("controller", controller)?;
+        }
+        if let Some(action) = &self.action {
+            line.plain("action", action)?;
+        }
+        line.plain("format", &self.format)?;
+        if let Some(params) = &self.params {
+            line.text("params", params)?;
+        }
+        line.plain("status", &self.status)?;
+        line.millis("duration_ms", self.duration_ms);
+        if let Some(views) = &self.views_ms {
+            line.millis("views_ms", *views);
+        }
+        line.millis("db_ms", self.db_ms);
+        line.plain("queries", &self.queries)?;
+        if !self.sql.is_empty() {
+            line.text("sql", &self.sql)?;
+        }
+        if !self.jobs.is_empty() {
+            line.text("jobs", &self.jobs)?;
+        }
+        if !self.mails.is_empty() {
+            line.text("mails", &self.mails)?;
+        }
+        for (name, text) in [
+            ("error", &self.error),
+            ("error_details", &self.error_details),
+            ("error_causes", &self.error_causes),
+        ] {
+            if let Some(text) = text {
+                line.text(name, text)?;
+            }
+        }
+        if let Some(source) = &self.error_source {
+            line.plain("error_source", source)?;
+        }
+        if let Some(sql) = &self.error_sql {
+            line.text("error_sql", sql)?;
+        }
+        out.push(b'}');
+        // `logger.filter_parameters` names a field of the record itself.
+        if crate::logger::filter::current().hides_a_record_field() {
+            clean(out, from);
+        }
+        Ok(())
     }
 
     /// The Rails-style block.
@@ -145,7 +264,7 @@ impl RequestRecord {
             let _ = writeln!(out, "  {}", entry.line());
         }
         let shown = u32::try_from(self.sql.len()).unwrap_or(u32::MAX);
-        if self.queries > shown {
+        if shown > 0 && self.queries > shown {
             let _ = writeln!(out, "  .. {} more statements", self.queries - shown);
         }
         for job in &self.jobs {
@@ -166,6 +285,10 @@ impl RequestRecord {
             if let Some(details) = &self.error_details {
                 let _ = writeln!(out, "  Details: {details}");
             }
+            // Where statements are shown, the failed one is above.
+            if let Some(sql) = self.error_sql.as_ref().filter(|_| self.sql.is_empty()) {
+                let _ = writeln!(out, "  Statement: {sql}");
+            }
         }
         let reason = axum::http::StatusCode::from_u16(self.status)
             .ok()
@@ -174,15 +297,16 @@ impl RequestRecord {
         let _ = write!(
             out,
             "Completed {} {reason} in {:.0}ms (",
-            self.status, self.duration_ms
+            self.status,
+            self.duration_ms.as_f64()
         );
         if let Some(views) = self.views_ms {
-            let _ = write!(out, "Views: {views:.1}ms | ");
+            let _ = write!(out, "Views: {:.1}ms | ", views.as_f64());
         }
         let _ = write!(
             out,
             "DB: {:.1}ms, {} {}",
-            self.db_ms,
+            self.db_ms.as_f64(),
             self.queries,
             if self.queries == 1 {
                 "query"
@@ -195,6 +319,84 @@ impl RequestRecord {
         }
         out.push(')');
         out
+    }
+}
+
+/// The names a record's line has, also those of its statements.
+pub(crate) const FIELDS: [&str; 29] = [
+    "timestamp",
+    "level",
+    "event",
+    "method",
+    "path",
+    "remote_ip",
+    "request_id",
+    "controller",
+    "action",
+    "format",
+    "params",
+    "status",
+    "duration_ms",
+    "views_ms",
+    "db_ms",
+    "queries",
+    "sql",
+    "jobs",
+    "mails",
+    "error",
+    "error_details",
+    "error_causes",
+    "error_source",
+    "error_sql",
+    "name",
+    "binds",
+    "ms",
+    "cached",
+    "source",
+];
+
+/// Writes the members of a JSON object.
+struct Line<'a> {
+    out: &'a mut Vec<u8>,
+}
+
+impl Line<'_> {
+    fn name(&mut self, name: &str) {
+        if self.out.last() != Some(&b'{') {
+            self.out.push(b',');
+        }
+        self.out.push(b'"');
+        self.out.extend_from_slice(name.as_bytes());
+        self.out.extend_from_slice(b"\":");
+    }
+
+    /// A value that cannot hold a secret.
+    fn plain<T: Serialize + ?Sized>(&mut self, name: &str, value: &T) -> serde_json::Result<()> {
+        self.name(name);
+        serde_json::to_writer(&mut *self.out, value)
+    }
+
+    fn millis(&mut self, name: &str, value: Millis) {
+        self.name(name);
+        value.write(self.out);
+    }
+
+    /// A value that may: it is searched as it is written.
+    fn text<T: Serialize + ?Sized>(&mut self, name: &str, value: &T) -> serde_json::Result<()> {
+        self.name(name);
+        let from = self.out.len();
+        serde_json::to_writer(&mut *self.out, value)?;
+        clean(self.out, from);
+        Ok(())
+    }
+}
+
+/// Takes the secrets out of the JSON that `out` has from `from` on.
+fn clean(out: &mut Vec<u8>, from: usize) {
+    let written = String::from_utf8_lossy(&out[from..]);
+    if let Cow::Owned(clean) = scrub::written(&written) {
+        out.truncate(from);
+        out.extend_from_slice(clean.as_bytes());
     }
 }
 
@@ -221,13 +423,13 @@ mod tests {
     }
 
     #[test]
-    fn a_record_is_written_without_growing() {
+    fn a_record_is_written_into_the_room_of_the_last_one() {
         let sql = "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ".repeat(6);
         let entry = || SqlEntry {
             name: "Post Load".into(),
             sql: sql.clone(),
             binds: r#"[["id", 1]]"#.into(),
-            ms: 1.234_567_890_123,
+            ms: Millis(1235),
             source: Some("src/controllers/api/posts.rs:31".into()),
             ..SqlEntry::default()
         };
@@ -241,11 +443,37 @@ mod tests {
             ..RequestRecord::default()
         };
         for _ in 0..5 {
-            let room = record.room();
-            let line = record.json().unwrap();
-            assert_eq!(line, serde_json::to_string(&record).unwrap());
-            assert!(line.len() <= room, "{} > {room}", line.len());
+            let mut line = Vec::new();
+            record.write(&mut line).unwrap();
+            assert_eq!(
+                String::from_utf8(line.clone()).unwrap(),
+                serde_json::to_string(&record).unwrap()
+            );
+            line.clear();
+            let again = allocation_counter::measure(|| record.write(&mut line).unwrap());
+            assert_eq!(again.count_total, 0);
             record.sql.push(entry());
+        }
+    }
+
+    #[test]
+    fn a_duration_is_written_to_the_microsecond() {
+        for (nanos, text) in [
+            (0, "0.0"),
+            (499, "0.0"),
+            (500, "0.001"),
+            (50_000, "0.05"),
+            (1_234_567, "1.235"),
+            (1_250_000, "1.25"),
+            (2_000_000, "2.0"),
+            (61_000_010_000, "61000.01"),
+        ] {
+            let ms = Millis::from(Duration::from_nanos(nanos));
+            let mut out = Vec::new();
+            ms.write(&mut out);
+            assert_eq!(String::from_utf8(out).unwrap(), text);
+            assert_eq!(serde_json::to_string(&ms).unwrap(), text);
+            assert_eq!(serde_json::from_str::<Millis>(text).unwrap(), ms);
         }
     }
 
@@ -261,22 +489,22 @@ mod tests {
             format: "JSON".into(),
             params: Some(serde_json::json!({"body": "[FILTERED]"})),
             status: 200,
-            duration_ms: 6.2,
-            views_ms: Some(0.2),
-            db_ms: 1.3,
+            duration_ms: Millis(6200),
+            views_ms: Some(Millis(200)),
+            db_ms: Millis(1300),
             queries: 2,
             sql: vec![
                 SqlEntry {
                     name: "Post Load".into(),
                     sql: "SELECT ..".into(),
-                    ms: 0.4,
+                    ms: Millis(400),
                     source: Some("src/controllers/api/posts.rs:31".into()),
                     ..SqlEntry::default()
                 },
                 SqlEntry {
                     name: "Post Update".into(),
                     sql: "UPDATE ..".into(),
-                    ms: 0.9,
+                    ms: Millis(900),
                     ..SqlEntry::default()
                 },
             ],

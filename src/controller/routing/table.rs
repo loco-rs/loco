@@ -3,7 +3,9 @@
 //! [`path_named`], [`path_for`]).
 //!
 //! Rails keeps this in `ActionDispatch::Routing::RouteSet`; here the table is
-//! built once from a [`RouteSet`](super::RouteSet) and shared by `Arc`.
+//! built once from a [`RouteSet`](super::RouteSet) and shared by `Arc`. The
+//! table of an app is built when it is first read, so a command that builds no
+//! URL does not draw the routes.
 //!
 //! [`recognize`]: RouteTable::recognize
 //! [`path`]: RouteTable::path
@@ -14,7 +16,7 @@
 use std::{
     any::TypeId,
     collections::{BTreeMap, HashMap},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use axum::http::Method;
@@ -34,7 +36,15 @@ use crate::{Error, Result};
 /// Every route of the app, with the lookups over them. Cloning shares the
 /// routes.
 #[derive(Clone, Default)]
-pub struct RouteTable(Arc<Inner>);
+pub struct RouteTable(Arc<Table>);
+
+#[derive(Default)]
+struct Table {
+    drawn: OnceLock<Inner>,
+    /// What to draw when somebody reads the table, and the host of its URLs.
+    /// None: `drawn` is filled, or the table is empty.
+    draw: Option<(fn() -> RouteSet, String)>,
+}
 
 #[derive(Clone, Default)]
 struct Inner {
@@ -121,15 +131,47 @@ impl RouteTable {
             let _ = inner.matcher.insert(key, members);
         }
         inner.routes = routes;
-        Self(Arc::new(inner))
+        Self::of(inner)
+    }
+
+    /// The table of what `draw` draws, with `host` as in
+    /// [`with_host`](Self::with_host). It is drawn when it is first read.
+    pub(crate) fn lazy(draw: fn() -> RouteSet, host: String) -> Self {
+        Self(Arc::new(Table {
+            drawn: OnceLock::new(),
+            draw: Some((draw, host)),
+        }))
+    }
+
+    fn of(inner: Inner) -> Self {
+        Self(Arc::new(Table {
+            drawn: OnceLock::from(inner),
+            draw: None,
+        }))
+    }
+
+    fn inner(&self) -> &Inner {
+        self.0.drawn.get_or_init(|| match &self.0.draw {
+            Some((draw, host)) => Self::from_routes(&draw()).with_host(host).into_inner(),
+            None => Inner::default(),
+        })
+    }
+
+    fn into_inner(self) -> Inner {
+        self.inner();
+        match Arc::try_unwrap(self.0) {
+            Ok(table) => table.drawn.into_inner().unwrap_or_default(),
+            Err(shared) => shared.drawn.get().cloned().unwrap_or_default(),
+        }
     }
 
     /// The same table with `host` (`http://localhost:5150`) in front of the
     /// paths [`url`](Self::url) builds.
     #[must_use]
-    pub fn with_host(mut self, host: impl Into<String>) -> Self {
-        Arc::make_mut(&mut self.0).host = host.into().trim_end_matches('/').to_string();
-        self
+    pub fn with_host(self, host: impl Into<String>) -> Self {
+        let mut inner = self.into_inner();
+        inner.host = host.into().trim_end_matches('/').to_string();
+        Self::of(inner)
     }
 
     /// Links records of type `M` to `handler`, so
@@ -137,16 +179,15 @@ impl RouteTable {
     /// infers `post_path(post)` from the class; Rust has no such inference.
     #[cfg(loco_db)]
     #[must_use]
-    pub fn resolve<M, H, T>(mut self, _handler: H) -> Self
+    pub fn resolve<M, H, T>(self, _handler: H) -> Self
     where
         M: 'static,
         H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
-        Arc::make_mut(&mut self.0)
-            .by_type
-            .insert(TypeId::of::<M>(), TypeId::of::<H>());
-        self
+        let mut inner = self.into_inner();
+        inner.by_type.insert(TypeId::of::<M>(), TypeId::of::<H>());
+        Self::of(inner)
     }
 
     // ---- reading ----
@@ -154,25 +195,28 @@ impl RouteTable {
     /// Every route, in drawing order.
     #[must_use]
     pub fn routes(&self) -> &[Route] {
-        &self.0.routes
+        &self.inner().routes
     }
 
     /// The number of routes.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.routes.len()
+        self.inner().routes.len()
     }
 
     /// Whether no route is drawn.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.routes.is_empty()
+        self.inner().routes.is_empty()
     }
 
     /// The route named `name`.
     #[must_use]
     pub fn find(&self, name: &str) -> Option<&Route> {
-        self.0.by_name.get(name).map(|&i| &self.0.routes[i])
+        self.inner()
+            .by_name
+            .get(name)
+            .map(|&i| &self.inner().routes[i])
     }
 
     // ---- recognizing ----
@@ -188,26 +232,26 @@ impl RouteTable {
         // `/posts/` is `/posts`, unless the slash belongs to a glob or a mount.
         let found = path
             .strip_suffix('/')
-            .and_then(|path| self.0.matcher.at(path).ok())
+            .and_then(|path| self.inner().matcher.at(path).ok())
             .filter(|found| {
                 found.value.iter().all(|&i| {
-                    let route = &self.0.routes[i];
+                    let route = &self.inner().routes[i];
                     !matches!(route.endpoint(), Endpoint::Mount(_))
                         && !matches!(route.path().segments().last(), Some(Segment::Glob(_)))
                 })
             })
-            .or_else(|| self.0.matcher.at(path).ok())?;
+            .or_else(|| self.inner().matcher.at(path).ok())?;
         let values: Vec<(String, String)> = found
             .params
             .iter()
             .map(|(name, value)| (name.to_string(), decode(value)))
             .collect();
         for &i in found.value {
-            let route = &self.0.routes[i];
+            let route = &self.inner().routes[i];
             if !route.verbs().allows(method) {
                 continue;
             }
-            let passes = self.0.regexes[i].iter().all(|(name, regex)| {
+            let passes = self.inner().regexes[i].iter().all(|(name, regex)| {
                 values
                     .iter()
                     .find(|(key, _)| key == name)
@@ -258,7 +302,11 @@ impl RouteTable {
         H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
-        Ok(format!("{}{}", self.0.host, self.path(handler, params)?))
+        Ok(format!(
+            "{}{}",
+            self.inner().host,
+            self.path(handler, params)?
+        ))
     }
 
     /// The path of the route named `name` (`post`, `new_post_comment`).
@@ -279,7 +327,11 @@ impl RouteTable {
     ///
     /// The errors of [`path_named`](Self::path_named).
     pub fn url_named(&self, name: &str, params: impl PathParams) -> Result<String> {
-        Ok(format!("{}{}", self.0.host, self.path_named(name, params)?))
+        Ok(format!(
+            "{}{}",
+            self.inner().host,
+            self.path_named(name, params)?
+        ))
     }
 
     /// Where `record` lives: the route linked to its type with
@@ -291,16 +343,20 @@ impl RouteTable {
     /// one parameter.
     #[cfg(loco_db)]
     pub fn path_for<M: ToParam + 'static>(&self, record: &M) -> Result<String> {
-        let handler = self.0.by_type.get(&TypeId::of::<M>()).ok_or_else(|| {
-            Error::Message(format!(
-                "no route is linked to `{}`; link it with `routes.resolve::<{}>(handler)`",
-                std::any::type_name::<M>(),
-                std::any::type_name::<M>()
-                    .rsplit("::")
-                    .next()
-                    .unwrap_or("Model")
-            ))
-        })?;
+        let handler = self
+            .inner()
+            .by_type
+            .get(&TypeId::of::<M>())
+            .ok_or_else(|| {
+                Error::Message(format!(
+                    "no route is linked to `{}`; link it with `routes.resolve::<{}>(handler)`",
+                    std::any::type_name::<M>(),
+                    std::any::type_name::<M>()
+                        .rsplit("::")
+                        .next()
+                        .unwrap_or("Model")
+                ))
+            })?;
         self.path_of(
             *handler,
             std::any::type_name::<M>(),
@@ -321,7 +377,7 @@ impl RouteTable {
     pub fn path_by_name(&self, name: &str, params: &BTreeMap<String, String>) -> Result<String> {
         let args = PathArgs::named(params.iter().map(|(key, value)| (key.as_str(), value)));
         let mut candidates: Vec<(TypeId, &'static str)> = Vec::new();
-        for route in &self.0.routes {
+        for route in &self.inner().routes {
             if let Endpoint::Handler(target) = route.endpoint()
                 && name_matches(target.type_name(), name)
                 && !candidates.iter().any(|(seen, _)| *seen == target.id())
@@ -353,7 +409,7 @@ impl RouteTable {
     }
 
     fn path_of(&self, id: TypeId, name: &str, args: PathArgs) -> Result<String> {
-        let routes = self.0.by_handler.get(&id).ok_or_else(|| {
+        let routes = self.inner().by_handler.get(&id).ok_or_else(|| {
             Error::Message(format!(
                 "no route runs the handler `{name}`{}. Only routes drawn with a verb method \
                  (`routes.get(path, handler)`, `resources!`) are known by handler",
@@ -362,7 +418,7 @@ impl RouteTable {
         })?;
         let mut distinct: Vec<&Route> = Vec::new();
         for &i in routes {
-            let route = &self.0.routes[i];
+            let route = &self.inner().routes[i];
             if !distinct.iter().any(|seen| seen.path() == route.path()) {
                 distinct.push(route);
             }
@@ -383,7 +439,7 @@ impl RouteTable {
     }
 
     fn hint(&self) -> &'static str {
-        if self.0.routes.is_empty() {
+        if self.inner().routes.is_empty() {
             " (the route table is empty: it is filled when the app boots)"
         } else {
             ""
@@ -394,7 +450,7 @@ impl RouteTable {
 impl std::fmt::Debug for RouteTable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_list()
-            .entries(self.0.routes.iter().map(|r| r.path().as_str()))
+            .entries(self.inner().routes.iter().map(|r| r.path().as_str()))
             .finish()
     }
 }
@@ -519,6 +575,31 @@ mod tests {
             .name("files")
             .defaults([("format", "bin")]);
         RouteTable::from_routes(&routes).with_host("http://localhost:5150/")
+    }
+
+    #[test]
+    fn a_lazy_table_draws_its_routes_once_and_not_before_it_is_read() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static DRAWN: AtomicUsize = AtomicUsize::new(0);
+        async fn about() {}
+        let table = RouteTable::lazy(
+            || {
+                DRAWN.fetch_add(1, Ordering::SeqCst);
+                let mut routes = RouteSet::new();
+                routes.get("/about", about);
+                routes
+            },
+            "http://localhost:5150/".to_string(),
+        );
+        let clone = table.clone();
+        assert_eq!(DRAWN.load(Ordering::SeqCst), 0);
+        assert_eq!(table.url(about, ()).unwrap(), "http://localhost:5150/about");
+        assert_eq!(clone.len(), 1);
+        assert_eq!(DRAWN.load(Ordering::SeqCst), 1);
+        // A changed copy leaves the shared table as it was.
+        let other = clone.with_host("https://example.com");
+        assert_eq!(other.url(about, ()).unwrap(), "https://example.com/about");
+        assert_eq!(table.url(about, ()).unwrap(), "http://localhost:5150/about");
     }
 
     #[test]

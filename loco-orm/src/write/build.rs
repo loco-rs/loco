@@ -207,7 +207,7 @@ impl<M: Model> Build<M> {
     /// before a transaction of your own, which holds one. Nothing else changes.
     ///
     /// # Errors
-    /// [`Error::PasswordQueueFull`](crate::Error::PasswordQueueFull) when too many callers wait already.
+    /// [`Error::PasswordQueueFull`](crate::Error::PasswordQueueFull) when too many callers wait to hash a password already.
     pub async fn hash_passwords(mut self) -> Result<Self> {
         self.values = crate::password::settled::<M, _>(std::mem::take(self.values_mut())).await?;
         Ok(self)

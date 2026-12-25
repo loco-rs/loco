@@ -267,6 +267,8 @@ struct Gathered {
     part: Part,
     /// The columns are not those of the [`Prepared`]: the schema has changed since.
     reshaped: bool,
+    /// The most any of `full` holds.
+    most: [usize; 3],
 }
 
 #[derive(Default)]
@@ -291,10 +293,15 @@ impl Part {
 }
 
 impl Gathered {
-    /// Go on in a new part of the size of the one that is full.
+    /// Go on in a new part of the size of the largest so far: a buffer that is a few bytes short
+    /// doubles, and texts differ in length.
     #[cold]
     fn turn(&mut self) {
-        let next = Part::with_capacity(self.part.sizes());
+        for (most, size) in self.most.iter_mut().zip(self.part.sizes()) {
+            *most = size.max(*most);
+        }
+        let [cells, text, bytes] = self.most;
+        let next = Part::with_capacity([cells, text.min(PART_BYTES), bytes.min(PART_BYTES)]);
         self.full.push(std::mem::replace(&mut self.part, next));
     }
 }
@@ -682,6 +689,7 @@ impl ReadConn {
             full: Vec::new(),
             part: Part::with_capacity([cells, text.min(PART_BYTES), bytes.min(PART_BYTES)]),
             reshaped: false,
+            most: [0; 3],
         };
         if self.attached && p.writes {
             self.watch().whole();

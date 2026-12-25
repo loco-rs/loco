@@ -339,7 +339,7 @@ mod tests {
             "analy", "diagno", "the", "sis", "ses", "hive", "tive", "bus", "shoe", "alias",
             "status", "database", "series", "movies", "buffalo", "tomato", "person", "people",
             "man", "men", "child", "ren", "sex", "move", "zombie", "cow", "kine", "K", "C", "S",
-            "é", "_", "-", " ", "1", "money", "Fish",
+            "é", "日", "_", "-", " ", "1", "money", "Fish",
         ];
         let word = |mut n: usize| {
             let mut word = String::new();
