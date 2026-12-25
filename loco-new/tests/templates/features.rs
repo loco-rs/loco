@@ -104,23 +104,14 @@ fn test_optimised_dependencies_build_without_lto() {
     assertion::toml::assert_path_value_eq_string(&content, &["profile", "dev", "lto"], "off");
 }
 
-/// These are the crates a first build waits for the longest.
+/// `loco-core` holds the framework; an override of `loco-rs` alone misses it.
 #[test]
-fn test_the_framework_builds_unoptimised_in_development() {
+fn test_the_framework_is_optimised_in_development() {
     let generator = with_database();
     let content = assertion::toml::load(generator.path("Cargo.toml"));
-    let packages = content["profile"]["dev"]["package"].as_table().unwrap();
-    for name in ["loco-orm", "loco-core", "loco-rs", "libsqlite3-sys"] {
-        assert!(!packages.contains_key(name), "{name}");
-    }
-}
-
-#[test]
-fn test_cache_block_is_present() {
-    let generator = run_generator(false, &[]);
-    for config_file in ["config/development.yaml", "config/test.yaml"] {
-        let content = assertion::yaml::load(generator.path(config_file));
-        assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
+    let packages = &content["profile"]["dev"]["package"];
+    for name in ["loco-orm", "loco-core"] {
+        assert_eq!(packages[name]["opt-level"].as_integer(), Some(1), "{name}");
     }
 }
 

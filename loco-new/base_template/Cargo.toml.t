@@ -118,13 +118,23 @@ opt-level = 3
 [profile.dev.package.sha2]
 opt-level = 3
 {%- else %}
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
 [profile.dev.package.sqlx-sqlite]
-opt-level = 1
+opt-level = 3
 {%- endif %}
 [profile.dev.package.sqlx-core]
-opt-level = 1
+opt-level = 3
 {%- endif %}
 [profile.dev.package.tera]
+opt-level = 3
+{%- if settings.db %}
+[profile.dev.package.loco-orm]
+opt-level = 1
+{%- endif %}
+[profile.dev.package.loco-core]
+opt-level = 1
+[profile.dev.package.loco-rs]
 opt-level = 1
 
 # Dependencies as one unit each: a smaller binary in the same build time. As one
