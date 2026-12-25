@@ -373,6 +373,11 @@ pub struct AppContextBuilder {
 }
 
 impl AppContext {
+    /// Whether `other` is a clone of this context with nothing changed since.
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Start building an [`AppContext`] around a database handle.
     #[cfg(loco_db)]
     pub fn builder(

@@ -19,21 +19,27 @@
 //! `/_health`, `/_readiness`) answer whatever the host is, since a load
 //! balancer calls them by address.
 
-use std::{net::IpAddr, sync::Arc};
+use std::net::IpAddr;
 
 use axum::{
     extract::Request,
     http::{StatusCode, Uri},
-    middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::Serialize;
 
 use crate::{
     app::AppContext,
     config::Config,
-    controller::{middleware::MiddlewareLayer, monitoring},
+    controller::{
+        middleware::{
+            steps::{self, Next, Step},
+            MiddlewareLayer,
+        },
+        monitoring,
+    },
     environment::Environment,
     Result,
 };
@@ -240,22 +246,35 @@ impl MiddlewareLayer for HostAuthorization {
         serde_json::to_value(self)
     }
 
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        let permissions: Arc<[Permission]> = self
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let permissions = self
             .hosts
             .iter()
             .map(|entry| Permission::parse(entry))
-            .collect::<Result<Vec<_>>>()?
-            .into();
-        let verbose = self.verbose;
-        Ok(app.layer(from_fn(move |req: Request, next: Next| {
-            let permissions = permissions.clone();
-            async move { run(&permissions, verbose, req, next).await }
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some(Box::new(CheckHost {
+            permissions,
+            verbose: self.verbose,
         })))
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
     }
 }
 
-async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next) -> Response {
+struct CheckHost {
+    permissions: Vec<Permission>,
+    verbose: bool,
+}
+
+impl Step for CheckHost {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(run(&self.permissions, self.verbose, req, next))
+    }
+}
+
+async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next<'_>) -> Response {
     let Some(refused) = refused_host(permissions, &req) else {
         return next.run(req).await;
     };

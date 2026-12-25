@@ -50,21 +50,26 @@
 //! the key is absent) the router's bare `404` reaches this middleware and
 //! `errors/404.html` is rendered for it too.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 use axum::{
     body::{Body, HttpBody as _},
-    extract::{Request, State},
+    extract::Request,
     http::{header, HeaderMap, HeaderValue, StatusCode},
     middleware::Next,
     response::Response,
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 
 use crate::{
     app::AppContext,
     controller::{
-        middleware::{format::RespondTo, MiddlewareLayer},
+        middleware::{
+            format::RespondTo,
+            steps::{self, Step},
+            MiddlewareLayer,
+        },
         views::{engines::TeraView, ViewEngine, ViewRenderer},
         ErrorInfo,
     },
@@ -102,11 +107,12 @@ impl MiddlewareLayer for ErrorPages {
         Ok(serde_json::json!({ "pages": self.enable }))
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(ViewCache::default())))
+    }
+
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(axum::middleware::from_fn_with_state(
-            ViewCache::default(),
-            cached_error_pages,
-        )))
+        steps::apply(self, app)
     }
 }
 
@@ -115,23 +121,33 @@ impl MiddlewareLayer for ErrorPages {
 /// does not pay for a clone of it (a deep copy for the embedded engine).
 /// The non-embedded engine is an `Arc`, so debug hot reloading still sees
 /// template edits through the cached copy.
-#[derive(Clone, Default)]
-struct ViewCache(Arc<OnceLock<TeraView>>);
+#[derive(Default)]
+struct ViewCache(OnceLock<TeraView>);
 
-async fn cached_error_pages(State(cache): State<ViewCache>, req: Request, next: Next) -> Response {
+impl Step for ViewCache {
+    fn call<'a>(&'a self, req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(cached_error_pages(&self.0, req, next))
+    }
+}
+
+async fn cached_error_pages(
+    cache: &OnceLock<TeraView>,
+    req: Request,
+    next: steps::Next<'_>,
+) -> Response {
     let html = wants_html(&req);
     if html
-        && cache.0.get().is_none()
+        && cache.get().is_none()
         && let Some(ViewEngine(view)) = req.extensions().get::<ViewEngine<TeraView>>()
     {
         // Another request may have filled it meanwhile; either copy is the
         // same engine.
-        let _ = cache.0.set(view.clone());
+        let _ = cache.set(view.clone());
     }
 
     let res = next.run(req).await;
 
-    match cache.0.get() {
+    match cache.get() {
         Some(view) if html => render_page(view, res),
         _ => res,
     }

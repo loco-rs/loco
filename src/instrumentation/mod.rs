@@ -31,11 +31,11 @@ use axum::{
     body::{Body, HttpBody as _},
     extract::{RawPathParams, Request},
     http::{header, HeaderMap, Method},
-    middleware::Next,
     response::{IntoResponse, Response},
     routing::MethodRouter,
     RequestExt as _,
 };
+use futures_util::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tracing::Instrument as _;
@@ -47,7 +47,12 @@ pub use record::SqlEntry;
 use crate::{
     config::Config,
     controller::{
-        middleware::{format::RespondTo, remote_ip::RemoteIP, request_id::LocoRequestId},
+        middleware::{
+            format::RespondTo,
+            remote_ip::RemoteIP,
+            request_id::LocoRequestId,
+            steps::{Next, Step, Steps},
+        },
         RouteInfo,
     },
     environment::Environment,
@@ -387,10 +392,15 @@ fn emit(status: u16, record: &RequestRecord) {
     }
 }
 
+/// Whether a request is being served.
+pub fn is_serving() -> bool {
+    CURRENT.try_with(|_| ()).is_ok()
+}
+
 /// Run one request with its [`State`], then write its event, report a server
 /// error and, in development, answer it with the debug page.
 pub async fn observe<F>(
-    observe: Observe,
+    observe: &Observe,
     req: Request,
     serve: impl FnOnce(Request) -> F,
 ) -> Response
@@ -399,7 +409,7 @@ where
 {
     // `scope_requests` is applied again after `after_routes`: the outer
     // application already observes this request.
-    if CURRENT.try_with(|_| ()).is_ok() {
+    if is_serving() {
         return serve(req).await;
     }
     let collect = observe.collect
@@ -475,23 +485,34 @@ pub fn masked_uri<B>(req: &axum::http::Request<B>) -> String {
 }
 
 /// Records which route a request took and what it sent, inside the route's
-/// [`RouteInfo`] extension.
-pub fn instrument<S>(method: MethodRouter<S>) -> MethodRouter<S>
+/// [`RouteInfo`], which it puts in the request's extensions before any
+/// extractor runs. A redirect runs no action and has none.
+pub fn instrument<S>(method: MethodRouter<S>, info: Option<RouteInfo>) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    method.layer(axum::middleware::from_fn(process_action))
+    method.layer(Steps::one(Action(info)))
 }
 
-async fn process_action(mut req: Request, next: Next) -> Response {
-    let info = req.extensions().get::<RouteInfo>().cloned();
+struct Action(Option<RouteInfo>);
+
+impl Step for Action {
+    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        if let Some(info) = &self.0 {
+            req.extensions_mut().insert(info.clone());
+        }
+        Box::pin(process_action(self.0.as_ref(), req, next))
+    }
+}
+
+async fn process_action(info: Option<&RouteInfo>, mut req: Request, next: Next<'_>) -> Response {
     let path = masked_uri(&req);
     let span = tracing::info_span!(
         target: "loco_rs::span",
         "process_action.controller",
         otel.kind = "server",
-        controller = info.as_ref().map(RouteInfo::controller),
-        action = info.as_ref().map(RouteInfo::action),
+        controller = info.map(RouteInfo::controller),
+        action = info.map(RouteInfo::action),
         http.request.method = %req.method(),
         url.path = path.split('?').next(),
         http.response.status_code = tracing::field::Empty,
@@ -503,11 +524,11 @@ async fn process_action(mut req: Request, next: Next) -> Response {
     }
     let mut read = false;
     if is_collecting() {
-        match record_request(req, info.as_ref()).await {
+        match record_request(req, info).await {
             Ok(recorded) => (req, read) = recorded,
             Err(response) => return response,
         }
-    } else if let Some(info) = &info {
+    } else if let Some(info) = info {
         let _ = CURRENT.try_with(|state| {
             let mut record = state.record();
             record.controller = Some(info.controller().to_string());
@@ -520,7 +541,7 @@ async fn process_action(mut req: Request, next: Next) -> Response {
     let run = next.run(req).instrument(span.clone());
     #[cfg(loco_db)]
     let response = match info {
-        Some(info) => sql::tagged(sql::Tagged::Route(info), run).await,
+        Some(info) => sql::tagged(sql::Tagged::Route(info.clone()), run).await,
         None => run.await,
     };
     #[cfg(not(loco_db))]
