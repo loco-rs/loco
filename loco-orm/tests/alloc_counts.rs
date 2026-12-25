@@ -2,7 +2,6 @@
 //! does today, so a copy or a box added per statement, per value or per row fails here.
 #![allow(clippy::unwrap_used, clippy::expect_used, reason = "test code")]
 
-#[allow(dead_code)]
 #[path = "w4_support/common.rs"]
 mod common;
 
@@ -48,6 +47,18 @@ struct Bounds {
     block: u64,
     /// For each row of a bulk insert, times ten.
     bulk_row_tenths: u64,
+    /// What a hook that writes the statement's log line adds to a find, a create and a row (times ten).
+    logged: [u64; 3],
+}
+
+/// What a request log makes of a statement.
+fn log(event: &loco_orm::exec::StatementEvent<'_>) {
+    let line = (
+        event.name(),
+        event.loggable_sql().len(),
+        event.loggable_binds_hiding(|_| false),
+    );
+    std::hint::black_box(line);
 }
 
 fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
@@ -102,18 +113,14 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
             .unwrap();
         })
     });
-    let bulk = count(&runtime, || async {
-        let n = Item::insert_all((0..ROWS).map(|i| {
-            Item::new()
-                .set(Item::user_id, 7)
-                .set(Item::title, format!("title {i}"))
-                .set(Item::body, Some("body".to_owned()))
-        }))
-        .run()
-        .on(&db)
-        .await;
-        assert_eq!(n.unwrap(), ROWS);
-    });
+    let bulk = count(&runtime, || insert_all(&db));
+    db.on_statement(log);
+    let logged_find = count(&runtime, || async {
+        Item::find(first.id).on(&db).await.unwrap()
+    }) - find;
+    let logged_create = count(&runtime, || create(&db)) - created;
+    let logged_bulk = (count(&runtime, || insert_all(&db)) - bulk) * 10 / ROWS;
+    let logged = [logged_find, logged_create, logged_bulk];
     runtime.block_on(async {
         raw::execute("DROP TABLE alloc_items")
             .run()
@@ -124,14 +131,18 @@ fn check(url: &str, id: &str, stamp: &str, bounds: &Bounds) {
     });
     let bulk = bulk * 10 / ROWS;
     let found =
-        format!("find {find}, create {created}, update {update}, block {block}, row {bulk}/10");
+        format!("find {find}, create {created}, update {update}, block {block}, row {bulk}/10, logged {logged:?}");
     eprintln!("{}: {found}", url.split(':').next().unwrap_or_default());
     assert!(
         find <= bounds.find
             && created <= bounds.create
             && update <= bounds.update
             && block <= bounds.block
-            && bulk <= bounds.bulk_row_tenths,
+            && bulk <= bounds.bulk_row_tenths
+            && logged
+                .iter()
+                .zip(&bounds.logged)
+                .all(|(n, bound)| n <= bound),
         "{found}"
     );
 }
@@ -145,6 +156,19 @@ async fn create(db: &Db) -> Item {
         .on(db)
         .await
         .unwrap()
+}
+
+async fn insert_all(db: &Db) {
+    let n = Item::insert_all((0..ROWS).map(|i| {
+        Item::new()
+            .set(Item::user_id, 7)
+            .set(Item::title, format!("title {i}"))
+            .set(Item::body, Some("body".to_owned()))
+    }))
+    .run()
+    .on(db)
+    .await;
+    assert_eq!(n.unwrap(), ROWS);
 }
 
 #[test]
@@ -161,6 +185,7 @@ fn sqlite_statements_allocate_little() {
             update: 16,
             block: 195,
             bulk_row_tenths: 44,
+            logged: [7, 11, 22],
         },
     );
     for suffix in ["", "-wal", "-shm"] {
@@ -184,6 +209,7 @@ fn postgres_statements_allocate_little() {
             update: 22,
             block: 178,
             bulk_row_tenths: 44,
+            logged: [7, 11, 22],
         },
     );
 }
