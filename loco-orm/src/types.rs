@@ -314,6 +314,15 @@ impl Bind {
         self.clone().into_value()
     }
 
+    /// Whether [`to_value`](Self::to_value) has one.
+    pub(crate) fn has_value(&self) -> bool {
+        match self {
+            Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => false,
+            Self::Array(_, items) => items.iter().all(Self::has_value),
+            _ => true,
+        }
+    }
+
     /// [`to_value`](Self::to_value) of a bind that is not needed after it.
     pub(crate) fn into_value(self) -> Option<Value> {
         Some(match self {

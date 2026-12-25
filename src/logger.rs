@@ -822,6 +822,24 @@ mod tests {
     }
 
     #[test]
+    fn a_long_request_line_hides_its_secrets_too() {
+        for format in [Format::Json, Format::Rails] {
+            let path = format!("/{}?password=hunter2secret", "a".repeat(100_000));
+            let record = serde_json::json!({"event": "request", "method": "GET", "path": path});
+            let record = record.to_string();
+            let writer = BufferWriter::default();
+            let subscriber =
+                tracing_subscriber::registry().with(init_layer(writer.clone(), &format, false));
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::info!(target: "loco_rs::request", record = record.as_str());
+            });
+            let output = writer.contents();
+            assert!(output.len() > 100_000, "{format:?}: {}", output.len());
+            assert!(!output.contains("hunter2secret"), "{format:?}");
+        }
+    }
+
+    #[test]
     fn an_opening_quote_or_escape_does_not_hide_a_secret() {
         let filter = filter::ParameterFilter::default();
         assert_eq!(

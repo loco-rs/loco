@@ -218,10 +218,11 @@ impl RequestRecord {
     ///
     /// Filtered parameters and columns were masked when they were recorded.
     /// What a client or an error wrote as free text is searched here, field by
-    /// field; names, numbers and what Loco wrote itself are not.
-    pub(crate) fn write(&self, out: &mut Vec<u8>) -> serde_json::Result<()> {
+    /// field; names, numbers and what Loco wrote itself are not. Says whether
+    /// something was hidden: if not, the line has the texts of the record.
+    pub(crate) fn write(&self, out: &mut Vec<u8>) -> serde_json::Result<bool> {
         let from = out.len();
-        let mut line = Line { out };
+        let mut line = Line { out, hidden: false };
         line.out.push(b'{');
         line.name("timestamp");
         self.timestamp.write(line.out);
@@ -282,12 +283,13 @@ impl RequestRecord {
         if let Some(sql) = &self.error_sql {
             line.text("error_sql", sql)?;
         }
+        let mut hidden = line.hidden;
         out.push(b'}');
         // `logger.filter_parameters` names a field of the record itself.
         if crate::logger::filter::current().hides_a_record_field() {
-            clean(out, from);
+            hidden |= clean(out, from);
         }
-        Ok(())
+        Ok(hidden)
     }
 
     /// The Rails-style block.
@@ -414,6 +416,7 @@ pub(crate) const FIELDS: [&str; 30] = [
 /// Writes the members of a JSON object.
 struct Line<'a> {
     out: &'a mut Vec<u8>,
+    hidden: bool,
 }
 
 impl Line<'_> {
@@ -442,18 +445,21 @@ impl Line<'_> {
         self.name(name);
         let from = self.out.len();
         serde_json::to_writer(&mut *self.out, value)?;
-        clean(self.out, from);
+        self.hidden |= clean(self.out, from);
         Ok(())
     }
 }
 
-/// Takes the secrets out of the JSON that `out` has from `from` on.
-fn clean(out: &mut Vec<u8>, from: usize) {
+/// Takes the secrets out of the JSON that `out` has from `from` on. Says
+/// whether there were any.
+fn clean(out: &mut Vec<u8>, from: usize) -> bool {
     let written = String::from_utf8_lossy(&out[from..]);
-    if let Cow::Owned(clean) = scrub::written(&written) {
-        out.truncate(from);
-        out.extend_from_slice(clean.as_bytes());
-    }
+    let Cow::Owned(clean) = scrub::written(&written) else {
+        return false;
+    };
+    out.truncate(from);
+    out.extend_from_slice(clean.as_bytes());
+    true
 }
 
 #[cfg(test)]
@@ -506,9 +512,74 @@ mod tests {
                 serde_json::to_string(&record).unwrap()
             );
             line.clear();
-            let again = allocation_counter::measure(|| record.write(&mut line).unwrap());
+            let again = allocation_counter::measure(|| assert!(!record.write(&mut line).unwrap()));
             assert_eq!(again.count_total, 0);
             record.sql.push(entry());
+        }
+    }
+
+    #[test]
+    fn a_line_that_hides_something_says_so() {
+        let said = |record: RequestRecord| {
+            let mut line = Vec::new();
+            let hidden = record.write(&mut line).unwrap();
+            let line = String::from_utf8(line).unwrap();
+            assert!(!line.contains("hunter2"), "{line}");
+            hidden
+        };
+        let statement = |entry: SqlEntry| RequestRecord {
+            sql: vec![entry],
+            ..RequestRecord::default()
+        };
+        assert!(!said(RequestRecord::default()));
+        let secret = || r#"password="hunter2-leak""#.to_string();
+        for record in [
+            RequestRecord {
+                path: "/reset?password=hunter2-leak".into(),
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                request_id: Some(secret().into()),
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                params: Some(serde_json::json!({"password": "hunter2-leak"})),
+                ..RequestRecord::default()
+            },
+            statement(SqlEntry {
+                sql: secret(),
+                ..SqlEntry::default()
+            }),
+            statement(SqlEntry {
+                binds: secret(),
+                ..SqlEntry::default()
+            }),
+            RequestRecord {
+                jobs: vec![secret()],
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                mails: vec![secret()],
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                error: Some(secret()),
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                error_details: Some(secret()),
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                error_causes: Some(secret()),
+                ..RequestRecord::default()
+            },
+            RequestRecord {
+                error_sql: Some(secret()),
+                ..RequestRecord::default()
+            },
+        ] {
+            assert!(said(record));
         }
     }
 

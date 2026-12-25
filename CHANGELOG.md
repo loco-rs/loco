@@ -373,6 +373,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL: `statement_timeout` no longer cuts a migration.
 - `db prepare` works with a role that may not create databases, when the database exists. Processes that create or migrate one database at the same time no longer fail.
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
+- The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 
 ### Changed
@@ -383,6 +384,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A request that queues more than 200 jobs names the first 200 in its log line and counts the rest: `jobs_left_out` in JSON, `.. 800 more jobs` in the Rails format.
 - A job waiting in `BackgroundAsync` mode takes less than half the memory, and a `loco_rs::spawn` task about 1 KB less.
 - SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
+- `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. The request log uses it, so at `info` it counts and times statements without copying them.
 - A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - `start` lets go of the context it sets up the logger with before the server makes its own. It used to keep both, so a server held a second connection pool, with an open connection per database, for as long as it ran.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
