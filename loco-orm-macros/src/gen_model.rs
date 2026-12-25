@@ -1,8 +1,8 @@
 //! `Generator::model_impl`: the `Model` impl and the traits around it.
 
 use crate::{
-    bind_at_fn, opt_u32, quote, Error, Expr, FieldInfo, FieldKind, Generate, Generator, Ident,
-    IdentExt, RelationDecl, RelationKind, Stamp, ToTokens, Tokens,
+    bind_at_fn, format_ident, opt_u32, quote, Error, Expr, FieldInfo, FieldKind, Generate,
+    Generator, Ident, IdentExt, RelationDecl, RelationKind, Stamp, ToTokens, Tokens,
 };
 
 impl Generator<'_> {
@@ -1362,7 +1362,8 @@ impl Generator<'_> {
             }
         });
 
-        let module = &self.module;
+        let vis = self.vis;
+        let tag = format_ident!("__{}Tag", model.unraw());
         quote! {
             impl #p::FoundRow for #model {
                 const MODEL: &'static str = #model_name;
@@ -1381,12 +1382,16 @@ impl Generator<'_> {
                 }
             }
 
-            impl #p::ModelTag for #module::__names::__Tag {
+            /// Stands for the model where its fields do not matter; as visible as the model.
+            #[doc(hidden)]
+            #vis struct #tag;
+
+            impl #p::ModelTag for #tag {
                 type Model = #model;
             }
 
             impl #p::Model for #model {
-                type __Tag = #module::__names::__Tag;
+                type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;

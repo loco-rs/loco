@@ -358,8 +358,6 @@ impl Generator<'_> {
                 // rather than a bare `title` in diagnostics.
                 #[doc(hidden)]
                 pub mod __names {
-                    /// Stands for the model where its fields do not matter.
-                    pub struct __Tag;
                     #(#decoys)*
                 }
 
