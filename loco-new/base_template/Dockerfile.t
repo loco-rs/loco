@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# The production image, a static binary on a small runtime:
+# The production image. Both stages are the same Debian: the binary needs the
+# glibc it was linked with, or a later one.
 #   docker build -t {{settings.package_name}} .
 
 {% if settings.asset and settings.asset.kind in ["client", "inertia"] -%}
@@ -11,8 +12,7 @@ COPY frontend ./
 RUN npm run build
 
 {% endif -%}
-FROM rust:1.98-alpine AS build
-RUN apk add --no-cache gcc musl-dev
+FROM rust:1.98-slim-trixie AS build
 WORKDIR /app
 COPY . .
 {%- if settings.asset and settings.asset.kind == "server" %}
@@ -22,9 +22,11 @@ RUN cargo build --release --bin {{settings.module_name}}-cli --features loco-rs/
 RUN cargo build --release --bin {{settings.module_name}}-cli
 {%- endif %}
 
-FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && \
-    adduser -D -u 1000 app
+FROM debian:trixie-slim
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tzdata && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --uid 1000 --create-home app
 WORKDIR /app
 ENV LOCO_ENV=production
 {%- if settings.db and settings.db.kind == "sqlite" %}

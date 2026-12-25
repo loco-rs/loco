@@ -46,7 +46,7 @@ On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link
 
 ## 2. Build an image (optional)
 
-An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles a static binary on `rust:1.98-alpine`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `alpine:3.22` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
+An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. An Alpine image is smaller (21 MB to download instead of 47), but a server built for its C library, musl, is slower: with 64 connections on 4 cores, showing one record gave 27% fewer requests per second. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
 
 ```sh
 docker build -t myapp .

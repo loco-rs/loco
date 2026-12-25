@@ -55,6 +55,13 @@ fn deploy_files(
         dockerfile.contains("COPY --from=frontend /app/frontend/dist frontend/dist"),
         matches!(asset, AssetsOption::Clientside | AssetsOption::Inertia)
     );
+    // A binary needs the glibc it was linked with, or a later one.
+    let debian = dockerfile
+        .lines()
+        .find_map(|line| line.strip_prefix("FROM rust:")?.strip_suffix(" AS build"))
+        .and_then(|tag| tag.rsplit('-').next())
+        .expect("the build stage names its Debian");
+    assert!(dockerfile.contains(&format!("\nFROM debian:{debian}-slim\n")));
     // The audit file goes into log/, and the app does not run as root.
     assert!(dockerfile.contains("chown app:app storage log"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");
