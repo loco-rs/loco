@@ -259,3 +259,50 @@ async fn a_skipped_validation_still_names_the_unset_columns() {
         );
     }
 }
+
+#[test]
+fn every_form_of_a_failure_names_its_attribute_as_rails_does() {
+    use loco_orm::error::{ErrorKind, ValidationErrors};
+    use loco_orm::Error;
+    let expected = [
+        ("title", "Title is invalid"),
+        ("author_id", "Author is invalid"),
+        ("id", "Id is invalid"),
+        ("priceEstimate", "Price estimate is invalid"),
+        ("_hidden", "Hidden is invalid"),
+        ("élan", "Élan is invalid"),
+        ("ship.first_name", "Ship first name is invalid"),
+        ("references[1].base", "References[1] is invalid"),
+        ("base", "is invalid"),
+        ("", " is invalid"),
+    ];
+    let mut errors = ValidationErrors::new();
+    for (name, full) in expected {
+        errors.add_kind_named(name, ErrorKind::Invalid);
+        assert_eq!(
+            ValidationErrors::full_message_named(name, "is invalid"),
+            full
+        );
+    }
+    let full = expected.map(|(_, full)| full);
+    assert_eq!(errors.full_messages(), full);
+
+    // Given to an empty set, or to one with an entry of its own.
+    let mut taken = ValidationErrors::new();
+    taken.append(errors.clone());
+    assert_eq!(taken, errors);
+    let mut joined = ValidationErrors::new();
+    joined.add_kind(VmsgBook::title, ErrorKind::TooShort { count: 3 });
+    joined.append(errors.clone());
+    assert_eq!(
+        joined.full_messages()[..2],
+        [
+            "Title is too short (minimum is 3 characters)",
+            "Title is invalid"
+        ]
+    );
+    assert_eq!(
+        Error::Validation(errors).to_string(),
+        format!("Validation failed: {}", full.join(", "))
+    );
+}

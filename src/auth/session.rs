@@ -49,9 +49,10 @@
 //! nothing after it.
 
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
     fmt,
-    sync::{Arc, Mutex},
+    sync::{Arc, OnceLock},
 };
 
 use axum::{
@@ -105,9 +106,7 @@ pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
 /// Whether [`Session::flash_input`] drops the field `name`.
 fn is_filtered(name: &str) -> bool {
     // The log's filter, minus the email address: a form wants that back.
-    crate::logger::filter::current()
-        .without("email")
-        .matches(name)
+    crate::logger::filter::with_current(|filter| filter.matches_without(name, "email"))
 }
 
 /// `value` without the filtered fields of every object in it, however deeply
@@ -134,8 +133,18 @@ fn encode_flash(flash: &FlashData, key: &Key, cookie: &str) -> Result<String> {
 }
 
 /// Reads a value written by [`encode_flash`].
-fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
-    cookies::unseal(&decrypt_flash(value, key, cookie)?)
+pub(crate) fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
+    let sealed = ::cookie::CookieJar::new()
+        .private(key)
+        .decrypt(cookies::Cookie::new(cookie.to_string(), value.to_string()))?;
+    cookies::unseal(sealed.value())
+}
+
+/// How long [`encode_flash`]'s result is: AES-256-GCM puts a nonce of 12
+/// bytes and a tag of 16 around the text, and base64 pads the whole.
+fn flash_len(flash: &FlashData) -> Result<usize> {
+    let encrypted = cookies::sealed_len(flash, FLASH_SEAL_TTL)?.saturating_add(12 + 16);
+    Ok(base64::encoded_len(encrypted, true).unwrap_or(usize::MAX))
 }
 
 fn encrypt_flash(sealed: String, key: &Key, cookie: &str) -> Result<String> {
@@ -145,13 +154,6 @@ fn encrypt_flash(sealed: String, key: &Key, cookie: &str) -> Result<String> {
     jar.get(cookie)
         .map(|c| c.value().to_string())
         .ok_or_else(|| Error::Message("the flash cookie could not be encrypted".to_string()))
-}
-
-fn decrypt_flash(value: &str, key: &Key, cookie: &str) -> Option<String> {
-    ::cookie::CookieJar::new()
-        .private(key)
-        .decrypt(cookies::Cookie::new(cookie.to_string(), value.to_string()))
-        .map(|c| c.value().to_string())
 }
 
 /// Adds the flash cookie `cookie` carrying `flash` to `jar`.
@@ -165,7 +167,7 @@ pub(crate) fn add_flash_cookie(
         .options()
         .clone()
         .with_max_age(None)
-        .cookie(cookie.to_string(), value);
+        .cookie(cookie, value);
     Ok(jar.add(cookie))
 }
 
@@ -208,7 +210,7 @@ struct FlashState {
     /// What the cookie will carry: the held flash plus this request's
     /// additions. `None` until a flash method is called.
     data: Option<FlashData>,
-    /// Only what this request flashed.
+    /// Only what this request flashed, kept when `data` holds more.
     fresh: FlashData,
     /// `data` started from a flash the browser still holds.
     seeded: bool,
@@ -227,7 +229,7 @@ struct FlashState {
 pub struct Session {
     data: BTreeMap<String, Value>,
     jar: SignedCookies,
-    name: String,
+    name: Cow<'static, str>,
     max_age: u64,
     dirty: bool,
     /// Sign-in asked to be remembered ([`remember`](Self::remember)).
@@ -250,7 +252,7 @@ struct Server {
     loaded_uid: Option<Value>,
     /// The remember-me series this browser presented.
     series: Option<String>,
-    remember_name: String,
+    remember_name: Cow<'static, str>,
     /// The session was re-established from a remember-me cookie.
     restored: bool,
     /// Less than half the ttl is left: extend it even if nothing changed.
@@ -283,32 +285,24 @@ pub(crate) struct Handled;
 /// loaded once per request and shared by every extractor.
 #[derive(Default)]
 pub(crate) struct Runtime {
-    loaded: Mutex<Option<Session>>,
+    loaded: OnceLock<Session>,
 }
 
 impl Runtime {
-    fn cached(&self) -> Option<Session> {
-        self.loaded.lock().ok()?.clone()
-    }
-
-    fn put(&self, session: &Session) {
-        if let Ok(mut slot) = self.loaded.lock() {
-            *slot = Some(session.clone());
-        }
-    }
-
     /// The session, when this request re-established it from a remember-me
     /// cookie (whose cookies still have to reach the browser).
     pub(crate) fn restored(&self) -> Option<Session> {
-        self.cached()
+        self.loaded
+            .get()
             .filter(|s| s.server.as_ref().is_some_and(|s| s.restored))
+            .cloned()
     }
 
     /// The write that slides the expiry of a session this request only read.
     pub(crate) fn refresh(&self) -> Option<(Arc<SessionStore>, Op)> {
-        let session = self.cached()?;
-        let server = session.server.as_ref()?;
-        let id = server.id.clone().filter(|_| server.refresh)?;
+        let session = self.loaded.get()?;
+        let server = session.server.as_ref().filter(|server| server.refresh)?;
+        let id = server.id.clone()?;
         let record = server.store.record(session.data.clone());
         Some((server.store.clone(), Op::Update { id, record }))
     }
@@ -322,7 +316,10 @@ impl Session {
     /// Reads a cookie-store session from a signed jar.
     #[must_use]
     pub fn from_jar(jar: SignedCookies, name: impl Into<String>) -> Self {
-        let name = name.into();
+        Self::named(jar, Cow::Owned(name.into()))
+    }
+
+    fn named(jar: SignedCookies, name: Cow<'static, str>) -> Self {
         let max_age = jar
             .options()
             .max_age
@@ -346,17 +343,28 @@ impl Session {
     /// The session cookie name configured for `ctx`.
     #[must_use]
     pub fn cookie_name(ctx: &AppContext) -> String {
+        Self::configured_name(ctx).into_owned()
+    }
+
+    fn configured_name(ctx: &AppContext) -> Cow<'static, str> {
         session_config(ctx)
             .and_then(|s| s.cookie_name.clone())
-            .unwrap_or_else(|| DEFAULT_SESSION_COOKIE.to_string())
+            .map_or(Cow::Borrowed(DEFAULT_SESSION_COOKIE), Cow::Owned)
     }
 
     /// The remember-me cookie name configured for `ctx`.
     #[must_use]
     pub fn remember_cookie_name(ctx: &AppContext) -> String {
+        Self::configured_remember_name(ctx).into_owned()
+    }
+
+    fn configured_remember_name(ctx: &AppContext) -> Cow<'static, str> {
         session_config(ctx)
             .and_then(|s| s.remember_cookie_name.clone())
-            .unwrap_or_else(|| session_store::DEFAULT_REMEMBER_COOKIE.to_string())
+            .map_or(
+                Cow::Borrowed(session_store::DEFAULT_REMEMBER_COOKIE),
+                Cow::Owned,
+            )
     }
 
     /// The session for a request, outside an extractor.
@@ -370,14 +378,39 @@ impl Session {
     /// server-side store cannot be reached or the `auth_session` middleware is
     /// not installed.
     pub async fn from_parts(parts: &Parts, ctx: &AppContext) -> Result<Self> {
-        let jar = SignedCookies::from_headers(
+        match Self::runtime(parts, ctx)? {
+            Some(runtime) => Self::shared(runtime, parts, ctx).await.cloned(),
+            None => Self::from_cookie(parts, ctx),
+        }
+    }
+
+    /// The signed-in user's id, without a copy of the session.
+    async fn signed_in_id(parts: &Parts, ctx: &AppContext) -> Result<Option<String>> {
+        Ok(match Self::runtime(parts, ctx)? {
+            Some(runtime) => Self::shared(runtime, parts, ctx).await?.user_id(),
+            None => Self::from_cookie(parts, ctx)?.user_id(),
+        })
+    }
+
+    fn jar(parts: &Parts, ctx: &AppContext) -> Result<SignedCookies> {
+        Ok(SignedCookies::from_headers(
             &parts.headers,
             cookies::key(ctx)?,
             CookieOptions::from_config(&ctx.config, &ctx.environment),
-        );
-        let name = Self::cookie_name(ctx);
+        ))
+    }
+
+    fn from_cookie(parts: &Parts, ctx: &AppContext) -> Result<Self> {
+        Ok(Self::named(
+            Self::jar(parts, ctx)?,
+            Self::configured_name(ctx),
+        ))
+    }
+
+    /// Where this request keeps its session, on a server-side store.
+    fn runtime<'a>(parts: &'a Parts, ctx: &AppContext) -> Result<Option<&'a Runtime>> {
         if !session_config(ctx).is_some_and(|s| s.store.is_server_side()) {
-            return Ok(Self::from_jar(jar, name));
+            return Ok(None);
         }
         let runtime = parts.extensions.get::<Arc<Runtime>>().ok_or_else(|| {
             Error::Message(
@@ -387,19 +420,28 @@ impl Session {
                     .to_string(),
             )
         })?;
-        if let Some(session) = runtime.cached() {
-            return Ok(session);
-        }
-        let session = Self::load_server(ctx, jar, name).await?;
-        runtime.put(&session);
-        Ok(session)
+        Ok(Some(runtime))
     }
 
-    async fn load_server(ctx: &AppContext, jar: SignedCookies, name: String) -> Result<Self> {
+    /// The session every extractor of this request reads.
+    async fn shared<'a>(runtime: &'a Runtime, parts: &Parts, ctx: &AppContext) -> Result<&'a Self> {
+        if let Some(session) = runtime.loaded.get() {
+            return Ok(session);
+        }
+        let session =
+            Self::load_server(ctx, Self::jar(parts, ctx)?, Self::configured_name(ctx)).await?;
+        Ok(runtime.loaded.get_or_init(|| session))
+    }
+
+    async fn load_server(
+        ctx: &AppContext,
+        jar: SignedCookies,
+        name: Cow<'static, str>,
+    ) -> Result<Self> {
         let store = session_store::of(ctx).await?;
         let options = jar.options().clone().with_max_age(None);
         let max_age = options.max_age.unwrap_or(cookies::DEFAULT_SESSION_MAX_AGE);
-        let remember_name = Self::remember_cookie_name(ctx);
+        let remember_name = Self::configured_remember_name(ctx);
         let mut jar = jar;
 
         let mut id = None;
@@ -436,22 +478,19 @@ impl Session {
                         expires_at,
                     } => {
                         let new_id = session_store::random_token();
-                        let restored_data =
-                            BTreeMap::from([(USER_ID_KEY.to_string(), Value::String(user))]);
+                        let record = store.record(BTreeMap::from([(
+                            USER_ID_KEY.to_string(),
+                            Value::String(user),
+                        )]));
                         // Stored only while the series still exists, so a
                         // revoke that raced this restore wins.
                         if store
-                            .insert_restored(
-                                &new_id,
-                                store.record(restored_data.clone()),
-                                &presented_series,
-                            )
+                            .insert_restored(&new_id, &record, &presented_series)
                             .await?
                         {
-                            data = restored_data;
+                            data = record.data;
                             jar = jar.add(
-                                options
-                                    .cookie(name.clone(), cookies::seal(&new_id, SERVER_SEAL_TTL)?),
+                                options.cookie(&*name, cookies::seal(&new_id, SERVER_SEAL_TTL)?),
                             );
                             if let Some(token) = token {
                                 // The series keeps its sign-in's lifetime:
@@ -460,11 +499,12 @@ impl Session {
                                     u64::try_from((expires_at - session_store::now()).max(1))
                                         .unwrap_or(1);
                                 let value = format!("{presented_series}.{token}");
-                                jar =
-                                    jar.add(options.clone().with_max_age(Some(left)).cookie(
-                                        remember_name.clone(),
-                                        cookies::seal(&value, left)?,
-                                    ));
+                                jar = jar.add(
+                                    options
+                                        .clone()
+                                        .with_max_age(Some(left))
+                                        .cookie(&*remember_name, cookies::seal(&value, left)?),
+                                );
                             }
                             id = Some(new_id);
                             series = Some(presented_series);
@@ -503,9 +543,7 @@ impl Session {
     /// The value at `key`, if present and of type `T`.
     #[must_use]
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
-        self.data
-            .get(key)
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
+        self.data.get(key).and_then(|v| T::deserialize(v).ok())
     }
 
     /// Stores `value` at `key`.
@@ -517,7 +555,7 @@ impl Session {
     pub fn insert<T: Serialize>(mut self, key: impl Into<String>, value: &T) -> Result<Self> {
         self.data.insert(key.into(), serde_json::to_value(value)?);
         if self.server.is_none() {
-            let size = cookies::seal(&self.data, self.max_age)?.len();
+            let size = cookies::sealed_len(&self.data, self.max_age)?;
             if size > MAX_COOKIE_VALUE {
                 return Err(Error::Message(format!(
                     "session is {size} bytes encoded, over the {MAX_COOKIE_VALUE} that fit in a \
@@ -628,8 +666,11 @@ impl Session {
     /// When the flash data would no longer fit in a cookie.
     pub fn flash(mut self, key: &str, msg: impl Into<String>) -> Result<Self> {
         let msg = msg.into();
-        self.flash_mut().m.insert(key.to_string(), msg.clone());
-        self.flash.fresh.m.insert(key.to_string(), msg);
+        self.flash_mut();
+        if self.flash.seeded {
+            self.flash.fresh.m.insert(key.to_string(), msg.clone());
+        }
+        self.flash_mut().m.insert(key.to_string(), msg);
         self.check_flash_size("flash")?;
         Ok(self)
     }
@@ -644,8 +685,11 @@ impl Session {
     /// When the flash data would no longer fit in a cookie.
     pub fn flash_errors(mut self, errors: &ModelValidationErrors) -> Result<Self> {
         let messages = errors.messages();
-        self.flash_mut().e.clone_from(&messages);
-        self.flash.fresh.e = messages;
+        self.flash_mut();
+        if self.flash.seeded {
+            self.flash.fresh.e.clone_from(&messages);
+        }
+        self.flash_mut().e = messages;
         self.check_flash_size("flash_errors")?;
         Ok(self)
     }
@@ -674,8 +718,11 @@ impl Session {
             .filter(|(name, _)| !is_filtered(name))
             .map(|(name, value)| (name, without_secrets(value)))
             .collect();
-        self.flash_mut().i.clone_from(&fields);
-        self.flash.fresh.i = fields;
+        self.flash_mut();
+        if self.flash.seeded {
+            self.flash.fresh.i.clone_from(&fields);
+        }
+        self.flash_mut().i = fields;
         self.check_flash_size("flash_input")?;
         Ok(self)
     }
@@ -700,7 +747,7 @@ impl Session {
         let Some(flash) = &self.flash.data else {
             return Ok(());
         };
-        let size = encode_flash(flash, self.jar.key(), &flash_cookie_name(&self.name))?.len();
+        let size = flash_len(flash)?;
         if size > MAX_FLASH_VALUE {
             return Err(Error::Message(format!(
                 "{method} is too large for the flash cookie ({size} bytes encoded, over its \
@@ -748,7 +795,7 @@ impl Session {
     fn cookie_only(
         jar: SignedCookies,
         data: &BTreeMap<String, Value>,
-        name: String,
+        name: &str,
         max_age: u64,
         dirty: bool,
     ) -> Result<(SignedCookies, Option<Pending>)> {
@@ -756,7 +803,7 @@ impl Session {
             return Ok((jar, None));
         }
         if data.is_empty() {
-            return Ok((jar.remove(&name), None));
+            return Ok((jar.remove(name), None));
         }
         let value = cookies::seal(data, max_age)?;
         let cookie = jar.options().cookie(name, value);
@@ -765,13 +812,13 @@ impl Session {
 
     /// [`finalize`](Self::finalize), with what the session middleware reads
     /// off the response.
-    fn finish(self) -> Result<(SignedCookies, Option<Pending>, Extensions)> {
+    fn finish(mut self) -> Result<(SignedCookies, Option<Pending>, Extensions)> {
         let mut marks = Extensions::new();
         if self.server.is_some() {
             marks.insert(Handled);
         }
         if self.flash.seeded {
-            marks.insert(FreshFlash(self.flash.fresh.clone()));
+            marks.insert(FreshFlash(std::mem::take(&mut self.flash.fresh)));
         }
         let (jar, pending) = self.finalize()?;
         Ok((jar, pending, marks))
@@ -784,12 +831,9 @@ impl Session {
         if let Some(pending) = pending {
             extensions.insert(pending);
         }
+        // An empty body brings no headers of its own.
         let (parts, _) = (jar, ()).into_response().into_parts();
-        let mut headers = HeaderMap::new();
-        for cookie in parts.headers.get_all(header::SET_COOKIE) {
-            headers.append(header::SET_COOKIE, cookie.clone());
-        }
-        Ok((headers, extensions))
+        Ok((parts.headers, extensions))
     }
 
     /// The cookies to send and the store writes to make.
@@ -806,13 +850,13 @@ impl Session {
         } = self;
         let jar = Self::with_flash(jar, flash, &name)?;
         let Some(server) = server else {
-            return Self::cookie_only(jar, &data, name, max_age, dirty);
+            return Self::cookie_only(jar, &data, &name, max_age, dirty);
         };
         if !dirty {
             return Ok((jar, None));
         }
 
-        let store = server.store.clone();
+        let store = server.store;
         let mut jar = jar;
         // Remember-me removals go first, then the session, then additions: a
         // failure part-way never leaves a live remember series behind a
@@ -861,42 +905,35 @@ impl Session {
                 (session_store::random_token(), true)
             }
         };
-        let record = store.record(data);
-        let user = record.user.clone();
-        ops.push(if fresh {
-            Op::Insert {
-                id: id.clone(),
-                record,
-            }
-        } else {
-            Op::Update {
-                id: id.clone(),
-                record,
-            }
-        });
         let cookie = jar
             .options()
             .clone()
             .with_max_age(None)
-            .cookie(name, cookies::seal(&id, SERVER_SEAL_TTL)?);
+            .cookie(&*name, cookies::seal(&id, SERVER_SEAL_TTL)?);
         jar = jar.add(cookie);
+        let record = store.record(data);
 
         if remember {
-            let user = user.ok_or_else(|| {
+            let user = record.user.as_deref().ok_or_else(|| {
                 Error::Message("Session::remember needs a signed-in user".to_string())
             })?;
-            let (put, value) = store.new_remember(&user);
+            let (put, value) = store.new_remember(user);
             after.push(put);
             let cookie = jar
                 .options()
                 .clone()
                 .with_max_age(Some(store.remember_for()))
                 .cookie(
-                    server.remember_name,
+                    &*server.remember_name,
                     cookies::seal(&value, store.remember_for())?,
                 );
             jar = jar.add(cookie);
         }
+        ops.push(if fresh {
+            Op::Insert { id, record }
+        } else {
+            Op::Update { id, record }
+        });
         before.extend(ops);
         before.extend(after);
         Ok((jar, Some(Pending { store, ops: before })))
@@ -961,11 +998,11 @@ impl IntoResponseParts for Session {
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Flash {
-    data: FlashData,
+    data: Arc<FlashData>,
 }
 
 impl Flash {
-    pub(crate) const fn new(data: FlashData) -> Self {
+    pub(crate) const fn new(data: Arc<FlashData>) -> Self {
         Self { data }
     }
 
@@ -1006,7 +1043,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         Ok(parts
             .extensions
-            .get::<FlashData>()
+            .get::<Arc<FlashData>>()
             .cloned()
             .map(Self::new)
             .unwrap_or_default())
@@ -1134,7 +1171,7 @@ async fn by_strategy<U: SessionUser>(
     ctx: &AppContext,
 ) -> Result<Option<U>> {
     match strategy {
-        AuthStrategy::Session => match Session::from_parts(parts, ctx).await?.user_id() {
+        AuthStrategy::Session => match Session::signed_in_id(parts, ctx).await? {
             Some(id) => U::find_by_session_id(ctx, &id).await,
             None => Ok(None),
         },
@@ -1178,7 +1215,7 @@ where
         let ctx = AppContext::from_ref(state);
         for strategy in strategies(&ctx) {
             let id = match strategy {
-                AuthStrategy::Session => Session::from_parts(parts, &ctx).await?.user_id(),
+                AuthStrategy::Session => Session::signed_in_id(parts, &ctx).await?,
                 AuthStrategy::Jwt => match validate_jwt(&ctx, parts) {
                     Ok(claims) => Some(claims.pid),
                     Err(Error::Unauthorized(_)) => None,
@@ -1733,6 +1770,58 @@ mod tests {
         assert_eq!(id, "u-9");
     }
 
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_second_reader_of_the_user_does_not_copy_the_session() {
+        let mut ctx = ctx_with(crate::config::SessionConfig {
+            store: crate::config::SessionStoreKind::Database,
+            ..Default::default()
+        })
+        .await;
+        ctx.db = loco_orm::Db::connect("sqlite::memory:").await.unwrap();
+        let store = session_store::of(&ctx).await.unwrap();
+
+        let mut copies = Vec::new();
+        for items in [1, 200] {
+            let id = format!("id-{items}");
+            let record = store.record(BTreeMap::from([
+                (USER_ID_KEY.to_string(), Value::from("u-9")),
+                (
+                    "cart".to_string(),
+                    Value::from(vec!["an item".to_string(); items]),
+                ),
+            ]));
+            let insert = Op::Insert {
+                id: id.clone(),
+                record,
+            };
+            store.apply(vec![insert]).await.unwrap();
+            let jar = SignedCookies::from_headers(
+                &HeaderMap::new(),
+                cookies::key(&ctx).unwrap(),
+                CookieOptions::from_config(&ctx.config, &ctx.environment),
+            );
+            let cookie = jar
+                .options()
+                .cookie(Session::cookie_name(&ctx), cookies::seal(&id, 60).unwrap());
+            let mut p = parts("text/html", "/");
+            p.headers = echo_cookies(&(jar.add(cookie), ()).into_response());
+            p.extensions.insert(Arc::new(Runtime::default()));
+
+            let SessionId(user) = SessionId::from_request_parts(&mut p, &ctx).await.unwrap();
+            assert_eq!(user, "u-9");
+            copies.push(allocation_counter::measure(|| {
+                let mut read = std::pin::pin!(SessionId::from_request_parts(&mut p, &ctx));
+                let waker = std::task::Waker::noop();
+                let polled = read
+                    .as_mut()
+                    .poll(&mut std::task::Context::from_waker(waker));
+                assert!(polled.is_ready());
+            }));
+        }
+        assert_eq!(copies[0].count_total, copies[1].count_total);
+    }
+
     fn flashed(res: &Response) -> Option<FlashData> {
         let jar = SignedCookies::from_headers(
             &echo_cookies(res),
@@ -1863,6 +1952,19 @@ mod tests {
     }
 
     #[test]
+    fn the_flash_cookie_is_measured_without_encrypting_it() {
+        let key = derive_key("session-test-secret");
+        for size in 0..8 {
+            let mut flash = FlashData::default();
+            flash.m.insert("notice".to_string(), "é".repeat(size));
+            assert_eq!(
+                flash_len(&flash).unwrap(),
+                encode_flash(&flash, &key, "s_flash").unwrap().len()
+            );
+        }
+    }
+
+    #[test]
     fn flash_input_needs_an_object() {
         assert!(session(&HeaderMap::new()).flash_input(&vec![1, 2]).is_err());
     }
@@ -1976,7 +2078,7 @@ mod tests {
             .insert("title".to_string(), vec!["blank".to_string()]);
         data.i.insert("title".to_string(), Value::from(""));
         let (mut p, ()) = Request::builder()
-            .extension(data)
+            .extension(Arc::new(data))
             .body(())
             .unwrap()
             .into_parts();

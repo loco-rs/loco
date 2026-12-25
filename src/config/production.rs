@@ -40,7 +40,7 @@ const GENERATE: &str = "Generate one with `openssl rand -hex 64`";
 
 /// The secrets that the development and test configs next to the production
 /// one hold. They are in the repository, so production cannot use them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DevelopmentSecrets(BTreeSet<String>);
 
 impl DevelopmentSecrets {

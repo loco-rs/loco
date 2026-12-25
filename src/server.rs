@@ -379,7 +379,8 @@ async fn handle(
     peer: SocketAddr,
     mut request: Request<Incoming>,
 ) -> Result<Response<ResponseBody>, std::convert::Infallible> {
-    let in_progress = InProgress::start(&connection, &request);
+    let in_progress = InProgress::start(connection, &request);
+    let connection = &in_progress.connection;
     request.extensions_mut().insert(ConnectInfo(peer));
     let limit = connection.server.timeouts.body();
     let version = request.version();
@@ -399,7 +400,7 @@ async fn handle(
             timer: None,
             waiting: false,
             ended: false,
-            connection,
+            connection: connection.clone(),
         };
         if drain {
             Body::new(Drained(Some(body)))
@@ -423,16 +424,16 @@ struct InProgress {
 }
 
 impl InProgress {
-    fn start<B>(connection: &Arc<Connection>, request: &Request<B>) -> Self {
+    fn start<B>(connection: Arc<Connection>, request: &Request<B>) -> Self {
         connection.requests.fetch_add(1, Relaxed);
         if request.version() == Version::HTTP_2 {
             connection.http2.store(true, Relaxed);
         }
         Self {
-            connection: connection.clone(),
             method: request.method().clone(),
             uri: request.uri().clone(),
             started: connection.server.now(),
+            connection,
         }
     }
 }

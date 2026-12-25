@@ -1,5 +1,6 @@
 //! The set of validation failures a record carries (Rails `ActiveModel::Errors`).
 
+use std::borrow::Cow;
 use std::fmt;
 
 use serde_json::{Map, Value};
@@ -27,11 +28,15 @@ pub(super) struct Extras {
     templates: Vec<(usize, String)>,
 }
 
+/// A failure: its name, its kind and its message. A column's name and the message of
+/// most kinds are not copied.
+type Entry = (Cow<'static, str>, ErrorKind, Cow<'static, str>);
+
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
-    pub(super) errors: Vec<(String, ErrorKind, String)>,
+    pub(super) errors: Vec<Entry>,
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
     /// a message catalog leaves those alone.
     pub(super) explicit: Vec<usize>,
@@ -53,7 +58,7 @@ impl ValidationErrors {
     pub fn attribute_names(&self) -> Vec<&str> {
         let mut names: Vec<&str> = Vec::new();
         for (name, _, _) in &self.errors {
-            if !names.contains(&name.as_str()) {
+            if !names.contains(&name.as_ref()) {
                 names.push(name);
             }
         }
@@ -97,7 +102,7 @@ impl ValidationErrors {
             if self.explicit.contains(&at) {
                 self.keep_template(at);
                 let text = &mut self.errors[at].2;
-                *text = interpolate_options(text, &given);
+                *text = interpolate_options(text, &given).into();
             }
             let all = &mut self.extras_mut().options;
             match all.iter_mut().find(|(i, _)| *i == at) {
@@ -110,7 +115,7 @@ impl ValidationErrors {
     /// Remember the message of entry `at` as written, before a `%{..}` in it is filled in.
     fn keep_template(&mut self, at: usize) {
         if self.errors[at].2.contains("%{") && self.template_at(at).is_none() {
-            let text = self.errors[at].2.clone();
+            let text = self.errors[at].2.to_string();
             self.extras_mut().templates.push((at, text));
         }
     }
@@ -179,7 +184,8 @@ impl ValidationErrors {
                     Some(&attribute),
                     count.as_deref(),
                     text.as_deref(),
-                );
+                )
+                .into();
             }
         }
     }
@@ -198,10 +204,7 @@ impl ValidationErrors {
 
     /// Keep the entries `keep` says yes to, with `explicit`, `values` and `attempts` following
     /// their entries to their new places; the entries that went.
-    fn retain_entries(
-        &mut self,
-        keep: impl Fn(&(String, ErrorKind, String)) -> bool,
-    ) -> Vec<(String, ErrorKind, String)> {
+    fn retain_entries(&mut self, keep: impl Fn(&Entry) -> bool) -> Vec<Entry> {
         let mut map = Vec::new();
         let mut kept = 0;
         let mut errors = Vec::new();
@@ -267,7 +270,7 @@ impl ValidationErrors {
             .enumerate()
             .map(|(i, (name, kind, message))| {
                 let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
-                (name.as_str(), kind, message.as_str(), value)
+                (name.as_ref(), kind, message.as_ref(), value)
             })
     }
 
@@ -280,9 +283,9 @@ impl ValidationErrors {
     /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
     pub fn add<C: ErrorKey>(&mut self, column: C, message: impl Into<String>) {
         self.errors.push((
-            column.error_key().to_string(),
+            column.error_key().into(),
             ErrorKind::Custom,
-            message.into(),
+            message.into().into(),
         ));
         self.explicit.push(self.errors.len() - 1);
     }
@@ -290,15 +293,14 @@ impl ValidationErrors {
     /// Record a typed failure for a column with the kind's default message
     /// (Rails `errors.add(:title, :blank)`).
     pub fn add_kind<C: ErrorKey>(&mut self, column: C, kind: ErrorKind) {
-        let message = kind.message();
-        self.errors
-            .push((column.error_key().to_string(), kind, message));
+        let message = kind.text();
+        self.errors.push((column.error_key().into(), kind, message));
     }
 
     /// A typed failure under a name that is not a column (a relation, `errors.add(:developer, :required)`).
     pub fn add_kind_named(&mut self, name: &str, kind: ErrorKind) {
-        let message = kind.message();
-        self.errors.push((name.to_owned(), kind, message));
+        let message = kind.text();
+        self.errors.push((name.to_owned().into(), kind, message));
     }
 
     /// Record a typed failure for a column with a message of your own
@@ -313,7 +315,7 @@ impl ValidationErrors {
         // `Messages::generate_message`, which is given the value.
         let attribute = attribute_of(key, &kind);
         let text = interpolate(message, Some(&attribute), kind.count().as_deref(), None);
-        self.errors.push((key.to_string(), kind, text));
+        self.errors.push((key.to_owned().into(), kind, text.into()));
         self.mark_last_explicit();
         // The attribute may read otherwise in a message catalog.
         #[allow(
@@ -356,15 +358,43 @@ impl ValidationErrors {
     /// [`full_message`](Self::full_message) for a name that is not a column (`"base"`).
     #[must_use]
     pub fn full_message_named(name: &str, message: &str) -> String {
+        let mut full = String::with_capacity(name.len() + message.len() + 2);
+        let _ = Self::write_full_message(&mut full, name, message);
+        full
+    }
+
+    /// [`full_messages`](Self::full_messages) joined with `", "`.
+    pub(super) fn write_full_messages(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        for (i, (field, _, message)) in self.errors.iter().enumerate() {
+            if i > 0 {
+                out.write_str(", ")?;
+            }
+            Self::write_full_message(out, field, message)?;
+        }
+        Ok(())
+    }
+
+    fn write_full_message(out: &mut impl fmt::Write, name: &str, message: &str) -> fmt::Result {
         // Rails `full_message`: an error on `:base` is the message alone.
         if name == "base" {
-            return message.to_owned();
+            return out.write_str(message);
         }
         // A child's error on its own base (`references[1].base`) names the association only
         // (`References[1] should be favorite`).
         let named = name.strip_suffix(".base").unwrap_or(name);
-        let words = super::humanize(&named.replace('.', "_"));
-        format!("{words} {message}")
+        // One lowercase word is only capitalized.
+        if let Some(first) = named.chars().next()
+            && named.bytes().all(|b| b.is_ascii_lowercase())
+        {
+            let rest = &named[1..];
+            return write!(out, "{}{rest} {message}", first.to_ascii_uppercase());
+        }
+        let words = if named.contains('.') {
+            super::humanize(&named.replace('.', "_"))
+        } else {
+            super::humanize(named)
+        };
+        write!(out, "{words} {message}")
     }
 
     /// File every failure of `inner` under `relation` (`ship.name`, or `birds[1].name` with an
@@ -375,7 +405,7 @@ impl ValidationErrors {
                 Some(i) => format!("{relation}[{i}].{name}"),
                 None => format!("{relation}.{name}"),
             };
-            let entry = (key, kind.clone(), message.clone());
+            let entry = (key.into(), kind.clone(), message.clone());
             if !self.errors.contains(&entry) {
                 self.errors.push(entry);
             }
@@ -384,22 +414,22 @@ impl ValidationErrors {
 
     /// File one failure under a name.
     pub(crate) fn push_named(&mut self, name: &str, kind: ErrorKind) {
-        let message = kind.message();
-        self.errors.push((name.to_owned(), kind, message));
+        let message = kind.text();
+        self.errors.push((name.to_owned().into(), kind, message));
     }
 
     /// Every failure: name and kind.
     pub(crate) fn kinds(&self) -> impl Iterator<Item = (&str, &ErrorKind)> {
         self.errors
             .iter()
-            .map(|(name, kind, _)| (name.as_str(), kind))
+            .map(|(name, kind, _)| (name.as_ref(), kind))
     }
 
     /// Every failure: name, kind, message (Rails `errors.details` with the messages).
     pub fn details(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str)> {
         self.errors
             .iter()
-            .map(|(name, kind, message)| (name.as_str(), kind, message.as_str()))
+            .map(|(name, kind, message)| (name.as_ref(), kind, message.as_ref()))
     }
 
     /// Drop the failures of `kind` filed under `name`: a graph's child is not blank on the
@@ -410,7 +440,7 @@ impl ValidationErrors {
 
     /// File a failure as is.
     pub fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
-        self.errors.push((name, kind, message));
+        self.errors.push((name.into(), kind, message.into()));
     }
 
     /// The entry just filed carries a message the rule or caller wrote.
@@ -438,7 +468,7 @@ impl ValidationErrors {
     fn delete_where(&mut self, matches: impl Fn(&str, &ErrorKind) -> bool) -> Vec<String> {
         self.retain_entries(|entry| !matches(&entry.0, &entry.1))
             .into_iter()
-            .map(|entry| entry.2)
+            .map(|entry| entry.2.into_owned())
             .collect()
     }
 
@@ -513,7 +543,7 @@ impl ValidationErrors {
         self.errors
             .iter()
             .filter(move |(n, _, _)| *n == name)
-            .map(|(_, kind, message)| (kind, message.as_str()))
+            .map(|(_, kind, message)| (kind, message.as_ref()))
     }
 
     /// Rails' `RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `.
@@ -524,6 +554,15 @@ impl ValidationErrors {
 
     /// Move another set's failures in, after these (Rails `errors.merge!`).
     pub fn append(&mut self, mut other: Self) {
+        if self.is_empty()
+            && self.explicit.is_empty()
+            && self.values.is_empty()
+            && self.attempts.is_empty()
+            && self.extras.is_none()
+        {
+            *self = other;
+            return;
+        }
         let base = self.errors.len();
         self.explicit
             .extend(other.explicit.iter().map(|i| i + base));
@@ -612,7 +651,8 @@ impl ValidationErrors {
         if let Some(template) = error.template.filter(|t| *t != text) {
             self.extras_mut().templates.push((at, template));
         }
-        self.errors.push((error.attribute, error.kind, text));
+        self.errors
+            .push((error.attribute.into(), error.kind, text.into()));
     }
 
     fn object(&self, at: usize) -> Option<ValidationError> {
@@ -627,13 +667,13 @@ impl ValidationErrors {
                 .map(|(_, value)| value.clone())
         };
         Some(ValidationError {
-            attribute: name.clone(),
+            attribute: name.to_string(),
             kind: kind.clone(),
             template: self
                 .explicit
                 .contains(&at)
                 .then(|| self.template_at(at).unwrap_or(message).to_owned()),
-            rendered: Some(message.clone()),
+            rendered: Some(message.to_string()),
             options: self.options_at(at).cloned().unwrap_or_default(),
             value: find(&self.values),
             attempt: find(&self.attempts),
@@ -674,7 +714,7 @@ impl ValidationErrors {
             !hits.get(i).copied().unwrap_or_default()
         })
         .into_iter()
-        .map(|entry| entry.2)
+        .map(|entry| entry.2.into_owned())
         .collect()
     }
 
@@ -745,9 +785,9 @@ impl ValidationErrors {
             .enumerate()
             .map(|(i, (name, kind, message))| {
                 (
-                    name.as_str(),
+                    name.as_ref(),
                     kind,
-                    message.as_str(),
+                    message.as_ref(),
                     self.explicit.contains(&i),
                 )
             })
@@ -763,7 +803,7 @@ impl ValidationErrors {
     /// a whole), under a name of your choosing.
     pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>) {
         self.errors
-            .push((name.into(), ErrorKind::Custom, message.into()));
+            .push((name.into().into(), ErrorKind::Custom, message.into().into()));
     }
 
     /// The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a
@@ -783,7 +823,7 @@ impl ValidationErrors {
             .errors
             .iter()
             .filter(|(name, _, _)| name == key)
-            .map(|(_, _, message)| message.as_str())
+            .map(|(_, _, message)| message.as_ref())
             .collect::<Vec<_>>();
         Messages { items, next: 0 }
     }
@@ -796,7 +836,7 @@ impl ValidationErrors {
 
     /// `(name, message)` pairs in the order they were recorded.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.errors.iter().map(|(f, _, m)| (f.as_str(), m.as_str()))
+        self.errors.iter().map(|(f, _, m)| (f.as_ref(), m.as_ref()))
     }
 }
 
