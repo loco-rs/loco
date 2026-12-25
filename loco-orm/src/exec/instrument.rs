@@ -1068,7 +1068,8 @@ impl Hooks {
             db.statement = &*crate::driver::literals::loggable(&statement.sql, Some(dialect)),
         );
         let trace = (detailed || !span.is_disabled()).then(|| {
-            let source = super::erased::current_source();
+            // The span is there for a tracing subscriber too, the source only for a hook.
+            let source = detailed.then(super::erased::current_source).flatten();
             Box::new(Trace { source, span })
         });
         Some(Pending {

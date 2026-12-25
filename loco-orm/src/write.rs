@@ -1352,13 +1352,14 @@ pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
         } else {
             // Only the shapes that can make a check unnecessary are kept: unique, with no
             // predicate and no expression key.
-            let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
-                .indexes(M::TABLE)
-                .await?
-                .into_iter()
-                .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
-                .map(|i| i.columns)
-                .collect();
+            let read: Vec<Vec<String>> =
+                crate::migrate::reflect::SchemaReader::internal(crate::exec::Erased::new(db))
+                    .indexes(M::TABLE)
+                    .await?
+                    .into_iter()
+                    .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
+                    .map(|i| i.columns)
+                    .collect();
             let read = std::sync::Arc::new(read);
             if let Some(hooks) = db.__hooks() {
                 hooks.store_indexes(M::TABLE, read.clone());

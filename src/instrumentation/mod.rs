@@ -12,6 +12,7 @@
 mod debug_page;
 pub mod filter;
 pub mod format;
+mod long_body;
 mod record;
 pub mod scrub;
 mod secrets;

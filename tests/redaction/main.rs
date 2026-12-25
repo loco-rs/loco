@@ -343,8 +343,14 @@ database:
         command
     }
 
-    fn run(&self, args: &[&str]) -> String {
-        let out = self.command(KEY, args).output().expect("run the app");
+    /// Waits on another thread: the sites are checked at once in one task, and
+    /// a connect in another would time out meanwhile.
+    async fn run(&self, args: &[&str]) -> String {
+        let mut command = self.command(KEY, args);
+        let out = tokio::task::spawn_blocking(move || command.output())
+            .await
+            .unwrap()
+            .expect("run the app");
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&out.stdout),
@@ -533,14 +539,14 @@ async fn secrets_stay_hidden(site: &Site) {
     assert_eq!(status, 200, "{body}\n{}", server.printed());
     let deadline = Instant::now() + Duration::from_secs(30);
     let list = loop {
-        let list = site.run(&["jobs", "list", "--json"]);
+        let list = site.run(&["jobs", "list", "--json"]).await;
         if list.matches("\"failed\"").count() >= 2 {
             break list;
         }
         assert!(Instant::now() < deadline, "the jobs did not fail: {list}");
         tokio::time::sleep(Duration::from_millis(200)).await;
     };
-    let mut commands = site.run(&["jobs", "list"]);
+    let mut commands = site.run(&["jobs", "list"]).await;
     let start = list.find('{').expect("a JSON object");
     let parsed: serde_json::Value =
         serde_json::from_str(list[start..].lines().next().unwrap()).expect("one JSON object");
@@ -549,8 +555,8 @@ async fn secrets_stay_hidden(site: &Site) {
     assert_eq!(jobs.len(), 2, "{list}");
     for job in jobs {
         let id = job["id"].as_str().expect("a job id");
-        commands += &site.run(&["jobs", "show", id]);
-        commands += &site.run(&["jobs", "show", id, "--json"]);
+        commands += &site.run(&["jobs", "show", id]).await;
+        commands += &site.run(&["jobs", "show", id, "--json"]).await;
     }
 
     let printed = server.printed();

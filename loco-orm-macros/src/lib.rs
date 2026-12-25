@@ -8,6 +8,7 @@
 
 mod args;
 mod attached;
+mod boxed;
 mod encrypted_columns;
 mod enums;
 mod field_info;
@@ -28,6 +29,7 @@ mod row;
 mod rule_checks;
 mod rule_options;
 mod secure;
+mod shared_clone;
 mod static_sql;
 mod terminals;
 
@@ -94,6 +96,28 @@ pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }
+}
+
+/// `Clone` for a large type of loco-orm itself, compiled once in this crate rather than in every
+/// crate that copies a value.
+#[doc(hidden)]
+#[proc_macro_derive(SharedClone)]
+pub fn derive_shared_clone(input: TokenStream) -> TokenStream {
+    match shared_clone::expand(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Compiles an `async fn` in the crate that defines it, and in no crate that awaits it.
+/// For the ORM's own functions that run a whole command, not for one a request calls: the
+/// future is a box.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn boxed(_arguments: TokenStream, input: TokenStream) -> TokenStream {
+    boxed::expand(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }
 
 /// Read a raw statement's rows into a struct by column name.

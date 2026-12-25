@@ -291,12 +291,13 @@ async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, Stri
     {
         return Ok(cached);
     }
-    let read: Vec<(String, String)> = crate::migrate::reflect::SchemaReader::internal(db)
-        .columns_if_exists(M::TABLE)
-        .await?
-        .into_iter()
-        .filter_map(|c| c.default_text().map(|t| (c.name.clone(), t.to_owned())))
-        .collect();
+    let read: Vec<(String, String)> =
+        crate::migrate::reflect::SchemaReader::internal(crate::exec::Erased::new(db))
+            .columns_if_exists(M::TABLE)
+            .await?
+            .into_iter()
+            .filter_map(|c| c.default_text().map(|t| (c.name.clone(), t.to_owned())))
+            .collect();
     let read = Arc::new(read);
     if let Some(hooks) = db.__hooks() {
         hooks.store_defaults(M::TABLE, read.clone());
