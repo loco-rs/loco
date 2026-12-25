@@ -779,7 +779,7 @@ pub(crate) mod ser {
     use serde::ser::SerializeMap;
     use serde::{Serialize, Serializer};
 
-    use crate::load::{Load, LoadSet, LooseMark, Relation, Seeded, StrictMark};
+    use crate::load::{JoinedNested, Load, LoadSet, LooseMark, Relation, Seeded, StrictMark};
     use crate::model::Model;
 
     /// One loaded thing as a field of the serialized record (a relation by its name); a value an
@@ -796,6 +796,19 @@ pub(crate) mod ser {
     impl<M: Model, I: Relation<Source = M>> SerHead<M> for Seeded<I> {
         fn __ser<S: SerializeMap>(_: &<Self as Load<M>>::Value, _: &mut S) -> Result<(), S::Error> {
             Ok(())
+        }
+    }
+
+    /// A relation joined into a parent's `eager_load` is written like an include of it.
+    impl<M: Model, I: SerHead<M>> SerHead<M> for JoinedNested<I>
+    where
+        Self: Load<M, Value = <I as Load<M>>::Value>,
+    {
+        fn __ser<S: SerializeMap>(
+            value: &<Self as Load<M>>::Value,
+            map: &mut S,
+        ) -> Result<(), S::Error> {
+            <I as SerHead<M>>::__ser(value, map)
         }
     }
 

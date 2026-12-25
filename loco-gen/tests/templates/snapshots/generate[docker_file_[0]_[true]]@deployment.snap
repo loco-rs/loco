@@ -27,3 +27,5 @@ COPY --from=builder /usr/src/config config
 COPY --from=builder /usr/src/target/release/tester-cli tester-cli
 
 ENTRYPOINT ["/usr/app/tester-cli"]
+# Without arguments, the whole app; `docker run <image> db status` runs that command.
+CMD ["start", "--all"]

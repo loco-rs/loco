@@ -123,8 +123,8 @@ impl Clock {
     /// let found = ctx.clock.scope(User::find_by_reset_token(token)).await;
     /// ```
     #[allow(clippy::future_not_send)]
-    pub async fn scope<F: Future>(&self, future: F) -> F::Output {
-        CURRENT.scope(self.clone(), future).await
+    pub fn scope<F: Future>(&self, future: F) -> impl Future<Output = F::Output> + use<F> {
+        CURRENT.scope(self.clone(), future)
     }
 
     /// Runs `f` with this clock as the one [`now`] reads: the synchronous

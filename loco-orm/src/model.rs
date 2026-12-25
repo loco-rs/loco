@@ -51,6 +51,36 @@ pub struct ColumnInfo {
     pub inspect: Option<crate::types::InspectFn>,
 }
 
+impl ColumnInfo {
+    /// The column of a field, as `#[model]` writes it. The switches are, in order, `nullable`,
+    /// `has_default`, `primary_key`, `readonly` and `generated`; the rest is its type's.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __of(
+        name: &'static str,
+        field: &'static str,
+        [nullable, has_default, primary_key, readonly, generated]: [bool; 5],
+        logical: LogicalType,
+        encryption: Option<EncryptedColumn>,
+        changed: Option<crate::types::ChangedFn>,
+        inspect: Option<crate::types::InspectFn>,
+    ) -> Self {
+        Self {
+            name,
+            field,
+            logical,
+            nullable,
+            has_default,
+            primary_key,
+            readonly,
+            generated,
+            encryption,
+            changed,
+            inspect,
+        }
+    }
+}
+
 pub use crate::types::EncryptedColumn;
 
 /// Where the column `name` is in `columns`: one source for every model, not a closure per model.
@@ -163,7 +193,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const COMPOSITE_ORDER: &'static [&'static str] = &[];
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
-    const LOCK_VERSION: Option<&'static str>;
+    const LOCK_VERSION: Option<&'static str> = None;
     /// The `#[soft_delete]` column, when the model has one: every query of the
     /// model carries `column IS NULL`, `delete` sets the column.
     #[doc(hidden)]

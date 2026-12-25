@@ -198,11 +198,9 @@ if settings.asset?.is_inertia ?? false {
 // =====================
 // Licences
 // =====================
-// The error pages (`assets/`) and the sign-in pages (`frontend/`) have text from
-// Rails. `gen.authentication()` writes the same file for the rest of the sign-in.
-if (settings.asset?.is_server_side ?? false) || (settings.asset?.is_client_side ?? false) {
-   gen.copy_file("licenses/ruby-on-rails.txt");
-}
+// The error pages (`assets/`), the sign-in and the agent skill, which every app
+// has, have text from Rails.
+gen.copy_file("licenses/ruby-on-rails.txt");
 
 if run_authentication {
    gen.authentication(settings.module_name);
