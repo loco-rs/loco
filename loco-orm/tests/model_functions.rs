@@ -56,6 +56,19 @@ fn a_relation_compiles_few_functions() {
     assert!(functions <= 6, "{functions} functions for one relation");
 }
 
+/// The compiler compiles a function again when a struct its type arguments name has other fields:
+/// the values rhai holds name the model by a type that has none.
+#[test]
+fn the_values_of_a_script_do_not_name_the_fields_of_a_model() {
+    use loco_orm::console::model::{ConsoleQuery, ConsoleRecord};
+    for name in [
+        std::any::type_name::<ConsoleRecord<Barerecord>>(),
+        std::any::type_name::<ConsoleQuery<Barerecord>>(),
+    ] {
+        assert!(!name.contains("::Barerecord"), "{name}");
+    }
+}
+
 /// The model's rules are one function: a rule names its column and shares the code that reads it.
 #[test]
 fn rules_add_few_functions_to_a_model() {

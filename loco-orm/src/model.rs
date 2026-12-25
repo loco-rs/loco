@@ -109,9 +109,22 @@ pub trait ScopeNames {
 
 impl<M: Model> ScopeNames for M {}
 
+/// A type without fields that stands for one model.
+///
+/// The compiler takes a function for changed when the struct in its type arguments has other
+/// fields than before, and compiles it and its neighbours again. Code that needs to tell models
+/// apart, and not what is in them, names this one: a column added to the model leaves it as it is.
+#[doc(hidden)]
+pub trait ModelTag: 'static {
+    type Model: Model<__Tag = Self>;
+}
+
 /// A struct that maps to one table.
 #[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
+    /// See [`ModelTag`].
+    #[doc(hidden)]
+    type __Tag: ModelTag<Model = Self>;
     /// The struct's name, used in errors.
     const NAME: &'static str;
     /// `#[model(model_name = ..)]`, else the struct's name.

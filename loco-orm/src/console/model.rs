@@ -12,9 +12,10 @@
 //!
 //! What is left of it is in traits implemented for the model itself, [`Kinded`], [`AnyModel`] and
 //! [`Stored`]. The compiler puts a trait's method next to the type it is implemented for, so an
-//! edit to one model compiles that model's; a method of `ConsoleRecord<M>` would sit in one unit
-//! with those of every other model and be compiled again with them. For the same reason
-//! [`ConsoleRecord`] holds its model boxed: its code is the same whatever columns the model has.
+//! edit to one model compiles that model's; a method of `ConsoleRecord<M>` sits in one unit
+//! with those of every other model. For the same reason [`ConsoleRecord`] holds its model boxed, and
+//! names the model's [`ModelTag`] instead of the model: its code is then the same whatever columns
+//! the model has, and is not compiled again when they change.
 
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
@@ -33,7 +34,7 @@ use crate::exec::{Current, Executor, Suits};
 use crate::facts::{facts, Facts};
 use crate::filter::AttrFilter;
 use crate::load::{Cardinality, Relation};
-use crate::model::{ColumnInfo, Model, Record, Writable};
+use crate::model::{ColumnInfo, Model, ModelTag, Record, Writable};
 use crate::query::Query;
 use crate::types::Bind;
 use crate::write::held::{Doomed, Edited, Made};
@@ -182,7 +183,7 @@ impl<M: Model> Kinded for M {
     }
 
     fn wrap(ast: SelectAst) -> Dynamic {
-        Dynamic::from(ConsoleQuery::<M> {
+        Dynamic::from(ScriptQuery::<M::__Tag> {
             ast,
             _model: PhantomData,
         })
@@ -196,7 +197,7 @@ impl<M: Model> Kinded for M {
     }
 
     fn hold(held: Held) -> Dynamic {
-        Dynamic::from(ConsoleRecord::<M> {
+        Dynamic::from(ScriptRecord::<M::__Tag> {
             held,
             _model: PhantomData,
         })
@@ -318,12 +319,18 @@ fn model<M: Model>(held: &dyn AnyModel) -> &M {
 }
 
 /// A record in a script.
-pub struct ConsoleRecord<M: Model> {
+pub type ConsoleRecord<M> = ScriptRecord<<M as Model>::__Tag>;
+
+/// A query in a script: the dynamic query value.
+pub type ConsoleQuery<M> = ScriptQuery<<M as Model>::__Tag>;
+
+/// A [`ConsoleRecord`], by the tag of its model: see [`ModelTag`].
+pub struct ScriptRecord<T> {
     held: Held,
-    _model: PhantomData<fn() -> M>,
+    _model: PhantomData<fn() -> T>,
 }
 
-impl<M: Model> Clone for ConsoleRecord<M> {
+impl<T> Clone for ScriptRecord<T> {
     fn clone(&self) -> Self {
         Self {
             held: self.held.clone(),
@@ -332,18 +339,18 @@ impl<M: Model> Clone for ConsoleRecord<M> {
     }
 }
 
-impl<M: Model> std::fmt::Debug for ConsoleRecord<M> {
+impl<T: ModelTag> std::fmt::Debug for ScriptRecord<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ConsoleRecord")
             .field("record", self.record())
-            .field("stored", model::<M>(&*self.held.stored))
+            .field("stored", model::<T::Model>(&*self.held.stored))
             .finish()
     }
 }
 
-impl<M: Model> ConsoleRecord<M> {
+impl<T: ModelTag> ScriptRecord<T> {
     #[must_use]
-    pub fn new(record: M) -> Self {
+    pub fn new<M: Model<__Tag = T>>(record: M) -> Self {
         Self {
             held: Held::new(Box::new(record)),
             _model: PhantomData,
@@ -351,7 +358,7 @@ impl<M: Model> ConsoleRecord<M> {
     }
 
     #[must_use]
-    pub fn record(&self) -> &M {
+    pub fn record(&self) -> &T::Model {
         model(&*self.held.record)
     }
 
@@ -359,7 +366,7 @@ impl<M: Model> ConsoleRecord<M> {
     ///
     /// # Panics
     /// Never: a record holds its own model.
-    pub fn record_mut(&mut self) -> &mut M {
+    pub fn record_mut(&mut self) -> &mut T::Model {
         let record: &mut dyn Any = &mut *self.held.record;
         record.downcast_mut().expect("a record holds its own model")
     }
@@ -371,7 +378,7 @@ impl<M: Model> ConsoleRecord<M> {
     /// # Errors
     /// When the row cannot be read.
     pub fn written(&mut self) -> ScriptResult<()> {
-        written(M::kind(), &mut self.held)
+        written(<T::Model as Kinded>::kind(), &mut self.held)
     }
 }
 
@@ -726,13 +733,13 @@ fn matched_binds(kind: &Kind, info: &ColumnInfo, value: &Dynamic) -> ScriptResul
         .collect())
 }
 
-/// A query in a script: the dynamic query value.
-pub struct ConsoleQuery<M: Model> {
+/// A [`ConsoleQuery`], by the tag of its model: see [`ModelTag`].
+pub struct ScriptQuery<T> {
     ast: SelectAst,
-    _model: PhantomData<fn() -> M>,
+    _model: PhantomData<fn() -> T>,
 }
 
-impl<M: Model> Clone for ConsoleQuery<M> {
+impl<T> Clone for ScriptQuery<T> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
@@ -741,9 +748,9 @@ impl<M: Model> Clone for ConsoleQuery<M> {
     }
 }
 
-impl<M: Model> ConsoleQuery<M> {
+impl<T: ModelTag> ScriptQuery<T> {
     #[must_use]
-    pub fn new(query: Query<M>) -> Self {
+    pub fn new<M: Model<__Tag = T>>(query: Query<M>) -> Self {
         Self {
             ast: query.into_ast(),
             _model: PhantomData,
@@ -751,12 +758,12 @@ impl<M: Model> ConsoleQuery<M> {
     }
 }
 
-impl<M: Model> IntoIterator for ConsoleQuery<M> {
-    type Item = ScriptResult<ConsoleRecord<M>>;
+impl<T: ModelTag> IntoIterator for ScriptQuery<T> {
+    type Item = ScriptResult<ScriptRecord<T>>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        match M::kind().load(self.ast) {
+        match <T::Model as Kinded>::kind().load(self.ast) {
             Ok(records) => records
                 .into_iter()
                 .filter_map(|record| record.try_cast().map(Ok))

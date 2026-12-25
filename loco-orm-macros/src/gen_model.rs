@@ -1362,6 +1362,7 @@ impl Generator<'_> {
             }
         });
 
+        let module = &self.module;
         quote! {
             impl #p::FoundRow for #model {
                 const MODEL: &'static str = #model_name;
@@ -1380,7 +1381,12 @@ impl Generator<'_> {
                 }
             }
 
+            impl #p::ModelTag for #module::__names::__Tag {
+                type Model = #model;
+            }
+
             impl #p::Model for #model {
+                type __Tag = #module::__names::__Tag;
                 type Cols = (#(#spike_groups,)*);
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
