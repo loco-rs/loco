@@ -257,7 +257,7 @@ pub(super) fn claim_stdout() {
     }
 }
 
-/// Undoes [`claim_stdout`], for a program that takes this one's place.
+/// Undoes `claim_stdout`, for a program that takes this one's place.
 #[cfg(all(unix, feature = "console"))]
 pub fn release_stdout() {
     if let Some(own) = OWN_STDOUT.get() {
