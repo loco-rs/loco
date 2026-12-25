@@ -8,7 +8,7 @@ use tracing_subscriber::{
     registry::LookupSpan,
 };
 
-use super::{record::RequestRecord, REQUEST_TARGET};
+use super::REQUEST_TARGET;
 use crate::logger::late;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +46,7 @@ where
             }
             let mut record = Record {
                 rails: self.style == Style::Rails,
+                own: super::is_record(event.metadata()),
                 writer,
                 written: Ok(()),
             };
@@ -77,6 +78,8 @@ where
 /// Writes the `record` of a request's event without a copy of its own.
 struct Record<'a> {
     rails: bool,
+    /// Written by Loco, not by an app under the same target.
+    own: bool,
     writer: Writer<'a>,
     written: fmt::Result,
 }
@@ -86,12 +89,11 @@ impl tracing::field::Visit for Record<'_> {
         if field.name() != "record" {
             return;
         }
-        let block = self
-            .rails
-            .then(|| serde_json::from_str::<RequestRecord>(value).ok())
-            .flatten()
-            .map(|record| record.block());
-        self.written = self.writer.write_str(block.as_deref().unwrap_or(value));
+        self.written = if self.rails {
+            super::with_block(value, self.own, |block| self.writer.write_str(block))
+        } else {
+            self.writer.write_str(value)
+        };
     }
 
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
