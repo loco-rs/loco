@@ -742,6 +742,15 @@ impl<'writer> FormatFields<'writer> for FilteredFields {
     }
 }
 
+/// Formats nothing, for a log that never prints the fields of a span.
+pub(super) struct NoFields;
+
+impl<'writer> FormatFields<'writer> for NoFields {
+    fn format_fields<R: RecordFields>(&self, _: Writer<'writer>, _: R) -> fmt::Result {
+        Ok(())
+    }
+}
+
 struct FilteredVisitor<V> {
     inner: V,
     filter: Arc<ParameterFilter>,

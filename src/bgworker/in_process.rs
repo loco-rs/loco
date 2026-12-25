@@ -117,6 +117,15 @@ pub fn add(name: &'static str, started: bool) -> Unfinished {
     JOBS.add(name, started)
 }
 
+/// Gives the runtime's other tasks a turn before a job starts, because the job may block its thread.
+///
+/// Two things would wait for as long as it does. A task woken last on this thread is next in line
+/// here, and no other thread takes it over. And when this thread was the one waiting for sockets and
+/// timers, no other does so until one is woken. The yield runs the first and wakes another thread.
+pub async fn let_others_run() {
+    tokio::task::yield_now().await;
+}
+
 /// Runs a job; its failure, a panic included, is logged and reported.
 pub fn run(
     execution: Execution<'_>,
@@ -124,7 +133,7 @@ pub fn run(
     job: impl Future<Output = Result<()>>,
 ) -> impl Future<Output = ()> {
     // Logged and reported there, and nobody waits for the job.
-    settle(execution, errors, job).map(drop)
+    let_others_run().then(move |()| settle(execution, errors, job).map(drop))
 }
 
 /// Runs a job for a caller that waits for it: [`run`], and the caller gets the
@@ -198,8 +207,68 @@ pub async fn finish() {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
+    use std::{pin::Pin, sync::Arc};
+
+    use tokio::time::sleep;
+
     use super::*;
+
+    /// Runs a job that blocks its thread with `run`, and checks that a timer and a task woken right
+    /// before the job do not wait for it.
+    pub fn assert_others_run_beside<F: Future<Output = ()> + Send + 'static>(
+        run: impl Fn(Pin<Box<dyn Future<Output = Result<()>> + Send>>) -> F,
+    ) {
+        const LONG: Duration = Duration::from_secs(1);
+
+        for what in ["the timer", "the woken task"] {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap();
+            let woken = Arc::new(Notify::new());
+            let (done, ended) = std::sync::mpsc::channel();
+            let start = std::time::Instant::now();
+            let wake = woken.clone();
+            runtime.spawn(async move {
+                if what == "the timer" {
+                    sleep(Duration::from_millis(200)).await;
+                } else {
+                    woken.notified().await;
+                }
+                done.send(start.elapsed()).unwrap();
+            });
+            let job = run(Box::pin(async {
+                std::thread::sleep(LONG);
+                Ok(())
+            }));
+            runtime.spawn(async move {
+                // The thread that waits for timers wakes this task, and runs the job.
+                sleep(Duration::from_millis(100)).await;
+                if what == "the woken task" {
+                    wake.notify_one();
+                }
+                job.await;
+            });
+            // This thread wakes none of the runtime's while the job runs.
+            let took = ended.recv().unwrap();
+            assert!(took < LONG / 2, "{what} waited {took:?}");
+        }
+    }
+
+    #[test]
+    fn a_blocking_job_holds_up_nothing_else() {
+        assert_others_run_beside(|job| async move {
+            let execution = Execution {
+                name: "Slow",
+                id: "7",
+                attempt: 1,
+                request_id: None,
+            };
+            run(execution, &ErrorReporter::default(), job).await;
+        });
+    }
 
     #[derive(Clone, Default)]
     struct Log(std::sync::Arc<Mutex<Vec<u8>>>);

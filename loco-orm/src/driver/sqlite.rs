@@ -523,7 +523,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
 
 /// The error of the statement `sql` sent at `started`: a lock that never came free says how long that
 /// was, and an expression too big for its integer column names the column.
-fn failed(
+pub(super) fn failed(
     error: sqlx::Error,
     sql: &std::sync::Arc<str>,
     read: bool,
@@ -1111,8 +1111,9 @@ mod fast_timestamp_tests {
 // of the sqlx worker thread: no channel message per row, no `sqlite3_value_dup` per cell, and
 // a prepared-statement cache of its own. A statement that works for more than a few milliseconds
 // leaves the calling thread: a read with many rows goes on on a blocking thread, anything else is
-// interrupted (it then changed nothing) and runs on sqlx. Everything else (transactions, pinned connections,
-// `:memory:`, writes, errors) stays on sqlx.
+// interrupted (it then changed nothing) and runs on sqlx. The statements of a transaction run on
+// the calling thread too, on the transaction's own connection (`sqlite_link.rs`). Everything else
+// (pinned connections, `:memory:`, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
 use loco_orm_sqlite_ffi::direct::{
@@ -1542,7 +1543,7 @@ fn date_param(v: &NaiveDateTime) -> Param<'static> {
 }
 
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
-fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
+pub(super) fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
     let mut out = Vec::with_capacity(binds.len());
     for bind in binds {
         out.push(match bind {
@@ -1776,25 +1777,33 @@ impl Handle {
     }
 
     pub(crate) async fn try_direct(&self, statement: &Statement) -> Result<Option<Vec<Row>>> {
-        let Some(mut rows) = self.direct(statement).await? else {
-            return Ok(None);
-        };
-        let before = std::mem::take(&mut rows.before);
-        let mut out = Vec::new();
-        if let Some(receiver) = &statement.receiver {
-            receiver.restart();
-            for part in before {
-                rows_into(&mut out, part, statement.local);
-                receiver.take(&mut out);
-            }
-        } else {
-            for part in before {
-                rows_into(&mut out, part, statement.local);
-            }
-        }
-        rows_into(&mut out, rows, statement.local);
-        Ok(Some(out))
+        let rows = self.direct(statement).await?;
+        Ok(rows.map(|rows| gather(rows, statement)))
     }
+}
+
+/// The rows of a statement that ran on a connection of our own; its receiver, if it has one, has
+/// taken all but the last part.
+pub(super) fn gather(mut rows: Rows, statement: &Statement) -> Vec<Row> {
+    let before = std::mem::take(&mut rows.before);
+    let mut out = Vec::new();
+    if let Some(receiver) = &statement.receiver {
+        receiver.restart();
+    }
+    for part in before {
+        rows_into(&mut out, part, statement.local);
+        if let Some(receiver) = &statement.receiver {
+            receiver.take(&mut out);
+        }
+    }
+    rows_into(&mut out, rows, statement.local);
+    out
+}
+
+/// The rows a statement of the calling thread changed, as [`execute`] counts them.
+pub(super) fn changed(rows: Option<Rows>, statement: &Statement) -> u64 {
+    rows.filter(|_| crate::exec::counts_changes(statement.sql.as_str()))
+        .map_or(0, |rows| rows.changed)
 }
 
 /// What the calling thread made of a statement.

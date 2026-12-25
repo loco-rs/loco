@@ -685,16 +685,26 @@ async fn spawn_in_a_transaction_runs_on_its_pool_postgres() {
 }
 
 /// A comment naming the request makes each statement a new one, so nothing is
-/// kept prepared (as Rails does with query log tags on).
+/// kept prepared. One naming the action alone does not.
 #[tokio::test]
-async fn query_log_tags_turn_prepared_statements_off() {
-    for (tags, prepared) in [(false, true), (true, false)] {
+async fn a_request_id_in_the_query_tags_turns_prepared_statements_off() {
+    for (tags, request_id, prepared) in [
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, false),
+    ] {
         let mut config = crate::tests_cfg::config::test_config().database;
         config.uri = "sqlite::memory:".to_string();
         config.query_log_tags = tags;
+        config.query_log_request_id = request_id;
         let db = super::open(&config, &crate::clock::Clock::system())
             .await
             .expect("the database");
-        assert_eq!(db.prepared_statements_enabled(), prepared, "tags: {tags}");
+        assert_eq!(
+            db.prepared_statements_enabled(),
+            prepared,
+            "{tags} {request_id}"
+        );
     }
 }

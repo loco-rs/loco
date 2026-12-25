@@ -68,7 +68,7 @@ fn view(templates: &[(&str, &str)]) -> (TeraView, Option<tree_fs::Tree>) {
         .expect("add templates");
     (
         TeraView {
-            tera,
+            tera: tera.into(),
             default_context: tera::Context::new(),
         },
         None,

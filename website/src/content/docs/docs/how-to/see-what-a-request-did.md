@@ -51,11 +51,11 @@ database:
 ```
 
 ```sql
-SELECT .. /*action:show,controller:posts,request_id:5b0c..*/
-SELECT .. /*job:NotifySubscribersJob,request_id:5b0c..*/
+SELECT .. /*action:show,controller:posts*/
+SELECT .. /*job:NotifySubscribersJob*/
 ```
 
-A job's statements carry the id of the request that queued it. The id makes each statement's text new, so with tags on the database keeps no prepared statements, as in Rails.
+To find the statements of one request, add `query_log_request_id: true`. The comment then ends with `request_id:5b0c..`, and a job's statements carry the id of the request that queued it. The id makes each statement's text new, so the database keeps no prepared statements, and queries take longer.
 
 ## 3. Export traces
 

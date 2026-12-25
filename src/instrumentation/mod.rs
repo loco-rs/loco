@@ -23,6 +23,7 @@ mod tests;
 use std::{
     borrow::Cow,
     cell::Cell,
+    convert::Infallible,
     future::Future,
     panic::Location,
     sync::{atomic::Ordering, Arc, Mutex, Once},
@@ -34,12 +35,11 @@ use axum::{
     extract::{FromRequestParts as _, MatchedPath, RawPathParams, Request},
     http::{header, request::Parts, Extensions, HeaderMap, Method, Uri},
     response::{IntoResponse, Response},
-    routing::MethodRouter,
+    routing::{MethodRouter, Route},
 };
-use futures_util::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{Map, Value};
-use tower::ServiceExt as _;
+use tower::{layer::layer_fn, service_fn, ServiceExt as _};
 use tracing::Instrument as _;
 
 use record::Millis;
@@ -52,11 +52,8 @@ use crate::{
     config::Config,
     controller::{
         middleware::{
-            format::RespondTo,
-            method_override::Overridden,
-            remote_ip::RemoteIP,
+            format::RespondTo, method_override::Overridden, remote_ip::RemoteIP,
             request_id::LocoRequestId,
-            steps::{Next, Step, Steps},
         },
         RouteInfo,
     },
@@ -691,7 +688,18 @@ pub fn instrument<S>(
 where
     S: Clone + Send + Sync + 'static,
 {
-    method.layer(Steps::one(Action { info, siblings }))
+    let action = Arc::new(Action { info, siblings });
+    // Its future goes as it is into the box axum makes for a route's.
+    method.layer(layer_fn(move |route: Route| {
+        let action = Arc::new((action.clone(), route));
+        service_fn(move |req: Request| {
+            let action = action.clone();
+            async move {
+                let (action, route) = &*action;
+                Ok::<_, Infallible>(action.call(req, route).await)
+            }
+        })
+    }))
 }
 
 struct Action {
@@ -699,27 +707,28 @@ struct Action {
     siblings: Option<MethodRouter>,
 }
 
-impl Step for Action {
-    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+impl Action {
+    async fn call(&self, mut req: Request, route: &Route) -> Response {
         if let Some(siblings) = &self.siblings
             && req.extensions_mut().remove::<Overridden>().is_some()
         {
-            let response = siblings.clone().oneshot(req);
-            return Box::pin(async move {
-                match response.await {
-                    Ok(response) => response,
-                    Err(never) => match never {},
-                }
-            });
+            return answered(Box::pin(siblings.clone().oneshot(req)).await);
         }
         if let Some(info) = &self.info {
             req.extensions_mut().insert(info.clone());
         }
-        Box::pin(process_action(self.info.as_ref(), req, next))
+        process_action(self.info.as_ref(), req, route).await
     }
 }
 
-async fn process_action(info: Option<&RouteInfo>, req: Request, next: Next<'_>) -> Response {
+fn answered(response: std::result::Result<Response, Infallible>) -> Response {
+    match response {
+        Ok(response) => response,
+        Err(never) => match never {},
+    }
+}
+
+async fn process_action(info: Option<&RouteInfo>, req: Request, route: &Route) -> Response {
     let (mut parts, mut body) = req.into_parts();
     let path = filter::uri_parts(&parts.uri, &parts.extensions);
     let span = tracing::info_span!(
@@ -774,7 +783,15 @@ async fn process_action(info: Option<&RouteInfo>, req: Request, next: Next<'_>) 
         };
     }
     let req = Request::from_parts(parts, body);
-    let run = next.run(req).instrument(span.clone());
+    let run = route.clone().oneshot(req);
+    let run = async {
+        // Off by default: only an exporter reads it.
+        answered(if span.is_disabled() {
+            run.await
+        } else {
+            run.instrument(span.clone()).await
+        })
+    };
     #[cfg(loco_db)]
     let response = match info {
         Some(info) => sql::tagged(sql::Tagged::Route(info.clone()), run).await,
