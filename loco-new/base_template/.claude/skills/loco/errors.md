@@ -407,7 +407,7 @@ client or driver, hashing, image work, a long loop.
 | `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
 | `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
-| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` and `error_details` in the request's log line do. |
+| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |
 | `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. |
 
 ## Failures that are not your code

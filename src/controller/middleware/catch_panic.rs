@@ -20,7 +20,7 @@ use crate::{
         IntoResponse,
     },
     errors,
-    instrumentation::scrub,
+    instrumentation::{self, scrub},
     Result,
 };
 
@@ -39,9 +39,12 @@ fn handle_panic(err: Box<dyn std::any::Any + Send + 'static>) -> axum::response:
     let err =
         scrub::panic_message(&*err).map_or_else(|| "no error details".to_string(), scrub::text);
 
-    tracing::error!(err.msg = err, "server_panic");
-
-    errors::Error::InternalServerError.into_response()
+    if instrumentation::readers_of_an_error(true).event {
+        tracing::error!(err.msg = err, "server_panic");
+    }
+    let response = errors::Error::InternalServerError.into_response();
+    instrumentation::panicked(&err);
+    response
 }
 
 impl MiddlewareLayer for CatchPanic {
