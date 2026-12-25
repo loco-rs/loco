@@ -552,14 +552,14 @@ where
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
+    let mut statement = statement;
+    let receiver = statement.receiver.take();
     let query = prepare(statement)?;
     let started = std::time::Instant::now();
-    let rows =
-        super::read_all!(query.fetch(executor)).map_err(|e| failed(e, &sql, read, started))?;
-    Ok(rows
-        .into_iter()
-        .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
-        .collect())
+    super::read_all!(query.fetch(executor), receiver, |row| {
+        Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)
+    })
+    .map_err(|e| failed(e, &sql, read, started))
 }
 
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the

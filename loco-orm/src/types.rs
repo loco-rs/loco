@@ -1486,10 +1486,10 @@ pub trait Nullability: Send + Sync + 'static {
     /// Nullable when either side is.
     type Or<O: Nullability>: Nullability;
     /// `T` or `Option<T>`.
-    type Wrap<T>;
+    type Wrap<T: Send + 'static>: Send + 'static;
     /// Turn a decoded value into the wrapped form; `None` when NULL is not allowed.
     #[doc(hidden)]
-    fn wrap<T>(value: Option<T>) -> Option<Self::Wrap<T>>;
+    fn wrap<T: Send + 'static>(value: Option<T>) -> Option<Self::Wrap<T>>;
 }
 
 /// The expression is never NULL.
@@ -1502,8 +1502,8 @@ pub struct Nullable;
 impl Nullability for NotNull {
     const NULLABLE: bool = false;
     type Or<O: Nullability> = O;
-    type Wrap<T> = T;
-    fn wrap<T>(value: Option<T>) -> Option<T> {
+    type Wrap<T: Send + 'static> = T;
+    fn wrap<T: Send + 'static>(value: Option<T>) -> Option<T> {
         value
     }
 }
@@ -1511,8 +1511,8 @@ impl Nullability for NotNull {
 impl Nullability for Nullable {
     const NULLABLE: bool = true;
     type Or<O: Nullability> = Self;
-    type Wrap<T> = Option<T>;
-    fn wrap<T>(value: Option<T>) -> Option<Option<T>> {
+    type Wrap<T: Send + 'static> = Option<T>;
+    fn wrap<T: Send + 'static>(value: Option<T>) -> Option<Option<T>> {
         Some(value)
     }
 }

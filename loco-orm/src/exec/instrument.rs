@@ -1019,6 +1019,7 @@ impl Hooks {
             lock_wait: None,
             label: statement.label,
             transaction: None,
+            receiver: statement.receiver.clone(),
             trace: Some(Box::new(Trace {
                 source: super::erased::current_source(),
                 span: tracing::info_span!(
@@ -1085,6 +1086,7 @@ impl Hooks {
             lock_wait: None,
             label: None,
             transaction: None,
+            receiver: None,
             trace: super::erased::current_source().map(|at| {
                 Box::new(Trace {
                     source: Some(at),
@@ -1106,6 +1108,7 @@ pub struct Pending {
     lock_wait: Option<Duration>,
     label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
+    receiver: Option<super::receive::Receiver>,
     /// Boxed, so a statement's future grows by one pointer whether or not anything listens.
     trace: Option<Box<Trace>>,
 }
@@ -1163,7 +1166,13 @@ impl Pending {
 
     pub fn fetched<T>(self, result: &Result<Vec<T>>) -> Option<Error> {
         self.emit(match result {
-            Ok(rows) => Outcome::Returned(u64::try_from(rows.len()).unwrap_or(u64::MAX)),
+            Ok(rows) => {
+                let taken = self
+                    .receiver
+                    .as_ref()
+                    .map_or(0, |receiver| receiver.taken());
+                Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
+            }
             Err(error) => Outcome::Failed(error),
         })
     }
