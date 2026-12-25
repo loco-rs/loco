@@ -62,6 +62,13 @@ impl Watch {
         self.tired.set(false);
     }
 
+    /// The statement is not to be interrupted at all, as if its commit had begun: it is short, and
+    /// SQLite would roll back the transaction it is part of.
+    #[inline]
+    pub fn whole(&self) {
+        self.committing.set(true);
+    }
+
     /// The statement goes on without a budget, until the returned guard is dropped.
     pub fn unhurried(&self) -> StopOnDrop {
         let stop = Arc::new(AtomicBool::new(false));

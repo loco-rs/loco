@@ -354,6 +354,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- SQLite: when the database itself rolls a transaction back (a full disk, an I/O error, `INSERT OR ROLLBACK`, `RAISE(ROLLBACK)`), every later statement of that transaction and its `commit()` fail with the first error, and `after_commit` does not run. The later statements used to be stored on their own. The same goes for a transaction you ended with a raw `COMMIT` or `ROLLBACK`.
+- SQLite: the short statements of a transaction run on the calling thread, as single statements do, when the file is in WAL mode with `synchronous` at `normal` or `off`. Long ones, and ones that meet a lock, still run on the connection's own thread.
 - A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
 - `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.

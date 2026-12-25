@@ -70,6 +70,12 @@ pub fn interrupt(token: i64) -> bool {
     true
 }
 
+/// Use the connection with this token, which cannot close meanwhile. `None` when it is closed.
+pub(crate) fn with_open<T>(token: i64, work: impl FnOnce(*mut sqlite3) -> T) -> Option<T> {
+    let open = open();
+    open.get(&token).map(|db| work(*db as *mut sqlite3))
+}
+
 /// The auto-extension entry point: gives the connection its token.
 ///
 /// # Safety

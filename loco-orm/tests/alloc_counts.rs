@@ -202,7 +202,11 @@ fn sqlite_statements_allocate_little() {
             find: 10,
             create: 17,
             update: 11,
-            block: 157,
+            block: if cfg!(loco_orm_sqlite_worker) {
+                157
+            } else {
+                101
+            },
             bulk_row_tenths: 40,
             logged: [5, 9, 20],
             held: 300,

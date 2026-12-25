@@ -10,9 +10,14 @@
 //! then stops at its next row and can go on elsewhere ([`ReadConn::try_query`]), and one that has
 //! no row to stop at is interrupted, which is a failure like any other. `lock_handle()` is NOT
 //! used: it deadlocks under repeated use.
+//!
+//! [`Attached`] does the same on a connection of sqlx, for a transaction, while its worker rests.
+
+mod attached;
 
 pub use crate::watch::StopOnDrop;
 use crate::watch::{self, Watch};
+pub use attached::Attached;
 use libsqlite3_sys as ffi;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
@@ -116,6 +121,8 @@ pub struct Fallback;
 /// A read-only connection to a database file, with a prepared-statement cache.
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
+    /// The connection is one of sqlx, which closes it ([`Attached`]).
+    attached: bool,
     writable: bool,
     path: std::path::PathBuf,
     /// Shared with the callbacks of `db`; from `Box::into_raw`, freed once `db` is closed.
@@ -360,6 +367,7 @@ impl ReadConn {
         }
         let mut conn = Self {
             db,
+            attached: false,
             writable,
             path: path.to_owned(),
             watch: Box::into_raw(Box::default()),
@@ -537,7 +545,12 @@ impl ReadConn {
         let read_only = unsafe { ffi::sqlite3_stmt_readonly(raw) } != 0;
         // SAFETY: `raw` is live.
         let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(raw) }).unwrap_or(0);
-        if self.writable == read_only || (read_only && ncols == 0) {
+        let fits = if self.attached {
+            self.fits(sql, read_only)
+        } else {
+            self.writable != read_only
+        };
+        if !fits || (read_only && ncols == 0) {
             return Err(fail(guard));
         }
         // SAFETY: `raw` is live.
@@ -670,14 +683,11 @@ impl ReadConn {
             part: Part::with_capacity([cells, text.min(PART_BYTES), bytes.min(PART_BYTES)]),
             reshaped: false,
         };
-        let out = bind(p.stmt, params, keep).and_then(|()| {
-            run(
-                p,
-                &mut gathered,
-                true,
-                (!self.writable).then(|| self.watch()),
-            )
-        });
+        if self.attached && p.writes {
+            self.watch().whole();
+        }
+        let out = bind(p.stmt, params, keep)
+            .and_then(|()| run(p, &mut gathered, true, (!p.writes).then(|| self.watch())));
         if matches!(out, Ok(false)) {
             self.paused = Some(Box::new(Paused {
                 slot,
@@ -764,7 +774,11 @@ impl Drop for ReadConn {
         // SAFETY: all statements are finalized above, so close cannot fail with BUSY. `watch` came
         // from `Box::into_raw`, and the closed connection calls it no more.
         unsafe {
-            ffi::sqlite3_close(self.db);
+            if self.attached {
+                self.unwatch();
+            } else {
+                ffi::sqlite3_close(self.db);
+            }
             drop(Box::from_raw(self.watch));
         }
     }
