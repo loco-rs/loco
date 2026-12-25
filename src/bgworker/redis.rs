@@ -1880,7 +1880,7 @@ impl QueueProvider for RedisQueue {
         Ok(())
     }
 
-    fn jobs_added(&self, count: usize) {
+    fn jobs_added(&self, count: usize, _tags: Option<&[String]>) {
         self.wake.jobs(count);
     }
 

@@ -398,6 +398,7 @@ queue:
   connect_timeout: 5000                 # optional, default 5000 (ms)
   idle_timeout: 300000                     # optional, default 300000 (ms)
   poll_interval_sec: 1                  # optional, default 1
+  enable_listen_notify: true            # optional, default true — hear of jobs from other processes at once
   num_workers: 2                        # optional, default 2
   # process:                            # optional — workers that die or stop
   #   heartbeat_interval_seconds: 60    # optional, default 60
@@ -417,7 +418,7 @@ queue:
   kind: Sqlite
   uri: sqlite://...
   poll_interval_sec: 1                  # optional, default 1 (own default fn)
-  # ...remaining keys identical to Postgres, including the optional `process`, `reaper` and `retention`
+  # ...remaining keys identical to Postgres except `enable_listen_notify`, including the optional `process`, `reaper` and `retention`
 ```
 
 | Key | Type | Required? | Notes |
@@ -439,13 +440,14 @@ queue:
 | `queue.connect_timeout` | `u64` (ms) | optional, default `5000` (`db_connect_timeout()`) | `queue.rs:46-47` |
 | `queue.idle_timeout` | `u64` (ms) | optional, default `300000` (`db_idle_timeout()`) | `queue.rs:49-50` |
 | `queue.poll_interval_sec` | `u32` | optional, default `1` (`pgq_poll_interval()`) | `queue.rs:52-53` |
+| `queue.enable_listen_notify` | `bool` | optional, default `true` | Postgres only. Workers hear of jobs queued by other processes through `LISTEN`/`NOTIFY`, for one more connection per worker process. See [the Postgres queue](/docs/how-to/choose-queue-backend#postgres) |
 | `queue.num_workers` | `u32` | optional, default `2` | `queue.rs:55-56` |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | `queue.rs:57-59`. See below |
 | `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | Postgres and Sqlite only. See below |
 | **Sqlite** (`SqliteQueueConfig`, `queue.rs:59-86`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
-| — | otherwise identical fields to Postgres, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
+| — | otherwise identical fields to Postgres except `enable_listen_notify`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
 | **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes and recovery of the jobs of a dead one. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
 | `queue.process.heartbeat_interval_seconds` | `u64` | optional, default `60` | Seconds between two heartbeats of a worker process. Each one also looks for dead processes |
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |

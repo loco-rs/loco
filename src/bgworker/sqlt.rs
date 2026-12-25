@@ -283,7 +283,7 @@ impl QueueProvider for SqliteQueue {
         Ok(Some(ids))
     }
 
-    fn jobs_added(&self, count: usize) {
+    fn jobs_added(&self, count: usize, _tags: Option<&[String]>) {
         self.wake.jobs(count);
     }
 

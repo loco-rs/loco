@@ -605,12 +605,12 @@ pub trait QueueProvider: Send + Sync {
         Ok(())
     }
 
-    /// Told by [`Queue`] once `count` jobs that are due have been queued, so that
-    /// workers this provider runs in the same process need not wait for their
-    /// next look at the queue.
+    /// Told by [`Queue`] once `count` jobs that are due have been queued with
+    /// `tags`, so that workers need not wait for their next look at the queue.
+    /// Must return at once.
     ///
     /// The default does nothing: the jobs are found by polling.
-    fn jobs_added(&self, _count: usize) {}
+    fn jobs_added(&self, _count: usize, _tags: Option<&[String]>) {}
 
     /// Queues `jobs` as part of the open transaction `tx` and answers their
     /// ids in order, or `None` when `tx` is not on the database this queue
@@ -1074,8 +1074,9 @@ impl Queue {
         } else {
             jobs
         };
+        let added = tags.clone();
         let ids = self.0.enqueue_batch(class, queue, jobs, tags).await?;
-        self.0.jobs_added(ids.len());
+        self.0.jobs_added(ids.len(), added.as_deref());
         Ok(ids)
     }
 
@@ -1103,8 +1104,9 @@ impl Queue {
             job
         };
         let due = usize::from(job.is_due());
+        let tags = job.tags.clone();
         let id = enqueue_one(&*self.0, job).await?;
-        self.0.jobs_added(due);
+        self.0.jobs_added(due, tags.as_deref());
         Ok(id)
     }
 
@@ -1497,6 +1499,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             reaper: _,
             process: _,
             retention: _,
+            enable_listen_notify: _,
         }) => {
             if *dangerously_flush {
                 tracing::warn!("Flush mode enabled - clearing all jobs from queue");
