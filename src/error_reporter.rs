@@ -90,7 +90,7 @@ impl ErrorSink for LogSink {
             tracing::error!(
                 error.msg = %report.message,
                 error.details = %report.details,
-                context = %serde_json::Value::Object(report.context.clone()),
+                context = %serde_json::to_string(&report.context).unwrap_or_default(),
                 "error_report"
             );
         }
@@ -100,8 +100,9 @@ impl ErrorSink for LogSink {
 /// `ctx.errors`: clones share their sinks.
 #[derive(Clone)]
 pub struct ErrorReporter {
-    enabled: Arc<Vec<String>>,
-    sinks: Arc<RwLock<Vec<Arc<dyn ErrorSink>>>>,
+    enabled: Arc<[String]>,
+    /// Those `enabled` names. A report takes the list and runs without the lock.
+    sinks: Arc<RwLock<Arc<[Arc<dyn ErrorSink>]>>>,
 }
 
 impl Default for ErrorReporter {
@@ -122,18 +123,25 @@ impl ErrorReporter {
     /// A reporter sending to the sinks named in `enabled`; `log` is built in.
     #[must_use]
     pub fn new(enabled: Vec<String>) -> Self {
-        Self {
-            enabled: Arc::new(enabled),
-            sinks: Arc::new(RwLock::new(vec![Arc::new(LogSink)])),
-        }
+        let reporter = Self {
+            enabled: enabled.into(),
+            sinks: Arc::new(RwLock::new(Arc::new([]))),
+        };
+        reporter.register(LogSink);
+        reporter
     }
 
     /// Add a sink. It receives reports when `errors.sinks` names it.
     pub fn register(&self, sink: impl ErrorSink) {
-        self.sinks
+        if !self.enabled.iter().any(|name| name == sink.name()) {
+            return;
+        }
+        let mut sinks = self
+            .sinks
             .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(Arc::new(sink));
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let sink: Arc<dyn ErrorSink> = Arc::new(sink);
+        *sinks = sinks.iter().cloned().chain([sink]).collect();
     }
 
     /// Report an error the app rescued.
@@ -189,10 +197,47 @@ impl ErrorReporter {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        for sink in sinks {
-            if self.enabled.iter().any(|name| name == sink.name()) {
-                sink.report(report);
-            }
+        for sink in &*sinks {
+            sink.report(report);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    use super::*;
+
+    struct Counting(&'static str, Arc<AtomicUsize>);
+
+    impl ErrorSink for Counting {
+        fn name(&self) -> &'static str {
+            self.0
+        }
+
+        fn report(&self, _: &ErrorReport) {
+            self.1.fetch_add(1, Relaxed);
+        }
+    }
+
+    #[test]
+    fn a_report_reaches_the_sinks_named_without_copying_the_list() {
+        let reporter = ErrorReporter::new(vec!["sentry".to_string()]);
+        let (named, other) = (Arc::default(), Arc::default());
+        reporter.register(Counting("other", Arc::clone(&other)));
+        // A clone made before a sink is added has it too.
+        let clone = reporter.clone();
+        reporter.register(Counting("sentry", Arc::clone(&named)));
+
+        let report = ErrorReport {
+            message: String::new(),
+            details: String::new(),
+            context: Context::new(),
+            handled: true,
+        };
+        let sent = allocation_counter::measure(|| clone.send(&report));
+        assert_eq!((named.load(Relaxed), other.load(Relaxed)), (1, 0));
+        assert_eq!(sent.count_total, 0);
     }
 }

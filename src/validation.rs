@@ -8,8 +8,11 @@
 //! `model.save(&db).await?` in a handler answers `422` with the same body.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
-use validator::ValidationErrors;
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, HashMap},
+};
+use validator::{ValidationErrors, ValidationErrorsKind};
 
 /// One failed rule on one field: its code, an optional message and the rule's
 /// parameters. Rendered in the `422` body of a failed validation.
@@ -29,23 +32,28 @@ pub struct ModelValidationErrors {
 
 impl From<ValidationErrors> for ModelValidationErrors {
     fn from(value: ValidationErrors) -> Self {
-        let mut map: BTreeMap<String, Vec<ValidationError>> = BTreeMap::new();
-        for (field, errs) in &value.field_errors() {
-            let mut list: Vec<ValidationError> = Vec::with_capacity(errs.len());
-            for err in *errs {
-                let mut params: HashMap<String, serde_json::Value> = HashMap::new();
-                for (k, v) in &err.params {
-                    params.insert(k.to_string(), v.clone());
-                }
-                list.push(ValidationError {
-                    code: err.code.to_string(),
-                    message: err.message.as_ref().map(std::string::ToString::to_string),
-                    params,
+        // Moved: `params` holds the whole refused input.
+        let errors = value
+            .into_errors()
+            .into_iter()
+            .filter_map(|(field, kind)| match kind {
+                ValidationErrorsKind::Field(errors) => Some((field, errors)),
+                ValidationErrorsKind::Struct(_) | ValidationErrorsKind::List(_) => None,
+            })
+            .map(|(field, errors)| {
+                let errors = errors.into_iter().map(|err| ValidationError {
+                    code: err.code.into_owned(),
+                    message: err.message.map(Cow::into_owned),
+                    params: err
+                        .params
+                        .into_iter()
+                        .map(|(name, value)| (name.into_owned(), value))
+                        .collect(),
                 });
-            }
-            map.insert((*field).to_string(), list);
-        }
-        Self { errors: map }
+                (field.into_owned(), errors.collect())
+            })
+            .collect();
+        Self { errors }
     }
 }
 
@@ -262,6 +270,22 @@ mod tests {
     pub struct TestValidator {
         #[validate(length(min = 4, message = "Invalid min characters long."))]
         pub name: String,
+    }
+
+    #[test]
+    fn the_refused_input_is_moved_not_copied() {
+        let converted = |len: usize| {
+            let mut errors = validator::ValidationErrors::new();
+            let mut error = validator::ValidationError::new("length");
+            error.add_param("value".into(), &"x".repeat(len));
+            errors.add("name", error);
+            allocation_counter::measure(|| {
+                let errors = ModelValidationErrors::from(errors);
+                assert_eq!(errors.errors["name"][0].params.len(), 1);
+            })
+            .bytes_total
+        };
+        assert_eq!(converted(1), converted(100_000));
     }
 
     // Custom validator example without the `validator` crate
