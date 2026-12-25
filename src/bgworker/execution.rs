@@ -31,7 +31,7 @@ pub fn queued_by<F: Future>(
 pub fn request_id() -> Option<Arc<str>> {
     QUEUED_BY
         .try_with(Clone::clone)
-        .unwrap_or_else(|_| instrumentation::served_request_id().map(Into::into))
+        .unwrap_or_else(|_| instrumentation::served_request_id())
 }
 
 /// One run of a job.

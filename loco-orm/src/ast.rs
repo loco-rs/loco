@@ -1,6 +1,8 @@
 //! Loco's own query representation. `render` turns it into SQL; nothing here names
 //! sea-query or sqlx.
 
+use loco_orm_macros::SharedClone;
+
 use crate::types::{Bind, LogicalType};
 
 pub mod ddl;
@@ -232,7 +234,7 @@ pub enum FrameBound {
 }
 
 /// `OVER (PARTITION BY … ORDER BY … frame)`.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(SharedClone, Debug, PartialEq, Default)]
 pub struct WindowAst {
     pub partition: Vec<Node>,
     pub order: Vec<OrderAst>,
@@ -255,7 +257,7 @@ pub enum GroupingKind {
 }
 
 /// An expression node.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 pub enum Node {
     Column {
         table: &'static str,
@@ -769,7 +771,7 @@ pub enum Nulls {
 }
 
 /// One `ORDER BY` term.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 pub struct OrderAst {
     pub expr: Node,
     pub desc: bool,
@@ -780,7 +782,7 @@ pub struct OrderAst {
 }
 
 /// One join.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct JoinAst {
     pub left: bool,
@@ -836,7 +838,7 @@ pub enum SetOp {
 }
 
 /// A common table expression: `name (columns) AS (query)`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 pub struct CteAst {
     pub name: &'static str,
     pub columns: Vec<&'static str>,
@@ -851,7 +853,7 @@ pub struct CteAst {
 }
 
 /// A `SELECT`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct SelectAst {
     pub table: &'static str,
@@ -972,7 +974,7 @@ pub struct SelectAst {
 
 /// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
 /// the link before it produced.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 pub struct DisabledLink {
     pub table: &'static str,
     /// The columns compared with the ids (the link's `to` side).
@@ -987,7 +989,7 @@ pub struct DisabledLink {
 }
 
 /// The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`]).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 pub struct DisabledJoins {
     pub links: Vec<DisabledLink>,
     /// The owner's value of the first link's column.

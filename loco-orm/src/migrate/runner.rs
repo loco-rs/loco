@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use loco_orm_macros::boxed;
+
 use super::data::{DataStep, Work};
 use super::live::Dependents;
 use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
@@ -15,7 +17,7 @@ use crate::ast::ddl::DdlOp;
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result, Violation};
-use crate::exec::{Connection, Db, Executor};
+use crate::exec::{Connection, Db, Erased, Executor};
 use crate::render::ddl::quote;
 use crate::render::quote::text;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
@@ -728,6 +730,7 @@ impl AdvisoryLock {
     }
 
     /// Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held.
+    #[boxed]
     pub async fn release(&self) -> Result<bool> {
         self.0.unlock().await
     }
@@ -1117,6 +1120,7 @@ impl<'a> Migrator<'a> {
     ///
     /// # Errors
     /// `Error::Unsupported` where there are no advisory locks (SQLite), or the database's.
+    #[boxed]
     pub async fn advisory_lock_id(&self) -> Result<i64> {
         self.with_advisory_lock(async |lock| {
             if lock.0.dialect == Dialect::Postgres {
@@ -1132,6 +1136,7 @@ impl<'a> Migrator<'a> {
     }
 
     /// Apply every pending migration, in version order.
+    #[boxed]
     pub async fn up(&self) -> Result<Vec<Applied>> {
         self.with_session(async |s| self.up_in(s, i64::MAX, None).await)
             .await
@@ -1140,6 +1145,7 @@ impl<'a> Migrator<'a> {
     /// Apply every pending migration with a version ≤ `version`. `version` must be
     /// `0` or a migration in the code, else `Error::UnknownMigrationVersion` (Rails
     /// `db:migrate VERSION=x`).
+    #[boxed]
     pub async fn up_to(&self, version: i64) -> Result<Vec<Applied>> {
         self.target(version)?;
         self.with_session(async |s| self.up_in(s, version, None).await)
@@ -1173,6 +1179,7 @@ impl<'a> Migrator<'a> {
     }
 
     /// Revert the last `steps` applied migrations.
+    #[boxed]
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>> {
         self.with_session(async |s| self.down_in(s, Some(steps as usize), i64::MIN, None).await)
             .await
@@ -1181,6 +1188,7 @@ impl<'a> Migrator<'a> {
     /// Revert every applied migration with a version > `version`; `down_to(0)`
     /// reverts them all. `version` must be `0` or a migration in the code, else
     /// `Error::UnknownMigrationVersion`.
+    #[boxed]
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>> {
         self.target(version)?;
         self.with_session(async |s| self.down_in(s, None, version, None).await)
@@ -1191,6 +1199,7 @@ impl<'a> Migrator<'a> {
     /// `db:migrate:up VERSION=x` / `db:migrate:down VERSION=x`). `None` when it is
     /// already in that state. A version that is not in the code, `0` included, is
     /// `Error::UnknownMigrationVersion`.
+    #[boxed]
     pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>> {
         let entries = self.entries()?;
         let Some(entry) = entries.iter().find(|e| e.version == version) else {
@@ -1211,6 +1220,7 @@ impl<'a> Migrator<'a> {
     /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
     /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema. It reads
     /// only, and does not wait for another process that is migrating.
+    #[boxed]
     pub async fn check_pending(&self) -> Result<()> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
@@ -1239,6 +1249,7 @@ impl<'a> Migrator<'a> {
     }
 
     /// Revert the last `steps` migrations, then apply them again.
+    #[boxed]
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
             let mut out = self
@@ -1253,6 +1264,7 @@ impl<'a> Migrator<'a> {
 
     /// Drop everything migrations can create in the database (PostgreSQL: in the current
     /// schema, except what an extension owns), then apply every migration.
+    #[boxed]
     pub async fn reset(&self) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
             self.drop_everything(s).await?;
@@ -1267,6 +1279,7 @@ impl<'a> Migrator<'a> {
     /// pending. A schema that names none records every migration. The schema runs as one
     /// migration under the latest version it records (version `0` when there are none); the
     /// result is that one run.
+    #[boxed]
     pub async fn load_schema(&self, schema: fn(&mut Schema)) -> Result<Vec<Applied>> {
         let versions = schema_versions(schema);
         let loader = self.loader(schema, versions)?;
@@ -1288,6 +1301,7 @@ impl<'a> Migrator<'a> {
     /// missing or empty: nothing tells what ran on it. `own_tables` are tables that do not
     /// count (a queue that keeps its table in the same database). Nothing is changed then,
     /// nor when `schema` does not say which migrations it holds ([`Schema::versions`]).
+    #[boxed]
     pub async fn prepare(
         &self,
         schema: Option<fn(&mut Schema)>,
@@ -1440,11 +1454,13 @@ impl<'a> Migrator<'a> {
 
     /// The table `db:migrate:status` prints: a header, a rule, and one line per
     /// migration (`Status`'s `Display`).
+    #[boxed]
     pub async fn status_table(&self) -> Result<String> {
         Ok(Status::table(&self.status().await?))
     }
 
     /// Every migration in the code or the database, in version order.
+    #[boxed]
     pub async fn status(&self) -> Result<Vec<Status>> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
@@ -1492,6 +1508,7 @@ impl<'a> Migrator<'a> {
     /// The highest version recorded as applied in `schema_migrations` (Rails
     /// `current_version`), whether or not it is still in the code; `None` when nothing
     /// is applied. A dirty row is not applied and does not count.
+    #[boxed]
     pub async fn current_version(&self) -> Result<Option<i64>> {
         self.with_rows(|rows| {
             Ok(rows
@@ -1505,6 +1522,7 @@ impl<'a> Migrator<'a> {
 
     /// Clear a dirty row after fixing the database by hand: `Mark::Applied` keeps the
     /// migration as applied, `Mark::Reverted` forgets it.
+    #[boxed]
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()> {
         self.with_session(async |s| {
             let rows = s.rows().await?;
@@ -1830,7 +1848,7 @@ impl<'a> Migrator<'a> {
     ) -> Result<()> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
         for table in catalog.unknown_rebuilds(steps) {
-            if let Some(live) = super::live::read(&s.conn, &table).await? {
+            if let Some(live) = super::live::read(Erased::new(&s.conn), &table).await? {
                 catalog.adopt(live.def, live.indexes);
             }
         }
@@ -1858,7 +1876,7 @@ impl<'a> Migrator<'a> {
     ) -> Result<Cow<'s, str>> {
         let mut out = Cow::Borrowed(sql);
         for (_, fk) in op.named_keys.iter().filter(|(i, _)| *i == at) {
-            let held = super::reflect::SchemaReader::internal(&s.conn)
+            let held = super::reflect::SchemaReader::internal(Erased::new(&s.conn))
                 .foreign_keys(&fk.table)
                 .await?;
             if held.iter().any(|k| k.name.as_ref() == Some(&fk.name)) {
@@ -1934,7 +1952,7 @@ impl<'a> Migrator<'a> {
                     self.run_step(s, entry, step, &mut clocks).await?;
                 }
                 if let Some(rebuild) = op.rebuilds.iter().find(|r| r.first == at) {
-                    dependents = Dependents::of(&s.conn, &rebuild.table).await?;
+                    dependents = Dependents::of(Erased::new(&s.conn), &rebuild.table).await?;
                     statements += dependents.drops().len() + dependents.creates().len();
                     for sql in dependents.drops() {
                         s.execute(sql).await?;

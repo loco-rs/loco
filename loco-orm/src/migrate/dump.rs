@@ -11,6 +11,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
+use loco_orm_macros::boxed;
+
 use super::dump_objects::{relation_key, DumpObject};
 use super::reflect::{
     strip_comments, unquote, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable,
@@ -18,7 +20,7 @@ use super::reflect::{
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
-use crate::exec::{Db, Executor};
+use crate::exec::{Db, Erased, Executor};
 use crate::render::quote::{ident, table as quote_table};
 use crate::render::reflect::{statement, Reflect};
 
@@ -338,6 +340,7 @@ struct SqliteTable {
 impl Db {
     /// Read the schema (`SchemaDump`): tables in name order, each with its columns in
     /// table order, indexes and constraints in name order.
+    #[boxed]
     pub async fn dump_schema(&self, options: &DumpOptions) -> Result<SchemaDump> {
         let mut dump = self.dump_schemas(options).await?;
         if !options.versions {
@@ -387,7 +390,7 @@ impl Db {
             .clone()
             .filter(|_| self.dialect() == Dialect::Postgres)
         else {
-            let mut dump = dump_on(self, options, None).await?;
+            let mut dump = dump_on(Erased::new(self), options, None).await?;
             dump.settle_keys();
             dump.name_unlogged();
             return Ok(dump);
@@ -420,7 +423,7 @@ impl Db {
                     crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
                         .__in_run(tx)
                         .await?;
-                    dump_on(tx, options, qualify.then_some(name.as_str())).await
+                    dump_on(Erased::new(tx), options, qualify.then_some(name.as_str())).await
                 })
                 .await?;
             if name != "public" {
@@ -445,7 +448,7 @@ impl Db {
         }
         let mut dump = match merged {
             Some(dump) => dump,
-            None => dump_on(self, options, None).await?,
+            None => dump_on(Erased::new(self), options, None).await?,
         };
         if qualify && !options.partial {
             dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
@@ -481,6 +484,7 @@ impl Db {
 
     /// The `schema_migrations` versions as the statement that restores them, newest
     /// first; empty when nothing is applied (Rails `dump_schema_versions`).
+    #[boxed]
     pub async fn dump_schema_versions(&self) -> Result<String> {
         let Some(sql) = statement(self.dialect(), Reflect::Versions) else {
             return Ok(String::new());
@@ -509,6 +513,7 @@ impl Db {
     }
 
     /// Every table name, in order (what `Reflect::Tables` lists).
+    #[boxed]
     pub(super) async fn table_names(&self) -> Result<Vec<String>> {
         self.schema().tables().await
     }
@@ -1535,8 +1540,8 @@ const fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
 
 /// The dump of the database `exec` is on: of its current schema on PostgreSQL. `part` is that
 /// schema when it is one of several, whose names are then written with it.
-async fn dump_on<E: Executor>(
-    exec: &E,
+async fn dump_on(
+    exec: Erased<'_>,
     options: &DumpOptions,
     part: Option<&str>,
 ) -> Result<SchemaDump> {
@@ -1657,9 +1662,9 @@ fn sqlite_only(sql: &str) -> bool {
 }
 
 impl SchemaDump {
-    async fn read_postgres_objects<E: Executor>(
+    async fn read_postgres_objects(
         &mut self,
-        exec: &E,
+        exec: Erased<'_>,
         options: &DumpOptions,
         part: Option<&str>,
     ) -> Result<()> {
@@ -1701,7 +1706,7 @@ impl SchemaDump {
                 vec![name.to_owned()]
             }
             None => crate::raw::query::<(String,)>("SELECT unnest(current_schemas(false))::text")
-                .__in_all(exec)
+                .__in_all(&exec)
                 .await?
                 .into_iter()
                 .map(|r| r.0)
@@ -1731,11 +1736,7 @@ impl SchemaDump {
         Ok(())
     }
 
-    async fn read_sqlite_objects<E: Executor>(
-        &mut self,
-        exec: &E,
-        options: &DumpOptions,
-    ) -> Result<()> {
+    async fn read_sqlite_objects(&mut self, exec: Erased<'_>, options: &DumpOptions) -> Result<()> {
         let schema = exec.schema();
         let statements = schema.sqlite_statements().await?;
         // Triggers, each with the table or view it is on.

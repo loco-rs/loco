@@ -1,6 +1,8 @@
 //! A migration outside a transaction that stopped half way: what it did, what is left of it, and
 //! the invalid indexes a failed `CREATE INDEX CONCURRENTLY` leaves behind.
 
+use loco_orm_macros::boxed;
+
 use super::{Migrator, Session};
 use crate::error::{Dialect, Result};
 use crate::migrate::Direction;
@@ -35,6 +37,7 @@ impl Migrator<'_> {
     /// # Errors
     ///
     /// When the database cannot be read, or the migration cannot be run in `direction`.
+    #[boxed]
     pub async fn stopped(&self, direction: Direction) -> Result<Option<StoppedMigration>> {
         let entries = self.entries()?;
         self.with_session(async |s| {
@@ -87,6 +90,7 @@ impl Migrator<'_> {
     /// # Errors
     ///
     /// When an index cannot be dropped.
+    #[boxed]
     pub async fn drop_invalid_indexes(&self, stopped: &StoppedMigration) -> Result<()> {
         self.with_session(async |s| {
             for index in &stopped.invalid_indexes {

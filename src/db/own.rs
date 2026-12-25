@@ -58,6 +58,12 @@ pub fn runs_on(db: &Db) -> bool {
     in_scope_of(db) && (!db.is_pinned() || in_block())
 }
 
+/// [`runs_on`] for the code that runs in `scope`.
+pub fn runs_in(scope: &Db, db: &Db) -> bool {
+    scope.pool_id(Role::Writing) == db.pool_id(Role::Writing)
+        && (!db.is_pinned() || scope.transaction_uuid().is_some())
+}
+
 /// Whether the current task's scope is on `db`'s pool, in a transaction block
 /// or not. A task in no scope at all is not.
 fn in_scope_of(db: &Db) -> bool {

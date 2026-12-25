@@ -100,3 +100,43 @@ async fn run_in(tx: &Transaction<'_>) {
         .await
         .unwrap();
 }
+
+/// Takes every span and event, and keeps none.
+struct Everything;
+
+impl tracing::Subscriber for Everything {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, _: &tracing::Event<'_>) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+#[tokio::test]
+async fn a_tracing_subscriber_does_not_ask_for_the_details() {
+    for db in shops("own_qe_traced").await {
+        let said = Arc::new(Mutex::new(Vec::new()));
+        let to = said.clone();
+        db.on_statement_when(
+            || false,
+            move |event| {
+                to.lock()
+                    .unwrap()
+                    .push((event.binds().len(), event.source().is_some()));
+            },
+        );
+        let _guard = tracing::subscriber::set_default(Everything);
+        Shop::filter(Shop::name.eq("a"))
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(*said.lock().unwrap(), [(0, false)]);
+    }
+}

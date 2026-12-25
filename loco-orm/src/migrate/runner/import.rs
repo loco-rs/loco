@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use loco_orm_macros::boxed;
+
 use super::{ledger_ddl, Entry, Migrator, Recorded, Session};
 use crate::error::{Dialect, Error, Result};
 use crate::render::ddl::quote;
@@ -222,6 +224,7 @@ impl Session {
 
     /// Whether the ledger table is where it would be created: on PostgreSQL the first schema of
     /// the search path, not one after it (a schema per tenant has a ledger each).
+    #[boxed]
     pub(super) async fn has_ledger(&self) -> Result<bool> {
         if self.dialect == Dialect::Sqlite {
             return self.has_table(&self.table).await;
@@ -261,6 +264,7 @@ impl Session {
     }
 
     /// The ledger's rows; none when the ledger does not exist yet.
+    #[boxed]
     pub(super) async fn rows_if_any(&self) -> Result<BTreeMap<i64, Recorded>> {
         if self.has_ledger().await? {
             self.rows().await
@@ -314,6 +318,7 @@ impl Session {
 
     /// `Error::UnimportedMigrations` when `SeaORM` migrated this database and the ledger records
     /// none of what it applied. Only reads.
+    #[boxed]
     pub(super) async fn refuse_unimported(&self) -> Result<()> {
         let sources = self.seaorm_rows().await?;
         if sources.is_empty() {
@@ -339,6 +344,7 @@ impl Migrator<'_> {
     /// Fail with `Error::UnimportedMigrations` when `SeaORM` migrated this database (Loco 1.x) and
     /// `schema_migrations` records none of what it applied. Every other method that opens the
     /// database checks this first, before it changes anything; this one changes nothing at all.
+    #[boxed]
     pub async fn check_imported(&self) -> Result<()> {
         Self::finish(self.reader().await?, async |s| s.refuse_unimported().await).await
     }
@@ -349,11 +355,13 @@ impl Migrator<'_> {
     ///
     /// Looks at columns declared with a date, time or UUID type, so not at one declared `TEXT`.
     /// Always empty on `PostgreSQL`, and on a database without a `seaql_migrations` table.
+    #[boxed]
     pub async fn unconverted_columns(&self) -> Result<Vec<String>> {
         Self::finish(self.reader().await?, async |s| s.old_values().await).await
     }
 
     /// What [`import`](Self::import) would do. Changes nothing.
+    #[boxed]
     pub async fn import_plan(&self) -> Result<MigrationImport> {
         let entries = self.entries()?;
         self.with_unchecked_session(async |s| self.plan_in(s, &entries).await)
@@ -368,6 +376,7 @@ impl Migrator<'_> {
     /// # Errors
     /// `Error::UnmatchedMigrations` when `seaql_migrations` names a migration that is not in the
     /// code; nothing is changed then.
+    #[boxed]
     pub async fn import(&self) -> Result<MigrationImport> {
         let entries = self.entries()?;
         self.with_unchecked_session(async |s| {
