@@ -1022,6 +1022,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __as_db(&self) -> Option<&Db> {
         None
     }
+    /// The executor this one only forwards to.
+    #[doc(hidden)]
+    fn __face(&self) -> Option<&dyn DynExec> {
+        None
+    }
     /// The pool a bulk write opens its own transaction on when it needs several statements.
     /// A query cache over a pool answers it too, and empties itself first.
     #[doc(hidden)]

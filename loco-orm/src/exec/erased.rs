@@ -38,8 +38,12 @@ pub(crate) struct Erased<'a> {
 }
 
 impl<'a> Erased<'a> {
+    /// The executor behind `inner` when that is itself a face ([`Current`], another `Erased`): each
+    /// face boxes the future of every statement that goes through it.
     pub(crate) fn new(inner: &'a dyn DynExec) -> Self {
-        Self { inner }
+        Self {
+            inner: inner.dyn_face().unwrap_or(inner),
+        }
     }
 
     fn exec(&self) -> &dyn DynExec {
@@ -112,6 +116,20 @@ macro_rules! dyn_exec {
             self.slotted()
         }
     };
+    (@sig face $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $dyn(&self) -> $ret;
+    };
+    (@blanket face $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $dyn(&self) -> $ret {
+            self.$name()
+        }
+    };
+    (@to_dyn face $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $name(&self) -> $ret {
+            let inner = self.exec();
+            Some(inner.$dyn().unwrap_or(inner))
+        }
+    };
     (@sig sync $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $dyn(&self, $($arg: $t),*) -> $ret;
     };
@@ -146,6 +164,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync dialect dyn_dialect() -> Dialect;
     sync now dyn_now() -> Timestamp;
     share __share dyn_share() -> Slotted;
+    face __face dyn_face() -> Option<&dyn DynExec>;
     async __fetch dyn_fetch(statement: Statement) -> Vec<Row>;
     async __stream dyn_stream(statement: Statement) -> RowCursor;
     async __fetch_first dyn_fetch_first(statement: Statement) -> Option<Row>;
