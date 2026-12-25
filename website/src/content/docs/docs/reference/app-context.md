@@ -9,12 +9,15 @@ sidebar:
 
 ## `AppContext`
 
-Defined at `src/app.rs:257-291`:
+Its fields are those of `app::Components`, which it derefs to:
 
 ```rust
-#[derive(Clone, FromRef)]
+#[derive(Clone)]
+pub struct AppContext(Arc<Components>);
+
+#[derive(Clone)]
 #[non_exhaustive]
-pub struct AppContext {
+pub struct Components {
     pub environment: Environment,
     #[cfg(loco_db)] // a database feature is on: `sqlite` or `postgres`
     pub db: loco_rs::orm::Db,
@@ -27,12 +30,16 @@ pub struct AppContext {
     pub shared_store: Arc<SharedStore>,
     pub clock: Clock,
     pub routes: RouteTable,
+    pub errors: ErrorReporter,
 }
 ```
 
-### Derives
+### Reading, cloning and changing
 
-`#[derive(Clone, FromRef)]` (`src/app.rs:257`). `FromRef` (from `axum`) auto-generates `impl FromRef<AppContext> for <FieldType>` for each field, so a handler can extract a single field directly — e.g. `State<Db>` or `State<Arc<cache::Cache>>` — instead of always taking the whole `State<AppContext>`.
+- Read a field as `ctx.db` or `ctx.config`. Cloning the context copies one pointer, whatever the size of the config.
+- A field cannot be moved out of the context: write `ctx.config.clone()`, or borrow it.
+- With a `mut ctx`, `ctx.config.server.port = 5150` changes that context alone. Clones taken before keep their value.
+- `AppContext` implements axum's `FromRef` for the type of each field, so a handler can extract a single field directly — e.g. `State<Db>` or `State<Arc<cache::Cache>>` — instead of always taking the whole `State<AppContext>`.
 
 ### Fields
 
@@ -53,7 +60,7 @@ pub struct AppContext {
 
 ### Constructing one: `builder` / `into_builder`
 
-`AppContext` is `#[non_exhaustive]` (`src/app.rs:259`), so app code cannot write a struct literal for it and cannot use functional-update syntax (`AppContext { storage, ..ctx }`). Adding a field in a later release is therefore not a breaking change. Two constructors take its place (`src/app.rs:301-570`):
+App code cannot write a struct literal for `AppContext`, nor use functional-update syntax (`AppContext { storage, ..ctx }`). Adding a field in a later release is therefore not a breaking change. Two constructors take its place:
 
 - `AppContext::builder(environment, db, config)` — or `builder(environment, config)` without a database feature — returns an `AppContextBuilder`. The required components are arguments; `queue_provider`, `mailer`, `storage`, `cache`, `shared_store` and `clock` are setter methods, and `build()` fills any of them left unset with a no-op default (null storage driver, null cache, empty shared store, system clock).
 - `ctx.into_builder()` turns an existing context back into a builder carrying **every** component over. This is what [`Hooks::after_context`](/docs/reference/hooks) should use: starting fresh from `AppContext::builder` compiles, but silently drops whatever boot already put on the context (the mailer, the queue provider, the cache, the shared store), whereas round-tripping replaces one component and keeps the rest.
@@ -69,7 +76,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 
 ### `SharedStore` — the generic DI slot
 
-`shared_store: Arc<SharedStore>` (`src/app.rs:33-245, 272`) is a small heterogeneous store for services that don't have a dedicated `AppContext` field. Its API:
+`shared_store: Arc<SharedStore>` is a small heterogeneous store for services that don't have a dedicated `AppContext` field. Its API:
 
 - `insert<T: 'static + Send + Sync>(&self, val: T)` (`:62`)
 - `remove<T>(&self) -> Option<T>` (`:103`)

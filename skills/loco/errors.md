@@ -340,6 +340,7 @@ order; most of these disappear a step at a time.
 | It compiles, but `no such table`, and `cargo loco db status` lists no migrations | `impl Hooks` has no `migrations`: `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
 | `method register_tasks is not a member of trait Hooks` (E0407) | It is `fn tasks(tasks: &mut Tasks)`. |
 | `struct takes 0 generic arguments` / `function takes 1 generic argument but 2 were supplied` on `create_app` or `cli::main` | Drop `Migrator`: `create_app::<Self>`, `cli::main::<App>()`. |
+| `cannot move out of dereference of AppContext` (E0507) | A clone of the context shares its parts, so a field cannot be moved out: `ctx.config.clone()`, or borrow it with `&ctx.config`. |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` (E0277) | `Id::new(params.user_id)`, or take `Id<User>` in the params. |
 | `expected &Json<ReportArgs>` at `perform_later` (E0308) | It takes a reference: `Report::perform_later(&ctx, &Json(args))`. |
 | `Result is ambiguous` (E0659) | `use loco_rs::orm::*` beside the prelude. Import only the names you need. |

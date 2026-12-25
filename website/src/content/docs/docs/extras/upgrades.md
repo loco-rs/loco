@@ -881,6 +881,12 @@ impl Hooks for App {
 - `Hooks::middlewares` returned a list; `Hooks::middleware(stack)` changes the
   default one, outermost layer first: `stack.push(..)`, `insert_before::<M>(..)`,
   `swap::<M>(..)`, `remove::<M>()`.
+- `AppContext` shares its fields, so one cannot be moved out of it. Where the
+  compiler says `cannot move out of dereference of AppContext`, clone the field:
+  `ctx.config` → `ctx.config.clone()`. Reading a field and
+  `ctx.config.server.port = 5150` work as before, except that two fields of one
+  `mut ctx` cannot be borrowed at once when either borrow is mutable. A
+  pattern, `let AppContext { config, .. } = ctx`, becomes one `let` per field.
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
 - Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}` and your own
@@ -1152,6 +1158,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
+| `cannot move out of dereference of AppContext` (E0507) | 11: clone the field |
 | `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
 | `Run<..> is not a future` at `app.scope` | 12: `app.scope(async { .. })` |
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |

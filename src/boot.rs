@@ -984,7 +984,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.
     let routes = route_table::<H>(&config);
-    let ctx = AppContext {
+    let ctx = AppContext::from(crate::app::Components {
         environment: environment.clone(),
         #[cfg(loco_db)]
         db,
@@ -998,7 +998,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
         clock,
         routes,
         errors,
-    };
+    });
 
     check_context::<H>(&ctx)?;
     crate::jobs::keep_listed::<H>(&ctx);
