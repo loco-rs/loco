@@ -23,7 +23,7 @@ use std::net::IpAddr;
 
 use axum::{
     extract::Request,
-    http::{StatusCode, Uri},
+    http::{header, HeaderName, StatusCode, Uri},
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
@@ -43,6 +43,8 @@ use crate::{
     environment::Environment,
     Result,
 };
+
+const X_FORWARDED_HOST: HeaderName = HeaderName::from_static("x-forwarded-host");
 
 /// The `host_authorization` middleware.
 #[derive(Debug, Clone, Serialize)]
@@ -115,7 +117,7 @@ fn unbracketed(host: &str) -> &str {
         .unwrap_or(host)
 }
 
-/// One entry of `server.hosts`.
+/// One entry of `server.hosts`, in lowercase.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Permission {
     Any,
@@ -160,9 +162,9 @@ impl Permission {
             return Err(invalid());
         }
         Ok(if domain {
-            Self::Domain(host, port)
+            Self::Domain(host.to_string(), port)
         } else {
-            Self::Host(host, port)
+            Self::Host(host.to_string(), port)
         })
     }
 
@@ -170,11 +172,17 @@ impl Permission {
         let on_port = |wanted: &Option<u16>| wanted.is_none() || *wanted == port;
         match self {
             Self::Any => true,
-            Self::Host(name, wanted) => host == name && on_port(wanted),
+            Self::Host(name, wanted) => host.eq_ignore_ascii_case(name) && on_port(wanted),
             Self::Domain(name, wanted) => {
+                let host = host.as_bytes();
                 let subdomain = host
-                    .strip_suffix(name.as_str())
-                    .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'));
+                    .len()
+                    .checked_sub(name.len())
+                    .map(|at| host.split_at(at))
+                    .is_some_and(|(rest, end)| {
+                        end.eq_ignore_ascii_case(name.as_bytes())
+                            && (rest.is_empty() || rest.ends_with(b"."))
+                    });
                 subdomain && on_port(wanted)
             }
             Self::Range(range, prefix) => unbracketed(host)
@@ -211,7 +219,7 @@ fn in_range(ip: &IpAddr, range: &IpAddr, prefix: u8) -> bool {
 }
 
 /// `example.com:3000` as host and port; `None` when it is neither.
-fn split(authority: &str) -> Option<(String, Option<u16>)> {
+fn split(authority: &str) -> Option<(&str, Option<u16>)> {
     let port_at = match authority.rfind(':') {
         // The colons of `[::1]` are not a port's.
         Some(at) if !authority[at..].contains(']') => Some(at),
@@ -226,11 +234,11 @@ fn split(authority: &str) -> Option<(String, Option<u16>)> {
     };
     // `example.com.` is the same host.
     let host = host.strip_suffix('.').unwrap_or(host);
-    (!host.is_empty()).then(|| (host.to_ascii_lowercase(), port))
+    (!host.is_empty()).then_some((host, port))
 }
 
 fn allowed(permissions: &[Permission], authority: &str) -> bool {
-    split(authority).is_some_and(|(host, port)| permissions.iter().any(|p| p.allows(&host, port)))
+    split(authority).is_some_and(|(host, port)| permissions.iter().any(|p| p.allows(host, port)))
 }
 
 impl MiddlewareLayer for HostAuthorization {
@@ -298,29 +306,25 @@ fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
     if monitoring::PATHS.contains(&req.uri().path()) {
         return None;
     }
+    let refused = |host: &str| (!allowed(permissions, host)).then(|| host.to_string());
     // A header sent twice is checked twice: what reads it later may take
     // either one.
-    let headers = |name: &str| -> Vec<String> {
-        let values = req.headers().get_all(name).iter();
-        values
-            .map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_string())
-            .collect()
-    };
-    let mut hosts = headers("host");
-    if hosts.is_empty() {
+    let mut hosts = req.headers().get_all(header::HOST).iter().peekable();
+    let refused_host = if hosts.peek().is_some() {
+        hosts.find_map(|value| refused(String::from_utf8_lossy(value.as_bytes()).trim()))
+    } else {
         // HTTP/2 sends the host in the URI (`:authority`).
-        let authority = req.uri().authority().map(|a| a.as_str().to_string());
-        hosts.push(authority.unwrap_or_default());
-    }
-    // The nearest proxy's entry, the last one, as Rails reads it.
-    let forwarded = headers("x-forwarded-host")
-        .into_iter()
-        .filter_map(|list| list.rsplit(',').next().map(|h| h.trim().to_string()))
-        .filter(|host| !host.is_empty());
-    hosts
-        .into_iter()
-        .chain(forwarded)
-        .find(|host| !allowed(permissions, host))
+        refused(req.uri().authority().map_or("", |a| a.as_str()))
+    };
+    refused_host.or_else(|| {
+        // The nearest proxy's entry, the last one, as Rails reads it.
+        let mut forwarded = req.headers().get_all(X_FORWARDED_HOST).iter();
+        forwarded.find_map(|list| {
+            let list = String::from_utf8_lossy(list.as_bytes());
+            let host = list.rsplit(',').next().unwrap_or_default().trim();
+            (!host.is_empty()).then(|| refused(host))?
+        })
+    })
 }
 
 #[cfg(test)]
@@ -408,6 +412,28 @@ mod tests {
                 assert!(!allowed(&permissions, host), "{entry} refuses {host}");
             }
         }
+    }
+
+    #[test]
+    fn an_allowed_host_is_checked_without_a_copy() {
+        let permissions = [".example.org", "example.com"].map(|p| Permission::parse(p).unwrap());
+        let mut req = Request::new(Body::empty());
+        for (name, value) in [
+            ("host", "Example.com:3000"),
+            ("x-forwarded-host", "a.net, www.Example.org"),
+        ] {
+            req.headers_mut().insert(name, value.parse().unwrap());
+        }
+        let counted = allocation_counter::measure(|| {
+            assert_eq!(refused_host(&permissions, &req), None);
+        });
+        assert_eq!(counted.count_total, 0);
+        req.headers_mut()
+            .insert("x-forwarded-host", "Evil.net".parse().unwrap());
+        assert_eq!(
+            refused_host(&permissions, &req).as_deref(),
+            Some("Evil.net")
+        );
     }
 
     #[test]

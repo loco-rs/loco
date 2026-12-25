@@ -60,6 +60,8 @@ queue:
     synchronous: FULL
 ```
 
+Loco also turns off SQLite's count of the memory it uses, before the first connection, as SQLite recommends: counting takes one lock for the whole process, and queries on several threads wait for it. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` therefore have no effect. To limit SQLite's memory, set `cache_size`. The count stays on when other code opened a SQLite database before Loco did.
+
 `database.run_on_start` still works. It runs a SQL string once, after the pool is up, and so only on one connection. Use `sqlite.pragmas` for settings.
 
 ## 3. The single-writer caveat

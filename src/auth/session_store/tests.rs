@@ -645,14 +645,14 @@ async fn a_restored_session_needs_its_series(store: SessionStore) {
     let (series, _) = cookie.split_once('.').unwrap();
 
     assert!(store
-        .insert_restored("r1", store.record(data("lee")), series)
+        .insert_restored("r1", &store.record(data("lee")), series)
         .await
         .unwrap());
     assert!(store.load("r1").await.unwrap().is_some());
 
     store.revoke_user("lee").await.unwrap();
     assert!(!store
-        .insert_restored("r2", store.record(data("lee")), series)
+        .insert_restored("r2", &store.record(data("lee")), series)
         .await
         .unwrap());
     assert!(store.load("r2").await.unwrap().is_none());

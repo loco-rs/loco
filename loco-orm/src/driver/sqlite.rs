@@ -190,6 +190,8 @@ fn must_exist(url: &str) -> bool {
 
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
+    // Before SQLite's first use, or it stays on: other connections would wait for its lock.
+    loco_orm_sqlite_ffi::memory::turn_off_statistics();
     let in_memory = super::is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
