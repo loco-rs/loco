@@ -24,7 +24,10 @@ use axum::{
     routing::Route,
     BoxError, Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
+use futures_util::{
+    future::{BoxFuture, Map},
+    FutureExt as _,
+};
 use tower::{Layer, Service, ServiceExt as _};
 
 use super::MiddlewareLayer;
@@ -33,6 +36,9 @@ use crate::{app::AppContext, Result};
 /// One middleware, borrowed by the requests that pass it.
 pub trait Step: Send + Sync + 'static {
     /// Answers `req`, with [`Next::run`] for what is inside this step.
+    ///
+    /// A step that has nothing to do with the response returns that future as
+    /// it is: one of its own costs every request a box and a poll.
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response>;
 }
 
@@ -63,15 +69,14 @@ impl<'a> Next<'a> {
 impl<'a> Service<Request> for Next<'a> {
     type Response = Response;
     type Error = Infallible;
-    type Future = BoxFuture<'a, Result<Response, Infallible>>;
+    type Future = Map<BoxFuture<'a, Response>, fn(Response) -> Result<Response, Infallible>>;
 
     fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Infallible>> {
         Poll::Ready(Ok(()))
     }
 
     fn call(&mut self, req: Request) -> Self::Future {
-        let response = self.run(req);
-        Box::pin(async move { Ok(response.await) })
+        self.run(req).map(Ok)
     }
 }
 

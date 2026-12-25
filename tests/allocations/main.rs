@@ -183,7 +183,7 @@ fn without_a_log() {
     let [read, write, refused] = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 69 && write <= 119 && refused <= 111, "{counted}");
+    assert!(read <= 64 && write <= 114 && refused <= 106, "{counted}");
     assert!(refused < write, "{counted}");
 }
 
@@ -229,7 +229,7 @@ fn with_the_request_line() {
     assert_eq!(line["status"], 422);
     assert_eq!(line["queries"], 1);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 76 && write <= 138 && refused <= 124, "{counted}");
+    assert!(read <= 71 && write <= 133 && refused <= 119, "{counted}");
 }
 
 /// One test, in this order: once a log has existed in the process, requests

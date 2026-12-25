@@ -126,6 +126,9 @@ struct ViewCache(OnceLock<TeraView>);
 
 impl Step for ViewCache {
     fn call<'a>(&'a self, req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
+        if !wants_html(&req) {
+            return next.run(req);
+        }
         Box::pin(cached_error_pages(&self.0, req, next))
     }
 }
@@ -135,9 +138,7 @@ async fn cached_error_pages(
     req: Request,
     next: steps::Next<'_>,
 ) -> Response {
-    let html = wants_html(&req);
-    if html
-        && cache.get().is_none()
+    if cache.get().is_none()
         && let Some(ViewEngine(view)) = req.extensions().get::<ViewEngine<TeraView>>()
     {
         // Another request may have filled it meanwhile; either copy is the
@@ -148,8 +149,8 @@ async fn cached_error_pages(
     let res = next.run(req).await;
 
     match cache.get() {
-        Some(view) if html => render_page(view, res),
-        _ => res,
+        Some(view) => render_page(view, res),
+        None => res,
     }
 }
 

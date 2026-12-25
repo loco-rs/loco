@@ -298,15 +298,11 @@ struct CheckHeader(ForgeryProtection);
 
 impl Step for CheckHeader {
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(check_header(&self.0, req, next))
+        match refuse_cross_site(&self.0, &req) {
+            Some(refused) => Box::pin(std::future::ready(refused)),
+            None => next.run(req),
+        }
     }
-}
-
-async fn check_header(config: &ForgeryProtection, req: Request, next: Next<'_>) -> Response {
-    if let Some(refused) = refuse_cross_site(config, &req) {
-        return refused;
-    }
-    next.run(req).await
 }
 
 #[cfg(feature = "auth")]
