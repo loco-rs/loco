@@ -2358,22 +2358,19 @@ fn find_statement<M: Keyed>(
         bind => vec![bind],
     };
     let n = binds.len();
-    let (sql, kept) = match hit {
-        Some(Some(entry)) => entry,
-        _ => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(key_filter::<M>(key));
-            ast.limit = Some(1);
-            let statement = crate::render::select(&ast, dialect)?;
-            let usable = statement.reports.is_empty()
-                && !statement.skip_cache
-                && statement.binds.len() > n
-                && statement.binds[..n] == binds[..];
-            CACHE.get_or_insert_with(slot, || {
-                usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
-            });
-            return Ok(Some(statement));
-        }
+    let Some(Some((sql, kept))) = hit else {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(key_filter::<M>(key));
+        ast.limit = Some(1);
+        let statement = crate::render::select(&ast, dialect)?;
+        let usable = statement.reports.is_empty()
+            && !statement.skip_cache
+            && statement.binds.len() > n
+            && statement.binds[..n] == binds[..];
+        CACHE.get_or_insert_with(slot, || {
+            usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
+        });
+        return Ok(Some(statement));
     };
     binds.extend_from_slice(kept);
     Ok(Some(crate::ast::Statement {
