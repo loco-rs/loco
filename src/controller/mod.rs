@@ -594,7 +594,7 @@ impl IntoResponse for Error {
         }
         explained.answered(by_line);
         #[cfg(loco_db)]
-        let body = refused.map(|errors| {
+        let written = refused.map(|errors| {
             Json(RefusedWrite {
                 error: detail.error.as_deref(),
                 description: detail.description.as_deref(),
@@ -602,9 +602,10 @@ impl IntoResponse for Error {
             })
             .into_response()
         });
+        #[cfg(loco_db)]
+        let mut response = written.unwrap_or_else(|| Json(&detail).into_response());
         #[cfg(not(loco_db))]
-        let body = None;
-        let mut response = body.unwrap_or_else(|| Json(&detail).into_response());
+        let mut response = Json(&detail).into_response();
         *response.status_mut() = status;
         response
             .extensions_mut()

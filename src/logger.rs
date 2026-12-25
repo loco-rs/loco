@@ -1,6 +1,7 @@
 //! initialization application logger.
 
 pub mod filter;
+mod lines;
 
 use std::sync::OnceLock;
 
@@ -288,7 +289,11 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
         let console_layer = if crate::say::json_mode() {
             init_layer(std::io::stderr, &config.format, colour())
         } else {
-            init_layer(std::io::stdout, &config.format, colour())
+            init_layer(
+                lines::Lines::new(std::io::stdout()),
+                &config.format,
+                colour(),
+            )
         };
         layers.push(console_layer);
     }

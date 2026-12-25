@@ -106,7 +106,7 @@ pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
 /// Whether [`Session::flash_input`] drops the field `name`.
 fn is_filtered(name: &str) -> bool {
     // The log's filter, minus the email address: a form wants that back.
-    crate::logger::filter::current().matches_without(name, "email")
+    crate::logger::filter::with_current(|filter| filter.matches_without(name, "email"))
 }
 
 /// `value` without the filtered fields of every object in it, however deeply
@@ -2078,7 +2078,7 @@ mod tests {
             .insert("title".to_string(), vec!["blank".to_string()]);
         data.i.insert("title".to_string(), Value::from(""));
         let (mut p, ()) = Request::builder()
-            .extension(data)
+            .extension(Arc::new(data))
             .body(())
             .unwrap()
             .into_parts();

@@ -259,25 +259,52 @@ impl<T: 'static + Send + Sync> std::ops::Deref for RefGuard<'_, T> {
 /// A field is borrowed or cloned, not moved out: `ctx.config.clone()`.
 #[derive(Clone)]
 #[allow(clippy::module_name_repetitions)]
-pub struct AppContext(Arc<Components>);
+pub struct AppContext(Arc<Shared>);
+
+/// What the clones of a context share.
+#[derive(Clone)]
+struct Shared {
+    components: Components,
+    /// The key of `auth.session.secret`, worked out when the first cookie is
+    /// read ([`cookies::key`](crate::auth::cookies::key)).
+    #[cfg(feature = "auth")]
+    cookie_key: std::sync::OnceLock<crate::auth::cookies::Key>,
+}
+
+impl AppContext {
+    #[cfg(feature = "auth")]
+    pub(crate) fn cookie_key(&self) -> &std::sync::OnceLock<crate::auth::cookies::Key> {
+        &self.0.cookie_key
+    }
+}
 
 impl std::ops::Deref for AppContext {
     type Target = Components;
 
     fn deref(&self) -> &Components {
-        &self.0
+        &self.0.components
     }
 }
 
 impl std::ops::DerefMut for AppContext {
     fn deref_mut(&mut self) -> &mut Components {
-        Arc::make_mut(&mut self.0)
+        let shared = Arc::make_mut(&mut self.0);
+        // The secret may be about to change.
+        #[cfg(feature = "auth")]
+        {
+            shared.cookie_key = std::sync::OnceLock::new();
+        }
+        &mut shared.components
     }
 }
 
 impl From<Components> for AppContext {
     fn from(components: Components) -> Self {
-        Self(Arc::new(components))
+        Self(Arc::new(Shared {
+            components,
+            #[cfg(feature = "auth")]
+            cookie_key: std::sync::OnceLock::new(),
+        }))
     }
 }
 
@@ -440,7 +467,7 @@ impl AppContext {
     /// }
     /// ```
     pub fn into_builder(self) -> AppContextBuilder {
-        let parts = Arc::unwrap_or_clone(self.0);
+        let parts = Arc::unwrap_or_clone(self.0).components;
         AppContextBuilder {
             environment: parts.environment,
             #[cfg(loco_db)]

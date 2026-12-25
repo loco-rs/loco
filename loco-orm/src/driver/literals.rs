@@ -89,18 +89,23 @@ struct Scan<'a> {
     out: String,
     /// What was hidden, as the text writes it.
     hidden: Vec<&'a str>,
-    /// The word just before `at`, lower-cased; empty after anything else.
-    word: String,
+    /// The word just before `at`; empty after anything else.
+    word: &'a str,
     /// What comes next is compared or stored, so SQLite reads `"x"` as a string when no column
     /// has that name.
     value_next: bool,
     lists: Vec<List>,
-    /// The quoted names seen where only a name can stand.
+    /// SQLite: the quoted names seen where only a name can stand.
     names: Vec<&'a str>,
 }
 
 const fn in_word(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || !byte.is_ascii()
+}
+
+/// Whether `word` is one of `words`, in any case.
+fn one_of(word: &str, words: &[&str]) -> bool {
+    words.iter().any(|one| one.eq_ignore_ascii_case(word))
 }
 
 impl<'a> Scan<'a> {
@@ -112,7 +117,7 @@ impl<'a> Scan<'a> {
             copied: 0,
             out: String::new(),
             hidden: Vec::new(),
-            word: String::new(),
+            word: "",
             value_next: false,
             lists: Vec::new(),
             names: Vec::new(),
@@ -179,7 +184,7 @@ impl<'a> Scan<'a> {
                 }
                 byte if byte.is_ascii_digit() => {
                     self.number();
-                    self.word.clear();
+                    self.word = "";
                     continue;
                 }
                 byte if in_word(byte) => {
@@ -196,17 +201,19 @@ impl<'a> Scan<'a> {
                 b'$' | b'?' => self.bind_or_dollar_quoted(),
                 b':' | b'@' if self.sqlite => self.bind_or_dollar_quoted(),
                 b'(' => {
-                    self.lists.push(match self.word.as_str() {
-                        "in" | "values" => List::Values,
-                        word if SIZED.contains(&word) => List::Size,
-                        _ => List::Other,
+                    self.lists.push(if one_of(self.word, &["in", "values"]) {
+                        List::Values
+                    } else if one_of(self.word, &SIZED) {
+                        List::Size
+                    } else {
+                        List::Other
                     });
                     self.at += 1;
                 }
                 b')' => {
                     self.at += 1;
                     if self.lists.pop() == Some(List::Values) {
-                        ")".clone_into(&mut self.word);
+                        self.word = ")";
                         self.value_next = false;
                         continue;
                     }
@@ -214,18 +221,18 @@ impl<'a> Scan<'a> {
                 // `VALUES (..), (..)`
                 b',' if self.word == ")" => {
                     self.at += 1;
-                    "values".clone_into(&mut self.word);
+                    self.word = "values";
                     continue;
                 }
                 b'=' | b'<' | b'>' | b'|' | b'~' => {
                     self.at += 1;
-                    self.word.clear();
+                    self.word = "";
                     self.value_next = true;
                     continue;
                 }
                 _ => self.at += 1,
             }
-            self.word.clear();
+            self.word = "";
             self.value_next = false;
         }
     }
@@ -267,7 +274,7 @@ impl<'a> Scan<'a> {
             end += 1;
         }
         let shown = matches!(&self.sql[start..end], "0" | "1")
-            || COUNTED.contains(&self.word.as_str())
+            || one_of(self.word, &COUNTED)
             || self.lists.last() == Some(&List::Size);
         if shown {
             self.at = end;
@@ -284,21 +291,21 @@ impl<'a> Scan<'a> {
         while self.byte(end).is_some_and(|b| in_word(b) || b == b'$') {
             end += 1;
         }
-        let word = self.sql[start..end].to_ascii_lowercase();
-        let quote = if word == "u" && self.byte(end) == Some(b'&') {
+        let word = &self.sql[start..end];
+        let quote = if one_of(word, &["u"]) && self.byte(end) == Some(b'&') {
             end + 1
         } else {
             end
         };
-        if self.byte(quote) == Some(b'\'') && matches!(word.as_str(), "e" | "x" | "b" | "n" | "u") {
-            let to = self.quoted(quote + 1, b'\'', word == "e" && !self.sqlite);
+        if self.byte(quote) == Some(b'\'') && one_of(word, &["e", "x", "b", "n", "u"]) {
+            let to = self.quoted(quote + 1, b'\'', one_of(word, &["e"]) && !self.sqlite);
             self.hide_text(start, to);
-            self.word.clear();
+            self.word = "";
             self.value_next = false;
             return;
         }
         self.at = end;
-        self.value_next = matches!(word.as_str(), "like" | "ilike" | "glob" | "between");
+        self.value_next = one_of(word, &["like", "ilike", "glob", "between"]);
         self.word = word;
     }
 
@@ -315,7 +322,9 @@ impl<'a> Scan<'a> {
         if value {
             self.hide_text(start, end);
         } else {
-            self.names.push(name);
+            if self.sqlite {
+                self.names.push(name);
+            }
             self.at = end;
         }
     }
@@ -399,6 +408,25 @@ mod tests {
             );
             assert_eq!(sqlite(sql), sql);
         }
+    }
+
+    /// Every statement logged is scanned, so one without a literal copies nothing.
+    #[test]
+    fn a_statement_without_literals_copies_nothing() {
+        let sql = r#"SELECT "p"."id", "p"."title" FROM "p" WHERE "p"."id" = $1 AND "p"."n" > 0"#;
+        let scan = Scan::of(sql, Some(Dialect::Postgres));
+        assert_eq!(scan.out.capacity(), 0);
+        assert_eq!(scan.hidden.capacity(), 0);
+        assert_eq!(scan.lists.capacity(), 0);
+        assert_eq!(scan.names.capacity(), 0);
+    }
+
+    #[test]
+    fn words_count_in_any_case() {
+        assert_eq!(
+            sqlite(r#"SELECT Cast(a AS VarChar(20)) FROM t WHERE b Like "x" AND c In (7) Limit 5"#),
+            "SELECT Cast(a AS VarChar(20)) FROM t WHERE b Like '[FILTERED]' AND c In ([FILTERED]) Limit 5"
+        );
     }
 
     #[test]
