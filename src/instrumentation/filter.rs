@@ -55,7 +55,12 @@ pub fn uri_parts<'a>(uri: &'a Uri, extensions: &'a Extensions) -> Cow<'a, str> {
     let uri = extensions
         .get::<OriginalUri>()
         .map_or(uri, |original| &original.0);
-    let masked = match extensions.get::<MatchedPath>() {
+    uri_text(uri, extensions.get())
+}
+
+/// The path and query of `uri`, which took the route of `pattern`, safe to log.
+pub fn uri_text<'a>(uri: &'a Uri, pattern: Option<&MatchedPath>) -> Cow<'a, str> {
+    let masked = match pattern {
         Some(pattern) if has_filtered_param(pattern.as_str()) => {
             Cow::Owned(segments(uri.path(), pattern.as_str()))
         }

@@ -2,6 +2,7 @@
 
 mod fields;
 pub mod filter;
+pub(crate) mod late;
 mod lines;
 
 use std::{
@@ -252,6 +253,8 @@ fn colour() -> bool {
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
     filter::install(config.filter_parameters.as_deref());
     let mut layers: Vec<BoxedLayer> = extra.layers;
+    // An app's own layer reads a span's fields where it likes.
+    let ours = layers.is_empty();
     let logging = config.enable || config.file_appender.as_ref().is_some_and(|f| f.enable);
     if logging && let Some(path) = &extra.dev_log {
         layers.extend(dev_log_layer(path));
@@ -339,10 +342,18 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
                 spans: config.spans || matches!(config.format, Format::Rails),
             },
         );
-        tracing_subscriber::registry()
-            .with(layers)
-            .with(env_filter)
-            .init();
+        // A directive may ask for a span's fields; these name targets alone.
+        let late = ours
+            && env_filter
+                .to_string()
+                .parse::<tracing_subscriber::filter::Targets>()
+                .is_ok();
+        let subscriber = tracing_subscriber::registry().with(layers).with(env_filter);
+        if late {
+            subscriber.with(late::LateFields).init();
+        } else {
+            subscriber.init();
+        }
     }
     Ok(())
 }
