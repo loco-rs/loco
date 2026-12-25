@@ -13,7 +13,7 @@ use tokio::sync::Mutex;
 
 use crate::ast::Statement;
 use crate::compiled_once::once;
-use crate::driver::{self, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
+use crate::driver::{self, ControlText, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result, ScopeError};
 use crate::types::{truncate_micros, Timestamp};
@@ -4554,8 +4554,6 @@ async fn end_commit(
     match sent {
         Ok(()) if begun => {
             let text = open.control_text("COMMIT");
-            let rollback = open.control_text("ROLLBACK");
-            let (hooks, dialect) = (open.hooks.clone(), open.dialect);
             let faults = &pool.inner.tx_faults;
             let committed = if let Some(message) = faults.take(TxStep::Commit) {
                 // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
@@ -4568,10 +4566,12 @@ async fn end_commit(
                     Err(Error::Configuration(message))
                 }
             } else {
-                open.close(&text.clone(), once(tx.commit_with(text))).await
+                open.close(tx, text, true).await
             };
             if committed.is_err()
-                && let Some(p) = hooks.start_control(&rollback, dialect)
+                && let Some(p) = open
+                    .hooks
+                    .start_control(&open.control_text("ROLLBACK"), open.dialect)
             {
                 // The driver rolled the failed commit back; the log sees that statement too
                 // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
@@ -4587,9 +4587,7 @@ async fn end_commit(
                     pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
                     tx.throw_away();
                 } else {
-                    open.close(&text.clone(), once(tx.rollback_with(text)))
-                        .await
-                        .ok();
+                    open.close(tx, text, false).await.ok();
                 }
             }
             Err(e)
@@ -4778,6 +4776,14 @@ fn without_leading_comments(mut sql: &str) -> &str {
 /// have run reads only, and a handle with a default isolation level wraps writes in a
 /// transaction.
 pub(crate) fn writes(sql: &str) -> bool {
+    // The texts written here start with the word itself.
+    match sql.as_bytes() {
+        [b'S', b'E', b'L', b'E', b'C', b'T', b' ', ..] => return false,
+        [b'I', b'N', b'S', b'E', b'R', b'T', b' ', ..]
+        | [b'U', b'P', b'D', b'A', b'T', b'E', b' ', ..]
+        | [b'D', b'E', b'L', b'E', b'T', b'E', b' ', ..] => return true,
+        _ => {}
+    }
     let is_write = |word: &str| {
         ["INSERT", "UPDATE", "DELETE", "REPLACE", "MERGE"]
             .iter()
@@ -4863,17 +4869,30 @@ struct TxOpen {
 impl TxOpen {
     /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
     /// transaction.
-    fn control_text(&self, sql: &str) -> String {
-        let mut statement = plain(pinned::control(sql, self.under));
-        self.hooks.tag(&mut statement, self.context.as_deref());
-        statement.sql.as_str().to_owned()
+    fn control_text(&self, sql: &'static str) -> ControlText {
+        self.tagged(pinned::control(sql, self.under))
     }
 
-    /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
-    async fn close(&self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
+    /// `sql`, a statement without values, with the query-log comment when logs are on.
+    fn tagged(&self, sql: ControlText) -> ControlText {
+        if !self.hooks.query_logs_on() {
+            return sql;
+        }
+        let mut statement = plain(sql.into_owned());
+        self.hooks.tag(&mut statement, self.context.as_deref());
+        String::from(statement.sql).into()
+    }
+
+    /// Send `sql`, the `COMMIT` (or the `ROLLBACK`) that ends `tx`, and report it.
+    async fn close(&self, tx: driver::Tx, sql: ControlText, commit: bool) -> Result<()> {
         self.open.store(false, Ordering::Relaxed);
-        let traced = self.hooks.start_control(sql, self.dialect);
-        instrument::finished(traced, run.await)
+        let traced = self.hooks.start_control(&sql, self.dialect);
+        let out = if commit {
+            once(tx.commit_with(sql)).await
+        } else {
+            once(tx.rollback_with(sql)).await
+        };
+        instrument::finished(traced, out)
     }
 }
 
@@ -5080,9 +5099,7 @@ impl TxCore {
                 tx.throw_away();
                 Err(Error::Configuration(message))
             } else {
-                self.open
-                    .close(&text.clone(), once(tx.rollback_with(text)))
-                    .await
+                self.open.close(tx, text, false).await
             }
         };
         self.events.close(
@@ -5225,7 +5242,7 @@ impl TxCore {
     async fn materialize(&self, tx: &mut driver::Tx) -> Result<()> {
         if tx.is_pending() {
             // The `BEGIN` carries the query-log comment, as Rails comments it.
-            let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
+            let begin = self.open.tagged(self.plan.sql.clone());
             let traced = self.open.hooks.start_control(&begin, self.dialect);
             instrument::opened(traced, once(tx.materialize(begin)).await)?;
             if let Some(message) = self.pool.inner.tx_faults.take(TxStep::Begin) {
@@ -5361,7 +5378,7 @@ impl TxCore {
                 // the block, so this is the state it started the block in.
                 self.traced_execute(&mut tx, plain("ROLLBACK".to_owned()))
                     .await?;
-                self.traced_execute(&mut tx, plain(self.plan.sql.clone()))
+                self.traced_execute(&mut tx, plain(self.plan.sql.clone().into_owned()))
                     .await?;
                 for sql in &self.plan.setup {
                     self.traced_execute(&mut tx, plain(sql.clone())).await?;
@@ -6331,7 +6348,7 @@ impl Drop for Savepoint<'_> {
                 Undo::Restart => {
                     let mut queue = lock(&self.core.pending);
                     queue.push("ROLLBACK".to_owned());
-                    queue.push(self.core.plan.sql.clone());
+                    queue.push(self.core.plan.sql.clone().into_owned());
                     queue.extend(self.core.plan.setup.iter().cloned());
                 }
             }

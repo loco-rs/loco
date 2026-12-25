@@ -503,6 +503,12 @@ impl Hooks {
             .store(on, std::sync::atomic::Ordering::Release);
     }
 
+    /// Whether statements carry the query-log comment.
+    pub(crate) fn query_logs_on(&self) -> bool {
+        self.query_logs_on
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     /// The most statements the registry keeps (the driver's cache capacity).
     pub fn set_prepared_capacity(&self, n: usize) {
         self.prepared_capacity
