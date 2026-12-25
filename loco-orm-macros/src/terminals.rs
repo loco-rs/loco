@@ -31,6 +31,20 @@ pub fn in_place(p: &Tokens, block: Tokens) -> Tokens {
         .unwrap_or_else(|error| error.to_compile_error())
 }
 
+/// The type of a terminal over any executor that gives `output`, for a generated method that
+/// hands on the terminal written in loco-orm.
+pub fn run_of(p: &Tokens, output: &Tokens) -> Tokens {
+    quote! {
+        #p::exec::Run<
+            impl ::core::future::IntoFuture<
+                Output = #output,
+                IntoFuture = impl ::core::future::Future<Output = #output>,
+            >,
+            #p::exec::AnyExec,
+        >
+    }
+}
+
 fn expand(p: &syn::Path, input: Tokens) -> syn::Result<Tokens> {
     // Each terminal: its wrapper, then the original renamed (hidden when the wrapper is there).
     let split = |attrs: &mut Vec<Attribute>,

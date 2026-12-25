@@ -1313,23 +1313,12 @@ impl Generator<'_> {
                 }
             }
         });
-        let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
+        let join_rows = if self.has_key() {
+            quote!(KeyedRows)
         } else if self.join_hooks {
-            quote!(async move {
-                #p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db).await?;
-                for row in rows {
-                    <Self as #p::JoinHooks>::after_destroy(row)?;
-                }
-                ::core::result::Result::Ok(())
-            })
+            quote!(HookedRows)
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
-        };
-        let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
-        } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
+            quote!(UnkeyedRows)
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -1340,24 +1329,7 @@ impl Generator<'_> {
                 }
 
                 impl #p::Joined for #model {
-                    #[inline]
-                    fn __remove<E: #p::Executor>(
-                        rows: &[Self],
-                        columns: &[&'static str],
-                        how: ::core::option::Option<#p::Dependent>,
-                        db: &E,
-                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
-                        #remove
-                    }
-
-                    #[inline]
-                    fn __retarget<E: #p::Executor>(
-                        row: &Self,
-                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
-                        db: &E,
-                    ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
-                        #retarget
-                    }
+                    type Rows = #p::#join_rows;
                 }
             }
         });

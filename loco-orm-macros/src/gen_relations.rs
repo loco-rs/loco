@@ -698,7 +698,7 @@ impl Generator<'_> {
             let through_merge = relation
                 .through
                 .as_ref()
-                .filter(|_| !relation.disable_joins)
+                .filter(|_| relation.goes_through())
                 .map(|through| {
                     quote! {
                         const LINK_SCOPE_MERGE: ::core::option::Option<#p::OwnerScope<Self>> =
@@ -916,8 +916,8 @@ impl Generator<'_> {
             };
             // A `through` read joins the middle table, so a query of the target over it may merge a
             // query of that table (`mary.related_through(Author::comments).merge_joined(..)`).
-            let through_scope = match (&relation.through, relation.disable_joins) {
-                (Some(through), false) => quote! {
+            let through_scope = match &relation.through {
+                Some(through) if relation.goes_through() => quote! {
                     impl #p::ThroughScope for #name {
                         type Scope = (#target, <#through as #p::Relation>::Target);
                     }

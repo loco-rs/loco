@@ -284,15 +284,20 @@ pub trait JoinHooks: Sized {
     }
 }
 
-/// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
-/// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
+/// A model that can be the join of a `has_many … through`. Emitted by `#[model]`.
 #[doc(hidden)]
-#[loco_orm_macros::terminals]
 pub trait Joined: Model + Writable {
+    /// How its rows are written: [`KeyedRows`], [`UnkeyedRows`] or [`HookedRows`].
+    type Rows: JoinRows<Self>;
+}
+
+/// How the rows of a join are taken out and pointed elsewhere. Its functions are written here
+/// for every model, so a model says only which of them is its own.
+#[doc(hidden)]
+pub trait JoinRows<M> {
     /// Take `rows` out of the join the way `how` says.
-    #[doc(hidden)]
-    fn __remove<E: Executor>(
-        rows: &[Self],
+    fn remove<E: Executor>(
+        rows: &[M],
         columns: &[&'static str],
         how: Option<Dependent>,
         db: &E,
@@ -300,32 +305,89 @@ pub trait Joined: Model + Writable {
 
     /// Point `row` at another target: set the link columns `sets` (one pair, or one per
     /// component of a composite link).
-    #[doc(hidden)]
-    fn __retarget<E: Executor>(
-        row: &Self,
+    fn retarget<E: Executor>(
+        row: &M,
         sets: Vec<(&'static str, Bind)>,
         db: &E,
-    ) -> impl std::future::Future<Output = Result<Self>> + Send;
+    ) -> impl std::future::Future<Output = Result<M>> + Send;
 }
 
-/// [`Joined::__retarget`] for a keyed join: one `UPDATE` of the row.
+/// A join with a key: its rows go one by one, with hooks, and a new target is one `UPDATE`.
 #[doc(hidden)]
-pub async fn retarget_keyed_row<M: Keyed + Writable, E: Executor>(
+pub struct KeyedRows;
+
+/// A join without a key: its rows go by their column values.
+#[doc(hidden)]
+pub struct UnkeyedRows;
+
+/// [`UnkeyedRows`] of a model with [`JoinHooks`].
+#[doc(hidden)]
+pub struct HookedRows;
+
+impl<M: Keyed + Writable> JoinRows<M> for KeyedRows {
+    fn remove<E: Executor>(
+        rows: &[M],
+        columns: &[&'static str],
+        how: Option<Dependent>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        remove_keyed_rows::<M, E>(rows, columns, how, db)
+    }
+
+    async fn retarget<E: Executor>(row: &M, sets: Vec<(&'static str, Bind)>, db: &E) -> Result<M> {
+        write_columns::<M, E>(row, sets, false, db).await
+    }
+}
+
+impl<M: Model + Writable> JoinRows<M> for UnkeyedRows {
+    fn remove<E: Executor>(
+        rows: &[M],
+        _columns: &[&'static str],
+        _how: Option<Dependent>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        remove_unkeyed_rows::<M, E>(rows, db)
+    }
+
+    fn retarget<E: Executor>(
+        row: &M,
+        sets: Vec<(&'static str, Bind)>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<M>> + Send {
+        retarget_unkeyed_row::<M, E>(row, sets, db)
+    }
+}
+
+impl<M: JoinHooks + Writable> JoinRows<M> for HookedRows {
+    async fn remove<E: Executor>(
+        rows: &[M],
+        _columns: &[&'static str],
+        _how: Option<Dependent>,
+        db: &E,
+    ) -> Result<()> {
+        remove_unkeyed_rows::<M, E>(rows, db).await?;
+        for row in rows {
+            M::after_destroy(row)?;
+        }
+        Ok(())
+    }
+
+    fn retarget<E: Executor>(
+        row: &M,
+        sets: Vec<(&'static str, Bind)>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<M>> + Send {
+        retarget_unkeyed_row::<M, E>(row, sets, db)
+    }
+}
+
+/// [`JoinRows::retarget`] for a keyless join: the row goes and its replacement comes.
+async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
     row: &M,
     sets: Vec<(&'static str, Bind)>,
     db: &E,
 ) -> Result<M> {
-    write_columns::<M, E>(row, sets, false, db).await
-}
-
-/// [`Joined::__retarget`] for a keyless join: the row goes and its replacement comes.
-#[doc(hidden)]
-pub async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
-    row: &M,
-    sets: Vec<(&'static str, Bind)>,
-    db: &E,
-) -> Result<M> {
-    remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), &[], None, db).await?;
+    remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), db).await?;
     let mut values: Vec<(&'static str, Bind)> = M::COLUMNS
         .iter()
         .map(|c| c.name)
@@ -339,14 +401,8 @@ pub async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
     insert_in::<M, E>(values, db).await
 }
 
-/// [`Joined::__remove`] for a keyless join: each row is deleted by its column values.
-#[doc(hidden)]
-pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
-    rows: &[M],
-    _columns: &[&'static str],
-    _how: Option<Dependent>,
-    db: &E,
-) -> Result<()> {
+/// [`JoinRows::remove`] for a keyless join: each row is deleted by its column values.
+async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(rows: &[M], db: &E) -> Result<()> {
     for row in rows {
         let mut filter: Option<Node> = None;
         for (info, bind) in M::COLUMNS.iter().zip(row.__binds()) {
@@ -2322,12 +2378,11 @@ async fn remove_join_rows<J: Joined, E: Executor>(
     // target, except one the link to the owner also names (`blog_id` of a sharded join row), which
     // keeps the row attached to its owner.
     let columns = nullified_link_columns(to_join, to_target, how == Some(Dependent::Nullify));
-    J::__remove(rows, &columns, how, db).await
+    J::Rows::remove(rows, &columns, how, db).await
 }
 
-/// [`Joined::__remove`] for a keyed join.
-#[doc(hidden)]
-pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
+/// [`JoinRows::remove`] for a keyed join.
+async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
     rows: &[J],
     columns: &[&'static str],
     how: Option<Dependent>,
@@ -3073,7 +3128,7 @@ where
                     .into_iter()
                     .filter(|(column, _)| !hops.1.is_composite() || !owner_side.contains(column))
                     .collect();
-                <R::Join as Joined>::__retarget(row, sets, db).await
+                <R::Join as Joined>::Rows::retarget(row, sets, db).await
             } else {
                 let join = join_values::<R>(&hops.0, &hops.1, owner, target);
                 insert_in::<R::Join, E>(join, db).await

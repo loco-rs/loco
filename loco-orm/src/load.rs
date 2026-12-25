@@ -2813,6 +2813,20 @@ pub fn strict_loading_by_default() -> bool {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StrictMark;
 
+/// A strict row's record, and how the model's module wraps it when it is read again. The body of
+/// the generated `reload` of a strict row, written once.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct Strict<'a, M, R>(pub &'a M, pub fn(M) -> R);
+
+#[loco_orm_macros::terminals]
+impl<M: crate::model::Record, R> Strict<'_, M, R> {
+    /// Rails `reload`.
+    pub async fn reload<E: Executor>(self, db: &E) -> Result<R> {
+        self.0.__in_reload(db).await.map(self.1)
+    }
+}
+
 impl<M: Model> Load<M> for StrictMark {
     type Value = ();
     const STRICT: bool = true;

@@ -166,31 +166,22 @@ impl Generator<'_> {
                 }
             }
         });
-        let update_extra = (self.has_rules() || self.callbacks).then(|| {
-            quote! {
-                #context_fn
-
-                /// Like `validate`, and also the rules that query the database
-                /// (`unique`), on `db`.
-                #[inline]
-                pub async fn validate_with<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<()> {
-                    self.0.__in_validate_with(db).await
-                }
-            }
-        });
+        let run = crate::terminals::run_of(p, &quote!(#p::Result<()>));
         let update = (self.writable && self.has_key() && (self.has_rules() || self.callbacks))
             .then(|| {
-                crate::terminals::in_place(
-                    p,
-                    quote! {
-                        impl #changes<#p::OneRow> {
-                            #update_extra
+                quote! {
+                    impl #changes<#p::OneRow> {
+                        #context_fn
+
+                        /// Like `validate`, and also the rules that query the database
+                        /// (`unique`), on `db`.
+                        #[inline]
+                        #[track_caller]
+                        pub fn validate_with(&self) -> #run {
+                            self.0.validate_with()
                         }
-                    },
-                )
+                    }
+                }
             });
         let change_set = quote! {
             impl<T: ::core::marker::Send + ::core::marker::Sync> #p::ChangeSet for #changes<T> {
@@ -361,25 +352,43 @@ impl Generator<'_> {
         });
 
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
+        // Only a relation that goes through another can be named there.
+        let related_through = self.relations.iter().any(|r| r.goes_through()).then(|| quote! {
+                /// [`Self::related`] of a `through` relation.
+                #[inline]
+                pub fn related_through<R>(
+                    &self,
+                    relation: R,
+                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
+                where
+                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
+                {
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                }
+        });
+        let strict = quote!(#loaded<(#p::StrictMark, ())>);
+        let run = crate::terminals::run_of(p, &quote!(#p::Result<#strict>));
         let reload_impl = self.has_key().then(|| {
-            crate::terminals::in_place(
-                p,
-                quote! {
-                impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                        /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                        /// preloaded goes (Rails clears the association cache), so the record comes back
-                        /// strict with nothing loaded.
-                        #[inline]
-                        pub async fn reload<E: #p::Executor>(
-                            &self,
-                            db: &E,
-                        ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                            let fresh = <#model as #p::Record>::__in_reload(&self.model, db).await?;
-                            ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
-                        }
+            quote! {
+                impl #strict {
+                    /// `model`, read again: strict, with nothing loaded.
+                    #[inline]
+                    fn __reloaded(model: #model) -> Self {
+                        Self { model, values: ((), ()) }
                     }
-                },
-            )
+                }
+
+                impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                    /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                    /// preloaded goes (Rails clears the association cache), so the record comes back
+                    /// strict with nothing loaded.
+                    #[inline]
+                    #[track_caller]
+                    pub fn reload(&self) -> #run {
+                        #p::Strict(&self.model, <#strict>::__reloaded).reload()
+                    }
+                }
+            }
         });
         quote! {
             /// A record together with the relations the query loaded. It dereferences
@@ -517,17 +526,7 @@ impl Generator<'_> {
                     #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
-                /// [`Self::related`] of a `through` relation.
-                #[inline]
-                pub fn related_through<R>(
-                    &self,
-                    relation: R,
-                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
-                where
-                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
-                {
-                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
-                }
+                #related_through
 
                 #(#accessors)*
             }

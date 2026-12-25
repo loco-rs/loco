@@ -478,6 +478,32 @@ mod tests {
         assert!(one - none <= 8, "{} impls for a relation", one - none);
     }
 
+    /// What every model does with the database is written in the ORM. A model whose rules and
+    /// relations ask it nothing has no function over an executor and no `async` body: each would
+    /// be type-checked and laid out again in every model.
+    #[test]
+    fn a_plain_model_holds_no_async_body() {
+        for (args, key) in [
+            ("timestamps", "pub id: Id<Post>,"),
+            ("primary_key = none", ""),
+            ("primary_key = none, join_hooks", ""),
+        ] {
+            let out = expand(
+                args,
+                &format!(
+                    "#[belongs_to(author: Author)] pub struct Post {{ {key} \
+                     #[validate(presence)] pub title: String }}"
+                ),
+            );
+            for word in ["async", "Executor"] {
+                assert!(
+                    !out.split_whitespace().any(|w| w == word),
+                    "`{word}` in #[model({args})]"
+                );
+            }
+        }
+    }
+
     /// The same for the attributes a generated model writes on its fields, and for a model with
     /// relations, a lock and a password.
     #[test]

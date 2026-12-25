@@ -420,8 +420,8 @@ pub mod __private {
         MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant,
         MorphView, MorphWith, NestedUses, NoInverse, One, OptionalOne, OwnerScope,
         PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
-        Under, UnderSet, ViaNone, With, WithCount,
+        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, Strict, StrictMark, There,
+        ThroughScope, Under, UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -469,15 +469,15 @@ pub mod __private {
     pub use crate::write::{__validate_entries, NestedMany};
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
-        insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
-        retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_async_ensuring,
-        run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
-        unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
-        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeRow, ChangeSet,
-        Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
-        HasOneOf, InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia,
-        NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf,
-        Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, SKIP_VALIDATION,
+        insert_only, insert_saved, run_dependent, run_dependent_async,
+        run_dependent_async_ensuring, run_dependent_habtm, run_dependent_through, touch_children,
+        touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in, validate_new,
+        validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
+        ChangeRow, ChangeSet, Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid,
+        HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany, IntoChild, JoinHooks, Joined,
+        KeyedRows, Kid, Kids, ManyRows, Member, MorphVia, NewRecord, NewRow, NewValues, OneRow,
+        Owner, Owns, Parent, PartialRow, Pending, RelOf, Through, ThroughJoin, ThroughManyOf,
+        ThroughOneOf, ThroughSource, UnkeyedRows, SKIP_VALIDATION,
     };
     pub use crate::write::{delete_target, run_target_async};
     pub use crate::write::{

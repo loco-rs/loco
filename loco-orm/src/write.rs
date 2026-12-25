@@ -20,58 +20,11 @@ mod shapes;
 mod unsaved;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
-    JoinHooks, Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
-    ThroughManyOf, ThroughOneOf, ThroughSource,
+    HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
+    ScopedMany, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
 };
 pub(crate) use graph::validates as validates_children;
 
-/// [`Joined::__remove`] for a keyed join (`assoc::remove_keyed_rows`), with its future declared
-/// `Send` here: the proof is made once for every model in loco-orm, so the impl `#[model]` writes
-/// per model reads it from this signature instead of proving it again through the whole write
-/// path.
-#[doc(hidden)]
-pub fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
-    rows: &[J],
-    columns: &[&'static str],
-    how: Option<Dependent>,
-    db: &E,
-) -> impl Future<Output = Result<()>> + Send {
-    assoc::remove_keyed_rows::<J, E>(rows, columns, how, db)
-}
-
-/// [`Joined::__remove`] for a keyless join (`assoc::remove_unkeyed_rows`), its future declared
-/// `Send` once here for every model (see [`remove_keyed_rows`]).
-#[doc(hidden)]
-pub fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
-    rows: &[M],
-    columns: &[&'static str],
-    how: Option<Dependent>,
-    db: &E,
-) -> impl Future<Output = Result<()>> + Send {
-    assoc::remove_unkeyed_rows::<M, E>(rows, columns, how, db)
-}
-
-/// [`Joined::__retarget`] for a keyed join (`assoc::retarget_keyed_row`), its future declared
-/// `Send` once here for every model (see [`remove_keyed_rows`]).
-#[doc(hidden)]
-pub fn retarget_keyed_row<M: Keyed + Writable, E: Executor>(
-    row: &M,
-    sets: Vec<(&'static str, Bind)>,
-    db: &E,
-) -> impl Future<Output = Result<M>> + Send {
-    assoc::retarget_keyed_row::<M, E>(row, sets, db)
-}
-
-/// [`Joined::__retarget`] for a keyless join (`assoc::retarget_unkeyed_row`), its future declared
-/// `Send` once here for every model (see [`remove_keyed_rows`]).
-#[doc(hidden)]
-pub fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
-    row: &M,
-    sets: Vec<(&'static str, Bind)>,
-    db: &E,
-) -> impl Future<Output = Result<M>> + Send {
-    assoc::retarget_unkeyed_row::<M, E>(row, sets, db)
-}
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
     IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
@@ -3534,7 +3487,8 @@ pub struct Changes<M, T> {
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<assoc::KeyCascade>,
     /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
-    scope: Option<Node>,
+    /// Boxed: few writes have one, and every setter moves the changeset.
+    scope: Option<Box<Node>>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -3586,7 +3540,7 @@ impl<M: Model, T> Changes<M, T> {
     where
         L: Clone,
     {
-        self.scope = scoped.all_queries_condition();
+        self.scope = scoped.all_queries_condition().map(Box::new);
         self
     }
 
@@ -4023,7 +3977,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             forced: self.forced,
             expect_lock: self.expect_lock,
             cascades: self.cascades,
-            scope: self.scope,
+            scope: self.scope.map(|scope| *scope),
             track,
         };
         Ok((record, plan))
