@@ -1,51 +1,75 @@
 //! Which parameter and column names are hidden from logs and the debug page
 //! (Rails' `filter_parameters`).
 
+use std::borrow::Cow;
+
 use axum::{
     extract::{MatchedPath, OriginalUri},
     http::{Extensions, Uri},
 };
 use serde_json::Value;
 
+use crate::logger::filter::ParameterFilter;
 pub use crate::logger::filter::FILTERED;
 
 /// Whether `logger.filter_parameters` hides the value of `name`.
 pub fn is_filtered(name: &str) -> bool {
-    crate::logger::filter::with_current(|filter| filter.matches(name))
+    crate::logger::filter::current().matches(name)
 }
 
 /// `value` with every filtered member replaced, at any depth.
-pub fn filtered(value: Value) -> Value {
-    match value {
-        Value::Object(fields) => Value::Object(
-            fields
-                .into_iter()
-                .map(|(name, value)| {
-                    let value = if is_filtered(&name) {
-                        Value::String(FILTERED.to_string())
+pub fn filtered(mut value: Value) -> Value {
+    mask(&mut value, &mut |_| {});
+    value
+}
+
+/// Replaces every filtered member of `value`, at any depth, and gives each
+/// one replaced to `hidden`.
+pub(super) fn mask(value: &mut Value, hidden: &mut impl FnMut(&Value)) {
+    fn walk(filter: &ParameterFilter, value: &mut Value, hidden: &mut impl FnMut(&Value)) {
+        match value {
+            Value::Object(fields) => {
+                for (name, value) in fields {
+                    if filter.matches(name) {
+                        hidden(value);
+                        *value = Value::String(FILTERED.to_string());
                     } else {
-                        filtered(value)
-                    };
-                    (name, value)
-                })
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.into_iter().map(filtered).collect()),
-        other => other,
+                        walk(filter, value, hidden);
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    walk(filter, item, hidden);
+                }
+            }
+            _ => {}
+        }
     }
+    walk(&crate::logger::filter::current(), value, hidden);
 }
 
 /// A request's path and query as they may be logged: the values of filtered
 /// path parameters (`/reset/{token}`) and query parameters are replaced.
-pub fn uri_parts(uri: &Uri, extensions: &Extensions) -> String {
+pub fn uri_parts<'a>(uri: &'a Uri, extensions: &'a Extensions) -> Cow<'a, str> {
     let uri = extensions
         .get::<OriginalUri>()
         .map_or(uri, |original| &original.0);
-    let masked = extensions.get::<MatchedPath>().map_or_else(
-        || uri.path().to_string(),
-        |pattern| segments(uri.path(), pattern.as_str()),
-    );
-    path(&masked, uri.query())
+    let masked = match extensions.get::<MatchedPath>() {
+        Some(pattern) if has_filtered_param(pattern.as_str()) => {
+            Cow::Owned(segments(uri.path(), pattern.as_str()))
+        }
+        _ => Cow::Borrowed(uri.path()),
+    };
+    match uri.query() {
+        None | Some("") => masked,
+        query => Cow::Owned(path(&masked, query)),
+    }
+}
+
+/// Whether a route's `pattern` may name a filtered parameter.
+pub(super) fn has_filtered_param(pattern: &str) -> bool {
+    pattern.contains('{') && is_filtered(pattern)
 }
 
 /// `path` with each segment that fills a filtered parameter of the route's
@@ -86,21 +110,30 @@ pub fn path(path: &str, query: Option<&str>) -> String {
     let Some(query) = query.filter(|q| !q.is_empty()) else {
         return path.to_string();
     };
-    let pairs: Vec<String> = query
-        .split('&')
-        .map(|pair| {
-            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            let decoded = url::form_urlencoded::parse(pair.as_bytes())
-                .next()
-                .map_or_else(String::new, |(name, _)| name.into_owned());
-            if is_filtered(&decoded) && !value.is_empty() {
-                format!("{name}={FILTERED}")
+    let filter = crate::logger::filter::current();
+    let mut shown = String::with_capacity(path.len() + 1 + query.len() + FILTERED.len());
+    shown.push_str(path);
+    let mut mark = '?';
+    for pair in query.split('&') {
+        shown.push(std::mem::replace(&mut mark, '&'));
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let hidden = !value.is_empty()
+            && if name.contains(['%', '+']) {
+                url::form_urlencoded::parse(name.as_bytes())
+                    .next()
+                    .is_some_and(|(name, _)| filter.matches(&name))
             } else {
-                pair.to_string()
-            }
-        })
-        .collect();
-    format!("{path}?{}", pairs.join("&"))
+                filter.matches(name)
+            };
+        if hidden {
+            shown.push_str(name);
+            shown.push('=');
+            shown.push_str(FILTERED);
+        } else {
+            shown.push_str(pair);
+        }
+    }
+    shown
 }
 
 #[cfg(test)]

@@ -94,6 +94,20 @@ impl MigrationState {
     }
 }
 
+impl Status {
+    /// The table [`Migrator::status_table`] prints, of what [`Migrator::status`] has read.
+    #[must_use]
+    pub fn table(all: &[Self]) -> String {
+        let mut out = String::from(" Status   Migration ID    Migration Name\n");
+        out.push_str(&"-".repeat(50));
+        out.push('\n');
+        for s in all {
+            let _ = writeln!(out, "{s}");
+        }
+        out
+    }
+}
+
 /// One `db:migrate:status` line, as Rails prints it: the state centred in 8, the version
 /// padded to 14, the humanized name (` up     20240101  Create posts`).
 impl std::fmt::Display for Status {
@@ -1427,13 +1441,7 @@ impl<'a> Migrator<'a> {
     /// The table `db:migrate:status` prints: a header, a rule, and one line per
     /// migration (`Status`'s `Display`).
     pub async fn status_table(&self) -> Result<String> {
-        let mut out = String::from(" Status   Migration ID    Migration Name\n");
-        out.push_str(&"-".repeat(50));
-        out.push('\n');
-        for s in self.status().await? {
-            let _ = writeln!(out, "{s}");
-        }
-        Ok(out)
+        Ok(Status::table(&self.status().await?))
     }
 
     /// Every migration in the code or the database, in version order.

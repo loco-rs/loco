@@ -3982,7 +3982,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// Nothing else changes.
     ///
     /// # Errors
-    /// [`Error::PasswordQueueFull`] when too many callers wait to hash a password already.
+    /// [`Error::PasswordQueueFull`](crate::Error::PasswordQueueFull) when too many callers wait to hash a password already.
     pub async fn hash_passwords(self) -> Result<Self> {
         self.settled().await
     }

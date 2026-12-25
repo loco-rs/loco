@@ -464,3 +464,51 @@ async fn the_note_of_a_failure_is_not_in_the_schema_dump() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn status_reads_the_recorded_migrations_once() {
+    on_both(async |db| {
+        up(db, two()).await.unwrap();
+        let (shown, sent) = db
+            .scope(async {
+                loco_orm::query_assertions::capture_queries(super::show_status(
+                    crate::app::object::hooks_of::<App>(),
+                    db,
+                ))
+                .await
+            })
+            .await;
+        shown.unwrap();
+        let reads: Vec<_> = sent
+            .all
+            .iter()
+            .filter(|sql| sql.contains(r#"FROM "schema_migrations""#))
+            .collect();
+        assert_eq!(reads.len(), 1, "{:#?}", sent.all);
+    })
+    .await;
+}
+
+/// It is one of the migrations the table shows, and an error all the same.
+#[tokio::test]
+async fn status_fails_after_a_migration_that_stopped_half_way() {
+    on_both(async |db| {
+        up(db, two()).await.unwrap();
+        super::show_status(crate::app::object::hooks_of::<App>(), db)
+            .await
+            .unwrap();
+        sql(
+            db,
+            "UPDATE schema_migrations SET dirty = TRUE WHERE version = 2",
+        )
+        .await;
+        let err = super::show_status(crate::app::object::hooks_of::<App>(), db)
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("migration 2 stopped half way"),
+            "{err}"
+        );
+    })
+    .await;
+}

@@ -9,7 +9,7 @@ use axum::{
     body::Body,
     extract::State,
     http::{Request, StatusCode},
-    response::IntoResponse,
+    response::IntoResponse as _,
     routing::{get, patch},
     Json, Router,
 };
@@ -17,8 +17,15 @@ use tower::ServiceExt;
 use tracing_subscriber::{fmt::MakeWriter, layer::SubscriberExt};
 
 use crate::{
-    app::AppContext, controller::RouteInfo, environment::Environment, logger::Format,
-    orm::prelude::*, Result,
+    app::AppContext,
+    controller::{
+        middleware::{catch_panic::CatchPanic, logger, MiddlewareLayer as _},
+        RouteInfo,
+    },
+    environment::Environment,
+    logger::Format,
+    orm::prelude::*,
+    Result,
 };
 
 #[loco_orm::model(table_name = "notes")]
@@ -125,6 +132,34 @@ async fn typed(crate::controller::Json(body): crate::controller::Json<Titled>) -
     Ok(body.title)
 }
 
+/// A secret column with a rule, so that a refused one is in the error.
+#[loco_orm::model(table_name = "notes")]
+pub struct ShortNote {
+    pub id: i64,
+    #[validate(length(maximum = 5))]
+    pub title: String,
+    #[validate(length(maximum = 5))]
+    pub secret_code: String,
+}
+
+async fn invalid(Json(body): Json<serde_json::Value>) -> Result<String> {
+    let text = |name: &str| body[name].as_str().unwrap_or_default().to_string();
+    ShortNote::create(NewShortNote {
+        title: text("title"),
+        secret_code: text("secret_code"),
+    })
+    .await?;
+    Ok(String::new())
+}
+
+async fn bad_sql() -> Result<String> {
+    loco_orm::raw::execute("UPDATE notes SET nowhere = 'pr1vate' WHERE id = ?")
+        .bind(77_001_i64)
+        .run()
+        .await?;
+    Ok(String::new())
+}
+
 async fn refused() -> Result<String> {
     Err(crate::Error::Unauthorized("no key was sent".to_string()))
 }
@@ -163,9 +198,14 @@ fn router(ctx: &AppContext) -> Router {
         .route("/api/wrapped", route(get(wrapped), "wrapped"))
         .route("/api/panic", route(get(panics), "panic"))
         .route("/reset/{reset_token}", route(get(broken), "reset"))
-        .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_| {
-            crate::Error::InternalServerError.into_response()
-        }));
+        .route(
+            "/api/invalid",
+            route(axum::routing::post(invalid), "invalid"),
+        )
+        .route("/api/sql", route(get(bad_sql), "sql"));
+    let router = CatchPanic { enable: true }.apply(router).expect("layer");
+    let traced = logger::new(&logger::Config { enable: true }, &ctx.environment);
+    let router = traced.apply(router).expect("layer");
     let router = router.layer(axum::middleware::from_fn(
         crate::controller::middleware::request_id::request_id_middleware,
     ));
@@ -251,6 +291,45 @@ async fn json_format_writes_one_object_per_request() {
     assert_eq!(record["status"], 200);
     assert_eq!(record["queries"], 2);
     assert_eq!(record["sql"][0]["name"], "Note Load");
+}
+
+/// What production writes: the count and time of the statements, their text
+/// only at debug level.
+#[tokio::test]
+async fn production_leaves_the_text_of_statements_to_the_debug_level() {
+    use crate::logger::LogLevel;
+    for (level, with_text) in [(LogLevel::Info, false), (LogLevel::Debug, true)] {
+        let mut ctx = context(Format::Json, Environment::Production).await;
+        ctx.config.logger.level = level;
+        let (_, _, log) = serve(&ctx, &Format::Json, patch_request()).await;
+        assert_eq!(log.lines().count(), 1, "{log}");
+        let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+        assert_eq!(record["queries"], 2);
+        assert!(record["db_ms"].as_f64().is_some_and(|ms| ms > 0.0), "{log}");
+        assert_eq!(record["params"]["title"], "new");
+        assert_eq!(record["jobs"][0], "NotifyJob (note 1)");
+        assert_eq!(record.get("sql").is_some(), with_text, "{log}");
+        assert_eq!(log.contains("SELECT"), with_text, "{log}");
+
+        let (_, _, log) = serve(&ctx, &Format::Rails, patch_request()).await;
+        assert!(log.contains(", 2 queries | Jobs: 1)"), "{log}");
+        assert_eq!(log.contains("Note Load ("), with_text, "{log}");
+        assert!(!log.contains("more statements"), "{log}");
+    }
+}
+
+/// Only Loco's own event is written as it is: an app's event with the same
+/// target is searched like any line.
+#[tokio::test]
+async fn an_event_that_only_looks_like_the_record_is_filtered() {
+    let buffer = Buffer::default();
+    let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(
+        crate::logger::init_layer(buffer.clone(), &Format::Json, false),
+    ));
+    let record = r#"{"password":"hunter2"}"#;
+    tracing::info!(target: "loco_rs::request", record);
+    drop(guard);
+    assert_eq!(buffer.text().trim(), r#"{"password":"[FILTERED]"}"#);
 }
 
 /// A layer that asks which request a line belongs to, as an exporter does.
@@ -360,34 +439,39 @@ fn untitled() -> Request<Body> {
 
 #[tokio::test]
 async fn the_line_of_a_refused_request_says_why_and_no_other_event_does() {
-    let ctx = context(Format::Json, Environment::Production).await;
-    for (request, status, message, details) in [
-        (untitled(), 422, "missing field `title`", "JsonDataError"),
-        (
-            get_request("/api/notes/missing"),
-            404,
-            "Couldn't find Note with 'id'=404",
-            "NotFound {",
-        ),
-        (
-            get_request("/api/refused"),
-            401,
-            "no key was sent",
-            "Unauthorized(",
-        ),
-        (get_request("/api/wrapped"), 409, "taken", "Taken("),
-    ] {
-        let (answered, _, log) = serve(&ctx, &Format::Json, request).await;
-        assert_eq!(answered, status);
-        assert_eq!(log.lines().count(), 1, "{log}");
-        let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
-        assert_eq!(record["level"], "INFO");
-        assert_eq!(record["status"], status);
-        let said = |field: &str| record[field].as_str().unwrap_or_default().to_string();
-        assert!(said("error").contains(message), "{log}");
-        assert!(said("error_details").contains(details), "{log}");
-        if status == 409 {
-            assert_eq!(said("error_causes"), "it is held");
+    for (environment, whole) in [(Environment::Production, false), (Environment::Test, true)] {
+        let ctx = context(Format::Json, environment).await;
+        for (request, status, message, details) in [
+            (untitled(), 422, "missing field `title`", "JsonDataError"),
+            (
+                get_request("/api/notes/missing"),
+                404,
+                "Couldn't find Note with 'id'=404",
+                "NotFound {",
+            ),
+            (
+                get_request("/api/refused"),
+                401,
+                "no key was sent",
+                "Unauthorized(",
+            ),
+            (get_request("/api/wrapped"), 409, "taken", "Taken("),
+        ] {
+            let (answered, _, log) = serve(&ctx, &Format::Json, request).await;
+            assert_eq!(answered, status);
+            assert_eq!(log.lines().count(), 1, "{log}");
+            let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+            assert_eq!(record["level"], "INFO");
+            assert_eq!(record["status"], status);
+            let said = |field: &str| record[field].as_str().unwrap_or_default().to_string();
+            assert!(said("error").contains(message), "{log}");
+            assert_eq!(said("error_details").contains(details), whole, "{log}");
+            assert_eq!(said("error_causes") == "it is held", whole && status == 409);
+            if !whole {
+                for field in ["error_details", "error_causes", "error_source"] {
+                    assert!(record.get(field).is_none(), "{log}");
+                }
+            }
         }
     }
     let ctx = context(Format::Rails, Environment::Development).await;
@@ -399,11 +483,87 @@ async fn the_line_of_a_refused_request_says_why_and_no_other_event_does() {
 }
 
 #[tokio::test]
-async fn a_server_error_is_an_event_of_its_own() {
+async fn a_refused_value_is_nowhere_in_the_line_but_in_the_parameters() {
     let ctx = context(Format::Json, Environment::Production).await;
-    let (_, _, log) = serve(&ctx, &Format::Json, get_request("/api/broken")).await;
-    assert_eq!(log.matches("controller_error").count(), 1, "{log}");
-    assert!(!log.contains("error_details"), "{log}");
+    let request = Request::post("/api/invalid")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            r#"{"title":"much too long","secret_code":"s3cret-value"}"#,
+        ))
+        .expect("request");
+    let (status, _, log) = serve(&ctx, &Format::Json, request).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let mut record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+    assert!(!log.contains("s3cret-value"), "{log}");
+    let params = record["params"].take();
+    assert_eq!(params["title"], "much too long");
+    assert_eq!(params["secret_code"], "[FILTERED]");
+    assert!(!record.to_string().contains("much too long"), "{log}");
+    assert!(
+        record["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("Title is too long")),
+        "{log}"
+    );
+}
+
+const EVERYTHING: &str = "loco_rs=info,loco_orm=info,tower_http=info";
+
+#[tokio::test]
+async fn a_server_error_is_told_by_its_line_alone() {
+    let ctx = context(Format::Json, Environment::Production).await;
+    for (path, field, text) in [
+        ("/api/broken", "error", "it broke"),
+        ("/api/broken", "error_details", "Message("),
+        (
+            "/api/broken",
+            "error_source",
+            "src/instrumentation/tests.rs:",
+        ),
+        ("/api/sql", "error", "nowhere"),
+        ("/api/sql", "error_sql", "UPDATE notes SET nowhere = "),
+    ] {
+        let (status, _, log) =
+            serve_filtered(&ctx, &Format::Json, EVERYTHING, get_request(path)).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(log.lines().count(), 1, "{log}");
+        let record: serde_json::Value = serde_json::from_str(log.trim()).expect("one object");
+        assert_eq!(record["event"], "request");
+        assert_eq!(record["level"], "ERROR");
+        let said = record[field].as_str().unwrap_or_default();
+        assert!(said.contains(text), "{field}: {log}");
+        assert!(!log.contains("connection_pool"), "{log}");
+        assert!(!log.contains("77001"), "{log}");
+    }
+    let (_, _, log) =
+        serve_filtered(&ctx, &Format::Json, EVERYTHING, get_request("/api/panic")).await;
+    assert_eq!(log.lines().count(), 1, "{log}");
+    assert_eq!(log.matches("panic: boom").count(), 1, "{log}");
+    let ctx = context(Format::Rails, Environment::Production).await;
+    let (_, _, log) =
+        serve_filtered(&ctx, &Format::Rails, EVERYTHING, get_request("/api/sql")).await;
+    assert!(log.contains("\n  Statement: UPDATE notes"), "{log}");
+    assert_eq!(log.matches("Completed 500").count(), 1, "{log}");
+    assert!(!log.contains("controller_error"), "{log}");
+}
+
+/// Where a log has no such line, each part keeps its event.
+#[tokio::test]
+async fn a_server_error_is_an_event_where_no_line_tells_of_it() {
+    let ctx = context(Format::Compact, Environment::Production).await;
+    for (path, events) in [
+        ("/api/broken", &["controller_error", "response failed"][..]),
+        (
+            "/api/panic",
+            &["server_panic", "controller_error", "response failed"][..],
+        ),
+    ] {
+        let (_, _, log) =
+            serve_filtered(&ctx, &Format::Compact, EVERYTHING, get_request(path)).await;
+        for event in events {
+            assert_eq!(log.matches(event).count(), 1, "{log}");
+        }
+    }
 }
 
 /// Without a line in every log, an error the client made is an event too.
@@ -474,13 +634,14 @@ async fn reports_go_to_the_named_sinks() {
         &crate::Error::string("charge failed"),
         crate::context!(post_id = 7, api_token = "abc"),
     );
-    let request = Request::get("/api/broken")
-        .body(Body::empty())
-        .expect("request");
-    serve(&ctx, &Format::Rails, request).await;
+    serve(&ctx, &Format::Rails, get_request("/api/broken")).await;
+    // Also when nothing is logged.
+    ctx.config.logger.enable = false;
+    serve_filtered(&ctx, &Format::Rails, "off", get_request("/api/broken")).await;
 
     let reports = seen.0.lock().expect("lock");
-    assert_eq!(reports.len(), 2);
+    assert_eq!(reports.len(), 3);
+    assert_eq!(reports[2].message, "it broke");
     assert_eq!(reports[0].message, "charge failed");
     assert_eq!(reports[0].context["post_id"], 7);
     assert_eq!(reports[0].context["api_token"], "[FILTERED]");
@@ -714,6 +875,73 @@ async fn report(
     Err(crate::Error::string("it broke"))
 }
 
+/// Answers with all it was sent, in a statement's error and in its own.
+async fn echo(State(ctx): State<AppContext>, request: axum::extract::Request) -> Result<String> {
+    let (parts, body) = request.into_parts();
+    let body = axum::body::to_bytes(body, usize::MAX).await.expect("body");
+    let body = String::from_utf8_lossy(&body);
+    let error = loco_orm::raw::execute(&format!(
+        "SELECT 'path {}', nope FROM \"{}\"",
+        parts.uri.path().replace('/', " "),
+        body.replace('"', "'")
+    ))
+    .run()
+    .on(&ctx.db)
+    .await
+    .expect_err("no such table");
+    tracing::warn!("{error}");
+    Err(crate::Error::Unauthorized(format!(
+        "{} {:?} {body} {error}",
+        parts.uri, parts.headers
+    )))
+}
+
+/// Secrets in the headers, the query, the path and nested in the body, all of
+/// them named again by a statement's error and by the error answered.
+fn echoes() -> Vec<(&'static str, Request<Body>)> {
+    let nested = format!(
+        r#"{{"title":"shown-title","note":"about {PASSWORD}","user":{{"logins":[{{"password":"{PASSWORD}"}}],"token":{{"value":["{TOKEN}"]}}}},"card_number":4111222233334444}}"#
+    );
+    let request = |path: &str, body: &str| {
+        Request::post(path.to_string())
+            .header("content-type", "application/json")
+            .header("content-length", body.len())
+    };
+    vec![
+        (
+            "headers",
+            request("/leak/echo/shown-id", "{}")
+                .header("x-api-key", TOKEN)
+                .header("x-request-id", TOKEN)
+                .header("proxy-authorization", format!("Bearer {PASSWORD}"))
+                .header("cookie", format!("theme=dark; csrf_token={PIN}"))
+                .body(Body::from("{}"))
+                .expect("request"),
+        ),
+        (
+            "query",
+            request(
+                &format!("/leak/echo/{PASSWORD}?user%5Bpassword%5D={PASSWORD}&token={TOKEN}&again={PIN}&otp={PIN}&page=shown-page"),
+                "{}",
+            )
+            .body(Body::from("{}"))
+            .expect("request"),
+        ),
+        (
+            "path",
+            request(&format!("/leak/reset/{TOKEN}"), "{}")
+                .body(Body::from("{}"))
+                .expect("request"),
+        ),
+        (
+            "body",
+            request("/leak/echo/shown-id", &nested)
+                .body(Body::from(nested.clone()))
+                .expect("request"),
+        ),
+    ]
+}
+
 /// Every way a secret got into text: the request that causes it.
 fn leaks() -> Vec<(&'static str, Request<Body>)> {
     let json = "application/json";
@@ -759,7 +987,9 @@ fn leaking_router(ctx: &AppContext) -> Router {
         .route("/leak/headers_error", route(post(headers_error)))
         .route("/leak/headers_panic", route(post(headers_panic)))
         .route("/leak/credential", route(post(credential)))
-        .route("/leak/report", route(post(report)));
+        .route("/leak/report", route(post(report)))
+        .route("/leak/echo/{id}", route(post(echo)))
+        .route("/leak/reset/{reset_token}", route(post(echo)));
     let catch = crate::controller::middleware::catch_panic::CatchPanic { enable: true };
     let router =
         crate::controller::middleware::MiddlewareLayer::apply(&catch, router).expect("layer");
@@ -780,8 +1010,22 @@ impl crate::error_reporter::ErrorSink for Reported {
 }
 
 async fn assert_nothing_leaks(format: Format, environment: Environment) {
+    for level in [
+        crate::logger::LogLevel::Debug,
+        crate::logger::LogLevel::Info,
+    ] {
+        assert_nothing_leaks_at(level, format.clone(), environment.clone()).await;
+    }
+}
+
+async fn assert_nothing_leaks_at(
+    level: crate::logger::LogLevel,
+    format: Format,
+    environment: Environment,
+) {
     crate::logger::filter::install(None);
     let mut ctx = context(format.clone(), environment.clone()).await;
+    ctx.config.logger.level = level;
     ctx.errors =
         crate::error_reporter::ErrorReporter::new(vec!["log".to_string(), "reported".to_string()]);
     let reported = Reported::default();
@@ -789,7 +1033,7 @@ async fn assert_nothing_leaks(format: Format, environment: Environment) {
     ctx.config.credentials =
         crate::credentials::Credentials::from_yaml(&format!("gateway:\n  pin: {PIN}\n"))
             .expect("credentials");
-    for (path, request) in leaks() {
+    for (path, request) in leaks().into_iter().chain(echoes()) {
         let buffer = Buffer::default();
         let subscriber = tracing_subscriber::registry()
             .with(crate::logger::init_layer(buffer.clone(), &format, false))
@@ -827,6 +1071,15 @@ async fn assert_nothing_leaks(format: Format, environment: Environment) {
             for line in log.lines() {
                 serde_json::from_str::<serde_json::Value>(line).expect(line);
             }
+            for shown in ["shown-title", "shown-page", "shown-id"] {
+                let sent = match path {
+                    "body" => shown != "shown-page",
+                    "query" => shown == "shown-page",
+                    "headers" => shown == "shown-id",
+                    _ => false,
+                };
+                assert!(!sent || log.contains(shown), "{shown} from {path}:\n{log}");
+            }
         }
     }
     assert!(!reported.0.lock().expect("lock").is_empty());
@@ -855,7 +1108,7 @@ async fn nothing_leaks_in_pretty_development() {
 #[tokio::test]
 async fn a_job_reports_no_value_of_a_filtered_argument() {
     let arguments = serde_json::json!({ "tokens": [TOKEN], "post": 7 });
-    let context = super::scrub::with_arguments(&arguments, async {
+    let context = super::scrub::with_secrets_of_job(super::scrub::secrets(&arguments), async {
         super::filtered_context(crate::context!(note = TOKEN, post = 7))
     })
     .await;

@@ -1,9 +1,13 @@
 //! initialization application logger.
 
+mod fields;
 pub mod filter;
 mod lines;
 
-use std::sync::OnceLock;
+use std::{
+    io::Stdout,
+    sync::{Arc, Once, OnceLock},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_variant::to_variant_name;
@@ -122,6 +126,30 @@ const NO_SPANS: &str = "loco_rs::span=off,loco_orm::span=off";
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
 static DEV_LOG_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
+
+/// The lines for the console.
+static CONSOLE: OnceLock<Arc<lines::Lines<Stdout>>> = OnceLock::new();
+
+fn console() -> &'static Arc<lines::Lines<Stdout>> {
+    CONSOLE.get_or_init(|| Arc::new(lines::Lines::new(std::io::stdout())))
+}
+
+/// Leaves writing the console's lines to a thread of its own until the guard is
+/// dropped, which writes the last ones; a panic writes those there are before
+/// its message, since it may abort the process.
+pub(crate) fn batch() -> Option<lines::Batch<Stdout>> {
+    static FLUSHED: Once = Once::new();
+    // No layer writes to the console.
+    let console = CONSOLE.get()?;
+    FLUSHED.call_once(|| {
+        let next = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            let _ = console.flush();
+            next(panic);
+        }));
+    });
+    console.batch()
+}
 
 ///
 /// Tracing filtering rules:
@@ -301,7 +329,7 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
             init_layer(std::io::stderr, &config.format, colour())
         } else {
             init_layer(
-                lines::Lines::new(std::io::stdout()),
+                lines::Shared(Arc::clone(console())),
                 &config.format,
                 colour(),
             )
@@ -420,6 +448,33 @@ fn env_filter_for_app(
         .expect("logger initialization failed")
 }
 
+/// Whether an output at `level` has the text of the statements the app runs,
+/// decided as [`env_filter_for_app`] does.
+pub(crate) fn logs_statements(override_filter: Option<&str>, level: &LogLevel) -> bool {
+    let from_env = std::env::var(EnvFilter::DEFAULT_ENV)
+        .ok()
+        .filter(|directives| EnvFilter::try_new(directives).is_ok());
+    logs_statements_with(from_env.as_deref().or(override_filter), level)
+}
+
+fn logs_statements_with(directives: Option<&str>, level: &LogLevel) -> bool {
+    let Some(directives) = directives else {
+        return matches!(level, LogLevel::Debug | LogLevel::Trace);
+    };
+    directives
+        .parse::<tracing_subscriber::filter::Targets>()
+        .map_or_else(
+            // Directives for spans or fields: the text may be wanted there.
+            |_| {
+                EnvFilter::try_new(directives)
+                    .ok()
+                    .and_then(|filter| filter.max_level_hint())
+                    .is_none_or(|most| most >= tracing::level_filters::LevelFilter::DEBUG)
+            },
+            |targets| targets.would_enable("loco_rs::sql", &tracing::Level::DEBUG),
+        )
+}
+
 /// Builds a single boxed tracing [`Layer`] for `make_writer` in the given
 /// [`Format`], with ANSI colouring toggled by `ansi` — the same layer [`init`]
 /// installs for stdout and the file appender.
@@ -462,6 +517,7 @@ where
             .with_ansi(ansi)
             .with_writer(filter::Filtered::new(make_writer))
             .json()
+            .fmt_fields(fields::JsonObject)
             .map_event_format(|inner| LocoFormat {
                 inner,
                 style: Style::Json,
@@ -532,6 +588,27 @@ mod tests {
     use super::*;
     #[cfg(loco_db)]
     use crate::tests_cfg::db::AppHook;
+
+    #[test]
+    fn statements_are_written_where_their_target_is_at_debug() {
+        for (directives, level, written) in [
+            (None, LogLevel::Info, false),
+            (None, LogLevel::Off, false),
+            (None, LogLevel::Debug, true),
+            (None, LogLevel::Trace, true),
+            (Some("info"), LogLevel::Debug, false),
+            (Some("info,loco_rs=debug"), LogLevel::Info, true),
+            (Some("info,loco_rs::sql=debug"), LogLevel::Info, true),
+            (Some("info,my_app=debug"), LogLevel::Info, false),
+            (Some("info,[request{id=1}]=debug"), LogLevel::Info, true),
+        ] {
+            assert_eq!(
+                logs_statements_with(directives, &level),
+                written,
+                "{directives:?} {level:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_slow_disk_loses_no_line_of_the_development_log() {
