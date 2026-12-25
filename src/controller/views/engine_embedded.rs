@@ -1,6 +1,6 @@
 use crate::{controller::views::ViewRenderer, Result};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub static DEFAULT_ASSET_FOLDER: &str = "assets";
 
@@ -28,7 +28,8 @@ pub(crate) fn embedded_templates_under(prefix: &str) -> Vec<(String, &'static st
 
 #[derive(Clone, Debug)]
 pub struct TeraView {
-    pub tera: tera::Tera,
+    /// Shared: a handler gets its own `TeraView` with every request.
+    pub tera: Arc<tera::Tera>,
     pub default_context: tera::Context,
 }
 
@@ -111,7 +112,7 @@ impl TeraView {
         Self::load_templates_into_tera(&mut tera)?;
 
         Ok(Self {
-            tera,
+            tera: Arc::new(tera),
             default_context: tera::Context::default(),
         })
     }
@@ -204,5 +205,16 @@ impl ViewRenderer for TeraView {
                 Err(e.into())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_clone_shares_the_templates() {
+        let view = TeraView::build().unwrap();
+        assert!(Arc::ptr_eq(&view.tera, &view.clone().tera));
     }
 }

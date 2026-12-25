@@ -19,7 +19,7 @@ impl From<Bytes> for Contents {
 impl From<Contents> for Vec<u8> {
     /// Convert `Contents` instance int a Vec<u8
     fn from(contents: Contents) -> Self {
-        contents.data.to_vec()
+        contents.data.into()
     }
 }
 
@@ -33,6 +33,6 @@ impl TryFrom<Contents> for String {
     /// Returns a `Result` containing a `String` with the UTF-8 representation
     /// of the byte data, or an error if the conversion fails.
     fn try_from(contents: Contents) -> Result<Self, Self::Error> {
-        Self::from_utf8(contents.data.to_vec())
+        Self::from_utf8(contents.into())
     }
 }

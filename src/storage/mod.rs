@@ -636,7 +636,7 @@ impl Storage {
     /// Return an error if the given store name not exists
     pub fn as_store_err(&self, name: &str) -> StorageResult<&dyn StoreDriver> {
         self.as_store(name)
-            .ok_or(StorageError::StoreNotFound(name.to_string()))
+            .ok_or_else(|| StorageError::StoreNotFound(name.to_string()))
     }
 
     /// Downloads content from storage as a stream, enabling efficient

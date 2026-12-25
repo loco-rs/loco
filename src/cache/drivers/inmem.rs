@@ -3,8 +3,13 @@
 //! This module implements a cache driver that keeps entries in a map inside
 //! the process. Entries can expire, and once the cache holds `max_capacity`
 //! entries it evicts the least recently used one to make room.
+//!
+//! A cache for 16,384 entries or more is split by key into 16 parts with a
+//! lock each, so threads seldom wait for each other. Each part holds its share
+//! of `max_capacity` and evicts for itself.
 use std::{
-    collections::HashMap,
+    collections::{hash_map::RandomState, HashMap},
+    hash::BuildHasher,
     sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
@@ -15,6 +20,13 @@ use super::CacheDriver;
 use crate::cache::{CacheError, CacheResult};
 use crate::clock::Clock;
 use crate::config::InMemCacheConfig;
+
+/// How many parts a large cache has.
+const PARTS: usize = 16;
+
+/// The capacity from which a cache is split. In a smaller one the parts would
+/// be too small to fill evenly, and one lock is enough.
+const SPLIT_FROM: u64 = 16 * 1024;
 
 /// Creates a new instance of the in-memory cache driver, with a default Loco
 /// configuration.
@@ -30,8 +42,11 @@ pub fn new(config: &InMemCacheConfig) -> crate::cache::Cache {
 /// Represents the in-memory cache driver.
 #[derive(Debug)]
 pub struct Inmem {
-    store: Mutex<Store>,
-    max_capacity: u64,
+    /// One part, or [`PARTS`] of them; `hasher` says which one holds a key.
+    parts: Box<[Mutex<Store>]>,
+    hasher: RandomState,
+    /// How many entries each part holds at most.
+    part_capacity: u64,
     /// Where expiry reads the time; the app's clock when built at boot.
     clock: Clock,
 }
@@ -65,9 +80,11 @@ impl Inmem {
     /// Constructs an empty cache that holds at most `max_capacity` entries.
     #[must_use]
     pub fn new(max_capacity: u64) -> Self {
+        let parts = if max_capacity < SPLIT_FROM { 1 } else { PARTS };
         Self {
-            store: Mutex::default(),
-            max_capacity,
+            parts: std::iter::repeat_with(Mutex::default).take(parts).collect(),
+            hasher: RandomState::new(),
+            part_capacity: max_capacity / parts as u64,
             clock: Clock::system(),
         }
     }
@@ -82,10 +99,21 @@ impl Inmem {
         self
     }
 
-    fn with_store<T>(&self, f: impl FnOnce(&mut Store, Instant) -> T) -> T {
+    #[allow(clippy::cast_possible_truncation)] // any bits of the hash will do
+    fn part(&self, key: &str) -> usize {
+        match self.parts.len() {
+            1 => 0,
+            parts => self.hasher.hash_one(key) as usize % parts,
+        }
+    }
+
+    /// Runs `f` on the part that holds `key`.
+    fn with_store<T>(&self, key: &str, f: impl FnOnce(&mut Store, Instant) -> T) -> T {
         let now = self.clock.instant();
         f(
-            &mut self.store.lock().unwrap_or_else(PoisonError::into_inner),
+            &mut self.parts[self.part(key)]
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
             now,
         )
     }
@@ -220,7 +248,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn contains_key(&self, key: &str) -> CacheResult<bool> {
-        Ok(self.with_store(|store, now| store.get(key, now).is_some()))
+        Ok(self.with_store(key, |store, now| store.get(key, now).is_some()))
     }
 
     /// Retrieves a value from the cache based on the provided key.
@@ -229,7 +257,9 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        Ok(self.with_store(|store, now| store.get(key, now).map(|entry| entry.value.clone())))
+        Ok(self.with_store(key, |store, now| {
+            store.get(key, now).map(|entry| entry.value.clone())
+        }))
     }
 
     /// Inserts a key-value pair into the cache.
@@ -238,7 +268,9 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
-        self.with_store(|store, now| store.insert(key, value, None, self.max_capacity, now));
+        self.with_store(key, |store, now| {
+            store.insert(key, value, None, self.part_capacity, now)
+        });
         Ok(())
     }
 
@@ -255,8 +287,8 @@ impl CacheDriver for Inmem {
         value: &str,
         duration: Duration,
     ) -> CacheResult<()> {
-        self.with_store(|store, now| {
-            store.insert(key, value, Some(duration), self.max_capacity, now);
+        self.with_store(key, |store, now| {
+            store.insert(key, value, Some(duration), self.part_capacity, now);
         });
         Ok(())
     }
@@ -267,7 +299,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn remove(&self, key: &str) -> CacheResult<()> {
-        self.with_store(|store, _| store.remove(key));
+        self.with_store(key, |store, _| store.remove(key));
         Ok(())
     }
 
@@ -279,7 +311,9 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn clear(&self) -> CacheResult<()> {
-        self.with_store(|store, _| *store = Store::default());
+        for part in &self.parts {
+            *part.lock().unwrap_or_else(PoisonError::into_inner) = Store::default();
+        }
         Ok(())
     }
 
@@ -292,7 +326,7 @@ impl CacheDriver for Inmem {
         delta: i64,
         ttl_on_create: Option<Duration>,
     ) -> CacheResult<i64> {
-        self.with_store(|store, now| {
+        self.with_store(key, |store, now| {
             let Some(entry) = store.get(key, now) else {
                 // Missing or expired: the counter starts at `delta`, and this
                 // is the only place the TTL is set.
@@ -300,7 +334,7 @@ impl CacheDriver for Inmem {
                     key,
                     &delta.to_string(),
                     ttl_on_create,
-                    self.max_capacity,
+                    self.part_capacity,
                     now,
                 );
                 return Ok(delta);
@@ -321,7 +355,7 @@ impl CacheDriver for Inmem {
     /// Another instance of the app has its own map and its own locks; use
     /// the Redis or Database cache when more than one instance runs.
     async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        Ok(self.with_store(|store, now| {
+        Ok(self.with_store(key, |store, now| {
             // Expired locks of keys nobody asks for again would otherwise
             // pile up for the life of the process.
             store
@@ -344,7 +378,7 @@ impl CacheDriver for Inmem {
 
     /// Compare-and-expire under the store `Mutex`.
     async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        Ok(self.with_store(|store, now| {
+        Ok(self.with_store(key, |store, now| {
             if !store.owns_lock(key, token, now) {
                 return false;
             }
@@ -357,7 +391,7 @@ impl CacheDriver for Inmem {
 
     /// Compare-and-delete under the store `Mutex`.
     async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
-        Ok(self.with_store(|store, now| {
+        Ok(self.with_store(key, |store, now| {
             if !store.owns_lock(key, token, now) {
                 return false;
             }
@@ -373,11 +407,44 @@ impl CacheDriver for Inmem {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
+
     use super::*;
     use crate::config::InMemCacheConfig;
 
     fn create_test_config() -> InMemCacheConfig {
         InMemCacheConfig { max_capacity: 100 }
+    }
+
+    #[tokio::test]
+    async fn a_large_cache_holds_no_more_than_its_capacity_and_takes_a_lock_for_each_part() {
+        let mem = Inmem::new(SPLIT_FROM);
+        assert_eq!(mem.parts.len(), PARTS);
+        for i in 0..2 * SPLIT_FROM {
+            let key = i.to_string();
+            mem.insert(&key, &key).await.unwrap();
+            assert_eq!(mem.get(&key).await.unwrap(), Some(key));
+        }
+        let held: Vec<_> = mem
+            .parts
+            .iter()
+            .map(|part| part.lock().unwrap().places.len() as u64)
+            .collect();
+        assert_eq!(held, [SPLIT_FROM / PARTS as u64; PARTS]);
+
+        // Somebody busy in one part does not keep another part's keys waiting.
+        let elsewhere = (0..)
+            .map(|i: u32| i.to_string())
+            .find(|key| mem.part(key) != 0)
+            .unwrap();
+        {
+            let _busy = mem.parts[0].lock().unwrap();
+            let insert = mem.insert(&elsewhere, "1").now_or_never();
+            insert.unwrap().unwrap();
+        }
+
+        mem.clear().await.unwrap();
+        assert_eq!(mem.get(&elsewhere).await.unwrap(), None);
     }
 
     #[tokio::test]
@@ -456,7 +523,11 @@ mod tests {
         assert_eq!(mem.get("long").await.unwrap().as_deref(), Some("b"));
         // A plain insert over an expiring entry keeps it for good.
         mem.insert("long", "c").await.unwrap();
-        assert!(mem.with_store(|store, now| store.get("long", now).unwrap().expires_at.is_none()));
+        assert!(mem.with_store("long", |store, now| store
+            .get("long", now)
+            .unwrap()
+            .expires_at
+            .is_none()));
     }
 
     #[tokio::test]
@@ -470,13 +541,13 @@ mod tests {
                 .await
                 .unwrap());
         }
-        assert_eq!(mem.with_store(|store, _| store.locks.len()), 5);
+        assert_eq!(mem.with_store("", |store, _| store.locks.len()), 5);
         clock.travel(chrono::Duration::seconds(2));
         assert!(mem
             .try_lock("fresh", "t", Duration::from_secs(1))
             .await
             .unwrap());
-        assert_eq!(mem.with_store(|store, _| store.locks.len()), 1);
+        assert_eq!(mem.with_store("", |store, _| store.locks.len()), 1);
     }
 
     #[tokio::test]

@@ -58,6 +58,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
   | `db::dump_schema(&ctx, file)` | `db::dump_schema(&db)`, which returns the text |
   | `db::{connect, converge, migrate, down, reset, status}`, `boot::{run_app, run_db}` with a `Migrator` type | no `Migrator` type; `Db` in place of `DatabaseConnection` |
   | `AppContext::builder(env, db, ..)`, `cache::drivers::db::new(..)` | the same, with a `Db` |
+  | `TeraView::tera` with `embedded-assets`: `tera::Tera` | `Arc<tera::Tera>`; to change the instance, use `TeraView::build_with_post_process` |
   | `ErrorDetail { errors: Some(value), .. }` | `Some(Box::new(value))` |
   | `CacheError::Database(DbErr)` | holds a `loco_rs::orm::Error` |
   | `validation::{into_db_error, ModelValidationMessage}` | gone; a failed save returns `ModelError::Validation` |
@@ -337,8 +338,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
-- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and a PostgreSQL worker finishes a job and takes the next in one statement.
-- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. Workers in other processes still find it by polling.
+- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and finishes a job and takes the next in one statement. An idle SQLite worker no longer reads through the jobs scheduled for later. A Redis worker sends the result of a job together with the claim of the next.
+- Local storage streams a file in chunks of up to 64 KiB, not 4 KiB.
+- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. On PostgreSQL, workers in other processes are told of it with `NOTIFY` and start it within a few milliseconds. This takes one more connection for each worker process; `queue.enable_listen_notify: false` turns it off. On SQLite and Redis they still find it by polling.
 - PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
 - Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
 - The in-memory cache moves an entry to the end of its LRU order in constant time.
@@ -373,6 +375,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
+- An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.
 - SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
 - A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - `start` lets go of the context it sets up the logger with before the server makes its own. It used to keep both, so a server held a second connection pool, with an open connection per database, for as long as it ran.

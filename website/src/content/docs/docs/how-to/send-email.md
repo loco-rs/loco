@@ -26,6 +26,8 @@ assets/views/
   user_mailer/welcome.text.tera
 ```
 
+A release build reads the templates of a mail once, so restart it after you edit one. A debug build reads them for every mail.
+
 (An app with a database already has `PasswordsMailer`, which mails the password reset link.)
 
 A mailer is a struct with one function per mail. The function returns a `Mail`; the caller decides when it is sent:
