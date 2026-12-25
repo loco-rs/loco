@@ -4,8 +4,8 @@
 //! the process. Entries can expire, and once the cache holds `max_capacity`
 //! entries it evicts the least recently used one to make room.
 use std::{
-    collections::{BTreeMap, HashMap},
-    sync::{Mutex, PoisonError},
+    collections::HashMap,
+    sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -38,10 +38,13 @@ pub struct Inmem {
 
 #[derive(Debug, Default)]
 struct Store {
-    entries: HashMap<String, Entry>,
-    /// Keys by when they were last used, oldest first.
-    by_use: BTreeMap<u64, String>,
-    clock: u64,
+    /// Where each key is in `entries`.
+    places: HashMap<Arc<str>, usize>,
+    /// Linked by when they were last used. `None` is a free place, listed in `free`.
+    entries: Vec<Option<Entry>>,
+    free: Vec<usize>,
+    oldest: Option<usize>,
+    newest: Option<usize>,
     /// Held locks: key to owner token and expiry. They are kept out of
     /// `entries` so that neither a value with the same name nor the LRU
     /// eviction at `max_capacity` can drop a held lock.
@@ -50,9 +53,12 @@ struct Store {
 
 #[derive(Debug)]
 struct Entry {
+    key: Arc<str>,
     value: String,
     expires_at: Option<Instant>,
-    used: u64,
+    /// The entries used just before and just after this one.
+    older: Option<usize>,
+    newer: Option<usize>,
 }
 
 impl Inmem {
@@ -86,24 +92,20 @@ impl Inmem {
 }
 
 impl Store {
-    /// The live value for `key`, marked as just used. An expired entry is
+    /// The live entry for `key`, marked as just used. An expired entry is
     /// removed.
-    fn get(&mut self, key: &str, now: Instant) -> Option<&String> {
-        let expired = self
-            .entries
-            .get(key)?
-            .expires_at
-            .is_some_and(|at| at <= now);
-        if expired {
+    fn get(&mut self, key: &str, now: Instant) -> Option<&mut Entry> {
+        let place = *self.places.get(key)?;
+        let entry = self.entries[place].as_ref()?;
+        if entry.expires_at.is_some_and(|at| at <= now) {
             self.remove(key);
             return None;
         }
-        self.clock += 1;
-        let entry = self.entries.get_mut(key)?;
-        let key = self.by_use.remove(&entry.used)?;
-        entry.used = self.clock;
-        self.by_use.insert(self.clock, key);
-        Some(&entry.value)
+        if self.newest != Some(place) {
+            self.unlink(place);
+            self.link_newest(place);
+        }
+        self.entries[place].as_mut()
     }
 
     fn insert(
@@ -114,31 +116,78 @@ impl Store {
         max_capacity: u64,
         now: Instant,
     ) {
-        self.remove(key);
+        let expires_at = ttl.and_then(|ttl| now.checked_add(ttl));
+        if let Some(entry) = self.get(key, now) {
+            entry.value.clear();
+            entry.value.push_str(value);
+            entry.value.shrink_to(2 * value.len());
+            entry.expires_at = expires_at;
+            return;
+        }
         if max_capacity == 0 {
             return;
         }
-        while self.entries.len() as u64 >= max_capacity {
-            let Some((_, oldest)) = self.by_use.pop_first() else {
+        while self.places.len() as u64 >= max_capacity {
+            let oldest = self.oldest.and_then(|at| self.entries[at].as_ref());
+            let Some(key) = oldest.map(|entry| entry.key.clone()) else {
                 break;
             };
-            self.entries.remove(&oldest);
+            self.remove(&key);
         }
-        self.clock += 1;
-        self.by_use.insert(self.clock, key.to_string());
-        self.entries.insert(
-            key.to_string(),
-            Entry {
-                value: value.to_string(),
-                expires_at: ttl.and_then(|ttl| now.checked_add(ttl)),
-                used: self.clock,
-            },
-        );
+        let key: Arc<str> = key.into();
+        let entry = Some(Entry {
+            key: key.clone(),
+            value: value.to_string(),
+            expires_at,
+            older: None,
+            newer: None,
+        });
+        let place = if let Some(place) = self.free.pop() {
+            self.entries[place] = entry;
+            place
+        } else {
+            self.entries.push(entry);
+            self.entries.len() - 1
+        };
+        self.places.insert(key, place);
+        self.link_newest(place);
     }
 
     fn remove(&mut self, key: &str) {
-        if let Some(entry) = self.entries.remove(key) {
-            self.by_use.remove(&entry.used);
+        if let Some(place) = self.places.remove(key) {
+            self.unlink(place);
+            self.entries[place] = None;
+            self.free.push(place);
+        }
+    }
+
+    fn entry(&mut self, place: Option<usize>) -> Option<&mut Entry> {
+        self.entries.get_mut(place?)?.as_mut()
+    }
+
+    fn unlink(&mut self, place: usize) {
+        let Some(entry) = self.entry(Some(place)) else {
+            return;
+        };
+        let (older, newer) = (entry.older.take(), entry.newer.take());
+        match self.entry(older) {
+            Some(entry) => entry.newer = newer,
+            None => self.oldest = newer,
+        }
+        match self.entry(newer) {
+            Some(entry) => entry.older = older,
+            None => self.newest = older,
+        }
+    }
+
+    fn link_newest(&mut self, place: usize) {
+        let before = self.newest.replace(place);
+        match self.entry(before) {
+            Some(entry) => entry.newer = Some(place),
+            None => self.oldest = Some(place),
+        }
+        if let Some(entry) = self.entry(Some(place)) {
+            entry.older = before;
         }
     }
 
@@ -180,7 +229,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        Ok(self.with_store(|store, now| store.get(key, now).cloned()))
+        Ok(self.with_store(|store, now| store.get(key, now).map(|entry| entry.value.clone())))
     }
 
     /// Inserts a key-value pair into the cache.
@@ -244,11 +293,7 @@ impl CacheDriver for Inmem {
         ttl_on_create: Option<Duration>,
     ) -> CacheResult<i64> {
         self.with_store(|store, now| {
-            let current = match store.get(key, now) {
-                Some(value) => Some(value.parse::<i64>().map_err(|_| not_an_integer(key))?),
-                None => None,
-            };
-            let Some(current) = current else {
+            let Some(entry) = store.get(key, now) else {
                 // Missing or expired: the counter starts at `delta`, and this
                 // is the only place the TTL is set.
                 store.insert(
@@ -260,13 +305,14 @@ impl CacheDriver for Inmem {
                 );
                 return Ok(delta);
             };
-            let next = current
-                .checked_add(delta)
+            let next = entry
+                .value
+                .parse::<i64>()
+                .ok()
+                .and_then(|current| current.checked_add(delta))
                 .ok_or_else(|| not_an_integer(key))?;
             // Written in place, so the entry keeps its expiry.
-            if let Some(entry) = store.entries.get_mut(key) {
-                entry.value = next.to_string();
-            }
+            entry.value = next.to_string();
             Ok(next)
         })
     }
@@ -410,7 +456,7 @@ mod tests {
         assert_eq!(mem.get("long").await.unwrap().as_deref(), Some("b"));
         // A plain insert over an expiring entry keeps it for good.
         mem.insert("long", "c").await.unwrap();
-        assert!(mem.with_store(|store, _| store.entries["long"].expires_at.is_none()));
+        assert!(mem.with_store(|store, now| store.get("long", now).unwrap().expires_at.is_none()));
     }
 
     #[tokio::test]
@@ -446,6 +492,51 @@ mod tests {
         clock.travel(chrono::Duration::seconds(2));
         assert_eq!(mem.get("key").await.unwrap(), None);
         assert!(!mem.contains_key("key").await.unwrap());
+    }
+
+    /// The same as a plain list of what was used last, whatever the order of the calls.
+    #[test]
+    fn keeps_what_was_used_last_and_nothing_else() {
+        const CAPACITY: usize = 7;
+        let mut store = Store::default();
+        let mut used: Vec<(String, String)> = Vec::new();
+        let now = Instant::now();
+        let mut random = 1_u32;
+        for step in 0..20_000 {
+            random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let key = format!("key{}", (random >> 16) % 12);
+            let known = used.iter().position(|(of, _)| *of == key);
+            match (random >> 24) % 8 {
+                0 => {
+                    store.remove(&key);
+                    known.map(|at| used.remove(at));
+                }
+                1..=3 => {
+                    let value = step.to_string();
+                    store.insert(&key, &value, None, CAPACITY as u64, now);
+                    known.map(|at| used.remove(at));
+                    used.push((key, value));
+                    if used.len() > CAPACITY {
+                        used.remove(0);
+                    }
+                }
+                _ => {
+                    let value = store.get(&key, now).map(|entry| entry.value.clone());
+                    let expected = known.map(|at| used.remove(at));
+                    assert_eq!(value, expected.as_ref().map(|(_, value)| value.clone()));
+                    used.extend(expected);
+                }
+            }
+            let mut at = store.oldest;
+            let mut stored = Vec::new();
+            while let Some(entry) = store.entry(at) {
+                stored.push((entry.key.to_string(), entry.value.clone()));
+                at = entry.newer;
+            }
+            assert_eq!(stored, used);
+            assert_eq!(store.places.len(), used.len());
+            assert!(store.entries.len() <= CAPACITY);
+        }
     }
 
     #[tokio::test]

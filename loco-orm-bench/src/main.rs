@@ -14,6 +14,7 @@ mod diesel_bench;
 mod extra;
 mod loco;
 mod raw_sqlx;
+mod scale;
 mod seaorm;
 
 use std::collections::BTreeMap;
@@ -218,6 +219,14 @@ async fn profile(spec: &str) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    // `--scale --out FILE`: throughput on 1, 2 and 4 worker threads.
+    if std::env::args().any(|a| a == "--scale") {
+        let Some(out) = arg("--out") else {
+            eprintln!("usage: loco-orm-bench --scale --out bench-scale.json");
+            return ExitCode::from(2);
+        };
+        return fail_on(scale::run(&out, arg("--only").as_deref()));
+    }
     // `--extra --out FILE`: concurrency and bulk insert, on a multi-thread runtime so tasks really overlap.
     if std::env::args().any(|a| a == "--extra") {
         let Some(out) = arg("--out") else {

@@ -20,7 +20,7 @@ use crate::loco::{Post, User};
 use crate::raw_sqlx::{self, decode_all, decode_one};
 
 /// Connections in the one pool every task shares, on both contenders.
-const POOL: u32 = 16;
+pub(crate) const POOL: u32 = 16;
 /// Concurrent tasks measured.
 const TASKS: [usize; 3] = [8, 32, 128];
 /// Calls per task and level: enough to see the tail, small enough that b3 stays a short run.
@@ -31,7 +31,7 @@ const BULK_ROWS: usize = 1_000;
 const BULK_BATCHES: usize = 5;
 
 /// The concurrent operations: the first four of the single-task list (b1 find, b2 list, b3 insert, b4 update).
-const OPS: [(&str, &str); 4] = [
+pub(crate) const OPS: [(&str, &str); 4] = [
     ("b1_find_by_pk", "find by pk"),
     ("b2_list_100", "list 100 ordered"),
     ("b3_insert", "insert one"),
@@ -39,9 +39,9 @@ const OPS: [(&str, &str); 4] = [
 ];
 
 /// A boxed future: the call of one task, one operation.
-type Call = Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
+pub(crate) type Call = Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
 /// One operation as a function of `(task, call index)`.
-type Work = Arc<dyn Fn(usize, usize) -> Call + Send + Sync>;
+pub(crate) type Work = Arc<dyn Fn(usize, usize) -> Call + Send + Sync>;
 
 /// Throughput and latency of one level.
 struct Stats {
@@ -89,7 +89,7 @@ fn json_of(s: &Stats) -> Value {
 }
 
 /// loco-orm: the four operations over one `Db`.
-fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
+pub(crate) fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
     use loco_orm::prelude::*;
     let db = db.clone();
     let sink = USERS as i64 + 1;
@@ -206,13 +206,13 @@ macro_rules! sqlx_work {
 }
 
 /// The floor's pool, one per backend.
-enum Floor {
+pub(crate) enum Floor {
     Sqlite(sqlx::SqlitePool),
     Postgres(sqlx::PgPool),
 }
 
 impl Floor {
-    async fn connect(t: &Target) -> Result<Self, String> {
+    pub(crate) async fn connect(t: &Target) -> Result<Self, String> {
         match t.backend {
             Backend::Sqlite => raw_sqlx::sqlite_pool_sized(t, Some(POOL))
                 .await
@@ -224,7 +224,7 @@ impl Floor {
         .map_err(|e| e.to_string())
     }
 
-    fn work(&self, op: usize) -> Work {
+    pub(crate) fn work(&self, op: usize) -> Work {
         match self {
             Floor::Sqlite(pool) => sqlx_work!(
                 pool,
