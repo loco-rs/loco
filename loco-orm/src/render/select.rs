@@ -429,10 +429,15 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
         return Err(error);
     }
     let (sql_len, bind_len) = out.sizes();
-    hint.sql
-        .fetch_max(sql_len.min(HINT_SQL_CAP), Ordering::Relaxed);
-    hint.binds
-        .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
+    // Read first: every thread renders, and only a longer statement has something to write.
+    for (kept, now) in [
+        (&hint.sql, sql_len.min(HINT_SQL_CAP)),
+        (&hint.binds, bind_len.min(HINT_BINDS_CAP)),
+    ] {
+        if kept.load(Ordering::Relaxed) < now {
+            kept.fetch_max(now, Ordering::Relaxed);
+        }
+    }
     let mut statement = if out.bind_count() > D::BIND_LIMIT {
         // More variables than the driver takes: the `IN` lists become literals.
         super::sql::within_limit::<D>(|again| select_into::<D, _>(ast, again))?

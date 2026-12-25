@@ -335,3 +335,30 @@ async fn copy_path() {
         .await
         .unwrap();
 }
+
+#[model(table_name = "be_oids")]
+pub struct Oid {
+    pub id: Id<Oid>,
+    #[column(default)]
+    pub kind: Option<String>,
+}
+
+/// A column of a type that is not read natively is warned about by the statement that reads it first, a
+/// create too.
+#[tokio::test(flavor = "current_thread")]
+async fn a_create_warns_of_an_unknown_type() {
+    let Some(db) = connect().await else { return };
+    raw::execute("CREATE TABLE be_oids (id bigserial PRIMARY KEY, kind regcollation)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let seen = Seen::default();
+    let _guard = tracing::subscriber::set_default(seen.clone());
+    Oid::new().create().on(&db).await.unwrap();
+    let warned = |(level, text): &&(tracing::Level, String)| {
+        *level == tracing::Level::WARN
+            && text.contains("failed to recognize type of 'regcollation'")
+    };
+    assert_eq!(seen.0.lock().unwrap().iter().filter(warned).count(), 1);
+}

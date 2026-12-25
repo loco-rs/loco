@@ -971,6 +971,41 @@ fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_d
         .collect();
     assert_eq!(mine, vec![&("er_queries_listener_books", "isbn")]);
 }
+
+#[model(table_name = "er_queries_outer_books")]
+pub struct OuterBook {
+    pub id: Id<OuterBook>,
+    pub isbn: Option<Encrypted<BookDet>>,
+}
+
+#[model(table_name = "er_queries_inner_books")]
+pub struct InnerBook {
+    pub id: Id<InnerBook>,
+    pub isbn: Option<Encrypted<BookDet>>,
+}
+
+/// A listener may use another model with encrypted columns: no lock is held while it runs.
+#[test]
+fn a_listener_may_use_another_encrypted_model() {
+    static INNER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        loco_orm::encryption::on_encrypted_attribute_declared(|table, _| match table {
+            "er_queries_outer_books" => {
+                loco_orm::encryption::declare_encrypted_attributes::<InnerBook>();
+            }
+            "er_queries_inner_books" => {
+                INNER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            _ => {}
+        });
+        loco_orm::encryption::declare_encrypted_attributes::<OuterBook>();
+        done.send(()).unwrap();
+    });
+    wait.recv_timeout(std::time::Duration::from_secs(20))
+        .expect("the listener waits for a lock its caller holds");
+    assert_eq!(INNER.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
 // ---- string attribute names -----------------------------------------------------
 
 /// `UnencryptedBook.create! "name" => "Dune"; EncryptedBook.find_by("name" => "Dune")`: the name

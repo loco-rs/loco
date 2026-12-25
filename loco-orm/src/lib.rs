@@ -15,6 +15,25 @@
     clippy::too_long_first_doc_paragraph,
     clippy::type_complexity
 )]
+// Copies and locks nobody needs: named here so that every run of clippy finds them.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::assigning_clones,
+        clippy::await_holding_lock,
+        clippy::format_collect,
+        clippy::format_push_string,
+        clippy::implicit_clone,
+        clippy::inefficient_to_string,
+        clippy::large_futures,
+        clippy::large_types_passed_by_value,
+        clippy::mutex_atomic,
+        clippy::needless_collect,
+        clippy::needless_pass_by_value,
+        clippy::rc_mutex,
+        clippy::redundant_clone
+    )
+)]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
 compile_error!("loco-orm needs at least one of the features `sqlite` and `postgres`");
@@ -25,10 +44,12 @@ extern crate self as loco_orm;
 mod ast;
 #[doc(hidden)]
 pub mod col;
+mod compiled_once;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod hidden;
 mod json_document;
+mod once_map;
 mod render;
 
 pub mod coded;
