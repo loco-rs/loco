@@ -194,23 +194,29 @@ impl Worker {
         let Some(mut conn) = connect_worker(&self.client, &self.token).await else {
             return;
         };
+        let mut claim = None;
+        // What was claimed while the result of the last job was recorded, when it was tried.
+        let mut claimed = None;
 
         loop {
-            // Check for cancellation before potentially blocking on dequeue
+            // Check for cancellation before potentially blocking on dequeue. A job claimed already
+            // goes back to the queue when the process deregisters.
             if self.token.is_cancelled() {
                 trace!(worker_num = idx, "cancellation received, stopping worker");
                 break;
             }
-            let claim = match &mut self.process {
-                Some(process) => match process::registered(process, &self.token).await {
-                    Some(id) => Some(id),
-                    None => break,
-                },
-                None => None,
+            let job = if let Some(job) = claimed.take() {
+                job
+            } else {
+                claim = match &mut self.process {
+                    Some(process) => match process::registered(process, &self.token).await {
+                        Some(id) => Some(id),
+                        None => break,
+                    },
+                    None => None,
+                };
+                self.next(&mut conn, claim.as_deref()).await
             };
-            let claim = claim.as_deref();
-
-            let job = claim_next(&mut conn, &self.waiting, &self.queues, &self.tags, claim).await;
             let job = match job {
                 Ok(job) => job,
                 Err(err) => {
@@ -230,9 +236,11 @@ impl Worker {
                 }
             };
 
-            if let Some(claimed) = job {
-                if !self.perform(&conn, &claimed, claim).await {
-                    break;
+            if let Some(job) = job {
+                match self.perform(&conn, job, claim.as_deref()).await {
+                    Ran::Recorded => {}
+                    Ran::AndClaimed(next) => claimed = Some(next),
+                    Ran::Stopped => break,
                 }
             } else {
                 tokio::select! {
@@ -248,11 +256,17 @@ impl Worker {
         }
     }
 
-    /// Runs a claimed job and records the result. `false` when the job was
-    /// stopped by the shutdown: it is still claimed, and goes back to the queue
-    /// when the process deregisters.
-    async fn perform(&self, conn: &Connection, claimed: &Claimed, claim: Option<&str>) -> bool {
-        let Claimed { job, json, queue } = claimed;
+    async fn next(&self, conn: &mut Connection, claim: Option<&str>) -> Result<Option<Claimed>> {
+        claim_next(conn, &self.waiting, &self.queues, &self.tags, claim).await
+    }
+
+    /// Runs a claimed job and records the result.
+    async fn perform(&self, conn: &Connection, claimed: Claimed, claim: Option<&str>) -> Ran {
+        let Claimed {
+            mut job,
+            json,
+            queue,
+        } = claimed;
         debug!(job_id = job.id, name = job.name, "working on job");
         let result = if let Some(handler) = self.handlers.get(&job.name) {
             let run = handler(job.id.clone(), job.data.clone());
@@ -264,7 +278,7 @@ impl Worker {
                     name = job.name,
                     "Job did not finish within the shutdown timeout and was stopped"
                 );
-                return false;
+                return Ran::Stopped;
             };
             result
         } else {
@@ -281,8 +295,14 @@ impl Worker {
             .failed(self.errors.as_ref(), err);
         }
 
+        let unchanged = result.is_ok() && job.interval.is_none();
+        if unchanged {
+            job.status = JobStatus::Completed;
+            job.updated_at = Some(Utc::now());
+        }
+        let (job, json, queue) = (&job, &json, &queue);
         let first = std::sync::atomic::AtomicBool::new(true);
-        let recorded = process::persist(&self.token, is_transient, || async {
+        let record = process::persist(&self.token, is_transient, || async {
             // The connection the worker has may be the reason it failed.
             let first = first.swap(false, std::sync::atomic::Ordering::Relaxed);
             let mut conn = if first {
@@ -291,7 +311,7 @@ impl Worker {
                 get_connection(&self.client).await?
             };
             if first
-                && result.is_ok()
+                && unchanged
                 && complete_unchanged_with_conn(&mut conn, job, json, queue, claim).await?
             {
                 return Ok(());
@@ -302,13 +322,31 @@ impl Worker {
                 }
                 Err(err) => fail_job_with_conn(&mut conn, &job.id, queue, err, claim).await,
             }
-        })
-        .await;
+        });
+        // The next claim goes over the connection with the result. Without a process nobody would
+        // find a job that a stopping worker claimed.
+        let (recorded, ran) = if unchanged && claim.is_some() && !self.token.is_cancelled() {
+            let mut conn = conn.clone();
+            let (recorded, next) = tokio::join!(record, self.next(&mut conn, claim));
+            (recorded, Ran::AndClaimed(next))
+        } else {
+            (record.await, Ran::Recorded)
+        };
         if let Err(err) = recorded {
             error!(err = err.to_string(), job = ?job, "cannot record the result of the job");
         }
-        true
+        ran
     }
+}
+
+/// What became of a job a worker ran.
+enum Ran {
+    /// The shutdown stopped it. It is still claimed, and goes back to the queue when the process
+    /// deregisters.
+    Stopped,
+    Recorded,
+    /// Its result was recorded, and this came of claiming the next job.
+    AndClaimed(Result<Option<Claimed>>),
 }
 
 /// Whether a failed command may well succeed when it is repeated.
@@ -1211,8 +1249,7 @@ async fn claim_next(
     }
 }
 
-/// Records the success of a job that runs once, in one step, if it is still stored
-/// as `json`. `false` when it is not, or runs again.
+/// Stores the completed `job`, in one step, if it is still stored as `json`. `false` when it is not.
 async fn complete_unchanged_with_conn(
     conn: &mut Connection,
     job: &Job,
@@ -1220,15 +1257,9 @@ async fn complete_unchanged_with_conn(
     queue_name: &str,
     process: Option<&str>,
 ) -> Result<bool> {
-    if job.interval.is_some() {
-        return Ok(false);
-    }
-    let mut done = job.clone();
-    done.status = JobStatus::Completed;
-    done.updated_at = Some(Utc::now());
     let claim = process.map(|process| claim_value(process, queue_name));
     let (claim, reset) = (claim.as_deref(), Recoveries::Reset);
-    let released = release(conn, &job.id, queue_name, Some(&done), claim, reset, json).await?;
+    let released = release(conn, &job.id, queue_name, Some(job), claim, reset, json).await?;
     if released == Released::NotHeld {
         not_held(&job.id);
     }
@@ -3501,6 +3532,64 @@ pub(super) mod tests {
         push_with_conn(&mut conn, &job, "default").await.unwrap();
         let queued: usize = conn.zcard("ready:default").await.unwrap();
         assert_eq!(queued, 0);
+    }
+
+    #[tokio::test]
+    async fn the_next_job_is_claimed_along_with_the_result_of_the_last_one() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let conn = get_test_connection(&client).await;
+        RedisProcesses(client.clone()).register("me").await.unwrap();
+        for name in ["Good", "Bad", "Good"] {
+            add(&queue, name, 0).await;
+        }
+        let good: JobHandler = Box::new(|_, _| Box::pin(async { Ok(()) }));
+        let bad: JobHandler = Box::new(|_, _| Box::pin(async { Err(Error::string("no")) }));
+        let handlers = [("Good".to_string(), good), ("Bad".to_string(), bad)];
+        let worker = Worker {
+            idx: 0,
+            client: client.clone(),
+            handlers: Arc::new(handlers.into()),
+            errors: None,
+            wake: process::Wake::default(),
+            waiting: Arc::default(),
+            token: CancellationToken::new(),
+            queues: vec!["default".to_string()],
+            tags: Vec::new(),
+            process: None,
+            poll_interval: Duration::from_secs(1),
+            shutdown_timeout: Duration::from_secs(1),
+        };
+        let status = |id: String| {
+            let client = client.clone();
+            async move { find_job(&client, &id).await.unwrap().unwrap().status }
+        };
+
+        let first = worker.next(&mut conn.clone(), Some("me")).await;
+        let first = first.unwrap().unwrap();
+        let id = first.job.id.clone();
+        let Ran::AndClaimed(Ok(Some(second))) = worker.perform(&conn, first, Some("me")).await
+        else {
+            panic!("the next job is not claimed");
+        };
+        assert_eq!(status(id).await, JobStatus::Completed);
+        assert_eq!(second.job.name, "Bad");
+        let id = second.job.id.clone();
+        assert_eq!(status(id.clone()).await, JobStatus::Processing);
+        let claims: HashMap<String, String> = conn.clone().hgetall(CLAIMS_KEY).await.unwrap();
+        assert_eq!(claims.keys().collect::<Vec<_>>(), [&id]);
+
+        // A failed job is recorded on its own.
+        let ran = worker.perform(&conn, second, Some("me")).await;
+        assert!(matches!(ran, Ran::Recorded));
+        assert_eq!(status(id).await, JobStatus::Failed);
+
+        // Nothing is claimed that nobody would recover, or that a stopping worker would not run.
+        let third = worker.next(&mut conn.clone(), Some("me")).await;
+        let third = third.unwrap().unwrap();
+        worker.token.cancel();
+        let ran = worker.perform(&conn, third, Some("me")).await;
+        assert!(matches!(ran, Ran::Recorded | Ran::Stopped));
     }
 
     #[tokio::test]
