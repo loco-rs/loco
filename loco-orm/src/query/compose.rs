@@ -230,7 +230,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         crate::render::dot::write(&crate::render::dot::insert(&crate::ast::InsertAst {
             table: self.ast.table,
             columns: Vec::new(),
-            rows: Vec::new(),
+            rows: crate::ast::InsertRows::default(),
             conflict: None,
             returning: Vec::new(),
             returning_exprs: Vec::new(),

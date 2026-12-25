@@ -874,7 +874,7 @@ fn check_batches(asts: &[InsertAst], dialect: Dialect) -> Result<()> {
         return Ok(());
     }
     for ast in asts {
-        for row in &ast.rows {
+        for row in ast.rows.iter() {
             for (bind, column) in row.iter().zip(&ast.columns) {
                 crate::driver::storable(bind, column, dialect)?;
             }
@@ -895,7 +895,7 @@ where
     E: Executor,
 {
     async fn go<X: Executor, T>(
-        asts: &[InsertAst],
+        asts: Vec<InsertAst>,
         db: &X,
         label: (&'static str, crate::ast::StatementKind),
         decode: impl Fn(&crate::driver::Row) -> Result<T>,
@@ -904,7 +904,7 @@ where
         let mut out = Vec::with_capacity(asts.iter().map(|ast| ast.rows.len()).sum());
         for ast in asts {
             for row in db
-                .__fetch(crate::render::insert(ast, dialect)?.labelled(label.0, label.1))
+                .__fetch(crate::render::insert_owned(ast, dialect)?.labelled(label.0, label.1))
                 .await?
             {
                 out.push(decode(&row)?);
@@ -915,10 +915,10 @@ where
     check_batches(&asts, db.dialect())?;
     match db.__bulk_pool() {
         Some(pool) if asts.len() > 1 => {
-            pool.transaction(async |tx| go(&asts, tx, label, decode).await)
+            pool.transaction(async |tx| go(asts.clone(), tx, label, decode).await)
                 .await
         }
-        _ => go(&asts, db, label, decode).await,
+        _ => go(asts, db, label, decode).await,
     }
 }
 
@@ -1381,8 +1381,13 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
     // The first row's keys, as a set and in the order it names them.
     let mut first: Option<(std::collections::BTreeSet<&'static str>, Vec<&'static str>)> = None;
+    // Every name of the row before: a row that repeats them has passed the comparison already.
+    let mut before: Vec<&'static str> = Vec::new();
     for row in rows {
         let Marks { skip, contexts, .. } = take_marks(row);
+        let repeats = first.is_some()
+            && row.len() == before.len()
+            && row.iter().zip(&before).all(|((a, _), b)| same(a, b));
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (there is no per-row DEFAULT).
         // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
@@ -1393,6 +1398,7 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
                 .any(|c| c.primary_key && c.has_default && same(c.name, name))
         });
         match &first {
+            _ if repeats => {}
             None => first = Some((keys.clone().collect(), keys.collect())),
             // A row naming the same keys in the same order has the same set; only a row that
             // differs is compared as a set.
@@ -1405,6 +1411,10 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
                 ));
             }
             Some(_) => {}
+        }
+        if !repeats {
+            before.clear();
+            before.extend(row.iter().map(|(name, _)| *name));
         }
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
@@ -1618,7 +1628,7 @@ fn create_statement(
     let ast = InsertAst {
         table: model.table,
         columns,
-        rows: vec![binds],
+        rows: crate::ast::InsertRows::one(binds),
         conflict: None,
         returning: column_names(model),
         returning_exprs: Vec::new(),
@@ -2766,7 +2776,7 @@ where
     let ast = InsertAst {
         table: M::TABLE,
         columns,
-        rows: vec![binds],
+        rows: crate::ast::InsertRows::one(binds),
         conflict: None,
         returning: Vec::new(),
         returning_exprs: Vec::new(),
@@ -2812,7 +2822,10 @@ pub(crate) fn stored_row_into(
     record: bool,
     columns: &mut Vec<&'static str>,
 ) -> Vec<Bind> {
-    stored_row_hinted(model, given, now, record, columns, &mut RowHint::default())
+    let mut binds = Vec::new();
+    let hint = &mut RowHint::default();
+    stored_row_hinted(model, given, now, record, columns, &mut binds, hint);
+    binds
 }
 
 /// The last fast-path row's names and slots: a bulk insert's rows nearly always repeat them.
@@ -2823,6 +2836,7 @@ pub(crate) struct RowHint {
     pub(crate) explicit: Vec<&'static str>,
 }
 
+/// [`stored_row_into`] appending the row's values to `binds`, with what the row before it left.
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(crate) fn stored_row_hinted(
     model: &crate::facts::Facts,
@@ -2830,8 +2844,9 @@ pub(crate) fn stored_row_hinted(
     now: Timestamp,
     record: bool,
     columns: &mut Vec<&'static str>,
+    binds: &mut Vec<Bind>,
     hint: &mut RowHint,
-) -> Vec<Bind> {
+) {
     let mut values = given;
     let stamps: &[&str] = if record { model.created_at } else { &[] };
     let updated: &[&str] = if record { model.updated_at } else { &[] };
@@ -2865,7 +2880,7 @@ pub(crate) fn stored_row_hinted(
         let width = again.map_or(model.columns.len(), |_| columns.len()); // a repeat shape: its width
         columns.clear();
         columns.reserve(width);
-        let mut binds = Vec::with_capacity(width);
+        binds.reserve(width);
         for (info, &slot) in model.columns.iter().zip(&at) {
             if let Some(slot) = values.get_mut(usize::from(slot)) {
                 columns.push(slot.0);
@@ -2878,7 +2893,7 @@ pub(crate) fn stored_row_hinted(
                 binds.push(lock_start(info.logical));
             }
         }
-        return binds;
+        return;
     }
     // A column set twice keeps the first slot and the last value.
     let mut at = 1;
@@ -2904,7 +2919,8 @@ pub(crate) fn stored_row_hinted(
     }
     columns.clear();
     columns.reserve(values.len() + missing + 1);
-    let mut binds = Vec::with_capacity(values.len() + missing + 1);
+    let start = binds.len();
+    binds.reserve(values.len() + missing + 1);
     let (mut taken, mut filled) = (0, 0);
     for info in model.columns {
         if let Some(slot) = values.iter_mut().find(|(name, _)| *name == info.name) {
@@ -2937,9 +2953,8 @@ pub(crate) fn stored_row_hinted(
         }
         let (names, front_binds): (Vec<_>, Vec<_>) = front.into_iter().unzip();
         columns.splice(0..0, names);
-        binds.splice(0..0, front_binds);
+        binds.splice(start..start, front_binds);
     }
-    binds
 }
 
 /// Two column names are equal. Names are `&'static str`s from the same macro expansion, so
@@ -3081,13 +3096,25 @@ pub(crate) fn plan_statements<M: Model>(
     // One column list for every row; a statement copies it only when it starts.
     let mut columns = Vec::new();
     let mut hint = RowHint::default();
+    let mut left = rows.len();
     for given in rows {
-        let binds = stored_row_hinted(
+        left -= 1;
+        // Nearly every row belongs to the statement of the row before: its values are written there.
+        let mut own = Vec::new();
+        let (binds, start) = match out.last_mut() {
+            Some((last, _)) => {
+                let start = last.rows.binds.len();
+                (&mut last.rows.binds, start)
+            }
+            None => (&mut own, 0),
+        };
+        stored_row_hinted(
             crate::facts::facts::<M>(),
             given,
             now,
             record,
             &mut columns,
+            binds,
             &mut hint,
         );
         let explicit = &hint.explicit;
@@ -3103,19 +3130,26 @@ pub(crate) fn plan_statements<M: Model>(
                     && same_names(&last.columns, &columns)
                     && same_names(was, explicit) =>
             {
-                last.rows.push(binds);
+                last.rows.end_row();
             }
-            _ => out.push((
-                InsertAst {
-                    table: M::TABLE,
-                    conflict: conflict(&columns, explicit),
-                    columns: columns.clone(),
-                    rows: vec![binds],
-                    returning: returning.to_vec(),
-                    returning_exprs: Vec::new(),
-                },
-                explicit.clone(),
-            )),
+            last => {
+                if let Some((last, _)) = last {
+                    own = last.rows.binds.split_off(start);
+                }
+                let mut rows = crate::ast::InsertRows::one(own);
+                rows.reserve(left.min(room - 1), columns.len());
+                out.push((
+                    InsertAst {
+                        table: M::TABLE,
+                        conflict: conflict(&columns, explicit),
+                        columns: columns.clone(),
+                        rows,
+                        returning: returning.to_vec(),
+                        returning_exprs: Vec::new(),
+                    },
+                    explicit.clone(),
+                ));
+            }
         }
     }
     out.into_iter().map(|(ast, _)| ast).collect()
@@ -6101,7 +6135,7 @@ mod tests {
         let ast = |id: i64| InsertAst {
             table: "write_vaults",
             columns: vec!["id", "note"],
-            rows: vec![vec![Bind::I64(id), Bind::Text("n".into())]],
+            rows: crate::ast::InsertRows::one(vec![Bind::I64(id), Bind::Text("n".into())]),
             conflict: None,
             returning: vec!["id"],
             returning_exprs: Vec::new(),

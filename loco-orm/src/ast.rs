@@ -1285,11 +1285,79 @@ impl OrderAst {
 pub struct InsertAst {
     pub table: &'static str,
     pub columns: Vec<&'static str>,
-    pub rows: Vec<Vec<Bind>>,
+    pub rows: InsertRows,
     pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
     /// Expressions after the `returning` columns (`RETURNING "id", UPPER("name")`).
     pub returning_exprs: Vec<Node>,
+}
+
+/// The rows of an [`InsertAst`]: every value in one list, row after row, so that a bulk insert
+/// has one allocation for all its rows and its values are the statement's binds as they are.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InsertRows {
+    pub binds: Vec<Bind>,
+    /// Where each row ends in `binds`.
+    ends: Vec<usize>,
+}
+
+impl InsertRows {
+    /// One row.
+    pub fn one(binds: Vec<Bind>) -> Self {
+        let ends = vec![binds.len()];
+        Self { binds, ends }
+    }
+
+    /// The values pushed to `binds` since the last call are a row.
+    pub fn end_row(&mut self) {
+        self.ends.push(self.binds.len());
+    }
+
+    /// Room for `rows` more rows of `width` values.
+    pub fn reserve(&mut self, rows: usize, width: usize) {
+        self.binds.reserve(rows * width);
+        self.ends.reserve(rows);
+    }
+
+    pub const fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    pub fn first(&self) -> Option<&[Bind]> {
+        self.iter().next()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &[Bind]> {
+        let mut from = 0;
+        self.ends.iter().map(move |&end| {
+            let row = &self.binds[from..end];
+            from = end;
+            row
+        })
+    }
+
+    /// Whether every row has `width` values.
+    pub fn all_have(&self, width: usize) -> bool {
+        self.ends
+            .iter()
+            .enumerate()
+            .all(|(row, &end)| end == (row + 1) * width)
+    }
+}
+
+impl FromIterator<Vec<Bind>> for InsertRows {
+    fn from_iter<I: IntoIterator<Item = Vec<Bind>>>(rows: I) -> Self {
+        let mut out = Self::default();
+        for row in rows {
+            out.binds.extend(row);
+            out.end_row();
+        }
+        out
+    }
 }
 
 /// `ON CONFLICT [(target) [WHERE target_where]] action`.
