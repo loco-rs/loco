@@ -1724,6 +1724,7 @@ impl<'a, M: Model> Draft<'a, M> {
         self.record
     }
 
+    #[inline]
     fn bind_of(&self, name: &str) -> Option<&Bind> {
         match self.given() {
             Given::Create(values) => values
