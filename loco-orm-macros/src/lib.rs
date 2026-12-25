@@ -27,6 +27,7 @@ mod row;
 mod rule_checks;
 mod rule_options;
 mod secure;
+mod shared_clone;
 mod static_sql;
 mod terminals;
 
@@ -90,6 +91,17 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
     match cte_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// `Clone` for a large type of loco-orm itself, compiled once in this crate rather than in every
+/// crate that copies a value.
+#[doc(hidden)]
+#[proc_macro_derive(SharedClone)]
+pub fn derive_shared_clone(input: TokenStream) -> TokenStream {
+    match shared_clone::expand(input.into()) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }

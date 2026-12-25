@@ -9,6 +9,7 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::str::FromStr;
 
+use loco_orm_macros::SharedClone;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -129,7 +130,7 @@ pub enum Element {
 }
 
 /// A value sent to the database with a statement.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(SharedClone, Debug, PartialEq)]
 #[non_exhaustive]
 #[doc(hidden)]
 pub enum Bind {
