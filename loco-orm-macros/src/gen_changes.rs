@@ -99,16 +99,16 @@ impl Generator<'_> {
                     return quote! {};
                 }
                 quote! {
-                    impl #p::Settable for #module::__col::#ident {}
-                    impl #p::Assignable for #module::__col::#ident {}
+                    impl #p::Settable for #module::#ident {}
+                    impl #p::Assignable for #module::#ident {}
                 }
             })
             .chain(self.transients.iter().map(|f| {
                 let ident = &f.ident;
                 let forced = format!("~~{}", f.ident.unraw());
                 quote! {
-                    impl #p::Settable for #module::__col::#ident {}
-                    impl #p::Virtual for #module::__col::#ident {
+                    impl #p::Settable for #module::#ident {}
+                    impl #p::Virtual for #module::#ident {
                         const FORCED: &'static str = #forced;
                     }
                 }

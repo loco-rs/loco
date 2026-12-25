@@ -80,9 +80,12 @@ fn rules_add_few_functions_to_a_model() {
     let checked = Checkedrecord::new().set(Checkedrecord::title, "t");
     assert!(checked.validate().is_err());
 
+    // The values a script holds name the model by its tag, not by the model.
+    let shims = functions_naming("__BarerecordTag");
+    assert!(shims <= 90, "{shims} functions for the values of a script");
     let (bare, checked) = (
-        functions_naming("Barerecord"),
-        functions_naming("Checkedrecord"),
+        functions_naming("Barerecord") - shims,
+        functions_naming("Checkedrecord") - functions_naming("__CheckedrecordTag"),
     );
     // A model without callbacks is written by code this crate compiles once, and what only passes
     // the model on is part of its caller.

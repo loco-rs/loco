@@ -87,14 +87,10 @@ impl Generator<'_> {
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
-                        #p::ColumnInfo::__of(
+                        #p::ColumnInfo::__of::<#ty>(
                             #column,
                             #field_name,
                             [#nullable, #has_default, #is_key, #readonly_col, #generated_col],
-                            <#ty as #p::SqlType>::LOGICAL,
-                            <#ty as #p::SqlType>::ENCRYPTION,
-                            <#ty as #p::SqlType>::CHANGED,
-                            <#ty as #p::SqlType>::INSPECT,
                         )
                     });
                     let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
@@ -1002,13 +998,7 @@ impl Generator<'_> {
                 } else if f.nullable {
                     quote! { #column => { self.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
                 } else {
-                    quote! {
-                        #column => {
-                            if let ::core::option::Option::Some(__v) = <#ty as #p::SqlType>::from_bind(__bind) {
-                                self.#ident = __v;
-                            }
-                        }
-                    }
+                    quote! { #column => #p::set_field::<#ty>(&mut self.#ident, __bind), }
                 }
             });
             quote! {

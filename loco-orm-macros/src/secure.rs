@@ -198,7 +198,7 @@ impl Generator<'_> {
         let calls = self.secure.iter().map(|decl| {
             let digest = decl.digest();
             let attribute = format!("~{}", decl.attribute);
-            quote!(#p::assign_password::<#module::__col::#digest, _>(__values, #attribute, __make);)
+            quote!(#p::assign_password::<#module::#digest, _>(__values, #attribute, __make);)
         });
         let names = self
             .secure
@@ -224,7 +224,7 @@ impl Generator<'_> {
             .map(|decl| {
                 let attribute = decl.attribute.to_string();
                 let digest = decl.digest();
-                quote!(#p::check_password::<#module::__col::#digest>(__d, __e, #attribute);)
+                quote!(#p::check_password::<#module::#digest>(__d, __e, #attribute);)
             })
             .collect()
     }
@@ -315,7 +315,7 @@ impl Generator<'_> {
                     #[inline]
                     #vis fn #expires_in(&self) -> ::core::time::Duration {
                         ::core::time::Duration::from_secs(
-                            <#module::__col::#digest as #p::ResetsPassword>::RESET_EXPIRES_IN,
+                            <#module::#digest as #p::ResetsPassword>::RESET_EXPIRES_IN,
                         )
                     }
                 }

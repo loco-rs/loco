@@ -1093,18 +1093,18 @@ pub fn parse_validate(
         );
         let extras = (!user_options.is_empty()).then(|| {
             let (names, values): (Vec<_>, Vec<_>) = user_options.iter().cloned().unzip();
-            quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
+            quote! {
+                if __e.len() > __from {
+                    __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]);
+                }
+            }
         });
         let stmt = quote! {
             {
                 let __from = __e.len();
                 #rule
-                if __e.len() > __from {
-                    #extras
-                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value(&__d.__core, #filed) {
-                        __e.attempted_since(__from, &__val);
-                    }
-                }
+                #extras
+                __d.__core.attempted(__e, #filed, __from);
             }
         };
         // A value only the database knows (an expression, a column default) is not NULL.

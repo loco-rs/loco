@@ -23,7 +23,6 @@ impl Generator<'_> {
         let module = &self.module;
         let mut items = Vec::new();
         let mut decoys = Vec::new();
-        let mut col_aliases = Vec::new();
         let column_impl = |field: &FieldInfo, column: &str, post_read: Option<Tokens>| {
             let (ident, ty, given) = (&field.ident, &field.ty, field.given());
             let null = if field.nullable {
@@ -48,7 +47,6 @@ impl Generator<'_> {
 
         for field in self.transients {
             let ident = &field.ident;
-            col_aliases.push(quote! { pub type #ident = super::#ident; });
             decoys.push(decoy(ident));
             items.push(column_impl(field, &format!("~{}", ident.unraw()), None));
         }
@@ -57,7 +55,6 @@ impl Generator<'_> {
             let ty = &field.ty;
             let column = &field.column;
             decoys.push(decoy(ident));
-            col_aliases.push(quote! { pub type #ident = super::#ident; });
             match &field.kind {
                 FieldKind::Plain if field.spike_plain() => {
                     let index = self
@@ -309,20 +306,7 @@ impl Generator<'_> {
         }
 
         let mut checks: Vec<Tokens> = Vec::new();
-        let decoys_before = decoys.len();
         self.relation_markers(&mut items, &mut decoys, &mut checks)?;
-        for d in decoys.iter().skip(decoys_before) {
-            #[allow(clippy::expect_used, reason = "third token is the name ident")]
-            let name: syn::Ident = syn::parse2(
-                d.clone()
-                    .into_iter()
-                    .nth(2)
-                    .map(std::convert::Into::into)
-                    .unwrap_or_default(),
-            )
-            .expect("relation marker name");
-            col_aliases.push(quote! { pub type #name = super::#name; });
-        }
 
         Ok(quote! {
             #[allow(non_camel_case_types, non_snake_case, dead_code)]
@@ -352,13 +336,6 @@ impl Generator<'_> {
                 #[doc(hidden)]
                 pub mod __names {
                     #(#decoys)*
-                }
-
-                // The column types under the column's own name, for the code the macro writes.
-                #[doc(hidden)]
-                pub mod __col {
-                    use super::*;
-                    #(#col_aliases)*
                 }
 
                 #(#items)*

@@ -425,7 +425,9 @@ pub mod __private {
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
-    pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
+    pub use crate::model::{
+        __new_from_values, bind_is_blank, secure_token, set_field, SecureToken,
+    };
     pub use crate::model::{
         related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };

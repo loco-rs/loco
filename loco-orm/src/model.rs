@@ -55,31 +55,36 @@ pub struct ColumnInfo {
 
 impl ColumnInfo {
     /// The column of a field, as `#[model]` writes it. The switches are, in order, `nullable`,
-    /// `has_default`, `primary_key`, `readonly` and `generated`; the rest is its type's.
+    /// `has_default`, `primary_key`, `readonly` and `generated`; the rest is what its type `T` says.
     #[doc(hidden)]
     #[must_use]
-    pub const fn __of(
+    pub const fn __of<T: SqlType>(
         name: &'static str,
         field: &'static str,
         [nullable, has_default, primary_key, readonly, generated]: [bool; 5],
-        logical: LogicalType,
-        encryption: Option<EncryptedColumn>,
-        changed: Option<crate::types::ChangedFn>,
-        inspect: Option<crate::types::InspectFn>,
     ) -> Self {
         Self {
             name,
             field,
-            logical,
+            logical: T::LOGICAL,
             nullable,
             has_default,
             primary_key,
             readonly,
             generated,
-            encryption,
-            changed,
-            inspect,
+            encryption: T::ENCRYPTION,
+            changed: T::CHANGED,
+            inspect: T::INSPECT,
         }
+    }
+}
+
+/// Write `bind` into the field `slot`, when it holds a value of the field's type.
+#[doc(hidden)]
+#[inline(always)]
+pub fn set_field<T: SqlType>(slot: &mut T, bind: &Bind) {
+    if let Some(value) = T::from_bind(bind) {
+        *slot = value;
     }
 }
 
@@ -1769,6 +1774,21 @@ impl<'a> DraftCore<'a> {
     #[must_use]
     pub fn current<T: SqlType>(&self, name: &str) -> Option<T> {
         T::from_bind(&*self.held(name)?)
+    }
+
+    /// Give the entries added since `from` the value of `column`: what `%{value}` reads in them.
+    #[doc(hidden)]
+    pub fn attempted(
+        &self,
+        errors: &mut crate::error::ValidationErrors,
+        column: &'static str,
+        from: usize,
+    ) {
+        if errors.len() > from {
+            if let Some(value) = crate::write::unique_value(self, column) {
+                errors.attempted_since(from, &value);
+            }
+        }
     }
 
     fn put(&mut self, name: &'static str, bind: Bind) {

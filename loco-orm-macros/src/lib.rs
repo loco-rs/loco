@@ -478,6 +478,23 @@ mod tests {
         assert!(one - none <= 8, "{} impls for a relation", one - none);
     }
 
+    /// What a column does by its type is written once in the ORM: a column adds its names and
+    /// types to a model, not the bodies that use them.
+    #[test]
+    fn a_column_adds_few_tokens() {
+        let words = |columns: &str| {
+            expand(
+                "",
+                &format!("pub struct Post {{ pub id: Id<Post>, {columns} }}"),
+            )
+            .split_whitespace()
+            .count()
+        };
+        let one = words("pub title: String,");
+        let two = words("pub title: String, pub body: String,");
+        assert!(two - one <= 340, "{} tokens for a column", two - one);
+    }
+
     /// What every model does with the database is written in the ORM. A model whose rules and
     /// relations ask it nothing has no function over an executor and no `async` body: each would
     /// be type-checked and laid out again in every model.

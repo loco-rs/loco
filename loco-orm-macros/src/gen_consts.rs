@@ -280,8 +280,8 @@ impl Generator<'_> {
                 #krate::DelegatedInfo {
                     role: #role_text,
                     types: &[#(#names),*],
-                    foreign_type: <#module::__col::#ident as #p::Morph>::TYPE_COLUMN,
-                    foreign_key: <#module::__col::#ident as #p::Morph>::ID_COLUMN,
+                    foreign_type: <#module::#ident as #p::Morph>::TYPE_COLUMN,
+                    foreign_key: <#module::#ident as #p::Morph>::ID_COLUMN,
                 }
             });
         }
@@ -375,7 +375,7 @@ impl Generator<'_> {
             .map(|i| i.unraw().to_string())
             .collect();
         let mut consts: Vec<Tokens> = names
-            .map(|name| quote! { pub const #name: #module::__col::#name = #module::#name; })
+            .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
             .collect();
         // `alias_attribute :heading, :title`: a second const of the same column, so a
         // condition, an order, a select or a group by the alias is the column.
@@ -389,7 +389,7 @@ impl Generator<'_> {
             taken.insert(alias.clone());
             let own = &field.ident;
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::__col::#own = #module::#own; });
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
         }
         // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
         // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
@@ -429,7 +429,7 @@ impl Generator<'_> {
             }
             taken.insert(alias.clone());
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::__col::#own = #module::#own; });
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
         }
         let stored_attrs = self
             .fields
@@ -604,7 +604,7 @@ impl Generator<'_> {
                 let length = f.secure_token?;
                 let ident = &f.ident;
                 Some(quote! {
-                    impl #p::SecureToken for #module::__col::#ident {
+                    impl #p::SecureToken for #module::#ident {
                         const LENGTH: usize = #length;
                     }
                 })
@@ -632,14 +632,14 @@ impl Generator<'_> {
             let name = format!("{attribute}_reset");
             let reset = f.secure_reset_expires.map(|secs| {
                 quote! {
-                    impl #p::ResetsPassword for #module::__col::#ident {
+                    impl #p::ResetsPassword for #module::#ident {
                         const RESET_NAME: &'static str = #name;
                         const RESET_EXPIRES_IN: u64 = #secs;
                     }
                 }
             });
             Some(quote! {
-                impl #p::SecurePassword for #module::__col::#ident {
+                impl #p::SecurePassword for #module::#ident {
                     const COST: u32 = #cost;
                     #undeclared
                     const ALGORITHM: #p::Algorithm = #p::Algorithm::#algorithm;
@@ -744,7 +744,7 @@ impl Generator<'_> {
                     quote! {}
                 };
                 Some(quote! {
-                    impl #module::__col::#ident {
+                    impl #module::#ident {
                         /// `where(col: value)` through `#[column(normalize = ..)]` (Rails normalizes
                         /// the value of a finder): a blank value that normalizes to nothing is `IS NULL`.
                         #[must_use]
