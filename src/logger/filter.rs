@@ -52,7 +52,11 @@ pub const DEFAULT_PARAMETERS: [&str; 13] = [
 /// Which names have their values filtered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParameterFilter {
+    /// In lower case, none empty.
     parts: Vec<String>,
+    /// For each byte, the parts it can be the first and the second byte of, a
+    /// bit each: most places in a name are ruled out by one look.
+    starts: [[u8; 2]; 256],
 }
 
 impl Default for ParameterFilter {
@@ -64,28 +68,58 @@ impl Default for ParameterFilter {
 impl ParameterFilter {
     /// Filters every name that contains one of `parts`, ignoring case.
     pub fn new<S: AsRef<str>>(parts: impl IntoIterator<Item = S>) -> Self {
-        Self {
-            parts: parts
-                .into_iter()
-                .map(|part| part.as_ref().trim().to_ascii_lowercase())
-                .filter(|part| !part.is_empty())
-                .collect(),
+        let mut filter = Self {
+            parts: Vec::new(),
+            starts: [[0; 2]; 256],
+        };
+        for part in parts {
+            filter.push(part.as_ref());
         }
+        filter
+    }
+
+    fn push(&mut self, part: &str) {
+        let part = part.trim().to_ascii_lowercase();
+        let Some(&first) = part.as_bytes().first() else {
+            return;
+        };
+        // More than eight parts share the bits; `matches` compares them all.
+        let bit = 1 << (self.parts.len() % 8);
+        let mut mark = |byte: u8, at: usize| {
+            self.starts[usize::from(byte)][at] |= bit;
+            self.starts[usize::from(byte.to_ascii_uppercase())][at] |= bit;
+        };
+        mark(first, 0);
+        match part.as_bytes().get(1) {
+            Some(&second) => mark(second, 1),
+            None => (0..=u8::MAX).for_each(|any| mark(any, 1)),
+        }
+        self.parts.push(part);
     }
 
     /// This filter without `part`.
     #[must_use]
     pub fn without(&self, part: &str) -> Self {
-        Self {
-            parts: self.parts.iter().filter(|p| *p != part).cloned().collect(),
-        }
+        Self::new(self.parts.iter().filter(|p| *p != part))
     }
 
     /// Whether the value of `name` is filtered.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
-        let name = name.to_ascii_lowercase();
-        self.parts.iter().any(|part| name.contains(part.as_str()))
+        let name = name.as_bytes();
+        // Asked for every name in every log line, so nothing is allocated.
+        (0..name.len()).any(|at| {
+            let [first, _] = self.starts[usize::from(name[at])];
+            let second = name
+                .get(at + 1)
+                .map_or(u8::MAX, |next| self.starts[usize::from(*next)][1]);
+            first & second != 0
+                && self.parts.iter().any(|part| {
+                    name[at..]
+                        .get(..part.len())
+                        .is_some_and(|here| here.eq_ignore_ascii_case(part.as_bytes()))
+                })
+        })
     }
 
     /// `line` with the value of every filtered name in it replaced.
@@ -112,15 +146,12 @@ impl ParameterFilter {
             }
             // `loco_rs::auth::token_store: ..` is a path, not a name.
             let path = start >= 2 && &bytes[start - 2..start] == b"::";
-            let Some(value) = (!path)
-                .then(|| value_after(bytes, start, at, listed))
-                .flatten()
-            else {
-                continue;
-            };
-            if !self.matches(&line[start..at]) {
+            if path || !self.matches(&line[start..at]) {
                 continue;
             }
+            let Some(value) = value_after(bytes, start, at, listed) else {
+                continue;
+            };
             out.push_str(&line[copied..value.start]);
             out.push_str(&value.replacement);
             copied = value.end;
@@ -149,6 +180,8 @@ struct Found {
 
 /// The value written after the name at `start..end`, if one is.
 fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Found> {
+    #[cfg(test)]
+    tests::LOOKED_FOR.with(|count| count.set(count.get() + 1));
     // `"name"`, or `\"name\"` inside a string that holds JSON.
     let opening = &line[..start];
     let quote = opening.ends_with(b"\"").then(|| {
@@ -392,13 +425,13 @@ static ADDED: RwLock<Vec<String>> = RwLock::new(Vec::new());
 /// the same columns' values as `[FILTERED]`.
 pub fn install(parameters: Option<&[String]>) {
     let mut filter = parameters.map_or_else(ParameterFilter::default, ParameterFilter::new);
-    filter.parts.extend(
-        ADDED
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .cloned(),
-    );
+    for name in ADDED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+    {
+        filter.push(name);
+    }
     #[cfg(loco_db)]
     {
         static LISTENING: std::sync::Once = std::sync::Once::new();
@@ -430,7 +463,7 @@ pub fn add(name: &str) {
     }
     let mut filter = (*current()).clone();
     if !filter.matches(&name) {
-        filter.parts.push(name);
+        filter.push(&name);
         set(filter);
     }
 }
@@ -632,6 +665,33 @@ impl<V: Visit> Visit for FilteredVisitor<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// How many values were looked for on this thread.
+        pub static LOOKED_FOR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn only_a_filtered_name_has_its_value_looked_for() {
+        LOOKED_FOR.set(0);
+        filtered(r#"{"method":"GET","path":"/posts","status":200,"sql":[{"ms":1.5}]}"#);
+        assert_eq!(LOOKED_FOR.get(), 0);
+        filtered(r#"{"method":"GET","api_token":"abc","status":200}"#);
+        assert_eq!(LOOKED_FOR.get(), 1);
+    }
+
+    #[test]
+    fn a_name_matches_when_it_holds_a_part_in_any_case() {
+        let filter = ParameterFilter::new(["Pass", "ssn", "clé"]);
+        for name in ["pass", "userPASSword", "sssn", "SSN", "xclé", "passs"] {
+            assert!(filter.matches(name), "{name}");
+        }
+        assert!(ParameterFilter::new(["x"]).matches("ax"));
+        assert!(ParameterFilter::new(["x"]).matches("xa"));
+        for name in ["", "pas", "sn", "pa_ss", "cle", "title"] {
+            assert!(!filter.matches(name), "{name}");
+        }
+    }
 
     fn filtered(line: &str) -> String {
         ParameterFilter::default().line(line).into_owned()

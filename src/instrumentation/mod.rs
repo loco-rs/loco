@@ -275,14 +275,14 @@ pub fn request_context() -> Option<Map<String, Value>> {
         .try_with(|state| {
             let record = state.record();
             let mut context = Map::new();
-            let mut set = |name: &str, value: Option<&String>| {
+            let mut set = |name: &str, value: Option<&str>| {
                 if let Some(value) = value {
-                    context.insert(name.to_string(), Value::String(value.clone()));
+                    context.insert(name.to_string(), value.into());
                 }
             };
-            set("request_id", record.request_id.as_ref());
-            set("controller", record.controller.as_ref());
-            set("action", record.action.as_ref());
+            set("request_id", record.request_id.as_deref());
+            set("controller", record.controller.as_deref());
+            set("action", record.action.as_deref());
             set("method", Some(&record.method));
             set("path", Some(&record.path));
             context
@@ -352,23 +352,25 @@ struct Finish {
 }
 
 impl Finish {
-    fn finish(&mut self, status: u16, request_id: Option<String>) -> RequestRecord {
+    fn finish(&mut self, status: u16, request_id: Option<String>) {
         self.done = true;
         let enabled = self.state.collect
             && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
-        let mut record = self.state.record().clone();
+        let mut record = self.state.record();
         record.status = status;
         record.duration_ms = millis(self.started);
         if record.request_id.is_none() {
             record.request_id = request_id;
         }
         record.timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
-        record.event = "request".to_string();
-        record.level = if status >= 500 { "ERROR" } else { "INFO" }.to_string();
-        if enabled {
-            emit(status, &record);
+        record.event = "request".into();
+        record.level = if status >= 500 { "ERROR" } else { "INFO" }.into();
+        let line = enabled.then(|| serde_json::to_string(&*record));
+        // A layer may ask for the record while it writes the event.
+        drop(record);
+        if let Some(Ok(line)) = line {
+            emit(status, &line);
         }
-        record
     }
 }
 
@@ -381,14 +383,11 @@ impl Drop for Finish {
     }
 }
 
-fn emit(status: u16, record: &RequestRecord) {
-    let Ok(json) = serde_json::to_string(record) else {
-        return;
-    };
+fn emit(status: u16, record: &str) {
     if status >= 500 {
-        tracing::error!(target: "loco_rs::request", record = json.as_str());
+        tracing::error!(target: "loco_rs::request", record);
     } else {
-        tracing::info!(target: "loco_rs::request", record = json.as_str());
+        tracing::info!(target: "loco_rs::request", record);
     }
 }
 
@@ -419,7 +418,7 @@ where
     let record = RequestRecord {
         method: req.method().to_string(),
         path: masked_uri(&req),
-        format: request_format(&req).to_string(),
+        format: request_format(&req).into(),
         remote_ip: req
             .extensions()
             .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
@@ -445,31 +444,20 @@ where
         .get("x-request-id")
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
-    let record = CURRENT.sync_scope(state.clone(), || finish.finish(status.as_u16(), request_id));
-    if status.is_server_error()
-        && let Some(error) = &record.error
-        && !state.reported.load(Ordering::Relaxed)
-    {
-        let mut context = Map::new();
-        for (name, value) in [
-            ("request_id", record.request_id.as_ref()),
-            ("controller", record.controller.as_ref()),
-            ("action", record.action.as_ref()),
-            ("method", Some(&record.method)),
-            ("path", Some(&record.path)),
-        ] {
-            if let Some(value) = value {
-                context.insert(name.to_string(), Value::String(value.clone()));
+    CURRENT.sync_scope(state.clone(), || {
+        finish.finish(status.as_u16(), request_id);
+        if status.is_server_error() && !state.reported.load(Ordering::Relaxed) {
+            let error = state.record().error.clone();
+            if let Some(error) = error {
+                let context = request_context().unwrap_or_default();
+                observe.reporter.report_unhandled(&error, context);
             }
         }
-        CURRENT.sync_scope(state.clone(), || {
-            observe.reporter.report_unhandled(error, context);
-        });
-    }
+    });
     let explained =
         status.is_server_error() || response.extensions().get::<RefusedBody>().is_some();
     if observe.debug_page && explained {
-        return debug_page::render(&record, wants_json, response).await;
+        return debug_page::render(&state, wants_json, response).await;
     }
     response
 }
@@ -517,7 +505,7 @@ async fn process_action(info: Option<&RouteInfo>, mut req: Request, next: Next<'
         url.path = path.split('?').next(),
         http.response.status_code = tracing::field::Empty,
     );
-    let _ = CURRENT.try_with(|state| state.record().path.clone_from(&path));
+    let _ = CURRENT.try_with(|state| state.record().path = path);
     let state = CURRENT.try_with(Clone::clone).ok();
     if let Some(state) = &state {
         state.secrets.keep_path(&mut req).await;
@@ -531,8 +519,8 @@ async fn process_action(info: Option<&RouteInfo>, mut req: Request, next: Next<'
     } else if let Some(info) = info {
         let _ = CURRENT.try_with(|state| {
             let mut record = state.record();
-            record.controller = Some(info.controller().to_string());
-            record.action = Some(info.action().to_string());
+            record.controller = Some(info.controller().into());
+            record.action = Some(info.action().into());
         });
     }
     if !read && let Some(state) = &state {
@@ -577,14 +565,14 @@ async fn record_request(
     let params = (!params.is_empty()).then_some(Value::Object(params));
     collecting(|record| {
         if let Some(info) = info {
-            record.controller = Some(info.controller().to_string());
-            record.action = Some(info.action().to_string());
+            record.controller = Some(info.controller().into());
+            record.action = Some(info.action().into());
         }
         if ip.is_some() {
             record.remote_ip = ip;
         }
         record.request_id = request_id;
-        record.format = request_format(&req).to_string();
+        record.format = request_format(&req).into();
         if let Some(params) = params {
             record.params = Some(filter::filtered(params));
         }

@@ -222,6 +222,35 @@ async fn json_format_writes_one_object_per_request() {
     assert_eq!(record["sql"][0]["name"], "Note Load");
 }
 
+/// A layer that asks which request a line belongs to, as an exporter does.
+struct Asks(Arc<Mutex<Vec<serde_json::Value>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Asks {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        if event.metadata().target() == "loco_rs::request" {
+            let context = super::request_context().expect("a request");
+            self.0.lock().expect("lock").push(context.into());
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_layer_can_read_the_request_while_its_line_is_written() {
+    let ctx = context(Format::Json, Environment::Test).await;
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let guard =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(Asks(seen.clone())));
+    let response = router(&ctx).oneshot(patch_request()).await;
+    axum::body::to_bytes(response.expect("response").into_body(), usize::MAX)
+        .await
+        .expect("body");
+    drop(guard);
+    let seen = seen.lock().expect("lock");
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0]["request_id"], "4f1c");
+    assert_eq!(seen[0]["controller"], "api/notes");
+}
+
 #[tokio::test]
 async fn compact_format_is_unchanged() {
     let ctx = context(Format::Compact, Environment::Test).await;

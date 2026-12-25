@@ -1,11 +1,11 @@
 //! What one request did, and how it prints.
 
-use std::fmt::Write as _;
+use std::{borrow::Cow, fmt::Write as _};
 
 use serde::{Deserialize, Serialize};
 
 /// One statement a request sent.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct SqlEntry {
     /// `Post Load`; `SQL` when no model owns the statement.
     pub name: String,
@@ -45,12 +45,13 @@ impl SqlEntry {
 }
 
 /// Everything one request did: the object `format: json` writes on one line
-/// and the block `format: rails` prints.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// and the block `format: rails` prints. Not `Clone`: each request writes the
+/// one it has.
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct RequestRecord {
     pub timestamp: String,
-    pub level: String,
-    pub event: String,
+    pub level: Cow<'static, str>,
+    pub event: Cow<'static, str>,
     pub method: String,
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,11 +59,11 @@ pub struct RequestRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub controller: Option<String>,
+    pub controller: Option<Cow<'static, str>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action: Option<String>,
+    pub action: Option<Cow<'static, str>>,
     /// `HTML`, `JSON` or `*/*`.
-    pub format: String,
+    pub format: Cow<'static, str>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<serde_json::Value>,
     pub status: u16,
@@ -161,6 +162,24 @@ impl RequestRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether a type is `Clone`: the inherent constant wins where it exists.
+    struct Copies<T>(std::marker::PhantomData<T>);
+    trait Once {
+        const CLONE: bool = false;
+    }
+    impl<T> Once for Copies<T> {}
+    #[allow(dead_code)]
+    impl<T: Clone> Copies<T> {
+        const CLONE: bool = true;
+    }
+
+    #[test]
+    fn a_record_is_never_copied() {
+        const { assert!(Copies::<String>::CLONE) };
+        const { assert!(!Copies::<RequestRecord>::CLONE) };
+        const { assert!(!Copies::<SqlEntry>::CLONE) };
+    }
 
     #[test]
     fn prints_a_rails_block() {
