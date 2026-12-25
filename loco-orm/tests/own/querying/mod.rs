@@ -17,6 +17,7 @@ mod binds;
 mod catalog;
 mod functions;
 mod keyed;
+mod listed;
 mod retry;
 mod scoped;
 mod select;

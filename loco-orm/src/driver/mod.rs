@@ -1663,7 +1663,10 @@ pub enum RowInner {
 ///
 /// A row straight from the driver is owned (no allocation beyond the driver's own); the
 /// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
-pub struct Row(Repr, bool);
+///
+/// The last field maps a position in the select list as built to the one that was sent
+/// (`query/listed.rs`); `None` when they agree.
+pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>);
 
 enum Repr {
     Owned(RowInner),
@@ -1672,13 +1675,53 @@ enum Repr {
 
 impl Row {
     pub(crate) const fn new(inner: RowInner) -> Self {
-        Self(Repr::Owned(inner), false)
+        Self(Repr::Owned(inner), false, None)
     }
 
     /// The row came from a pool with `default_timezone(Local)`: SQLite `timestamp` text is local wall time.
     pub(crate) const fn with_local(mut self, local: bool) -> Self {
         self.1 = local;
         self
+    }
+
+    /// The row of a select list that was sent in another order than it was built in: the column
+    /// built at `i` is read at `positions[i]`.
+    pub(crate) fn listed(mut self, positions: std::sync::Arc<[usize]>) -> Self {
+        self.2 = Some(positions);
+        self
+    }
+
+    /// Where the column built at `index` stands in the answer.
+    #[inline]
+    fn at(&self, index: usize) -> usize {
+        self.2
+            .as_ref()
+            .and_then(|positions| positions.get(index).copied())
+            .unwrap_or(index)
+    }
+
+    /// The number of each column in its table (PostgreSQL `attnum`), when every column is a
+    /// plain column of one table.
+    pub(crate) fn table_column_numbers(&self) -> Option<Vec<i16>> {
+        #[cfg(feature = "postgres")]
+        use sqlx::Row as _;
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(_) => None,
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => {
+                let columns = row.columns();
+                let table = columns.first()?.relation_id()?;
+                columns
+                    .iter()
+                    .map(|column| {
+                        column
+                            .relation_attribute_no()
+                            .filter(|_| column.relation_id() == Some(table))
+                    })
+                    .collect()
+            }
+        }
     }
 
     #[inline]
@@ -1700,7 +1743,7 @@ impl Row {
 
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>, local: bool) -> Self {
-        Self(Repr::Shared(inner), local)
+        Self(Repr::Shared(inner), local, None)
     }
 }
 
@@ -1715,9 +1758,9 @@ impl Row {
     ) -> Result<Option<Vec<Option<crate::types::Bind>>>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_array_nullable(row, index, element),
+            RowInner::Sqlite(row) => sqlite::get_array_nullable(row, self.at(index), element),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_array_nullable(row, index, element),
+            RowInner::Postgres(row) => postgres::get_array_nullable(row, self.at(index), element),
         }
     }
 }
@@ -1729,9 +1772,9 @@ impl Row {
     pub fn get_enum_label(&self, index: usize) -> Result<Option<String>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_string(row, index),
+            RowInner::Sqlite(row) => sqlite::get_string(row, self.at(index)),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => match postgres::get_raw(row, index)? {
+            RowInner::Postgres(row) => match postgres::get_raw(row, self.at(index))? {
                 None => Ok(None),
                 Some(bytes) => String::from_utf8(bytes)
                     .map(Some)
@@ -1767,9 +1810,9 @@ impl Row {
     pub fn get_timestamp(&self, index: usize) -> Result<Option<Timestamp>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_timestamp(row, index, self.1),
+            RowInner::Sqlite(row) => sqlite::get_timestamp(row, self.at(index), self.1),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_timestamp(row, index, self.1),
+            RowInner::Postgres(row) => postgres::get_timestamp(row, self.at(index), self.1),
         }
     }
 
@@ -1778,9 +1821,9 @@ impl Row {
     pub fn get_array_timestamp(&self, index: usize) -> Result<Option<Vec<Timestamp>>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_array_timestamp(row, index),
+            RowInner::Sqlite(row) => sqlite::get_array_timestamp(row, self.at(index)),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_array_timestamp(row, index, self.1),
+            RowInner::Postgres(row) => postgres::get_array_timestamp(row, self.at(index), self.1),
         }
     }
 
@@ -1789,9 +1832,11 @@ impl Row {
     pub fn get_array_opt_timestamp(&self, index: usize) -> Result<Option<Vec<Option<Timestamp>>>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_array_opt_timestamp(row, index),
+            RowInner::Sqlite(row) => sqlite::get_array_opt_timestamp(row, self.at(index)),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_array_opt_timestamp(row, index, self.1),
+            RowInner::Postgres(row) => {
+                postgres::get_array_opt_timestamp(row, self.at(index), self.1)
+            }
         }
     }
 }
@@ -1805,9 +1850,9 @@ macro_rules! getters {
                 pub fn $name(&self, index: usize) -> Result<Option<$t>> {
                     match self.inner() {
                         #[cfg(feature = "sqlite")]
-                        RowInner::Sqlite(row) => sqlite::$name(row, index),
+                        RowInner::Sqlite(row) => sqlite::$name(row, self.at(index)),
                         #[cfg(feature = "postgres")]
-                        RowInner::Postgres(row) => postgres::$name(row, index),
+                        RowInner::Postgres(row) => postgres::$name(row, self.at(index)),
                     }
                 }
             )+
@@ -1848,9 +1893,9 @@ impl Row {
     ) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_array_dims(row, index),
+            RowInner::Sqlite(row) => sqlite::get_array_dims(row, self.at(index)),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_array_dims(row, index),
+            RowInner::Postgres(row) => postgres::get_array_dims(row, self.at(index)),
         }
     }
 
@@ -1859,9 +1904,9 @@ impl Row {
     pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => sqlite::get_key(row, index),
+            RowInner::Sqlite(row) => sqlite::get_key(row, self.at(index)),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => postgres::get_key(row, index),
+            RowInner::Postgres(row) => postgres::get_key(row, self.at(index)),
         }
     }
 
@@ -1883,10 +1928,10 @@ impl Row {
         use sqlx::{Row as _, ValueRef as _};
         let null = match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => row.is_null(index).map_err(|e| e.to_string()),
+            RowInner::Sqlite(row) => row.is_null(self.at(index)).map_err(|e| e.to_string()),
             #[cfg(feature = "postgres")]
             RowInner::Postgres(row) => row
-                .try_get_raw(index)
+                .try_get_raw(self.at(index))
                 .map(|v| v.is_null())
                 .map_err(|e| e.to_string()),
         };
@@ -1900,7 +1945,8 @@ impl Row {
 
     /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
-        self.column_names().iter().position(|column| column == name)
+        let names = self.column_names();
+        (0..names.len()).find(|index| names[self.at(*index)] == name)
     }
 
     /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).
