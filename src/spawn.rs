@@ -4,7 +4,12 @@ use std::{future::Future, pin::Pin, sync::Arc};
 
 use futures_util::future::Either;
 
-use crate::bgworker::execution;
+use crate::{
+    app::AppContext,
+    bgworker::execution,
+    clock::Clock,
+    controller::{routing::RouteTable, scope},
+};
 
 /// Spawns a task that runs on the caller's database and clock.
 ///
@@ -45,39 +50,69 @@ where
 {
     // Each scope would hold a copy of it on the stack of the worker.
     let fut = Box::pin(fut);
-    let caller = Caller::here();
+    let request_id = execution::request_id();
+    let scopes = Scopes::here();
     // Boxed: tokio's own code for a task is then built per output, not per future.
     let task: Pin<Box<dyn Future<Output = F::Output> + Send>> = Box::pin(async move {
         let mut output = None;
-        caller
-            .run_boxed(Box::pin(async { output = Some(fut.await) }))
-            .await;
+        let run = Box::pin(async { output = Some(fut.await) });
+        scopes.run_boxed(request_id, run).await;
         output.expect("the future has ended")
     });
     tokio::spawn(task)
 }
 
-/// What [`spawn`] keeps of the code that calls it.
-pub struct Caller {
-    clock: Option<crate::clock::Clock>,
-    request_id: Option<Arc<str>>,
-    app: Option<Arc<crate::app::AppContext>>,
+/// The clock, database, attachments and app that code runs with.
+pub struct Scopes {
+    clock: Option<Clock>,
     #[cfg(loco_db)]
     db: Option<loco_orm::Db>,
     #[cfg(loco_db)]
     attachments: Option<Arc<crate::attachments::Service>>,
+    app: Option<Arc<AppContext>>,
+    /// Only of an app's own scopes: the code running now does not pass it on.
+    routes: Option<RouteTable>,
 }
 
-impl Caller {
+impl Scopes {
+    /// Those of the code running now.
     pub fn here() -> Self {
         Self {
             clock: crate::clock::current(),
-            request_id: execution::request_id(),
-            app: crate::controller::scope::context(),
             #[cfg(loco_db)]
             db: loco_orm::Current::db(),
             #[cfg(loco_db)]
             attachments: crate::attachments::scoped(),
+            app: scope::context(),
+            routes: None,
+        }
+    }
+
+    /// Those of a job of `ctx` that was queued in these: the same ones if they
+    /// are on `ctx`'s database, and else `ctx`'s own (as
+    /// [`AppContext::job_scope`]).
+    pub fn of_job(mut self, ctx: &AppContext) -> Self {
+        #[cfg(loco_db)]
+        let kept = self
+            .db
+            .as_ref()
+            .is_some_and(|db| crate::db::own::runs_in(db, &ctx.db));
+        #[cfg(not(loco_db))]
+        let kept = false;
+        if !self.app.as_ref().is_some_and(|app| app.is_same(ctx)) {
+            self.app = Some(Arc::new(ctx.clone()));
+        }
+        if kept {
+            return self;
+        }
+        Self {
+            clock: Some(ctx.clock.clone()),
+            #[cfg(loco_db)]
+            db: Some(ctx.db.clone()),
+            #[cfg(loco_db)]
+            attachments: Some(crate::attachments::Service::of(ctx).into_arc()),
+            app: self.app,
+            routes: Some(ctx.routes.clone()),
         }
     }
 
@@ -85,35 +120,49 @@ impl Caller {
     /// none of the scopes.
     fn run_boxed<'a>(
         self,
+        request_id: Option<Arc<str>>,
         fut: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(self.run(fut))
+        Box::pin(self.run(execution::queued_by(request_id, fut)))
     }
 
-    /// `fut` in the scopes of the caller. They are entered in the task.
-    /// `Either` and not an `async` block per scope: each of those holds the
-    /// ones inside it twice.
-    pub async fn run<F: Future>(self, fut: F) -> F::Output {
-        let run = execution::queued_by(self.request_id, fut);
+    /// Runs `fut` in them. Called in the task that runs it: a database's scope
+    /// joins the transaction that is open where it is made.
+    pub fn run<F: Future>(self, fut: F) -> impl Future<Output = F::Output> + use<F> {
+        let Self {
+            clock,
+            #[cfg(loco_db)]
+            db,
+            #[cfg(loco_db)]
+            attachments,
+            app,
+            routes,
+        } = self;
+        // No `async` block: it would hold what is inside the scopes twice.
         #[cfg(loco_db)]
-        let run = match &self.db {
-            Some(db) => Either::Left(db.scope(run)),
-            None => Either::Right(run),
+        let run = match &db {
+            Some(db) => Either::Left(db.scope(fut)),
+            None => Either::Right(fut),
         };
         #[cfg(loco_db)]
-        let run = match self.attachments {
+        let run = match attachments {
             Some(service) => Either::Left(service.scope(run)),
             None => Either::Right(run),
         };
-        let run = match self.app {
-            Some(app) => Either::Left(crate::controller::scope::with_context(app, run)),
+        #[cfg(not(loco_db))]
+        let run = fut;
+        let run = match app {
+            Some(app) => Either::Left(scope::with_context(app, run)),
             None => Either::Right(run),
         };
-        let run = match self.clock {
+        let run = match routes {
+            Some(routes) => Either::Left(scope::with_routes(routes, run)),
+            None => Either::Right(run),
+        };
+        match clock {
             Some(clock) => Either::Left(clock.scope(run)),
             None => Either::Right(run),
-        };
-        run.await
+        }
     }
 }
 

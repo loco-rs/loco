@@ -24,7 +24,7 @@ const LONG: usize = 8;
 
 tokio::task_local! {
     /// The values of the filtered arguments of the running job.
-    static ARGUMENTS: Arc<[String]>;
+    static ARGUMENTS: Option<Arc<[String]>>;
 }
 
 /// The values `params` holds under filtered names, at any depth, the longest
@@ -85,7 +85,7 @@ pub fn with_secrets_of_job<F: Future>(
     secrets: Vec<String>,
     job: F,
 ) -> impl Future<Output = F::Output> {
-    ARGUMENTS.scope(secrets.into(), job)
+    ARGUMENTS.scope((!secrets.is_empty()).then(|| secrets.into()), job)
 }
 
 /// `text` without the values of filtered names.
@@ -168,7 +168,7 @@ pub(super) fn json(value: Value) -> Value {
 
 /// `f` on each list of values known to be secret here.
 fn with_secrets(mut f: impl FnMut(&[String])) {
-    let _ = ARGUMENTS.try_with(|secrets| f(secrets));
+    let _ = ARGUMENTS.try_with(|secrets| f(secrets.as_deref().unwrap_or_default()));
     let _ = CURRENT.try_with(|state| state.secrets.with(&mut f));
     if let Ok(credentials) = CREDENTIALS.try_read()
         && !credentials.is_empty()
