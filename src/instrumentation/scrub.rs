@@ -431,4 +431,30 @@ mod tests {
         );
         serde_json::from_str::<Value>(&line).expect("json");
     }
+
+    #[test]
+    fn a_text_with_nothing_to_hide_is_not_copied() {
+        let plain = "could not read the page: not found".to_string();
+        let mut kept = String::new();
+        let counted = allocation_counter::measure(|| kept = owned(plain));
+        assert_eq!(counted.count_total, 0);
+        assert_eq!(kept, "could not read the page: not found");
+        for named in [
+            "Params { otp: 123456, page: 2 }",
+            "nothing",
+            "otp: 1 otp: 2",
+        ] {
+            assert_eq!(owned(named.to_string()), text(named));
+        }
+    }
+
+    #[test]
+    fn a_plain_secret_is_looked_for_without_a_copy() {
+        let secrets = ["abc-marker-1".to_string()];
+        let counted = allocation_counter::measure(|| {
+            assert!(!holds_any("GET /posts/1", &secrets));
+            assert!(holds_any("GET /posts/abc-marker-1", &secrets));
+        });
+        assert_eq!(counted.count_total, 0);
+    }
 }
