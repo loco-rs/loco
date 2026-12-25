@@ -81,27 +81,13 @@ mod encryption_context {
     }
 
     /// Rails `ActiveRecord::Encryption.with_encryption_context`.
-    pub(crate) async fn with_encryption_context<F: IntoFuture>(
-        _: EncryptionContext,
-        future: F,
-    ) -> F::Output {
-        future.await
+    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
+        future
     }
 
     /// Rails `ActiveRecord::Encryption.context.check_writable`: always writable here.
     pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
         Ok(())
-    }
-
-    /// The context a transaction's remaining callbacks run in: nothing to carry here.
-    pub(crate) struct EncryptionContext;
-
-    pub(crate) const fn current() -> EncryptionContext {
-        EncryptionContext
-    }
-
-    pub(crate) fn with_encryption_context<F>(_: EncryptionContext, future: F) -> F {
-        future
     }
 }
 
