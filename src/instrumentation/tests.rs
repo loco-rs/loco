@@ -1069,6 +1069,175 @@ fn leaking_router(ctx: &AppContext) -> Router {
     crate::controller::scope_requests(router, ctx).with_state(ctx.clone())
 }
 
+/// Bodies a typed handler refuses with the value of a filtered field in the error, and that value.
+fn refused_secrets() -> Vec<(&'static str, String, &'static [&'static str])> {
+    vec![
+        (
+            "text",
+            r#"{"password":"hunter2-leak"}"#.into(),
+            &["hunter2"],
+        ),
+        ("a short text", r#"{"password":"q7z"}"#.into(), &["q7z"]),
+        (
+            "a negative number",
+            r#"{"password":-918273}"#.into(),
+            &["918273"],
+        ),
+        ("a fraction", r#"{"password":918.273}"#.into(), &["918.273"]),
+        (
+            "a long number",
+            r#"{"password":918273645546372819001122}"#.into(),
+            &["9182736", "9.182736"],
+        ),
+        ("a boolean", r#"{"password":true}"#.into(), &["`true`"]),
+        (
+            "a value sent twice",
+            r#"{"password":"hunter2-leak","password":7}"#.into(),
+            &["hunter2"],
+        ),
+        (
+            "a body that ends early",
+            r#"{"password":"hunter2-leak","#.into(),
+            &["hunter2"],
+        ),
+        (
+            "a body with more after it",
+            r#"{"password":"hunter2-leak"} x"#.into(),
+            &["hunter2"],
+        ),
+        (
+            "a long body",
+            format!(
+                r#"{{"password":"hunter2-leak","rest":"{}"}}"#,
+                "x".repeat(3 << 20)
+            ),
+            &["hunter2"],
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn no_value_of_a_filtered_field_is_in_the_error_of_a_refused_body() {
+    let mut leaked = Vec::new();
+    for (format, environment) in [
+        (Format::Json, Environment::Production),
+        (Format::Compact, Environment::Production),
+        (Format::Rails, Environment::Development),
+    ] {
+        crate::logger::filter::install(None);
+        for (what, body, secrets) in refused_secrets() {
+            let ctx = context(format.clone(), environment.clone()).await;
+            let request = Request::post("/leak/typed")
+                .header("content-type", "application/json")
+                .header("content-length", body.len())
+                .body(Body::from(body))
+                .expect("request");
+            let buffer = Buffer::default();
+            let subscriber = tracing_subscriber::registry()
+                .with(crate::logger::init_layer(buffer.clone(), &format, false))
+                .with(tracing_subscriber::EnvFilter::new("loco_rs=debug"));
+            let guard = tracing::subscriber::set_default(subscriber);
+            let response = leaking_router(&ctx)
+                .oneshot(request)
+                .await
+                .expect("response");
+            let status = response.status();
+            let page = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            drop(guard);
+            let (log, page) = (buffer.text(), String::from_utf8_lossy(&page).into_owned());
+            assert!(status.is_client_error(), "{what}: {status}");
+            for secret in secrets {
+                for (place, text) in [("log", &log), ("page", &page)] {
+                    if text.contains(secret) {
+                        leaked.push(format!(
+                            "{format:?}: {what}, in the {place}: {}",
+                            text.chars().take(700).collect::<String>()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(leaked.is_empty(), "{}", leaked.join("\n"));
+}
+
+/// Keeps the line of each request, as every layer gets it.
+#[derive(Clone, Default)]
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Lines {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Record<'a>(&'a Lines);
+        impl tracing::field::Visit for Record<'_> {
+            fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+                if field.name() == "record" {
+                    self.0 .0.lock().unwrap().push(value.to_string());
+                }
+            }
+            fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+        }
+        event.record(&mut Record(self));
+    }
+}
+
+/// The console makes a request's block from the record. It must be the block
+/// of the line, from which every secret was taken.
+#[tokio::test]
+async fn the_block_of_a_request_is_the_one_its_line_describes() {
+    crate::logger::filter::install(None);
+    let ctx = context(Format::Rails, Environment::Development).await;
+    let ordinary = |path: &str, body: &str| {
+        Request::post(path.to_string())
+            .header("content-type", "application/json")
+            .header("content-length", body.len())
+            .body(Body::from(body.to_string()))
+            .expect("request")
+    };
+    let mut requests = vec![
+        // The first one tells that there is a console with blocks.
+        ("first", ordinary("/leak/echo/shown-id", "{}")),
+        (
+            "ordinary",
+            ordinary(
+                "/leak/echo/shown-id?page=2",
+                r#"{"title":"a \"b\" \n c","price":1.50,"big":18446744073709551615}"#,
+            ),
+        ),
+        // Of a value this short, the text of a block does not tell where it is alone.
+        (
+            "a short number",
+            ordinary("/leak/echo/shown-id", r#"{"otp":73,"count":73}"#),
+        ),
+    ];
+    requests.extend(leaks());
+    requests.extend(echoes());
+    for (what, request) in requests {
+        let (buffer, lines) = (Buffer::default(), Lines::default());
+        let subscriber = tracing_subscriber::registry()
+            .with(crate::logger::init_layer(
+                buffer.clone(),
+                &Format::Rails,
+                false,
+            ))
+            .with(lines.clone());
+        let guard = tracing::subscriber::set_default(subscriber);
+        leaking_router(&ctx)
+            .oneshot(request)
+            .await
+            .expect("response");
+        drop(guard);
+        let line = lines.0.lock().unwrap().pop().expect("a line");
+        let record: super::RequestRecord = serde_json::from_str(&line).expect("json");
+        let log = buffer.text();
+        assert!(log.contains(&record.block()), "{what}: {line}\n{log}");
+        for secret in [PASSWORD, TOKEN, PIN, "4111222233334444"] {
+            assert!(!log.contains(secret), "{what}: {log}");
+        }
+    }
+}
+
 /// What a sink got, whole.
 #[derive(Clone, Default)]
 struct Reported(Arc<Mutex<Vec<crate::error_reporter::ErrorReport>>>);

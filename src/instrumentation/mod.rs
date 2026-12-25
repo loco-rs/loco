@@ -22,11 +22,14 @@ mod tests;
 
 use std::{
     borrow::Cow,
-    cell::Cell,
+    cell::{Cell, RefCell},
     convert::Infallible,
     future::Future,
     panic::Location,
-    sync::{atomic::Ordering, Arc, Mutex, Once},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, Once,
+    },
     time::Instant,
 };
 
@@ -518,12 +521,18 @@ impl Finish {
         let mut line = LINE.try_with(Cell::take).unwrap_or_default();
         line.clear();
         let written = record.write(&mut line);
+        // A line that hides nothing has the texts of the record, so the block
+        // needs no reading of the line.
+        let block = (matches!(written, Ok(false)) && BLOCKS.load(Ordering::Relaxed))
+            .then(|| record.block());
         // A layer may ask for the record while it writes the event.
         drop(record);
         if written.is_ok()
             && let Ok(line) = std::str::from_utf8(&line)
         {
+            let _ = BLOCK.try_with(|kept| kept.replace(block));
             emit(status, line);
+            let _ = BLOCK.try_with(RefCell::take);
         }
         if line.capacity() <= MAX_LINE_KEPT {
             let _ = LINE.try_with(|kept| kept.set(line));
@@ -534,6 +543,33 @@ impl Finish {
 thread_local! {
     /// The room of the last line this thread wrote.
     static LINE: Cell<Vec<u8>> = const { Cell::new(Vec::new()) };
+}
+
+/// Whether a console shows requests as blocks: known from its first one on.
+static BLOCKS: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// The block of the line being written, if the line hides nothing.
+    static BLOCK: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// `write` on the block of the request whose `line` is being written; `own` if
+/// Loco is writing it. Two consoles may each ask for it.
+fn with_block<T>(line: &str, own: bool, write: impl FnOnce(&str) -> T) -> T {
+    BLOCKS.store(true, Ordering::Relaxed);
+    let made = own
+        .then(|| BLOCK.try_with(RefCell::take).ok().flatten())
+        .flatten();
+    let block = made.or_else(|| {
+        serde_json::from_str::<RequestRecord>(line)
+            .ok()
+            .map(|record| record.block())
+    });
+    let written = write(block.as_deref().unwrap_or(line));
+    if own {
+        let _ = BLOCK.try_with(|kept| kept.replace(block));
+    }
+    written
 }
 
 /// The most room kept for the next line.
@@ -879,12 +915,17 @@ async fn body_params(
     if form {
         state.secrets.keep_form(&bytes);
         add_pairs(params, &bytes);
-    } else if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-        match value {
-            Value::Object(fields) => params.extend(fields),
-            other => {
+    } else {
+        let read = serde_json::from_slice::<secrets::Params>(&bytes);
+        if !matches!(&read, Ok(read) if !read.repeated) {
+            state.secrets.keep_json(&bytes);
+        }
+        match read.map(|read| read.value) {
+            Ok(Value::Object(fields)) => params.extend(fields),
+            Ok(other) => {
                 params.insert("_json".to_string(), other);
             }
+            Err(_) => {}
         }
     }
     Ok((Body::from(bytes), true))
