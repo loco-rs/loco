@@ -2702,6 +2702,20 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Like [`Db::on_statement`], for a subscriber that does not always need the details:
+    /// `wants` is asked before each statement, on the task that sends it. Where it answers
+    /// `false`, and no other subscriber needs them, they are not copied for the event:
+    /// [`binds`](StatementEvent::binds) is empty and [`source`](StatementEvent::source) and
+    /// [`lock_wait`](StatementEvent::lock_wait) are `None`. The SQL, the time taken and the
+    /// outcome are always there.
+    pub fn on_statement_when<W, F>(&self, wants: W, hook: F)
+    where
+        W: Fn() -> bool + Send + Sync + 'static,
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_when(Arc::new(wants), Arc::new(hook));
+    }
+
     /// Like [`Db::on_statement`], for a subscriber that can fail: the first `Err` a subscriber
     /// returns is the result of the statement it saw, as it came (Rails does not translate an
     /// exception raised inside a `sql.active_record` subscriber).
@@ -3638,8 +3652,11 @@ impl Executor for Db {
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
-            if traced.is_some() {
-                // A listener is attached: acquire first, so the event carries `lock_wait`.
+            if traced
+                .as_ref()
+                .is_some_and(instrument::Pending::is_detailed)
+            {
+                // A listener wants the details: acquire first, so the event carries `lock_wait`.
                 return match Box::pin(self.inner.pool.fetch_waited(statement))
                     .await
                     .map_err(|e| e.in_pool(pool))

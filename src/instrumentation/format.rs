@@ -8,7 +8,7 @@ use tracing_subscriber::{
     registry::LookupSpan,
 };
 
-use super::{record::RequestRecord, REQUEST_TARGET};
+use super::REQUEST_TARGET;
 use crate::logger::late;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +57,7 @@ where
             let long = |line: &[u8]| (self.long)(event.metadata(), line);
             let mut record = Record {
                 rails: self.style == Style::Rails,
+                own: super::is_record(event.metadata()),
                 writer,
                 written: Ok(()),
                 long: &long,
@@ -88,6 +89,8 @@ where
 /// Writes the `record` of a request's event without a copy of its own.
 struct Record<'a, 'l> {
     rails: bool,
+    /// Written by Loco, not by an app under the same target.
+    own: bool,
     writer: Writer<'a>,
     written: fmt::Result,
     long: &'l dyn Fn(&[u8]),
@@ -98,21 +101,21 @@ impl tracing::field::Visit for Record<'_, '_> {
         if field.name() != "record" {
             return;
         }
-        let block = self
-            .rails
-            .then(|| serde_json::from_str::<RequestRecord>(value).ok())
-            .flatten()
-            .map(|record| record.block());
-        let text = block.as_deref().unwrap_or(value);
-        if text.len() > LONG {
-            // One line is one call to the writer.
-            (self.long)(&[text.as_bytes(), b"\n"].concat());
-            return;
-        }
-        self.written = self
-            .writer
-            .write_str(text)
-            .and_then(|()| self.writer.write_char('\n'));
+        let (writer, long) = (&mut self.writer, self.long);
+        let mut write = |text: &str| {
+            if text.len() > LONG {
+                // One line is one call to the writer.
+                long(&[text.as_bytes(), b"\n"].concat());
+                return Ok(());
+            }
+            writer.write_str(text)?;
+            writer.write_char('\n')
+        };
+        self.written = if self.rails {
+            super::with_block(value, self.own, write)
+        } else {
+            write(value)
+        };
     }
 
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {

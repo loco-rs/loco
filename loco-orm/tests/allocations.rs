@@ -273,6 +273,51 @@ fn a_write_allocates_little() {
     }
 }
 
+/// A subscriber of statements that only counts them: no copy of a text or a value. The one
+/// allocation keeps the line that called; it is made for every database of the process once one of
+/// them has a subscriber.
+#[test]
+fn a_subscriber_that_needs_no_details_copies_nothing() {
+    for t in targets("alloc_counted") {
+        let find = |db: Db| async move { Post::find(post(7)).on(&db).await };
+        let some = |db: Db| async move {
+            let ids: Vec<_> = (1..=50).map(post).collect();
+            Post::filter(Post::id.in_list(ids))
+                .limit(1)
+                .all()
+                .on(&db)
+                .await
+        };
+        let insert = |db: Db| async move {
+            Post::new()
+                .set(Post::title, "new")
+                .set(Post::body, "body")
+                .create()
+                .on(&db)
+                .await
+        };
+        let before = [t.count(find), t.count(some), t.count(insert)];
+        let seen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let count = seen.clone();
+        t.db.on_statement_when(
+            || false,
+            move |_| {
+                count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            },
+        );
+        let after = [t.count(find), t.count(some), t.count(insert)];
+        assert!(seen.load(std::sync::atomic::Ordering::Relaxed) >= 30);
+        for (what, before, after) in [
+            ("find", before[0], after[0]),
+            ("list of 50 ids", before[1], after[1]),
+            ("insert", before[2], after[2]),
+        ] {
+            let more = after.saturating_sub(before);
+            t.at_most(&format!("{what}, counted"), more, 1, 1);
+        }
+    }
+}
+
 #[test]
 fn the_validations_of_a_base_model_copy_no_value() {
     let body = &"x".repeat(100_000);

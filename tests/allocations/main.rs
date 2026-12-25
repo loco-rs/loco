@@ -73,6 +73,14 @@ async fn show(Path(id): Path<i64>) -> Result<Response> {
     format::json(PostView::new(&Post::find(id).await?))
 }
 
+/// One statement for each of `n` posts.
+async fn several(Path(n): Path<i64>) -> Result<Response> {
+    for id in 1..=n {
+        Post::find(id).await?;
+    }
+    format::text("ok")
+}
+
 async fn create(
     CurrentUser(_user): CurrentUser<User>,
     Json(params): Json<PostParams>,
@@ -105,7 +113,7 @@ async fn app(logged: bool) -> Router {
         "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
         "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT NOT NULL)",
         "INSERT INTO users (name) VALUES ('Ada')",
-        "INSERT INTO posts (title) VALUES ('Hello')",
+        "INSERT INTO posts (title) VALUES ('Hello'), ('2'), ('3'), ('4'), ('5'), ('6'), ('7'), ('8'), ('9'), ('10')",
     ] {
         ctx.db
             .scope(loco_rs::orm::raw::execute(sql).run())
@@ -116,6 +124,7 @@ async fn app(logged: bool) -> Router {
     routes.get("/sign_in", sign_in);
     routes.get("/posts/{id}", show);
     routes.post("/posts", create);
+    routes.get("/several/{n}", several);
     loco_rs::boot::build_router::<AppHook>(routes, ctx, Router::new()).unwrap()
 }
 
@@ -147,8 +156,9 @@ fn allocations(
     counts[COOKIES / 2]
 }
 
-/// The allocations of a read, a write and a refused write.
-fn count(logged: bool) -> [u64; 3] {
+/// The allocations of a read, a write and a refused write, and what nine statements more
+/// allocate.
+fn count(logged: bool) -> ([u64; 3], u64) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -176,15 +186,22 @@ fn count(logged: bool) -> [u64; 3] {
     });
     let write = allocations(&runtime, &app, 200, || post("New"));
     let refused = allocations(&runtime, &app, 422, || post(""));
-    [read, write, refused]
+    let [one, ten] = [1, 10].map(|n| {
+        allocations(&runtime, &app, 200, || {
+            let request = Request::get(format!("/several/{n}"));
+            request.body(Body::empty()).unwrap()
+        })
+    });
+    ([read, write, refused], ten - one)
 }
 
 fn without_a_log() {
-    let [read, write, refused] = count(false);
+    let ([read, write, refused], nine) = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
     assert!(read <= 64 && write <= 114 && refused <= 106, "{counted}");
     assert!(refused < write, "{counted}");
+    assert!(nine <= 90, "{nine}");
 }
 
 /// The last line written, in room it keeps.
@@ -218,7 +235,7 @@ fn with_the_request_line() {
             None,
             &LogLevel::Info,
         ));
-    let [read, write, refused] = tracing::subscriber::with_default(log, || {
+    let ([read, write, refused], nine) = tracing::subscriber::with_default(log, || {
         tracing::callsite::rebuild_interest_cache();
         count(true)
     });
@@ -226,10 +243,14 @@ fn with_the_request_line() {
     println!("{counted}");
 
     let line: serde_json::Value = serde_json::from_slice(&line.0.lock().unwrap()).unwrap();
-    assert_eq!(line["status"], 422);
-    assert_eq!(line["queries"], 1);
+    assert_eq!(line["status"], 200);
+    assert_eq!(line["queries"], 10);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 71 && write <= 133 && refused <= 119, "{counted}");
+    assert!(read <= 67 && write <= 122 && refused <= 114, "{counted}");
+    // Counting a statement copies neither its text nor its values: one allocation for each, which
+    // keeps the line that called it.
+    println!("nine statements more: {nine}");
+    assert!(nine <= 99, "{nine}");
 }
 
 /// One test, in this order: once a log has existed in the process, requests

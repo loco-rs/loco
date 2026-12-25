@@ -74,6 +74,8 @@ pub(super) fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
         }
         Value::String(text) if hidden && !text.trim().is_empty() => found.push(text.clone()),
         Value::Number(number) if hidden => found.push(number.to_string()),
+        // As serde writes it in an error. `true` alone is no secret.
+        Value::Bool(yes) if hidden => found.push(format!("`{yes}`")),
         _ => {}
     }
 }
