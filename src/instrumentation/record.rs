@@ -23,6 +23,10 @@ pub struct SqlEntry {
     pub error: Option<String>,
 }
 
+/// Room for a record without its statements: the names of the fields and
+/// short values, with a few parameters.
+const ROOM: usize = 768;
+
 impl SqlEntry {
     /// `Post Load (0.4ms) SELECT .. [["id", 1]] ↳ src/..:31`
     pub(crate) fn line(&self) -> String {
@@ -92,6 +96,29 @@ pub struct RequestRecord {
 }
 
 impl RequestRecord {
+    /// The record on one line. Most fit the room it starts with, so the text
+    /// is not moved while it is written.
+    pub(crate) fn json(&self) -> serde_json::Result<String> {
+        let mut line = Vec::with_capacity(self.room());
+        serde_json::to_writer(&mut line, self)?;
+        String::from_utf8(line).map_err(serde::ser::Error::custom)
+    }
+
+    /// About how long [`json`](Self::json) is.
+    fn room(&self) -> usize {
+        let sql: usize = self
+            .sql
+            .iter()
+            .map(|entry| (entry.sql.len() + entry.binds.len()) * 5 / 4 + 160)
+            .sum();
+        let error = [&self.error, &self.error_details, &self.error_causes]
+            .into_iter()
+            .flatten()
+            .map(String::len)
+            .sum::<usize>();
+        ROOM + sql + error * 5 / 4
+    }
+
     /// The Rails-style block.
     pub(crate) fn block(&self) -> String {
         let mut out = format!("Started {} {}", self.method, self.path);
@@ -191,6 +218,35 @@ mod tests {
         const { assert!(Copies::<String>::CLONE) };
         const { assert!(!Copies::<RequestRecord>::CLONE) };
         const { assert!(!Copies::<SqlEntry>::CLONE) };
+    }
+
+    #[test]
+    fn a_record_is_written_without_growing() {
+        let sql = "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ".repeat(6);
+        let entry = || SqlEntry {
+            name: "Post Load".into(),
+            sql: sql.clone(),
+            binds: r#"[["id", 1]]"#.into(),
+            ms: 1.234_567_890_123,
+            source: Some("src/controllers/api/posts.rs:31".into()),
+            ..SqlEntry::default()
+        };
+        let mut record = RequestRecord {
+            timestamp: "2026-01-01T00:00:00.000000Z".into(),
+            level: "INFO".into(),
+            event: "request".into(),
+            method: "GET".into(),
+            path: "/api/posts/7".into(),
+            request_id: Some("0123456789abcdef0123456789abcdef".into()),
+            ..RequestRecord::default()
+        };
+        for _ in 0..5 {
+            let room = record.room();
+            let line = record.json().unwrap();
+            assert_eq!(line, serde_json::to_string(&record).unwrap());
+            assert!(line.len() <= room, "{} > {room}", line.len());
+            record.sql.push(entry());
+        }
     }
 
     #[test]

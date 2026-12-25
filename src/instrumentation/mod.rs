@@ -397,7 +397,7 @@ impl Finish {
         record.timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
         record.event = "request".into();
         record.level = if status >= 500 { "ERROR" } else { "INFO" }.into();
-        let line = enabled.then(|| serde_json::to_string(&*record));
+        let line = enabled.then(|| record.json());
         // A layer may ask for the record while it writes the event.
         drop(record);
         if let Some(Ok(line)) = line {

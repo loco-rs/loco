@@ -84,7 +84,16 @@ fn session_config(config: &Config) -> Option<&SessionConfig> {
 /// In production, when `auth.session.secret` is unset, public, or too easy to
 /// guess.
 pub fn key(ctx: &AppContext) -> Result<Key> {
-    key_for(&ctx.config, &ctx.environment)
+    kept_key(ctx).cloned()
+}
+
+/// [`key`], worked out once per context: every request with a cookie asks.
+fn kept_key(ctx: &AppContext) -> Result<&Key> {
+    if let Some(key) = ctx.cookie_key().get() {
+        return Ok(key);
+    }
+    let key = key_for(&ctx.config, &ctx.environment)?;
+    Ok(ctx.cookie_key().get_or_init(|| key))
 }
 
 /// [`key`] from a config and environment, for code without an `AppContext`.
@@ -634,6 +643,36 @@ pub(crate) mod tests {
             ..Default::default()
         });
         assert!(key_for(&config, &Environment::Production).is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_context_works_its_key_out_once_until_it_changes() {
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let first = kept_key(&ctx).unwrap();
+        assert!(std::ptr::eq(first, kept_key(&ctx.clone()).unwrap()));
+
+        let session = |secret: &str| {
+            Some(crate::config::Auth {
+                session: Some(SessionConfig {
+                    secret: Some(secret.to_string()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+        };
+        let mut other = ctx.clone();
+        other.config.auth = session("another-secret");
+        assert!(key(&other).unwrap() == derive_key("another-secret"));
+        assert!(kept_key(&ctx).unwrap() == first);
+
+        // Also when the context is not shared and has a key.
+        other.config.auth = session("a-third-secret");
+        assert!(key(&other).unwrap() == derive_key("a-third-secret"));
+
+        // A refusal is not kept as a key.
+        other.environment = Environment::Production;
+        assert!(key(&other).is_err());
+        assert!(key(&other).is_err());
     }
 
     #[test]
