@@ -239,7 +239,7 @@ impl Worker {
             if let Some(job) = job {
                 match self.perform(&conn, job, claim.as_deref()).await {
                     Ran::Recorded => {}
-                    Ran::AndClaimed(next) => claimed = Some(next),
+                    Ran::AndClaimed(next) => claimed = Some(*next),
                     Ran::Stopped => break,
                 }
             } else {
@@ -328,7 +328,7 @@ impl Worker {
         let (recorded, ran) = if unchanged && claim.is_some() && !self.token.is_cancelled() {
             let mut conn = conn.clone();
             let (recorded, next) = tokio::join!(record, self.next(&mut conn, claim));
-            (recorded, Ran::AndClaimed(next))
+            (recorded, Ran::AndClaimed(Box::new(next)))
         } else {
             (record.await, Ran::Recorded)
         };
@@ -346,7 +346,7 @@ enum Ran {
     Stopped,
     Recorded,
     /// Its result was recorded, and this came of claiming the next job.
-    AndClaimed(Result<Option<Claimed>>),
+    AndClaimed(Box<Result<Option<Claimed>>>),
 }
 
 /// Whether a failed command may well succeed when it is repeated.
@@ -3568,10 +3568,10 @@ pub(super) mod tests {
         let first = worker.next(&mut conn.clone(), Some("me")).await;
         let first = first.unwrap().unwrap();
         let id = first.job.id.clone();
-        let Ran::AndClaimed(Ok(Some(second))) = worker.perform(&conn, first, Some("me")).await
-        else {
+        let Ran::AndClaimed(second) = worker.perform(&conn, first, Some("me")).await else {
             panic!("the next job is not claimed");
         };
+        let second = second.unwrap().unwrap();
         assert_eq!(status(id).await, JobStatus::Completed);
         assert_eq!(second.job.name, "Bad");
         let id = second.job.id.clone();
