@@ -163,14 +163,13 @@ impl super::Raw for SqliteLink {
             return if rolls_back { Ok(()) } else { Err(gone) };
         }
         let here = if self.held { self.control(&sql) } else { None };
-        let out = match here {
-            Some(out) => out,
-            None => {
-                let sent = sqlx::raw_sql(super::statement_text(&*sql)?).execute(&mut **self);
-                let out = sent.await.map(|_| ());
-                self.doubt = out.is_err();
-                out
-            }
+        let out = if let Some(out) = here {
+            out
+        } else {
+            let sent = sqlx::raw_sql(super::statement_text(&*sql)?).execute(&mut **self);
+            let out = sent.await.map(|_| ());
+            self.doubt = out.is_err();
+            out
         };
         if ends && out.is_ok() {
             self.open = false;

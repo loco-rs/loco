@@ -475,7 +475,10 @@ impl Pool {
 
     /// Replace this pool's warning policy and return the previous one. SQLite has no server
     /// notices, so it keeps nothing and returns the default.
-    #[cfg_attr(not(feature = "postgres"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "postgres"),
+        allow(unused_variables, clippy::needless_pass_by_value)
+    )]
     pub(crate) fn set_warnings(
         &self,
         policy: self::warnings::WarningPolicy,
@@ -1327,16 +1330,15 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = match tx.run(&statement).await {
-                    Some(rows) => rows.map(|rows| {
+                let out = if let Some(rows) = tx.run(&statement).await {
+                    rows.map(|rows| {
                         rows.map_or_else(Vec::new, |rows| sqlite::gather(rows, &statement))
-                    }),
-                    None => {
-                        let sql = statement.sql.clone();
-                        let out = sqlite::fetch(&mut ***tx, statement).await;
-                        tx.answered(&sql, out.is_ok());
-                        out
-                    }
+                    })
+                } else {
+                    let sql = statement.sql.clone();
+                    let out = sqlite::fetch(&mut ***tx, statement).await;
+                    tx.answered(&sql, out.is_ok());
+                    out
                 };
                 tx.place().ran(&joined, out.is_ok());
                 out
@@ -1370,14 +1372,13 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
-                let out = match tx.run(&statement).await {
-                    Some(rows) => rows.map(|rows| sqlite::changed(rows, &statement)),
-                    None => {
-                        let sql = statement.sql.clone();
-                        let out = sqlite::execute(&mut ***tx, statement).await;
-                        tx.answered(&sql, out.is_ok());
-                        out
-                    }
+                let out = if let Some(rows) = tx.run(&statement).await {
+                    rows.map(|rows| sqlite::changed(rows, &statement))
+                } else {
+                    let sql = statement.sql.clone();
+                    let out = sqlite::execute(&mut ***tx, statement).await;
+                    tx.answered(&sql, out.is_ok());
+                    out
                 };
                 tx.place().ran(&joined, out.is_ok());
                 out

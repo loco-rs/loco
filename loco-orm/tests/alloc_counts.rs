@@ -22,7 +22,11 @@ pub struct Item {
 
 const ROWS: u64 = 1000;
 
-/// Allocations of the cheapest of a few runs of `work`, after some that fill the caches.
+/// More runs than SQLite statements are sent to the worker for after one was interrupted, which
+/// happens on a busy machine.
+const RUNS: u64 = 40;
+
+/// Allocations of the cheapest of some runs of `work`, after some that fill the caches.
 fn count<F: Future>(runtime: &tokio::runtime::Runtime, work: impl FnMut() -> F) -> u64 {
     least(runtime, work, |info| info.count_total)
 }
@@ -35,7 +39,7 @@ fn least<F: Future>(
     for _ in 0..5 {
         runtime.block_on(work());
     }
-    (0..5)
+    (0..RUNS)
         .map(|_| {
             of(allocation_counter::measure(|| {
                 runtime.block_on(work());

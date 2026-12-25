@@ -79,12 +79,12 @@ impl Watch {
 
     /// Whether the thread was held for a [`SLICE`].
     #[inline]
-    pub fn is_tired(&self) -> bool {
+    pub const fn is_tired(&self) -> bool {
         self.tired.get()
     }
 
     /// Whether the statement was interrupted for its budget.
-    pub fn is_interrupted(&self) -> bool {
+    pub const fn is_interrupted(&self) -> bool {
         self.interrupted.get()
     }
 

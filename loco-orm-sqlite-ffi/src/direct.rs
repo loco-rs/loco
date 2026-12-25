@@ -832,7 +832,7 @@ impl RowReader {
 
     /// Whether the read was interrupted because it held the thread for too long.
     #[must_use]
-    pub fn is_interrupted(&self) -> bool {
+    pub const fn is_interrupted(&self) -> bool {
         self.conn.watch().is_interrupted()
     }
 
