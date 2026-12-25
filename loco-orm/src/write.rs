@@ -545,6 +545,7 @@ fn kept_decimals(
         .collect()
 }
 
+#[inline(always)]
 fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
     match rows.first() {
         Some(row) => M::__from_row(row, 0),

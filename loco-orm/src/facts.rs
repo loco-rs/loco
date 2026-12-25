@@ -57,6 +57,7 @@ impl Facts {
 }
 
 /// The facts of `M`, built by the compiler.
+#[inline(always)]
 pub(crate) const fn facts<M: Model>() -> &'static Facts {
     const { &Facts::new::<M>() }
 }

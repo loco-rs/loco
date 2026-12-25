@@ -14,6 +14,7 @@ use crate::model::{Keyed, Model, Writable};
 pub(crate) struct Doomed(Box<dyn Destroys>);
 
 impl Doomed {
+    #[inline(always)]
     pub(crate) fn new<M: Keyed>(record: &M) -> Self {
         Self(record.held())
     }
@@ -36,6 +37,7 @@ pub(crate) struct Edited(Edit);
 
 impl Edited {
     /// `record` is the row as it was read, so a `lock_version` refuses a stale write.
+    #[inline(always)]
     pub(crate) fn new<M: Keyed + Writable>(record: M) -> Self {
         Self(Edit::of(record))
     }
@@ -51,6 +53,7 @@ impl Edited {
         Ok(Self(row))
     }
 
+    #[inline(always)]
     pub(crate) fn into_record<M: Model>(self) -> Result<M> {
         self.0.taken()
     }
@@ -61,6 +64,7 @@ pub(crate) struct Made(New);
 
 impl Made {
     /// The row, and its values with those the model generates.
+    #[inline(always)]
     pub(crate) fn new<M: Model>(given: Values) -> (Self, Values) {
         (Self(New::of::<M>()), M::__generated(given))
     }
@@ -77,6 +81,7 @@ impl Made {
         Ok(self)
     }
 
+    #[inline(always)]
     pub(crate) fn into_record<M: Model>(self) -> Result<M> {
         self.0.taken()
     }

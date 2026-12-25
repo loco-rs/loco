@@ -53,6 +53,7 @@ pub(super) fn validation<'a>(
 }
 
 /// The callbacks, the defaults, and the rules that ask the database.
+#[inline(always)]
 fn every_phase<'a, M: Model>(
     core: DraftCore<'a>,
     record: Option<&'a dyn Row>,
@@ -65,14 +66,18 @@ fn every_phase<'a, M: Model>(
 }
 
 /// Rules that need nothing but the values.
+#[inline(always)]
 fn own_rules<'a, M: Model>(
     core: DraftCore<'a>,
     record: Option<&'a dyn Row>,
     _db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    let record = match record.map(own).transpose() {
-        Ok(record) => record,
-        Err(other) => return Box::pin(std::future::ready(Err(other))),
+    let record = match record {
+        Some(record) => match own(record) {
+            Ok(record) => Some(record),
+            Err(other) => return Box::pin(std::future::ready(Err(other))),
+        },
+        None => None,
     };
     let draft = Draft::<M> {
         __core: core,
@@ -99,6 +104,7 @@ pub(super) fn before_write_in<'a, M: Model>(
 pub(super) type CountParents =
     for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, i8, bool, Erased<'a>) -> DynFuture<'a, ()>;
 
+#[inline(always)]
 pub(super) fn count_parents<'a, M: Model>(
     record: &'a dyn Row,
     was: Option<&'a dyn Row>,
@@ -116,6 +122,7 @@ pub(super) fn count_parents<'a, M: Model>(
 pub(super) type TouchParents =
     for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, bool, Erased<'a>) -> DynFuture<'a, ()>;
 
+#[inline(always)]
 pub(super) fn touch_parents<'a, M: Model>(
     record: &'a dyn Row,
     was: Option<&'a dyn Row>,
@@ -134,6 +141,7 @@ pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> D
     Box::pin(record.__touch_parents(None, false, db))
 }
 
+#[inline(always)]
 pub(super) fn dependents<'a, M: Model>(
     record: &'a dyn Row,
     db: Erased<'a>,
@@ -142,6 +150,7 @@ pub(super) fn dependents<'a, M: Model>(
     Box::pin(async move { own::<M>(record)?.__dependents(&db, force).await })
 }
 
+#[inline(always)]
 pub(super) fn dependents_after<'a, M: Model>(
     record: &'a dyn Row,
     db: Erased<'a>,

@@ -71,6 +71,7 @@ macro_rules! when {
     };
 }
 
+#[inline(always)]
 fn only_before<M: Model>(op: Op) -> bool {
     M::__chain().is_none_or(|chain| chain.only_before(op))
 }
@@ -83,18 +84,22 @@ const fn never() -> bool {
     false
 }
 
+#[inline(always)]
 fn hashed<M: Model>(values: Values) -> DynFuture<'static, Values> {
     Box::pin(crate::password::settled::<M, _>(values))
 }
 
+#[inline(always)]
 fn hashed_change<'a, M: Model>(record: &'a dyn Row, sets: Sets) -> DynFuture<'a, Sets> {
     Box::pin(async move { crate::password::settled_change::<M, _>(own(record)?, sets).await })
 }
 
+#[inline(always)]
 fn check_generated<M: Model>(values: &mut Values) -> Result<()> {
     M::__check_generated(&Draft::creating(values))
 }
 
+#[inline(always)]
 fn defer<M: Model>(
     record: &dyn Row,
     op: Op,
@@ -104,6 +109,7 @@ fn defer<M: Model>(
     super::defer_write::<M, _>(own(record)?, op, written, db)
 }
 
+#[inline(always)]
 fn before_delete<'a, M: Model>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture<'a, ()> {
     Box::pin(async move {
         let record: &M = own(record)?;
@@ -114,6 +120,7 @@ fn before_delete<'a, M: Model>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture
     })
 }
 
+#[inline(always)]
 fn destroying<M: Model>(
     record: &dyn Row,
     by_association: bool,
@@ -128,11 +135,16 @@ fn destroying<M: Model>(
 }
 
 /// The record as its model, in a function its [`Kind`] names.
+#[inline(always)]
 pub(super) fn own<M: Model>(record: &dyn Row) -> Result<&M> {
-    record.any().downcast_ref().ok_or_else(super::no_row)
+    match record.any().downcast_ref() {
+        Some(record) => Ok(record),
+        None => Err(super::no_row()),
+    }
 }
 
 impl Kind {
+    #[inline(always)]
     pub(super) const fn of<M: Model>() -> &'static Self {
         const {
             &Self {
@@ -209,7 +221,14 @@ impl<M: Model> Row for M {
         Box::new(self.clone())
     }
     fn id(&self) -> Option<Bind> {
-        self.__key_bind().map(|(_, key)| key)
+        #[allow(
+            clippy::manual_map,
+            reason = "`map` on a type that names the model is one more function per model"
+        )]
+        match self.__key_bind() {
+            Some((_, key)) => Some(key),
+            None => None,
+        }
     }
     fn put(&mut self, name: &'static str, bind: &Bind) {
         self.__set_bind(name, bind);
@@ -429,6 +448,7 @@ pub(super) trait CreateHooked: Create {
 }
 
 impl New {
+    #[inline(always)]
     pub(super) fn of<M: Model>() -> Self {
         let of = const {
             if M::HOOKED {
@@ -441,6 +461,7 @@ impl New {
     }
 
     /// The stored record, of the model this was made for.
+    #[inline(always)]
     pub(super) fn taken<M: Model>(self) -> Result<M> {
         unboxed(self.untyped())
     }
@@ -453,6 +474,7 @@ impl New {
     }
 }
 
+#[inline(always)]
 fn unboxed<M: Model>(stored: Option<Box<dyn Any>>) -> Result<M> {
     if let Some(stored) = stored
         && let Ok(record) = stored.downcast()
@@ -462,10 +484,12 @@ fn unboxed<M: Model>(stored: Option<Box<dyn Any>>) -> Result<M> {
     Err(super::no_row())
 }
 
+#[inline(always)]
 fn hooked_create<M: Model>() -> New {
     New::Hooked(Box::new(Creating::<M, _>::new(callbacks::NoKids)))
 }
 
+#[inline(always)]
 fn plain_create<M: Model>() -> New {
     New::Plain(PlainCreate {
         kind: Kind::of::<M>(),
@@ -500,8 +524,12 @@ pub(super) struct PlainCreate {
     stored: Option<Box<dyn Row>>,
 }
 
+#[inline(always)]
 fn decode<M: Model>(rows: &[crate::driver::Row]) -> Result<Box<dyn Row>> {
-    Ok(Box::new(super::decode_returned::<M>(rows)?))
+    match super::decode_returned::<M>(rows) {
+        Ok(record) => Ok(Box::new(record)),
+        Err(failed) => Err(failed),
+    }
 }
 
 /// Set `values` on a record in memory.
@@ -644,6 +672,7 @@ pub(super) trait UpdateHooked: Update {
 }
 
 impl Edit {
+    #[inline(always)]
     pub(super) fn of<M: Keyed + Writable>(record: M) -> Self {
         let of = const {
             if M::HOOKED {
@@ -656,6 +685,7 @@ impl Edit {
     }
 
     /// The row as stored, of the model this was made for: the record itself when nothing differed.
+    #[inline(always)]
     pub(super) fn taken<M: Model>(self) -> Result<M> {
         unboxed(Some(self.untyped()))
     }
@@ -671,10 +701,12 @@ impl Edit {
     }
 }
 
+#[inline(always)]
 fn hooked_update<M: Keyed + Writable>(record: M) -> Edit {
     Edit::Hooked(Box::new(Updating::new(record, callbacks::NoKids)))
 }
 
+#[inline(always)]
 fn plain_update<M: Keyed + Writable>(record: M) -> Edit {
     Edit::Plain(PlainUpdate {
         record: Box::new(record),

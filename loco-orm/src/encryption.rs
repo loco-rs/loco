@@ -739,6 +739,7 @@ pub fn on_encrypted_attribute_declared(listener: fn(&'static str, &'static str))
 }
 
 /// Register `M`'s encrypted columns: each one not seen before is announced to the listeners.
+#[inline(always)]
 pub fn declare_encrypted_attributes<M: crate::model::Model>() {
     declare_columns(M::TABLE, M::COLUMNS);
 }

@@ -275,7 +275,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             &self.__binds(),
             &self.__transient_binds(),
             listed.as_deref(),
-            &|c, s| self.__inspect_attribute(c, s),
+            Some(self),
         )
     }
 
@@ -3835,17 +3835,26 @@ impl<M: Model> std::fmt::Debug for DynColumn<M> {
     }
 }
 
+fn info_named(columns: &'static [ColumnInfo], name: &str) -> Option<&'static ColumnInfo> {
+    columns.iter().find(|c| c.name == name || c.field == name)
+}
+
 impl<M: Model> DynColumn<M> {
     /// The column named `name` (its database name or its field name), or `None`.
     #[must_use]
+    #[inline(always)]
     pub fn named(name: &str) -> Option<Self> {
-        M::COLUMNS
-            .iter()
-            .find(|c| c.name == name || c.field == name)
-            .map(|info| Self {
+        #[allow(
+            clippy::manual_map,
+            reason = "`map` on a type that names the model is one more function per model"
+        )]
+        match info_named(M::COLUMNS, name) {
+            Some(info) => Some(Self {
                 info,
                 _model: std::marker::PhantomData,
-            })
+            }),
+            None => None,
+        }
     }
 
     /// The column's database name.

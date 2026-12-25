@@ -313,9 +313,13 @@ impl Held {
 }
 
 /// The record of `held`, which is one of `M`.
+#[inline(always)]
 fn model<M: Model>(held: &dyn AnyModel) -> &M {
     let held: &dyn Any = held;
-    held.downcast_ref().expect("a record holds its own model")
+    match held.downcast_ref() {
+        Some(record) => record,
+        None => unreachable!("a record holds its own model"),
+    }
 }
 
 /// A record in a script.
@@ -1069,13 +1073,20 @@ trait Related: Relation {
 impl<R: Relation> Related for R {
     fn related(owner: &dyn AnyModel) -> Option<SelectAst> {
         let owner = model::<R::Source>(owner);
-        let key = R::source_key(owner)?;
+        #[allow(
+            clippy::question_mark,
+            reason = "`?` on a type that names the model is one more function per model"
+        )]
+        let Some(key) = R::source_key(owner) else {
+            return None;
+        };
         Some(crate::query::related_query_of::<R>(owner, &key).into_ast())
     }
 }
 
 impl<'e, M: Model> Registration<'e, M> {
     /// Starts on the model `name` (`"Post"`): its record type and columns.
+    #[inline(always)]
     pub fn new(engine: &'e mut Engine, name: &'static str) -> Self {
         engine.register_type_with_name_raw(std::any::type_name::<ConsoleRecord<M>>(), name);
         engine.register_type_with_name_raw(
@@ -1095,6 +1106,7 @@ impl<'e, M: Model> Registration<'e, M> {
 
     /// An association: `post.comments()` is a query, `post.user()` a record or `()`. A
     /// `belongs_to` can also be named in conditions (`filter(#{ user: ann })`).
+    #[inline(always)]
     pub fn relation<R: Relation<Source = M>>(&mut self, _relation: R) {
         self.model.relation(
             R::NAME,
@@ -1211,6 +1223,7 @@ impl<'e, M: Model> Registration<'e, M> {
     }
 
     /// The namespace and the query value. Call last: conditions know the associations named.
+    #[inline(always)]
     pub fn finish(self) {
         self.model.finish();
     }
@@ -1224,6 +1237,7 @@ where
 {
     /// `Post::create(#{ .. })`, `post.save()`, `post.update(#{ .. })` and `post.destroy()`, with
     /// the model's validations and callbacks, and `post.delete()`, without them. `defaults` is what `Post::new()` starts from.
+    #[inline(always)]
     pub fn writable(&mut self, defaults: fn() -> Vec<(&'static str, Bind)>) {
         self.model.writable(Writes {
             defaults,

@@ -620,8 +620,13 @@ impl Cardinality for Many {
 
 /// The decoder [`Hop::key`] holds for a relation whose key is `K`.
 #[doc(hidden)]
+#[inline(always)]
 pub fn decode_key<K: SqlType>(row: &crate::driver::Row, index: usize) -> Result<Option<Bind>> {
-    Ok(K::decode(row, index)?.map(|key| key.to_bind()))
+    match K::decode(row, index) {
+        Ok(Some(key)) => Ok(Some(key.to_bind())),
+        Ok(None) => Ok(None),
+        Err(failed) => Err(failed),
+    }
 }
 
 /// One link of a relation: `to_table.to_col = from_table.from_col`, and when `extra` is
@@ -1033,6 +1038,7 @@ fn declared_scope(scoped: SelectAst, base: SelectAst) -> HopScope {
 /// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
 #[doc(hidden)]
 #[must_use]
+#[inline(always)]
 pub fn default_hop_scope<M: Model>() -> HopScope {
     // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
     // reads the same condition in a preload, a join and a through hop.
@@ -3760,6 +3766,7 @@ impl<M: Model> LoadSet<M> for () {
     fn eager_many(&self) -> bool {
         false
     }
+    #[inline(always)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     fn load_rows<E: Executor>(
         &self,
@@ -6779,6 +6786,7 @@ pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
 /// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
 /// `<owner>_id`): a name the target does not have is a compile error.
 #[doc(hidden)]
+#[inline(always)]
 pub const fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
@@ -6790,12 +6798,14 @@ pub trait KeyField<K> {
 }
 
 impl<K: Clone> KeyField<K> for K {
+    #[inline(always)]
     fn key_option(&self) -> Option<K> {
         Some(self.clone())
     }
 }
 
 impl<K: Clone> KeyField<K> for Option<K> {
+    #[inline(always)]
     fn key_option(&self) -> Self {
         self.clone()
     }
@@ -6805,6 +6815,7 @@ impl<K: Clone> KeyField<K> for Option<K> {
 /// `belongs_to :author` reads as the author's integer id): the text is cast to the key type the
 /// way Rails' attribute cast does, and a value that is not an integer reaches no row.
 impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+    #[inline(always)]
     fn key_option(&self) -> Option<crate::types::Id<M>> {
         self.as_deref()
             .and_then(|text| text.trim().parse::<i64>().ok())

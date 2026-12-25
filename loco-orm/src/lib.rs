@@ -15,6 +15,10 @@
     clippy::too_long_first_doc_paragraph,
     clippy::type_complexity
 )]
+// A generic function is compiled in the application, next to those of its other models, and an
+// edited model has the whole unit compiled again. `#[inline(always)]` on what only passes a model
+// on puts it into the unit of its caller, which is the model's own.
+#![allow(clippy::inline_always)]
 // Copies and locks nobody needs: named here so that every run of clippy finds them.
 #![cfg_attr(
     not(test),

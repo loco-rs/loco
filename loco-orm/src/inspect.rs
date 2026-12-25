@@ -211,6 +211,7 @@ struct Shown {
 }
 
 impl Shown {
+    #[inline(always)]
     fn of<M: Model>() -> Self {
         Self {
             facts: facts::<M>(),
@@ -250,12 +251,7 @@ fn attribute_of(model: &Shown, field: &str, bind: &Bind) -> String {
 /// [`Model::attributes_for_inspect`] lists (every column in table order by default).
 #[must_use]
 pub fn record<M: Model>(binds: &[Bind]) -> String {
-    text::<M>(&lines::<M>(
-        binds,
-        &[],
-        listed::<M>().as_deref(),
-        &|_, shown| shown,
-    ))
+    text::<M>(&lines::<M>(binds, &[], listed::<M>().as_deref(), None))
 }
 
 // ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`) ---------------------
@@ -266,6 +262,7 @@ static LISTED: RwLock<Listed> = RwLock::new(Vec::new());
 /// The column names `M`'s `attributes_for_inspect` lists, `None` for `:all`.
 #[doc(hidden)]
 #[must_use]
+#[inline(always)]
 pub fn listed<M: Model>() -> Option<Arc<[&'static str]>> {
     listed_of(facts::<M>().type_id)
 }
@@ -399,15 +396,25 @@ pub trait Inspect: Model {
 /// One `name: value` pair per attribute listed (`only`, else every column then every `#[transient]`
 /// attribute in `extra`), skipping a name the record does not hold (Rails `_has_attribute?`).
 #[doc(hidden)]
+#[inline(always)]
 pub fn lines<M: Model>(
     binds: &[Bind],
     extra: &[(&'static str, Bind)],
     only: Option<&[&'static str]>,
-    hook: &dyn Fn(ColumnRef<M>, String) -> String,
+    record: Option<&dyn OwnText>,
 ) -> Vec<(&'static str, String)> {
-    lines_of(&Shown::of::<M>(), binds, extra, only, &|name, shown| {
-        hook(ColumnRef::named(name), shown)
-    })
+    lines_of(&Shown::of::<M>(), binds, extra, only, record)
+}
+
+/// The text a record's own `attribute_for_inspect` makes of a value.
+pub trait OwnText {
+    fn own_text(&self, column: &'static str, shown: String) -> String;
+}
+
+impl<M: Model> OwnText for M {
+    fn own_text(&self, column: &'static str, shown: String) -> String {
+        self.__inspect_attribute(ColumnRef::named(column), shown)
+    }
 }
 
 fn lines_of(
@@ -415,7 +422,7 @@ fn lines_of(
     binds: &[Bind],
     extra: &[(&'static str, Bind)],
     only: Option<&[&'static str]>,
-    hook: &dyn Fn(&'static str, String) -> String,
+    record: Option<&dyn OwnText>,
 ) -> Vec<(&'static str, String)> {
     let columns = model.facts.columns;
     let one = |name: &str| -> Option<(&'static str, String)> {
@@ -429,7 +436,11 @@ fn lines_of(
             let (n, b) = extra.iter().find(|(n, _)| *n == name)?;
             (*n, attribute_of(model, n, b))
         };
-        Some((name, hook(name, shown)))
+        let shown = match record {
+            Some(record) => record.own_text(name, shown),
+            None => shown,
+        };
+        Some((name, shown))
     };
     match only {
         None => columns
@@ -446,6 +457,7 @@ fn lines_of(
 /// `#<Topic id: 1, title: "..">`.
 #[doc(hidden)]
 #[must_use]
+#[inline(always)]
 pub fn text<M: Model>(lines: &[(&'static str, String)]) -> String {
     text_of(M::NAME, lines)
 }
@@ -460,6 +472,7 @@ fn text_of(model: &str, lines: &[(&'static str, String)]) -> String {
 /// line moves to the next one, indented by two.
 #[doc(hidden)]
 #[must_use]
+#[inline(always)]
 pub fn pretty<M: Model>(address: usize, lines: &[(&'static str, String)]) -> String {
     let mut out = pretty_at::<M>(address, lines, 0);
     out.push('\n');
@@ -471,6 +484,7 @@ const WIDTH: usize = 79;
 /// [`pretty`] starting at column `indent` (an element of a list), without the final newline.
 #[doc(hidden)]
 #[must_use]
+#[inline(always)]
 pub fn pretty_at<M: Model>(
     address: usize,
     lines: &[(&'static str, String)],

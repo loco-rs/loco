@@ -60,6 +60,7 @@ impl Models {
 
     /// Adds the model `M`. Registering the same model twice is a no-op.
     #[cfg(all(feature = "console", loco_db))]
+    #[inline(always)]
     pub fn register<M>(&mut self) -> &mut Self
     where
         M: loco_orm::Model + loco_orm::console::ConsoleRegister,
@@ -78,6 +79,7 @@ impl Models {
     }
 
     #[cfg(loco_db)]
+    #[inline(always)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
         self.add_model(&ModelTable {
             path: std::any::type_name::<M>(),

@@ -955,6 +955,7 @@ pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, Sel
 
 impl<M: Model> Query<M, M, ()> {
     /// A query from a finished select (the batch relations of `in_batches`).
+    #[inline(always)]
     pub(crate) fn from_ast(ast: SelectAst) -> Self {
         Self {
             ast,
@@ -966,6 +967,7 @@ impl<M: Model> Query<M, M, ()> {
 
     /// A query over every row of `M`, with the model's default scope.
     #[must_use]
+    #[inline(always)]
     pub fn new() -> Self {
         crate::encryption::declare_encrypted_attributes::<M>();
         let query = Self::raw();
@@ -978,6 +980,7 @@ impl<M: Model> Query<M, M, ()> {
 
     /// This query with the load list `loads` (the model's `default_load`).
     #[must_use]
+    #[inline(always)]
     pub(crate) fn with_loads<L: LoadSet<M>>(self, loads: L) -> Query<M, M, L> {
         let mut ast = self.ast;
         // `default_eager_load`: the relation is read from this statement, so its join
@@ -994,6 +997,7 @@ impl<M: Model> Query<M, M, ()> {
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
+    #[inline(always)]
     pub(crate) fn raw() -> Self {
         let query = Self {
             ast: {
@@ -1254,6 +1258,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    #[inline(always)]
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
@@ -1268,6 +1273,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    #[inline(always)]
     pub(crate) fn rescope<S2>(self) -> Query<M, S2, L> {
         Query {
             ast: self.ast,
@@ -3515,6 +3521,7 @@ fn disabled_related_select(
 
 /// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
 /// (limit, offset, group, a scope that takes the owner) apply.
+#[inline(always)]
 pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
     let mut query = Query::from_ast(related_select_of(
         const { crate::load::RelationFacts::of::<R>() },
@@ -4284,6 +4291,7 @@ impl<S, T> Select<S, T> {
 
 impl<S, T> Select<S, T> {
     #[doc(hidden)]
+    #[inline(always)]
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
