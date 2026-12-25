@@ -388,6 +388,7 @@ fn rustdoc_json(
         "rustdoc".into(),
         "-p".into(),
         package.to_string(),
+        "--lib".into(),
     ];
     match features {
         Features::All => args.push("--all-features".into()),
