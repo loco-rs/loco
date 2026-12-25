@@ -520,7 +520,7 @@ impl AppContext {
     /// ```
     ///
     /// Set while a request, job, task, seed, `cargo loco runner` script or
-    /// [`TestApp::scope`](crate::testing::prelude::TestApp::scope) runs, and
+    /// `TestApp::scope` runs, and
     /// kept by [`loco_rs::spawn`](crate::spawn). Where a `ctx` is at hand,
     /// pass that.
     ///

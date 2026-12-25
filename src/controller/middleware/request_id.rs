@@ -149,7 +149,7 @@ mod tests {
     use axum::http::HeaderValue;
     use insta::assert_debug_snapshot;
 
-    use super::make_request_id;
+    use super::{identify, make_request_id, LocoRequestId, Request, X_REQUEST_ID};
 
     #[test]
     fn create_or_fetch_request_id() {
@@ -164,5 +164,38 @@ mod tests {
         assert_debug_snapshot!(id.len());
         let id = make_request_id(None);
         assert_debug_snapshot!(id.len());
+    }
+
+    #[test]
+    fn an_id_is_made_or_checked_in_one_allocation() {
+        let received = HeaderValue::from_static("7b0c-trace_1@edge");
+        // A thread's first random number sets its generator up.
+        make_request_id(None);
+        for sent in [None, Some(&received)] {
+            let counted = allocation_counter::measure(|| {
+                make_request_id(sent);
+            });
+            assert_eq!(counted.count_total, 1, "{sent:?}");
+        }
+    }
+
+    #[test]
+    fn the_response_gets_the_id_the_request_has() {
+        for (sent, cleaned) in [
+            (Some("7b0c-trace_1@edge"), Some("7b0c-trace_1@edge")),
+            (Some("a b=c"), Some("abc")),
+            (None, None),
+        ] {
+            let mut request = Request::new(axum::body::Body::empty());
+            if let Some(sent) = sent {
+                request
+                    .headers_mut()
+                    .insert(X_REQUEST_ID, HeaderValue::from_static(sent));
+            }
+            let header = identify(&mut request).unwrap();
+            let id = request.extensions().get::<LocoRequestId>().unwrap().get();
+            assert_eq!(header, id);
+            assert!(cleaned.is_none_or(|cleaned| cleaned == id), "{id}");
+        }
     }
 }
