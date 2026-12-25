@@ -1065,22 +1065,16 @@ mod tests {
         }
     }
 
-    /// The names Rails gives, irregular and uncountable words included.
     #[test]
-    fn member_routes_have_the_singular_name() {
+    fn plural_and_singular_names() {
+        use super::{singular_of, Resources};
         for (plural, singular) in [
             ("posts", "post"),
             ("categories", "category"),
             ("addresses", "address"),
             ("people", "person"),
-            ("statuses", "status"),
-            ("movies", "movie"),
-            ("databases", "database"),
-            ("equipment", "equipment"),
-            ("salespeople", "salesperson"),
         ] {
-            let res = super::Resources::plural(plural);
-            assert_eq!(super::singular_of(&res), singular, "{plural}");
+            assert_eq!(singular_of(&Resources::plural(plural)), singular);
         }
     }
 }

@@ -162,8 +162,8 @@ pub fn time_ago_in_words(from: impl Into<DateTime<Utc>>, include_seconds: bool) 
     distance_of_time_in_words(from, crate::clock::now(), include_seconds)
 }
 
-/// The plural of an English noun, with Rails' rules: `person` → `people`. Loco
-/// names tables with the same inflector.
+/// The plural of an English noun, by the rules of Rails that also name the
+/// tables (`person` → `people`).
 #[must_use]
 pub fn pluralize_word(word: &str) -> String {
     loco_inflector::pluralize(word)

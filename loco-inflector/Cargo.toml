@@ -11,8 +11,9 @@ repository = "https://github.com/loco-rs/loco"
 readme = "README.md"
 keywords = ["inflector", "pluralize", "singularize", "rails", "loco"]
 categories = ["text-processing"]
-# Rails' own test table and its regexes, which only the tests use, stay in the repository.
-include = ["/src/lib.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
+# The cases file is Rails' own test table: it stays in the repository.
+include = ["/src/lib.rs", "/src/pattern.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [dev-dependencies]
+# What the rules are compared with.
 regex = "1"
