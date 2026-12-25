@@ -154,6 +154,9 @@ async fn accept(
                 continue;
             }
         };
+        // As Puma does. Without it, a body sent after its headers waits for the
+        // client to acknowledge them. A connection that refuses is already gone.
+        let _ = stream.set_nodelay(true);
         tokio::spawn(serve_connection(
             server.clone(),
             stream,
@@ -791,6 +794,15 @@ pub(crate) mod tests {
             )
             .route("/hang", get(std::future::pending::<()>))
             .route(
+                "/after_the_headers",
+                get(|| async {
+                    Body::from_stream(futures_util::stream::once(async {
+                        sleep(Duration::from_millis(1)).await;
+                        Ok::<_, std::io::Error>("hello")
+                    }))
+                }),
+            )
+            .route(
                 "/upload",
                 post(|body: Body| async move {
                     match axum::body::to_bytes(body, usize::MAX).await {
@@ -902,6 +914,27 @@ pub(crate) mod tests {
 
         // The same for a connection that never sends anything.
         assert_eq!(until_closed(&mut server.connect().await).await, "");
+    }
+
+    /// Without `TCP_NODELAY` a body written after the headers waits until the client
+    /// has acknowledged them, which it puts off for 40 ms on Linux. Files are sent
+    /// this way.
+    #[tokio::test]
+    async fn a_body_does_not_wait_for_the_headers_to_be_acknowledged() {
+        let server = TestServer::start(patient()).await;
+        let mut client = server.connect().await;
+        let mut slow = 0;
+        // The first ones are acknowledged at once.
+        for _ in 0..40 {
+            let start = Instant::now();
+            client
+                .write_all(b"GET /after_the_headers HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                .await
+                .unwrap();
+            until_received(&mut client, "0\r\n\r\n").await;
+            slow += u32::from(start.elapsed() > Duration::from_millis(30));
+        }
+        assert!(slow < 5, "{slow} of 40 answers waited");
     }
 
     #[tokio::test]

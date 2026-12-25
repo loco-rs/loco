@@ -345,6 +345,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Building the schema from the migrations, which every test process does, no longer compiles the inflection rules for tables with a plain `id` key.
 - The development log file keeps every line when the disk is slow, and `cargo loco start` no longer fills a 4 MB queue for it.
 - Generated apps read their translations in `assets/i18n` with `walkdir` instead of `ignore`, which started a thread per core and read the git ignore files for each language. A `.ftl` file that git ignores is now read too. For an existing app see [the upgrade guide](https://loco.rs/docs/extras/upgrades/#step-1-cargotoml).
+- Files and streamed bodies are sent at once on a connection that is kept open. Each one waited about 40 ms for the client to acknowledge the headers; the server now sets `TCP_NODELAY`, as Puma does.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
