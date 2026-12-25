@@ -42,8 +42,8 @@ impl Generator<'_> {
             } else {
                 quote! {{
                     #[allow(unused_imports)]
-                    use #p::{KeyProbe, ViaKeyed, ViaNone};
-                    (&KeyProbe::<#target>::new()).key_column()
+                    use #p::ViaNone;
+                    #p::KeyProbe::<#target>::KEY_COLUMN
                 }}
             };
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
@@ -99,16 +99,19 @@ impl Generator<'_> {
                         quote!(),
                     ));
                 nested = quote! {
-                    #[inline]
-                    fn nested_uses(
-                        __outer: ::core::option::Option<#p::UseContext>,
-                    ) -> ::std::vec::Vec<#p::AssociationUse> {
-                        let __context = __outer.unwrap_or(#p::UseContext::Through {
-                            association: #relation_name,
-                            model: <#model as #p::Model>::NAME,
-                        });
-                        #uses
-                    }
+                    const NESTED_USES: ::core::option::Option<#p::NestedUses> = {
+                        #[inline]
+                        fn __uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            #uses
+                        }
+                        ::core::option::Option::Some(__uses)
+                    };
                 };
                 chain_fn = quote! {
                     #[inline]
@@ -698,25 +701,23 @@ impl Generator<'_> {
                 .filter(|_| !relation.disable_joins)
                 .map(|through| {
                     quote! {
-                        #[inline]
-                        fn link_scope_merge(
-                            __query: #p::Query<#target>,
-                            __owner: &#model,
-                        ) -> #p::Query<#target> {
-                            #p::through_owner_scope::<#through, #target>(__query, __owner)
-                        }
+                        const LINK_SCOPE_MERGE: ::core::option::Option<#p::OwnerScope<Self>> =
+                            #p::link_scope_merge::<#through, #target>();
                     }
                 });
             let owner_scope = relation.scope_with.as_ref().map(|scope| {
                 quote! {
-                    #[inline]
-                    fn owner_scope(
-                        __query: #p::Query<#target>,
-                        __owner: &#model,
-                    ) -> #p::Query<#target> {
-                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
-                        #p::requery(__scope(__query, __owner))
-                    }
+                    const OWNER_SCOPE: ::core::option::Option<#p::OwnerScope<Self>> = {
+                        #[inline]
+                        fn __owner_scope(
+                            __query: #p::Query<#target>,
+                            __owner: &#model,
+                        ) -> #p::Query<#target> {
+                            let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
+                            #p::requery(__scope(__query, __owner))
+                        }
+                        ::core::option::Option::Some(__owner_scope)
+                    };
                 }
             });
             let owner_scoped_const = relation
@@ -900,13 +901,11 @@ impl Generator<'_> {
             ) {
                 (Some(column), true) => quote! {
                     const COUNTER_ACTIVE: bool = #active_flag;
-                    #[inline]
-                    fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
+                    const COUNTER_CACHE: ::core::option::Option<#p::RelColumn> =
                         ::core::option::Option::Some(#p::RelColumn::new(
                             <#model as #p::Model>::TABLE,
                             #p::counter_column::<#model, _>(<#model>::#column),
-                        ))
-                    }
+                        ));
                 },
                 (Some(_), false) if relation.kind == RelationKind::BelongsTo && relation.touch => {
                     quote! {
@@ -983,16 +982,12 @@ impl Generator<'_> {
                     const KIND: &'static str = #kind_name;
                     #(#relation_consts)*
                     #counter_fn
-                    #[inline]
-                    fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
-                        #assoc_pk
-                    }
-                    #[inline]
-                    fn source_primary_key() -> ::core::option::Option<#p::RelColumn> {
+                    const ASSOCIATION_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = #assoc_pk;
+                    const SOURCE_PRIMARY_KEY: ::core::option::Option<#p::RelColumn> = {
                         #[allow(unused_imports)]
-                        use #p::{KeyProbe, ViaKeyed, ViaNone};
-                        (&KeyProbe::<#model>::new()).key_column()
-                    }
+                        use #p::ViaNone;
+                        #p::KeyProbe::<#model>::KEY_COLUMN
+                    };
                     #chain_fn
                     #(#callback_consts)*
                     #[inline]

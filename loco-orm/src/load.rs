@@ -914,17 +914,27 @@ impl HopScope {
 #[doc(hidden)]
 #[must_use]
 pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
-    if !R::OWNER_SCOPED {
+    let Some(scope) = R::OWNER_SCOPE else {
         return query;
-    }
-    match R::owner_scope(Query::<R::Target>::raw(), owner)
-        .into_ast()
-        .filter
-    {
+    };
+    match scope(Query::<R::Target>::raw(), owner).into_ast().filter {
         Some(node) => query.filter_node(node),
         None => query,
     }
 }
+
+/// [`through_owner_scope`] over the link `R`, when that link takes the owner.
+#[doc(hidden)]
+#[must_use]
+pub const fn link_scope_merge<R: Relation, T: Model>() -> Option<LinkMerge<R, T>> {
+    if R::OWNER_SCOPED {
+        Some(through_owner_scope::<R, T>)
+    } else {
+        None
+    }
+}
+
+type LinkMerge<R, T> = fn(Query<T>, &<R as Relation>::Source) -> Query<T>;
 
 /// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
 #[doc(hidden)]
@@ -1353,10 +1363,7 @@ pub fn uses_of<R: Relation>(
 pub fn uses_of_type<R: Relation>(
     context: crate::ast::UseContext,
 ) -> Vec<crate::ast::AssociationUse> {
-    let mut uses = Vec::new();
-    own_use::<R>(&mut uses, context);
-    uses.extend(R::nested_uses(None));
-    uses
+    const { RelationFacts::of::<R>() }.uses(context)
 }
 
 /// [`uses_of`] for a hop of a `through` chain: what it reports carries the context of
@@ -1367,23 +1374,7 @@ pub fn uses_inside<R: Relation>(
     _relation: R,
     outer: crate::ast::UseContext,
 ) -> Vec<crate::ast::AssociationUse> {
-    let mut uses = Vec::new();
-    own_use::<R>(&mut uses, outer);
-    uses.extend(R::nested_uses(Some(outer)));
-    uses
-}
-
-fn own_use<R: Relation>(
-    uses: &mut Vec<crate::ast::AssociationUse>,
-    context: crate::ast::UseContext,
-) {
-    if R::DEPRECATED {
-        uses.push(crate::ast::AssociationUse {
-            model: <R::Source as Model>::NAME,
-            association: R::NAME,
-            context,
-        });
-    }
+    const { RelationFacts::of::<R>() }.uses_within(outer, Some(outer))
 }
 
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
@@ -2113,19 +2104,13 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The column of the target the link finds it by (Rails `association_primary_key`): the
     /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
     #[doc(hidden)]
-    fn association_primary_key() -> Option<RelColumn>;
+    const ASSOCIATION_PRIMARY_KEY: Option<RelColumn>;
     /// The key column of the model the relation is declared on, when it has one.
     #[doc(hidden)]
-    #[must_use]
-    fn source_primary_key() -> Option<RelColumn> {
-        None
-    }
+    const SOURCE_PRIMARY_KEY: Option<RelColumn> = None;
     /// The owner's count column of a `has_many` declared with `counter_cache`.
     #[doc(hidden)]
-    #[must_use]
-    fn counter_cache() -> Option<RelColumn> {
-        None
-    }
+    const COUNTER_CACHE: Option<RelColumn> = None;
     /// `false` for `counter_cache(active = false)`: the column is named but the association
     /// neither reads nor keeps it (Rails `has_active_cached_counter?`).
     #[doc(hidden)]
@@ -2143,10 +2128,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
     }
     /// The deprecated relations a `through` chain passes over.
     #[doc(hidden)]
-    #[must_use]
-    fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
-        Vec::new()
-    }
+    const NESTED_USES: Option<NestedUses> = None;
     /// `autosave` / `autosave = false` on the declaration; `None` when not written.
     #[doc(hidden)]
     const AUTOSAVE: Option<bool> = None;
@@ -2200,15 +2182,20 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
     /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`]).
     #[doc(hidden)]
-    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
-        query
-    }
+    const LINK_SCOPE_MERGE: Option<OwnerScope<Self>> = None;
     /// A scope that takes the owner (`->(author) { .. }`): applied by `related`.
     #[doc(hidden)]
-    fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
-        query
-    }
+    const OWNER_SCOPE: Option<OwnerScope<Self>> = None;
 }
+
+/// A scope of a relation's rows that takes the owner.
+#[doc(hidden)]
+pub type OwnerScope<R> =
+    fn(Query<<R as Relation>::Target>, &<R as Relation>::Source) -> Query<<R as Relation>::Target>;
+
+/// The deprecated relations a `through` chain passes over, given the context of the outer use.
+#[doc(hidden)]
+pub type NestedUses = fn(Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse>;
 
 /// The other side of a relation, as `inverse_of = other` declared it. The loaders
 /// use it to fill the `other` slot of each loaded row with the row it was loaded through,
@@ -3167,27 +3154,82 @@ pub struct RelationInfo {
     pub rest: &'static [(&'static str, &'static str)],
 }
 
-/// What [`RelationInfo::of`] reads of a relation, as plain data: one copy of the code serves
-/// every relation.
-struct RelationFacts {
+/// What the code shared by every relation reads of one, as plain data.
+#[doc(hidden)]
+#[allow(
+    missing_debug_implementations,
+    reason = "function pointers and constants"
+)]
+pub struct RelationFacts {
     kind: &'static str,
     name: &'static str,
     deprecated: bool,
     through: bool,
     source: &'static crate::facts::Facts,
-    target: &'static crate::facts::Facts,
+    pub(crate) target: &'static crate::facts::Facts,
     target_path: fn() -> &'static str,
     counter_active: bool,
     autosave: Option<bool>,
     invertible: bool,
-    hops: fn() -> Vec<Hop>,
-    source_primary_key: fn() -> Option<RelColumn>,
-    association_primary_key: fn() -> Option<RelColumn>,
-    counter_cache: fn() -> Option<RelColumn>,
-    validates: fn() -> bool,
+    pub(crate) disable_joins: bool,
+    pub(crate) hops: fn() -> Vec<Hop>,
+    nested_uses: Option<NestedUses>,
+    source_primary_key: Option<RelColumn>,
+    association_primary_key: Option<RelColumn>,
+    counter_cache: Option<RelColumn>,
+    validates: bool,
 }
 
 impl RelationFacts {
+    /// The facts of `R`, built by the compiler.
+    pub(crate) const fn of<R: Relation>() -> &'static Self {
+        const {
+            &Self {
+                kind: R::KIND,
+                name: R::NAME,
+                deprecated: R::DEPRECATED,
+                through: R::THROUGH,
+                source: crate::facts::facts::<R::Source>(),
+                target: crate::facts::facts::<R::Target>(),
+                target_path: std::any::type_name::<R::Target>,
+                counter_active: R::COUNTER_ACTIVE,
+                autosave: R::AUTOSAVE,
+                invertible: R::INVERTIBLE,
+                disable_joins: R::DISABLE_JOINS,
+                hops: R::hops,
+                nested_uses: R::NESTED_USES,
+                source_primary_key: R::SOURCE_PRIMARY_KEY,
+                association_primary_key: R::ASSOCIATION_PRIMARY_KEY,
+                counter_cache: R::COUNTER_CACHE,
+                validates: crate::write::graph::validates::<R>(),
+            }
+        }
+    }
+
+    /// See [`uses_of`].
+    pub(crate) fn uses(&self, context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+        self.uses_within(context, None)
+    }
+
+    fn uses_within(
+        &self,
+        context: crate::ast::UseContext,
+        outer: Option<crate::ast::UseContext>,
+    ) -> Vec<crate::ast::AssociationUse> {
+        let mut uses = Vec::new();
+        if self.deprecated {
+            uses.push(crate::ast::AssociationUse {
+                model: self.source.name,
+                association: self.name,
+                context,
+            });
+        }
+        if let Some(nested) = self.nested_uses {
+            uses.extend(nested(outer));
+        }
+        uses
+    }
+
     fn info(&self) -> RelationInfo {
         let hops = (self.hops)();
         let first = hops.first();
@@ -3198,7 +3240,7 @@ impl RelationFacts {
             name: self.name,
             model: self.source.name,
             model_table: self.source.table,
-            source_primary_key: (self.source_primary_key)(),
+            source_primary_key: self.source_primary_key,
             deprecated: self.deprecated,
             target: self.target.name,
             target_table: self.target.table,
@@ -3214,7 +3256,7 @@ impl RelationFacts {
                     RelColumn::new(h.to_table, h.to_col)
                 }
             }),
-            association_primary_key: (self.association_primary_key)(),
+            association_primary_key: self.association_primary_key,
             active_record_primary_key: first
                 .filter(|_| self.kind != "belongs_to")
                 .map(|h| RelColumn::new(h.from_table, h.from_col)),
@@ -3222,10 +3264,10 @@ impl RelationFacts {
                 .and_then(|h| h.extra.map(|(table, col, _)| RelColumn::new(table, col)))
                 .filter(|_| direct),
             join_table: first.filter(|_| habtm).map(|h| h.to_table),
-            counter_cache: (self.counter_cache)(),
+            counter_cache: self.counter_cache,
             counter_cache_active: self.counter_active,
             autosave: self.autosave,
-            validates: (self.validates)(),
+            validates: self.validates,
             scoped: hops.iter().any(|h| !h.scope.is_empty()),
             invertible: self.invertible,
             rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
@@ -3245,26 +3287,21 @@ impl RelationInfo {
     #[doc(hidden)]
     #[must_use]
     pub fn of<R: Relation>() -> Self {
-        const {
-            &RelationFacts {
-                kind: R::KIND,
-                name: R::NAME,
-                deprecated: R::DEPRECATED,
-                through: R::THROUGH,
-                source: crate::facts::facts::<R::Source>(),
-                target: crate::facts::facts::<R::Target>(),
-                target_path: std::any::type_name::<R::Target>,
-                counter_active: R::COUNTER_ACTIVE,
-                autosave: R::AUTOSAVE,
-                invertible: R::INVERTIBLE,
-                hops: R::hops,
-                source_primary_key: R::source_primary_key,
-                association_primary_key: R::association_primary_key,
-                counter_cache: R::counter_cache,
-                validates: crate::write::graph::validates::<R>,
-            }
-        }
-        .info()
+        const { RelationFacts::of::<R>() }.info()
+    }
+
+    /// What the relation is, without describing it.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __facts<R: Relation>(_relation: R) -> &'static RelationFacts {
+        const { RelationFacts::of::<R>() }
+    }
+
+    /// Every relation of `relations`, described.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __all(relations: &[&RelationFacts]) -> Vec<Self> {
+        relations.iter().map(|relation| relation.info()).collect()
     }
 
     /// Rails `reflection.association_primary_key`, which raises when the target has no
@@ -3378,53 +3415,31 @@ impl RelColumn {
     }
 }
 
-/// The key column of a target that has one, read without requiring it (autoref specialisation):
-/// `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
+/// The key column of a target that has one, read without requiring it: `KeyProbe::<T>::KEY_COLUMN`
+/// names the constant below when `T: Keyed` (an inherent item comes before a trait's), and
+/// [`ViaNone`]'s otherwise.
 #[doc(hidden)]
+#[allow(missing_debug_implementations, reason = "never a value")]
 pub struct KeyProbe<T>(std::marker::PhantomData<T>);
 
-impl<T> Default for KeyProbe<T> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<T> KeyProbe<T> {
-    /// A probe of `T`.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self(std::marker::PhantomData)
-    }
-}
-
-/// The preferred probe: `T` is `Keyed`.
-#[doc(hidden)]
-pub trait ViaKeyed {
+impl<T: Keyed> KeyProbe<T> {
     /// The target's key column.
-    fn key_column(&self) -> Option<RelColumn>;
-}
-
-impl<T: Keyed> ViaKeyed for KeyProbe<T> {
-    fn key_column(&self) -> Option<RelColumn> {
-        // Read through `KEY_COLUMNS`: a composite key has no single column, and its
-        // `KEY_COLUMN` is a compile-time error.
-        match T::KEY_COLUMNS {
-            [column] => Some(RelColumn::new(T::TABLE, column)),
-            _ => None,
-        }
-    }
+    // Read through `KEY_COLUMNS`: a composite key has no single column, and its
+    // `KEY_COLUMN` is a compile-time error.
+    pub const KEY_COLUMN: Option<RelColumn> = match T::KEY_COLUMNS {
+        [column] => Some(RelColumn::new(T::TABLE, column)),
+        _ => None,
+    };
 }
 
 /// The fallback probe: `T` has no key.
 #[doc(hidden)]
 pub trait ViaNone {
     /// No key column.
-    fn key_column(&self) -> Option<RelColumn> {
-        None
-    }
+    const KEY_COLUMN: Option<RelColumn> = None;
 }
 
-impl<T> ViaNone for &KeyProbe<T> {}
+impl<T> ViaNone for KeyProbe<T> {}
 
 /// Rails' `reflection.chain` of `relation`.
 #[must_use]
@@ -3434,8 +3449,9 @@ pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
 
 /// The column a link of `relation` finds its target by (the `through` source's).
 #[doc(hidden)]
-pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
-    R::association_primary_key()
+#[must_use]
+pub const fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
+    R::ASSOCIATION_PRIMARY_KEY
 }
 
 /// How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`):

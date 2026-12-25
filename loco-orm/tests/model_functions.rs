@@ -28,6 +28,34 @@ pub struct Checkedrecord {
     pub views: i64,
 }
 
+#[model]
+#[has_many(leafrecords: Leafrecord)]
+#[has_one(oldest_twig: Leafrecord)]
+pub struct Trunkrecord {
+    pub id: i64,
+    pub title: String,
+}
+
+#[model]
+#[belongs_to(trunkrecord: Trunkrecord)]
+pub struct Leafrecord {
+    pub id: i64,
+    pub trunkrecord_id: i64,
+    pub title: String,
+}
+
+/// A relation compiles its links, its key and its read: what describes it is data.
+#[test]
+fn a_relation_compiles_few_functions() {
+    let mut engine = loco_orm::console::rhai::Engine::new();
+    Trunkrecord::register(&mut engine);
+    Leafrecord::register(&mut engine);
+    assert_eq!(Trunkrecord::relation_infos().len(), 2);
+    assert_eq!(Leafrecord::relation_infos().len(), 1);
+    let functions = functions_naming("oldest_twig");
+    assert!(functions <= 6, "{functions} functions for one relation");
+}
+
 /// The model's rules are one function: a rule names its column and shares the code that reads it.
 #[test]
 fn rules_add_few_functions_to_a_model() {

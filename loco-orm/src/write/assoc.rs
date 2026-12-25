@@ -715,7 +715,7 @@ where
 /// `active = false`, or the child's own `belongs_to` counter already moves that column
 /// (`inverse_updates_counter_cache?`), which would count each row twice.
 fn owner_counter<R: Relation>() -> Option<&'static str> {
-    let column = R::counter_cache().filter(|_| R::COUNTER_ACTIVE)?;
+    let column = R::COUNTER_CACHE.filter(|_| R::COUNTER_ACTIVE)?;
     let moved = <R::Target as Model>::__counted_parents()
         .iter()
         .any(|(table, name)| *table == column.table() && *name == column.name());
@@ -3630,7 +3630,7 @@ where
     /// `counter_cache = col` and the column holds a number, without reading the children;
     /// otherwise a `COUNT` (any `has_many`, as Rails' `size` of a collection that is not loaded).
     pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
-        let counter = R::counter_cache().filter(|_| R::COUNTER_ACTIVE);
+        let counter = R::COUNTER_CACHE.filter(|_| R::COUNTER_ACTIVE);
         match counter.and_then(|c| crate::model::bind_of(self.owner, c.name())) {
             Some(Bind::I16(n)) => Ok(i64::from(n)),
             Some(Bind::I32(n)) => Ok(i64::from(n)),

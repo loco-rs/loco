@@ -59,13 +59,17 @@ const fn mode<R: Relation>() -> Mode {
 }
 
 /// Rails' `reflection.collection?`: `has_many` and `has_and_belongs_to_many`.
-fn is_collection<R: Relation>() -> bool {
-    R::KIND == "has_many" || R::KIND == "has_and_belongs_to_many"
+const fn is_collection<R: Relation>() -> bool {
+    !<R::Card as crate::load::Cardinality>::SINGLE
 }
 
 /// Rails' `reflection.validate?`.
-pub fn validates<R: Relation>() -> bool {
-    R::VALIDATE.unwrap_or_else(|| R::AUTOSAVE == Some(true) || is_collection::<R>())
+pub const fn validates<R: Relation>() -> bool {
+    match (R::VALIDATE, R::AUTOSAVE) {
+        (Some(validate), _) => validate,
+        (None, Some(true)) => true,
+        (None, _) => is_collection::<R>(),
+    }
 }
 
 /// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not

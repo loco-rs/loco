@@ -463,7 +463,7 @@ impl Generator<'_> {
             .collect::<Vec<_>>();
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
-            quote! { #krate::RelationInfo::describe(Self::#name) }
+            quote! { #krate::RelationInfo::__facts(Self::#name) }
         });
         let init = self.callbacks.then(|| {
             quote! {
@@ -928,7 +928,7 @@ impl Generator<'_> {
                 /// `reflect_on_all_associations`), in declaration order.
                 #[inline]
                 pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
-                    ::std::vec![#(#relation_infos),*]
+                    #krate::RelationInfo::__all(const { &[#(#relation_infos),*] })
                 }
 
                 /// The keys of every store column, by column field in declaration order (Rails
