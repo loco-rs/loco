@@ -5,6 +5,8 @@
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
+use loco_orm_macros::boxed;
+
 use super::{DumpOptions, Migrations, Migrator};
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Cached, Db, Executor};
@@ -503,31 +505,37 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.create(config)`, through the adapter's task.
+    #[boxed]
     pub async fn create_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.create(config).await
     }
 
     /// Rails `DatabaseTasks.drop(config)`, through the adapter's task.
+    #[boxed]
     pub async fn drop_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.drop_db(config).await
     }
 
     /// Rails `DatabaseTasks.purge(config)`, through the adapter's task.
+    #[boxed]
     pub async fn purge_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.purge(config).await
     }
 
     /// Rails `DatabaseTasks.charset(config)`, through the adapter's task.
+    #[boxed]
     pub async fn charset_with(&self, config: &DbConfig) -> Result<String> {
         self.adapter_task(config)?.charset(config).await
     }
 
     /// Rails `DatabaseTasks.collation(config)`, through the adapter's task.
+    #[boxed]
     pub async fn collation_with(&self, config: &DbConfig) -> Result<Option<String>> {
         self.adapter_task(config)?.collation(config).await
     }
 
     /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
+    #[boxed]
     pub async fn structure_dump(
         &self,
         config: &DbConfig,
@@ -540,6 +548,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
+    #[boxed]
     pub async fn structure_load(
         &self,
         config: &DbConfig,
@@ -571,6 +580,7 @@ impl DatabaseTasks {
     /// (`Error::EnvironmentMismatch`). A database with no migrations has no stored
     /// environment and passes; one that has migrations but no stored environment is
     /// `Error::NoEnvironmentInSchema`.
+    #[boxed]
     pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
         let metadata = super::InternalMetadata::new();
         if !metadata.is_enabled() {
@@ -624,12 +634,14 @@ impl DatabaseTasks {
     }
 
     /// `db:drop`: the protected-environment check, then [`drop`](Self::drop).
+    #[boxed]
     pub async fn drop_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::drop(config).await
     }
 
     /// `db:purge`: the protected-environment check, then [`purge`](Self::purge).
+    #[boxed]
     pub async fn purge_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::purge(config).await
@@ -724,6 +736,7 @@ impl DatabaseTasks {
 
     /// Rails `dump_schema_cache`: write what `db` knows of its tables (columns, types, primary
     /// keys, indexes) to `path` as YAML, creating the directory.
+    #[boxed]
     pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
         use super::reflect::Reflect as _;
         let mut text = String::from("---\nversion: 1\ntables:\n");
@@ -765,6 +778,7 @@ impl DatabaseTasks {
 
     /// Rails `dump_schema`: write `db`'s schema to its file, creating the directory.
     /// `None` when `config` has the dump turned off.
+    #[boxed]
     pub async fn dump_schema(
         &self,
         db: &Db,
@@ -790,6 +804,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `dump_all`: dump every database, writing a file that two databases share once.
+    #[boxed]
     pub async fn dump_all(
         &self,
         targets: &[(&Db, &DbConfig)],
@@ -819,6 +834,7 @@ impl DatabaseTasks {
     /// version, up otherwise), or to the latest. A scope selects the migrations of that
     /// scope; an unscoped run skips the scoped ones. With `verbose`, the output has the
     /// progress lines, and `No migrations ran. (using <scope> scope)` when a scope found nothing.
+    #[boxed]
     pub async fn migrate(
         &self,
         db: &Db,
@@ -880,6 +896,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `migrate_status`: the table `db:migrate:status` prints.
+    #[boxed]
     pub async fn migrate_status(db: &Db, migrations: &Migrations) -> Result<String> {
         let table = Migrator::new(db, migrations.clone()).status_table().await?;
         let database = if db.dialect() == Dialect::Postgres {
@@ -916,6 +933,7 @@ impl DatabaseTasks {
     /// the tables emptied, in name order. SQLite runs with foreign keys off for the run
     /// and resets its `AUTOINCREMENT` counters; PostgreSQL does it in one
     /// `TRUNCATE .. RESTART IDENTITY CASCADE`.
+    #[boxed]
     pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
         let names: Vec<String> = db
             .table_names()
@@ -927,6 +945,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `truncate(table)`: empty one table and reset its identity counter.
+    #[boxed]
     pub async fn truncate(db: &Db, table: &str) -> Result<()> {
         Self::truncate_names(db, vec![table.to_owned()])
             .await
@@ -935,6 +954,7 @@ impl DatabaseTasks {
 
     /// Rails `truncate_tables(a, b, c)`: empty the named tables together (PostgreSQL in one
     /// statement, so tables that reference each other do not need an order).
+    #[boxed]
     pub async fn truncate_tables(db: &Db, tables: &[&str]) -> Result<()> {
         let names = tables.iter().map(|t| (*t).to_owned()).collect();
         Self::truncate_names(db, names).await.map(drop)
@@ -1002,6 +1022,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `create_current(environment)`: create the databases of the current environments.
+    #[boxed]
     pub async fn create_current(
         configs: &EnvConfigs,
         environment: &str,
@@ -1011,6 +1032,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `drop_current(environment)`.
+    #[boxed]
     pub async fn drop_current(
         configs: &EnvConfigs,
         environment: &str,
@@ -1036,6 +1058,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `purge_current(environment)`: drop and create the databases of the current environments.
+    #[boxed]
     pub async fn purge_current(
         configs: &EnvConfigs,
         environment: &str,
@@ -1050,6 +1073,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `purge_all`: purge every local database of every environment.
+    #[boxed]
     pub async fn purge_all(all: &[&DbConfig]) -> Result<()> {
         for config in all {
             if config.database_tasks() && config.is_local() {
@@ -1061,6 +1085,7 @@ impl DatabaseTasks {
 
     /// Rails `truncate_all(environment)`: empty every table of each database of the current
     /// environment. The tables emptied, by database name.
+    #[boxed]
     pub async fn truncate_current(
         configs: &EnvConfigs,
         environment: &str,
@@ -1076,6 +1101,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `charset(config)`: the database's character set.
+    #[boxed]
     pub async fn charset(config: &DbConfig) -> Result<String> {
         let db = Db::connect(&config.url).await?;
         let out = db.charset().await;
@@ -1084,6 +1110,7 @@ impl DatabaseTasks {
     }
 
     /// Rails `collation(config)`: the database's collation (`None` where it has none).
+    #[boxed]
     pub async fn collation(config: &DbConfig) -> Result<Option<String>> {
         let db = Db::connect(&config.url).await?;
         let out = db.collation().await;
@@ -1096,6 +1123,7 @@ impl DatabaseTasks {
     ///
     /// # Errors
     /// `Error::Unsupported` on SQLite; otherwise as [`DatabaseTasks::collation`].
+    #[boxed]
     pub async fn adapter_collation(config: &DbConfig) -> Result<Option<String>> {
         let db = Db::connect(&config.url).await?;
         let dialect = db.dialect();
@@ -1126,12 +1154,14 @@ impl DatabaseTasks {
 
     /// Rails `create_all`: create each local database; one on a remote host is left
     /// alone and named in a warning.
+    #[boxed]
     pub async fn create_all(configs: &[DbConfig]) -> Result<CreateReport> {
         Self::each_local(configs, true).await
     }
 
     /// Rails `drop_all`: drop each local database; one on a remote host is left alone
     /// and named in a warning.
+    #[boxed]
     pub async fn drop_all(configs: &[DbConfig]) -> Result<CreateReport> {
         Self::each_local(configs, false).await
     }
@@ -1162,16 +1192,19 @@ impl DatabaseTasks {
 
     /// Rails `create`: a SQLite file, or a PostgreSQL database made through the server's
     /// `postgres` database. An existing database is `Error::Configuration`.
+    #[boxed]
     pub async fn create(config: &DbConfig) -> Result<()> {
         Self::admin(config, true).await
     }
 
     /// Rails `drop`: remove the SQLite file, or drop the PostgreSQL database.
+    #[boxed]
     pub async fn drop(config: &DbConfig) -> Result<()> {
         Self::admin(config, false).await
     }
 
     /// Rails `purge`: drop, then create, an empty database.
+    #[boxed]
     pub async fn purge(config: &DbConfig) -> Result<()> {
         Self::admin_with(config, false, true).await?;
         Self::admin(config, true).await
@@ -1184,6 +1217,7 @@ impl DatabaseTasks {
     ///
     /// # Errors
     /// `Error::Configuration` with that text.
+    #[boxed]
     pub async fn create_reported(config: &DbConfig) -> Result<TaskMessage> {
         let name = config.database();
         let url = admin_target(config);
@@ -1202,6 +1236,7 @@ impl DatabaseTasks {
     ///
     /// # Errors
     /// `Error::Configuration` when there was no such database, or the server refuses.
+    #[boxed]
     pub async fn drop_reported(config: &DbConfig) -> Result<TaskMessage> {
         let name = config.database();
         if Db::drop_database(&admin_target(config)).await? {

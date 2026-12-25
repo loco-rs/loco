@@ -17,13 +17,15 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use loco_orm_macros::boxed;
+
 use super::{
     bind_of, check_foreign_keys, collect_yml, disable_referential_integrity, identify,
     identify_uuid, interpolate, parse, plain, restore_referential_integrity, scalar_text, Row,
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Executor, Primary};
+use crate::exec::{Dialect, Erased, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
 use crate::model::{ColumnInfo, Keyed};
 use crate::render::quote::{ident, ident_list};
@@ -93,6 +95,11 @@ impl FixtureFolder {
     /// A key that is neither a column nor a reference, a label the referenced file does not
     /// have, a value the column cannot take, or the database refusing a row.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
+        self.load_on(Erased::new(db)).await
+    }
+
+    #[boxed]
+    async fn load_on(&self, db: Erased<'_>) -> Result<usize> {
         let now = db.now();
         let mut schema: Schema<'_> = BTreeMap::new();
         for set in &self.tables {
@@ -429,7 +436,7 @@ const fn info(column: &DbColumn) -> ColumnInfo {
 }
 
 /// Move `table`'s serial sequence past the ids just written (Rails' `reset_pk_sequence!`).
-async fn reset_sequence<E: Primary>(db: &E, table: &str, columns: &[DbColumn]) -> Result<()> {
+async fn reset_sequence(db: Erased<'_>, table: &str, columns: &[DbColumn]) -> Result<()> {
     let keys: Vec<&DbColumn> = columns.iter().filter(|c| c.primary_key).collect();
     let [key] = keys.as_slice() else {
         return Ok(());

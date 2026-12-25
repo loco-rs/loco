@@ -11,10 +11,12 @@
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
+use loco_orm_macros::boxed;
+
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
-use crate::exec::Executor;
+use crate::exec::{Erased, Executor};
 use crate::model::{Column, Model};
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
@@ -689,8 +691,8 @@ impl DbTable {
 }
 
 /// The reader behind `db.schema()`.
-pub struct SchemaReader<'e, E: Executor> {
-    exec: &'e E,
+pub struct SchemaReader<'e> {
+    exec: Erased<'e>,
     /// The reads are the library's own (`Statement::internal`), not the caller's.
     internal: bool,
 }
@@ -698,9 +700,9 @@ pub struct SchemaReader<'e, E: Executor> {
 /// `db.schema()` on any executor: a pool, a transaction, a connection.
 pub trait Reflect: Executor + Sized {
     /// Read the live schema.
-    fn schema(&self) -> SchemaReader<'_, Self> {
+    fn schema(&self) -> SchemaReader<'_> {
         SchemaReader {
-            exec: self,
+            exec: Erased::new(self),
             internal: false,
         }
     }
@@ -708,7 +710,7 @@ pub trait Reflect: Executor + Sized {
 
 impl<E: Executor> Reflect for E {}
 
-impl<'e, E: Executor> SchemaReader<'e, E> {
+impl<'e> SchemaReader<'e> {
     /// Rails `serialize :attr` over a column the database already types as JSON or an array raises
     /// `ColumnNotSerializableError` when the class is used. A `Coded<C>` field is a text column read through a
     /// coder, so this checks every coded column of `M` against the table: one that is `json`, `jsonb` or an array
@@ -734,7 +736,7 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation). Query logs still comment them, as Rails does.
-    pub(crate) const fn internal(exec: &'e E) -> Self {
+    pub(crate) const fn internal(exec: Erased<'e>) -> Self {
         Self {
             exec,
             internal: true,
@@ -1137,12 +1139,13 @@ fn sqlite_foreign_key_groups(rows: &[Row]) -> Result<FkGroups> {
     Ok((grouped, table_sql))
 }
 
-impl<E: Executor> SchemaReader<'_, E> {
+impl SchemaReader<'_> {
     fn postgres(&self) -> bool {
         self.exec.dialect() == Dialect::Postgres
     }
 
     /// One literal catalog statement, named `SCHEMA` and sent without binds (the text Rails sends on SQLite).
+    #[boxed]
     pub(super) async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
         self.exec
             .__fetch(Statement {
@@ -1198,6 +1201,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
     /// (`160016` for 16.16); on SQLite `major * 10000 + minor * 100 + patch` (`3.45.1` is `34501`).
+    #[boxed]
     pub async fn database_version(&self) -> Result<u32> {
         let postgres = self.postgres();
         let sql = if postgres {
@@ -1237,6 +1241,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Every table, by name.
+    #[boxed]
     pub async fn tables(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             // Rails' SQLite `data_source_sql(type: "BASE TABLE")`: virtual and shadow tables have their own `type`.
@@ -1257,6 +1262,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Every view, by name.
+    #[boxed]
     pub async fn views(&self) -> Result<Vec<String>> {
         self.rows(Read::Views, &[])
             .await?
@@ -1266,6 +1272,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `table_exists?`.
+    #[boxed]
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
         // `schema.table` (PostgreSQL) names the schema instead of the current one.
         if self.postgres() {
@@ -1284,7 +1291,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         "SELECT 1 FROM pg_class WHERE oid = to_regclass($1::text) AND relkind IN ('r', 'p')",
                     )
                     .bind(crate::render::ddl::quote_table(table))
-                    .__in_first(self.exec)
+                    .__in_first(&self.exec)
                     .await?
                     .is_some());
                 }
@@ -1301,11 +1308,13 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `view_exists?`.
+    #[boxed]
     pub async fn view_exists(&self, view: &str) -> Result<bool> {
         Ok(!self.rows(Read::HasView, &[Some(view)]).await?.is_empty())
     }
 
     /// Rails' `foreign_tables` (PostgreSQL; empty elsewhere).
+    #[boxed]
     pub async fn foreign_tables(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -1319,6 +1328,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `foreign_table_exists?` (PostgreSQL; `false` elsewhere). A table, a view or a
     /// name that does not exist is not one.
+    #[boxed]
     pub async fn foreign_table_exists(&self, name: &str) -> Result<bool> {
         if !self.postgres() {
             return Ok(false);
@@ -1330,6 +1340,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `data_source_exists?`: a table, a view or a foreign table.
+    #[boxed]
     pub async fn data_source_exists(&self, name: &str) -> Result<bool> {
         Ok(self.table_exists(name).await?
             || self.view_exists(name).await?
@@ -1337,6 +1348,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `data_sources`: tables, then views, then foreign tables.
+    #[boxed]
     pub async fn data_sources(&self) -> Result<Vec<String>> {
         let mut all = self.tables().await?;
         all.extend(self.views().await?);
@@ -1346,16 +1358,19 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// One table with its columns, indexes, keys and constraints; `None` when there is no
     /// such table. The same value the schema dump holds for it.
+    #[boxed]
     pub async fn table(&self, name: &str) -> Result<Option<DbTable>> {
         Ok(self.assemble(Some(name)).await?.into_iter().next())
     }
 
     /// Every table, in name order: one statement per kind of object, not one per table.
+    #[boxed]
     pub async fn all_tables(&self) -> Result<Vec<DbTable>> {
         self.assemble(None).await
     }
 
     /// The enum types (PostgreSQL; empty elsewhere).
+    #[boxed]
     pub async fn enums(&self) -> Result<Vec<DbEnum>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -1373,6 +1388,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Every view with its defining query, by name; PostgreSQL's materialized views are marked.
+    #[boxed]
     pub(crate) async fn view_definitions(&self) -> Result<Vec<DbView>> {
         let mut out = Vec::new();
         for r in self.rows(Read::ViewDefs, &[]).await? {
@@ -1393,6 +1409,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The checks SQLite tables have on a column definition: `(table, index among the table's
     /// checks, column)`.
+    #[boxed]
     pub(super) async fn sqlite_column_checks(&self) -> Result<Vec<(String, usize, String)>> {
         let mut out = Vec::new();
         for r in self.rows(Read::Checks, &[None]).await? {
@@ -1405,6 +1422,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// The virtual tables (SQLite; empty elsewhere), by name: Rails' `virtual_tables`.
+    #[boxed]
     pub async fn virtual_tables(&self) -> Result<Vec<DbVirtualTable>> {
         if self.postgres() {
             return Ok(Vec::new());
@@ -1420,6 +1438,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Every schema except `pg_*` and `information_schema` (PostgreSQL; empty elsewhere),
     /// Rails' `schema_names`.
+    #[boxed]
     pub async fn schema_names(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -1433,6 +1452,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `serial_sequence(table, column)` (PostgreSQL): `pg_get_serial_sequence`, as `schema.sequence`; `None` when the
     /// column owns no sequence. A table that does not exist is an error (Rails raises `StatementInvalid`).
+    #[boxed]
     pub async fn serial_sequence(&self, table: &str, column: &str) -> Result<Option<String>> {
         if !self.postgres() {
             return Err(Error::Unsupported {
@@ -1445,13 +1465,14 @@ impl<E: Executor> SchemaReader<'_, E> {
         )
         .bind(crate::render::ddl::quote_table(table))
         .bind(column.to_owned())
-        .__in_first(self.exec)
+        .__in_first(&self.exec)
         .await?;
         Ok(row.and_then(|(name,)| name))
     }
 
     /// Rails `default_sequence_name(table, pk)` (PostgreSQL): the serial sequence of the column, as `schema.sequence`;
     /// `table_pk_seq` when the table is not there.
+    #[boxed]
     pub async fn default_sequence_name(&self, table: &str, pk: &str) -> Result<Option<String>> {
         match self.serial_sequence(table, pk).await {
             Ok(name) => Ok(name),
@@ -1478,6 +1499,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
+    #[boxed]
     pub async fn current_schema(&self) -> Result<String> {
         if !self.postgres() {
             return Err(Error::Unsupported {
@@ -1486,13 +1508,14 @@ impl<E: Executor> SchemaReader<'_, E> {
             });
         }
         crate::raw::query::<(String,)>("SELECT current_schema()::text")
-            .__in_first(self.exec)
+            .__in_first(&self.exec)
             .await?
             .map(|(name,)| name)
             .ok_or_else(|| Error::Configuration("current_schema returned nothing".to_owned()))
     }
 
     /// Rails `schema_exists?(name)` (PostgreSQL; `false` elsewhere).
+    #[boxed]
     pub async fn schema_exists(&self, name: &str) -> Result<bool> {
         if !self.postgres() {
             return Ok(false);
@@ -1500,24 +1523,27 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(
             crate::raw::query::<(i32,)>("SELECT 1 FROM pg_namespace WHERE nspname = $1")
                 .bind(name.to_owned())
-                .__in_first(self.exec)
+                .__in_first(&self.exec)
                 .await?
                 .is_some(),
         )
     }
 
     /// Rails `current_database` (PostgreSQL).
+    #[boxed]
     pub async fn current_database(&self) -> Result<String> {
         self.pg_scalar(Read::CurrentDatabase, "current_database")
             .await
     }
 
     /// Rails `encoding` (PostgreSQL): the database's encoding, `UTF8`.
+    #[boxed]
     pub async fn encoding(&self) -> Result<String> {
         self.pg_scalar(Read::Encoding, "encoding").await
     }
 
     /// Rails `collation` (PostgreSQL): the database's `datcollate`.
+    #[boxed]
     pub async fn collation(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
@@ -1527,6 +1553,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `ctype` (PostgreSQL): the database's `datctype`.
+    #[boxed]
     pub async fn ctype(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
@@ -1536,6 +1563,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
+    #[boxed]
     pub async fn client_min_messages(&self) -> Result<String> {
         self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
             .await
@@ -1549,13 +1577,14 @@ impl<E: Executor> SchemaReader<'_, E> {
             });
         }
         Ok(crate::raw::query::<(String,)>(sql)
-            .__in_first(self.exec)
+            .__in_first(&self.exec)
             .await?
             .map(|r| r.0)
             .unwrap_or_default())
     }
 
     /// Rails `table_alias_length` / `max_identifier_length` (PostgreSQL): 63 by default.
+    #[boxed]
     pub async fn table_alias_length(&self) -> Result<usize> {
         let text = self
             .pg_scalar(Read::MaxIdentifierLength, "table_alias_length")
@@ -1578,6 +1607,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
     /// outside the current schema is named `schema.name`.
+    #[boxed]
     pub async fn extensions(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -1593,6 +1623,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// sequence its default draws from, found through the column default (`nextval(..)`), so an
     /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
     /// `table` may be schema-qualified (`schema.table`).
+    #[boxed]
     pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
         if !self.postgres() {
             return Err(Error::Unsupported {
@@ -1613,7 +1644,7 @@ impl<E: Executor> SchemaReader<'_, E> {
              WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
         Ok(crate::raw::query::<(String, String, String)>(sql)
             .bind(crate::render::ddl::quote_table(table))
-            .__in_first(self.exec)
+            .__in_first(&self.exec)
             .await?
             .map(|(column, schema, name)| PkSequence {
                 column,
@@ -1624,12 +1655,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
     /// next default key is `value + 1`. Nothing happens for a table with no key sequence.
+    #[boxed]
     pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
         if let Some(seq) = self.pk_and_sequence_for(table).await? {
             crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
                 .bind(seq.qualified())
                 .bind(value)
-                .__in_first(self.exec)
+                .__in_first(&self.exec)
                 .await?;
         }
         Ok(())
@@ -1637,6 +1669,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `reset_pk_sequence!(table)` (PostgreSQL): `setval` the key's sequence so the next
     /// default key is `MAX(key) + increment`, or the sequence's minimum for an empty table.
+    #[boxed]
     pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
         if let Some(seq) = self.pk_and_sequence_for(table).await? {
             let sql = format!(
@@ -1648,7 +1681,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             );
             crate::raw::query::<(Option<i64>,)>(&sql)
                 .bind(seq.qualified())
-                .__in_first(self.exec)
+                .__in_first(&self.exec)
                 .await?;
         }
         Ok(())
@@ -1656,11 +1689,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
     /// included), defaults, keys and indexes, and `from`'s rows. PostgreSQL is `Unsupported`.
+    #[boxed]
     pub async fn copy_table(&self, from: &str, to: &str, options: &super::CopyTable) -> Result<()> {
         super::copy::copy_table(self.exec, from, to, options).await
     }
 
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.
+    #[boxed]
     pub async fn extension_enabled(&self, name: &str) -> Result<bool> {
         if !self.postgres() {
             return Ok(false);
@@ -1765,6 +1800,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// Rails' `connection.columns(table)`, in table order. A table the connection cannot
     /// see raises (Rails' `StatementInvalid`: PostgreSQL's `relation "t" does not exist`,
     /// SQLite's `Could not find table 't'`).
+    #[boxed]
     pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
         let columns: Vec<DbColumn> = self
             .load_columns(Some(table), None)
@@ -1800,6 +1836,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// [`columns`](Self::columns) for a table that may not exist: empty when it does not.
+    #[boxed]
     pub(crate) async fn columns_if_exists(&self, table: &str) -> Result<Vec<DbColumn>> {
         Ok(self
             .load_columns(Some(table), None)
@@ -1831,6 +1868,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// One column of a table (one targeted query).
+    #[boxed]
     pub async fn column(&self, table: &str, name: &str) -> Result<Option<DbColumn>> {
         Ok(self
             .load_columns(Some(table), Some(name))
@@ -1841,11 +1879,13 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `column_exists?(table, column)`.
+    #[boxed]
     pub async fn column_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(self.column(table, name).await?.is_some())
     }
 
     /// The primary key's columns in key order; empty for a table or view without one.
+    #[boxed]
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
         // The map is keyed by the bare table name; a PostgreSQL name may be `schema."table"` as Rails takes it.
         let key = if self.postgres() {
@@ -1880,6 +1920,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `indexes(table)`, in name order.
+    #[boxed]
     pub async fn indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
         if !self.postgres() {
             // Rails asks `PRAGMA index_list` first and reads nothing more for a table without indexes.
@@ -1902,6 +1943,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The unique indexes an `ON CONFLICT` target can name, SQLite's automatic ones for an
     /// inline `UNIQUE` included (`indexes` leaves them out, as Rails does).
+    #[boxed]
     pub(crate) async fn conflict_indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
         let mut all = self.load_indexes_with(Some(table), true).await?;
         all.retain(|index| index.unique);
@@ -1947,6 +1989,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// One index by name.
+    #[boxed]
     pub async fn index_named(&self, table: &str, name: &str) -> Result<Option<DbIndex>> {
         Ok(self
             .indexes(table)
@@ -1956,6 +1999,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `index_exists?(table, columns)`: an index on exactly these columns.
+    #[boxed]
     pub async fn index_exists(&self, table: &str, columns: &[&str]) -> Result<bool> {
         let keys = columns.join(",");
         Ok(!self
@@ -1965,6 +2009,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `index_name_exists?`.
+    #[boxed]
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(!self
             .rows(Read::HasIndex, &[Some(table), Some(name)])
@@ -1974,6 +2019,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `foreign_keys(table)`: one entry per key, in name order (PostgreSQL) or
     /// newest first (SQLite).
+    #[boxed]
     pub async fn foreign_keys(&self, table: &str) -> Result<Vec<DbForeignKey>> {
         let mut keys = self.load_foreign_keys(Some(table)).await?;
         if !self.postgres() {
@@ -1995,6 +2041,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `foreign_key_exists?(from, to)`: any key from `table` to `to_table`.
+    #[boxed]
     pub async fn foreign_key_exists(&self, table: &str, to_table: &str) -> Result<bool> {
         Ok(self
             .foreign_keys(table)
@@ -2004,6 +2051,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `foreign_key_exists?(from, column: ..)`.
+    #[boxed]
     pub async fn foreign_key_exists_on(&self, table: &str, column: &str) -> Result<bool> {
         Ok(self
             .foreign_keys(table)
@@ -2013,6 +2061,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `foreign_key_exists?(from, name: ..)`.
+    #[boxed]
     pub async fn foreign_key_name_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(self
             .foreign_keys(table)
@@ -2079,6 +2128,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `check_constraints(table)`.
+    #[boxed]
     pub async fn check_constraints(&self, table: &str) -> Result<Vec<DbCheck>> {
         self.load_checks(Some(table)).await
     }
@@ -2106,6 +2156,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `check_constraint_exists?(table, name:)`.
+    #[boxed]
     pub async fn check_constraint_name_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(self
             .check_constraints(table)
@@ -2115,6 +2166,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `unique_constraints(table)` (PostgreSQL).
+    #[boxed]
     pub async fn unique_constraints(&self, table: &str) -> Result<Vec<DbUnique>> {
         if !self.postgres() {
             return Err(Error::Unsupported {
@@ -2126,6 +2178,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `exclusion_constraints(table)` (PostgreSQL).
+    #[boxed]
     pub async fn exclusion_constraints(&self, table: &str) -> Result<Vec<DbExclusion>> {
         if !self.postgres() {
             return Err(Error::Unsupported {
@@ -3157,7 +3210,7 @@ impl PgType {
     }
 }
 
-impl<E: Executor> SchemaReader<'_, E> {
+impl SchemaReader<'_> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
     #[must_use = "the catalog is read when the future is awaited"]
@@ -3179,7 +3232,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                  FROM pg_type t WHERE t.oid = $1::int8::oid",
             )
             .bind(i64::from(oid))
-            .__in_first(self.exec)
+            .__in_first(&self.exec)
             .await?;
             let Some((name, delim, elem, typtype, range_sub)) = row else {
                 return Ok(None);
