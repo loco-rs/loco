@@ -114,6 +114,7 @@ impl ParameterFilter {
     }
 
     /// [`matches`](Self::matches), as if `part` were not one of the parts.
+    #[cfg(feature = "auth")]
     pub(crate) fn matches_without(&self, name: &str, part: &str) -> bool {
         self.find(name.as_bytes(), 0, |found| found != part)
             .is_some()
