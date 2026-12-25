@@ -8,8 +8,11 @@
 //!
 //! [`trace`] finds out by rendering the file again with one variable at a time
 //! replaced by a marker: every value that changes came from that variable.
+//! That costs a render and a parse for each variable, so it waits until
+//! somebody asks; most runs of an app never do.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 use serde_yaml::Value;
 
@@ -37,23 +40,92 @@ pub struct Source {
 /// credential.
 #[derive(Clone, Default)]
 pub struct Sources {
-    /// An entry covers the value at its path and everything under it.
-    entries: BTreeMap<KeyPath, Source>,
+    /// The files, a later one merged over those before it.
+    files: Vec<File>,
+    /// What [`Self::entries`] found.
+    entries: OnceLock<Entries>,
     /// The texts of all the variables read.
     texts: BTreeSet<String>,
+}
+
+/// An entry covers the value at its path and everything under it.
+type Entries = BTreeMap<KeyPath, Source>;
+
+/// A config file as it was read: enough to render it again, whatever has
+/// happened to the environment since.
+#[derive(Clone)]
+pub struct File {
+    /// Before rendering.
+    pub content: String,
+    /// The variables it read. One that is not here was not set.
+    pub reads: Reads,
+}
+
+impl File {
+    /// Its values, with `replace` in place of what those variables held.
+    fn values(&self, replace: Reads) -> Option<Value> {
+        let mut reads = self.reads.clone();
+        reads.extend(replace);
+        let text = super::template::render_again(&self.content, reads).ok()?;
+        serde_yaml::from_str(&text).ok()
+    }
 }
 
 // The texts are secrets: never print them.
 impl std::fmt::Debug for Sources {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Sources({} values)", self.entries.len())
+        write!(f, "Sources({} variables)", self.texts.len())
     }
 }
 
 impl Sources {
+    /// The sources of the values in one file.
+    pub fn of(file: File) -> Self {
+        Self {
+            texts: file.reads.values().cloned().collect(),
+            files: vec![file],
+            entries: OnceLock::new(),
+        }
+    }
+
+    /// The sources of these files with those of `over` merged over them (see
+    /// `merge_yaml`).
+    pub fn merge(mut self, over: Self) -> Self {
+        self.files.extend(over.files);
+        self.texts.extend(over.texts);
+        self.entries = OnceLock::new();
+        self
+    }
+
+    /// Whether [`Self::entries`] has rendered the files again.
+    #[cfg(test)]
+    pub fn traced(&self) -> bool {
+        self.entries.get().is_some()
+    }
+
+    fn entries(&self) -> &Entries {
+        self.entries.get_or_init(|| {
+            let mut entries = Entries::new();
+            for file in &self.files {
+                let values = file.values(Reads::new());
+                // What this file sets is no longer an earlier one's.
+                if let Some(values) = &values {
+                    entries.retain(|path, _| !replaces(values, path));
+                }
+                entries.extend(trace(values.as_ref(), file));
+            }
+            entries
+        })
+    }
+
+    /// Whether a variable holds text that YAML takes for a comment.
+    pub fn any_comment(&self) -> bool {
+        self.texts.iter().any(|text| is_comment(text))
+    }
+
     /// The entries that cover `path` or lie under it.
     fn touching<'a>(&'a self, path: &'a [String]) -> impl Iterator<Item = &'a Source> {
-        self.entries
+        self.entries()
             .iter()
             .filter(move |(at, _)| at.starts_with(path) || path.starts_with(at))
             .map(|(_, source)| source)
@@ -73,7 +145,7 @@ impl Sources {
 
     /// The text of the variable that is the whole value at `path`.
     pub fn text(&self, path: &[String]) -> Option<&str> {
-        self.entries.get(path)?.text.as_deref()
+        self.entries().get(path)?.text.as_deref()
     }
 
     /// The values under `path` that are one variable and nothing else.
@@ -81,7 +153,7 @@ impl Sources {
         &'a self,
         path: &'a [String],
     ) -> impl Iterator<Item = (&'a KeyPath, &'a str)> {
-        self.entries
+        self.entries()
             .iter()
             .filter(move |(at, _)| at.starts_with(path))
             .filter_map(|(at, source)| Some((at, source.text.as_deref()?)))
@@ -89,32 +161,28 @@ impl Sources {
 
     /// The source covering exactly `path` or a parent of it.
     pub fn covering(&self, path: &[String]) -> Option<&Source> {
-        (0..=path.len()).find_map(|end| self.entries.get(&path[..end]))
+        (0..=path.len()).find_map(|end| self.entries().get(&path[..end]))
     }
 
     /// `message` without any text that came from a variable.
     pub fn redact(&self, message: &str) -> String {
         redact(message, &self.texts)
     }
+}
 
-    fn insert(&mut self, path: &[String], variable: &Variable, text: Option<String>) {
-        let source = self.entries.entry(path.to_vec()).or_default();
-        source.variables.insert(variable.clone());
-        source.text = if source.variables.len() == 1 {
-            text
-        } else {
-            None
-        };
-    }
+/// Whether YAML reads `text`, written without quotes, as a comment.
+pub fn is_comment(text: &str) -> bool {
+    text.trim_start().starts_with('#')
+}
 
-    /// The sources of `base` with `local`, whose sources are `other`, merged
-    /// over it (see `merge_yaml`): what `local` sets is no longer `base`'s.
-    pub fn merge(mut self, local: &Value, other: Self) -> Self {
-        self.entries.retain(|path, _| !replaces(local, path));
-        self.entries.extend(other.entries);
-        self.texts.extend(other.texts);
-        self
-    }
+fn insert(entries: &mut Entries, path: &[String], variable: &Variable, text: Option<String>) {
+    let source = entries.entry(path.to_vec()).or_default();
+    source.variables.insert(variable.clone());
+    source.text = if source.variables.len() == 1 {
+        text
+    } else {
+        None
+    };
 }
 
 /// Whether merging `local` over a file replaces the file's value at `path`.
@@ -186,41 +254,39 @@ fn replace_alone(message: &str, needle: &str) -> String {
     out
 }
 
-/// Finds the values of `parsed` that came from `reads`, the variables its file
-/// read. `render` renders the file with the given variables replaced.
-pub fn trace(parsed: &Value, reads: &Reads, render: impl Fn(&Reads) -> Option<Value>) -> Sources {
-    let mut sources = Sources {
-        texts: reads.values().cloned().collect(),
-        ..Sources::default()
-    };
-    for (variable, text) in reads {
-        let with = |marker: &str| render(&Reads::from([(variable.clone(), marker.to_string())]));
-        match with(MARKER).or_else(|| with(NUMBER_MARKER)) {
-            Some(marked) => compare(
+/// Finds the values of `file`, which are `parsed`, that came from a variable.
+fn trace(parsed: Option<&Value>, file: &File) -> Entries {
+    let mut entries = Entries::new();
+    for (variable, text) in &file.reads {
+        let with =
+            |marker: &str| file.values(Reads::from([(variable.clone(), marker.to_string())]));
+        match (parsed, with(MARKER).or_else(|| with(NUMBER_MARKER))) {
+            (Some(parsed), Some(marked)) => compare(
                 parsed,
                 &marked,
                 &mut Vec::new(),
                 variable,
                 text,
-                &mut sources,
+                &mut entries,
             ),
             // No way to tell which values it reached: count all of them.
-            None => sources.insert(&[], variable, None),
+            _ => insert(&mut entries, &[], variable, None),
         }
     }
-    sources
+    entries
 }
 
-/// The variables whose value keeps a file from being valid YAML, given that
-/// the file does not parse as it is.
-pub fn breaking(reads: &Reads, render: impl Fn(&Reads) -> Option<Value>) -> Vec<Variable> {
+/// The variables whose value keeps `file` from being valid YAML, given that it
+/// does not parse as it is.
+pub fn breaking(file: &File) -> Vec<Variable> {
+    let reads = &file.reads;
     let marked = |variable: &Variable| (variable.clone(), MARKER.to_string());
     let alone: Vec<Variable> = reads
         .keys()
-        .filter(|variable| render(&Reads::from([marked(variable)])).is_some())
+        .filter(|variable| file.values(Reads::from([marked(variable)])).is_some())
         .cloned()
         .collect();
-    if alone.is_empty() && render(&reads.keys().map(marked).collect()).is_some() {
+    if alone.is_empty() && file.values(reads.keys().map(marked).collect()).is_some() {
         return reads.keys().cloned().collect();
     }
     alone
@@ -232,7 +298,7 @@ fn compare(
     path: &mut KeyPath,
     variable: &Variable,
     text: &str,
-    out: &mut Sources,
+    out: &mut Entries,
 ) {
     match (value, marked) {
         (Value::Mapping(a), Value::Mapping(b)) => {
@@ -243,7 +309,7 @@ fn compare(
                     k.contains(MARKER) || k.contains(NUMBER_MARKER)
                 };
                 if b.keys().any(made) {
-                    out.insert(path, variable, None);
+                    insert(out, path, variable, None);
                     return;
                 }
             }
@@ -251,7 +317,7 @@ fn compare(
                 path.push(key_text(key));
                 match b.get(key) {
                     Some(marked) => compare(value, marked, path, variable, text, out),
-                    None => out.insert(path, variable, None),
+                    None => insert(out, path, variable, None),
                 }
                 path.pop();
             }
@@ -265,8 +331,8 @@ fn compare(
         }
         (a, b) if a == b => {}
         (_, Value::String(s)) if s == MARKER => {
-            out.insert(path, variable, Some(text.to_string()));
+            insert(out, path, variable, Some(text.to_string()));
         }
-        _ => out.insert(path, variable, None),
+        _ => insert(out, path, variable, None),
     }
 }

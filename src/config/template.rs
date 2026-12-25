@@ -54,14 +54,19 @@ const CLOSE: &str = "%>";
 #[cfg(test)]
 pub fn render(content: &str) -> Result<String> {
     warn_legacy_delimiters(content, &mut std::io::stderr());
-    render_file(content, Path::new("config"), Reads::new()).map(|(text, _)| text)
+    render_file(content, Path::new("config")).map(|(text, _)| text)
 }
 
 /// `render`, naming `file` in a missing-variables error. Also returns the
-/// variables the file read; those in `replace` render as the value given there.
-pub fn render_file(content: &str, file: &Path, replace: Reads) -> Result<(String, Reads)> {
-    let translated = to_tera_syntax(content)?;
-    crate::tera::render_config_string(&translated, file, replace)
+/// variables the file read.
+pub fn render_file(content: &str, file: &Path) -> Result<(String, Reads)> {
+    crate::tera::render_config_string(&to_tera_syntax(content)?, file)
+}
+
+/// Renders a file that [`render_file`] has rendered, with `reads` as the only
+/// variables that are set.
+pub fn render_again(content: &str, reads: Reads) -> Result<String> {
+    crate::tera::render_config_again(&to_tera_syntax(content)?, reads)
 }
 
 /// Renders a config as if no environment variable were set.
@@ -378,7 +383,7 @@ database:
                    secret: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_B\") %>\n\
                    port: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_D\", default=\"5150\") %>\n";
 
-        let err = render_file(src, Path::new("config/production.yaml"), Reads::new())
+        let err = render_file(src, Path::new("config/production.yaml"))
             .expect_err("missing variables must fail rendering");
         match &err {
             Error::MissingEnvVars { file, names, cause } => {
