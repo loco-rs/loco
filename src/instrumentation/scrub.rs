@@ -17,7 +17,7 @@ use serde_json::Value;
 use super::{filter, CURRENT};
 use crate::logger::filter::FILTERED;
 
-/// A value shorter than this is only replaced between quotes.
+/// A value shorter than this, or a blank one, is only replaced between quotes.
 const SHORT: usize = 4;
 /// A value shorter than this is only replaced as a whole word.
 const LONG: usize = 8;
@@ -37,7 +37,7 @@ pub fn secrets(params: &Value) -> Vec<String> {
 
 /// `found` in the order to replace it: a value that holds another goes first.
 pub(super) fn longest_first(mut found: Vec<String>) -> Vec<String> {
-    found.retain(|value| !value.trim().is_empty());
+    found.retain(|value| !value.is_empty());
     found.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     found.dedup();
     found
@@ -72,7 +72,7 @@ pub(super) fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
                 collect(item, hidden, found);
             }
         }
-        Value::String(text) if hidden && !text.trim().is_empty() => found.push(text.clone()),
+        Value::String(text) if hidden && !text.is_empty() => found.push(text.clone()),
         Value::Number(number) if hidden => found.push(number.to_string()),
         // As serde writes it in an error. `true` alone is no secret.
         Value::Bool(yes) if hidden => found.push(format!("`{yes}`")),
@@ -293,10 +293,11 @@ impl Strings {
 fn stands_alone(before: &str, secret: &str, after: &str) -> bool {
     let (left, right) = (before.chars().next_back(), after.chars().next());
     let length = secret.chars().count();
-    if length >= LONG {
+    let blank = secret.trim().is_empty();
+    if length >= LONG && !blank {
         return true;
     }
-    if length < SHORT {
+    if length < SHORT || blank {
         return matches!(left, Some('"' | '\'' | '`'))
             && matches!(right, Some('"' | '\'' | '`' | '\\'));
     }
@@ -390,6 +391,18 @@ mod tests {
             ),
             "bigint: \"[FILTERED]\" [FILTERED] at0k3b 42 \"[FILTERED]\" hello world"
         );
+    }
+
+    #[test]
+    fn a_blank_value_is_replaced_between_quotes() {
+        for blank in [" ", "   ", "\t\t", "\n", "            "] {
+            let params = json!({ "password": blank });
+            let text = format!("got {blank:?} or `{blank}`,{blank}no{blank}{blank}more");
+            assert_eq!(
+                text_about(&text, &params),
+                format!("got \"[FILTERED]\" or `[FILTERED]`,{blank}no{blank}{blank}more")
+            );
+        }
     }
 
     #[test]

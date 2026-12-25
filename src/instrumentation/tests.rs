@@ -8,7 +8,7 @@ use std::{
 use axum::{
     body::Body,
     extract::State,
-    http::{Request, StatusCode},
+    http::{HeaderMap, Request, StatusCode},
     response::IntoResponse as _,
     routing::{get, patch},
     Json, Router,
@@ -95,6 +95,8 @@ async fn context(format: Format, environment: Environment) -> AppContext {
         .await
         .expect("seed");
     super::sql::install(&ctx.db, &ctx.config, &environment);
+    // Its warning comes once in a process: here, not in a test's log.
+    crate::db::signing_secret(&ctx.config, &environment);
     ctx
 }
 
@@ -335,9 +337,7 @@ async fn a_request_that_queues_many_jobs_names_the_first_and_counts_the_rest() {
             .unwrap()
     };
     let (_, _, log) = serve(&ctx, &Format::Json, request()).await;
-    // The first request of a process can be warned about its secret first.
-    let line = log.lines().last().expect("a line");
-    let record: serde_json::Value = serde_json::from_str(line).expect("one object");
+    let record: serde_json::Value = serde_json::from_str(&log).expect("one object");
     let jobs = record["jobs"].as_array().expect("jobs");
     assert_eq!(jobs.len(), 200);
     assert_eq!(jobs[199], "NotifyJob (199)");
@@ -892,6 +892,37 @@ async fn typed_form(
     Ok(String::new())
 }
 
+/// Reads a body itself, whatever its content type says. (The text of an
+/// `Error::BadRequest` is the app's own answer: it is sent as it is.)
+async fn read_by_hand(headers: HeaderMap, body: String) -> Result<String> {
+    if headers.contains_key("x-form") {
+        for (name, value) in url::form_urlencoded::parse(body.as_bytes()) {
+            if name == "password" {
+                return Err(crate::Error::Message(format!("no choice: {value}")));
+            }
+        }
+    } else {
+        serde_json::from_str::<Typed>(&body)?;
+    }
+    Ok(String::new())
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Chosen {
+    #[allow(dead_code)]
+    password: Choice,
+}
+
+/// Its error quotes what is none of them.
+#[derive(Debug, serde::Deserialize)]
+enum Choice {
+    One,
+}
+
+async fn chosen(crate::controller::Json(_): crate::controller::Json<Chosen>) -> Result<String> {
+    Ok(String::new())
+}
+
 async fn literal(State(ctx): State<AppContext>, body: String) -> Result<String> {
     drop(body);
     loco_orm::raw::execute(&format!(
@@ -1052,6 +1083,16 @@ fn leaking_router(ctx: &AppContext) -> Router {
     let router = Router::new()
         .route("/leak/typed", route(post(typed_password)))
         .route("/leak/typed_form", route(post(typed_form)))
+        .route(
+            "/leak/unlimited",
+            route(post(typed_password)).layer(axum::extract::DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/leak/unlimited_form",
+            route(post(typed_form)).layer(axum::extract::DefaultBodyLimit::disable()),
+        )
+        .route("/leak/chosen", route(post(chosen)))
+        .route("/leak/by_hand", route(post(read_by_hand)))
         .route("/leak/literal", route(post(literal)))
         .route("/leak/upload", route(post(upload)))
         .route("/leak/headers_error", route(post(headers_error)))
@@ -1157,6 +1198,156 @@ async fn no_value_of_a_filtered_field_is_in_the_error_of_a_refused_body() {
             }
         }
     }
+    assert!(leaked.is_empty(), "{}", leaked.join("\n"));
+}
+
+/// Requests the first test has no place for: a path, headers, a body, and what
+/// no log or page may hold.
+type Refused = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    String,
+    &'static str,
+);
+
+fn refused_elsewhere() -> Vec<Refused> {
+    const JSON: (&str, &str) = ("content-type", "application/json");
+    const FORM: (&str, &str) = ("content-type", "application/x-www-form-urlencoded");
+    let filler = "x".repeat(3 << 20);
+    let json = r#"{"password":"hunter2-leak"}"#;
+    vec![
+        (
+            "JSON after the first 2 MB",
+            "/leak/unlimited",
+            &[JSON],
+            format!(r#"{{"rest":"{filler}","password":"hunter2-leak"}}"#),
+            "hunter2",
+        ),
+        (
+            "JSON with a number after the first 2 MB",
+            "/leak/unlimited",
+            &[JSON],
+            format!(r#"{{"rest":"{filler}","password":-918273}}"#),
+            "918273",
+        ),
+        (
+            "a form after the first 2 MB",
+            "/leak/unlimited_form",
+            &[FORM],
+            format!("rest={filler}&password=hunter2-leak"),
+            "hunter2",
+        ),
+        (
+            "only blanks",
+            "/leak/typed",
+            &[JSON],
+            r#"{"password":"   "}"#.into(),
+            "\"   ",
+        ),
+        (
+            "a tab",
+            "/leak/typed",
+            &[JSON],
+            r#"{"password":"\t\t"}"#.into(),
+            "\\t",
+        ),
+        (
+            "blanks that are no choice",
+            "/leak/chosen",
+            &[JSON],
+            r#"{"password":"   "}"#.into(),
+            "`   `",
+        ),
+        (
+            "declared JSON read by hand",
+            "/leak/by_hand",
+            &[JSON],
+            json.into(),
+            "hunter2",
+        ),
+        (
+            "no content type",
+            "/leak/by_hand",
+            &[],
+            json.into(),
+            "hunter2",
+        ),
+        (
+            "text",
+            "/leak/by_hand",
+            &[("content-type", "text/plain; charset=utf-8")],
+            format!("\n {json}"),
+            "hunter2",
+        ),
+        (
+            "any bytes",
+            "/leak/by_hand",
+            &[("content-type", "application/octet-stream")],
+            json.into(),
+            "hunter2",
+        ),
+        (
+            "a form called text",
+            "/leak/by_hand",
+            &[("content-type", "text/plain"), ("x-form", "1")],
+            "title=a&password=hunter2-leak".into(),
+            "hunter2",
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn no_value_of_a_filtered_field_is_in_an_error_wherever_it_was_in_the_body() {
+    let mut leaked = Vec::new();
+    for (format, environment) in [
+        (Format::Json, Environment::Production),
+        (Format::Compact, Environment::Production),
+        (Format::Rails, Environment::Development),
+    ] {
+        crate::logger::filter::install(None);
+        for (what, path, headers, body, secret) in refused_elsewhere() {
+            for chunk in [1 << 16, usize::MAX] {
+                let ctx = context(format.clone(), environment.clone()).await;
+                let mut request = Request::post(path);
+                for (name, value) in headers {
+                    request = request.header(*name, *value);
+                }
+                // As it arrives from a socket, and at once.
+                let chunks: Vec<_> = body
+                    .as_bytes()
+                    .chunks(chunk)
+                    .map(|chunk| Ok::<_, std::io::Error>(axum::body::Bytes::copy_from_slice(chunk)))
+                    .collect();
+                let body = Body::from_stream(futures_util::stream::iter(chunks));
+                let buffer = Buffer::default();
+                let subscriber = tracing_subscriber::registry()
+                    .with(crate::logger::init_layer(buffer.clone(), &format, false))
+                    .with(tracing_subscriber::EnvFilter::new("loco_rs=debug"));
+                let guard = tracing::subscriber::set_default(subscriber);
+                let response = leaking_router(&ctx)
+                    .oneshot(request.body(body).expect("request"))
+                    .await
+                    .expect("response");
+                let status = response.status();
+                let page = axum::body::to_bytes(response.into_body(), usize::MAX)
+                    .await
+                    .expect("body");
+                drop(guard);
+                assert!(
+                    !status.is_success() && status != StatusCode::PAYLOAD_TOO_LARGE,
+                    "{what}: {status}"
+                );
+                let (log, page) = (buffer.text(), String::from_utf8_lossy(&page).into_owned());
+                for (place, text) in [("log", &log), ("page", &page)] {
+                    if text.contains(secret) {
+                        leaked.push(format!("{format:?}: {what}, in the {place}"));
+                    }
+                }
+            }
+        }
+    }
+    leaked.dedup();
     assert!(leaked.is_empty(), "{}", leaked.join("\n"));
 }
 
