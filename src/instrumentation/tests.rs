@@ -188,7 +188,7 @@ async fn panics() -> Result<String> {
 
 fn router(ctx: &AppContext) -> Router {
     let route =
-        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)));
+        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)), None);
     let router = Router::new()
         .route("/api/notes/{id}", route(patch(update), "update"))
         .route("/api/notes/missing", route(get(fail), "show"))
@@ -978,7 +978,7 @@ fn leaks() -> Vec<(&'static str, Request<Body>)> {
 
 fn leaking_router(ctx: &AppContext) -> Router {
     use axum::routing::post;
-    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")));
+    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")), None);
     let router = Router::new()
         .route("/leak/typed", route(post(typed_password)))
         .route("/leak/typed_form", route(post(typed_form)))

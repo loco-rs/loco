@@ -144,24 +144,33 @@ thread_local! {
 }
 
 /// Applies `layers`, innermost first, and the step `outermost` around them.
+///
+/// `drawn` says that every route of `app` was drawn in a
+/// [`RouteSet`](crate::controller::RouteSet), whose routes run a form's method
+/// themselves: a request need not be routed twice for `method_override`.
 pub fn mount(
     mut app: AXRouter<AppContext>,
     layers: Vec<Box<dyn MiddlewareLayer>>,
-    outermost: impl Step,
+    outermost: Option<Box<dyn Step>>,
+    mut drawn: bool,
 ) -> Result<AXRouter<AppContext>> {
     // Innermost first, like `layers`.
     let mut steps: Vec<Box<dyn Step>> = Vec::new();
     for layer in layers.into_iter().filter(|layer| layer.is_enabled()) {
-        let step = layer.step()?;
+        let step = match layer.step()? {
+            None if drawn => layer.step_around_drawn(),
+            step => step,
+        };
         if let Some(step) = step {
             steps.push(step);
         } else {
             app = around(app, std::mem::take(&mut steps));
             app = layer.apply(app)?;
+            drawn &= layer.adds_no_action();
         }
         tracing::info!(name = layer.name(), "+middleware");
     }
-    steps.push(Box::new(outermost));
+    steps.extend(outermost);
     Ok(around(app, steps))
 }
 
@@ -277,9 +286,14 @@ mod tests {
             stepped("1"),
         ];
         let app = AXRouter::new().route("/", get(|| async { "ok" }));
-        let app = mount(app, innermost_first, Noting("0", order.clone()))
-            .unwrap()
-            .with_state(get_app_context().await);
+        let app = mount(
+            app,
+            innermost_first,
+            Some(Box::new(Noting("0", order.clone()))),
+            true,
+        )
+        .unwrap()
+        .with_state(get_app_context().await);
         let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
         assert_eq!(response.status(), 200);
         assert_eq!(

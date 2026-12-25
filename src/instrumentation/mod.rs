@@ -39,6 +39,7 @@ use axum::{
 use futures_util::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{Map, Value};
+use tower::ServiceExt as _;
 use tracing::Instrument as _;
 
 use record::Millis;
@@ -52,6 +53,7 @@ use crate::{
     controller::{
         middleware::{
             format::RespondTo,
+            method_override::Overridden,
             remote_ip::RemoteIP,
             request_id::LocoRequestId,
             steps::{Next, Step, Steps},
@@ -670,21 +672,42 @@ pub fn masked_uri<B>(req: &axum::http::Request<B>) -> Cow<'_, str> {
 /// Records which route a request took and what it sent, inside the route's
 /// [`RouteInfo`], which it puts in the request's extensions before any
 /// extractor runs. A redirect runs no action and has none.
-pub fn instrument<S>(method: MethodRouter<S>, info: Option<RouteInfo>) -> MethodRouter<S>
+///
+/// `siblings` are the handlers of the route's path. A form that named another
+/// method than the one it was routed by goes to them.
+pub fn instrument<S>(
+    method: MethodRouter<S>,
+    info: Option<RouteInfo>,
+    siblings: Option<MethodRouter>,
+) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    method.layer(Steps::one(Action(info)))
+    method.layer(Steps::one(Action { info, siblings }))
 }
 
-struct Action(Option<RouteInfo>);
+struct Action {
+    info: Option<RouteInfo>,
+    siblings: Option<MethodRouter>,
+}
 
 impl Step for Action {
     fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        if let Some(info) = &self.0 {
+        if let Some(siblings) = &self.siblings
+            && req.extensions_mut().remove::<Overridden>().is_some()
+        {
+            let response = siblings.clone().oneshot(req);
+            return Box::pin(async move {
+                match response.await {
+                    Ok(response) => response,
+                    Err(never) => match never {},
+                }
+            });
+        }
+        if let Some(info) = &self.info {
             req.extensions_mut().insert(info.clone());
         }
-        Box::pin(process_action(self.0.as_ref(), req, next))
+        Box::pin(process_action(self.info.as_ref(), req, next))
     }
 }
 

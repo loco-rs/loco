@@ -19,10 +19,18 @@ use axum::{
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 /// The form field that names the method.
 const FIELD: &str = "_method";
@@ -80,6 +88,10 @@ impl MiddlewareLayer for MethodOverride {
         serde_json::to_value(self)
     }
 
+    fn step_around_drawn(&self) -> Option<Box<dyn Step>> {
+        Some(Box::new(ByForm))
+    }
+
     /// Wraps the finished app: the method has to change before it is routed.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
         let inner = app.with_state(self.ctx.clone());
@@ -95,6 +107,37 @@ impl MiddlewareLayer for MethodOverride {
             })),
         )
     }
+}
+
+/// Changes the method of a request that is routed already. The route it took
+/// as a `POST` finds the handler of the new method by [`Overridden`].
+struct ByForm;
+
+/// Marks a request whose method is no longer the one it was routed by.
+#[derive(Clone, Copy)]
+pub struct Overridden;
+
+impl Step for ByForm {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        if !may_override(&req) {
+            return next.run(req);
+        }
+        Box::pin(async move {
+            match overridden(req).await {
+                Ok(mut req) => {
+                    if req.method() != Method::POST {
+                        req.extensions_mut().insert(Overridden);
+                    }
+                    next.run(req).await
+                }
+                Err(refused) => refused,
+            }
+        })
+    }
+}
+
+fn may_override(req: &Request) -> bool {
+    req.method() == Method::POST && is_small_form(req)
 }
 
 /// Whether this is a URL-encoded form no larger than [`MAX_FORM`]. One that
@@ -117,7 +160,7 @@ fn is_small_form(req: &Request) -> bool {
 }
 
 async fn overridden(req: Request) -> std::result::Result<Request, Response> {
-    if req.method() != Method::POST || !is_small_form(&req) {
+    if !may_override(&req) {
         return Ok(req);
     }
     let (mut parts, body) = req.into_parts();
