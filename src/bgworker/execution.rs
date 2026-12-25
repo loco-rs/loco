@@ -16,8 +16,14 @@ tokio::task_local! {
 }
 
 /// Runs a job's future as work of the request `request_id`.
-pub async fn queued_by<F: Future>(request_id: Option<Arc<str>>, job: F) -> F::Output {
-    QUEUED_BY.scope(request_id, job).await
+///
+/// Like the other scopes around a job, not an `async fn`: that one holds the
+/// future twice, as its argument and as what it awaits.
+pub fn queued_by<F: Future>(
+    request_id: Option<Arc<str>>,
+    job: F,
+) -> impl Future<Output = F::Output> {
+    QUEUED_BY.scope(request_id, job)
 }
 
 /// The id of the request this code runs for: the one being served, or the one

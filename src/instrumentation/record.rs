@@ -101,6 +101,12 @@ impl Serialize for Stamp {
     }
 }
 
+#[cfg(test)]
+#[allow(clippy::trivially_copy_pass_by_ref)] // what `skip_serializing_if` calls
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
 /// One statement a request sent.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct SqlEntry {
@@ -181,6 +187,9 @@ pub struct RequestRecord {
     pub sql: Vec<SqlEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<String>,
+    /// How many more jobs it queued than `jobs` lists.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub jobs_left_out: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -253,6 +262,9 @@ impl RequestRecord {
         if !self.jobs.is_empty() {
             line.text("jobs", &self.jobs)?;
         }
+        if self.jobs_left_out > 0 {
+            line.plain("jobs_left_out", &self.jobs_left_out)?;
+        }
         if !self.mails.is_empty() {
             line.text("mails", &self.mails)?;
         }
@@ -312,6 +324,9 @@ impl RequestRecord {
         for job in &self.jobs {
             let _ = writeln!(out, "  Enqueued {job}");
         }
+        if self.jobs_left_out > 0 {
+            let _ = writeln!(out, "  .. {} more jobs", self.jobs_left_out);
+        }
         for mail in &self.mails {
             let _ = writeln!(out, "  {mail}");
         }
@@ -357,7 +372,7 @@ impl RequestRecord {
             }
         );
         if !self.jobs.is_empty() {
-            let _ = write!(out, " | Jobs: {}", self.jobs.len());
+            let _ = write!(out, " | Jobs: {}", self.jobs.len() + self.jobs_left_out);
         }
         out.push(')');
         out
@@ -365,7 +380,7 @@ impl RequestRecord {
 }
 
 /// The names a record's line has, also those of its statements.
-pub(crate) const FIELDS: [&str; 29] = [
+pub(crate) const FIELDS: [&str; 30] = [
     "timestamp",
     "level",
     "event",
@@ -384,6 +399,7 @@ pub(crate) const FIELDS: [&str; 29] = [
     "queries",
     "sql",
     "jobs",
+    "jobs_left_out",
     "mails",
     "error",
     "error_details",

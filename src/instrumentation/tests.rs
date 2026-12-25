@@ -114,6 +114,13 @@ async fn update(
     Ok("ok".to_string())
 }
 
+async fn queue_many() -> Result<String> {
+    for id in 0..1000 {
+        super::job_enqueued(super::describe_job("NotifyJob", &id));
+    }
+    Ok("ok".to_string())
+}
+
 async fn fail() -> Result<String> {
     let note = Note::find(404).await?;
     Ok(note.title)
@@ -191,6 +198,7 @@ fn router(ctx: &AppContext) -> Router {
         |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)), None);
     let router = Router::new()
         .route("/api/notes/{id}", route(patch(update), "update"))
+        .route("/api/notes/notify", route(get(queue_many), "notify"))
         .route("/api/notes/missing", route(get(fail), "show"))
         .route("/api/broken", route(get(broken), "broken"))
         .route("/api/typed", route(axum::routing::post(typed), "typed"))
@@ -316,6 +324,32 @@ async fn production_leaves_the_text_of_statements_to_the_debug_level() {
         assert_eq!(log.contains("Note Load ("), with_text, "{log}");
         assert!(!log.contains("more statements"), "{log}");
     }
+}
+
+#[tokio::test]
+async fn a_request_that_queues_many_jobs_names_the_first_and_counts_the_rest() {
+    let ctx = context(Format::Json, Environment::Test).await;
+    let request = || {
+        axum::http::Request::get("/api/notes/notify")
+            .body(axum::body::Body::empty())
+            .unwrap()
+    };
+    let (_, _, log) = serve(&ctx, &Format::Json, request()).await;
+    // The first request of a process can be warned about its secret first.
+    let line = log.lines().last().expect("a line");
+    let record: serde_json::Value = serde_json::from_str(line).expect("one object");
+    let jobs = record["jobs"].as_array().expect("jobs");
+    assert_eq!(jobs.len(), 200);
+    assert_eq!(jobs[199], "NotifyJob (199)");
+    assert_eq!(record["jobs_left_out"], 800);
+
+    let (_, _, log) = serve(&ctx, &Format::Rails, request()).await;
+    assert_eq!(log.matches("Enqueued NotifyJob").count(), 200, "{log}");
+    assert!(log.contains("  .. 800 more jobs\n"), "{log}");
+    assert!(log.contains(" | Jobs: 1000)"), "{log}");
+
+    let (_, _, log) = serve(&ctx, &Format::Json, patch_request()).await;
+    assert!(!log.contains("jobs_left_out"), "{log}");
 }
 
 /// Only Loco's own event is written as it is: an app's event with the same
