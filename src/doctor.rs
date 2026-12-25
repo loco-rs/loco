@@ -142,15 +142,19 @@ pub(crate) fn unlisted_model_notes<H: crate::app::Hooks>() -> Vec<String> {
 }
 
 /// In development, logs what is written and never used: the problems of
-/// [`check_wiring`], and models that do not match their table.
-#[cfg_attr(not(loco_db), allow(clippy::unused_async))]
-pub(crate) async fn warn_at_boot<H: crate::app::Hooks>(ctx: &crate::app::AppContext) {
+/// [`check_wiring`], and models that do not match their table. The app does not
+/// wait for it: reading every source file takes longer than the rest of its start.
+pub(crate) fn warn_at_boot<H: crate::app::Hooks>(ctx: &crate::app::AppContext) {
     if ctx.environment != crate::environment::Environment::Development {
         return;
     }
-    wiring::warn_at_boot::<H>();
+    let span = tracing::Span::current();
+    tokio::task::spawn_blocking(move || span.in_scope(wiring::warn_at_boot::<H>));
     #[cfg(loco_db)]
-    warn_of_schema::<H>(&ctx.db).await;
+    {
+        let db = ctx.db.clone();
+        tokio::spawn(async move { warn_of_schema::<H>(&db).await });
+    }
 }
 
 /// Logs each model that does not match its table.
@@ -813,6 +817,49 @@ mod tests {
         let advice = check.description.unwrap();
         assert!(advice.contains("sqlite://no/such/folder/queue.sqlite"));
         assert!(advice.contains("folder of the file"), "{advice}");
+    }
+
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn the_start_does_not_wait_for_the_development_checks() {
+        use std::{
+            sync::Mutex,
+            thread::{current, ThreadId},
+            time::Duration,
+        };
+
+        static LISTED_ON: Mutex<Vec<ThreadId>> = Mutex::new(Vec::new());
+        struct Checked;
+        impl crate::app::Hooks for Checked {
+            fn app_name() -> &'static str {
+                "loco_rs"
+            }
+            fn routes(_routes: &mut crate::controller::RouteSet) {}
+            fn migrations() -> loco_orm::migrate::Migrations {
+                loco_orm::migrate::Migrations::new()
+            }
+            fn models(_models: &mut crate::describe::Models) {
+                LISTED_ON.lock().unwrap().push(current().id());
+            }
+        }
+
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.environment = crate::environment::Environment::Development;
+        super::warn_at_boot::<Checked>(&ctx);
+        let here = current().id();
+        assert!(!LISTED_ON.lock().unwrap().contains(&here));
+        // Both checks still run: one on this thread's runtime, one beside it.
+        tokio::time::timeout(Duration::from_secs(30), async {
+            loop {
+                let listed_on = LISTED_ON.lock().unwrap().clone();
+                if listed_on.contains(&here) && listed_on.iter().any(|id| *id != here) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
     }
 
     #[test]
