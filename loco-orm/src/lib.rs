@@ -44,6 +44,7 @@ extern crate self as loco_orm;
 mod ast;
 #[doc(hidden)]
 pub mod col;
+mod compiled_once;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod hidden;

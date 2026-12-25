@@ -87,7 +87,8 @@ tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "
 trybuild = "1.0.126"
 serde_json = { version = "1.0.154" }
 futures-util = "0.3"
-# Counts the allocations of one thread, for tests/allocations.rs.
+# Counts the allocations of a thread, for tests/alloc_counts.rs and tests/allocations.rs (a
+# counting allocator needs `unsafe`, which is not written here).
 allocation-counter = "0.8.1"
 
 [[bench]]

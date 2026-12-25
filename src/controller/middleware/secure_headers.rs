@@ -205,6 +205,10 @@ impl SecureHeader {
 
 /// The [`SecureHeaders`] layer which wraps around the service and injects
 /// security headers
+/// Headers that the steps around this one, and the server, add to a response:
+/// `x-powered-by`, `x-request-id`, `vary`, `date`.
+const ADDED_AFTER: usize = 4;
+
 #[derive(Clone, Debug)]
 pub struct SecureHeaders {
     headers: Arc<[(HeaderName, HeaderValue)]>,
@@ -225,6 +229,8 @@ impl SecureHeaders {
     /// Adds each header `response` does not have.
     fn add_to(&self, response: &mut Response) {
         let headers = response.headers_mut();
+        // A map that grows moves every header it has.
+        headers.reserve(self.headers.len() + ADDED_AFTER);
         for (k, v) in &*self.headers {
             if headers.contains_key(k) {
                 continue;
@@ -329,6 +335,15 @@ mod tests {
             .unwrap();
         let response = app.oneshot(req).await.unwrap();
         assert_debug_snapshot!(normalize_headers(response.headers()));
+    }
+
+    #[test]
+    fn the_header_map_grows_once() {
+        let layer = SecureHeaders::new(&SecureHeader::default()).unwrap();
+        let mut response = axum::response::IntoResponse::into_response("text");
+        layer.add_to(&mut response);
+        let headers = response.headers();
+        assert!(headers.capacity() >= headers.len() + ADDED_AFTER);
     }
 
     #[tokio::test]

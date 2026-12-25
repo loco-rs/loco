@@ -284,7 +284,12 @@ impl<M: Model, A: Params> StatementCache<M, A> {
                     .collect(),
             )
         };
-        let rows = db.__fetch(statement).await?;
-        rows.iter().map(|row| M::__found(row, 0)).collect()
+        crate::query::load(
+            statement,
+            self.ast.limit,
+            crate::query::listed::Listed::Built,
+            db,
+        )
+        .await
     }
 }

@@ -182,15 +182,19 @@ pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
 /// What [`query`] can read a row into: a model (its columns, in declaration order)
 /// or a tuple of column values, by position.
 #[doc(hidden)]
-pub trait FromRow: Sized {
+pub trait FromRow: Sized + Send + 'static {
     /// Named in `Error::NotFound` and `Error::MultipleRows`.
     const NAME: &'static str;
+    /// Whether reading a row runs the application's callbacks.
+    #[doc(hidden)]
+    const HOOKED: bool = false;
     #[doc(hidden)]
     fn __from_raw(row: &Row) -> Result<Self>;
 }
 
 impl<M: Model> FromRow for M {
     const NAME: &'static str = M::NAME;
+    const HOOKED: bool = <M as Model>::HOOKED;
     fn __from_raw(row: &Row) -> Result<Self> {
         M::__found(row, 0)
     }
@@ -211,6 +215,7 @@ macro_rules! with_values_from_row {
     ($($t:ident $i:tt),+) => {
         impl<M: Model, $($t: RawValue),+> FromRow for WithValues<M, ($($t,)+)> {
             const NAME: &'static str = M::NAME;
+            const HOOKED: bool = <M as Model>::HOOKED;
             fn __from_raw(row: &Row) -> Result<Self> {
                 let start = M::COLUMNS.len();
                 Ok(Self {
@@ -229,7 +234,7 @@ with_values_from_row!(A 0, B 1, C 2, D 3);
 
 /// One value of a raw row: `T` for a column that is never NULL, `Option<T>` otherwise.
 #[doc(hidden)]
-pub trait RawValue: Sized {
+pub trait RawValue: Sized + Send + 'static {
     #[doc(hidden)]
     fn __read(row: &Row, index: usize) -> Result<Self>;
 }
@@ -324,8 +329,13 @@ impl<T: FromRow> RawQuery<T> {
         if self.portable {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
-        let rows = db.__fetch(Statement::raw(self.sql, self.binds)).await?;
-        rows.iter().map(T::__from_raw).collect()
+        let statement = Statement::raw(self.sql, self.binds);
+        if T::HOOKED {
+            // A callback is the application's code: it runs once the statement is over.
+            let rows = db.__fetch(statement).await?;
+            return rows.into_iter().map(|row| T::__from_raw(&row)).collect();
+        }
+        crate::exec::receive::records(statement, None, db, |row| T::__from_raw(&row)).await
     }
 
     /// The first row the statement returns. The text is sent as written: no `LIMIT`

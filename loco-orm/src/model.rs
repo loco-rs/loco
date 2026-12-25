@@ -555,9 +555,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// This row with the given columns set to the given values, in memory only (what
     /// `touch_later` hands back before its `UPDATE` is sent).
     #[doc(hidden)]
-    fn __with_binds(&self, _sets: &[(&'static str, Bind)]) -> Self {
-        self.clone()
+    fn __with_binds(&self, sets: &[(&'static str, Bind)]) -> Self {
+        let mut row = self.clone();
+        for (name, bind) in sets {
+            row.__set_bind(name, bind);
+        }
+        row
     }
+    /// Set one column of this row to `bind`, in memory only.
+    #[doc(hidden)]
+    fn __set_bind(&mut self, _name: &str, _bind: &Bind) {}
 
     /// Whether a column says `#[column(normalize = f)]`.
     #[doc(hidden)]

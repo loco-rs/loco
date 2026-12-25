@@ -1,5 +1,6 @@
 //! PostgreSQL through sqlx.
 
+use std::pin::pin;
 use std::str::FromStr;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
@@ -398,8 +399,45 @@ fn prepare(statement: &Statement) -> Result<Query> {
         .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
 }
 
+/// 2000-01-01, which PostgreSQL counts from, in microseconds since 1970.
+const EPOCH_MICROS: i64 = 946_684_800_000_000;
+
+/// A `timestamptz` without a part below the microsecond, as the server stores it. The driver's own
+/// encoding subtracts two dates to get there.
+struct WholeMicros(i64);
+
+impl WholeMicros {
+    /// Neither a finer part nor a leap second.
+    const fn holds(at: Timestamp) -> bool {
+        let nanos = at.timestamp_subsec_nanos();
+        nanos.is_multiple_of(1_000) && nanos < 1_000_000_000
+    }
+}
+
+impl sqlx::Type<sqlx::Postgres> for WholeMicros {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <Timestamp as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for WholeMicros {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        buf.extend_from_slice(&self.0.to_be_bytes());
+        Ok(sqlx::encode::IsNull::No)
+    }
+
+    fn size_hint(&self) -> usize {
+        8
+    }
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 fn encode(statement: &Statement) -> Result<Query> {
+    use sqlx::Arguments as _;
+
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
     // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
@@ -420,74 +458,77 @@ fn encode(statement: &Statement) -> Result<Query> {
     // Room for every bind up front: the argument buffer then never regrows while binding.
     let mut args = sqlx::postgres::PgArguments::default();
     let size = |b: &Bind| 4 + if let Bind::Text(v) = b { v.len() } else { 16 };
-    sqlx::Arguments::reserve(
-        &mut args,
+    args.reserve(
         statement.binds.len(),
         statement.binds.iter().map(size).sum(),
     );
     let sql = super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?;
-    let mut query: Query = sqlx::query_with(sql, args).persistent(cached);
-    for bind in &statement.binds {
-        query = match bind {
+    // The values go straight into the argument buffer: `Query::bind` moves the whole query, once per value.
+    let mut failed: Option<sqlx::error::BoxDynError> = None;
+    for (at, bind) in statement.binds.iter().enumerate() {
+        let added = match bind {
             Bind::Null(kind) => match kind {
-                LogicalType::Bool => query.bind(None::<bool>),
-                LogicalType::SmallInt => query.bind(None::<i16>),
-                LogicalType::Integer => query.bind(None::<i32>),
-                LogicalType::BigInt => query.bind(None::<i64>),
-                LogicalType::Real => query.bind(None::<f32>),
-                LogicalType::Double => query.bind(None::<f64>),
-                LogicalType::Decimal => query.bind(None::<Decimal>),
+                LogicalType::Bool => args.add(None::<bool>),
+                LogicalType::SmallInt => args.add(None::<i16>),
+                LogicalType::Integer => args.add(None::<i32>),
+                LogicalType::BigInt => args.add(None::<i64>),
+                LogicalType::Real => args.add(None::<f32>),
+                LogicalType::Double => args.add(None::<f64>),
+                LogicalType::Decimal => args.add(None::<Decimal>),
                 LogicalType::Text | LogicalType::Pg(_) | LogicalType::Enum(_) => {
-                    query.bind(None::<String>)
+                    args.add(None::<String>)
                 }
-                LogicalType::Bytes => query.bind(None::<Vec<u8>>),
-                LogicalType::Timestamp => query.bind(None::<Timestamp>),
-                LogicalType::NaiveDateTime => query.bind(None::<NaiveDateTime>),
-                LogicalType::Date => query.bind(None::<Date>),
-                LogicalType::Time => query.bind(None::<Time>),
-                LogicalType::Uuid => query.bind(None::<Uuid>),
-                LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Bytes => args.add(None::<Vec<u8>>),
+                LogicalType::Timestamp => args.add(None::<Timestamp>),
+                LogicalType::NaiveDateTime => args.add(None::<NaiveDateTime>),
+                LogicalType::Date => args.add(None::<Date>),
+                LogicalType::Time => args.add(None::<Time>),
+                LogicalType::Uuid => args.add(None::<Uuid>),
+                LogicalType::Json => args.add(None::<serde_json::Value>),
                 LogicalType::Array(element) => match element {
-                    Element::Bool => query.bind(None::<Vec<bool>>),
-                    Element::SmallInt => query.bind(None::<Vec<i16>>),
-                    Element::Integer => query.bind(None::<Vec<i32>>),
-                    Element::BigInt => query.bind(None::<Vec<i64>>),
-                    Element::Double => query.bind(None::<Vec<f64>>),
-                    Element::Real => query.bind(None::<Vec<f32>>),
-                    Element::Date => query.bind(None::<Vec<Date>>),
-                    Element::Time => query.bind(None::<Vec<Time>>),
-                    Element::Bytes => query.bind(None::<Vec<Vec<u8>>>),
-                    Element::Text | Element::Enum(..) => query.bind(None::<Vec<String>>),
-                    Element::Uuid => query.bind(None::<Vec<Uuid>>),
-                    Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
-                    Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
-                    Element::Decimal => query.bind(None::<Vec<Decimal>>),
-                    Element::Json => query.bind(None::<Vec<serde_json::Value>>),
+                    Element::Bool => args.add(None::<Vec<bool>>),
+                    Element::SmallInt => args.add(None::<Vec<i16>>),
+                    Element::Integer => args.add(None::<Vec<i32>>),
+                    Element::BigInt => args.add(None::<Vec<i64>>),
+                    Element::Double => args.add(None::<Vec<f64>>),
+                    Element::Real => args.add(None::<Vec<f32>>),
+                    Element::Date => args.add(None::<Vec<Date>>),
+                    Element::Time => args.add(None::<Vec<Time>>),
+                    Element::Bytes => args.add(None::<Vec<Vec<u8>>>),
+                    Element::Text | Element::Enum(..) => args.add(None::<Vec<String>>),
+                    Element::Uuid => args.add(None::<Vec<Uuid>>),
+                    Element::NaiveDateTime => args.add(None::<Vec<NaiveDateTime>>),
+                    Element::Timestamp => args.add(None::<Vec<Timestamp>>),
+                    Element::Decimal => args.add(None::<Vec<Decimal>>),
+                    Element::Json => args.add(None::<Vec<serde_json::Value>>),
                 },
             },
-            Bind::Bool(v) => query.bind(*v),
-            Bind::I16(v) => query.bind(*v),
-            Bind::I32(v) => query.bind(*v),
-            Bind::I64(v) => query.bind(*v),
-            Bind::F32(v) => query.bind(*v),
-            Bind::F64(v) => query.bind(*v),
+            Bind::Bool(v) => args.add(*v),
+            Bind::I16(v) => args.add(*v),
+            Bind::I32(v) => args.add(*v),
+            Bind::I64(v) => args.add(*v),
+            Bind::F32(v) => args.add(*v),
+            Bind::F64(v) => args.add(*v),
             // A value with trailing blanks is a `char(n)` lookup the model padded. Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
-            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
-            Bind::Text(v) => query.bind(v.as_str()),
-            Bind::Bytes(v) => query.bind(v.as_slice()),
-            Bind::Timestamp(v) => query.bind(*v),
-            Bind::NaiveDateTime(v) => query.bind(crate::types::whole_micros(*v)),
-            Bind::Date(v) => query.bind(*v),
-            Bind::Time(v) => query.bind(crate::types::whole_micros(*v)),
-            Bind::Uuid(v) => query.bind(*v),
-            Bind::Decimal(v) => query.bind(*v),
-            Bind::Numeric(v) => query.bind(
+            Bind::Text(v) if v.ends_with(' ') => args.add(Untyped(v)),
+            Bind::Text(v) => args.add(v.as_str()),
+            Bind::Bytes(v) => args.add(v.as_slice()),
+            Bind::Timestamp(v) if WholeMicros::holds(*v) => {
+                args.add(WholeMicros(v.timestamp_micros() - EPOCH_MICROS))
+            }
+            Bind::Timestamp(v) => args.add(*v),
+            Bind::NaiveDateTime(v) => args.add(crate::types::whole_micros(*v)),
+            Bind::Date(v) => args.add(*v),
+            Bind::Time(v) => args.add(crate::types::whole_micros(*v)),
+            Bind::Uuid(v) => args.add(*v),
+            Bind::Decimal(v) => args.add(*v),
+            Bind::Numeric(v) => args.add(
                 v.parse::<bigdecimal::BigDecimal>()
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
-            Bind::Json(v) => query.bind(Document(v)),
+            Bind::Json(v) => args.add(Document(v)),
             Bind::Pg(..) | Bind::Enum(..) => {
                 return Err(Error::Configuration(
                     "a PostgreSQL value reached the driver without its cast".to_owned(),
@@ -509,7 +550,7 @@ fn encode(statement: &Statement) -> Result<Query> {
                                 }
                             }
                         }
-                        query.bind(out)
+                        args.add(out)
                     }};
                 }
                 match element {
@@ -543,8 +584,14 @@ fn encode(statement: &Statement) -> Result<Query> {
                 ))
             }
         };
+        if let Err(error) = added {
+            failed = Some(format!("Encoding argument ${} failed: {error}", at + 1).into());
+            break;
+        }
     }
-    Ok(query)
+    // As with `Query::bind`, a value that does not encode fails the statement when it is run.
+    let args = failed.map_or(Ok(args), Err);
+    Ok(sqlx::__query_with_result(sql, args).persistent(cached))
 }
 
 pub(super) async fn fetch<'c, X>(
@@ -555,27 +602,35 @@ pub(super) async fn fetch<'c, X>(
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
+    // The driver collects the rows of `fetch` through one more stream than those of `fetch_optional`.
+    if statement.single {
+        let row = fetch_first(executor, statement, cfg).await?;
+        return Ok(row.into_iter().collect());
+    }
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        super::read_all!(query.fetch(executor))
+    let mut seen = false;
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            super::read_all!(query.fetch(executor), statement.receiver.clone(), |row| {
+                if !std::mem::replace(&mut seen, true) {
+                    warn_unknown_oids(&row);
+                }
+                Row::new(RowInner::Postgres(row)).with_local(local)
+            })
             .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
-    })
+        }),
+    )
     .await;
-    let rows = match sent {
-        Ok(rows) => rows,
-        Err(error) => return Err(rejected.named(error, &statement, cfg).await),
-    };
-    if let Some(first) = rows.first() {
-        warn_unknown_oids(first);
+    match sent {
+        Ok(rows) => Ok(rows),
+        Err(error) => Err(rejected.named(error, &statement, cfg).await),
     }
-    Ok(rows
-        .into_iter()
-        .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
-        .collect())
 }
 
 /// Rails' "unknown OID" warning: a result column of a type this crate does not read natively is
@@ -584,7 +639,15 @@ fn warn_unknown_oids(row: &PgRow) {
     use sqlx::{Column, Row as _, TypeInfo};
     for column in row.columns() {
         let info = column.type_info();
-        let name = info.name().to_ascii_lowercase();
+        let name = info.name();
+        // Runs for every statement that returns rows: nothing is copied for a type of any other name.
+        if !name
+            .get(..3)
+            .is_some_and(|start| start.eq_ignore_ascii_case("reg"))
+        {
+            continue;
+        }
+        let name = name.to_ascii_lowercase();
         let unknown = matches!(
             name.as_str(),
             "regclass"
@@ -678,7 +741,13 @@ pub(super) async fn copy_or_run(
     let sent = super::warnings::watch(
         &cfg.warnings,
         &sql,
-        copy_or_run_inner(conn, plan, &statement, cfg, &mut rejected),
+        pin!(copy_or_run_inner(
+            conn,
+            plan,
+            &statement,
+            cfg,
+            &mut rejected
+        )),
     )
     .await;
     match sent {
@@ -777,46 +846,51 @@ where
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
     let mut ended = true;
-    let result = super::warnings::watch(&cfg.warnings, &sql, async {
-        let mut rows = query.fetch(executor);
-        let mut left = std::pin::pin!(out.closed());
-        loop {
-            // `None`: the receiver left while the server was still working.
-            let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
-                std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
-                ready => ready.map(Some),
-            });
-            let Some(next) = next.await else {
-                ended = rest_ends(&mut rows).await;
-                return Err(crate::error::Error::PoolClosed);
-            };
-            let Some(next) = next else {
-                return Ok(());
-            };
-            let item = match next {
-                Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
-                Err(e) => Err(super::attach(
-                    super::translate_for(e, Dialect::Postgres, read),
-                    &sql,
-                    Some(&binds),
-                )),
-            };
-            // A database error ends the statement; any other leaves its state unknown.
-            ended = !matches!(
-                item,
-                Err(crate::error::Error::ConnectionLost { .. } | crate::error::Error::PoolClosed)
-            );
-            let failed = item.is_err();
-            let gone = out.send(item).await.is_err();
-            if gone && !failed {
-                ended = rest_ends(&mut rows).await;
+    let result = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            let mut rows = query.fetch(executor);
+            let mut left = pin!(out.closed());
+            loop {
+                // `None`: the receiver left while the server was still working.
+                let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
+                    std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
+                    ready => ready.map(Some),
+                });
+                let Some(next) = next.await else {
+                    ended = rest_ends(&mut rows).await;
+                    return Err(crate::error::Error::PoolClosed);
+                };
+                let Some(next) = next else {
+                    return Ok(());
+                };
+                let item = match next {
+                    Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
+                    Err(e) => Err(super::attach(
+                        super::translate_for(e, Dialect::Postgres, read),
+                        &sql,
+                        Some(&binds),
+                    )),
+                };
+                // A database error ends the statement; any other leaves its state unknown.
+                ended = !matches!(
+                    item,
+                    Err(crate::error::Error::ConnectionLost { .. }
+                        | crate::error::Error::PoolClosed)
+                );
+                let failed = item.is_err();
+                let gone = out.send(item).await.is_err();
+                if gone && !failed {
+                    ended = rest_ends(&mut rows).await;
+                }
+                if gone || failed {
+                    // Already reported (or nobody is listening): no warning verdict on top.
+                    return Err(crate::error::Error::PoolClosed);
+                }
             }
-            if gone || failed {
-                // Already reported (or nobody is listening): no warning verdict on top.
-                return Err(crate::error::Error::PoolClosed);
-            }
-        }
-    })
+        }),
+    )
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
@@ -873,18 +947,25 @@ where
     let local = statement.local;
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        query
-            .fetch_optional(executor)
-            .await
-            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
-    })
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            query
+                .fetch_optional(executor)
+                .await
+                .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
+        }),
+    )
     .await;
     let row = match sent {
         Ok(row) => row,
         Err(error) => return Err(rejected.named(error, &statement, cfg).await),
     };
-    Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
+    Ok(row.map(|row| {
+        warn_unknown_oids(&row);
+        Row::new(RowInner::Postgres(row)).with_local(local)
+    }))
 }
 
 pub(super) async fn execute<'c, X>(
@@ -901,22 +982,30 @@ where
     if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
         let text =
             super::statement_text(sql.clone()).map_err(|e| translate(e, Dialect::Postgres))?;
-        let done = super::warnings::watch(&cfg.warnings, &sql, async {
-            sqlx::raw_sql(text)
-                .execute(executor)
-                .await
-                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
-        })
+        let done = super::warnings::watch(
+            &cfg.warnings,
+            &sql,
+            pin!(async {
+                sqlx::raw_sql(text)
+                    .execute(executor)
+                    .await
+                    .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
+            }),
+        )
         .await?;
         return Ok(done.rows_affected());
     }
     let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
-    let sent = super::warnings::watch(&cfg.warnings, &sql, async {
-        read_past(sqlx::Executor::fetch_many(executor, query))
-            .await
-            .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
-    })
+    let sent = super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        pin!(async {
+            read_past(sqlx::Executor::fetch_many(executor, query))
+                .await
+                .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
+        }),
+    )
     .await;
     let done = match sent {
         Ok(done) => done,

@@ -358,6 +358,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
 - The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
 - `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
@@ -375,6 +376,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - On PostgreSQL a read with an order lists the columns as the table has them, not as the struct does, so the database can sort the rows as they are stored. The first such read of a table and set of columns still lists them in the struct's order. The SQL log shows the difference; `to_sql` does not.
 - A request refused with a `4xx` says why in its own log line, at `info`, as in Rails: `error`, `error_details` and `error_causes` with `format: json`. It no longer writes a second event, `controller_error`, at `error`; a `5xx` still does, and so does a `4xx` where the log has no line per request (`compact`, `pretty`, or a level above `info`).
 - The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
+- `resources` and the `pluralize` view helper take singulars and plurals from the rules that also name the tables, which are Rails' own. `people` gives the route names `person`, `new_person` and `edit_person`, `moves` gives `move`. Words Rails has no rule for stay as they are: name the resource with `.name(..)`, or pass `plural`. An app no longer keeps 2 MB of compiled patterns for them.
+- A new PostgreSQL app builds `sha2` optimized in development, as it does the other hashes. Every new connection hashes the password thousands of times, and a request test opens several connections. For an existing app, see step 12 of the upgrade guide.
 
 ## 1.4.0 - 2026-11-30
 
