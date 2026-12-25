@@ -150,11 +150,19 @@ impl Vars {
     ///   exits with status 3.
     /// - When the answer is anything but `y` or `yes`.
     pub async fn confirm(&self, question: &str) -> Result<()> {
+        self.confirm_here(question).await
+    }
+
+    /// Boxed, so that an app does not compile what asking takes.
+    fn confirm_here<'a>(
+        &'a self,
+        question: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
         let terminal = !crate::say::json_mode()
             && std::io::stdin().is_terminal()
             && std::io::stdout().is_terminal();
         // Read on a blocking thread: stdin blocks until the user types.
-        self.confirm_with(question, terminal, async {
+        Box::pin(self.confirm_with(question, terminal, async {
             tokio::task::spawn_blocking(|| {
                 let mut line = String::new();
                 std::io::stdin().read_line(&mut line).map(|_| line)
@@ -162,8 +170,7 @@ impl Vars {
             .await
             .map_err(|err| Error::string(&err.to_string()))?
             .map_err(Error::from)
-        })
-        .await
+        }))
     }
 
     async fn confirm_with(

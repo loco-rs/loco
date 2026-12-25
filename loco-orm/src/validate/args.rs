@@ -29,7 +29,7 @@ pub fn with_message_data<M: Model, R>(
 ) -> R {
     let data = MessageData {
         attribute: crate::error::humanize(column),
-        value: crate::write::unique_value(draft, column),
+        value: crate::write::unique_value(&draft.__core, column),
     };
     f(draft, &data)
 }

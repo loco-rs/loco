@@ -1,5 +1,7 @@
 //! This module contains the core components and traits for building a web
 //! server application.
+pub(crate) mod object;
+
 #[cfg(loco_db)]
 use std::path::Path;
 
@@ -14,6 +16,7 @@ use std::{
 use async_trait::async_trait;
 use axum::{extract::FromRef, Router as AxumRouter};
 use dashmap::DashMap;
+use futures_util::future::BoxFuture;
 
 use crate::error_reporter::ErrorReporter;
 #[cfg(feature = "mailer")]
@@ -802,7 +805,9 @@ pub trait Hooks: Send + 'static {
     where
         Self: Sized,
     {
-        async move { crate::boot::create_app::<Self>(mode, environment, config).await }
+        async move {
+            crate::boot::create_app_of(object::hooks_of::<Self>(), mode, environment, config).await
+        }
     }
 
     /// Start serving the Axum web application on the specified address and
@@ -821,19 +826,7 @@ pub trait Hooks: Send + 'static {
         ctx: &AppContext,
         serve_params: &ServeParams,
     ) -> impl Future<Output = Result<()>> + Send {
-        let ctx = ctx.clone();
-        async move {
-            serve_router(
-                app,
-                &ctx.clone(),
-                serve_params,
-                Box::pin(async move {
-                    ctx.db_scope(|| Self::on_shutdown(&ctx)).await;
-                    crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
-                }),
-            )
-            .await
-        }
+        serve_app(object::hooks_of::<Self>(), app, ctx, serve_params)
     }
 
     /// Override and return `Ok(true)` to provide an alternative logging and
@@ -1012,10 +1005,7 @@ pub trait Hooks: Send + 'static {
     /// particular way.
     #[cfg(loco_db)]
     fn truncate(ctx: &AppContext) -> impl Future<Output = Result<()>> + Send {
-        async move {
-            loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
-            Ok(())
-        }
+        truncate_all(ctx)
     }
 
     /// Seeds the database with initial data from the fixtures under `path`
@@ -1101,6 +1091,37 @@ pub trait Initializer: Sync + Send {
     }
 }
 // </snip>
+
+/// The default [`Hooks::serve`].
+fn serve_app<'a>(
+    hooks: object::AnyApp,
+    app: AxumRouter,
+    ctx: &AppContext,
+    serve_params: &'a ServeParams,
+) -> BoxFuture<'a, Result<()>> {
+    let ctx = ctx.clone();
+    Box::pin(async move {
+        serve_router(
+            app,
+            &ctx.clone(),
+            serve_params,
+            Box::pin(async move {
+                ctx.db_scope(|| hooks.on_shutdown(&ctx)).await;
+                crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
+            }),
+        )
+        .await
+    })
+}
+
+/// The default [`Hooks::truncate`].
+#[cfg(loco_db)]
+fn truncate_all(ctx: &AppContext) -> BoxFuture<'_, Result<()>> {
+    Box::pin(async move {
+        loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
+        Ok(())
+    })
+}
 
 /// Serves `app` until a shutdown signal arrives, then runs `on_shutdown` while
 /// the requests in progress finish.

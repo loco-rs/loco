@@ -128,6 +128,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             #(#docs)*
             #[must_use]
             #[allow(dead_code)]
+            #[inline]
             #vis fn #name #generics (#(#names: #tys),*) #output #where_clause {
                 Self::#hidden(<Self as #krate::Model>::query(), #(#names),*)
             }
@@ -138,6 +139,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             fn #name #t_generics (self, #(#names: #t_tys),*) #t_output #t_where;
         });
         defs.push(quote! {
+            #[inline]
             fn #name #t_generics (self, #(#names: #t_tys),*) #t_output #t_where {
                 <#model>::#hidden(self, #(#names),*)
             }
@@ -173,6 +175,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             #krate::__console_items! {
                 impl #model {
                     #[doc(hidden)]
+                    #[inline]
                     pub fn __console_scopes(
                         __console: &mut #krate::console::model::Registration<'_, Self>,
                     ) {

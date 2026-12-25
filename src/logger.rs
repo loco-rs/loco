@@ -20,7 +20,10 @@ use tracing_subscriber::{
 #[cfg(feature = "cli")]
 use crate::{app::AppContext, environment::Environment};
 use crate::{
-    app::Hooks,
+    app::{
+        object::{hooks_of, AnyApp},
+        Hooks,
+    },
     config,
     instrumentation::format::{LocoFormat, LongLine, Style},
     Error, Result,
@@ -170,21 +173,25 @@ pub(crate) fn batch() -> Option<lines::Batch<Stdout>> {
 /// Fails if cannot initialize logger or set up an appender (in case the option
 /// is enabled)
 pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
-    init_for_app(H::app_name(), config, Extra::default())
+    init_of(hooks_of::<H>(), config)
+}
+
+pub(crate) fn init_of(hooks: AnyApp, config: &config::Logger) -> Result<()> {
+    init_for_app(hooks.app_name(), config, Extra::default())
 }
 
 /// [`init`] for a `cargo loco` command: the app's [`Hooks::log_layers`], and
 /// for the development server the JSON-lines file `cargo loco logs` reads.
 #[cfg(feature = "cli")]
-pub(crate) fn init_for_command<H: Hooks>(ctx: &AppContext, server: bool) -> Result<()> {
+pub(crate) fn init_for_command(hooks: AnyApp, ctx: &AppContext, server: bool) -> Result<()> {
     let dev_log = (server && ctx.environment == Environment::Development)
         .then(|| dev_log_path(&ctx.environment));
     init_for_app(
-        H::app_name(),
+        hooks.app_name(),
         &ctx.config.logger,
         Extra {
             quiet_sql: false,
-            layers: H::log_layers(ctx)?,
+            layers: hooks.log_layers(ctx)?,
             dev_log,
         },
     )
@@ -214,9 +221,13 @@ struct Extra {
 /// # Errors
 /// As [`init`].
 #[cfg(all(loco_db, feature = "cli"))]
-pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bool) -> Result<()> {
+pub(crate) fn init_for_db_command(
+    hooks: AnyApp,
+    config: &config::Logger,
+    verbose: bool,
+) -> Result<()> {
     init_for_app(
-        H::app_name(),
+        hooks.app_name(),
         config,
         Extra {
             quiet_sql: !verbose,
@@ -232,7 +243,7 @@ pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bo
 /// # Errors
 /// As [`init`].
 #[cfg(all(feature = "console", loco_db))]
-pub(crate) fn init_for_console<H: Hooks>(config: &config::Logger) -> Result<()> {
+pub(crate) fn init_for_console(hooks: AnyApp, config: &config::Logger) -> Result<()> {
     let mut config = config.clone();
     if !matches!(
         config.level,
@@ -240,7 +251,7 @@ pub(crate) fn init_for_console<H: Hooks>(config: &config::Logger) -> Result<()> 
     ) {
         config.level = LogLevel::Warn;
     }
-    init::<H>(&config)
+    init_of(hooks, &config)
 }
 
 /// Whether the console lines are coloured: unless `NO_COLOR` is set.
@@ -374,8 +385,16 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
 /// validated [`LogLevel`], so the constructed filter always parses.
 #[must_use]
 pub fn init_env_filter<H: Hooks>(override_filter: Option<&String>, level: &LogLevel) -> EnvFilter {
+    init_env_filter_of(hooks_of::<H>(), override_filter, level)
+}
+
+pub(crate) fn init_env_filter_of(
+    hooks: AnyApp,
+    override_filter: Option<&String>,
+    level: &LogLevel,
+) -> EnvFilter {
     env_filter_for_app(
-        H::app_name(),
+        hooks.app_name(),
         override_filter,
         level,
         false,

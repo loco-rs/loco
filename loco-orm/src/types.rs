@@ -483,6 +483,14 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// decoded value, not the column text).
     #[doc(hidden)]
     const INSPECT: Option<InspectFn> = None;
+    /// The four above, for a column of this type.
+    #[doc(hidden)]
+    const FACTS: TypeFacts = TypeFacts {
+        logical: Self::LOGICAL,
+        encryption: Self::ENCRYPTION,
+        changed: Self::CHANGED,
+        inspect: Self::INSPECT,
+    };
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -508,6 +516,24 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
+    /// Write `bind` into the field `slot`, when it holds a value of this type.
+    #[doc(hidden)]
+    #[inline(always)]
+    fn set_field(slot: &mut Self, bind: &Bind) {
+        if let Some(value) = Self::from_bind(bind) {
+            *slot = value;
+        }
+    }
+}
+
+/// What a column takes from its type; see [`SqlType`].
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct TypeFacts {
+    pub(crate) logical: LogicalType,
+    pub(crate) encryption: Option<EncryptedColumn>,
+    pub(crate) changed: Option<ChangedFn>,
+    pub(crate) inspect: Option<InspectFn>,
 }
 
 /// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
@@ -1098,6 +1124,7 @@ pub struct Id<M, K = i64> {
 
 impl<M, K> Id<M, K> {
     /// Wrap a raw key.
+    #[inline(always)]
     pub const fn new(key: K) -> Self {
         Self {
             key,
@@ -1106,70 +1133,83 @@ impl<M, K> Id<M, K> {
     }
 
     /// The raw key.
+    #[inline(always)]
     pub fn into_inner(self) -> K {
         self.key
     }
 
     /// The raw key, by reference.
+    #[inline(always)]
     pub const fn get(&self) -> &K {
         &self.key
     }
 }
 
 impl<M, K: Clone> Clone for Id<M, K> {
+    #[inline(always)]
     fn clone(&self) -> Self {
         Self::new(self.key.clone())
     }
 }
 impl<M, K: Copy> Copy for Id<M, K> {}
 impl<M, K: PartialEq> PartialEq for Id<M, K> {
+    #[inline(always)]
     fn eq(&self, other: &Self) -> bool {
         self.key == other.key
     }
 }
 impl<M, K: Eq> Eq for Id<M, K> {}
 impl<M, K: PartialOrd> PartialOrd for Id<M, K> {
+    #[inline(always)]
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         self.key.partial_cmp(&other.key)
     }
 }
 impl<M, K: Ord> Ord for Id<M, K> {
+    #[inline(always)]
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.key.cmp(&other.key)
     }
 }
 impl<M, K: Hash> Hash for Id<M, K> {
+    #[inline(always)]
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.key.hash(state);
     }
 }
 impl<M, K: fmt::Debug> fmt::Debug for Id<M, K> {
+    #[inline(always)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Id({:?})", self.key)
     }
 }
 impl<M, K: fmt::Display> fmt::Display for Id<M, K> {
+    #[inline(always)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.key.fmt(f)
     }
 }
 impl<M, K: FromStr> FromStr for Id<M, K> {
     type Err = K::Err;
+    #[inline(always)]
     fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
         K::from_str(s).map(Self::new)
     }
 }
 impl<M, K> From<K> for Id<M, K> {
+    #[inline(always)]
     fn from(key: K) -> Self {
         Self::new(key)
     }
 }
 impl<M, K: Serialize> Serialize for Id<M, K> {
+    #[inline(always)]
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         self.key.serialize(serializer)
     }
 }
 impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
+    #[inline(always)]
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
         K::deserialize(deserializer).map(Self::new)
     }
@@ -1294,14 +1334,28 @@ composite_key_sql_type!((B 1), (B 1, C 2), (B 1, C 2, D 3));
 
 impl<M: 'static, K: SqlType> SqlType for Id<M, K> {
     const LOGICAL: LogicalType = K::LOGICAL;
+    #[inline(always)]
     fn to_bind(&self) -> Bind {
         self.key.to_bind()
     }
+    #[inline(always)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        Ok(K::decode(row, index)?.map(Self::new))
+        match K::decode(row, index) {
+            Ok(Some(key)) => Ok(Some(Self::new(key))),
+            Ok(None) => Ok(None),
+            Err(failed) => Err(failed),
+        }
     }
+    #[inline(always)]
     fn from_bind(bind: &Bind) -> Option<Self> {
-        K::from_bind(bind).map(Self::new)
+        #[allow(
+            clippy::manual_map,
+            reason = "`map` on a type that names the model is one more function per model"
+        )]
+        match K::from_bind(bind) {
+            Some(key) => Some(Self::new(key)),
+            None => None,
+        }
     }
 }
 
@@ -1533,6 +1587,7 @@ impl Nullability for Nullable {
 
 /// Decode a NOT NULL column, naming the model and column on failure.
 #[doc(hidden)]
+#[inline(always)]
 pub fn decode_required<T: SqlType>(
     row: &Row,
     index: usize,
@@ -1552,6 +1607,7 @@ pub fn decode_required<T: SqlType>(
 
 /// Decode a nullable column, naming the model and column on failure.
 #[doc(hidden)]
+#[inline(always)]
 pub fn decode_nullable<T: SqlType>(
     row: &Row,
     index: usize,

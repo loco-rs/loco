@@ -40,6 +40,20 @@ fn an_app_compiles_each_template_and_script_engine_once() {
     assert_eq!(build.len(), 1, "build dependencies of loco-rs: {build:?}");
 }
 
+/// `#[model]` names tables with the inflector, so it starts anew in every build of an app. With
+/// a regular expression per rule, compiling the rules took most of the macro's first run.
+#[test]
+fn the_inflector_of_the_model_macro_has_no_dependencies() {
+    let out = Command::new(env!("CARGO"))
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .args(["tree", "--offline", "-p", "loco-inflector"])
+        .args(["-e", "normal", "--prefix", "none"])
+        .output()
+        .expect("run cargo tree");
+    let tree = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(tree.lines().count(), 1, "{tree}");
+}
+
 /// Every package of a generated app with the features it is built with.
 fn features(app: &str, edges: &str) -> BTreeMap<String, BTreeSet<String>> {
     let out = Command::new(env!("CARGO"))

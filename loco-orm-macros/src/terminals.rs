@@ -20,14 +20,40 @@ pub fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
         }
         crate::args::crate_path(&arg.value)?
     };
+    expand(&p, input)
+}
+
+/// What `#[terminals(crate = p)]` makes of a generated impl, for a macro that writes the impl
+/// itself: the attribute in its output would send the block through the compiler once more.
+pub fn in_place(p: &Tokens, block: Tokens) -> Tokens {
+    syn::parse2(p.clone())
+        .and_then(|p| expand(&p, block))
+        .unwrap_or_else(|error| error.to_compile_error())
+}
+
+/// The type of a terminal over any executor that gives `output`, for a generated method that
+/// hands on the terminal written in loco-orm.
+pub fn run_of(p: &Tokens, output: &Tokens) -> Tokens {
+    quote! {
+        #p::exec::Run<
+            impl ::core::future::IntoFuture<
+                Output = #output,
+                IntoFuture = impl ::core::future::Future<Output = #output>,
+            >,
+            #p::exec::AnyExec,
+        >
+    }
+}
+
+fn expand(p: &syn::Path, input: Tokens) -> syn::Result<Tokens> {
     // Each terminal: its wrapper, then the original renamed (hidden when the wrapper is there).
-    let expand = |attrs: &mut Vec<Attribute>,
-                  vis: &Visibility,
-                  sig: &mut Signature,
-                  block: Option<Block>,
-                  wrap: bool| {
+    let split = |attrs: &mut Vec<Attribute>,
+                 vis: &Visibility,
+                 sig: &mut Signature,
+                 block: Option<Block>,
+                 wrap: bool| {
         let t = Terminal::of(sig)?;
-        let out = wrap.then(|| t.wrapper(attrs, vis, sig, &p, block));
+        let out = wrap.then(|| t.wrapper(attrs, vis, sig, p, block));
         sig.ident = format_ident!("__in_{}", sig.ident);
         if wrap {
             attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("must_use"));
@@ -45,7 +71,7 @@ pub fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
                 {
                     let body = f.sig.asyncness.is_some().then(|| f.block.clone());
                     let vis = f.vis.clone();
-                    let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
+                    let wrapper = split(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
                     items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
                 items.push(item);
@@ -58,7 +84,7 @@ pub fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
             for mut item in block.items.drain(..) {
                 if let TraitItem::Fn(f) = &mut item {
                     let inherited = Visibility::Inherited;
-                    let wrapper = expand(&mut f.attrs, &inherited, &mut f.sig, None, true);
+                    let wrapper = split(&mut f.attrs, &inherited, &mut f.sig, None, true);
                     items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
                 items.push(item);

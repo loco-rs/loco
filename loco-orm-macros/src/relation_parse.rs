@@ -163,6 +163,13 @@ pub enum NestedReject {
     With(Expr),
 }
 
+impl RelationDecl {
+    /// Whether it reads its rows by joining the table of another relation.
+    pub(crate) const fn goes_through(&self) -> bool {
+        self.through.is_some() && !self.disable_joins
+    }
+}
+
 pub struct RelationBody {
     pub(crate) name: Ident,
     pub(crate) target: Type,

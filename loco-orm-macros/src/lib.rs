@@ -20,6 +20,7 @@ mod gen_module;
 mod gen_parts;
 mod gen_relations;
 mod gen_shape;
+#[cfg(test)]
 mod inline_fns;
 mod model;
 mod relation_parse;
@@ -37,7 +38,7 @@ use args::{
 use enums::{db_enum_impl, sti_enum_impl};
 use field_info::{
     bind_at_fn, is_string, opt_u32, parse_validate, FieldInfo, FieldKind, Generate, MorphInfo,
-    MorphTarget, PasswordCost, Rule, SecureDigest, Stamp,
+    MorphTarget, PasswordCost, Rule, RuleNames, SecureDigest, Stamp,
 };
 use field_parse::{
     context_variants, inject_implied_fields, parse_delegated, parse_field, replace_self_type,
@@ -461,6 +462,65 @@ mod tests {
         assert!(default.contains(":: loco_orm"));
     }
 
+    /// What a relation needs beyond its own facts is written once in the ORM, not per relation.
+    #[test]
+    fn a_relation_adds_few_impls() {
+        let impls = |relations: &str| {
+            expand(
+                "",
+                &format!("{relations} pub struct Post {{ pub id: Id<Post> }}"),
+            )
+            .split_whitespace()
+            .filter(|word| *word == "impl")
+            .count()
+        };
+        let (none, one) = (impls(""), impls("#[has_many(comments: Comment)]"));
+        assert!(one - none <= 8, "{} impls for a relation", one - none);
+    }
+
+    /// What a column does by its type is written once in the ORM: a column adds its names and
+    /// types to a model, not the bodies that use them.
+    #[test]
+    fn a_column_adds_few_tokens() {
+        let words = |columns: &str| {
+            expand(
+                "",
+                &format!("pub struct Post {{ pub id: Id<Post>, {columns} }}"),
+            )
+            .split_whitespace()
+            .count()
+        };
+        let one = words("pub title: String,");
+        let two = words("pub title: String, pub body: String,");
+        assert!(two - one <= 340, "{} tokens for a column", two - one);
+    }
+
+    /// What every model does with the database is written in the ORM. A model whose rules and
+    /// relations ask it nothing has no function over an executor and no `async` body: each would
+    /// be type-checked and laid out again in every model.
+    #[test]
+    fn a_plain_model_holds_no_async_body() {
+        for (args, key) in [
+            ("timestamps", "pub id: Id<Post>,"),
+            ("primary_key = none", ""),
+            ("primary_key = none, join_hooks", ""),
+        ] {
+            let out = expand(
+                args,
+                &format!(
+                    "#[belongs_to(author: Author)] pub struct Post {{ {key} \
+                     #[validate(presence)] pub title: String }}"
+                ),
+            );
+            for word in ["async", "Executor"] {
+                assert!(
+                    !out.split_whitespace().any(|w| w == word),
+                    "`{word}` in #[model({args})]"
+                );
+            }
+        }
+    }
+
     /// The same for the attributes a generated model writes on its fields, and for a model with
     /// relations, a lock and a password.
     #[test]
@@ -490,6 +550,66 @@ mod tests {
             let out = expand("crate = my_reexport::orm, params, callbacks", &item);
             assert!(!out.contains("loco_orm"), "{field}: {out}");
         }
+    }
+
+    /// A model of many parts: relations, scopes, a lock, soft deletion, enums, a password.
+    const RICH: &str = "#[belongs_to(owner: Owner, foreign_key = owner_id)] \
+        #[has_many(parts: Part, foreign_key = post_id, dependent = delete)] \
+        #[has_many(tags: Tag, through = parts)] \
+        #[has_one(cover: Cover, foreign_key = post_id)] \
+        #[has_secure_password] \
+        pub struct Post { pub id: Id<Post>, pub owner_id: Id<Owner>, \
+        #[column(decimal(19, 4))] pub price: Decimal, #[column(char = 3)] pub code: Option<String>, \
+        #[column(normalize = squish)] pub title: String, #[column(secure_token)] pub token: String, \
+        #[validate(email, length(minimum = 1), on = publish)] pub email: String, \
+        #[lock_version] pub version: i32, #[soft_delete] pub gone_at: Option<Timestamp>, \
+        #[transient] pub note: String }";
+
+    /// A generated function that is not `#[inline]` is a root of the model's crate: it is compiled
+    /// on every build, called or not.
+    #[test]
+    fn every_generated_function_is_inline() {
+        for (args, item) in [
+            ("", POST),
+            ("params, callbacks, timestamps, to_param = title", RICH),
+        ] {
+            let out: Tokens = expand(args, item).parse().unwrap();
+            assert_eq!(out.to_string(), inline_fns::inline_fns(out).to_string());
+        }
+    }
+
+    /// Wrapping the finders is part of the one expansion. An attribute left in the output sends the
+    /// block through the compiler and back once more for every model, on every build.
+    #[test]
+    fn no_generated_block_is_expanded_again() {
+        for (args, item) in [
+            ("", POST),
+            ("params, callbacks, timestamps, to_param = title", RICH),
+        ] {
+            let out = expand(args, item);
+            assert!(!out.contains(":: terminals"), "{out}");
+        }
+        let out = enums::db_enum_impl(
+            Tokens::new(),
+            "pub enum Status { Draft, Live }".parse().unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains(":: terminals"), "{out}");
+    }
+
+    /// The generated code names the ORM through its two imports. Spelled in full, the path was a
+    /// third of the tokens the compiler reads for a model on every build.
+    #[test]
+    fn a_plain_model_spells_the_crate_path_in_its_imports_only() {
+        let out = expand(
+            "params, callbacks",
+            "#[belongs_to(owner: Owner, foreign_key = owner_id)] \
+             #[has_many(parts: Part, foreign_key = post_id)] \
+             pub struct Post { pub id: Id<Post>, pub owner_id: Id<Owner>, pub title: String }",
+        );
+        assert!(out.contains("use :: loco_orm :: __private as __post_private"));
+        assert_eq!(out.matches("loco_orm").count(), 2, "{out}");
     }
 
     #[test]

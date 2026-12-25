@@ -55,6 +55,7 @@ pub fn accessors(model: &Ident, root: &Tokens, decls: &[AttachedDecl]) -> Tokens
         quote! {
             #[doc = #doc]
             #[must_use]
+            #[inline]
             pub fn #name(&self) -> #root::attachments::#handle<'_, Self> {
                 #root::attachments::#handle::__new(self, #text)
             }

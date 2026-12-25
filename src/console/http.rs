@@ -18,8 +18,8 @@ use tower::ServiceExt;
 
 use super::contain::Refusals;
 use crate::{
-    app::{AppContext, Hooks},
-    boot::{run_app, StartMode},
+    app::{object::AnyApp, AppContext},
+    boot::{run_app_of, StartMode},
 };
 
 /// The largest body a response may have.
@@ -39,10 +39,10 @@ pub(super) struct App {
 }
 
 impl App {
-    pub(super) fn new<H: Hooks>(ctx: AppContext, refusals: Option<Refusals>) -> Self {
+    pub(super) fn new(hooks: AnyApp, ctx: AppContext, refusals: Option<Refusals>) -> Self {
         Self {
             build: Rc::new(move || {
-                let boot = console::wait(run_app::<H>(&StartMode::ServerOnly, ctx.clone()))?;
+                let boot = console::wait(run_app_of(hooks, &StartMode::ServerOnly, ctx.clone()))?;
                 boot.router
                     .ok_or_else(|| console::error("the app has no router"))
             }),

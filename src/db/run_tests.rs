@@ -312,7 +312,12 @@ async fn what_is_not_applied_is_named() {
             "2 migrations are not applied to the database: 1 posts, 2 title_index. Run `cargo \
              loco db migrate`"
         );
-        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::NotOk);
+        assert_eq!(
+            check_unapplied(crate::app::object::hooks_of::<App>(), db)
+                .await
+                .status,
+            CheckStatus::NotOk
+        );
 
         up(db, Migrations::new().add(1, "posts", Posts))
             .await
@@ -322,7 +327,12 @@ async fn what_is_not_applied_is_named() {
 
         up(db, two()).await.unwrap();
         assert_eq!(unapplied_migrations::<App>(db).await.unwrap(), None);
-        assert_eq!(check_unapplied::<App>(db).await.status, CheckStatus::Ok);
+        assert_eq!(
+            check_unapplied(crate::app::object::hooks_of::<App>(), db)
+                .await
+                .status,
+            CheckStatus::Ok
+        );
     })
     .await;
 }
@@ -461,7 +471,11 @@ async fn status_reads_the_recorded_migrations_once() {
         up(db, two()).await.unwrap();
         let (shown, sent) = db
             .scope(async {
-                loco_orm::query_assertions::capture_queries(super::show_status::<App>(db)).await
+                loco_orm::query_assertions::capture_queries(super::show_status(
+                    crate::app::object::hooks_of::<App>(),
+                    db,
+                ))
+                .await
             })
             .await;
         shown.unwrap();
@@ -480,13 +494,17 @@ async fn status_reads_the_recorded_migrations_once() {
 async fn status_fails_after_a_migration_that_stopped_half_way() {
     on_both(async |db| {
         up(db, two()).await.unwrap();
-        super::show_status::<App>(db).await.unwrap();
+        super::show_status(crate::app::object::hooks_of::<App>(), db)
+            .await
+            .unwrap();
         sql(
             db,
             "UPDATE schema_migrations SET dirty = TRUE WHERE version = 2",
         )
         .await;
-        let err = super::show_status::<App>(db).await.unwrap_err();
+        let err = super::show_status(crate::app::object::hooks_of::<App>(), db)
+            .await
+            .unwrap_err();
         assert!(
             err.to_string().contains("migration 2 stopped half way"),
             "{err}"
