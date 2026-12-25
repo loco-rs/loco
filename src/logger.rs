@@ -518,7 +518,8 @@ where
         Format::Rails => fmt::Layer::default()
             .with_ansi(ansi)
             .with_writer(filter::Filtered::new(make_writer))
-            .fmt_fields(filter::FilteredFields)
+            // Its lines are the event's own, and the request's block.
+            .fmt_fields(filter::NoFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
@@ -683,6 +684,38 @@ mod tests {
         });
 
         writer.contents()
+    }
+
+    #[test]
+    fn the_rails_log_formats_no_field_of_a_span() {
+        struct Counted(std::cell::Cell<usize>);
+        impl std::fmt::Debug for Counted {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.set(self.0.get() + 1);
+                f.write_str("counted")
+            }
+        }
+        let formatted = |formats: &[Format]| {
+            let writers = formats.iter().map(|_| BufferWriter::default());
+            let writers: Vec<_> = writers.collect();
+            let layers = formats.iter().zip(&writers);
+            let layers = layers.map(|(format, writer)| init_layer(writer.clone(), format, false));
+            let subscriber = tracing_subscriber::registry().with(layers.collect::<Vec<_>>());
+            let value = Counted(std::cell::Cell::default());
+            tracing::subscriber::with_default(subscriber, || {
+                let span = tracing::info_span!("s", ?value, late = tracing::field::Empty);
+                span.record("late", tracing::field::debug(&value));
+                span.in_scope(|| tracing::info!("said"));
+            });
+            let lines: Vec<_> = writers.iter().map(BufferWriter::contents).collect();
+            (value.0.get(), lines)
+        };
+        let (count, lines) = formatted(&[Format::Rails]);
+        assert_eq!((count, lines), (0, vec!["said\n".to_string()]));
+        // A log beside it still gets them.
+        let (count, lines) = formatted(&[Format::Rails, Format::Compact]);
+        assert_eq!(count, 2);
+        assert!(lines[1].contains("value=counted late=counted"), "{lines:?}");
     }
 
     #[test]
