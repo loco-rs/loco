@@ -3,7 +3,7 @@ source: loco-gen/tests/templates/deployment.rs
 expression: "fs::read_to_string(tree_fs.root.join(\"Dockerfile\")).expect(\"Dockerfile missing\")"
 snapshot_kind: text
 ---
-FROM rust:[version]-slim AS builder
+FROM rust:[version]-slim-trixie AS builder
 
 WORKDIR /usr/src/
 
@@ -19,7 +19,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 RUN cargo build --release
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
 

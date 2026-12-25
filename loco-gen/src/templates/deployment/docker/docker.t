@@ -2,7 +2,7 @@ to: "Dockerfile"
 skip_exists: true
 message: "Dockerfile generated successfully."
 ---
-FROM rust:1.95.0-slim AS builder
+FROM rust:1.95.0-slim-trixie AS builder
 
 WORKDIR /usr/src/
 
@@ -21,7 +21,7 @@ RUN cd frontend && npm install && npm run build
 
 RUN cargo build --release
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
 
