@@ -342,6 +342,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The in-memory cache moves an entry to the end of its LRU order in constant time.
 - HTML views escape text in whole pieces, which makes a page of ordinary text render about a quarter faster. The output is the same.
 - `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
+- Building the schema from the migrations, which every test process does, no longer compiles the inflection rules for tables with a plain `id` key.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
