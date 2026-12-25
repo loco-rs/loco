@@ -9,6 +9,7 @@ use tracing_subscriber::{
 };
 
 use super::{record::RequestRecord, REQUEST_TARGET};
+use crate::logger::late;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
@@ -53,6 +54,7 @@ where
             return record.writer.write_char('\n');
         }
         if self.style != Style::Rails {
+            late::write(ctx);
             return self.inner.format_event(ctx, writer, event);
         }
         let mut fields = Fields::default();

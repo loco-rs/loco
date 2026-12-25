@@ -52,7 +52,6 @@ use std::path::PathBuf;
 use std::process::exit;
 
 use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
-#[cfg(any(debug_assertions, loco_db))]
 use crate::config::Config;
 #[cfg(debug_assertions)]
 use crate::controller;

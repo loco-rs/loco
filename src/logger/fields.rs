@@ -51,17 +51,54 @@ impl<'writer> FormatFields<'writer> for JsonObject {
         current: &'writer mut FormattedFields<Self>,
         fields: &Record<'_>,
     ) -> fmt::Result {
-        let parsed = |text: &str| serde_json::from_str::<Map<String, Value>>(text);
         let mut added = String::new();
         self.format_fields(Writer::new(&mut added), fields)?;
-        if !current.fields.is_empty() {
-            let mut all = parsed(&current.fields).map_err(|_| fmt::Error)?;
-            all.extend(parsed(&added).map_err(|_| fmt::Error)?);
-            added = serde_json::to_string(&all).map_err(|_| fmt::Error)?;
+        if current.fields.is_empty() || current.fields == "{}" {
+            current.fields = added;
+            return Ok(());
         }
-        current.fields = added;
+        if added == "{}" {
+            return Ok(());
+        }
+        let mut names = Names {
+            text: &current.fields,
+            may_be_there: false,
+        };
+        fields.record(&mut names);
+        if !names.may_be_there && current.fields.ends_with('}') {
+            current.fields.pop();
+            current.fields.push(',');
+            current.fields.push_str(&added[1..]);
+            return Ok(());
+        }
+        #[cfg(test)]
+        tests::PARSED.with(|count| count.set(count.get() + 1));
+        let parsed = |text: &str| serde_json::from_str::<Map<String, Value>>(text);
+        let mut all = parsed(&current.fields).map_err(|_| fmt::Error)?;
+        all.extend(parsed(&added).map_err(|_| fmt::Error)?);
+        current.fields = serde_json::to_string(&all).map_err(|_| fmt::Error)?;
         Ok(())
     }
+}
+
+/// Looks for the names of fields in the JSON `text`. One found in a value
+/// counts too: only a name that is nowhere is sure to be new.
+struct Names<'a> {
+    text: &'a str,
+    may_be_there: bool,
+}
+
+impl Visit for Names<'_> {
+    fn record_debug(&mut self, field: &Field, _: &dyn fmt::Debug) {
+        let name = field.name();
+        let name = name.strip_prefix("r#").unwrap_or(name);
+        self.may_be_there |= self.text.contains(name) || !name.bytes().all(is_plain);
+    }
+}
+
+/// Whether a JSON string holds `byte` as it is.
+const fn is_plain(byte: u8) -> bool {
+    byte >= b' ' && byte != b'"' && byte != b'\\'
 }
 
 struct Object<'a> {
@@ -150,8 +187,7 @@ struct Escaped<'a>(&'a mut Vec<u8>);
 
 impl fmt::Write for Escaped<'_> {
     fn write_str(&mut self, text: &str) -> fmt::Result {
-        let plain = |byte: u8| byte >= b' ' && byte != b'"' && byte != b'\\';
-        if text.bytes().all(plain) {
+        if text.bytes().all(is_plain) {
             self.0.extend_from_slice(text.as_bytes());
             return Ok(());
         }
@@ -172,6 +208,11 @@ mod tests {
     };
 
     use super::*;
+
+    thread_local! {
+        /// How many times the fields a span had were parsed on this thread.
+        pub static PARSED: Cell<usize> = const { Cell::new(0) };
+    }
 
     /// Keeps what `F` made of the last span.
     struct Keeps<F>(F, Arc<Mutex<Value>>);
@@ -248,6 +289,8 @@ mod tests {
             "http.uri" = "/a?b=c",
             error,
             later = tracing::field::Empty,
+            r#final = tracing::field::Empty,
+            failed = tracing::field::Empty,
         );
         same(&[
             "text",
@@ -262,9 +305,19 @@ mod tests {
         span.record("later", "now");
         span.record("int", 4);
         same(&["later", "int", "text"]);
+        // The text holds neither name yet: `int` was there.
+        assert_eq!(PARSED.replace(0), 1);
+        span.record("final", tracing::field::debug("a \"b\""));
+        span.record("failed", error);
+        same(&["later", "failed", "failed.sources"]);
+        assert_eq!(PARSED.get(), 0);
+        span.record("final", 2);
+        same(&["final"]);
 
-        let _none = tracing::info_span!("none");
+        let none = tracing::info_span!("none", status = tracing::field::Empty);
         same(&[]);
+        none.record("status", 200);
+        same(&["status"]);
     }
 
     #[test]

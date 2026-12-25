@@ -87,6 +87,21 @@ pub trait MiddlewareLayer {
         Ok(None)
     }
 
+    /// [`MiddlewareLayer::step`] of a middleware that has one only around routes
+    /// drawn in a [`RouteSet`](crate::controller::RouteSet).
+    #[doc(hidden)]
+    fn step_around_drawn(&self) -> Option<Box<dyn steps::Step>> {
+        None
+    }
+
+    /// Whether [`MiddlewareLayer::apply`] only wraps the routes there are, and
+    /// adds none that answers a `PATCH`, `PUT` or `DELETE`. `method_override`
+    /// routes a request twice around one that might.
+    #[doc(hidden)]
+    fn adds_no_action(&self) -> bool {
+        false
+    }
+
     /// Applies the middleware to the given Axum router and returns the modified
     /// router.
     ///

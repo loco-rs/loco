@@ -24,7 +24,10 @@ use axum::{
     routing::Route,
     BoxError, Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
+use futures_util::{
+    future::{BoxFuture, Map},
+    FutureExt as _,
+};
 use tower::{Layer, Service, ServiceExt as _};
 
 use super::MiddlewareLayer;
@@ -33,6 +36,9 @@ use crate::{app::AppContext, Result};
 /// One middleware, borrowed by the requests that pass it.
 pub trait Step: Send + Sync + 'static {
     /// Answers `req`, with [`Next::run`] for what is inside this step.
+    ///
+    /// A step that has nothing to do with the response returns that future as
+    /// it is: one of its own costs every request a box and a poll.
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response>;
 }
 
@@ -63,15 +69,14 @@ impl<'a> Next<'a> {
 impl<'a> Service<Request> for Next<'a> {
     type Response = Response;
     type Error = Infallible;
-    type Future = BoxFuture<'a, Result<Response, Infallible>>;
+    type Future = Map<BoxFuture<'a, Response>, fn(Response) -> Result<Response, Infallible>>;
 
     fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Infallible>> {
         Poll::Ready(Ok(()))
     }
 
     fn call(&mut self, req: Request) -> Self::Future {
-        let response = self.run(req);
-        Box::pin(async move { Ok(response.await) })
+        self.run(req).map(Ok)
     }
 }
 
@@ -144,24 +149,33 @@ thread_local! {
 }
 
 /// Applies `layers`, innermost first, and the step `outermost` around them.
+///
+/// `drawn` says that every route of `app` was drawn in a
+/// [`RouteSet`](crate::controller::RouteSet), whose routes run a form's method
+/// themselves: a request need not be routed twice for `method_override`.
 pub fn mount(
     mut app: AXRouter<AppContext>,
     layers: Vec<Box<dyn MiddlewareLayer>>,
-    outermost: impl Step,
+    outermost: Option<Box<dyn Step>>,
+    mut drawn: bool,
 ) -> Result<AXRouter<AppContext>> {
     // Innermost first, like `layers`.
     let mut steps: Vec<Box<dyn Step>> = Vec::new();
     for layer in layers.into_iter().filter(|layer| layer.is_enabled()) {
-        let step = layer.step()?;
+        let step = match layer.step()? {
+            None if drawn => layer.step_around_drawn(),
+            step => step,
+        };
         if let Some(step) = step {
             steps.push(step);
         } else {
             app = around(app, std::mem::take(&mut steps));
             app = layer.apply(app)?;
+            drawn &= layer.adds_no_action();
         }
         tracing::info!(name = layer.name(), "+middleware");
     }
-    steps.push(Box::new(outermost));
+    steps.extend(outermost);
     Ok(around(app, steps))
 }
 
@@ -195,7 +209,16 @@ mod tests {
         boot::{build_router, BootResult, StartMode},
         config::Config,
         controller::{
-            middleware::{request_id::RequestId, MiddlewareStack},
+            middleware::{
+                catch_panic::CatchPanic,
+                error_pages::ErrorPages,
+                etag::Etag,
+                forgery_protection::{self, ForgeryProtection, Mode},
+                host_authorization::HostAuthorization,
+                logger,
+                request_id::RequestId,
+                MiddlewareStack,
+            },
             scope_requests, RouteSet,
         },
         environment::Environment,
@@ -277,9 +300,14 @@ mod tests {
             stepped("1"),
         ];
         let app = AXRouter::new().route("/", get(|| async { "ok" }));
-        let app = mount(app, innermost_first, Noting("0", order.clone()))
-            .unwrap()
-            .with_state(get_app_context().await);
+        let app = mount(
+            app,
+            innermost_first,
+            Some(Box::new(Noting("0", order.clone()))),
+            true,
+        )
+        .unwrap()
+        .with_state(get_app_context().await);
         let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
         assert_eq!(response.status(), 200);
         assert_eq!(
@@ -356,5 +384,158 @@ mod tests {
             .with_state(get_app_context().await);
         let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
         assert!(response.headers().contains_key("x-request-id"));
+    }
+
+    /// Breaks where a step can: before it has a future, or in it.
+    #[derive(Clone, Copy)]
+    enum Breaks {
+        Never,
+        InCall,
+        InFuture,
+    }
+
+    impl Step for Breaks {
+        fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+            match self {
+                Self::Never => next.run(req),
+                Self::InCall => panic!("broke in the call"),
+                Self::InFuture => Box::pin(async { panic!("broke in the future") }),
+            }
+        }
+    }
+
+    impl MiddlewareLayer for Breaks {
+        fn name(&self) -> &'static str {
+            "breaks"
+        }
+        fn config(&self) -> serde_json::Result<serde_json::Value> {
+            Ok(serde_json::Value::Null)
+        }
+        fn step(&self) -> Result<Option<Box<dyn Step>>> {
+            Ok(Some(Box::new(*self)))
+        }
+        fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+            apply(self, app)
+        }
+    }
+
+    fn header_mode(ctx: &AppContext) -> forgery_protection::Middleware {
+        let config = ForgeryProtection {
+            enable: true,
+            mode: Mode::Header,
+            ..Default::default()
+        };
+        forgery_protection::Middleware::new(config, ctx)
+    }
+
+    /// The middleware that hands on the future of what is inside it when it
+    /// has nothing to do, around a route and around `breaks`.
+    async fn handing_on(breaks: Breaks) -> AXRouter {
+        let ctx = get_app_context().await;
+        let innermost_first: Vec<Box<dyn MiddlewareLayer>> = vec![
+            Box::new(breaks),
+            Box::new(Etag { enable: true }),
+            Box::new(header_mode(&ctx)),
+            Box::new(HostAuthorization::allowing(["example.com"])),
+            Box::new(CatchPanic { enable: true }),
+            Box::new(logger::new(
+                &logger::Config { enable: true },
+                &Environment::Test,
+            )),
+        ];
+        let action = |env: Option<axum::Extension<Environment>>| async move {
+            assert!(env.is_some(), "the logger leaves the environment");
+            ([("etag", "tag")], "ok")
+        };
+        let app = AXRouter::new().route("/", get(action).post(action));
+        let app = mount(app, innermost_first, None, true).unwrap();
+        app.with_state(ctx)
+    }
+
+    #[tokio::test]
+    async fn a_step_that_hands_on_still_acts_when_it_has_work() {
+        let allowed = ("host", "example.com");
+        for (method, headers, status) in [
+            ("GET", vec![allowed], 200),
+            ("GET", vec![("host", "evil.net")], 403),
+            ("GET", vec![], 403),
+            ("GET", vec![allowed, ("if-none-match", "tag")], 304),
+            ("GET", vec![allowed, ("if-none-match", "old")], 200),
+            ("POST", vec![allowed], 200),
+            ("POST", vec![allowed, ("sec-fetch-site", "cross-site")], 403),
+        ] {
+            let mut req = Request::builder().method(method);
+            for (name, value) in &headers {
+                req = req.header(*name, *value);
+            }
+            let app = handing_on(Breaks::Never).await;
+            let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), status, "{method} {headers:?}");
+            if status == 304 {
+                assert_eq!(response.headers()["etag"], "tag");
+            }
+        }
+    }
+
+    /// Writes down the names of the spans that are made.
+    #[derive(Clone, Default)]
+    struct Told(Arc<std::sync::Mutex<Vec<String>>>);
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Told {
+        fn on_new_span(
+            &self,
+            attrs: &tracing::span::Attributes<'_>,
+            _: &tracing::Id,
+            _: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            let name = attrs.metadata().name().to_string();
+            self.0.lock().unwrap().push(name);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_panic_in_a_future_that_was_handed_on_is_answered_and_logged() {
+        use tracing_subscriber::layer::SubscriberExt;
+        for breaks in [Breaks::InCall, Breaks::InFuture] {
+            let told = Told::default();
+            // See `the_log_names_the_setting` of `host_authorization`.
+            let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+            let guard =
+                tracing::subscriber::set_default(tracing_subscriber::registry().with(told.clone()));
+            let req = Request::builder().header("host", "example.com");
+            let app = handing_on(breaks).await;
+            let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+            drop(guard);
+            assert_eq!(response.status(), 500);
+            assert_eq!(*told.0.lock().unwrap(), ["http-request"]);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_step_with_nothing_to_do_makes_no_future() {
+        let ctx = get_app_context().await;
+        let layers: [Box<dyn MiddlewareLayer>; 4] = [
+            Box::new(Etag { enable: true }),
+            Box::new(header_mode(&ctx)),
+            Box::new(HostAuthorization::allowing(["example.com"])),
+            Box::new(ErrorPages::new(&ctx)),
+        ];
+        let allocations = |layer: Box<dyn MiddlewareLayer>| {
+            let app = AXRouter::new().route("/", get(|| async { "ok" }));
+            let app = mount(app, vec![layer], None, true).unwrap();
+            let app: AXRouter = app.with_state(ctx.clone());
+            let req = Request::builder().header("host", "example.com");
+            let req = req.body(Body::empty()).unwrap();
+            let count = allocation_counter::measure(|| {
+                let response = app.oneshot(req).now_or_never().unwrap().unwrap();
+                assert_eq!(response.status(), 200);
+            });
+            count.count_total
+        };
+        let hands_on = allocations(Box::new(Breaks::Never));
+        for layer in layers {
+            let name = layer.name();
+            assert_eq!(allocations(layer), hands_on, "{name}");
+        }
     }
 }

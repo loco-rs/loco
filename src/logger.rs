@@ -2,6 +2,7 @@
 
 mod fields;
 pub mod filter;
+pub(crate) mod late;
 mod lines;
 
 use std::{
@@ -263,6 +264,8 @@ fn colour() -> bool {
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
     filter::install(config.filter_parameters.as_deref());
     let mut layers: Vec<BoxedLayer> = extra.layers;
+    // An app's own layer reads a span's fields where it likes.
+    let ours = layers.is_empty();
     let logging = config.enable || config.file_appender.as_ref().is_some_and(|f| f.enable);
     if logging && let Some(path) = &extra.dev_log {
         layers.extend(dev_log_layer(path));
@@ -350,10 +353,18 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
                 spans: config.spans || matches!(config.format, Format::Rails),
             },
         );
-        tracing_subscriber::registry()
-            .with(layers)
-            .with(env_filter)
-            .init();
+        // A directive may ask for a span's fields; these name targets alone.
+        let late = ours
+            && env_filter
+                .to_string()
+                .parse::<tracing_subscriber::filter::Targets>()
+                .is_ok();
+        let subscriber = tracing_subscriber::registry().with(layers).with(env_filter);
+        if late {
+            subscriber.with(late::LateFields).init();
+        } else {
+            subscriber.init();
+        }
     }
     Ok(())
 }
@@ -526,7 +537,8 @@ where
         Format::Rails => fmt::Layer::default()
             .with_ansi(ansi)
             .with_writer(filter::Filtered::new(make_writer))
-            .fmt_fields(filter::FilteredFields)
+            // Its lines are the event's own, and the request's block.
+            .fmt_fields(filter::NoFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
@@ -691,6 +703,38 @@ mod tests {
         });
 
         writer.contents()
+    }
+
+    #[test]
+    fn the_rails_log_formats_no_field_of_a_span() {
+        struct Counted(std::cell::Cell<usize>);
+        impl std::fmt::Debug for Counted {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.set(self.0.get() + 1);
+                f.write_str("counted")
+            }
+        }
+        let formatted = |formats: &[Format]| {
+            let writers = formats.iter().map(|_| BufferWriter::default());
+            let writers: Vec<_> = writers.collect();
+            let layers = formats.iter().zip(&writers);
+            let layers = layers.map(|(format, writer)| init_layer(writer.clone(), format, false));
+            let subscriber = tracing_subscriber::registry().with(layers.collect::<Vec<_>>());
+            let value = Counted(std::cell::Cell::default());
+            tracing::subscriber::with_default(subscriber, || {
+                let span = tracing::info_span!("s", ?value, late = tracing::field::Empty);
+                span.record("late", tracing::field::debug(&value));
+                span.in_scope(|| tracing::info!("said"));
+            });
+            let lines: Vec<_> = writers.iter().map(BufferWriter::contents).collect();
+            (value.0.get(), lines)
+        };
+        let (count, lines) = formatted(&[Format::Rails]);
+        assert_eq!((count, lines), (0, vec!["said\n".to_string()]));
+        // A log beside it still gets them.
+        let (count, lines) = formatted(&[Format::Rails, Format::Compact]);
+        assert_eq!(count, 2);
+        assert!(lines[1].contains("value=counted late=counted"), "{lines:?}");
     }
 
     #[test]

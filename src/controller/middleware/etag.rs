@@ -65,18 +65,16 @@ struct AnswerNotModified;
 
 impl Step for AnswerNotModified {
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        let ifnm = req.headers().get(IF_NONE_MATCH).cloned();
-        Box::pin(async move { not_modified(ifnm, next.run(req).await) })
+        let Some(ifnm) = req.headers().get(IF_NONE_MATCH).cloned() else {
+            return next.run(req);
+        };
+        Box::pin(async move { not_modified(&ifnm, next.run(req).await) })
     }
 }
 
 /// `response`, or a `304` when the request named its `ETag`.
-fn not_modified(ifnm: Option<HeaderValue>, response: Response) -> Response {
-    let etag_from_response = response.headers().get(ETAG).cloned();
-    if let Some(etag_in_request) = ifnm
-        && let Some(etag_from_response) = etag_from_response
-        && etag_in_request == etag_from_response
-    {
+fn not_modified(ifnm: &HeaderValue, response: Response) -> Response {
+    if response.headers().get(ETAG) == Some(ifnm) {
         // RFC 7232 §4.1: a 304 response must carry the header fields that a
         // 200 would have sent for cache validation. Re-emit the validator and
         // freshness headers from the inner response rather than dropping them.
