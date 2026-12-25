@@ -234,3 +234,19 @@ fn postgres_statements_allocate_little() {
         },
     );
 }
+
+/// SQLite counts its memory under one lock of the process. With the count off, a heap limit that
+/// nothing fits in is no limit.
+#[test]
+fn sqlite_does_not_count_its_memory() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        for sql in [
+            "PRAGMA hard_heap_limit = 1",
+            "CREATE TABLE held AS SELECT zeroblob(100000) AS b",
+        ] {
+            raw::execute(sql).run().on(&db).await.unwrap();
+        }
+    });
+}
