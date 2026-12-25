@@ -16,6 +16,10 @@ pub struct LocalStore {
     root: PathBuf,
 }
 
+/// How much of a file one chunk of a stream holds at most. Every chunk is a trip to a thread that may
+/// block.
+const READ_CHUNK: usize = 64 * 1024;
+
 /// Create new filesystem storage rooted at the current working directory.
 ///
 /// Keys are resolved relative to the process working directory, so a key such
@@ -229,7 +233,7 @@ impl StoreDriver for LocalStore {
         let (_, full) = self.file(path)?;
         let file = tokio::fs::File::open(&full).await?;
         Ok(BytesStream::from_body_stream(
-            tokio_util::io::ReaderStream::new(file),
+            tokio_util::io::ReaderStream::with_capacity(file, READ_CHUNK),
         ))
     }
 
@@ -258,6 +262,23 @@ mod tests {
     use bytes::Bytes;
 
     use super::new_with_prefix;
+
+    #[tokio::test]
+    async fn a_file_is_streamed_in_large_chunks() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .create()
+            .expect("temp dir");
+        let store = new_with_prefix(&tree.root).expect("store");
+        let content = Bytes::from(vec![7; 1024 * 1024]);
+        let path = Path::new("file");
+        store.upload(path, &content).await.expect("upload");
+        let stream = store.get_stream(path).await.expect("stream");
+        let chunks: Vec<_> = futures_util::StreamExt::collect(stream).await;
+        assert!(chunks.len() <= 32, "{}", chunks.len());
+        let chunks: Vec<Bytes> = chunks.into_iter().map(Result::unwrap).collect();
+        assert_eq!(chunks.concat(), content);
+    }
 
     /// A key may not reach outside the store's root through any method.
     #[tokio::test]

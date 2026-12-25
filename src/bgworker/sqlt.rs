@@ -976,12 +976,12 @@ pub async fn enqueue_batch(
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
             let id = Ulid::new().to_string();
-            b.push_bind(id.clone())
-                .push_bind(data.clone())
-                .push_bind(name.to_string())
-                .push_bind(run_at.clone())
+            b.push_bind(&id)
+                .push_bind(data)
+                .push_bind(name)
+                .push_bind(&run_at)
                 .push_bind(None::<i64>)
-                .push_bind(tags_json.clone())
+                .push_bind(&tags_json)
                 .push_bind(priority.unwrap_or(0))
                 .push("'ready'");
             ids.push(id);
