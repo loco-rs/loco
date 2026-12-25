@@ -177,11 +177,7 @@ pub struct Readers {
 /// Rails, the request's line says why, once. The details of a `4xx` may show
 /// what the client sent, so they are only where statements are.
 pub fn readers_of_an_error(server_error: bool) -> Readers {
-    let written = if server_error {
-        tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR)
-    } else {
-        tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
-    };
+    let written = is_line_wanted(server_error);
     CURRENT
         .try_with(|state| {
             let by_line = written && state.collect && state.in_every_log;
@@ -492,8 +488,7 @@ struct Finish {
 impl Finish {
     fn finish(&mut self, status: u16, response: &HeaderMap) {
         self.done = true;
-        let enabled = self.state.collect
-            && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
+        let enabled = self.state.collect && is_line_wanted(status >= 500);
         let mut record = self.state.record();
         record.status = status;
         record.duration_ms = Millis::since(self.started);
@@ -574,6 +569,15 @@ fn method_name(method: &Method) -> Cow<'static, str> {
         Method::HEAD => "HEAD".into(),
         Method::OPTIONS => "OPTIONS".into(),
         _ => method.to_string().into(),
+    }
+}
+
+/// Whether a log takes the event [`emit`] writes, an error for a `5xx`.
+fn is_line_wanted(server_error: bool) -> bool {
+    if server_error {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR)
+    } else {
+        tracing::enabled!(target: "loco_rs::request", tracing::Level::INFO)
     }
 }
 
