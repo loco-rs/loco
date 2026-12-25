@@ -36,14 +36,14 @@ error[E0277]: the trait bound `File: Clone` is not satisfied
    = note: required for `std::ops::Range<File>` to implement `Clone`
    = note: 1 redundant requirement hidden
    = note: required for `loco_orm::Json<std::ops::Range<File>>` to implement `Clone`
-note: required by a bound in `loco_orm::types::SqlType::LOGICAL`
+note: required by a bound in `loco_orm::types::SqlType::FACTS`
   --> $WORKSPACE/loco-orm/src/types.rs
    |
    | pub trait SqlType: Clone + Send + Sync + 'static {
-   |                    ^^^^^ required by this bound in `SqlType::LOGICAL`
+   |                    ^^^^^ required by this bound in `SqlType::FACTS`
 ...
-   |     const LOGICAL: LogicalType;
-   |           ------- required by a bound in this associated constant
+   |     const FACTS: TypeFacts = TypeFacts {
+   |           ----- required by a bound in this associated constant
 
 error[E0277]: the trait bound `File: serde::Serialize` is not satisfied
   --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:25
@@ -247,6 +247,24 @@ error[E0277]: the trait bound `File: serde::Deserialize<'de>` is not satisfied
   = note: required for `std::ops::Range<File>` to implement `serde_core::de::DeserializeOwned`
   = note: required for `loco_orm::Json<std::ops::Range<File>>` to implement `SqlType`
   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `File: Clone` is not satisfied
+  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:25
+   |
+10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `File`
+   |
+   = note: required for `std::ops::Range<File>` to implement `Clone`
+   = note: 1 redundant requirement hidden
+   = note: required for `loco_orm::Json<std::ops::Range<File>>` to implement `Clone`
+note: required by a bound in `loco_orm::types::SqlType::LOGICAL`
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | pub trait SqlType: Clone + Send + Sync + 'static {
+   |                    ^^^^^ required by this bound in `SqlType::LOGICAL`
+...
+   |     const LOGICAL: LogicalType;
+   |           ------- required by a bound in this associated constant
 
 error[E0277]: the trait bound `File: serde::Serialize` is not satisfied
  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:7:1

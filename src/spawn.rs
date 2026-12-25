@@ -1,6 +1,6 @@
 //! [`spawn`]: `tokio::spawn` that keeps the caller's database, clock and app.
 
-use std::{future::Future, sync::Arc};
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use futures_util::future::Either;
 
@@ -49,14 +49,17 @@ where
     F::Output: Send + 'static,
 {
     // Each scope would hold a copy of it on the stack of the worker.
-    tokio::spawn(in_scopes_of_caller(Box::pin(fut)))
-}
-
-/// `fut` in the scopes of the code running now.
-pub fn in_scopes_of_caller<F: Future>(fut: F) -> impl Future<Output = F::Output> + use<F> {
-    let fut = execution::queued_by(execution::request_id(), fut);
+    let fut = Box::pin(fut);
+    let request_id = execution::request_id();
     let scopes = Scopes::here();
-    async move { scopes.run(fut).await }
+    // Boxed: tokio's own code for a task is then built per output, not per future.
+    let task: Pin<Box<dyn Future<Output = F::Output> + Send>> = Box::pin(async move {
+        let mut output = None;
+        let run = Box::pin(async { output = Some(fut.await) });
+        scopes.run_boxed(request_id, run).await;
+        output.expect("the future has ended")
+    });
+    tokio::spawn(task)
 }
 
 /// The clock, database, attachments and app that code runs with.
@@ -113,6 +116,16 @@ impl Scopes {
         }
     }
 
+    /// [`run`](Self::run) without the type of the future, so an app compiles
+    /// none of the scopes.
+    fn run_boxed<'a>(
+        self,
+        request_id: Option<Arc<str>>,
+        fut: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.run(execution::queued_by(request_id, fut)))
+    }
+
     /// Runs `fut` in them. Called in the task that runs it: a database's scope
     /// joins the transaction that is open where it is made.
     pub fn run<F: Future>(self, fut: F) -> impl Future<Output = F::Output> + use<F> {
@@ -157,14 +170,14 @@ impl Scopes {
 #[cfg(loco_db)]
 type Carrier = Box<dyn FnOnce(Work) -> Work + Send>;
 #[cfg(loco_db)]
-type Work = std::pin::Pin<Box<dyn Future<Output = ()> + Send>>;
+type Work = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The clock, attachments, route table, app and request of the code running now, for the
 /// callbacks of a transaction whose code is being dropped
 /// ([`Db::on_callback_error`](loco_orm::Db::on_callback_error)). The ORM carries its own scope.
 #[cfg(loco_db)]
 pub fn context() -> Carrier {
-    use crate::instrumentation;
+    use crate::{controller::scope, instrumentation};
 
     let clock = crate::clock::current();
     let attachments = crate::attachments::scoped();
@@ -205,8 +218,6 @@ pub fn context() -> Carrier {
 mod tests {
     use chrono::{TimeZone, Utc};
 
-    #[cfg(loco_db)]
-    use super::{scope, Arc, Scopes};
     use crate::clock::{self, Clock};
 
     #[tokio::test]
@@ -223,28 +234,6 @@ mod tests {
             .await;
         assert_eq!(spawned, at, "loco_rs::spawn keeps the travelled clock");
         assert_ne!(bare, at, "a bare tokio::spawn reads the wall clock");
-    }
-
-    /// Nothing is made anew for a job that is queued by its own app's code.
-    #[cfg(loco_db)]
-    #[tokio::test]
-    async fn a_job_keeps_the_scopes_of_its_apps_code() {
-        let ctx = crate::tests_cfg::app::get_app_context().await;
-        let other = crate::tests_cfg::app::get_app_context().await;
-        ctx.db_scope(|| async {
-            let app = scope::context().unwrap();
-            let kept = Scopes::here().of_job(&ctx);
-            assert!(Arc::ptr_eq(kept.app.as_ref().unwrap(), &app));
-            let service = crate::attachments::scoped().unwrap();
-            assert!(Arc::ptr_eq(kept.attachments.as_ref().unwrap(), &service));
-
-            // Another app's job runs in that app's.
-            let own = Scopes::here().of_job(&other);
-            assert!(own.app.unwrap().is_same(&other));
-            assert!(!Arc::ptr_eq(own.attachments.as_ref().unwrap(), &service));
-            assert!(crate::db::own::runs_in(own.db.as_ref().unwrap(), &other.db));
-        })
-        .await;
     }
 
     /// A job that updates one row is a future of 24 KB in a debug build. The

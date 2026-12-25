@@ -43,6 +43,7 @@ impl<M> std::fmt::Debug for ColumnRef<M> {
 }
 
 impl<M: Model> ColumnRef<M> {
+    #[inline(always)]
     pub(crate) const fn named(name: &'static str) -> Self {
         Self {
             name,

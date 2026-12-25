@@ -3,10 +3,11 @@
 use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
-    crate_tokens, format_ident, inject_implied_fields, inline_fns, parse_delegated, parse_field,
+    crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
     parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
     DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, ItemStruct, ModelArgs,
-    RelationDecl, RelationKind, Result, Spanned, Stamp, Tokens, Type, Visibility, RESERVED,
+    RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
+    RESERVED,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -370,15 +371,15 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
         },
     );
-    // Every generated function is `#[inline]`: compiled where it is called, not as a root of
-    // the model's crate.
+    // Every generated function is written with `#[inline]`: compiled where it is called, not as a
+    // root of the model's crate. `every_generated_function_is_inline` holds it to that.
     let generated = generator.generate()?;
-    let generated = inline_fns::inline_fns(quote! { #debug #generated });
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
         #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
         #target_aliases
+        #debug
         #generated
     })
 }
@@ -466,6 +467,7 @@ pub fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::P
     });
     quote! {
         impl ::core::fmt::Debug for #model {
+            #[inline]
             fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 let __active = #p::ActiveFilters::<#model>::of();
                 let mut __d = __f.debug_struct(#name);
@@ -513,8 +515,13 @@ pub struct Generator<'a> {
     pub(crate) select_star: bool,
     /// `#[model(alias_attribute(..))]` pairs.
     pub(crate) aliases: Vec<(String, String)>,
-    /// The path of the ORM crate.
+    /// The path of the ORM crate as the attribute gives it.
+    pub(crate) path: Tokens,
+    /// The ORM crate in generated code: a private import beside the model. The code names it
+    /// some six hundred times, and the compiler reads and resolves each path on every build.
     pub(crate) krate: Tokens,
+    /// Its `__private`, likewise.
+    pub(crate) private: Tokens,
     pub(crate) scopes: Vec<(Expr, bool)>,
     pub(crate) default_load: Vec<Ident>,
     pub(crate) default_eager: Vec<Ident>,
@@ -571,6 +578,7 @@ impl<'a> Generator<'a> {
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
+        let alias = |of: &str| format_ident!("__{}_{}", snake, of).into_token_stream();
         let table = args.table.clone().unwrap_or_else(|| {
             let base = if args.singular {
                 snake.clone()
@@ -612,7 +620,9 @@ impl<'a> Generator<'a> {
             enumerate_columns: args.enumerate_columns,
             select_star: args.select_star,
             aliases: args.aliases.clone(),
-            krate: crate_tokens(args.krate.as_ref()),
+            path: crate_tokens(args.krate.as_ref()),
+            krate: alias("orm"),
+            private: alias("private"),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
@@ -693,9 +703,11 @@ impl<'a> Generator<'a> {
         let first_stamp = stamps.first().copied().cloned();
         let timestamp = first_stamp.as_ref().map(|first_stamp| {
             quote! {
+                #[inline]
                 fn __cache_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
                     [#(#p::CacheStamp::cache_stamp(&self.#stamps)),*].into_iter().flatten().max()
                 }
+                #[inline]
                 fn __collection_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
                     #p::CacheStamp::cache_stamp(&self.#first_stamp)
                 }
@@ -716,10 +728,11 @@ impl<'a> Generator<'a> {
                 syn::Expr::Path(path) => quote!(#path()),
                 text => quote!(#p::naming::ModelName::new(#text)),
             };
-            quote! { fn __model_name() -> #p::naming::ModelName { #value } }
+            quote! { #[inline] fn __model_name() -> #p::naming::ModelName { #value } }
         });
         let suffix = x.to_param.as_ref().map(|field| {
             quote! {
+                #[inline]
                 fn __param_suffix(&self) -> ::core::option::Option<::std::string::String> {
                     #p::ParamText::param_text(&self.#field)
                 }
@@ -798,7 +811,12 @@ impl<'a> Generator<'a> {
             .as_ref()
             .map(|root| accessors(self.model, root, self.attached));
         let console = self.console();
+        let (path, orm, private) = (&self.path, &self.krate, &self.private);
         Ok(quote! {
+            #[allow(unused_imports)]
+            use #path as #orm;
+            #[allow(unused_imports)]
+            use #path::__private as #private;
             #model_impl
             #scope_key
             #module
@@ -869,8 +887,7 @@ impl<'a> Generator<'a> {
         let named = self.named_contexts();
         let snakes: Vec<String> = named.iter().map(|n| snake_case(&n.to_string())).collect();
         let indexes: Vec<u32> = (2..).take(named.len()).collect();
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         Some(quote! {
             /// The validation contexts of this model (`on = ..`).
             #[allow(dead_code)]
@@ -884,9 +901,11 @@ impl<'a> Generator<'a> {
             }
 
             impl #p::ValidationContext for #name {
+                #[inline]
                 fn mask(self) -> u64 {
                     1u64 << (self as u32)
                 }
+                #[inline]
                 fn context_name(self) -> #p::ContextName {
                     #p::ContextName::__new(match self {
                         Self::Create => "create",
@@ -900,6 +919,7 @@ impl<'a> Generator<'a> {
                 /// The bit of the context called `name` in this model's numbering (0 when the
                 /// model has no rule in that context).
                 #[doc(hidden)]
+                #[inline]
                 pub fn __mask_of(name: #p::ContextName) -> u64 {
                     match name.__as_str() {
                         "create" => 1,
@@ -918,8 +938,7 @@ impl<'a> Generator<'a> {
     /// in a balanced tree, so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
     /// select must have to be this model's common table expression.
     pub(crate) fn scope_key(&self) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         for byte in self.table.bytes() {

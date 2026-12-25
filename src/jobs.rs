@@ -36,7 +36,7 @@
 //! environment runs it inline or keeps it in an in-memory queue for
 //! assertions. `perform` runs with the app's database in scope.
 
-use std::{any::type_name, future::Future, pin::Pin, sync::Arc, time::Duration};
+use std::{any::type_name, borrow::Cow, future::Future, pin::Pin, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use serde::{de::DeserializeOwned, Serialize};
@@ -394,18 +394,7 @@ impl<J: Job> ConfiguredJob<J> {
         args: &J::Args,
     ) -> impl Future<Output = Result<String>> + Send {
         let job = self.serialize(args);
-        async move {
-            let name = J::job_name();
-            check_listed::<J>(ctx, name)?;
-            let job = job?;
-            let run_at = self.run_at(ctx)?;
-            if self.unique.is_some() && run_at.is_some() {
-                return Err(Error::string(
-                    "a unique job cannot be delayed: use `unique` without `wait` or `wait_until`",
-                ));
-            }
-            self.dispatch(ctx, name, job, run_at).await
-        }
+        self.order().perform_later(ctx, job)
     }
 
     /// Queues one job per entry of `args` with these options. See
@@ -427,63 +416,23 @@ impl<J: Job> ConfiguredJob<J> {
             .iter()
             .map(|args| self.serialize(args))
             .collect::<Result<Vec<_>>>();
-        async move {
-            let name = J::job_name();
-            check_listed::<J>(ctx, name)?;
-            let jobs = jobs?;
-            if self.unique.is_some() {
-                return Err(Error::string(
-                    "`unique` names one job: call `perform_later` for each instead of `perform_all_later`",
-                ));
-            }
-            if jobs.is_empty() {
-                return Ok(Vec::new());
-            }
-            let run_at = self.run_at(ctx)?;
-            if run_at.is_none() && ctx.config.workers.mode == WorkerMode::BackgroundQueue {
-                #[allow(clippy::needless_collect)] // `jobs` moves into the batch
-                let described: Vec<_> = jobs.iter().map(|job| job.describe(name)).collect();
-                let jobs = jobs
-                    .into_iter()
-                    .map(|mut job| (job.data(name, self.queue_name()), job.priority))
-                    .collect();
-                let ids = provider(ctx)?
-                    .submit_batch(
-                        name.to_string(),
-                        Some(self.queue_name().to_string()),
-                        jobs,
-                        tags_of::<J>(),
-                    )
-                    .await?;
-                described
-                    .into_iter()
-                    .for_each(instrumentation::job_enqueued);
-                return Ok(ids);
-            }
-            let mut ids = Vec::with_capacity(jobs.len());
-            for job in jobs {
-                ids.push(self.dispatch(ctx, name, job, run_at).await?);
-            }
-            Ok(ids)
-        }
+        self.order().perform_all_later(ctx, jobs)
     }
 
-    fn queue_name(&self) -> &str {
-        self.queue
-            .as_deref()
-            .or_else(|| J::queue())
-            .unwrap_or(DEFAULT_QUEUE)
+    fn queue_name(&self) -> Cow<'static, str> {
+        let queue = self.queue.clone().map(Cow::Owned);
+        queue.unwrap_or_else(|| Cow::Borrowed(J::queue().unwrap_or(DEFAULT_QUEUE)))
     }
 
-    fn run_at(&self, ctx: &AppContext) -> Result<Option<DateTime<Utc>>> {
-        match self.when {
-            When::Now => Ok(None),
-            When::At(time) => Ok(Some(time)),
-            When::In(delay) => chrono::Duration::from_std(delay)
-                .ok()
-                .and_then(|delay| ctx.clock.now().checked_add_signed(delay))
-                .map(Some)
-                .ok_or_else(|| Error::string("`wait`: the delay is out of range")),
+    fn order(self) -> Order {
+        Order {
+            queue: self.queue_name(),
+            when: self.when,
+            unique: self.unique,
+            name: J::job_name(),
+            type_name: type_name::<J>(),
+            tags: J::tags(),
+            perform: run_queued::<J>,
         }
     }
 
@@ -493,61 +442,6 @@ impl<J: Job> ConfiguredJob<J> {
             request_id: execution::request_id(),
             priority: self.priority.as_ref().map(|of| of(args)),
         })
-    }
-
-    /// Queues or runs one job, as `workers.mode` says.
-    async fn dispatch(
-        &self,
-        ctx: &AppContext,
-        name: &'static str,
-        mut job: Serialized,
-        run_at: Option<DateTime<Utc>>,
-    ) -> Result<String> {
-        let described = job.describe(name);
-        // The id of a job no queue gives one.
-        let own_id = uuid::Uuid::new_v4;
-        match &ctx.config.workers.mode {
-            WorkerMode::BackgroundQueue => {
-                let job = NewJob {
-                    queue: Some(self.queue_name().to_string()),
-                    tags: tags_of::<J>(),
-                    priority: job.priority,
-                    run_at,
-                    unique_key: self.unique.clone(),
-                    ..NewJob::new(name, job.data(name, self.queue_name()))
-                };
-                // Boxed, like `run_inline`: whoever queues a job would otherwise hold the
-                // queue's futures on its stack.
-                let id = Box::pin(provider(ctx)?.submit(job)).await?;
-                instrumentation::job_enqueued(described);
-                Ok(id.unwrap_or_else(|| own_id().to_string()))
-            }
-            WorkerMode::ForegroundBlocking => {
-                instrumentation::job_enqueued(described);
-                let id = own_id().to_string();
-                run_inline(
-                    ctx,
-                    name,
-                    &id,
-                    job.request_id,
-                    scrub::secrets(&job.arguments),
-                    run_with::<J>(ctx, job.arguments),
-                )
-                .await?;
-                Ok(id)
-            }
-            WorkerMode::BackgroundAsync => {
-                instrumentation::job_enqueued(described);
-                let ctx = ctx.clone();
-                let id = own_id();
-                spawn_after_commit(move || {
-                    let unfinished = in_process::add(name, run_at.is_none());
-                    let scopes = Scopes::here();
-                    run_in_process::<J>(ctx, scopes, name, id, job, run_at, unfinished)
-                })?;
-                Ok(id.to_string())
-            }
-        }
     }
 }
 
@@ -576,14 +470,163 @@ impl Serialized {
     }
 }
 
+/// Runs a job on its serialized arguments: [`run_queued`].
+pub(crate) type Perform = for<'a> fn(&'a AppContext, Value) -> Boxed<'a, ()>;
+
+/// A [`ConfiguredJob`] whose job is known by its values, not by its type: how
+/// jobs are queued is compiled here, once, and not in the app for each job.
+struct Order {
+    queue: Cow<'static, str>,
+    when: When,
+    unique: Option<String>,
+    name: &'static str,
+    type_name: &'static str,
+    tags: &'static [&'static str],
+    perform: Perform,
+}
+
+impl Order {
+    fn perform_later(self, ctx: &AppContext, job: Result<Serialized>) -> Boxed<'_, String> {
+        Box::pin(async move {
+            check_listed(ctx, self.name, self.type_name)?;
+            let job = job?;
+            let run_at = self.run_at(ctx)?;
+            if self.unique.is_some() && run_at.is_some() {
+                return Err(Error::string(
+                    "a unique job cannot be delayed: use `unique` without `wait` or `wait_until`",
+                ));
+            }
+            self.dispatch(ctx, job, run_at).await
+        })
+    }
+
+    fn perform_all_later(
+        self,
+        ctx: &AppContext,
+        jobs: Result<Vec<Serialized>>,
+    ) -> Boxed<'_, Vec<String>> {
+        Box::pin(async move {
+            check_listed(ctx, self.name, self.type_name)?;
+            let jobs = jobs?;
+            if self.unique.is_some() {
+                return Err(Error::string(
+                    "`unique` names one job: call `perform_later` for each instead of `perform_all_later`",
+                ));
+            }
+            if jobs.is_empty() {
+                return Ok(Vec::new());
+            }
+            let run_at = self.run_at(ctx)?;
+            if run_at.is_none() && ctx.config.workers.mode == WorkerMode::BackgroundQueue {
+                #[allow(clippy::needless_collect)] // `jobs` moves into the batch
+                let described: Vec<_> = jobs.iter().map(|job| job.describe(self.name)).collect();
+                let jobs = jobs
+                    .into_iter()
+                    .map(|mut job| (job.data(self.name, &self.queue), job.priority))
+                    .collect();
+                let ids = provider(ctx)?
+                    .submit_batch(
+                        self.name.to_string(),
+                        Some(self.queue.to_string()),
+                        jobs,
+                        self.tags(),
+                    )
+                    .await?;
+                described
+                    .into_iter()
+                    .for_each(instrumentation::job_enqueued);
+                return Ok(ids);
+            }
+            let mut ids = Vec::with_capacity(jobs.len());
+            for job in jobs {
+                ids.push(self.dispatch(ctx, job, run_at).await?);
+            }
+            Ok(ids)
+        })
+    }
+
+    fn run_at(&self, ctx: &AppContext) -> Result<Option<DateTime<Utc>>> {
+        match self.when {
+            When::Now => Ok(None),
+            When::At(time) => Ok(Some(time)),
+            When::In(delay) => chrono::Duration::from_std(delay)
+                .ok()
+                .and_then(|delay| ctx.clock.now().checked_add_signed(delay))
+                .map(Some)
+                .ok_or_else(|| Error::string("`wait`: the delay is out of range")),
+        }
+    }
+
+    fn tags(&self) -> Option<Vec<String>> {
+        (!self.tags.is_empty()).then(|| self.tags.iter().map(ToString::to_string).collect())
+    }
+
+    /// Queues or runs one job, as `workers.mode` says.
+    async fn dispatch(
+        &self,
+        ctx: &AppContext,
+        mut job: Serialized,
+        run_at: Option<DateTime<Utc>>,
+    ) -> Result<String> {
+        let (name, perform) = (self.name, self.perform);
+        let described = job.describe(name);
+        // The id of a job no queue gives one.
+        let own_id = uuid::Uuid::new_v4;
+        match &ctx.config.workers.mode {
+            WorkerMode::BackgroundQueue => {
+                let job = NewJob {
+                    queue: Some(self.queue.to_string()),
+                    tags: self.tags(),
+                    priority: job.priority,
+                    run_at,
+                    unique_key: self.unique.clone(),
+                    ..NewJob::new(name, job.data(name, &self.queue))
+                };
+                // Boxed, like `run_inline`: whoever queues a job would otherwise hold the
+                // queue's futures on its stack.
+                let id = Box::pin(provider(ctx)?.submit(job)).await?;
+                instrumentation::job_enqueued(described);
+                Ok(id.unwrap_or_else(|| own_id().to_string()))
+            }
+            WorkerMode::ForegroundBlocking => {
+                instrumentation::job_enqueued(described);
+                let id = own_id().to_string();
+                run_inline(
+                    ctx,
+                    name,
+                    &id,
+                    job.request_id,
+                    scrub::secrets(&job.arguments),
+                    perform(ctx, job.arguments),
+                )
+                .await?;
+                Ok(id)
+            }
+            WorkerMode::BackgroundAsync => {
+                instrumentation::job_enqueued(described);
+                let ctx = ctx.clone();
+                let id = own_id();
+                spawn_after_commit(move || {
+                    let unfinished = in_process::add(name, run_at.is_none());
+                    let scopes = Scopes::here();
+                    run_in_process(ctx, scopes, name, perform, id, job, run_at, unfinished)
+                })?;
+                Ok(id.to_string())
+            }
+        }
+    }
+}
+
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 /// Runs a job on a task of this process, once `run_at` has come. Every job that
 /// waits holds one of these.
-async fn run_in_process<J: Job>(
+#[allow(clippy::too_many_arguments)]
+async fn run_in_process(
     ctx: AppContext,
     scopes: Scopes,
     name: &'static str,
+    perform: Perform,
     id: uuid::Uuid,
     job: Serialized,
     run_at: Option<DateTime<Utc>>,
@@ -604,7 +647,7 @@ async fn run_in_process<J: Job>(
         request_id: job.request_id.as_deref(),
     };
     let secrets = scrub::secrets(&job.arguments);
-    let run = run_with::<J>(&ctx, job.arguments);
+    let run = perform(&ctx, job.arguments);
     let run = in_job_span(name, id, job.request_id.as_ref(), run);
     let run = in_process::run(execution, &ctx.errors, run);
     let run = scrub::with_secrets_of_job(secrets, run);
@@ -669,11 +712,6 @@ fn provider(ctx: &AppContext) -> Result<&Queue> {
         .ok_or(Error::QueueProviderMissing)
 }
 
-fn tags_of<J: Job>() -> Option<Vec<String>> {
-    let tags = J::tags();
-    (!tags.is_empty()).then(|| tags.iter().map(ToString::to_string).collect())
-}
-
 /// What the queue stores for a job: its class, queue and serialized
 /// arguments (Rails' job data), and the id of the request that queues it.
 fn envelope(name: &str, queue: &str, arguments: Value, request_id: Option<&str>) -> Value {
@@ -699,8 +737,9 @@ pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
     map.get(ARGUMENTS)
 }
 
-/// [`envelope_arguments`] taken out of `data`, or `data` itself when it is not an envelope.
-fn into_arguments(mut data: Value) -> Value {
+/// [`envelope_arguments`] taken out of `data`, or `data` itself when it is not an envelope:
+/// Loco 1.x queued bare arguments.
+pub(crate) fn into_arguments(mut data: Value) -> Value {
     if envelope_arguments(&data).is_none() {
         return data;
     }
@@ -719,17 +758,11 @@ pub(crate) fn envelope_request_id(data: &Value) -> Option<&str> {
     data.get(REQUEST_ID).and_then(Value::as_str)
 }
 
-/// Runs `J` on queued `data`: finds its arguments again, then performs. Bare
-/// arguments, as Loco 1.x queued them, are taken as they are.
-pub(crate) fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Boxed<'_, ()> {
-    run_with::<J>(ctx, into_arguments(data))
-}
-
-/// Runs `J` on its serialized arguments.
+/// Runs `J` on its serialized arguments: makes them values again, then performs.
 ///
 /// Boxed here, inside every wrapper: a job's future can be over 100 KB in a
 /// debug build, and each layer around it would copy it on a 2 MB stack.
-fn run_with<J: Job>(ctx: &AppContext, arguments: Value) -> Boxed<'_, ()> {
+pub(crate) fn run_queued<J: Job>(ctx: &AppContext, arguments: Value) -> Boxed<'_, ()> {
     Box::pin(async move {
         let args = J::Args::deserialize_args(arguments).await?;
         J::perform(ctx, args).await
@@ -743,7 +776,7 @@ fn connect<'a, J: Job>(
     queue: &'a Queue,
     ctx: &'a AppContext,
 ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
-    Box::pin(queue.register_job::<J>(ctx))
+    queue.connect_job::<J>(ctx)
 }
 
 /// The job names the app runs: `Hooks::jobs` and the framework's own. Boot
@@ -752,9 +785,9 @@ fn connect<'a, J: Job>(
 struct Listed(Vec<&'static str>);
 
 /// Keeps the names `H` lists, for [`check_listed`].
-pub(crate) fn keep_listed<H: crate::app::Hooks>(ctx: &AppContext) {
+pub(crate) fn keep_listed(hooks: crate::app::object::AnyApp, ctx: &AppContext) {
     let mut jobs = Jobs::new();
-    H::jobs(&mut jobs);
+    hooks.jobs(&mut jobs);
     #[cfg_attr(
         not(any(feature = "mailer", feature = "notifications")),
         allow(unused_mut)
@@ -776,7 +809,7 @@ pub(crate) fn keep_listed<H: crate::app::Hooks>(ctx: &AppContext) {
 
 /// Refuses a job no worker would run, in every `workers.mode`: a job that
 /// works in development and fails in production is found too late.
-fn check_listed<J: Job>(ctx: &AppContext, name: &'static str) -> Result<()> {
+fn check_listed(ctx: &AppContext, name: &str, ty: &str) -> Result<()> {
     let listed = ctx
         .shared_store
         .get_ref::<Listed>()
@@ -784,7 +817,6 @@ fn check_listed<J: Job>(ctx: &AppContext, name: &'static str) -> Result<()> {
     if listed {
         return Ok(());
     }
-    let ty = type_name::<J>();
     let path = ty
         .split_once("::")
         .map_or_else(|| ty.to_string(), |(_, rest)| format!("crate::{rest}"));
@@ -1080,7 +1112,16 @@ pub(crate) mod record_tests {
         };
         let id = uuid::Uuid::new_v4();
         let scopes = Scopes::here();
-        let task = run_in_process::<LargeJob>(ctx, scopes, "large", id, job, None, unfinished);
+        let task = run_in_process(
+            ctx,
+            scopes,
+            "large",
+            run_queued::<LargeJob>,
+            id,
+            job,
+            None,
+            unfinished,
+        );
         assert!(size_of_val(&task) < 1024, "{} bytes", size_of_val(&task));
     }
 
@@ -1110,7 +1151,17 @@ pub(crate) mod record_tests {
             priority: None,
         };
         let (scopes, id) = (Scopes::here(), uuid::Uuid::new_v4());
-        run_in_process::<DueJob>(ctx, scopes, "due", id, job, Some(past), unfinished).await;
+        run_in_process(
+            ctx,
+            scopes,
+            "due",
+            run_queued::<DueJob>,
+            id,
+            job,
+            Some(past),
+            unfinished,
+        )
+        .await;
         assert_eq!(*DUE_STARTED.lock().unwrap(), Some(true));
     }
 

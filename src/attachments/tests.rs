@@ -112,7 +112,7 @@ where
     let ctx = create_context::<App>(&Environment::Test, config)
         .await
         .expect("context");
-    crate::db::cli_migrator::<App>(&ctx.db)
+    crate::db::cli_migrator(crate::app::object::hooks_of::<App>(), &ctx.db)
         .reset()
         .await
         .expect("migrate");
@@ -452,7 +452,10 @@ async fn the_database_scope_finds_its_apps_storage() {
     let ctx = boot().await;
     let other = boot().await;
     for app in [&ctx, &other] {
-        crate::db::cli_migrator::<App>(&app.db).up().await.unwrap();
+        crate::db::cli_migrator(crate::app::object::hooks_of::<App>(), &app.db)
+            .up()
+            .await
+            .unwrap();
     }
     ctx.db
         .scope(async {

@@ -38,12 +38,14 @@ use crate::{Error, Result};
 #[derive(Clone, Default)]
 pub struct RouteTable(Arc<Table>);
 
+type Draw = Box<dyn Fn() -> RouteSet + Send + Sync>;
+
 #[derive(Default)]
 struct Table {
     drawn: OnceLock<Inner>,
     /// What to draw when somebody reads the table, and the host of its URLs.
     /// None: `drawn` is filled, or the table is empty.
-    draw: Option<(fn() -> RouteSet, String)>,
+    draw: Option<(Draw, String)>,
 }
 
 #[derive(Clone, Default)]
@@ -136,10 +138,10 @@ impl RouteTable {
 
     /// The table of what `draw` draws, with `host` as in
     /// [`with_host`](Self::with_host). It is drawn when it is first read.
-    pub(crate) fn lazy(draw: fn() -> RouteSet, host: String) -> Self {
+    pub(crate) fn lazy(draw: impl Fn() -> RouteSet + Send + Sync + 'static, host: String) -> Self {
         Self(Arc::new(Table {
             drawn: OnceLock::new(),
-            draw: Some((draw, host)),
+            draw: Some((Box::new(draw), host)),
         }))
     }
 

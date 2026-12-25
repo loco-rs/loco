@@ -12,7 +12,10 @@ pub struct RuleCx<'a> {
     /// The ORM crate.
     pub(crate) p: &'a Tokens,
     /// `Self::column`.
-    pub(crate) col: &'a Tokens,
+    /// The column's name in a draft.
+    pub(crate) column: &'a str,
+    /// The name errors are filed under.
+    pub(crate) key: &'a Tokens,
     /// The options the rule shares with the others.
     pub(crate) shared: &'a Shared,
 }
@@ -41,7 +44,7 @@ fn pairs(cx: &RuleCx<'_>, list: &syn::MetaList, expected: &str) -> Result<Pairs>
             other => return Err(Error::new(other.span(), expected)),
         };
         if pair.path.is_ident("message") {
-            out.message = Some(message_value(cx.p, cx.col, &pair.value)?);
+            out.message = Some(message_value(cx.p, cx.column, &pair.value)?);
         } else {
             out.pairs.push(pair);
         }
@@ -70,7 +73,7 @@ pub fn length(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
     const EXPECTED: &str = "expected `minimum = n`, `maximum = n`, `is = n`, `within = a..=b`, \
          `too_short = \"..\"`, `too_long = \"..\"`, `wrong_length = \"..\"` or `message = \"..\"`";
     let p = cx.p;
-    let col = cx.col;
+    let (column, key) = (cx.column, cx.key);
     let Meta::List(list) = meta else {
         return Err(Error::new(meta.span(), EXPECTED));
     };
@@ -100,9 +103,9 @@ pub fn length(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
                 });
             }
             "within" | "in_range" => within = Some(bound(p, value)),
-            "too_short" => too_short = Some(message_value(p, col, value)?),
-            "too_long" => too_long = Some(message_value(p, col, value)?),
-            "wrong_length" => wrong_length = Some(message_value(p, col, value)?),
+            "too_short" => too_short = Some(message_value(p, column, value)?),
+            "too_long" => too_long = Some(message_value(p, column, value)?),
+            "wrong_length" => wrong_length = Some(message_value(p, column, value)?),
             _ => return Err(Error::new(pair.span(), EXPECTED)),
         }
     }
@@ -131,8 +134,8 @@ pub fn length(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
     // `message` speaks for every failure; the specific texts only without it.
     let add = |specific: Option<Tokens>| {
         given.message.clone().or(specific).map_or_else(
-            || quote! { __e.add_kind(#col, __k); },
-            |text| quote! { __e.add_kind_with(#col, __k, #text); },
+            || quote! { __e.add_kind_named(#key, __k); },
+            |text| quote! { __e.add_kind_with_named(#key, __k, #text); },
         )
     };
     let (short, long, wrong) = (add(too_short), add(too_long), add(wrong_length));
@@ -162,7 +165,7 @@ pub fn range(
 ) -> Result<Tokens> {
     const EXPECTED: &str = "expected `min = v`, `max = v`, `digits = n` or `message = \"..\"`";
     let p = cx.p;
-    let col = cx.col;
+    let (column, key) = (cx.column, cx.key);
     let given = pairs(cx, list, EXPECTED)?;
     let none = quote!(::core::option::Option::None);
     let (mut min, mut max, mut digits) = (none.clone(), none, None);
@@ -181,9 +184,8 @@ pub fn range(
         let value = bound(p, &pair.value);
         *slot = quote!(::core::option::Option::Some(&(#value)));
     }
-    let add =
-        quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
-    let add = add_valued(p, col, &add_with(col, &add, given.message));
+    let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind_named(#key, __k); } };
+    let add = add_valued(p, column, &add_with(key, &add, given.message));
     match (digits, decimal) {
         (Some(d), Err(message)) => Err(Error::new(d.span(), message)),
         (Some(d), Ok(())) => {
@@ -245,10 +247,10 @@ fn number_literal(value: &Expr, expected: &str) -> Result<()> {
 }
 
 /// `add_kind`, or `add_kind_with` for a rule with a message of its own.
-fn add_kind(col: &Tokens, message: Option<Tokens>) -> Tokens {
+fn add_kind(key: &Tokens, message: Option<Tokens>) -> Tokens {
     message.map_or_else(
-        || quote! { __e.add_kind(#col, __k); },
-        |text| quote! { __e.add_kind_with(#col, __k, #text); },
+        || quote! { __e.add_kind_named(#key, __k); },
+        |text| quote! { __e.add_kind_with_named(#key, __k, #text); },
     )
 }
 
@@ -259,7 +261,7 @@ pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
          `less_than`, `less_than_or_equal_to`, `other_than`, `in_range = a..=b`, `odd`, `even`, \
          `only_integer`, `only_numeric` or `message = \"..\"`";
     let p = cx.p;
-    let col = cx.col;
+    let (column, key) = (cx.column, cx.key);
     let given = match meta {
         Meta::List(list) => pairs(cx, list, EXPECTED)?,
         _ => Pairs {
@@ -315,7 +317,7 @@ pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
     }
     bounds.sort_by_key(|(rank, _)| *rank);
     let bounds = bounds.iter().map(|(_, bound)| bound);
-    let add = add_kind(col, given.message);
+    let add = add_kind(key, given.message);
     Ok(quote! {
         for (__k, __number) in #p::validate::numeric_errors(
             __v,
@@ -329,7 +331,7 @@ pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
             #add
             // Rails' errors carry the number compared, or the value that is none.
             if let ::core::option::Option::Some(__val) = __number.or_else(|| {
-                #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col))
+                #p::__private::unique_value(&__d.__core, #column)
             }) {
                 __e.attempted_since(__at, &__val);
                 __e.with_last_value(__val);
@@ -343,7 +345,7 @@ pub fn comparison(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
     const EXPECTED: &str = "expected one of `greater_than`, `greater_than_or_equal_to`, \
          `equal_to`, `less_than`, `less_than_or_equal_to` or `other_than` to be supplied";
     let p = cx.p;
-    let col = cx.col;
+    let (column, key) = (cx.column, cx.key);
     let Meta::List(list) = meta else {
         return Err(Error::new(meta.span(), EXPECTED));
     };
@@ -352,7 +354,7 @@ pub fn comparison(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
         return Err(Error::new(list.span(), EXPECTED));
     }
     given.pairs.sort_by_key(|pair| compare_rank(&pair.path));
-    let add = add_kind(col, given.message);
+    let add = add_kind(key, given.message);
     let mut checks = Vec::new();
     for pair in &given.pairs {
         let Some(rank) = compare_rank(&pair.path) else {
@@ -385,7 +387,7 @@ pub fn comparison(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
         }
         if __e.len() > __at {
             if let ::core::option::Option::Some(__val) =
-                #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col))
+                #p::__private::unique_value(&__d.__core, #column)
             {
                 __e.valued_since(__at, &__val);
             }
@@ -414,7 +416,7 @@ pub fn acceptance(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
             one => vec![one],
         });
     }
-    let add = add_kind(cx.col, given.message);
+    let add = add_kind(cx.key, given.message);
     // NULL is a box that was not shown: it passes unless `allow_nil = false`.
     let null_fails = cx.shared.allow_nil == Some(false);
     let refused = accept.map_or_else(

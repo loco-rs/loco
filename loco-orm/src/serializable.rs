@@ -779,7 +779,10 @@ pub(crate) mod ser {
     use serde::ser::SerializeMap;
     use serde::{Serialize, Serializer};
 
-    use crate::load::{JoinedNested, Load, LoadSet, LooseMark, Relation, Seeded, StrictMark};
+    use crate::load::{
+        CountName, Include, JoinedNested, Load, LoadSet, LooseMark, Relation, Seeded, StrictMark,
+        WithCount,
+    };
     use crate::model::Model;
 
     /// One loaded thing as a field of the serialized record (a relation by its name); a value an
@@ -796,6 +799,32 @@ pub(crate) mod ser {
     impl<M: Model, I: Relation<Source = M>> SerHead<M> for Seeded<I> {
         fn __ser<S: SerializeMap>(_: &<Self as Load<M>>::Value, _: &mut S) -> Result<(), S::Error> {
             Ok(())
+        }
+    }
+
+    /// A relation is a field named after it.
+    impl<R: Relation, N: LoadSet<R::Target>> SerHead<R::Source> for Include<R, N>
+    where
+        <Self as Load<R::Source>>::Value: Serialize,
+    {
+        #[inline]
+        fn __ser<S: SerializeMap>(
+            value: &<Self as Load<R::Source>>::Value,
+            map: &mut S,
+        ) -> Result<(), S::Error> {
+            map.serialize_entry(R::NAME, value)
+        }
+    }
+
+    /// A count is a field named by its alias, or `<relation>_count` unless a column of that name
+    /// is there already.
+    impl<R: Relation, A: CountName> SerHead<R::Source> for WithCount<R, A> {
+        #[inline]
+        fn __ser<S: SerializeMap>(value: &i64, map: &mut S) -> Result<(), S::Error> {
+            match A::key(R::COUNT_KEY) {
+                Some(key) => map.serialize_entry(key, value),
+                None => Ok(()),
+            }
         }
     }
 

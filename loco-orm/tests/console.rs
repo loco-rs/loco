@@ -636,3 +636,44 @@ fn a_write_sends_the_statements_of_the_app() {
     let (update, ..) = same!(Watched, "Watched");
     assert_eq!(update.len(), 3, "{update:?}");
 }
+
+/// A script sees each model's record as a type of its own.
+#[test]
+fn a_record_names_its_model() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let db = runtime.block_on(common::sqlite());
+    let id = "INTEGER PRIMARY KEY AUTOINCREMENT";
+    for table in ["notes", "watcheds"] {
+        let sql = format!("CREATE TABLE {table} (id {id}, body TEXT NOT NULL)");
+        runtime
+            .block_on(async { raw::execute(&sql).run().on(&db).await })
+            .unwrap();
+    }
+    let mut engine = console::engine();
+    Note::register(&mut engine);
+    Watched::register(&mut engine);
+    let console = ConsoleRuntime::new(runtime.handle().clone(), db);
+    console.enter(|| {
+        for script in [
+            r#"type_of(Note::create(#{ body: "a" })) == "Note""#,
+            r#"type_of(Watched::create(#{ body: "a" })) == "Watched""#,
+        ] {
+            check(&engine, script);
+        }
+    });
+}
+
+/// An app compiles these again whenever a model changes, for each of its models: what does not
+/// depend on the model's fields belongs in the crate.
+#[test]
+#[cfg(all(target_os = "linux", debug_assertions))]
+fn a_model_adds_few_functions_to_the_console() {
+    let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+    let functions = program
+        .split(|byte| *byte == 0)
+        .filter_map(|name| std::str::from_utf8(name).ok())
+        .filter(|name| name.starts_with("_ZN") || name.starts_with("_R"))
+        .filter(|name| name.contains("7console5model") && name.contains("4Note"))
+        .count();
+    assert!((1..=130).contains(&functions), "{functions} functions");
+}

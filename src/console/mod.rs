@@ -19,7 +19,7 @@ pub use runner::{run_script, runner, runner_source};
 pub use session::Mode;
 
 use crate::{
-    app::{AppContext, Hooks},
+    app::{object::AnyApp, AppContext},
     cli::{
         output::{CliError, ExitCode, OutputFormat},
         Audit, Reply,
@@ -49,7 +49,8 @@ async fn on_console_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'st
 /// Ends with exit code 3 when the session refused anything, so a piped script
 /// does not look as if all of it ran. With `audit`, every line is recorded
 /// before it runs.
-pub async fn console<H: Hooks>(
+pub async fn console(
+    hooks: AnyApp,
     ctx: AppContext,
     mode: Mode,
     limit: Option<usize>,
@@ -58,7 +59,7 @@ pub async fn console<H: Hooks>(
     let limit = limit.map(all_when_0);
     let prepared = Prepared::new(ctx, mode).await?;
     let binary = reload::Binary::current();
-    on_console_thread(move || repl::run::<H>(prepared, limit, binary.as_ref(), audit.as_ref()))
+    on_console_thread(move || repl::run(hooks, prepared, limit, binary.as_ref(), audit.as_ref()))
         .await?
 }
 
@@ -73,7 +74,8 @@ struct Evaluated {
 }
 
 /// `cargo loco eval '<expression>'`: evaluates once and prints the value.
-pub async fn eval<H: Hooks>(
+pub async fn eval(
+    hooks: AnyApp,
     ctx: AppContext,
     source: String,
     mode: Mode,
@@ -84,7 +86,7 @@ pub async fn eval<H: Hooks>(
     let prepared = Prepared::new(ctx, mode).await?;
     // Script values stay on their thread; what is printed leaves it.
     let result = on_console_thread(move || {
-        let mut session = prepared.session::<H>();
+        let mut session = prepared.session(hooks);
         let done = session.eval(&source, |engine, value| match format {
             OutputFormat::Json => json_rows(engine, value, limit),
             OutputFormat::Text => {

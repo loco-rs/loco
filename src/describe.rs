@@ -10,7 +10,10 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use crate::{
-    app::Hooks,
+    app::{
+        object::{hooks_of, AnyApp},
+        Hooks,
+    },
     controller::routing::{Endpoint, RouteTable},
 };
 
@@ -57,6 +60,7 @@ impl Models {
 
     /// Adds the model `M`. Registering the same model twice is a no-op.
     #[cfg(all(feature = "console", loco_db))]
+    #[inline(always)]
     pub fn register<M>(&mut self) -> &mut Self
     where
         M: loco_orm::Model + loco_orm::console::ConsoleRegister,
@@ -75,6 +79,7 @@ impl Models {
     }
 
     #[cfg(loco_db)]
+    #[inline(always)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
         self.add_model(&ModelTable {
             path: std::any::type_name::<M>(),
@@ -343,18 +348,26 @@ pub struct AppDescription {
 /// The models of `H`.
 #[must_use]
 pub fn models<H: Hooks>() -> Models {
+    models_of(hooks_of::<H>())
+}
+
+pub(crate) fn models_of(hooks: AnyApp) -> Models {
     let mut models = Models::new();
-    H::models(&mut models);
+    hooks.models(&mut models);
     models
 }
 
 /// Describes the app `H`.
 #[must_use]
 pub fn describe<H: Hooks>() -> AppDescription {
+    describe_of(hooks_of::<H>())
+}
+
+pub(crate) fn describe_of(hooks: AnyApp) -> AppDescription {
     let mut jobs = crate::jobs::Jobs::new();
-    H::jobs(&mut jobs);
+    hooks.jobs(&mut jobs);
     let mut tasks = crate::task::Tasks::default();
-    H::tasks(&mut tasks);
+    hooks.tasks(&mut tasks);
     let mut tasks: Vec<_> = tasks
         .list()
         .into_iter()
@@ -366,10 +379,10 @@ pub fn describe<H: Hooks>() -> AppDescription {
     tasks.sort_by(|a, b| a.name.cmp(&b.name));
 
     AppDescription {
-        app: H::app_name(),
+        app: hooks.app_name(),
         #[cfg(loco_db)]
-        models: models::<H>().entries,
-        routes: RouteTable::from_routes(&crate::boot::drawn_routes::<H>())
+        models: models_of(hooks).entries,
+        routes: RouteTable::from_routes(&crate::boot::drawn_routes_of(hooks))
             .routes()
             .iter()
             .map(|r| RouteDescription {

@@ -5,7 +5,7 @@ use crate::{format_ident, quote, FieldKind, Generator, IdentExt, MorphInfo, Rela
 impl Generator<'_> {
     pub(crate) fn changes(&self) -> Tokens {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -15,6 +15,7 @@ impl Generator<'_> {
             setters.push(quote! {
                 /// Assign a value object to every column it maps (Rails `customer.address = value`).
                 #[must_use]
+                #[inline]
                 pub fn compose<V: #krate::ComposedWrite<#model>>(self, value: &V) -> Self {
                     Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(value)))
                 }
@@ -22,6 +23,7 @@ impl Generator<'_> {
                 /// Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
                 /// (Rails `customer.address = nil`). No converter runs.
                 #[must_use]
+                #[inline]
                 pub fn compose_none<V: #krate::ComposedNil<#model>>(self) -> Self {
                     Self(self.0.__parts(<V as #krate::ComposedNil<#model>>::nil()))
                 }
@@ -29,6 +31,7 @@ impl Generator<'_> {
                 /// Assign what the aggregate's converter makes of `input` (Rails `converter:` on
                 /// a value that is not the value object).
                 #[must_use]
+                #[inline]
                 pub fn compose_from<V: #krate::Convert<#model, In>, In>(self, input: In) -> Self {
                     let value = <V as #krate::Convert<#model, In>>::convert(input);
                     Self(self.0.__parts(#krate::ComposedWrite::<#model>::decompose(&value)))
@@ -37,6 +40,7 @@ impl Generator<'_> {
                 /// [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
                 /// converter may answer nil: nil writes every mapped column NULL.
                 #[must_use]
+                #[inline]
                 pub fn compose_from_nil<V: #krate::ConvertNil<#model, In>, In>(self, input: In) -> Self {
                     match <V as #krate::ConvertNil<#model, In>>::convert(input) {
                         ::core::option::Option::Some(value) => {
@@ -52,6 +56,7 @@ impl Generator<'_> {
                 /// Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
                 /// reference and its target, or a decimal column and a `DecimalInput`.
                 #[must_use]
+                #[inline]
                 pub fn set<K, V, W>(self, key: K, value: V) -> Self
                 where
                     K: #krate::write::ChangeKey<#model, V, W>,
@@ -63,6 +68,7 @@ impl Generator<'_> {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
                 #[must_use]
+                #[inline]
                 pub fn set_some<C, V>(self, _column: C, value: ::core::option::Option<V>) -> Self
                 where
                     C: #p::Column<Model = #model> + #p::Settable,
@@ -93,16 +99,16 @@ impl Generator<'_> {
                     return quote! {};
                 }
                 quote! {
-                    impl #p::Settable for #module::__col::#ident {}
-                    impl #p::Assignable for #module::__col::#ident {}
+                    impl #p::Settable for #module::#ident {}
+                    impl #p::Assignable for #module::#ident {}
                 }
             })
             .chain(self.transients.iter().map(|f| {
                 let ident = &f.ident;
                 let forced = format!("~~{}", f.ident.unraw());
                 quote! {
-                    impl #p::Settable for #module::__col::#ident {}
-                    impl #p::Virtual for #module::__col::#ident {
+                    impl #p::Settable for #module::#ident {}
+                    impl #p::Virtual for #module::#ident {
                         const FORCED: &'static str = #forced;
                     }
                 }
@@ -115,6 +121,7 @@ impl Generator<'_> {
                     /// (`update_counters`, `increment_counter`) do; `update_all` leaves it
                     /// alone otherwise.
                     #[must_use]
+                    #[inline]
                     pub fn bump_lock_version(self) -> Self {
                         Self(self.0.__bump_lock())
                     }
@@ -122,6 +129,7 @@ impl Generator<'_> {
                     /// Leave the lock version where it is in this `update_all`: Rails' string
                     /// form (`update_all("hits = hits + 1")`) does not move it, its hash form does.
                     #[must_use]
+                    #[inline]
                     pub fn keep_version(self) -> Self {
                         Self(self.0.keep_version())
                     }
@@ -140,6 +148,7 @@ impl Generator<'_> {
                         /// read with (Rails `record.lock_version = n; record.save`): the write is
                         /// `Error::Stale` unless the row holds `n`.
                         #[must_use]
+                        #[inline]
                         pub fn expect_lock_version(self, version: i64) -> Self {
                             Self(self.0.__expect_lock(version))
                         }
@@ -151,31 +160,26 @@ impl Generator<'_> {
             quote! {
                 /// Run the rules of this context as well (Rails `save(context: :name)`).
                 #[must_use]
+                #[inline]
                 pub fn context(self, context: #ctx_enum) -> Self {
                     Self(self.0.__context(#p::ValidationContext::mask(context)))
                 }
             }
         });
-        let update_extra = (self.has_rules() || self.callbacks).then(|| {
-            quote! {
-                #context_fn
-
-                /// Like `validate`, and also the rules that query the database
-                /// (`unique`), on `db`.
-                pub async fn validate_with<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<()> {
-                    self.0.__in_validate_with(db).await
-                }
-            }
-        });
+        let run = crate::terminals::run_of(p, &quote!(#p::Result<()>));
         let update = (self.writable && self.has_key() && (self.has_rules() || self.callbacks))
             .then(|| {
                 quote! {
-                    #[#p::terminals(crate = #p)]
                     impl #changes<#p::OneRow> {
-                        #update_extra
+                        #context_fn
+
+                        /// Like `validate`, and also the rules that query the database
+                        /// (`unique`), on `db`.
+                        #[inline]
+                        #[track_caller]
+                        pub fn validate_with(&self) -> #run {
+                            self.0.validate_with()
+                        }
                     }
                 }
             });
@@ -184,20 +188,24 @@ impl Generator<'_> {
                 type Model = #model;
                 type Rows = T;
 
+                #[inline]
                 fn __wrap(changes: #p::Changes<#model, T>) -> Self {
                     Self(changes)
                 }
 
+                #[inline]
                 fn __unwrap(self) -> #p::Changes<#model, T> {
                     self.0
                 }
 
+                #[inline]
                 fn __inner(&self) -> &#p::Changes<#model, T> {
                     &self.0
                 }
             }
 
             impl<T> ::core::convert::From<#changes<T>> for #p::Changes<#model, T> {
+                #[inline]
                 fn from(changes: #changes<T>) -> Self {
                     changes.0
                 }
@@ -208,12 +216,14 @@ impl Generator<'_> {
             #vis struct #changes<T>(#p::Changes<#model, T>);
 
             impl<T> ::core::clone::Clone for #changes<T> {
+                #[inline]
                 fn clone(&self) -> Self {
                     Self(::core::clone::Clone::clone(&self.0))
                 }
             }
 
             impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
+                #[inline]
                 fn from(changes: #p::Changes<#model, T>) -> Self {
                     Self(changes)
                 }
@@ -237,8 +247,7 @@ impl Generator<'_> {
     // -- LoadedPost<L> ---------------------------------------------------------
 
     pub(crate) fn loaded(&self) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -268,6 +277,7 @@ impl Generator<'_> {
                 let count_name = format_ident!("{}_count", name.unraw());
                 let count_has = format_ident!("__count_{}", name.unraw());
                 accessors.push(quote! {
+                    #[inline]
                     pub fn #count_name<I, W>(&self) -> i64
                     where
                         L: #p::SameSet<#model, Me = W>,
@@ -279,6 +289,7 @@ impl Generator<'_> {
             }
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {
+                    #[inline]
                     pub fn #name<I, W>(&self) -> &[#item]
                     where
                         L: #p::SameSet<#model, Me = W>,
@@ -288,6 +299,7 @@ impl Generator<'_> {
                     }
                 },
                 RelationKind::BelongsTo if !nullable_key => quote! {
+                    #[inline]
                     pub fn #name<I, W>(&self) -> &#item
                     where
                         L: #p::SameSet<#model, Me = W>,
@@ -297,6 +309,7 @@ impl Generator<'_> {
                     }
                 },
                 _ => quote! {
+                    #[inline]
                     pub fn #name<I, W>(&self) -> ::core::option::Option<&#item>
                     where
                         L: #p::SameSet<#model, Me = W>,
@@ -313,6 +326,7 @@ impl Generator<'_> {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
                 accessors.push(quote! {
+                    #[inline]
                     pub fn #name<I, W>(&self) -> <<W as #module::#has<I>>::Item as #p::MorphView>::View<'_>
                     where
                         L: #p::SameSet<#model, Me = W>,
@@ -327,6 +341,7 @@ impl Generator<'_> {
 
         accessors.push(quote! {
             /// The count a `with_count_as::<A, _, _>(..)` loaded under the marker `A`.
+            #[inline]
             pub fn count_as<A, I, W>(&self) -> i64
             where
                 L: #p::SameSet<#model, Me = W>,
@@ -337,19 +352,40 @@ impl Generator<'_> {
         });
 
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
+        // Only a relation that goes through another can be named there.
+        let related_through = self.relations.iter().any(|r| r.goes_through()).then(|| quote! {
+                /// [`Self::related`] of a `through` relation.
+                #[inline]
+                pub fn related_through<R>(
+                    &self,
+                    relation: R,
+                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
+                where
+                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
+                {
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                }
+        });
+        let strict = quote!(#loaded<(#p::StrictMark, ())>);
+        let run = crate::terminals::run_of(p, &quote!(#p::Result<#strict>));
         let reload_impl = self.has_key().then(|| {
             quote! {
-            #[#p::terminals(crate = #p)]
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                impl #strict {
+                    /// `model`, read again: strict, with nothing loaded.
+                    #[inline]
+                    fn __reloaded(model: #model) -> Self {
+                        Self { model, values: ((), ()) }
+                    }
+                }
+
+                impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
                     /// Rails `reload`: the row read again. The strict-loading mark stays and what was
                     /// preloaded goes (Rails clears the association cache), so the record comes back
                     /// strict with nothing loaded.
-                    pub async fn reload<E: #p::Executor>(
-                        &self,
-                        db: &E,
-                    ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                        let fresh = <#model as #p::Record>::__in_reload(&self.model, db).await?;
-                        ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                    #[inline]
+                    #[track_caller]
+                    pub fn reload(&self) -> #run {
+                        #p::Strict(&self.model, <#strict>::__reloaded).reload()
                     }
                 }
             }
@@ -365,6 +401,7 @@ impl Generator<'_> {
             }
 
             impl<L: #p::LoadSet<#model>> ::core::clone::Clone for #loaded<L> {
+                #[inline]
                 fn clone(&self) -> Self {
                     Self {
                         model: ::core::clone::Clone::clone(&self.model),
@@ -374,6 +411,7 @@ impl Generator<'_> {
             }
 
             impl<L: #p::LoadSet<#model>> ::core::fmt::Debug for #loaded<L> {
+                #[inline]
                 fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                     f.debug_struct(#loaded_name)
                         .field("model", &self.model)
@@ -384,12 +422,14 @@ impl Generator<'_> {
 
             impl<L: #p::LoadSet<#model>> ::core::ops::Deref for #loaded<L> {
                 type Target = #model;
+                #[inline]
                 fn deref(&self) -> &#model {
                     &self.model
                 }
             }
 
             impl<L: #p::LoadSet<#model>> ::core::borrow::Borrow<#model> for #loaded<L> {
+                #[inline]
                 fn borrow(&self) -> &#model {
                     &self.model
                 }
@@ -397,9 +437,11 @@ impl Generator<'_> {
 
             impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
                 type Model = #model;
+                #[inline]
                 fn __model(&self) -> &#model {
                     &self.model
                 }
+                #[inline]
                 fn __strict(&self) -> bool {
                     <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
@@ -411,6 +453,7 @@ impl Generator<'_> {
                 where
                     L: #p::SerLoaded<#model>,
                 {
+                    #[inline]
                     fn serialize<S: #p::serde::Serializer>(
                         &self,
                         serializer: S,
@@ -422,6 +465,7 @@ impl Generator<'_> {
 
             impl<L: #p::LoadSet<#model>> #loaded<L> {
                 /// The record without its loaded relations.
+                #[inline]
                 pub fn into_model(self) -> #model {
                     self.model
                 }
@@ -429,30 +473,35 @@ impl Generator<'_> {
                 /// The record and what was loaded with it: one value per `includes(..)`, nested as
                 /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
                 /// the accessor returns it).
+                #[inline]
                 pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
                     (self.model, self.values)
                 }
 
                 /// Whether the record is strict-loading (Rails `strict_loading?`): it
                 /// came from a query marked `strict_loading()` or was marked itself.
+                #[inline]
                 pub fn is_strict_loading(&self) -> bool {
                     <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
 
                 /// This record marked `strict_loading` (Rails `strict_loading!`).
                 #[must_use]
+                #[inline]
                 pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
                 /// This record with strict loading switched off (Rails `strict_loading!(false)`).
                 #[must_use]
+                #[inline]
                 pub fn strict_loading_off(self) -> #loaded<(#p::LooseMark, L)> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
                 /// This record in `strict_loading!(mode: :n_plus_one_only)`.
                 #[must_use]
+                #[inline]
                 pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
                     #p::NPlusOneRecord(self)
                 }
@@ -460,6 +509,7 @@ impl Generator<'_> {
                 /// A query over the rows a relation reaches from this record (`Record::related`);
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
+                #[inline]
                 pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
                 where
                     R: #p::Relation<Source = #model>,
@@ -468,6 +518,7 @@ impl Generator<'_> {
                 }
 
                 /// [`Self::related`] without the target's default scope.
+                #[inline]
                 pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
                 where
                     R: #p::Relation<Source = #model>,
@@ -475,16 +526,7 @@ impl Generator<'_> {
                     #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
-                /// [`Self::related`] of a `through` relation.
-                pub fn related_through<R>(
-                    &self,
-                    relation: R,
-                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
-                where
-                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
-                {
-                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
-                }
+                #related_through
 
                 #(#accessors)*
             }
@@ -497,7 +539,7 @@ impl Generator<'_> {
 
     pub(crate) fn morph_enums(&self) -> Tokens {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let vis = self.vis;
         let mut out = Vec::new();
         for field in self.fields {
@@ -511,7 +553,7 @@ impl Generator<'_> {
             let loaded_name = format_ident!("{}Loaded", key_enum);
             let key_variants = morph.targets.iter().map(|target| {
                 let variant = &target.variant;
-                let key_ty = MorphInfo::variant_ty(&p, target);
+                let key_ty = MorphInfo::variant_ty(p, target);
                 quote! { #variant(#key_ty) }
             });
             let record_variants = morph.targets.iter().map(|target| {
@@ -528,6 +570,7 @@ impl Generator<'_> {
                     let ty = &target.ty;
                     quote! {
                         impl ::core::convert::From<<#ty as #p::Keyed>::Key> for #key_enum {
+                            #[inline]
                             fn from(id: <#ty as #p::Keyed>::Key) -> Self {
                                 #key_enum::#variant(id)
                             }
@@ -540,7 +583,7 @@ impl Generator<'_> {
             let key_tys: Vec<Tokens> = morph
                 .targets
                 .iter()
-                .map(|t| MorphInfo::variant_ty(&p, t))
+                .map(|t| MorphInfo::variant_ty(p, t))
                 .collect();
             let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
             let ser_bound = key_tys
@@ -574,6 +617,7 @@ impl Generator<'_> {
 
                 impl #p::MorphView for #record_enum {
                     type View<'a> = &'a #record_enum;
+                    #[inline]
                     fn view(&self) -> &#record_enum {
                         self
                     }
