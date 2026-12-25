@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use crate::ast::{AssociationUse, Statement};
 use crate::error::{Dialect, Error, Result};
+use crate::query::listed::{Key as ListKey, Positions};
 use crate::types::Value;
 
 const fn dialect_name(dialect: Dialect) -> &'static str {
@@ -252,6 +253,8 @@ pub struct Hooks {
     /// until `reset_column_information`, a `create_table` / `drop_table` / `rename_table`, or
     /// `clear_schema_cache` (an `add_column` does not clear it, as in Rails).
     column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
+    /// Where each column of a model stands in its table (`query/listed.rs`).
+    column_positions: std::sync::RwLock<std::collections::HashMap<ListKey, Positions>>,
     /// The pool's signing verifiers.
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
@@ -431,6 +434,21 @@ impl Hooks {
         };
     }
 
+    pub(crate) fn column_positions(&self, list: ListKey) -> Option<Positions> {
+        self.column_positions
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&list)
+            .cloned()
+    }
+
+    pub(crate) fn keep_column_positions(&self, list: ListKey, positions: Positions) {
+        self.column_positions
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(list, positions);
+    }
+
     pub fn cached_columns(&self, table: &str) -> Option<Arc<Vec<CachedColumn>>> {
         self.column_cache
             .lock()
@@ -452,6 +470,10 @@ impl Hooks {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(table);
+        self.column_positions
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(_, listed), _| *listed != table);
         self.default_cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -724,6 +746,10 @@ impl Hooks {
         }
         self.column_cache
             .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.column_positions
+            .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clear();
     }

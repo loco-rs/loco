@@ -985,7 +985,7 @@ pub async fn create_context_on<H: Hooks>(
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.
     let routes = route_table::<H>(&config);
-    let ctx = AppContext {
+    let ctx = AppContext::from(crate::app::Components {
         environment: environment.clone(),
         #[cfg(loco_db)]
         db,
@@ -999,7 +999,7 @@ pub async fn create_context_on<H: Hooks>(
         clock,
         routes,
         errors,
-    };
+    });
 
     check_context::<H>(&ctx)?;
     crate::jobs::keep_listed::<H>(&ctx);
@@ -1273,25 +1273,19 @@ fn mount_routes<H: Hooks>(
     let rows: Vec<RouteRow> = routes.entries().iter().map(RouteRow::of).collect();
     // Fails on any route conflict, all of them in one error, before the
     // router panics on the first.
-    let mut app = app.merge(routes.into_router(&ctx)?);
+    let app = app.merge(routes.into_router(&ctx)?);
     for row in rows {
         tracing::info!("[{}] {}", row.verb, row.uri);
     }
 
     #[cfg(feature = "mailer")]
-    {
-        app = crate::mailer::preview::mount(app, &ctx);
-    }
+    let app = crate::mailer::preview::mount(app, &ctx);
 
     // IMPORTANT: `Router::layer` wraps what is already there, so the last
     // layer added is the first a request meets ("LIFO"). The routes are the
     // core of the onion and come first here; the request id is among the last
     // because a request gets its id before anything else happens to it.
     let layers = crate::controller::middleware::build_stack::<H>(&ctx)?.into_layers();
-    for mid in layers.into_iter().filter(|m| m.is_enabled()) {
-        app = mid.apply(app)?;
-        tracing::info!(name = mid.name(), "+middleware");
-    }
     // Always on, and around the whole configured stack: every handler,
     // extractor and middleware (the session store writes after the handler
     // returns) reads `clock::now()` off the app's clock, and the same goes for
@@ -1299,7 +1293,8 @@ fn mount_routes<H: Hooks>(
     // configurable `MiddlewareLayer`, because correctness must not depend on
     // config. Boot applies it once more after `after_routes`, for routes and
     // layers added there.
-    Ok(crate::controller::scope_requests(app, &ctx).with_state(ctx))
+    let scope = crate::controller::request_scope::RequestScope::of(&ctx);
+    Ok(crate::controller::middleware::steps::mount(app, layers, scope)?.with_state(ctx))
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.

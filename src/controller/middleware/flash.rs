@@ -28,10 +28,10 @@
 use axum::{
     extract::Request,
     http::{header, HeaderMap, HeaderValue, Method},
-    middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
+use futures_util::future::BoxFuture;
 use serde::Serialize;
 
 use crate::{
@@ -42,7 +42,13 @@ use crate::{
             add_flash_cookie, flash_cookie_name, read_flash, FlashData, FreshFlash, Session,
         },
     },
-    controller::{inertia::X_INERTIA, middleware::MiddlewareLayer},
+    controller::{
+        inertia::X_INERTIA,
+        middleware::{
+            steps::{self, Next, Step},
+            MiddlewareLayer,
+        },
+    },
     Result,
 };
 
@@ -107,15 +113,30 @@ impl MiddlewareLayer for FlashMessages {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(self.key.clone().map(|key| {
+            Box::new(HandFlash {
+                cookie: self.cookie.clone(),
+                key,
+                options: self.options.clone(),
+            }) as Box<dyn Step>
+        }))
+    }
+
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        let Some(key) = self.key.clone() else {
-            return Ok(app);
-        };
-        let settings = std::sync::Arc::new((self.cookie.clone(), key, self.options.clone()));
-        Ok(app.layer(from_fn(move |req: Request, next: Next| {
-            let settings = settings.clone();
-            async move { run(&settings.0, &settings.1, &settings.2, req, next).await }
-        })))
+        steps::apply(self, app)
+    }
+}
+
+struct HandFlash {
+    cookie: String,
+    key: Key,
+    options: CookieOptions,
+}
+
+impl Step for HandFlash {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(run(&self.cookie, &self.key, &self.options, req, next))
     }
 }
 
@@ -214,7 +235,7 @@ async fn run(
     key: &Key,
     options: &CookieOptions,
     mut req: Request,
-    next: Next,
+    next: Next<'_>,
 ) -> Response {
     let consumes = req.method() != Method::HEAD && !is_prefetch(req.headers());
     let jar = SignedCookies::from_headers(req.headers(), key.clone(), options.clone());

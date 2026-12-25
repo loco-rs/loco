@@ -20,7 +20,7 @@ sidebar:
 | Variant | Produced when | HTTP status | Response `ErrorDetail` |
 |---|---|---|---|
 | `NotFound` | Returned by the `not_found()` helper, or directly. | 404 | `{"error":"not_found","description":"Resource was not found"}` |
-| `Unauthorized(String)` | Returned by the `unauthorized(msg)` helper, or directly. Also logs `tracing::warn!(err)` with the original message (the message itself is **not** sent to the client). | 401 | `{"error":"unauthorized","description":"You do not have permission to access this resource"}` |
+| `Unauthorized(String)` | Returned by the `unauthorized(msg)` helper, or directly. The message goes to the log and is **not** sent to the client. | 401 | `{"error":"unauthorized","description":"You do not have permission to access this resource"}` |
 | `CustomError(StatusCode, ErrorDetail)` | Constructed directly when the caller wants an arbitrary status and body. | passthrough — whatever `StatusCode` was supplied | passthrough — whatever `ErrorDetail` was supplied |
 | `WithBacktrace { inner, backtrace }` | Wraps another error variant; produced by calling `.bt()` on an `Error` (backtrace is only captured when `RUST_BACKTRACE` is set or `logger.pretty_backtrace` is on — see Constructors below). Also prints the inner error (red, underlined) and the filtered backtrace to stdout via `backtrace::print_backtrace`. | passthrough — the wrapped error's own status | passthrough — the wrapped error's own body. `mod.rs:238-245` re-enters `into_response` on `*inner`, so capturing a backtrace never changes the HTTP result (an internal error stays 500 rather than being flattened to 400) |
 | `BadRequest(String)` | Returned by the `bad_request(msg)` helper, or directly. | 400 | `{"error":"Bad Request","description":"<msg>"}` |
@@ -33,7 +33,7 @@ sidebar:
 | `Model(ModelError::Validation(..))` | A model-level validation failure (converted from a loco-orm `Validation`); same status and body as the top-level `Validation`. | 422 (400 with `bad_request`) | as the top-level `Validation` |
 | **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
 
-Every response, regardless of variant, is first logged at `tracing::error!` with `error.msg` / `error.details` fields before the match runs (`src/controller/mod.rs:184-202`).
+A `5xx` is logged as an event of its own, `controller_error`, at `ERROR` with `error.msg`, `error.details` and, for an `HttpError` with a source, `error.causes`. A `4xx` is explained by the line of its request, at `INFO`, as in Rails: `error`, `error_details` and `error_causes` in `json`, `Error:`, `Caused by:` and `Details:` in `rails`. Where a log has no such line (`compact` and `pretty`, a level above `info`), a `4xx` is a `controller_error` event too.
 
 ## `ErrorDetail` — the response body shape
 

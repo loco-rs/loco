@@ -11,7 +11,7 @@
 
 use std::{borrow::Cow, fmt, sync::Arc};
 
-use axum::{extract::FromRequestParts, http::request::Parts, routing::MethodRouter, Extension};
+use axum::{extract::FromRequestParts, http::request::Parts};
 
 use crate::errors::Error;
 
@@ -195,21 +195,6 @@ where
     }
 }
 
-/// Where a route's [`RouteInfo`] enters the request: the route's handler is
-/// wrapped so the info is in the extensions before any extractor runs.
-///
-/// With `None` (a redirect, which runs no action) the handler is returned
-/// unchanged.
-pub fn with_route_info<S>(method: MethodRouter<S>, info: Option<RouteInfo>) -> MethodRouter<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
-    match info {
-        Some(info) => method.layer(Extension(info)),
-        None => method,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use axum::{body::Body, http::Request, routing::get, Router};
@@ -232,8 +217,10 @@ mod tests {
             info.to_string()
         }
         let info = RouteInfo::new("posts", "show");
-        let app: Router =
-            Router::new().route("/posts/{id}", with_route_info(get(show), Some(info)));
+        let app: Router = Router::new().route(
+            "/posts/{id}",
+            crate::instrumentation::instrument(get(show), Some(info)),
+        );
         let res = app
             .oneshot(Request::get("/posts/7").body(Body::empty()).unwrap())
             .await

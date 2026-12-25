@@ -114,6 +114,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
   A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
 - `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
+- The fields of `AppContext` are shared by its clones, so cloning it no longer copies the config. A field can no longer be moved out: write `ctx.config.clone()`. Reading `ctx.config` and setting `ctx.config.server.port` work as before, and setting a field still changes that context alone. The fields are in the new `app::Components`, which `AppContext` derefs to.
 - Cargo features: the default set is `sqlite`, `auth`, `mailer`, `cli`, so an app on PostgreSQL that relied on the defaults must add `postgres`. `testing` no longer includes the `assert_css_*` helpers; add `testing-html`. The other former names (`with-db`, `db-sqlite`, `worker_redis`, `auth_session`, ..) still build in this release and will then be removed; the [feature flags page](https://loco.rs/docs/reference/feature-flags) maps each to its new name.
 - Test helpers: `boot_test::<App>().await?` returns a `TestApp`, not a `BootResult`, and runs the test in a transaction that is rolled back when the test ends. `boot_test_with_create_db`, `boot_test_unique_port`, `request_with_create_db`, `request_config_with_create_db` and `BootResultWrapper` are gone; `boot_test::<App>().isolated().await?` gives a test its own database.
 - `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
@@ -371,7 +372,12 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
+- A create or update that is one statement is sent without `BEGIN` and `COMMIT` also for a model that has dependents or a lock version. The SQL log shows two statements fewer.
+- On PostgreSQL a read with an order lists the columns as the table has them, not as the struct does, so the database can sort the rows as they are stored. The first such read of a table and set of columns still lists them in the struct's order. The SQL log shows the difference; `to_sql` does not.
+- A request refused with a `4xx` says why in its own log line, at `info`, as in Rails: `error`, `error_details` and `error_causes` with `format: json`. It no longer writes a second event, `controller_error`, at `error`; a `5xx` still does, and so does a `4xx` where the log has no line per request (`compact`, `pretty`, or a level above `info`).
 - The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
+- `resources` and the `pluralize` view helper take singulars and plurals from the rules that also name the tables, which are Rails' own. `people` gives the route names `person`, `new_person` and `edit_person`, `moves` gives `move`. Words Rails has no rule for stay as they are: name the resource with `.name(..)`, or pass `plural`. An app no longer keeps 2 MB of compiled patterns for them.
+- A new PostgreSQL app builds `sha2` optimized in development, as it does the other hashes. Every new connection hashes the password thousands of times, and a request test opens several connections. For an existing app, see step 12 of the upgrade guide.
 
 ## 1.4.0 - 2026-11-30
 

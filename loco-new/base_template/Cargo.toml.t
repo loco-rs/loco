@@ -114,6 +114,9 @@ opt-level = 3
 {%- if settings.db.kind == "pg" %}
 [profile.dev.package.sqlx-postgres]
 opt-level = 3
+# Every connection hashes the password some thousand times (SCRAM-SHA-256).
+[profile.dev.package.sha2]
+opt-level = 3
 {%- else %}
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3

@@ -4202,7 +4202,12 @@ fn update_boxed(
         };
         if let Some(pool) = pool {
             // Nothing after the statement can fail it or wait for a commit.
-            if let Some(bare) = probe::bare(kind, &db, Op::Update) {
+            let bare = if plan.cascades.is_empty() {
+                probe::bare(kind, &db, Op::Update)
+            } else {
+                None
+            };
+            if let Some(bare) = bare {
                 if bare.carried {
                     return update_carried(row, plan, bare.pool).await;
                 }

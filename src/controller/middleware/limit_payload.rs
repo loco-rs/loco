@@ -11,10 +11,22 @@
 //! request action to enforce the payload limit correctly. Without this, the
 //! middleware will not function as intended.
 
-use axum::Router as AXRouter;
+use axum::{
+    extract::{DefaultBodyLimit, Request},
+    response::Response,
+    Router as AXRouter,
+};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub enum DefaultBodyLimitKind {
@@ -90,14 +102,26 @@ impl MiddlewareLayer for LimitPayload {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let limit = match self.body_limit {
+            DefaultBodyLimitKind::Disable => DefaultBodyLimit::disable(),
+            DefaultBodyLimitKind::Limit(limit) => DefaultBodyLimit::max(limit),
+        };
+        Ok(Some(Box::new(Limit(limit))))
+    }
+
     /// Applies the payload limit middleware to the application router by adding
     /// a `DefaultBodyLimit` layer.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        let body_limit_layer = match self.body_limit {
-            DefaultBodyLimitKind::Disable => axum::extract::DefaultBodyLimit::disable(),
-            DefaultBodyLimitKind::Limit(limit) => axum::extract::DefaultBodyLimit::max(limit),
-        };
+        steps::apply(self, app)
+    }
+}
 
-        Ok(app.layer(body_limit_layer))
+struct Limit(DefaultBodyLimit);
+
+impl Step for Limit {
+    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        self.0.apply(&mut req);
+        next.run(req)
     }
 }

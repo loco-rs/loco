@@ -3,8 +3,9 @@
 //! The skip holds only when the model keeps every transaction-needing `Callbacks` method at its
 //! default (`before_save_in`, `after_write`, `after_write_in`, `before_commit_in`,
 //! `after_commit_in`), its chain holds `before_*` entries alone, and nothing else on the write
-//! needs one: no db-touching validation, counter cache, touch, dependents, optimistic lock,
-//! runtime callback, outer transaction or pinned connection. Every case below checks the
+//! needs one: no db-touching validation, counter cache, touch, runtime callback, outer
+//! transaction or pinned connection. Dependents and an optimistic lock add no statement to a
+//! create or update. Every case below checks the
 //! `BEGIN` count, the stored rows and the callback order. SQLite always runs; PostgreSQL runs
 //! after it, in the same test, when `ORM_PG_URL` is set: the "defaults seen" record is
 //! process-wide, so only the first backend starts from a model that has never saved.
@@ -613,7 +614,6 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     // The write-side disqualifiers.
     keeps!(db, seen, P9AfterSave);
     keeps!(db, seen, P9AfterCommit);
-    keeps!(db, seen, P9Parent);
     db.set_callback::<P9Dyn>(CallbackPhase::AfterCommit, "p9", None, |_, _| {});
     keeps!(db, seen, P9Dyn);
     db.reset_callbacks();
@@ -644,23 +644,43 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
         assert_eq!(seen.begins(), 1, "touch");
     }
 
+    // Dependents are the destroy's, and a lock version is part of the statement.
     for n in 0..3 {
+        let probing = usize::from(fresh && n == 0);
+        P9Parent::new()
+            .set(P9Parent::title, format!("p{n}"))
+            .create()
+            .on(db)
+            .await?;
+        assert_eq!(seen.begins(), probing, "dependents create {n}");
         P9Locked::new()
             .set(P9Locked::title, format!("l{n}"))
             .create()
             .on(db)
             .await?;
-        assert_eq!(seen.begins(), 1, "lock_version create");
+        assert_eq!(seen.begins(), probing, "lock_version create {n}");
     }
+    let parent = P9Parent::query().first().on(db).await?.unwrap();
+    parent
+        .change()
+        .set(P9Parent::title, "changed")
+        .update()
+        .on(db)
+        .await?;
+    assert_eq!(seen.begins(), 0, "dependents update");
     let locked = P9Locked::query().first().on(db).await?.unwrap();
+    let stale = locked.clone();
     let locked = locked
         .change()
         .set(P9Locked::title, "again")
         .update()
         .on(db)
         .await?;
-    assert_eq!(seen.begins(), 1, "lock_version update");
+    assert_eq!(seen.begins(), 0, "lock_version update");
     assert_eq!(locked.lock_version, 1);
+    let refused = stale.change().set(P9Locked::title, "stale").update();
+    assert!(refused.on(db).await.is_err());
+    assert_eq!(P9Locked::find(locked.id).on(db).await?.title, "again");
 
     for n in 0..3 {
         P9Unique::new()
