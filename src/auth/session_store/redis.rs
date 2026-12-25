@@ -19,6 +19,8 @@
 //! the keys their indexes name, so this store needs a single Redis node, not
 //! Redis Cluster.
 
+use std::sync::LazyLock;
+
 use async_trait::async_trait;
 use bb8_redis::{
     bb8::Pool,
@@ -30,6 +32,13 @@ use super::{now, Backend, Record, Remember};
 use crate::{Error, Result};
 
 const PREFIX: &str = "loco:session:";
+
+/// A script and its SHA-1, which Redis is called with, made once.
+macro_rules! script {
+    ($code:expr) => {
+        LazyLock::new(|| Script::new($code))
+    };
+}
 
 /// Prefixes a script with `index`: add a member under its expiry, sweep the
 /// dead ones, and expire the key with the latest.
@@ -51,46 +60,46 @@ end
 
 /// Stores a new session under a fresh id.
 /// KEYS: session, user index. ARGV: json, ttl, member, score, now, has user.
-const INSERT: &str = indexing!(
+static INSERT: LazyLock<Script> = script!(indexing!(
     r"
 if not redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then return 0 end
 if ARGV[6] == '1' then index(KEYS[2], ARGV[3], ARGV[4], ARGV[5]) end
 return 1"
-);
+));
 
 /// Stores the session a remember-me restore minted, if its series is alive.
 /// KEYS: session, user index, series. ARGV: json, ttl, member, score, now.
-const INSERT_RESTORED: &str = indexing!(
+static INSERT_RESTORED: LazyLock<Script> = script!(indexing!(
     r"
 if redis.call('EXISTS', KEYS[3]) == 0 then return 0 end
 if not redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then return 0 end
 index(KEYS[2], ARGV[3], ARGV[4], ARGV[5])
 return 1"
-);
+));
 
 /// Rewrites a session only while it exists.
 /// KEYS: session, user index. ARGV: json, ttl, member, score, now, has user.
-const UPDATE: &str = indexing!(
+static UPDATE: LazyLock<Script> = script!(indexing!(
     r"
 if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
 redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
 if ARGV[6] == '1' then index(KEYS[2], ARGV[3], ARGV[4], ARGV[5]) end
 return 1"
-);
+));
 
 /// Stores a new remember-me series.
 /// KEYS: series, user index. ARGV: json, ttl, member, score, now.
-const REMEMBER_INSERT: &str = indexing!(
+static REMEMBER_INSERT: LazyLock<Script> = script!(indexing!(
     r"
 if not redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then return 0 end
 index(KEYS[2], ARGV[3], ARGV[4], ARGV[5])
 return 1"
-);
+));
 
 /// Replaces a series only at the expected generation.
 /// KEYS: series, user index. ARGV: expected generation, json, ttl, member,
 /// score, now.
-const CAS: &str = indexing!(
+static CAS: LazyLock<Script> = script!(indexing!(
     r"
 local raw = redis.call('GET', KEYS[1])
 if not raw then return 0 end
@@ -99,20 +108,23 @@ if tonumber(rec.generation) ~= tonumber(ARGV[1]) then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
 index(KEYS[2], ARGV[4], ARGV[5], ARGV[6])
 return 1"
-);
+));
 
 /// Deletes a session or series and takes it out of its user's index (when the
 /// caller knows the user).
 /// KEYS: the key, optionally the user index. ARGV: member.
-const DELETE: &str = r"
+static DELETE: LazyLock<Script> = script!(
+    r"
 redis.call('DEL', KEYS[1])
 if KEYS[2] then redis.call('ZREM', KEYS[2], ARGV[1]) end
-return 1";
+return 1"
+);
 
 /// Deletes every session and series a user owns, as one step. The keys it
 /// deletes are named by the indexes, so they cannot be declared up front.
 /// KEYS: session index, series index. ARGV: key prefix.
-const REVOKE: &str = r"
+static REVOKE: LazyLock<Script> = script!(
+    r"
 local n = 0
 for _, id in ipairs(redis.call('ZRANGE', KEYS[1], 0, -1)) do
   n = n + redis.call('DEL', ARGV[1] .. 's:' .. id)
@@ -121,7 +133,8 @@ for _, id in ipairs(redis.call('ZRANGE', KEYS[2], 0, -1)) do
   n = n + redis.call('DEL', ARGV[1] .. 'r:' .. id)
 end
 redis.call('DEL', KEYS[1], KEYS[2])
-return n";
+return n"
+);
 
 #[derive(Debug)]
 pub(super) struct Redis {
@@ -159,23 +172,21 @@ impl Redis {
         self.pool.get().await.map_err(err)
     }
 
-    /// The user a stored JSON value names, for un-indexing it on delete.
-    async fn owner(&self, key: &str) -> Result<Option<String>> {
-        let raw: Option<String> = self.conn().await?.get(key).await.map_err(err)?;
-        Ok(raw
-            .and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok())
-            .and_then(|v| v.get("user").and_then(|u| u.as_str().map(str::to_string))))
-    }
-
     async fn delete_key(&self, key: String, index_prefix: &str, member: &str) -> Result<()> {
-        let owner = self.owner(&key).await?;
-        let script = Script::new(DELETE);
-        let mut call = script.key(&key);
+        /// The user a stored value names, for un-indexing it.
+        #[derive(serde::Deserialize)]
+        struct Owner {
+            user: Option<String>,
+        }
+        let mut conn = self.conn().await?;
+        let raw: Option<String> = conn.get(&key).await.map_err(err)?;
+        let owner = raw.and_then(|raw| serde_json::from_str::<Owner>(&raw).ok()?.user);
+        let mut call = DELETE.key(key);
         if let Some(user) = owner {
             call.key(format!("{PREFIX}{index_prefix}:{user}"));
         }
         call.arg(member)
-            .invoke_async::<i64>(&mut *self.conn().await?)
+            .invoke_async::<i64>(&mut *conn)
             .await
             .map_err(err)?;
         Ok(())
@@ -208,7 +219,7 @@ impl Backend for Redis {
     }
 
     async fn insert(&self, sid: &str, record: &Record) -> Result<()> {
-        Script::new(INSERT)
+        INSERT
             .key(format!("{PREFIX}s:{sid}"))
             .key(user_index(record.user.as_deref().unwrap_or("")))
             .arg(serde_json::to_string(record)?)
@@ -225,7 +236,7 @@ impl Backend for Redis {
 
     async fn insert_restored(&self, sid: &str, record: &Record, series: &str) -> Result<bool> {
         let user = record.user.as_deref().unwrap_or("");
-        let stored: i64 = Script::new(INSERT_RESTORED)
+        let stored: i64 = INSERT_RESTORED
             .key(format!("{PREFIX}s:{sid}"))
             .key(user_index(user))
             .key(format!("{PREFIX}r:{series}"))
@@ -241,7 +252,7 @@ impl Backend for Redis {
     }
 
     async fn update(&self, sid: &str, record: &Record) -> Result<bool> {
-        let updated: i64 = Script::new(UPDATE)
+        let updated: i64 = UPDATE
             .key(format!("{PREFIX}s:{sid}"))
             .key(user_index(record.user.as_deref().unwrap_or("")))
             .arg(serde_json::to_string(record)?)
@@ -261,7 +272,7 @@ impl Backend for Redis {
     }
 
     async fn revoke_user(&self, user: &str) -> Result<u64> {
-        let n: i64 = Script::new(REVOKE)
+        let n: i64 = REVOKE
             .key(user_index(user))
             .key(series_index(user))
             .arg(PREFIX)
@@ -283,7 +294,7 @@ impl Backend for Redis {
     }
 
     async fn remember_insert(&self, series: &str, r: &Remember) -> Result<()> {
-        Script::new(REMEMBER_INSERT)
+        REMEMBER_INSERT
             .key(format!("{PREFIX}r:{series}"))
             .key(series_index(&r.user))
             .arg(serde_json::to_string(r)?)
@@ -303,7 +314,7 @@ impl Backend for Redis {
         expected_generation: i64,
         r: &Remember,
     ) -> Result<bool> {
-        let swapped: i64 = Script::new(CAS)
+        let swapped: i64 = CAS
             .key(format!("{PREFIX}r:{series}"))
             .key(series_index(&r.user))
             .arg(expected_generation)

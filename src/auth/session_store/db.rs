@@ -25,47 +25,48 @@ pub(super) struct Database {
 }
 
 /// One bound value.
-enum Arg {
-    Text(String),
-    OptText(Option<String>),
+enum Arg<'a> {
+    Text(&'a str),
+    OptText(Option<&'a str>),
+    Json(String),
     Int(i64),
 }
 
-impl From<&str> for Arg {
-    fn from(v: &str) -> Self {
-        Self::Text(v.to_string())
-    }
-}
-impl From<String> for Arg {
-    fn from(v: String) -> Self {
+impl<'a> From<&'a str> for Arg<'a> {
+    fn from(v: &'a str) -> Self {
         Self::Text(v)
     }
 }
-impl From<Option<String>> for Arg {
-    fn from(v: Option<String>) -> Self {
+impl<'a> From<Option<&'a str>> for Arg<'a> {
+    fn from(v: Option<&'a str>) -> Self {
         Self::OptText(v)
     }
 }
-impl From<i64> for Arg {
+impl From<i64> for Arg<'_> {
     fn from(v: i64) -> Self {
         Self::Int(v)
     }
 }
 
 /// Runs a statement written with `?` placeholders (numbered for Postgres).
-async fn exec<E: Primary>(conn: &E, sql: &str, values: Vec<Arg>) -> Result<u64> {
+async fn exec<E: Primary, const N: usize>(
+    conn: &E,
+    sql: &str,
+    values: [Arg<'_>; N],
+) -> Result<u64> {
     let stmt = values
         .into_iter()
         .fold(raw::execute(sql).portable(), |stmt, arg| match arg {
             Arg::Text(v) | Arg::OptText(Some(v)) => stmt.bind(v),
             Arg::OptText(None) => stmt.bind_null::<String>(),
+            Arg::Json(v) => stmt.bind(v),
             Arg::Int(v) => stmt.bind(v),
         });
     Ok(stmt.run().on(conn).await?)
 }
 
-fn json(record: &Record) -> Result<String> {
-    Ok(serde_json::to_string(&record.data)?)
+fn json(record: &Record) -> Result<Arg<'static>> {
+    Ok(Arg::Json(serde_json::to_string(&record.data)?))
 }
 
 /// The store's tables and indexes, idempotently.
@@ -74,7 +75,7 @@ async fn create_tables<E: Primary>(conn: &E) -> Result<()> {
         exec(
             conn,
             &format!("SELECT pg_advisory_xact_lock({DDL_LOCK})"),
-            vec![],
+            [],
         )
         .await?;
     }
@@ -90,7 +91,7 @@ async fn create_tables<E: Primary>(conn: &E) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS loco_remember_tokens_user_key_idx ON \
              loco_remember_tokens (user_key)",
     ] {
-        exec(conn, ddl, vec![]).await?;
+        exec(conn, ddl, []).await?;
     }
     Ok(())
 }
@@ -100,13 +101,13 @@ async fn revoke<E: Primary>(conn: &E, user: &str) -> Result<u64> {
     let sessions = exec(
         conn,
         "DELETE FROM loco_sessions WHERE user_key = ?",
-        vec![user.into()],
+        [user.into()],
     )
     .await?;
     let remember = exec(
         conn,
         "DELETE FROM loco_remember_tokens WHERE user_key = ?",
-        vec![user.into()],
+        [user.into()],
     )
     .await?;
     Ok(sessions + remember)
@@ -127,72 +128,76 @@ impl Database {
         }
         Ok(Self { db })
     }
+}
 
-    async fn run<E: Primary>(&self, conn: &E, op: &Op) -> Result<()> {
-        match op {
-            Op::Insert { id, record } => {
-                exec(
-                    conn,
-                    "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) VALUES (?, \
-                     ?, ?, ?)",
-                    vec![
-                        id.as_str().into(),
-                        record.user.clone().into(),
-                        json(record)?.into(),
-                        record.expires_at.into(),
-                    ],
-                )
-                .await?;
-            }
-            Op::Update { id, record } => {
-                // Only a row that is still there: a session ended while this
-                // request was in flight stays ended.
-                exec(
-                    conn,
-                    "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE \
-                     id_hash = ?",
-                    vec![
-                        record.user.clone().into(),
-                        json(record)?.into(),
-                        record.expires_at.into(),
-                        id.as_str().into(),
-                    ],
-                )
-                .await?;
-            }
-            Op::Delete { id } => {
-                exec(
-                    conn,
-                    "DELETE FROM loco_sessions WHERE id_hash = ?",
-                    vec![id.as_str().into()],
-                )
-                .await?;
-            }
-            Op::RememberInsert { series, remember } => {
-                exec(
-                    conn,
-                    "INSERT INTO loco_remember_tokens (series, user_key, generation, rotated_at, \
-                     expires_at) VALUES (?, ?, ?, ?, ?)",
-                    vec![
-                        series.as_str().into(),
-                        remember.user.clone().into(),
-                        remember.generation.into(),
-                        remember.rotated_at.into(),
-                        remember.expires_at.into(),
-                    ],
-                )
-                .await?;
-            }
-            Op::RememberDelete { series } => {
-                exec(
-                    conn,
-                    "DELETE FROM loco_remember_tokens WHERE series = ?",
-                    vec![series.as_str().into()],
-                )
-                .await?;
-            }
-        }
-        Ok(())
+async fn insert<E: Primary>(conn: &E, sid: &str, record: &Record) -> Result<()> {
+    exec(
+        conn,
+        "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) VALUES (?, ?, ?, ?)",
+        [
+            sid.into(),
+            record.user.as_deref().into(),
+            json(record)?,
+            record.expires_at.into(),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+/// Rewrites only a row that is still there: a session ended while this request
+/// was in flight stays ended.
+async fn update<E: Primary>(conn: &E, sid: &str, record: &Record) -> Result<bool> {
+    let updated = exec(
+        conn,
+        "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE id_hash = ?",
+        [
+            record.user.as_deref().into(),
+            json(record)?,
+            record.expires_at.into(),
+            sid.into(),
+        ],
+    )
+    .await?;
+    Ok(updated > 0)
+}
+
+async fn delete<E: Primary>(conn: &E, sid: &str) -> Result<()> {
+    let sql = "DELETE FROM loco_sessions WHERE id_hash = ?";
+    exec(conn, sql, [sid.into()]).await?;
+    Ok(())
+}
+
+async fn remember_insert<E: Primary>(conn: &E, series: &str, r: &Remember) -> Result<()> {
+    exec(
+        conn,
+        "INSERT INTO loco_remember_tokens (series, user_key, generation, rotated_at, expires_at) \
+         VALUES (?, ?, ?, ?, ?)",
+        [
+            series.into(),
+            r.user.as_str().into(),
+            r.generation.into(),
+            r.rotated_at.into(),
+            r.expires_at.into(),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+async fn remember_delete<E: Primary>(conn: &E, series: &str) -> Result<()> {
+    let sql = "DELETE FROM loco_remember_tokens WHERE series = ?";
+    exec(conn, sql, [series.into()]).await?;
+    Ok(())
+}
+
+async fn run<E: Primary>(conn: &E, op: &Op) -> Result<()> {
+    match op {
+        Op::Insert { id, record } => insert(conn, id, record).await,
+        Op::Update { id, record } => update(conn, id, record).await.map(|_| ()),
+        Op::Delete { id } => delete(conn, id).await,
+        Op::RememberInsert { series, remember } => remember_insert(conn, series, remember).await,
+        Op::RememberDelete { series } => remember_delete(conn, series).await,
     }
 }
 
@@ -218,14 +223,7 @@ impl Backend for Database {
     }
 
     async fn insert(&self, sid: &str, record: &Record) -> Result<()> {
-        self.run(
-            &self.db,
-            &Op::Insert {
-                id: sid.to_string(),
-                record: record.clone(),
-            },
-        )
-        .await
+        insert(&self.db, sid, record).await
     }
 
     async fn insert_restored(&self, sid: &str, record: &Record, series: &str) -> Result<bool> {
@@ -235,10 +233,10 @@ impl Backend for Database {
             &self.db,
             "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) SELECT ?, ?, ?, ? \
              WHERE EXISTS (SELECT 1 FROM loco_remember_tokens WHERE series = ?)",
-            vec![
+            [
                 sid.into(),
-                record.user.clone().into(),
-                json(record)?.into(),
+                record.user.as_deref().into(),
+                json(record)?,
                 record.expires_at.into(),
                 series.into(),
             ],
@@ -248,28 +246,11 @@ impl Backend for Database {
     }
 
     async fn update(&self, sid: &str, record: &Record) -> Result<bool> {
-        Ok(exec(
-            &self.db,
-            "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE id_hash = ?",
-            vec![
-                record.user.clone().into(),
-                json(record)?.into(),
-                record.expires_at.into(),
-                sid.into(),
-            ],
-        )
-        .await?
-            > 0)
+        update(&self.db, sid, record).await
     }
 
     async fn delete(&self, sid: &str) -> Result<()> {
-        self.run(
-            &self.db,
-            &Op::Delete {
-                id: sid.to_string(),
-            },
-        )
-        .await
+        delete(&self.db, sid).await
     }
 
     async fn revoke_user(&self, user: &str) -> Result<u64> {
@@ -304,14 +285,7 @@ impl Backend for Database {
     }
 
     async fn remember_insert(&self, series: &str, remember: &Remember) -> Result<()> {
-        self.run(
-            &self.db,
-            &Op::RememberInsert {
-                series: series.to_string(),
-                remember: remember.clone(),
-            },
-        )
-        .await
+        remember_insert(&self.db, series, remember).await
     }
 
     async fn remember_cas(
@@ -324,7 +298,7 @@ impl Backend for Database {
             &self.db,
             "UPDATE loco_remember_tokens SET generation = ?, rotated_at = ?, expires_at = ? \
              WHERE series = ? AND generation = ?",
-            vec![
+            [
                 r.generation.into(),
                 r.rotated_at.into(),
                 r.expires_at.into(),
@@ -337,13 +311,7 @@ impl Backend for Database {
     }
 
     async fn remember_delete(&self, series: &str) -> Result<()> {
-        self.run(
-            &self.db,
-            &Op::RememberDelete {
-                series: series.to_string(),
-            },
-        )
-        .await
+        remember_delete(&self.db, series).await
     }
 
     /// Best effort when a write calls it (a failure is logged), so inside an
@@ -362,7 +330,7 @@ impl Backend for Database {
                         "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
                          expires_at < ? LIMIT {PURGE_BATCH})"
                     ),
-                    vec![now.into()],
+                    [now.into()],
                 )
                 .await?;
             }
@@ -377,13 +345,13 @@ impl Backend for Database {
     async fn apply(&self, ops: &[Op]) -> Result<()> {
         if own::in_block_on(&self.db) {
             for op in ops {
-                self.run(&self.db, op).await?;
+                run(&self.db, op).await?;
             }
             return Ok(());
         }
         let txn = self.db.begin().await?;
         for op in ops {
-            self.run(&txn, op).await?;
+            run(&txn, op).await?;
         }
         txn.commit().await?;
         Ok(())
