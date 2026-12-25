@@ -447,6 +447,8 @@ fn set(filter: ParameterFilter) {
     *slot()
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(filter);
+    #[cfg(loco_db)]
+    loco_orm::exec::bind_mask_changed();
 }
 
 /// Adds `name` to the filter, as Rails does for an `encrypts` column.
@@ -695,6 +697,40 @@ mod tests {
 
     fn filtered(line: &str) -> String {
         ParameterFilter::default().line(line).into_owned()
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_name_added_later_hides_the_values_of_a_statement_logged_before() {
+        install(None);
+        let db = loco_orm::Db::connect("sqlite::memory:").await.unwrap();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let logged = Arc::clone(&log);
+        db.on_statement(move |event| {
+            if event.sql().contains("late_column") {
+                logged.lock().unwrap().push(event.loggable_binds());
+            }
+        });
+        let read = || async {
+            loco_orm::raw::query::<(i64,)>(
+                "SELECT 1 FROM (SELECT 1 AS late_column) WHERE late_column = ?",
+            )
+            .bind(1_i64)
+            .one()
+            .on(&db)
+            .await
+            .unwrap();
+        };
+        read().await;
+        add("late_column");
+        read().await;
+        assert_eq!(
+            *log.lock().unwrap(),
+            [
+                r#"[["late_column", 1]]"#,
+                r#"[["late_column", "[FILTERED]"]]"#
+            ]
+        );
     }
 
     #[test]

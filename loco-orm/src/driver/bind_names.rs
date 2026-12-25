@@ -1,8 +1,80 @@
 //! Which column each bind of a statement belongs to, read from the SQL, and the values of
 //! filtered columns taken out of what the database says about a statement that failed.
 
-use crate::error::{hides_values_of, hiding_is_on, Dialect, Error, MASK};
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
+
+use crate::error::fx::FxHashMap;
+use crate::error::{hidden_list, hides_values_of, hiding_is_on, Dialect, Error, MASK};
 use crate::types::{Bind, Value};
+
+/// The column of a bind (`None` where the SQL does not say) and whether its values are hidden.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BindName {
+    pub column: Option<String>,
+    pub hidden: bool,
+}
+
+/// The bind names of the statements logged lately, by their SQL.
+#[derive(Default)]
+struct Kept(RwLock<Lists>);
+
+#[derive(Default)]
+struct Lists {
+    /// The list of hidden columns the names were worked out with (`hidden_list`).
+    hidden: u64,
+    names: FxHashMap<Box<str>, Arc<[BindName]>>,
+}
+
+/// Statements kept, as many as a connection keeps prepared. When there are more, all are dropped.
+const KEPT: usize = 1000;
+/// A longer statement (a bulk insert) is seldom sent twice.
+const KEPT_LENGTH: usize = 4096;
+
+static NAMES: LazyLock<Kept> = LazyLock::new(Kept::default);
+
+/// [`bind_names`] with what is hidden, worked out once per statement text.
+pub fn known_names(sql: &str) -> Arc<[BindName]> {
+    NAMES.get(sql, hidden_list, || {
+        let named = |column: Option<String>| BindName {
+            hidden: column.as_deref().is_some_and(hides_values_of),
+            column,
+        };
+        bind_names(sql).into_iter().map(named).collect()
+    })
+}
+
+impl Kept {
+    /// The names of `sql`, `work`ed out when they are not known for the `hidden` list of now.
+    fn get(
+        &self,
+        sql: &str,
+        hidden: impl Fn() -> u64,
+        work: impl FnOnce() -> Arc<[BindName]>,
+    ) -> Arc<[BindName]> {
+        let list = hidden();
+        {
+            let kept = self.0.read().unwrap_or_else(PoisonError::into_inner);
+            if kept.hidden == list
+                && let Some(names) = kept.names.get(sql)
+            {
+                return Arc::clone(names);
+            }
+        }
+        let names = work();
+        if sql.len() <= KEPT_LENGTH {
+            let mut kept = self.0.write().unwrap_or_else(PoisonError::into_inner);
+            // A list changed meanwhile may have been read half way.
+            if hidden() == list {
+                if kept.hidden != list || kept.names.len() >= KEPT {
+                    kept.names.clear();
+                    kept.hidden = list;
+                }
+                kept.names.insert(sql.into(), Arc::clone(&names));
+            }
+        }
+        names
+    }
+}
 
 #[derive(Debug, PartialEq)]
 enum Tok {
@@ -416,6 +488,57 @@ mod tests {
             [None, Some("name".to_owned())]
         );
         assert_eq!(names("SELECT 1 FROM t WHERE f(name = ?)"), ["name"]);
+    }
+
+    #[test]
+    fn names_are_worked_out_once_per_statement_and_list() {
+        let kept = Kept::default();
+        let worked = std::cell::Cell::new(0);
+        let get = |sql: &str, list: u64| {
+            kept.get(
+                sql,
+                || list,
+                || {
+                    worked.set(worked.get() + 1);
+                    let column = Some(format!("{sql} {list}"));
+                    [BindName {
+                        column,
+                        hidden: false,
+                    }]
+                    .into()
+                },
+            )[0]
+            .column
+            .clone()
+        };
+        for _ in 0..3 {
+            assert_eq!(get("a", 1).as_deref(), Some("a 1"));
+            assert_eq!(get("b", 1).as_deref(), Some("b 1"));
+        }
+        assert_eq!(worked.get(), 2);
+        // Another list of hidden columns.
+        assert_eq!(get("a", 2).as_deref(), Some("a 2"));
+        assert_eq!(get("a", 2).as_deref(), Some("a 2"));
+        assert_eq!(worked.get(), 3);
+        for n in 0..=KEPT {
+            get(&n.to_string(), 2);
+        }
+        assert!(kept.0.read().unwrap().names.len() <= KEPT);
+    }
+
+    #[test]
+    fn names_worked_out_while_the_list_changed_are_not_kept() {
+        let kept = Kept::default();
+        let list = std::cell::Cell::new(1);
+        kept.get(
+            "a",
+            || list.get(),
+            || {
+                list.set(2);
+                [].into()
+            },
+        );
+        assert!(kept.0.read().unwrap().names.is_empty());
     }
 
     #[test]
