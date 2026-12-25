@@ -3,8 +3,8 @@
 //! The console registers them for every model an app has, called or not, so what is here is
 //! compiled once: only the constructors and the `into_record`s know the model.
 
-use super::row::{Create, Creating, Destroys, Sets, Update, Updating, Values};
-use super::{callbacks, delete_boxed, delete_held, insert_row, update_boxed, Plan};
+use super::row::{Destroys, Edit, New, Sets, Values};
+use super::{delete_boxed, delete_held, insert_row, started, update_boxed, Plan};
 use crate::ast::Node;
 use crate::error::Result;
 use crate::exec::{Current, Erased};
@@ -32,12 +32,12 @@ impl Doomed {
 }
 
 /// A record to update, and the row once it is.
-pub(crate) struct Edited(Box<dyn Update>);
+pub(crate) struct Edited(Edit);
 
 impl Edited {
     /// `record` is the row as it was read, so a `lock_version` refuses a stale write.
     pub(crate) fn new<M: Keyed + Writable>(record: M) -> Self {
-        Self(Box::new(Updating::new(record, callbacks::NoKids)))
+        Self(Edit::of(record))
     }
 
     /// Rails `update`, on the executor in scope.
@@ -52,28 +52,32 @@ impl Edited {
     }
 
     pub(crate) fn into_record<M: Model>(self) -> Result<M> {
-        Updating::taken(self.0)
+        self.0.taken()
     }
 }
 
 /// A row to insert, and the record once it is.
-pub(crate) struct Made(Box<dyn Create>);
+pub(crate) struct Made(New);
 
 impl Made {
     /// The row, and its values with those the model generates.
     pub(crate) fn new<M: Model>(given: Values) -> (Self, Values) {
-        (Self(Creating::<M, _>::owned(true)), M::__generated(given))
+        (Self(New::of::<M>()), M::__generated(given))
     }
 
     /// Rails `create`, inside the transaction the caller opened.
     pub(crate) async fn insert(mut self, given: Values, tx: Erased<'_>) -> Result<Self> {
-        let mut given = self.0.hashed(given).await?;
-        self.0.started(&mut given);
+        let kind = self.0.kind();
+        let mut given = match kind.hash {
+            Some(hash) => hash(given).await?,
+            None => given,
+        };
+        started(kind, &mut given);
         insert_row(&mut *self.0, given, tx).await?;
         Ok(self)
     }
 
     pub(crate) fn into_record<M: Model>(self) -> Result<M> {
-        Creating::taken(self.0)
+        self.0.taken()
     }
 }

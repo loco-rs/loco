@@ -220,7 +220,6 @@ impl<M: Model> Active<M> {
 }
 
 /// Whether the filters in force, `own` ones or else the default ones, hide a field.
-#[cfg(feature = "console")]
 pub(crate) fn hides(
     facts: &crate::facts::Facts,
     own: Option<&'static [AttrFilter]>,

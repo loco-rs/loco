@@ -13,9 +13,10 @@ use std::sync::{Arc, RwLock};
 
 use crate::error::Result;
 use crate::exec::Executor;
-use crate::filter::Active;
+use crate::facts::{facts, Facts};
+use crate::filter::AttrFilter;
 use crate::migrate::reflect::{DbColumn, Reflect};
-use crate::model::{Column, ColumnInfo, Model};
+use crate::model::{Column, Model};
 use crate::types::Bind;
 use crate::write::dirty::ColumnRef;
 
@@ -200,27 +201,34 @@ pub fn literal(bind: &Bind) -> String {
 /// NULL is `nil`; a filtered column is `[FILTERED]`.
 #[must_use]
 pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
-    attribute_of(M::COLUMNS, &masked::<M>, field, bind)
+    attribute_of(&Shown::of::<M>(), field, bind)
 }
 
-/// Whether a filter hides the values of the struct field.
-fn masked<M: Model>(field: &str) -> bool {
-    Active::<M>::of().shown(field, &()).is_some()
+/// What the text of a record needs of its model.
+struct Shown {
+    facts: &'static Facts,
+    filters: Option<&'static [AttrFilter]>,
 }
 
-fn attribute_of(
-    columns: &'static [ColumnInfo],
-    masked: &dyn Fn(&str) -> bool,
-    field: &str,
-    bind: &Bind,
-) -> String {
+impl Shown {
+    fn of<M: Model>() -> Self {
+        Self {
+            facts: facts::<M>(),
+            filters: M::__filters(),
+        }
+    }
+}
+
+fn attribute_of(model: &Shown, field: &str, bind: &Bind) -> String {
     if matches!(bind, Bind::Null(_)) {
         return "nil".to_owned();
     }
-    if masked(field) {
+    if crate::filter::hides(model.facts, model.filters, field) {
         return "[FILTERED]".to_owned();
     }
-    let decoded = columns
+    let decoded = model
+        .facts
+        .columns
         .iter()
         .find(|c| c.field == field)
         .and_then(|c| c.inspect)
@@ -259,22 +267,26 @@ static LISTED: RwLock<Listed> = RwLock::new(Vec::new());
 #[doc(hidden)]
 #[must_use]
 pub fn listed<M: Model>() -> Option<Arc<[&'static str]>> {
+    listed_of(facts::<M>().type_id)
+}
+
+fn listed_of(model: TypeId) -> Option<Arc<[&'static str]>> {
     LISTED
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
-        .find(|(t, _)| *t == TypeId::of::<M>())
+        .find(|(t, _)| *t == model)
         .map(|(_, names)| names.clone())
 }
 
-fn store<M: Model>(names: Option<Arc<[&'static str]>>) -> Option<Arc<[&'static str]>> {
+fn store(model: TypeId, names: Option<Arc<[&'static str]>>) -> Option<Arc<[&'static str]>> {
     let mut all = LISTED
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let at = all.iter().position(|(t, _)| *t == TypeId::of::<M>());
+    let at = all.iter().position(|(t, _)| *t == model);
     let previous = at.map(|i| all.remove(i).1);
     if let Some(names) = names {
-        all.push((TypeId::of::<M>(), names));
+        all.push((model, names));
     }
     previous
 }
@@ -290,7 +302,7 @@ pub struct InspectList<M: Model> {
 
 impl<M: Model> InspectList<M> {
     pub(crate) fn set(names: Option<Vec<&'static str>>) -> Self {
-        let previous = store::<M>(names.map(Into::into));
+        let previous = store(facts::<M>().type_id, names.map(Into::into));
         Self {
             previous: Some(previous),
             _model: PhantomData,
@@ -306,7 +318,7 @@ impl<M: Model> InspectList<M> {
 impl<M: Model> Drop for InspectList<M> {
     fn drop(&mut self) {
         if let Some(previous) = self.previous.take() {
-            store::<M>(previous);
+            store(facts::<M>().type_id, previous);
         }
     }
 }
@@ -393,35 +405,29 @@ pub fn lines<M: Model>(
     only: Option<&[&'static str]>,
     hook: &dyn Fn(ColumnRef<M>, String) -> String,
 ) -> Vec<(&'static str, String)> {
-    lines_of(
-        M::COLUMNS,
-        &masked::<M>,
-        binds,
-        extra,
-        only,
-        &|name, shown| hook(ColumnRef::named(name), shown),
-    )
+    lines_of(&Shown::of::<M>(), binds, extra, only, &|name, shown| {
+        hook(ColumnRef::named(name), shown)
+    })
 }
 
 fn lines_of(
-    columns: &'static [ColumnInfo],
-    masked: &dyn Fn(&str) -> bool,
+    model: &Shown,
     binds: &[Bind],
     extra: &[(&'static str, Bind)],
     only: Option<&[&'static str]>,
     hook: &dyn Fn(&'static str, String) -> String,
 ) -> Vec<(&'static str, String)> {
+    let columns = model.facts.columns;
     let one = |name: &str| -> Option<(&'static str, String)> {
         let (name, shown) = if let Some(at) = crate::model::column_index(columns, name) {
             let c = &columns[at];
-            let shown = binds.get(at).map_or_else(
-                || "nil".to_owned(),
-                |b| attribute_of(columns, masked, c.field, b),
-            );
+            let shown = binds
+                .get(at)
+                .map_or_else(|| "nil".to_owned(), |b| attribute_of(model, c.field, b));
             (c.name, shown)
         } else {
             let (n, b) = extra.iter().find(|(n, _)| *n == name)?;
-            (*n, attribute_of(columns, masked, n, b))
+            (*n, attribute_of(model, n, b))
         };
         Some((name, hook(name, shown)))
     };

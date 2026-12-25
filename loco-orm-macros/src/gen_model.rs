@@ -1269,6 +1269,7 @@ impl Generator<'_> {
                     }
                 });
                 return quote! {
+                    const STI_DEFAULTS: bool = true;
                     #[inline]
                     fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                         ::core::option::Option::Some((
@@ -1297,6 +1298,7 @@ impl Generator<'_> {
             };
             quote! {
                 const STI: bool = true;
+                const STI_DEFAULTS: bool = true;
                 #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)

@@ -4,6 +4,7 @@
 //! coroutine keeps every state it was built with. A step here is a plain function, so a model
 //! without the step gets the shared [`nothing`], and none of the step's own code.
 
+use super::row::{own, Kind, Row};
 use super::{callbacks, settle_deleted as settle_destroyed, settle_with, validation_phase, Op};
 use crate::error::ValidationErrors;
 use crate::exec::{AsPrimary, Erased, Executor};
@@ -22,26 +23,30 @@ pub(super) const fn validates<M: Model>() -> bool {
     M::HOOKED || M::DEFAULTS || M::VALIDATED || M::QUERY_RULES
 }
 
-/// How a write of `M` is checked.
-type Check<M> = for<'a> fn(DraftCore<'a>, Option<&'a M>, Erased<'a>) -> DynFuture<'a, ()>;
+/// How a write is checked: what it sets, and the record it updates.
+pub(super) type Check =
+    for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>, Erased<'a>) -> DynFuture<'a, ()>;
 
-/// Run the model's checks over what a write sets. Which of them a model needs is settled by its
-/// constants, so the others are not compiled for it.
-pub(super) fn validation<'a, M: Model>(
+/// The checks of a model. Which of them it needs is settled by its constants, so the others are
+/// not compiled for it.
+pub(super) const fn check_of<M: Model>() -> Option<Check> {
+    if M::HOOKED || M::DEFAULTS || M::QUERY_RULES {
+        Some(every_phase::<M>)
+    } else if M::VALIDATED {
+        Some(own_rules::<M>)
+    } else {
+        None
+    }
+}
+
+/// Run the checks of a model over what a write sets.
+pub(super) fn validation<'a>(
+    kind: &Kind,
     core: DraftCore<'a>,
-    record: Option<&'a M>,
+    record: Option<&'a dyn Row>,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    let check: Option<Check<M>> = const {
-        if M::HOOKED || M::DEFAULTS || M::QUERY_RULES {
-            Some(every_phase::<M>)
-        } else if M::VALIDATED {
-            Some(own_rules::<M>)
-        } else {
-            None
-        }
-    };
-    match check {
+    match kind.check {
         Some(check) => check(core, record, db),
         None => Box::pin(std::future::ready(super::plain_validation(&core))),
     }
@@ -50,20 +55,26 @@ pub(super) fn validation<'a, M: Model>(
 /// The callbacks, the defaults, and the rules that ask the database.
 fn every_phase<'a, M: Model>(
     core: DraftCore<'a>,
-    record: Option<&'a M>,
+    record: Option<&'a dyn Row>,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    let mut draft = Draft::over(core, record);
-    Box::pin(async move { validation_phase::<M, _>(&mut draft, &db).await })
+    Box::pin(async move {
+        let mut draft = Draft::over(core, record.map(own).transpose()?);
+        validation_phase::<M, _>(&mut draft, &db).await
+    })
 }
 
 /// Rules that need nothing but the values.
 fn own_rules<'a, M: Model>(
     core: DraftCore<'a>,
-    record: Option<&'a M>,
+    record: Option<&'a dyn Row>,
     _db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    let draft = Draft {
+    let record = match record.map(own).transpose() {
+        Ok(record) => record,
+        Err(other) => return Box::pin(std::future::ready(Err(other))),
+    };
+    let draft = Draft::<M> {
         __core: core,
         record,
     };
@@ -84,36 +95,37 @@ pub(super) fn before_write_in<'a, M: Model>(
     Box::pin(async move { M::__before_write_in(draft, op, &AsPrimary::over(&db)).await })
 }
 
-pub(super) fn before_delete_in<'a, M: Model>(record: &'a M, db: Erased<'a>) -> DynFuture<'a, ()> {
-    if !M::HOOKED {
-        return nothing();
-    }
-    Box::pin(async move { record.__before_delete_in(&AsPrimary::over(&db)).await })
-}
+/// Move the counters of the parents of a record, which was `was` before an update.
+pub(super) type CountParents =
+    for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, i8, bool, Erased<'a>) -> DynFuture<'a, ()>;
 
 pub(super) fn count_parents<'a, M: Model>(
-    record: &'a M,
-    was: Option<&'a M>,
+    record: &'a dyn Row,
+    was: Option<&'a dyn Row>,
     by: i8,
     touch: bool,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    if !M::COUNTS {
-        return nothing();
-    }
-    Box::pin(async move { record.__count_parents(was, by, touch, &db).await })
+    Box::pin(async move {
+        let was = was.map(own::<M>).transpose()?;
+        own::<M>(record)?.__count_parents(was, by, touch, &db).await
+    })
 }
 
+/// Touch the parents of a record, which was `was` before an update.
+pub(super) type TouchParents =
+    for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, bool, Erased<'a>) -> DynFuture<'a, ()>;
+
 pub(super) fn touch_parents<'a, M: Model>(
-    record: &'a M,
-    was: Option<&'a M>,
+    record: &'a dyn Row,
+    was: Option<&'a dyn Row>,
     counted: bool,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    if !M::TOUCHES {
-        return nothing();
-    }
-    Box::pin(async move { record.__touch_parents(was, counted, &db).await })
+    Box::pin(async move {
+        let was = was.map(own::<M>).transpose()?;
+        own::<M>(record)?.__touch_parents(was, counted, &db).await
+    })
 }
 
 /// Touch what `record` points at, for a record that was touched itself. A model may point at itself:
@@ -123,25 +135,21 @@ pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> D
 }
 
 pub(super) fn dependents<'a, M: Model>(
-    record: &'a M,
+    record: &'a dyn Row,
     db: Erased<'a>,
     force: bool,
 ) -> DynFuture<'a, ()> {
-    if !M::DEPENDENTS {
-        return nothing();
-    }
-    Box::pin(async move { record.__dependents(&db, force).await })
+    Box::pin(async move { own::<M>(record)?.__dependents(&db, force).await })
 }
 
-pub(super) fn dependents_after<'a, M: Model>(record: &'a M, db: Erased<'a>) -> DynFuture<'a, ()> {
-    if !M::DEPENDENTS_AFTER {
-        return nothing();
-    }
-    Box::pin(async move { record.__dependents_after(&db).await })
+pub(super) fn dependents_after<'a, M: Model>(
+    record: &'a dyn Row,
+    db: Erased<'a>,
+) -> DynFuture<'a, ()> {
+    Box::pin(async move { own::<M>(record)?.__dependents_after(&db).await })
 }
 
-/// The after halves of a create or an update. A model with no callbacks of its own only queues
-/// the runtime ones.
+/// The after halves of a create or an update, of a model with callbacks.
 pub(super) fn settle<'a, M: Model, K: callbacks::Interleaved<M>>(
     record: &'a M,
     op: Op,
@@ -150,7 +158,7 @@ pub(super) fn settle<'a, M: Model, K: callbacks::Interleaved<M>>(
     kids: &'a mut K,
 ) -> DynFuture<'a, ()> {
     if !M::HOOKED {
-        return runtime_only(record, op, db);
+        return nothing();
     }
     Box::pin(async move { settle_with::<M, _, K>(record, op, &db, pending, kids).await })
 }
@@ -162,22 +170,5 @@ pub(super) fn settle_deleted<'a, M: Model>(
     pending: callbacks::Staged<M>,
     deferred: bool,
 ) -> DynFuture<'a, ()> {
-    if !M::HOOKED {
-        return if deferred {
-            nothing()
-        } else {
-            runtime_only(record, Op::Delete, db)
-        };
-    }
     Box::pin(async move { settle_destroyed::<M, _>(record, &db, pending, deferred).await })
-}
-
-fn runtime_only<'a, M: Model>(record: &M, op: Op, db: Erased<'_>) -> DynFuture<'a, ()> {
-    use crate::exec::Executor;
-    if !db.__hooks().is_some_and(|hooks| hooks.dynamic.any()) {
-        return nothing();
-    }
-    Box::pin(std::future::ready(super::defer_settled::<M, _>(
-        record, op, &db,
-    )))
 }

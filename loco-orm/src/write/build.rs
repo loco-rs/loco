@@ -14,7 +14,7 @@ use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
-use crate::write::row::Creating;
+use crate::write::row::New;
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 
 /// A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the
@@ -134,7 +134,9 @@ impl<M: Model> Build<M> {
         }
         let before = values.len();
         key.__put(value, values);
-        if let Some((name, _)) = values.get(before) {
+        if const { !M::PASSWORDS.is_empty() }
+            && let Some((name, _)) = values.get(before)
+        {
             crate::password::cleared::<M, _>(values, name);
         }
         self
@@ -143,7 +145,22 @@ impl<M: Model> Build<M> {
     /// The values, with the digest of an assigned password: made here on the first read, so that a
     /// create nobody read a digest from can make it off the async workers.
     fn read(&self) -> &Vec<(&'static str, Bind)> {
-        if M::PASSWORDS.is_empty() || !crate::password::unsettled::<M, _>(&self.values) {
+        let read = const {
+            if M::PASSWORDS.is_empty() {
+                Self::as_given
+            } else {
+                Self::with_digests as fn(&Self) -> &Vec<(&'static str, Bind)>
+            }
+        };
+        read(self)
+    }
+
+    const fn as_given(&self) -> &Vec<(&'static str, Bind)> {
+        &self.values
+    }
+
+    fn with_digests(&self) -> &Vec<(&'static str, Bind)> {
+        if !crate::password::unsettled::<M, _>(&self.values) {
             return &self.values;
         }
         self.hashed.get_or_init(|| {
@@ -219,8 +236,9 @@ impl<M: Model> Build<M> {
         E: Executor + Suits<<M as Model>::Write>,
     {
         let given = M::__generated(self.into_values());
-        let new = Creating::<M, _>::owned(true);
-        Creating::taken(super::insert_boxed(new, given, Erased::new(db)).await?)
+        super::insert_boxed(New::of::<M>(), true, given, Erased::new(db))
+            .await?
+            .taken()
     }
 
     /// Like `create`, and the result also holds what the insert changed (`saved_changes`

@@ -43,6 +43,11 @@ fn rules_add_few_functions_to_a_model() {
         functions_naming("Barerecord"),
         functions_naming("Checkedrecord"),
     );
+    // A model without callbacks is written by code this crate compiles once.
+    assert!(
+        bare <= 230,
+        "{bare} functions for a model without callbacks"
+    );
     assert!(
         checked <= bare + 12,
         "{bare} functions, {checked} with rules"

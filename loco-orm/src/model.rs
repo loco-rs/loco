@@ -824,6 +824,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STI: bool = false;
 
+    /// Whether `__sti_default` or `__sti_create_default` names a discriminator.
+    #[doc(hidden)]
+    const STI_DEFAULTS: bool = false;
+
     /// The name of the family's base model, for a subtype (`sti(.., within = [Base])`).
     #[doc(hidden)]
     #[must_use]
