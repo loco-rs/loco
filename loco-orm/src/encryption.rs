@@ -492,9 +492,7 @@ impl<S: Scheme> Encrypted<S> {
     fn lowered(plaintext: &str) -> Cow<'_, str> {
         // Without encryption the value is stored as given (Rails: the `Null` encryptor skips
         // the downcase along with the cipher).
-        if S::DOWNCASE
-            && encryption_context::current().current_mode() != encryption_context::Mode::Null
-        {
+        if S::DOWNCASE && encryption_context::mode() != encryption_context::Mode::Null {
             Cow::Owned(plaintext.to_lowercase())
         } else {
             Cow::Borrowed(plaintext)
@@ -510,7 +508,7 @@ impl<S: Scheme> Encrypted<S> {
         let clear = Self::lowered(plaintext);
         match S::codec() {
             Some(c) => {
-                if encryption_context::current().current_mode() == encryption_context::Mode::Null {
+                if encryption_context::mode() == encryption_context::Mode::Null {
                     Ok(clear.into_owned())
                 } else {
                     c.encrypt(&clear)
@@ -554,8 +552,7 @@ impl<S: Scheme> Encrypted<S> {
     pub fn decrypt_text(stored: &str) -> Res<String> {
         let current = match S::codec() {
             Some(c) => {
-                if encryption_context::current().current_mode() == encryption_context::Mode::Normal
-                {
+                if encryption_context::mode() == encryption_context::Mode::Normal {
                     c.decrypt(stored)
                 } else {
                     Ok(stored.to_owned())

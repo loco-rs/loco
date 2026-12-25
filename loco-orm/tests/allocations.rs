@@ -368,3 +368,14 @@ fn a_condition_copies_no_value() {
     }));
     at_most("bytes of a & b", n, 25_000);
 }
+
+#[test]
+fn the_values_of_a_statement_are_not_copied_out() {
+    let long = "x".repeat(100_000);
+    let insert = raw::insert_values("alloc_posts")
+        .columns(["body"])
+        .row([raw::InsertValue::bound(long)]);
+    // One copy, which leaves the statement as it was.
+    let n = count(|| insert.to_sql_with_binds(Dialect::Sqlite).unwrap()).bytes_total;
+    at_most("bytes of to_sql_with_binds", n, 150_000);
+}

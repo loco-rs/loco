@@ -18,7 +18,6 @@
 //! # Ok(()) }
 //! ```
 
-use std::cell::RefCell;
 use std::sync::Arc;
 
 use crate::crypto::{EncryptionError, ErrorKind, Res};
@@ -117,17 +116,24 @@ impl EncryptionContext {
 }
 
 tokio::task_local! {
-    static CURRENT: RefCell<EncryptionContext>;
+    static CURRENT: EncryptionContext;
 }
 
 /// The context in effect (the default one outside every scope).
 #[must_use]
 pub fn current() -> EncryptionContext {
-    CURRENT.try_with(|c| c.borrow().clone()).unwrap_or_default()
+    CURRENT.try_with(Clone::clone).unwrap_or_default()
 }
 
-fn merged(ctx: &EncryptionContext) -> RefCell<EncryptionContext> {
-    RefCell::new(ctx.over(&current()))
+/// The mode in effect, without a copy of the context.
+pub(crate) fn mode() -> Mode {
+    CURRENT
+        .try_with(EncryptionContext::current_mode)
+        .unwrap_or_default()
+}
+
+fn merged(ctx: &EncryptionContext) -> EncryptionContext {
+    ctx.over(&current())
 }
 
 /// Run `future` with `ctx` layered over the current context.
@@ -169,7 +175,10 @@ pub fn protecting_encrypted_data_sync<R>(f: impl FnOnce() -> R) -> R {
 /// before an explicit `encrypt`/`decrypt` of a record (Rails: the `validate_encryption_allowed`
 /// validation, and the `frozen_encryption` check of `encrypt`/`decrypt`).
 pub fn ensure_writable() -> Res<()> {
-    if current().frozen() {
+    if CURRENT
+        .try_with(EncryptionContext::frozen)
+        .unwrap_or_default()
+    {
         return Err(EncryptionError::of(
             ErrorKind::Configuration,
             "can't modify encrypted data in protected mode",
