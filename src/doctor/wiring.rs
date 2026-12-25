@@ -481,7 +481,7 @@ fn record_hooks<H: Hooks>() -> Recorded {
 
 /// The app's source directory, when the process runs in it: a checkout, not a
 /// deployed binary. The crate there must be the app's own.
-fn source_root<H: Hooks>() -> Option<PathBuf> {
+pub fn source_root<H: Hooks>() -> Option<PathBuf> {
     let root = std::env::current_dir().ok()?;
     is_source_of(&root, H::app_name()).then_some(root)
 }
@@ -558,10 +558,10 @@ pub fn unlisted_model_notes<H: Hooks>() -> Vec<String> {
 
 /// Logs every job, task, model or migration that exists and is not registered.
 ///
-/// Once per process, and only when it runs in the app's source directory.
-pub fn warn_at_boot<H: Hooks>() {
+/// Once per process, and only when `root` finds the app's source directory.
+pub fn warn_at_boot<H: Hooks>(root: fn() -> Option<PathBuf>) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    if let Some(root) = source_root::<H>() {
+    if let Some(root) = root() {
         ONCE.call_once(|| {
             for check in check::<H>(&root).iter().filter(|check| !check.valid()) {
                 tracing::warn!(

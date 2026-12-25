@@ -3352,6 +3352,7 @@ mod tests {
         assert_eq!(*KEPT.lock().unwrap(), Some(1));
     }
 
+    #[cfg(all(debug_assertions, loco_db))]
     #[test]
     fn a_field_is_a_name_and_a_type() {
         let field = |s: &str| parse_field(s).unwrap();

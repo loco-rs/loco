@@ -145,11 +145,19 @@ pub(crate) fn unlisted_model_notes<H: crate::app::Hooks>() -> Vec<String> {
 /// [`check_wiring`], and models that do not match their table. The app does not
 /// wait for it: reading every source file takes longer than the rest of its start.
 pub(crate) fn warn_at_boot<H: crate::app::Hooks>(ctx: &crate::app::AppContext) {
+    warn_of_sources::<H>(ctx, wiring::source_root::<H>);
+}
+
+/// `root` finds the app's source directory, if there is one.
+fn warn_of_sources<H: crate::app::Hooks>(
+    ctx: &crate::app::AppContext,
+    root: fn() -> Option<std::path::PathBuf>,
+) {
     if ctx.environment != crate::environment::Environment::Development {
         return;
     }
     let span = tracing::Span::current();
-    tokio::task::spawn_blocking(move || span.in_scope(wiring::warn_at_boot::<H>));
+    tokio::task::spawn_blocking(move || span.in_scope(|| wiring::warn_at_boot::<H>(root)));
     #[cfg(loco_db)]
     {
         let db = ctx.db.clone();
@@ -845,7 +853,9 @@ mod tests {
 
         let mut ctx = crate::tests_cfg::app::get_app_context().await;
         ctx.environment = crate::environment::Environment::Development;
-        super::warn_at_boot::<Checked>(&ctx);
+        super::warn_of_sources::<Checked>(&ctx, || {
+            Some(concat!(env!("CARGO_MANIFEST_DIR"), "/..").into())
+        });
         let here = current().id();
         assert!(!LISTED_ON.lock().unwrap().contains(&here));
         // Both checks still run: one on this thread's runtime, one beside it.
