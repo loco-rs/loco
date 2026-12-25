@@ -104,14 +104,17 @@ fn test_optimised_dependencies_build_without_lto() {
     assertion::toml::assert_path_value_eq_string(&content, &["profile", "dev", "lto"], "off");
 }
 
-/// `loco-core` holds the framework; an override of `loco-rs` alone misses it.
+/// The generators are compiled only with debug assertions, which the other
+/// dependencies build without.
 #[test]
-fn test_the_framework_is_optimised_in_development() {
+fn test_the_framework_keeps_its_checks_in_development() {
     let generator = with_database();
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     let packages = &content["profile"]["dev"]["package"];
-    for name in ["loco-orm", "loco-core"] {
-        assert_eq!(packages[name]["opt-level"].as_integer(), Some(1), "{name}");
+    let checks = |name: &str| packages[name]["debug-assertions"].as_bool();
+    assert_eq!(checks("*"), Some(false));
+    for name in ["loco-rs", "loco-core", "loco-gen", "loco-orm"] {
+        assert_eq!(checks(name), Some(true), "{name}");
     }
 }
 

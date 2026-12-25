@@ -93,16 +93,32 @@ debug = "line-tables-only"
 # crate at a time: a slower first build, and no faster an app.
 lto = "off"
 
-# Dependencies build without debug info. Your own crates keep line tables, so
-# backtraces in app code work as before.
+# Dependencies build without debug info and without their own debug checks. Your
+# crates keep both, so backtraces and overflow panics in app code work as before.
 [profile.dev.package."*"]
-debug = false
 opt-level = 0
+debug = false
+debug-assertions = false
+overflow-checks = false
 
-# The few dependencies that dominate runtime (hashing, SQL, templates) build
-# optimised; everything else stays unoptimised for a fast first build. Remove
-# these overrides to opt out.
+# Loco keeps its checks, and its generators exist only with them.
+[profile.dev.package.loco-rs]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+[profile.dev.package.loco-core]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+[profile.dev.package.loco-gen]
+debug-assertions = true
 {%- if settings.db %}
+[profile.dev.package.loco-orm]
+opt-level = 0
+debug-assertions = true
+overflow-checks = true
+
+# Password hashing and SQL are too slow unoptimised.
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
@@ -111,6 +127,10 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.blowfish]
 opt-level = 3
+[profile.dev.package.sqlx-core]
+opt-level = 3
+[profile.dev.package.base64]
+opt-level = 1
 {%- if settings.db.kind == "pg" %}
 [profile.dev.package.sqlx-postgres]
 opt-level = 3
@@ -118,23 +138,51 @@ opt-level = 3
 [profile.dev.package.sha2]
 opt-level = 3
 {%- else %}
-[profile.dev.package.libsqlite3-sys]
-opt-level = 3
 [profile.dev.package.sqlx-sqlite]
 opt-level = 3
-{%- endif %}
-[profile.dev.package.sqlx-core]
-opt-level = 3
-{%- endif %}
-[profile.dev.package.tera]
-opt-level = 3
-{%- if settings.db %}
-[profile.dev.package.loco-orm]
+[profile.dev.package.libsqlite3-sys]
+opt-level = 1
+[profile.dev.package.sha2]
 opt-level = 1
 {%- endif %}
-[profile.dev.package.loco-core]
+{%- endif %}
+
+# Every request runs these; lightly optimised, they cost little to build.
+[profile.dev.package.http]
 opt-level = 1
-[profile.dev.package.loco-rs]
+[profile.dev.package.hyper]
+opt-level = 1
+[profile.dev.package.httparse]
+opt-level = 1
+[profile.dev.package.http-body]
+opt-level = 1
+[profile.dev.package.http-body-util]
+opt-level = 1
+[profile.dev.package.axum]
+opt-level = 1
+[profile.dev.package.axum-core]
+opt-level = 1
+[profile.dev.package.tower]
+opt-level = 1
+[profile.dev.package.tracing-core]
+opt-level = 1
+[profile.dev.package.tracing-subscriber]
+opt-level = 1
+[profile.dev.package.sharded-slab]
+opt-level = 1
+[profile.dev.package.serde_core]
+opt-level = 1
+[profile.dev.package.serde_json]
+opt-level = 1
+[profile.dev.package.zmij]
+opt-level = 1
+[profile.dev.package.bytes]
+opt-level = 1
+[profile.dev.package.memchr]
+opt-level = 1
+[profile.dev.package.hashbrown]
+opt-level = 1
+[profile.dev.package.chrono]
 opt-level = 1
 
 # Dependencies as one unit each: a smaller binary in the same build time. As one

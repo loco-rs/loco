@@ -68,6 +68,46 @@ fn test_embedded_assets_serverside_builds() {
     );
 }
 
+/// Cargo warns on every build about a profile that names a package the app does
+/// not have.
+#[rstest::rstest]
+#[case(DBOption::None)]
+#[case(DBOption::Sqlite)]
+#[case(DBOption::Postgres)]
+fn every_profile_names_a_package_of_the_app(#[case] db: DBOption) {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let selections = wizard::Selections {
+        db,
+        background: BackgroundOption::Async,
+        asset: AssetsOption::None,
+    };
+    let mut settings = settings::Settings::from_wizard("profiles", &selections, OS::default());
+    if std::env::var_os("LOCO_DEV_MODE_PATH").is_none() {
+        settings.loco_version_text = format!(
+            r#"version="*", path="{}""#,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/..").replace('\\', "/")
+        );
+    }
+    let files = FileSystem::new(&PathBuf::from("base_template"), &dir.root);
+    Generator::new(Arc::new(files), settings).run().unwrap();
+
+    // The plan of the build, warnings included, without building.
+    let plan = cmd!("cargo", "build", "--unit-graph", "-Zunstable-options")
+        .dir(&dir.root)
+        .env("RUSTC_BOOTSTRAP", "1")
+        .stdout_null()
+        .stderr_capture()
+        .unchecked()
+        .run()
+        .unwrap();
+    let messages = String::from_utf8_lossy(&plan.stderr);
+    assert!(plan.status.success(), "{messages}");
+    assert!(
+        !messages.contains("did not match any packages"),
+        "{messages}"
+    );
+}
+
 fn test_combination(
     db: DBOption,
     asset: AssetsOption,
