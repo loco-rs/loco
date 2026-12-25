@@ -7,7 +7,7 @@ use super::transactional::{self, SameDatabase};
 use super::unreachable::QueueUnreachable;
 use super::{
     process::{self, Processes},
-    sql::{in_list, stored, to_job, Claim, Driver},
+    sql::{in_list, stored, to_job, Claim, Completed, Driver},
     JobHandler, JobStatus, NewJob, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
@@ -19,13 +19,13 @@ use chrono::{DateTime, Utc};
 pub use sqlx::PgPool;
 use sqlx::{
     pool::PoolConnection,
-    postgres::{PgConnectOptions, PgPoolOptions, PgRow},
-    AssertSqlSafe, ConnectOptions, Connection, PgConnection, Postgres,
+    postgres::{PgConnectOptions, PgPoolOptions},
+    AssertSqlSafe, ConnectOptions, Connection, PgConnection, Postgres, Row,
 };
 use std::fmt::Write;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, trace};
+use tracing::{debug, error, trace};
 use ulid::Ulid;
 
 /// `Driver` implementation delegating to the Postgres-specific
@@ -45,6 +45,23 @@ impl Driver for PgDriver {
         claim: Claim<'_>,
     ) -> crate::Result<Option<Job>> {
         dequeue(pool, tags, claim).await
+    }
+
+    async fn complete_and_dequeue(
+        pool: &Self::Pool,
+        job: &Job,
+        tags: &[String],
+        claim: Claim<'_>,
+    ) -> crate::Result<Completed> {
+        // Without a process, or for a job that runs again, both could be the same job.
+        if let Some(claim) = claim
+            && job.interval.is_none()
+        {
+            let next = complete_and_dequeue(pool, job, tags, claim).await?;
+            return Ok(Completed::AndClaimed(next.map(Box::new)));
+        }
+        complete_job(pool, &job.id, job.interval, claim).await?;
+        Ok(Completed::Only)
     }
 
     async fn complete_job(
@@ -1027,74 +1044,111 @@ pub async fn enqueue_batch(
     Ok(ids)
 }
 
-/// The query for the next job of a worker with `worker_tags`, one bind per tag.
-fn next_job_query(worker_tags: &[String]) -> String {
-    // `status` is a literal, not a bind: a generic plan cannot prove a bound
-    // value matches the partial index behind this query.
-    let mut query = String::from(
-        "SELECT id, name, task_data, status, run_at, interval, tags, priority, attempts FROM pg_loco_queue WHERE status IN ('queued', 'ready') AND run_at <= NOW() ",
-    );
-
-    // An untagged worker takes only untagged jobs; a tagged one takes any job
-    // carrying at least one of its tags. `?` is jsonb's "array contains this
-    // string" operator, one bind per tag starting at $1.
-    if worker_tags.is_empty() {
-        query.push_str("AND (tags IS NULL) ");
+/// The common table expressions that lock a process and claim the next job of a worker with
+/// `worker_tags`. `$1` is the process, and one bind per tag follows it.
+///
+/// A process that was taken for dead must not claim jobs: nobody would recover them. Its lock makes
+/// `recover` wait for this claim.
+fn claim_tables(worker_tags: &[String]) -> String {
+    // An untagged worker takes only untagged jobs; a tagged one takes any job carrying at least one
+    // of its tags. `?` is jsonb's "array contains this string" operator.
+    let may_take = if worker_tags.is_empty() {
+        "tags IS NULL".to_string()
     } else {
-        let any_tag_matches = (0..worker_tags.len())
-            .map(|i| format!("(tags)::jsonb ? ${}", i + 1))
+        (0..worker_tags.len())
+            .map(|i| format!("tags ? ${}", i + 2))
             .collect::<Vec<_>>()
-            .join(" OR ");
-        query.push_str("AND (tags IS NOT NULL) AND (");
-        query.push_str(&any_tag_matches);
-        query.push(')');
-    }
+            .join(" OR ")
+    };
+    // `status` is a literal, not a bind: a generic plan cannot prove a bound value matches the partial
+    // index behind this query. The tags are inside `IS NOT NULL`, which the planner takes to be true
+    // of nearly every row. It otherwise expects the index to give more rows than the one it needs, and
+    // on a table without fresh statistics reads and sorts the whole queue for each job.
+    format!(
+        "process AS (SELECT id FROM pg_loco_queue_processes WHERE id = $1 FOR KEY SHARE), \
+         next AS MATERIALIZED (SELECT id FROM pg_loco_queue \
+         WHERE status IN ('queued', 'ready') AND run_at <= NOW() \
+         AND (CASE WHEN {may_take} THEN 1 END) IS NOT NULL \
+         AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM process)) \
+         ORDER BY priority DESC, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED), \
+         claimed AS (UPDATE pg_loco_queue job SET status = '{running}', updated_at = NOW(), \
+         process_id = $1 FROM next WHERE job.id = next.id \
+         RETURNING job.id, name, task_data, 'ready' AS status, run_at, interval, tags, priority, \
+         attempts)",
+        running = stored(&JobStatus::Processing),
+    )
+}
 
-    query.push_str(" ORDER BY priority DESC, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED");
-    query
+/// The statement that claims the next job, with the binds of [`claim_tables`].
+fn claim_statement(worker_tags: &[String]) -> String {
+    format!("WITH {} SELECT * FROM claimed", claim_tables(worker_tags))
+}
+
+/// The statement that completes a job and claims the next one, with the binds of [`claim_tables`] and
+/// then the id of the job. Its one row tells how many jobs it completed, next to the claimed job.
+///
+/// The process is locked before the job, as `recover` does it.
+fn complete_and_claim_statement(worker_tags: &[String]) -> String {
+    format!(
+        "WITH {claim}, \
+         done AS (UPDATE pg_loco_queue SET status = '{completed}', updated_at = NOW(), process_id = NULL \
+         WHERE id = ${id} AND process_id = $1 AND status IN ('processing', 'running') \
+         AND (SELECT count(*) FROM process) >= 0 RETURNING 1) \
+         SELECT done.completed, claimed.* FROM (SELECT count(*) AS completed FROM done) done \
+         LEFT JOIN claimed ON TRUE",
+        claim = claim_tables(worker_tags),
+        completed = stored(&JobStatus::Completed),
+        id = worker_tags.len() + 2,
+    )
 }
 
 async fn dequeue(client: &PgPool, worker_tags: &[String], claim: Claim<'_>) -> Result<Option<Job>> {
-    let mut conn = checkout(client).await?;
-    let mut tx = conn.begin().await?;
-
-    let mut db_query = sqlx::query(AssertSqlSafe(next_job_query(worker_tags)));
-
-    // Bind tag parameters
+    let mut query = sqlx::query(AssertSqlSafe(claim_statement(worker_tags))).bind(claim);
     for tag in worker_tags {
-        db_query = db_query.bind(tag);
+        query = query.bind(tag);
     }
+    // `fetch_all`, because the claim is committed only once the statement has run to its end.
+    let mut connection = checkout(client).await?;
+    let Some(row) = query.fetch_all(&mut *connection).await?.pop() else {
+        return Ok(None);
+    };
+    let job = to_job(&row)?;
+    trace!(job_id = %job.id, job_name = %job.name, job_tags = ?job.tags, "Dequeueing job for processing");
+    Ok(Some(job))
+}
 
-    let row = db_query
-        .map(|row: PgRow| to_job(&row).ok())
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
-
-    if let Some(job) = row {
-        trace!(job_id = %job.id, job_name = %job.name, job_tags = ?job.tags, "Dequeueing job for processing");
-        // A process that was taken for dead must not claim jobs: nobody would
-        // recover them. The lock makes `recover` wait for this claim.
-        let claimed = sqlx::query(
-            "WITH process AS (SELECT id FROM pg_loco_queue_processes WHERE id = $3 FOR KEY SHARE) \
-             UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), process_id = $3 WHERE id = \
-             $2 AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM process))",
-        )
-        .bind(stored(&JobStatus::Processing))
-        .bind(&job.id)
-        .bind(claim)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
-        if claimed == 0 {
-            return Ok(None);
+async fn complete_and_dequeue(
+    pool: &PgPool,
+    job: &Job,
+    worker_tags: &[String],
+    claim: &str,
+) -> Result<Option<Job>> {
+    trace!(job_id = %job.id, status = "completed", "Marking job as completed");
+    let mut query =
+        sqlx::query(AssertSqlSafe(complete_and_claim_statement(worker_tags))).bind(claim);
+    for tag in worker_tags {
+        query = query.bind(tag);
+    }
+    let mut connection = checkout(pool).await?;
+    let Some(row) = query.bind(&job.id).fetch_all(&mut *connection).await?.pop() else {
+        return Ok(None);
+    };
+    if row.get::<i64, _>("completed") == 0 {
+        super::sql::taken_over(&job.id);
+    }
+    if row.get::<Option<&str>, _>("id").is_none() {
+        return Ok(None);
+    }
+    // The job is completed whatever is wrong with the next one.
+    match to_job(&row) {
+        Ok(next) => {
+            trace!(job_id = %next.id, job_name = %next.name, job_tags = ?next.tags, "Dequeueing job for processing");
+            Ok(Some(next))
         }
-
-        tx.commit().await?;
-
-        Ok(Some(job))
-    } else {
-        Ok(None)
+        Err(err) => {
+            error!(error = %err, "Failed to fetch job from queue");
+            Ok(None)
+        }
     }
 }
 
@@ -3111,22 +3165,80 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn completing_a_job_claims_the_next_one() {
+        let (pool, _container) = setup_pg_test().await;
+        PgProcesses(pool.clone()).register("me").await.unwrap();
+        for name in ["first", "second"] {
+            enqueue_now(&pool, name).await;
+        }
+        let first = dequeue(&pool, &[], Some("me")).await.unwrap().unwrap();
+        assert_eq!(first.name, "first");
+
+        let next = PgDriver::complete_and_dequeue(&pool, &first, &[], Some("me")).await;
+        let Ok(Completed::AndClaimed(Some(second))) = next else {
+            panic!("{next:?}");
+        };
+        assert_eq!(second.name, "second");
+        assert_eq!(get_job(&pool, &first.id).await.status, JobStatus::Completed);
+        assert_eq!(
+            get_job(&pool, &second.id).await.status,
+            JobStatus::Processing
+        );
+
+        // A job another worker holds now is left alone.
+        sqlx::query("UPDATE pg_loco_queue SET process_id = 'other' WHERE id = $1")
+            .bind(&second.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let next = PgDriver::complete_and_dequeue(&pool, &second, &[], Some("me")).await;
+        assert!(matches!(next, Ok(Completed::AndClaimed(None))), "{next:?}");
+        assert_eq!(
+            get_job(&pool, &second.id).await.status,
+            JobStatus::Processing
+        );
+
+        // A process that was taken for dead claims nothing.
+        enqueue_now(&pool, "third").await;
+        sqlx::query("DELETE FROM pg_loco_queue_processes")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let next = PgDriver::complete_and_dequeue(&pool, &second, &[], Some("me")).await;
+        assert!(matches!(next, Ok(Completed::AndClaimed(None))), "{next:?}");
+    }
+
+    #[tokio::test]
     async fn the_next_job_is_found_through_the_index() {
         let (pool, _container) = setup_pg_test().await;
         let mut conn = pool.acquire().await.unwrap();
-        // The table is too small for the planner to choose an index by cost.
-        sqlx::query("SET enable_seqscan = off")
-            .execute(&mut *conn)
-            .await
-            .unwrap();
-        let plan: Vec<String> =
-            sqlx::query_scalar(AssertSqlSafe(format!("EXPLAIN {}", next_job_query(&[]))))
-                .fetch_all(&mut *conn)
-                .await
-                .unwrap();
-        let plan = plan.join("\n");
-        assert!(plan.contains("using pg_loco_queue_next"), "{plan}");
-        assert!(!plan.contains("Sort"), "{plan}");
+        // A backlog that arrived since the last ANALYZE, then the same one with statistics.
+        for statement in [
+            "INSERT INTO pg_loco_queue (id, name, task_data, status, run_at) SELECT 'job' || n, \
+             'A', '{}', 'ready', NOW() FROM generate_series(1, 1000) n",
+            "ANALYZE pg_loco_queue",
+        ] {
+            sqlx::query(statement).execute(&mut *conn).await.unwrap();
+            let mail = vec!["mail".to_string()];
+            for claim in [
+                claim_statement(&[]),
+                claim_statement(&mail),
+                complete_and_claim_statement(&[]).replace("$2", "'job1'"),
+                complete_and_claim_statement(&mail).replace("$3", "'job1'"),
+            ] {
+                let claim = claim
+                    .replace("$1", "'worker'::text")
+                    .replace("$2", "'mail'");
+                let plan: Vec<String> =
+                    sqlx::query_scalar(AssertSqlSafe(format!("EXPLAIN {claim}")))
+                        .fetch_all(&mut *conn)
+                        .await
+                        .unwrap();
+                let plan = plan.join("\n");
+                assert!(plan.contains("using pg_loco_queue_next"), "{plan}");
+                assert!(!plan.contains("Sort"), "{plan}");
+            }
+        }
     }
 
     #[tokio::test]

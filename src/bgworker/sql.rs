@@ -241,6 +241,15 @@ where
     Ok(total)
 }
 
+/// What [`Driver::complete_and_dequeue`] did.
+#[derive(Debug)]
+pub enum Completed {
+    /// Completed the job. The next one is still to be claimed.
+    Only,
+    /// Completed the job and claimed the next one, if there is one.
+    AndClaimed(Option<Box<Job>>),
+}
+
 /// Abstracts the backend-coupled operations of the SQL-based job queue
 /// providers (Postgres, `SQLite`) so that [`JobRegistry::run`] can be shared
 /// between them.
@@ -265,6 +274,19 @@ pub trait Driver: Send + Sync + 'static {
         interval: Option<i64>,
         claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
+
+    /// Completes `job`, and where one statement can do both, claims the next job.
+    fn complete_and_dequeue(
+        pool: &Self::Pool,
+        job: &Job,
+        _tags: &[String],
+        claim: Claim<'_>,
+    ) -> impl std::future::Future<Output = crate::Result<Completed>> + Send {
+        async move {
+            Self::complete_job(pool, &job.id, job.interval, claim).await?;
+            Ok(Completed::Only)
+        }
+    }
 
     fn fail_job(
         pool: &Self::Pool,
@@ -343,21 +365,44 @@ impl<D: Driver> Held<'_, D> {
         process::persist(self.token, is_transient, write).await
     }
 
-    async fn complete(&self) {
+    async fn complete(&self, tags: &[String]) -> Completed {
         let Self {
             pool, job, claim, ..
         } = *self;
-        match self
-            .persist(|| D::complete_job(pool, &job.id, job.interval, claim))
-            .await
-        {
-            Ok(()) => debug!(job_id = %job.id, "Job completed successfully"),
-            Err(err) => error!(
-                error = %err,
-                job_id = %job.id,
-                job_name = %job.name,
-                "Failed to mark job as completed"
-            ),
+        let mut done = Ok(Completed::Only);
+        // A worker that was told to stop takes no more jobs.
+        let mut completed = false;
+        if !self.token.is_cancelled() {
+            match D::complete_and_dequeue(pool, job, tags, claim).await {
+                Ok(next) => {
+                    completed = true;
+                    done = Ok(next);
+                }
+                Err(err) => {
+                    tracing::warn!(error = %err, "could not record a job's result, trying again");
+                }
+            }
+        }
+        if !completed {
+            done = self
+                .persist(|| D::complete_job(pool, &job.id, job.interval, claim))
+                .await
+                .map(|()| Completed::Only);
+        }
+        match done {
+            Ok(next) => {
+                debug!(job_id = %job.id, "Job completed successfully");
+                next
+            }
+            Err(err) => {
+                error!(
+                    error = %err,
+                    job_id = %job.id,
+                    job_name = %job.name,
+                    "Failed to mark job as completed"
+                );
+                Completed::Only
+            }
         }
     }
 
@@ -512,35 +557,46 @@ struct Worker<D: Driver> {
 impl<D: Driver> Worker<D> {
     async fn run(mut self) {
         let idx = self.idx;
+        let mut claim = None;
+        // What the last job's completion claimed, when it did.
+        let mut claimed = Completed::Only;
         loop {
-            // Check for cancellation before potentially blocking on dequeue
+            // Check for cancellation before potentially blocking on dequeue. A job claimed already
+            // goes back to the queue when the process deregisters.
             if self.token.is_cancelled() {
                 trace!(worker_id = idx, "Cancellation received, stopping worker");
                 break;
             }
-            let claim = match &mut self.process {
-                Some(process) => match process::registered(process, &self.token).await {
-                    Some(id) => Some(id),
-                    None => break,
-                },
-                None => None,
-            };
-            trace!(
-                pool_size = D::idle_count(&self.pool),
-                worker_id = idx,
-                "Connection pool stats"
-            );
-            let job = match D::dequeue(&self.pool, &self.tags, claim.as_deref()).await {
-                Ok(job) => job,
-                Err(err) => {
-                    error!(error = %err, "Failed to fetch job from queue");
-                    None
+            let job = if let Completed::AndClaimed(job) =
+                std::mem::replace(&mut claimed, Completed::Only)
+            {
+                job
+            } else {
+                claim = match &mut self.process {
+                    Some(process) => match process::registered(process, &self.token).await {
+                        Some(id) => Some(id),
+                        None => break,
+                    },
+                    None => None,
+                };
+                trace!(
+                    pool_size = D::idle_count(&self.pool),
+                    worker_id = idx,
+                    "Connection pool stats"
+                );
+                match D::dequeue(&self.pool, &self.tags, claim.as_deref()).await {
+                    Ok(job) => job.map(Box::new),
+                    Err(err) => {
+                        error!(error = %err, "Failed to fetch job from queue");
+                        None
+                    }
                 }
             };
 
             if let Some(job) = job {
-                if !self.perform(&job, claim.as_deref()).await {
-                    break;
+                match self.perform(*job, claim.as_deref()).await {
+                    Some(next) => claimed = next,
+                    None => break,
                 }
             } else {
                 // Use tokio::select! to wait for interval or cancellation
@@ -558,11 +614,15 @@ impl<D: Driver> Worker<D> {
         }
     }
 
-    /// Runs a claimed job and records the result. `false` when the job was
+    /// Runs a claimed job and records the result. `None` when the job was
     /// stopped by the shutdown: it is still claimed, and goes back to the queue
     /// when the process deregisters.
-    async fn perform(&self, job: &Job, claim: Claim<'_>) -> bool {
+    async fn perform(&self, mut job: Job, claim: Claim<'_>) -> Option<Completed> {
         debug!(job_id = %job.id, job_name = %job.name, "Processing job");
+        // Nothing but the handler reads the arguments.
+        let data = std::mem::take(&mut job.data);
+        let request_id = crate::jobs::envelope_request_id(&data).map(ToString::to_string);
+        let job = &job;
         let held = Held::<D> {
             pool: &self.pool,
             job,
@@ -574,7 +634,7 @@ impl<D: Driver> Worker<D> {
             id: &job.id,
             // The runs before this one that failed.
             attempt: job.attempts.saturating_add(1),
-            request_id: crate::jobs::envelope_request_id(&job.data),
+            request_id: request_id.as_deref(),
         };
         let Some(handler) = self.handlers.get(&job.name) else {
             // Retrying a job no registered job is named after cannot help, so the
@@ -582,9 +642,9 @@ impl<D: Driver> Worker<D> {
             let err = super::unregistered(&job.name);
             execution.failed(self.errors.as_ref(), &err);
             held.fail(None, &err).await;
-            return true;
+            return Some(Completed::Only);
         };
-        let run = handler(job.id.clone(), job.data.clone());
+        let run = handler(job.id.clone(), data);
         let run = async {
             match self.heartbeat {
                 Some(every) => run_with_heartbeat::<D>(&self.pool, &job.id, every, run).await,
@@ -592,7 +652,7 @@ impl<D: Driver> Worker<D> {
             }
         };
         match process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await {
-            Some(Ok(())) => held.complete().await,
+            Some(Ok(())) => return Some(held.complete(&self.tags).await),
             Some(Err(err)) => {
                 execution.failed(self.errors.as_ref(), &err);
                 held.fail(self.retry_policies.get(&job.name), &err).await;
@@ -603,10 +663,10 @@ impl<D: Driver> Worker<D> {
                     job_name = %job.name,
                     "Job did not finish within the shutdown timeout and was stopped"
                 );
-                return false;
+                return None;
             }
         }
-        true
+        Some(Completed::Only)
     }
 }
 
