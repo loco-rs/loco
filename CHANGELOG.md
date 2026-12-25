@@ -335,6 +335,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
+- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and a PostgreSQL worker finishes a job and takes the next in one statement.
+- `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
 - PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
 - Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
 - SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".

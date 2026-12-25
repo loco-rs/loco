@@ -1159,7 +1159,7 @@ pub async fn run_app<H: Hooks>(
         }
     };
     let result = result?;
-    crate::doctor::warn_at_boot::<H>(&result.app_context).await;
+    crate::doctor::warn_at_boot::<H>(&result.app_context);
     // `/up` answers 200 from here on.
     result
         .app_context
