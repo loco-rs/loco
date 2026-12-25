@@ -124,6 +124,60 @@ impl ModelValidationErrors {
     }
 }
 
+/// The messages of loco-orm's validation errors as [`ModelValidationErrors::messages`]
+/// has them, written into a response body as they are read.
+#[cfg(loco_db)]
+pub(crate) struct Messages<'a>(pub(crate) &'a loco_orm::error::ValidationErrors);
+
+#[cfg(loco_db)]
+impl<'a> Messages<'a> {
+    /// Each field, as the body names it, with a message.
+    fn entries(&self) -> impl Iterator<Item = (&'a str, &'a str)> + use<'a> {
+        self.0.details().map(|(field, _, message)| {
+            let field = if field == STRUCT_LEVEL_KEY {
+                BASE_FIELD
+            } else {
+                field
+            };
+            (field, message)
+        })
+    }
+}
+
+#[cfg(loco_db)]
+impl Serialize for Messages<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // Most refused writes have one wrong field: nothing to sort.
+        if let Some((only, _)) = self.entries().next()
+            && self.entries().all(|(field, _)| field == only)
+        {
+            return serializer.collect_map([(only, Words(|| self.entries()))]);
+        }
+        let mut entries: Vec<_> = self.entries().collect();
+        entries.sort_by_key(|(field, _)| *field);
+        serializer.collect_map(
+            entries
+                .chunk_by(|(one, _), (other, _)| one == other)
+                .map(|field| (field[0].0, Words(|| field.iter().copied()))),
+        )
+    }
+}
+
+/// The messages of one field, as a list.
+#[cfg(loco_db)]
+struct Words<F>(F);
+
+#[cfg(loco_db)]
+impl<'a, F, I> Serialize for Words<F>
+where
+    F: Fn() -> I,
+    I: Iterator<Item = (&'a str, &'a str)>,
+{
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq((self.0)().map(|(_, message)| message))
+    }
+}
+
 /// What Rails says about a failed rule that has no message of its own. A code
 /// that is not a rule of the `validator` crate is shown as it is.
 fn wording(error: &ValidationError) -> String {
@@ -253,6 +307,36 @@ mod tests {
     use rstest::rstest;
     use serde::Deserialize;
     use validator::Validate;
+
+    #[cfg(loco_db)]
+    #[test]
+    fn a_refused_write_lists_its_messages_by_field() {
+        let written = |failures: &[(&str, &str)]| {
+            let mut errors = loco_orm::error::ValidationErrors::new();
+            for (field, message) in failures {
+                errors.add_base(*field, *message);
+            }
+            let body = serde_json::to_string(&Messages(&errors)).unwrap();
+            let messages = ModelValidationErrors::from(&errors).messages();
+            assert_eq!(body, serde_json::to_string(&messages).unwrap());
+            body
+        };
+        assert_eq!(written(&[]), "{}");
+        assert_eq!(
+            written(&[("title", "is short"), ("title", "is \"odd\"")]),
+            r#"{"title":["is short","is \"odd\""]}"#
+        );
+        assert_eq!(
+            written(&[
+                ("title", "one"),
+                (STRUCT_LEVEL_KEY, "two"),
+                ("body", "three"),
+                (BASE_FIELD, "four"),
+                ("title", "five"),
+            ]),
+            r#"{"base":["two","four"],"body":["three"],"title":["one","five"]}"#
+        );
+    }
 
     #[test]
     fn not_blank_rejects_empty_and_whitespace() {

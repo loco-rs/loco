@@ -91,6 +91,16 @@ pub fn text(text: &str) -> String {
     values(filter_names(text))
 }
 
+/// [`text`] for one that is not needed any more: it is copied only if it
+/// names a filtered value.
+pub fn owned(text: String) -> String {
+    let masked = match crate::logger::filter::current().line(&text) {
+        Cow::Owned(masked) => Some(masked),
+        Cow::Borrowed(_) => None,
+    };
+    values(masked.unwrap_or(text))
+}
+
 /// `clean` without the values the running request or job received under
 /// filtered names, and without the credentials the app read.
 pub fn values(mut clean: String) -> String {
@@ -167,16 +177,17 @@ fn filter_names(text: &str) -> String {
     crate::logger::filter::current().line(text).into_owned()
 }
 
-/// `secret` as it is, and as `Debug` or JSON writes it inside a string, also
-/// one that is itself in a string (`error.details` of a wrapped message).
-fn forms(secret: &str) -> Vec<String> {
-    let mut forms = vec![secret.to_string()];
+/// `secret` as `Debug` or JSON writes it inside a string, also one that is
+/// itself in a string (`error.details` of a wrapped message), where that is
+/// not `secret` as it is.
+fn escaped(secret: &str) -> Vec<String> {
     if !secret
         .chars()
         .any(|c| c == '"' || c == '\\' || c.is_control() || !c.is_ascii())
     {
-        return forms;
+        return Vec::new();
     }
+    let mut forms = vec![secret.to_string()];
     for at in 0..=2 {
         let Some(form) = forms.get(at) else { break };
         for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
@@ -186,6 +197,7 @@ fn forms(secret: &str) -> Vec<String> {
             }
         }
     }
+    forms.remove(0);
     // The most escaped first: it holds the others.
     forms.reverse();
     forms
@@ -193,17 +205,19 @@ fn forms(secret: &str) -> Vec<String> {
 
 fn holds_any(text: &str, secrets: &[String]) -> bool {
     secrets.iter().any(|secret| {
-        forms(secret)
-            .iter()
-            .any(|form| text.contains(form.as_str()))
+        text.contains(secret.as_str())
+            || escaped(secret)
+                .iter()
+                .any(|form| text.contains(form.as_str()))
     })
 }
 
 fn replace_all(text: &mut String, secrets: &[String], json: bool) {
     for secret in secrets {
-        for form in forms(secret) {
+        for form in escaped(secret) {
             replace(text, &form, json);
         }
+        replace(text, secret, json);
     }
 }
 

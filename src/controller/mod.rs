@@ -196,14 +196,13 @@ impl ErrorInfo {
         }
     }
 
-    fn from_detail(status: StatusCode, detail: &ErrorDetail) -> Self {
+    fn from_detail(status: StatusCode, detail: ErrorDetail) -> Self {
         Self {
             status,
             code: detail
                 .error
-                .clone()
                 .unwrap_or_else(|| crate::errors::canonical_code(status).to_string()),
-            description: detail.description.clone(),
+            description: detail.description,
         }
     }
 }
@@ -259,23 +258,45 @@ fn validation_error_response(
     }
 }
 
+/// The body of a `422` for loco-orm's validation errors: an [`ErrorDetail`] whose `errors`
+/// are not copied into a JSON value first.
+#[cfg(loco_db)]
+#[derive(Serialize)]
+struct RefusedWrite<'a> {
+    error: Option<&'a str>,
+    description: Option<&'a str>,
+    errors: crate::validation::Messages<'a>,
+}
+
 /// The response for a loco-orm error: the rows the caller asked for that
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
 /// like every other validation failure), a value the database cannot store (such as a NUL
 /// in text on PostgreSQL) `400`, a full password queue `503` with `Retry-After`, and anything
-/// else a generic `500`.
+/// else a generic `500`. Validation errors the body has yet to list are left in `refused`.
 #[cfg(loco_db)]
-fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
+fn orm_error_response<'a>(
+    err: &'a loco_orm::Error,
+    refused: &mut Option<&'a loco_orm::error::ValidationErrors>,
+) -> (StatusCode, ErrorDetail) {
     use loco_orm::Error as E;
     match err {
         E::NotFound { .. } => (
             StatusCode::NOT_FOUND,
             ErrorDetail::new("not_found", "Resource was not found"),
         ),
-        E::Validation(errors) => {
-            validation_error_response(&crate::validation::ModelValidationErrors::from(errors))
-        }
+        E::Validation(errors) => match scope::validation_response() {
+            ValidationResponse::Legacy => {
+                validation_error_response(&crate::validation::ModelValidationErrors::from(errors))
+            }
+            ValidationResponse::UnprocessableEntity => {
+                *refused = Some(errors);
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    ErrorDetail::new("unprocessable_entity", "Validation failed"),
+                )
+            }
+        },
         E::UniqueViolation(_) => (
             StatusCode::CONFLICT,
             ErrorDetail::new("conflict", "Resource already exists"),
@@ -319,6 +340,14 @@ fn source_chain(err: &dyn std::error::Error) -> Option<String> {
     (!causes.is_empty()).then(|| causes.join(": "))
 }
 
+/// `text` written into a string with room for a usual error.
+fn written(text: std::fmt::Arguments<'_>) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(256);
+    let _ = out.write_fmt(text);
+    out
+}
+
 /// What the log says about an error a request is answered with.
 struct Explained {
     message: String,
@@ -333,18 +362,26 @@ struct Explained {
 impl Explained {
     fn of(err: &Error) -> Self {
         let (message, details, causes) = match err {
-            Error::WithBacktrace { inner, .. } => (inner.to_string(), format!("{inner:?}"), None),
+            Error::WithBacktrace { inner, .. } => (
+                written(format_args!("{inner}")),
+                written(format_args!("{inner:?}")),
+                None,
+            ),
             Error::Http(inner) => (
-                inner.to_string(),
-                format!("{inner:?}"),
+                written(format_args!("{inner}")),
+                written(format_args!("{inner:?}")),
                 source_chain(inner.as_ref()),
             ),
-            err => (err.to_string(), format!("{err:?}"), None),
+            err => (
+                written(format_args!("{err}")),
+                written(format_args!("{err:?}")),
+                None,
+            ),
         };
         Self {
-            message: scrub::text(&message),
-            details: scrub::text(&details),
-            causes: causes.map(|causes| scrub::text(&causes)),
+            message: scrub::owned(message),
+            details: scrub::owned(details),
+            causes: causes.map(scrub::owned),
         }
     }
 
@@ -392,6 +429,8 @@ impl IntoResponse for Error {
         #[cfg(not(loco_db))]
         let busy = false;
 
+        #[cfg(loco_db)]
+        let mut refused = None;
         let public_facing_error = match self {
             Self::NotFound => (
                 StatusCode::NOT_FOUND,
@@ -507,9 +546,9 @@ impl IntoResponse for Error {
             ),
 
             #[cfg(loco_db)]
-            Self::Orm(ref err) => orm_error_response(err),
+            Self::Orm(ref err) => orm_error_response(err, &mut refused),
             #[cfg(loco_db)]
-            Self::Model(ModelError::Orm(ref err)) => orm_error_response(err),
+            Self::Model(ModelError::Orm(ref err)) => orm_error_response(err, &mut refused),
 
             // Other `ModelError` variants are internal/infrastructure errors
             // (DB, generic `Any`, free-form `Message`, and, when `auth`
@@ -554,9 +593,22 @@ impl IntoResponse for Error {
             }
         }
         explained.answered(by_line);
-        let info = ErrorInfo::from_detail(status, &detail);
-        let mut response = (status, Json(detail)).into_response();
-        response.extensions_mut().insert(info);
+        #[cfg(loco_db)]
+        let body = refused.map(|errors| {
+            Json(RefusedWrite {
+                error: detail.error.as_deref(),
+                description: detail.description.as_deref(),
+                errors: crate::validation::Messages(errors),
+            })
+            .into_response()
+        });
+        #[cfg(not(loco_db))]
+        let body = None;
+        let mut response = body.unwrap_or_else(|| Json(&detail).into_response());
+        *response.status_mut() = status;
+        response
+            .extensions_mut()
+            .insert(ErrorInfo::from_detail(status, detail));
         if refused_body {
             response
                 .extensions_mut()
