@@ -306,14 +306,16 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
 pub(crate) async fn show_status<H: Hooks>(db: &Db) -> Result<()> {
-    let migrator = super::migrator::<H>(db);
-    say!("{}", migrator.status_table().await?);
-    let status = migrator.status().await?;
+    let status = super::migrator::<H>(db).status().await?;
+    say!("{}", Status::table(&status));
     for line in missing_lines(&status) {
         say!("{line}");
     }
     super::say_unconverted_values(db).await?;
-    super::refuse_dirty::<H>(db).await
+    if status.iter().any(|s| s.state == MigrationState::Dirty) {
+        super::refuse_dirty::<H>(db).await?;
+    }
+    Ok(())
 }
 
 /// A warning for each migration the code does not have. Not an error: while a new version of
