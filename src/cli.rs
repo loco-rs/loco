@@ -1605,6 +1605,7 @@ fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<
 /// The config of the context a command starts with. The server builds a context
 /// of its own, so the rest of this one (a pool, its connections, the route
 /// table) is let go, and not kept for as long as the server runs.
+#[allow(clippy::needless_pass_by_value, reason = "the context ends here")]
 fn config_alone(app_context: AppContext) -> Config {
     app_context.config.clone()
 }
@@ -3335,12 +3336,13 @@ mod tests {
             ) -> crate::Result<()> {
                 let kept = MADE.lock().unwrap();
                 *KEPT.lock().unwrap() = Some(kept.iter().filter_map(Weak::upgrade).count());
-                Ok(())
+                // A `start` that ends well may end the process, and the other tests with it.
+                Err(crate::Error::string("served"))
             }
         }
 
         let cli = Cli::try_parse_from(["loco", "start", "--no-banner", "-e", "test"]).unwrap();
-        Box::pin(main_with::<App>(cli)).await.unwrap();
+        assert!(Box::pin(main_with::<App>(cli)).await.is_err());
         assert_eq!(*KEPT.lock().unwrap(), Some(1));
     }
 
