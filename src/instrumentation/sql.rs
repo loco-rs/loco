@@ -38,7 +38,7 @@ pub fn current_tag() -> Option<Tagged> {
     TAGGED.try_with(Clone::clone).ok()
 }
 
-fn query_logs() -> QueryLogs {
+pub(super) fn query_logs(with_request_id: bool) -> QueryLogs {
     let read = |f: fn(&Tagged) -> Option<&'static str>| {
         move || {
             TAGGED
@@ -47,7 +47,7 @@ fn query_logs() -> QueryLogs {
                 .flatten()
         }
     };
-    QueryLogs::new()
+    let tags = QueryLogs::new()
         .tag(Tag::call(
             TagName::new("controller"),
             read(|t| match t {
@@ -68,11 +68,14 @@ fn query_logs() -> QueryLogs {
                 Tagged::Job(name) => Some(name),
                 Tagged::Route(_) => None,
             }),
-        ))
-        // In a job, the request that queued it.
-        .tag(Tag::call(TagName::new("request_id"), || {
-            request_id().map(|id| (&*id).into())
-        }))
+        ));
+    if !with_request_id {
+        return tags;
+    }
+    // In a job, the request that queued it.
+    tags.tag(Tag::call(TagName::new("request_id"), || {
+        request_id().map(|id| (&*id).into())
+    }))
 }
 
 /// The line of the app a statement comes from: none when Loco itself sends it
@@ -98,7 +101,7 @@ pub fn install(db: &Db, config: &Config, environment: &Environment) {
         loco_orm::load::set_strict_loading_by_default(true);
     }
     if config.database.query_log_tags {
-        db.set_query_logs(query_logs());
+        db.set_query_logs(query_logs(config.database.query_log_request_id));
     }
     if super::wants_request_log(config, environment) || config.logger.spans {
         let print = matches!(config.logger.format, Format::Rails | Format::Json);

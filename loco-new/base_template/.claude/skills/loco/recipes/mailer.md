@@ -79,6 +79,9 @@ Sign in: {{ sign_in_url }}
 {% endblock content %}
 ```
 
+A release build reads a mail's templates once, like the views: restart it after
+you edit one. A debug build reads them for every mail.
+
 ## Calling it
 
 From a controller — one line, after the model work:

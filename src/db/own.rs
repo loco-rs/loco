@@ -17,6 +17,30 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use loco_orm::{raw, Current, Db, Executor, Role};
 
+/// Writes the async methods of an `#[async_trait]` trait that run a statement, each as a call of
+/// the function that has its body: `fn get['a](key: &'a str) -> T = get_boxed;`, with one lifetime
+/// for each reference among the arguments.
+///
+/// `#[async_trait]` gives each method bounds of its own on those lifetimes, and the compiler then
+/// proves again for each that the future of a statement is `Send`. The functions have one lifetime
+/// and no bounds, so it proves that once. The box is the one the trait asks for.
+macro_rules! boxed_methods {
+    ($(fn $name:ident[$($l:lifetime),*]($($arg:ident: $ty:ty),*) -> $ret:ty = $body:ident;)*) => {$(
+        fn $name<'s, $($l,)* 'f>(
+            &'s self,
+            $($arg: $ty),*
+        ) -> futures_util::future::BoxFuture<'f, $ret>
+        where
+            's: 'f,
+            $($l: 'f,)*
+            Self: 'f,
+        {
+            self.$body($($arg),*)
+        }
+    )*};
+}
+pub(crate) use boxed_methods;
+
 /// Whether the current task is inside a transaction block on `db`'s pool, so
 /// that `.on(&db)` joins it. A task in no scope at all is not.
 pub fn in_block_on(db: &Db) -> bool {

@@ -91,11 +91,18 @@ pub struct Database {
     pub strict_loading_by_default: bool,
 
     /// Rails' `query_log_tags_enabled`: end each statement with a comment
-    /// naming what sent it, `/*action:show,controller:posts,request_id:5b0c*/`.
-    /// A job's statements have the job, and the request that queued it. As in
-    /// Rails, the database keeps no prepared statements while this is on.
+    /// naming what sent it, `/*action:show,controller:posts*/` or
+    /// `/*job:SendWelcomeJob*/`. Unlike in Rails, statements stay prepared:
+    /// an action's comment is the same for each request.
     #[serde(default)]
     pub query_log_tags: bool,
+
+    /// Add the request's id to the comment of [`Self::query_log_tags`], in a
+    /// job the id of the request that queued it. Each statement's text is then
+    /// new, so the database keeps no prepared statements, which makes queries
+    /// slower.
+    #[serde(default)]
+    pub query_log_request_id: bool,
 }
 
 /// `SQLite` settings shared by the database and the `SQLite` queue.

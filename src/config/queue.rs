@@ -108,6 +108,15 @@ pub struct PostgresQueueConfig {
     /// Opt-in deletion of finished jobs. See [`RetentionConfig`].
     #[serde(default)]
     pub retention: Option<RetentionConfig>,
+
+    /// Whether worker processes hear of jobs that other processes queue through `LISTEN` and
+    /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
+    #[serde(default = "enable_listen_notify")]
+    pub enable_listen_notify: bool,
+}
+
+const fn enable_listen_notify() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

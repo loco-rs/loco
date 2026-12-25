@@ -268,7 +268,7 @@ async fn a_request_logs_one_rails_block() {
         r#""password":"[FILTERED]""#,
         r#""title":"new""#,
         "Note Load (",
-        "/*action:update,controller:api/notes,request_id:4f1c*/",
+        "/*action:update,controller:api/notes*/",
         "src/instrumentation/tests.rs:",
         "Enqueued NotifyJob (note 1)",
         "Completed 200 OK in ",
@@ -784,6 +784,8 @@ impl crate::jobs::Job for ReadNotesJob {
 async fn a_jobs_lines_and_statements_name_the_request_that_queued_it() {
     let mut ctx = context(Format::Rails, Environment::Test).await;
     ctx.config.workers.mode = crate::config::WorkerMode::ForegroundBlocking;
+    // `query_log_request_id: true`.
+    ctx.db.set_query_logs(super::sql::query_logs(true));
     let note = Note::find(1).on(&ctx.db).await.expect("the note");
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::registry()

@@ -58,6 +58,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
   | `db::dump_schema(&ctx, file)` | `db::dump_schema(&db)`, which returns the text |
   | `db::{connect, converge, migrate, down, reset, status}`, `boot::{run_app, run_db}` with a `Migrator` type | no `Migrator` type; `Db` in place of `DatabaseConnection` |
   | `AppContext::builder(env, db, ..)`, `cache::drivers::db::new(..)` | the same, with a `Db` |
+  | `TeraView::tera` with `embedded-assets`: `tera::Tera` | `Arc<tera::Tera>`; to change the instance, use `TeraView::build_with_post_process` |
   | `ErrorDetail { errors: Some(value), .. }` | `Some(Box::new(value))` |
   | `CacheError::Database(DbErr)` | holds a `loco_rs::orm::Error` |
   | `validation::{into_db_error, ModelValidationMessage}` | gone; a failed save returns `ModelError::Validation` |
@@ -164,7 +165,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - With `BackgroundAsync` a process that ends waits up to `shutdown_timeout` for its running jobs and logs `job lost` for the rest. A job that panics is logged as failed.
 - A worker of 1.x that shares a queue with 2.0 no longer takes the jobs 2.0 queued, which it failed, or completed without their arguments. The queue tables store a waiting job as `ready` and a running one as `running` in place of `queued` and `processing`, and Redis keeps them under `ready:<queue>` and `running:<queue>`. 2.0 still runs what 1.x queued, and `cargo loco jobs` prints the same names as before. Change your own SQL that reads the `status` column. To go back to 1.x, let 2.0 empty the queue first; the upgrade guide has the steps.
 - A job run that fails, by an error or a panic, logs one `Job failed` line at `ERROR` with the job's name, id, attempt and request id, and is reported to `ctx.errors` as unhandled, as in Rails. It used to log at `DEBUG` only and was never reported. A run that will be retried counts too. `QueueProvider` has a new method for this, `report_failures_to`, which does nothing by default. `Job::attempts` is now right on the Postgres and SQLite queues while a job runs.
-- A job keeps the id of the request that queued it: on the lines the job logs (the `perform.job` span is now always on), in `cargo loco jobs show` and `jobs list --json`, on the jobs dashboard, and as `request_id` in the SQL comments of `database.query_log_tags`, which a request's own statements get too. With query log tags on, the database keeps no prepared statements, as in Rails.
+- A job keeps the id of the request that queued it: on the lines the job logs (the `perform.job` span is now always on), in `cargo loco jobs show` and `jobs list --json`, on the jobs dashboard, and, with `database.query_log_request_id: true`, as `request_id` in the SQL comments of `database.query_log_tags`, which a request's own statements get too. With that id on, the database keeps no prepared statements.
 - `Error::CustomError` prints its code and description, or its status. It printed nothing, so the log said `error=""`.
 - The query that finds a job's record argument no longer names a line of Loco's own source in the log.
 - Casts of numbers, dates and times match Rails; NaN and infinity cast to nil for an integer column.
@@ -337,10 +338,12 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
 - PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
-- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and a PostgreSQL worker finishes a job and takes the next in one statement.
-- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. Workers in other processes still find it by polling.
+- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and finishes a job and takes the next in one statement. An idle SQLite worker no longer reads through the jobs scheduled for later. A Redis worker sends the result of a job together with the claim of the next.
+- Local storage streams a file in chunks of up to 64 KiB, not 4 KiB.
+- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. On PostgreSQL, workers in other processes are told of it with `NOTIFY` and start it within a few milliseconds. This takes one more connection for each worker process; `queue.enable_listen_notify: false` turns it off. On SQLite and Redis they still find it by polling.
 - PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
 - Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
+- A background job that blocks its thread from the start no longer holds up timers, sockets and tasks of the rest of the process. With another thread free, a Redis call next to such a job could time out. Blocking work still belongs in `tokio::task::spawn_blocking`: the job keeps one thread to itself.
 - The in-memory cache moves an entry to the end of its LRU order in constant time.
 - HTML views escape text in whole pieces, which makes a page of ordinary text render about a quarter faster. The output is the same.
 - `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
@@ -355,6 +358,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- SQLite: when the database itself rolls a transaction back (a full disk, an I/O error, `INSERT OR ROLLBACK`, `RAISE(ROLLBACK)`), every later statement of that transaction and its `commit()` fail with the first error, and `after_commit` does not run. The later statements used to be stored on their own. The same goes for a transaction you ended with a raw `COMMIT` or `ROLLBACK`.
+- SQLite: the short statements of a transaction run on the calling thread, as single statements do, when the file is in WAL mode with `synchronous` at `normal` or `off`. Long ones, and ones that meet a lock, still run on the connection's own thread.
 - A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
 - `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
@@ -372,6 +377,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
+- An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.
 - SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
 - `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. The request log uses it, so at `info` it counts and times statements without copying them.
 - A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.

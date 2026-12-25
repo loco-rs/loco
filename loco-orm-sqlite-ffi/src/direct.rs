@@ -10,9 +10,14 @@
 //! then stops at its next row and can go on elsewhere ([`ReadConn::try_query`]), and one that has
 //! no row to stop at is interrupted, which is a failure like any other. `lock_handle()` is NOT
 //! used: it deadlocks under repeated use.
+//!
+//! [`Attached`] does the same on a connection of sqlx, for a transaction, while its worker rests.
+
+mod attached;
 
 pub use crate::watch::StopOnDrop;
 use crate::watch::{self, Watch};
+pub use attached::Attached;
 use libsqlite3_sys as ffi;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
@@ -116,6 +121,8 @@ pub struct Fallback;
 /// A read-only connection to a database file, with a prepared-statement cache.
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
+    /// The connection is one of sqlx, which closes it ([`Attached`]).
+    attached: bool,
     writable: bool,
     path: std::path::PathBuf,
     /// Shared with the callbacks of `db`; from `Box::into_raw`, freed once `db` is closed.
@@ -187,6 +194,8 @@ impl std::hash::Hasher for Fx {
 
 struct Prepared {
     stmt: *mut ffi::sqlite3_stmt,
+    /// It changes data: once it has a row it has run, and must not run again elsewhere.
+    writes: bool,
     names: Arc<[Box<str>]>,
     decl: Arc<[Box<str>]>,
     /// SQLite's count of automatic re-prepares when the shape was last checked.
@@ -256,6 +265,8 @@ struct Gathered {
     /// The parts that are full, before `part`.
     full: Vec<Part>,
     part: Part,
+    /// The columns are not those of the [`Prepared`]: the schema has changed since.
+    reshaped: bool,
     /// The most any of `full` holds.
     most: [usize; 3],
 }
@@ -363,6 +374,7 @@ impl ReadConn {
         }
         let mut conn = Self {
             db,
+            attached: false,
             writable,
             path: path.to_owned(),
             watch: Box::into_raw(Box::default()),
@@ -518,6 +530,7 @@ impl ReadConn {
         }
         let guard = Prepared {
             stmt: raw,
+            writes: false,
             names: Arc::from([]),
             decl: Arc::from([]),
             reprepared: std::cell::Cell::new(0),
@@ -539,34 +552,23 @@ impl ReadConn {
         let read_only = unsafe { ffi::sqlite3_stmt_readonly(raw) } != 0;
         // SAFETY: `raw` is live.
         let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(raw) }).unwrap_or(0);
-        if self.writable == read_only || (read_only && ncols == 0) {
+        let fits = if self.attached {
+            self.fits(sql, read_only)
+        } else {
+            self.writable != read_only
+        };
+        if !fits || (read_only && ncols == 0) {
             return Err(fail(guard));
         }
-        let mut names = Vec::with_capacity(ncols);
-        let mut decl = Vec::with_capacity(ncols);
-        for i in 0..ncols {
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_possible_wrap,
-                reason = "`i < ncols`, which SQLite returned as a `c_int`"
-            )]
-            let ci = i as c_int;
-            // SAFETY: `ci < ncols`; the strings are NUL-terminated, valid until the next
-            // prepare/step/finalize, and copied immediately.
-            let (n, d) = unsafe {
-                (
-                    c_str(ffi::sqlite3_column_name(raw, ci)),
-                    c_str(ffi::sqlite3_column_decltype(raw, ci)),
-                )
-            };
-            let Some(n) = n else { return Err(fail(guard)) };
-            names.push(n);
-            decl.push(d.unwrap_or_default().to_ascii_lowercase().into_boxed_str());
-        }
+        // SAFETY: `raw` is live.
+        let Ok((names, decl)) = (unsafe { columns(raw) }) else {
+            return Err(fail(guard));
+        };
         Ok(Prepared {
             stmt: raw,
-            names: names.into(),
-            decl: decl.into(),
+            writes: !read_only,
+            names,
+            decl,
             reprepared: std::cell::Cell::new(0),
             sizes: std::cell::Cell::new([0; 3]),
             skip: std::cell::Cell::new(0),
@@ -686,16 +688,14 @@ impl ReadConn {
         let mut gathered = Gathered {
             full: Vec::new(),
             part: Part::with_capacity([cells, text.min(PART_BYTES), bytes.min(PART_BYTES)]),
+            reshaped: false,
             most: [0; 3],
         };
-        let out = bind(p.stmt, params, keep).and_then(|()| {
-            run(
-                p,
-                &mut gathered,
-                true,
-                (!self.writable).then(|| self.watch()),
-            )
-        });
+        if self.attached && p.writes {
+            self.watch().whole();
+        }
+        let out = bind(p.stmt, params, keep)
+            .and_then(|()| run(p, &mut gathered, true, (!p.writes).then(|| self.watch())));
         if matches!(out, Ok(false)) {
             self.paused = Some(Box::new(Paused {
                 slot,
@@ -726,6 +726,14 @@ impl ReadConn {
         gathered: Gathered,
         out: Result<(), Fallback>,
     ) -> Result<Rows, Fallback> {
+        let p = &mut self.slots[slot].1;
+        let out = out.and_then(|()| {
+            if gathered.reshaped {
+                // SAFETY: `stmt` is live.
+                (p.names, p.decl) = unsafe { columns(p.stmt)? };
+            }
+            Ok(())
+        });
         let p = &self.slots[slot].1;
         let changed = self.end(p.stmt);
         let rows = out.and_then(|()| {
@@ -774,7 +782,11 @@ impl Drop for ReadConn {
         // SAFETY: all statements are finalized above, so close cannot fail with BUSY. `watch` came
         // from `Box::into_raw`, and the closed connection calls it no more.
         unsafe {
-            ffi::sqlite3_close(self.db);
+            if self.attached {
+                self.unwatch();
+            } else {
+                ffi::sqlite3_close(self.db);
+            }
             drop(Box::from_raw(self.watch));
         }
     }
@@ -828,7 +840,7 @@ impl RowReader {
 
     /// Whether the read was interrupted because it held the thread for too long.
     #[must_use]
-    pub fn is_interrupted(&self) -> bool {
+    pub const fn is_interrupted(&self) -> bool {
         self.conn.watch().is_interrupted()
     }
 
@@ -879,7 +891,9 @@ impl RowReader {
                         )]
                         // SAFETY: after SQLITE_ROW every column index < ncols is readable.
                         let cell = unsafe {
-                            read_checked_cell(self.stmt, i as c_int, &mut out.text, &mut out.bytes)
+                            let (at, text) = (out.text.len(), &mut out.text);
+                            let keep = |s: &str| text.push_str(s);
+                            read_checked_cell(self.stmt, i as c_int, at, keep, &mut out.bytes)
                         };
                         let Ok(cell) = cell else {
                             out.cells.truncate(whole);
@@ -1004,8 +1018,7 @@ fn run(
     mut first: bool,
     watch: Option<&Watch>,
 ) -> Result<bool, Fallback> {
-    let (stmt, ncols) = (p.stmt, p.names.len());
-    let full = ncols * PART_ROWS;
+    let (stmt, mut ncols) = (p.stmt, p.names.len());
     loop {
         // SAFETY: `stmt` is live.
         let rc = unsafe { ffi::sqlite3_step(stmt) };
@@ -1021,7 +1034,13 @@ fn run(
                 if now != p.reprepared.get() {
                     p.reprepared.set(now);
                     if !shape_holds(stmt, &p.names) {
-                        return Err(Fallback);
+                        if !p.writes {
+                            return Err(Fallback);
+                        }
+                        into.reshaped = true;
+                        // SAFETY: `stmt` is live.
+                        let now = unsafe { ffi::sqlite3_column_count(stmt) };
+                        ncols = usize::try_from(now).unwrap_or(0);
                     }
                 }
             }
@@ -1029,20 +1048,32 @@ fn run(
         match rc {
             ffi::SQLITE_ROW => {
                 let part = &into.part;
-                if part.cells.len() >= full || part.text.len() + part.bytes.len() >= PART_BYTES {
+                if part.cells.len() >= ncols * PART_ROWS
+                    || part.text.len() + part.bytes.len() >= PART_BYTES
+                {
                     into.turn();
                 }
                 let Part { cells, text, bytes } = &mut into.part;
                 cells.reserve(ncols);
                 for i in 0..ncols {
-                    // SAFETY: after SQLITE_ROW every column index < ncols is readable (the
-                    // contract of `read_cell`).
                     #[allow(
                         clippy::cast_possible_truncation,
                         clippy::cast_possible_wrap,
                         reason = "`i < ncols`, which SQLite returned as a `c_int`"
                     )]
-                    let cell = unsafe { read_cell(stmt, i as c_int, text, bytes)? };
+                    let ci = i as c_int;
+                    // SAFETY: after SQLITE_ROW every column index < ncols is readable (the
+                    // contract of `read_cell` and `read_checked_cell`).
+                    let cell = unsafe {
+                        if p.writes {
+                            // The text is kept as it is: a write cannot be run again for it.
+                            let at = text.len();
+                            let keep = |s: &str| text.extend_from_slice(s.as_bytes());
+                            read_checked_cell(stmt, ci, at, keep, bytes)?
+                        } else {
+                            read_cell(stmt, ci, text, bytes)?
+                        }
+                    };
                     cells.push(cell);
                 }
                 if watch.is_some_and(Watch::is_tired) {
@@ -1081,6 +1112,31 @@ unsafe fn bind_text(
             ffi::SQLITE_UTF8 as u8,
         )
     }
+}
+
+/// Names of the columns, and their declared types in lower case.
+type Columns = (Arc<[Box<str>]>, Arc<[Box<str>]>);
+
+/// # Safety
+/// `stmt` is live.
+unsafe fn columns(stmt: *mut ffi::sqlite3_stmt) -> Result<Columns, Fallback> {
+    // SAFETY: this function's contract.
+    let count = unsafe { ffi::sqlite3_column_count(stmt) };
+    let len = usize::try_from(count).unwrap_or(0);
+    let (mut names, mut decl) = (Vec::with_capacity(len), Vec::with_capacity(len));
+    for i in 0..count {
+        // SAFETY: `i < count`; the strings are NUL-terminated, valid until the next
+        // prepare/step/finalize, and copied immediately.
+        let (n, d) = unsafe {
+            (
+                c_str(ffi::sqlite3_column_name(stmt, i)),
+                c_str(ffi::sqlite3_column_decltype(stmt, i)),
+            )
+        };
+        names.push(n.ok_or(Fallback)?);
+        decl.push(d.unwrap_or_default().to_ascii_lowercase().into_boxed_str());
+    }
+    Ok((names.into(), decl.into()))
 }
 
 fn shape_holds(stmt: *mut ffi::sqlite3_stmt, names: &[Box<str>]) -> bool {
@@ -1174,14 +1230,15 @@ unsafe fn read_cell(
     }
 }
 
-/// [`read_cell`] into checked text: a text value that is not UTF-8 becomes a blob.
+/// [`read_cell`] into checked text of `at` bytes so far: a value that is not UTF-8 becomes a blob.
 ///
 /// # Safety
 /// As for [`read_cell`].
 unsafe fn read_checked_cell(
     stmt: *mut ffi::sqlite3_stmt,
     ci: c_int,
-    text: &mut String,
+    at: usize,
+    keep: impl FnOnce(&str),
     bytes: &mut Vec<u8>,
 ) -> Result<Cell, Fallback> {
     // SAFETY: caller contract; the text is copied out before the next call on `stmt`.
@@ -1201,8 +1258,8 @@ unsafe fn read_checked_cell(
         let len = u32::try_from(n).map_err(|_| Fallback)?;
         let raw = std::slice::from_raw_parts(p, n);
         Ok(if let Ok(s) = std::str::from_utf8(raw) {
-            let off = u32::try_from(text.len()).map_err(|_| Fallback)?;
-            text.push_str(s);
+            let off = u32::try_from(at).map_err(|_| Fallback)?;
+            keep(s);
             Cell::Text(Span { off, len })
         } else {
             let off = u32::try_from(bytes.len()).map_err(|_| Fallback)?;

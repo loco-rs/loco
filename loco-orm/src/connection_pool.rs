@@ -15,6 +15,8 @@ use std::time::Duration;
 pub use crate::driver::reaper::{BoxFuture, Maintainable, Reaper, ReaperThread};
 pub use crate::driver::slots::TransactionKind;
 use crate::driver::slots::{Clock, Identity, LeaseOps, PoolOps, Tweak};
+#[cfg(feature = "sqlite")]
+pub use crate::driver::sqlite_link::transactions_on_worker;
 use crate::error::Result;
 
 /// Rails `ActiveRecord.permanent_connection_checkout`: what `Base.connection` does when it would make the lease permanent.
