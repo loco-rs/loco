@@ -18,7 +18,7 @@ use serde::{
 };
 use serde_yaml::Value;
 
-use super::sources::{key_text, KeyPath, Sources};
+use super::sources::{is_comment, key_text, KeyPath, Sources};
 
 /// A key that nothing reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -630,10 +630,15 @@ impl<'a> Node<'a> {
     /// The variable's text, when this value must be read as text whatever the
     /// field asks for.
     fn forced_text(&self) -> Option<&'a str> {
-        let text = self.ctx.sources.text(&self.path)?;
         // `password: #abc`, a comment to YAML, would silently be no password.
-        let comment = self.value.is_null() && text.trim_start().starts_with('#');
-        (comment || self.ctx.as_text.contains(&self.path)).then_some(text)
+        let comment = self.value.is_null() && self.ctx.sources.any_comment();
+        let forced = self.ctx.as_text.contains(&self.path);
+        // Asked last: it renders the files again.
+        if !comment && !forced {
+            return None;
+        }
+        let text = self.ctx.sources.text(&self.path)?;
+        (forced || is_comment(text)).then_some(text)
     }
 
     fn invalid(&self, exp: &dyn de::Expected) -> DecodeError {

@@ -3,11 +3,14 @@
 
 use std::collections::BTreeMap;
 use std::str::FromStr as _;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use argon2::password_hash::{rand_core::OsRng, Output, ParamsString, PasswordHash, SaltString};
 use argon2::{Argon2, Block, Params, Version};
+use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
+use tokio::time::Instant;
 
 use crate::error::{Error, Result};
 
@@ -177,9 +180,101 @@ fn cut(plain: &str, limit: usize) -> &[u8] {
     bytes.get(..limit).unwrap_or(bytes)
 }
 
-/// The memory of argon2id digests that are done, for the next ones: as many as run at once.
-/// Freed instead, each blocking thread's allocator keeps 19 MiB of its own.
-static MEMORY: Mutex<Vec<Vec<Block>>> = Mutex::new(Vec::new());
+/// The size, in blocks of 1 KiB, a digest's memory reserves at least; what it does not use is never
+/// touched. glibc gives a block above 32 MiB its own mapping, so freeing it always returns it to
+/// the system. A smaller one stays in the heap of the thread that asked for it.
+const RESERVED_BLOCKS: usize = 33 * 1024;
+
+/// How long after the last digest its memory is kept for the next one.
+pub(super) const KEPT_FOR: Duration = Duration::from_secs(5);
+
+/// The memory of argon2id digests that are done, for the next ones: as many as run at once, and
+/// freed when none has run for [`KEPT_FOR`]. A digest that has to ask for its memory takes a
+/// quarter longer.
+#[derive(Default)]
+pub(super) struct Memory {
+    free: Vec<Vec<Block>>,
+    used: Option<Instant>,
+    /// Whether a task waits to free it.
+    ending: bool,
+}
+
+/// The [`Memory`] every digest shares.
+static MEMORY: Mutex<Memory> = Mutex::new(Memory::new());
+
+impl Memory {
+    pub(super) const fn new() -> Self {
+        Self {
+            free: Vec::new(),
+            used: None,
+            ending: false,
+        }
+    }
+
+    pub(super) fn take(shared: &Mutex<Self>, blocks: usize) -> Vec<Block> {
+        let kept = locked(shared).free.pop();
+        let mut memory = kept.unwrap_or_else(|| Vec::with_capacity(blocks.max(RESERVED_BLOCKS)));
+        if memory.len() < blocks {
+            memory.resize(blocks, Block::default());
+        }
+        memory
+    }
+
+    pub(super) fn give_back(shared: &'static Mutex<Self>, memory: Vec<Block>) {
+        // Without a runtime nothing could free it later.
+        let Ok(runtime) = Handle::try_current() else {
+            return;
+        };
+        // A digest that asked for more than ours is rare: its memory goes back to the system.
+        if memory.len() > Params::DEFAULT_M_COST as usize {
+            return;
+        }
+        let mut kept = locked(shared);
+        if kept.free.len() < running() {
+            kept.free.push(memory);
+        }
+        kept.used = Some(Instant::now());
+        let ending = std::mem::replace(&mut kept.ending, true);
+        drop(kept);
+        if !ending {
+            let end = EndOfMemory(shared);
+            runtime.spawn(async move { end.when_quiet().await });
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn kept(shared: &Mutex<Self>) -> usize {
+        locked(shared).free.len()
+    }
+}
+
+fn locked(shared: &Mutex<Memory>) -> MutexGuard<'_, Memory> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Frees the kept memory when dropped: after the quiet time, or with the runtime.
+struct EndOfMemory(&'static Mutex<Memory>);
+
+impl EndOfMemory {
+    async fn when_quiet(self) {
+        loop {
+            tokio::time::sleep(KEPT_FOR).await;
+            if locked(self.0)
+                .used
+                .is_none_or(|used| used.elapsed() >= KEPT_FOR)
+            {
+                return;
+            }
+        }
+    }
+}
+
+impl Drop for EndOfMemory {
+    fn drop(&mut self) {
+        let freed = std::mem::take(&mut *locked(self.0));
+        drop(freed);
+    }
+}
 
 /// argon2id of `plain` into `out`, and whether that worked.
 fn argon2_into(
@@ -189,22 +284,11 @@ fn argon2_into(
     plain: &[u8],
     out: &mut [u8],
 ) -> bool {
-    let blocks = params.block_count();
-    let kept = MEMORY.lock().unwrap_or_else(PoisonError::into_inner).pop();
-    let mut memory = kept.unwrap_or_default();
-    if memory.len() < blocks {
-        memory.resize(blocks, Block::default());
-    }
+    let mut memory = Memory::take(&MEMORY, params.block_count());
     let done = Argon2::new(argon2::Algorithm::Argon2id, version, params)
         .hash_password_into_with_memory(plain, salt, out, &mut memory)
         .is_ok();
-    // A digest that asked for more than ours is rare: its memory goes back to the system.
-    if memory.len() <= Params::DEFAULT_M_COST as usize {
-        let mut kept = MEMORY.lock().unwrap_or_else(PoisonError::into_inner);
-        if kept.len() < running() {
-            kept.push(memory);
-        }
-    }
+    Memory::give_back(&MEMORY, memory);
     done
 }
 

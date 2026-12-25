@@ -1108,7 +1108,7 @@ async fn nothing_leaks_in_pretty_development() {
 #[tokio::test]
 async fn a_job_reports_no_value_of_a_filtered_argument() {
     let arguments = serde_json::json!({ "tokens": [TOKEN], "post": 7 });
-    let context = super::scrub::with_arguments(&arguments, async {
+    let context = super::scrub::with_secrets_of_job(super::scrub::secrets(&arguments), async {
         super::filtered_context(crate::context!(note = TOKEN, post = 7))
     })
     .await;
