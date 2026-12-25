@@ -14,8 +14,7 @@ impl Generator<'_> {
         decoys: &mut Vec<Tokens>,
         checks: &mut Vec<Tokens>,
     ) -> Result<()> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         for relation in self.relations {
             let name = &relation.name;
@@ -65,6 +64,7 @@ impl Generator<'_> {
                 let through_ty = quote!(<#through as #p::Relation>);
                 link_items = quote! {
                     const LINK_OWNER_SCOPED: bool = #through_ty::OWNER_SCOPED;
+                    #[inline]
                     fn link_owner_scope_ast(
                         __owner: &#model,
                     ) -> #p::LinkScope {
@@ -99,6 +99,7 @@ impl Generator<'_> {
                         quote!(),
                     ));
                 nested = quote! {
+                    #[inline]
                     fn nested_uses(
                         __outer: ::core::option::Option<#p::UseContext>,
                     ) -> ::std::vec::Vec<#p::AssociationUse> {
@@ -110,6 +111,7 @@ impl Generator<'_> {
                     }
                 };
                 chain_fn = quote! {
+                    #[inline]
                     fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
                         let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
                         #via_chain
@@ -282,6 +284,7 @@ impl Generator<'_> {
                                 fn part(&self) -> ::core::option::Option<__T>;
                             }
                             impl<__T, __F: #p::KeyField<__T>> __Component<__T> for __F {
+                                #[inline]
                                 fn part(&self) -> ::core::option::Option<__T> {
                                     #p::KeyField::<__T>::key_option(self)
                                 }
@@ -695,6 +698,7 @@ impl Generator<'_> {
                 .filter(|_| !relation.disable_joins)
                 .map(|through| {
                     quote! {
+                        #[inline]
                         fn link_scope_merge(
                             __query: #p::Query<#target>,
                             __owner: &#model,
@@ -705,6 +709,7 @@ impl Generator<'_> {
                 });
             let owner_scope = relation.scope_with.as_ref().map(|scope| {
                 quote! {
+                    #[inline]
                     fn owner_scope(
                         __query: #p::Query<#target>,
                         __owner: &#model,
@@ -895,6 +900,7 @@ impl Generator<'_> {
             ) {
                 (Some(column), true) => quote! {
                     const COUNTER_ACTIVE: bool = #active_flag;
+                    #[inline]
                     fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
                         ::core::option::Option::Some(#p::RelColumn::new(
                             <#model as #p::Model>::TABLE,
@@ -927,6 +933,7 @@ impl Generator<'_> {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
                         const ACTIVE: bool = #active;
+                        #[inline]
                         fn counter() -> &'static str {
                             #p::counter_column::<#model, _>(<#model>::#column)
                         }
@@ -947,9 +954,11 @@ impl Generator<'_> {
                     quote! {
                         impl #p::Counted for #name {
                             const ACTIVE: bool = <#through as #p::Counted>::ACTIVE;
+                            #[inline]
                             fn counter() -> &'static str {
                                 <#through as #p::Counted>::counter()
                             }
+                            #[inline]
                             fn live_count<E: #p::Executor>(
                                 key: &Self::Key,
                                 db: &E,
@@ -974,9 +983,11 @@ impl Generator<'_> {
                     const KIND: &'static str = #kind_name;
                     #(#relation_consts)*
                     #counter_fn
+                    #[inline]
                     fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #assoc_pk
                     }
+                    #[inline]
                     fn source_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #[allow(unused_imports)]
                         use #p::{KeyProbe, ViaKeyed, ViaNone};
@@ -984,9 +995,11 @@ impl Generator<'_> {
                     }
                     #chain_fn
                     #(#callback_consts)*
+                    #[inline]
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #p::keyed_hops({ #hops }, #p::decode_key::<Self::Key>)
                     }
+                    #[inline]
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
@@ -1025,7 +1038,7 @@ impl Generator<'_> {
                 let limit_of = nested.limit_of.as_ref().map_or_else(|| quote!(), |f| quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);));
                 let reject_of = nested.reject_of.as_ref().map_or_else(|| quote!(), |f| quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);));
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
-                let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
+                let replace = dependent_tokens(p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
                     impl #p::NestedRel for #name {
                         const REPLACE: ::core::option::Option<#p::Dependent> = #replace;
@@ -1041,12 +1054,13 @@ impl Generator<'_> {
                 });
             }
             {
-                let dependent = dependent_tokens(&p, relation.dependent.as_ref(), "Restrict");
+                let dependent = dependent_tokens(p, relation.dependent.as_ref(), "Restrict");
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         // `counter_cache = col` on a `through` names the owner's count column, which
                         // a `dependent` unlink moves.
                         let counter_items = relation.counter_cache.as_ref().map_or_else(|| quote! {}, |cache_col| quote! {
+                                #[inline]
                                 fn counter() -> ::core::option::Option<&'static str> {
                                     ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#cache_col))
                                 }
@@ -1129,6 +1143,7 @@ impl Generator<'_> {
                     items.push(quote! {
                         impl #p::Assoc for #name {
                             type Proxy<'__a> = #proxy<'__a, #name>;
+                            #[inline]
                             fn __proxy(__owner: &#model) -> Self::Proxy<'_> {
                                 #proxy::<'_, #name>::__new(__owner)
                             }

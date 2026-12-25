@@ -190,8 +190,7 @@ pub fn apply_encrypts(field: &mut syn::Field, krate: &Tokens) -> Result<bool> {
 impl Generator<'_> {
     /// `Model::__assigned`: a virtual password becomes its digest before anything validates.
     pub(crate) fn secure_assigned(&self) -> Option<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         if self.secure.is_empty() {
             return None;
         }
@@ -208,6 +207,7 @@ impl Generator<'_> {
         Some(quote! {
             const PASSWORDS: &'static [&'static str] = &[#(#names),*];
 
+            #[inline]
             fn __assigned<__V: #p::AssignedValues>(__values: &mut __V, __make: bool) {
                 #(#calls)*
             }
@@ -216,8 +216,7 @@ impl Generator<'_> {
 
     /// The validation statements of `#[has_secure_password]`.
     pub(crate) fn secure_rules(&self) -> Vec<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let module = &self.module;
         self.secure
             .iter()
@@ -233,8 +232,7 @@ impl Generator<'_> {
     /// `user.authenticate("..")` and, with a reset token, `user.password_reset_token()` and
     /// `User::find_by_password_reset_token(token)`.
     pub(crate) fn secure_items(&self) -> Option<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         if self.secure.is_empty() {
             return None;
         }
@@ -260,6 +258,7 @@ impl Generator<'_> {
                 quote! {
                     /// `authenticate` under its attribute's name (Rails `authenticate_password`).
                     #[must_use]
+                    #[inline]
                     #vis fn authenticate_password(&self, password: &str) -> bool {
                         self.authenticate(password)
                     }
@@ -280,6 +279,7 @@ impl Generator<'_> {
                     ///
                     /// # Errors
                     /// When no message verifier is set.
+                    #[inline]
                     #vis fn #token(&self) -> #p::Result<::std::string::String> {
                         #p::ResetsPassword::reset_token(Self::#digest, self)
                     }
@@ -289,6 +289,7 @@ impl Generator<'_> {
                     ///
                     /// # Errors
                     /// The read failed, or no message verifier is set.
+                    #[inline]
                     #vis async fn #find<E: #p::Executor>(
                         token: &str,
                         db: &E,
@@ -301,6 +302,7 @@ impl Generator<'_> {
                     /// # Errors
                     /// `InvalidSignature` for an invalid, expired or superseded token, `NotFound`
                     /// when the record is gone; the read failed, or no message verifier is set.
+                    #[inline]
                     #vis async fn #find_or_fail<E: #p::Executor>(
                         token: &str,
                         db: &E,
@@ -310,6 +312,7 @@ impl Generator<'_> {
 
                     /// How long a reset token is good for (Rails `password_reset_token_expires_in`).
                     #[must_use]
+                    #[inline]
                     #vis fn #expires_in(&self) -> ::core::time::Duration {
                         ::core::time::Duration::from_secs(
                             <#module::__col::#digest as #p::ResetsPassword>::RESET_EXPIRES_IN,
@@ -320,6 +323,7 @@ impl Generator<'_> {
             quote! {
                 /// Whether `password` is this record's password (Rails `authenticate`).
                 #[must_use]
+                #[inline]
                 #vis fn #authenticate(&self, password: &str) -> bool {
                     #p::SecurePassword::authenticate(Self::#digest, self, password).is_some()
                 }
@@ -328,6 +332,7 @@ impl Generator<'_> {
 
                 /// The salt of the stored digest, `None` when there is none (Rails `password_salt`).
                 #[must_use]
+                #[inline]
                 #vis fn #salt(&self) -> ::core::option::Option<::std::string::String> {
                     #p::SecurePassword::salt(Self::#digest, self)
                 }
@@ -338,6 +343,7 @@ impl Generator<'_> {
                 ///
                 /// # Errors
                 /// The read failed.
+                #[inline]
                 #vis async fn #by<E: #p::Executor>(
                     conditions: #p::Cond<Self>,
                     password: &str,

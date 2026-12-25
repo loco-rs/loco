@@ -20,6 +20,7 @@ mod gen_module;
 mod gen_parts;
 mod gen_relations;
 mod gen_shape;
+#[cfg(test)]
 mod inline_fns;
 mod model;
 mod relation_parse;
@@ -490,6 +491,46 @@ mod tests {
             let out = expand("crate = my_reexport::orm, params, callbacks", &item);
             assert!(!out.contains("loco_orm"), "{field}: {out}");
         }
+    }
+
+    /// A model of many parts: relations, scopes, a lock, soft deletion, enums, a password.
+    const RICH: &str = "#[belongs_to(owner: Owner, foreign_key = owner_id)] \
+        #[has_many(parts: Part, foreign_key = post_id, dependent = delete)] \
+        #[has_many(tags: Tag, through = parts)] \
+        #[has_one(cover: Cover, foreign_key = post_id)] \
+        #[has_secure_password] \
+        pub struct Post { pub id: Id<Post>, pub owner_id: Id<Owner>, \
+        #[column(decimal(19, 4))] pub price: Decimal, #[column(char = 3)] pub code: Option<String>, \
+        #[column(normalize = squish)] pub title: String, #[column(secure_token)] pub token: String, \
+        #[validate(email, length(minimum = 1), on = publish)] pub email: String, \
+        #[lock_version] pub version: i32, #[soft_delete] pub gone_at: Option<Timestamp>, \
+        #[transient] pub note: String }";
+
+    /// A generated function that is not `#[inline]` is a root of the model's crate: it is compiled
+    /// on every build, called or not.
+    #[test]
+    fn every_generated_function_is_inline() {
+        for (args, item) in [
+            ("", POST),
+            ("params, callbacks, timestamps, to_param = title", RICH),
+        ] {
+            let out: Tokens = expand(args, item).parse().unwrap();
+            assert_eq!(out.to_string(), inline_fns::inline_fns(out).to_string());
+        }
+    }
+
+    /// The generated code names the ORM through its two imports. Spelled in full, the path was a
+    /// third of the tokens the compiler reads for a model on every build.
+    #[test]
+    fn a_plain_model_spells_the_crate_path_in_its_imports_only() {
+        let out = expand(
+            "params, callbacks",
+            "#[belongs_to(owner: Owner, foreign_key = owner_id)] \
+             #[has_many(parts: Part, foreign_key = post_id)] \
+             pub struct Post { pub id: Id<Post>, pub owner_id: Id<Owner>, pub title: String }",
+        );
+        assert!(out.contains("use :: loco_orm :: __private as __post_private"));
+        assert_eq!(out.matches("loco_orm").count(), 2, "{out}");
     }
 
     #[test]

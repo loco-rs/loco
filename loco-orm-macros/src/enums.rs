@@ -212,6 +212,7 @@ pub fn enum_methods(
             items.push(quote! {
                 /// The rows whose column holds this value (Rails' generated scope).
                 #[allow(non_snake_case)]
+                #[inline]
                 pub fn #positive() -> #krate::Query<#model> {
                     <#model as #krate::Model>::query()
                         .filter(#model::#column.eq(#enum_name::#variant))
@@ -228,6 +229,7 @@ pub fn enum_methods(
                 items.push(quote! {
                     /// The rows whose column holds anything else (Rails' generated `not_` scope).
                     #[allow(non_snake_case)]
+                    #[inline]
                     pub fn #negative() -> #krate::Query<#model> {
                         <#model as #krate::Model>::query()
                             .filter(#model::#column.ne(#enum_name::#variant))
@@ -241,11 +243,13 @@ pub fn enum_methods(
             items.push(quote! {
                 /// Whether the column holds this value (Rails' generated predicate).
                 #[allow(non_snake_case)]
+                #[inline]
                 pub fn #predicate(&self) -> bool {
                     #krate::__private::EnumHolds::holds(&self.#column, &#enum_name::#variant)
                 }
                 /// Store this value and return the saved row (Rails' generated bang setter).
                 #[allow(non_snake_case)]
+                #[inline]
                 pub async fn #setter<X>(&self, db: &X) -> #krate::Result<#model>
                 where
                     X: #krate::Executor + #krate::__private::Suits<<#model as #krate::Model>::Write>,
@@ -264,6 +268,7 @@ pub fn enum_methods(
         impl #model {
             #(#items)*
             /// What Rails logs when the enum's values clash with the generated negative scopes.
+            #[inline]
             pub fn #warnings_fn() -> ::std::vec::Vec<&'static str> {
                 ::std::vec![#(#warnings),*]
             }
@@ -345,9 +350,11 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         #(#methods)*
         impl #krate::__private::EnumLabels for #name {
             const LABELS: &'static [&'static str] = &[#(#labels),*];
+            #[inline]
             fn label(&self) -> &'static str {
                 match self { #(#name::#idents => #labels,)* }
             }
+            #[inline]
             fn from_label(label: &str) -> ::core::option::Option<Self> {
                 match label {
                     #(#labels => ::core::option::Option::Some(#name::#idents),)*
@@ -473,6 +480,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
         quote! {
             impl #p::ArrayItem for #name {
                 const ELEMENT: #p::Element = #p::Element::Enum(#ty, ::core::concat!(#ty, "[]"));
+                #[inline]
                 fn decode_array(
                     row: &#p::Row,
                     index: usize,
@@ -517,11 +525,13 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
 
         impl #p::DbEnum for #name {
             const VALUES: &'static [&'static str] = &[#(#stored,)*];
+            #[inline]
             fn as_db(&self) -> &'static str {
                 match self {
                     #(#name::#variants => #stored,)*
                 }
             }
+            #[inline]
             fn from_db(value: &str) -> ::core::option::Option<Self> {
                 match value {
                     #(#stored => ::core::option::Option::Some(#name::#variants),)*
@@ -552,19 +562,23 @@ fn scalar_enum_impls(
     let bound = syn::Ident::new(bound, proc_macro2::Span::call_site());
     quote! {
         impl #p::SqlType for #name {
+            #[inline]
             fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
                 #p::unknown_enum_is_null(row, index, <Self as #p::SqlType>::decode(row, index))
             }
             const LOGICAL: #p::LogicalType = #logical;
+            #[inline]
             fn to_bind(&self) -> #p::Bind {
                 #to_bind
             }
+            #[inline]
             fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
                 match bind {
                     #from_bind_arm,
                     _ => ::core::option::Option::None,
                 }
             }
+            #[inline]
             fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
                 match #fetch {
                     ::core::option::Option::None => {
@@ -592,12 +606,14 @@ fn scalar_enum_impls(
         impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
             type Out = X::Scope;
             type Null = #p::NotNull;
+            #[inline]
             fn operand_node(self) -> #p::Fragment {
                 #p::Fragment::from(#p::SqlType::to_bind(&self))
             }
         }
 
         impl<X> #p::Value<X, #name> for #name {
+            #[inline]
             fn into_bind(self) -> #p::Bind {
                 #p::SqlType::to_bind(&self)
             }
@@ -652,11 +668,13 @@ pub fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
 
         impl #p::DbIntEnum for #name {
             const VALUES: &'static [i32] = &[#(#values,)*];
+            #[inline]
             fn as_int(&self) -> i32 {
                 match self {
                     #(#name::#variants => #values,)*
                 }
             }
+            #[inline]
             fn from_int(value: i32) -> ::core::option::Option<Self> {
                 match value {
                     #(#values => ::core::option::Option::Some(#name::#variants),)*
@@ -727,11 +745,13 @@ pub fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
 
         impl #p::DbFloatEnum for #name {
             const VALUES: &'static [f64] = &[#(#values,)*];
+            #[inline]
             fn as_float(&self) -> f64 {
                 match self {
                     #(#name::#variants => #values,)*
                 }
             }
+            #[inline]
             fn from_float(value: f64) -> ::core::option::Option<Self> {
                 #(if value == #values { return ::core::option::Option::Some(#name::#variants); })*
                 ::core::option::Option::None
@@ -881,6 +901,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         #[#p::terminals(crate = #p)]
         impl #name {
             /// The family member a base row is: its subtype's model, by the discriminator.
+            #[inline]
             pub fn from_base(__row: #base) -> #p::Result<Self> {
                 match __row.#column {
                     #base_arm
@@ -899,6 +920,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
 
             /// The discriminator value of this member (`None` for the base variant).
+            #[inline]
             pub const fn kind(&self) -> ::core::option::Option<#kind> {
                 match self {
                     #(#kinds,)*
@@ -907,6 +929,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
             /// Every row of the query, each as its subtype. An unknown discriminator is
             /// `Error::Decode`.
+            #[inline]
             pub async fn all<E: #p::Executor>(
                 __query: #p::Query<#base>,
                 __db: &E,
@@ -920,6 +943,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
             /// Rails' `inspect` of the record: its own subtype's text (`#<SpecialPost id: 2, ..>`).
             #[must_use]
+            #[inline]
             pub fn inspect(&self) -> ::std::string::String {
                 match self {
                     #(#name::#vs(__r) => #p::Model::inspect(__r),)*
@@ -928,6 +952,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
             /// Ruby's `PP.pp` of the record, as its own subtype.
             #[must_use]
+            #[inline]
             pub fn pretty_print(&self) -> ::std::string::String {
                 match self {
                     #(#name::#vs(__r) => #p::Model::pretty_print(__r),)*
@@ -936,6 +961,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
             /// Rails' `Relation#inspect` of the query, each row as its subtype
             /// (`Query::inspect`).
+            #[inline]
             pub async fn inspect_query<E: #p::Executor>(
                 __query: #p::Query<#base>,
                 __db: &E,
@@ -947,6 +973,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
 
             /// Ruby's `PP.pp` of the query, each row as its subtype (`Query::pretty_print`).
+            #[inline]
             pub async fn pretty_print_query<E: #p::Executor>(
                 __query: #p::Query<#base>,
                 __db: &E,
@@ -963,6 +990,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
 
             /// The row with this key, as its subtype.
+            #[inline]
             pub async fn find<E: #p::Executor>(
                 __key: impl ::core::convert::Into<<#base as #p::Keyed>::Key>,
                 __db: &E,

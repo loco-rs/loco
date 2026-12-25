@@ -13,7 +13,7 @@ impl Generator<'_> {
             return Ok(Tokens::new());
         }
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -53,6 +53,7 @@ impl Generator<'_> {
                     quote! {
                         /// Whether this is the class (Rails `entryable_name.message?`).
                         #[must_use]
+                        #[inline]
                         pub const fn #name(self) -> bool {
                             matches!(self, #class::#v)
                         }
@@ -85,18 +86,21 @@ impl Generator<'_> {
 
                         /// The class name as the type column stores it (Rails `class.name`).
                         #[must_use]
+                        #[inline]
                         pub const fn name(self) -> &'static str {
                             match self { #(#class::#variants => #stored,)* }
                         }
 
                         /// The singular model name (Rails `model_name.singular`).
                         #[must_use]
+                        #[inline]
                         pub const fn singular(self) -> &'static str {
                             match self { #(#class::#variants => #singular,)* }
                         }
 
                         /// The class a type column holds, or `None` for a name outside the set.
                         #[must_use]
+                        #[inline]
                         pub fn from_stored(stored: &str) -> ::core::option::Option<#class> {
                             match stored {
                                 #(#stored => ::core::option::Option::Some(#class::#variants),)*
@@ -108,6 +112,7 @@ impl Generator<'_> {
 
                         /// Build the delegate of this class: its create shape with nothing set.
                         #[must_use]
+                        #[inline]
                         pub fn build(self) -> #built {
                             match self { #(#blank_arms,)* }
                         }
@@ -121,6 +126,7 @@ impl Generator<'_> {
                     impl #built {
                         /// The class this delegate was built as.
                         #[must_use]
+                        #[inline]
                         pub fn class(&self) -> #class {
                             match self { #(#built_arms,)* }
                         }
@@ -193,18 +199,21 @@ impl Generator<'_> {
                 per_type.push(quote! {
                     /// The rows whose delegate is of this class (Rails scope `Entry.messages`).
                     #[must_use]
+                    #[inline]
                     pub fn #scope() -> #p::Query<#model> {
                         <#model as #p::Model>::filter(Self::#ident.is_a::<#ty>())
                     }
 
                     /// Whether the delegate is of this class (Rails `message?`).
                     #[must_use]
+                    #[inline]
                     pub fn #predicate(&self) -> bool {
                         matches!(#key_of, ::core::option::Option::Some(#key_enum::#v(_)))
                     }
 
                     /// The delegate's key when it is of this class, else `None` (Rails `message_id`).
                     #[must_use]
+                    #[inline]
                     pub fn #id_fn(&self) -> ::core::option::Option<<#ty as #p::Keyed>::Key> {
                         match #key_of {
                             ::core::option::Option::Some(#key_enum::#v(__id)) => {
@@ -216,6 +225,7 @@ impl Generator<'_> {
 
                     /// Load the delegate when it is of this class, else `None` (Rails `message`).
                     /// Explicit: it sends one statement.
+                    #[inline]
                     pub async fn #load_fn<__E: #p::Executor>(
                         &self,
                         __db: &__E,
@@ -236,6 +246,7 @@ impl Generator<'_> {
             methods.push(quote! {
                 /// The typed set of delegate classes (Rails `entryable_types`).
                 #[must_use]
+                #[inline]
                 pub const fn #types_fn() -> &'static [#class] {
                     &[#(#class::#variants,)*]
                 }
@@ -243,6 +254,7 @@ impl Generator<'_> {
                 /// The class of the delegate (Rails `entryable_class`): any class the
                 /// column holds, not only this declaration's types.
                 #[must_use]
+                #[inline]
                 pub fn #class_fn(&self) -> #class_ty {
                     #class_body
                 }
@@ -250,12 +262,14 @@ impl Generator<'_> {
                 /// The class as a name (Rails `entryable_name`): `singular()` is the name
                 /// and `is_message()` the inquirer.
                 #[must_use]
+                #[inline]
                 pub fn #name_fn(&self) -> #class_ty {
                     self.#class_fn()
                 }
 
                 /// Build a delegate of a class (Rails `build_entryable`).
                 #[must_use]
+                #[inline]
                 pub fn #build_fn(class: #class) -> #built {
                     class.build()
                 }
@@ -291,7 +305,7 @@ impl Generator<'_> {
         let model = self.model;
         let module = &self.module;
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let names = self
             .fields
             .iter()
@@ -308,6 +322,7 @@ impl Generator<'_> {
                 /// The column names, then the attributes no column backs (`#[transient]`): Rails
                 /// `attribute_names`.
                 #[must_use]
+                #[inline]
                 pub fn attribute_names() -> ::std::vec::Vec<&'static str> {
                     let mut names: ::std::vec::Vec<&'static str> =
                         <#model as #p::Model>::COLUMNS.iter().map(|c| c.name).collect();
@@ -318,6 +333,7 @@ impl Generator<'_> {
                 /// Rails `attribute_types`: every attribute (the columns, then the `#[transient]` ones) with its
                 /// logical type; a transient is typed by its own declaration, text here.
                 #[must_use]
+                #[inline]
                 pub fn attribute_types() -> ::std::vec::Vec<(&'static str, #p::LogicalType)> {
                     let mut types: ::std::vec::Vec<(&'static str, #p::LogicalType)> =
                         <#model as #p::Model>::COLUMNS.iter().map(|c| (c.name, c.logical)).collect();
@@ -330,6 +346,7 @@ impl Generator<'_> {
                 /// Rails `attribute_defaults`: every attribute with the value a new record starts with (NULL for
                 /// one nothing initializes).
                 #[must_use]
+                #[inline]
                 pub fn attribute_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     Self::attribute_types()
                         .into_iter()
@@ -480,6 +497,7 @@ impl Generator<'_> {
             quote! {
                 /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
                 /// function called again (Rails `column_defaults` with its procs).
+                #[inline]
                 pub fn column_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#initial_tokens),*]
                 }
@@ -489,6 +507,7 @@ impl Generator<'_> {
                 /// timestamps and the lock version (a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
+                #[inline]
                 pub fn new_from(record: &#model) -> #krate::Build<#model> {
                     #init
                     // Start from what `new()` holds, so a column the copy leaves out (the lock
@@ -497,6 +516,7 @@ impl Generator<'_> {
                 }
 
                 /// A new record: `.set(column, value)` each column, then `.create()`.
+                #[inline]
                 pub fn new() -> #krate::Build<#model> {
                     #init
                     #krate::Build::__start(Self::column_defaults())
@@ -504,6 +524,7 @@ impl Generator<'_> {
 
                 /// A bulk insert of finished create shapes: `.run()` sends them in
                 /// as few statements as possible and returns the number inserted.
+                #[inline]
                 pub fn insert_all<R>(rows: R) -> #p::InsertMany<#model>
                 where
                     R: ::core::iter::IntoIterator,
@@ -515,6 +536,7 @@ impl Generator<'_> {
                 /// Insert one row, or on a unique-key conflict do something else:
                 /// `.on_conflict(cols)` then `.update_all()`, `.update(cols)`, `.set(..)`
                 /// or `.ignore()`, then `.run()` / `.returning()`.
+                #[inline]
                 pub fn upsert<N>(row: N) -> #p::Upsert<#model, #p::Single>
                 where
                     N: #p::NewRow<#model>,
@@ -523,6 +545,7 @@ impl Generator<'_> {
                 }
 
                 /// `upsert` for many rows, in a transaction.
+                #[inline]
                 pub fn upsert_all<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
                 where
                     R: ::core::iter::IntoIterator,
@@ -553,6 +576,7 @@ impl Generator<'_> {
                     return Some(quote! {
                         #[doc = #doc]
                         #[must_use]
+                        #[inline]
                         pub fn #name(value: impl ::core::convert::Into<::core::option::Option<#ty>>) -> #out {
                             #body
                         }
@@ -561,6 +585,7 @@ impl Generator<'_> {
                 Some(quote! {
                     #[doc = #doc]
                     #[must_use]
+                    #[inline]
                     pub fn #name(value: impl ::core::convert::Into<#ty>) -> #out {
                         #body
                     }
@@ -694,6 +719,7 @@ impl Generator<'_> {
                     quote! {
                         /// `self LIKE pattern` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             let value = pattern;
                             #bound
@@ -702,6 +728,7 @@ impl Generator<'_> {
 
                         /// `self NOT LIKE pattern` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn not_like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             let value = pattern;
                             #bound
@@ -716,6 +743,7 @@ impl Generator<'_> {
                         /// `where(col: value)` through `#[column(normalize = ..)]` (Rails normalizes
                         /// the value of a finder): a blank value that normalizes to nothing is `IS NULL`.
                         #[must_use]
+                        #[inline]
                         pub fn eq(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             let __n = #norm;
                             #one_eq
@@ -723,6 +751,7 @@ impl Generator<'_> {
 
                         /// `where.not(col: value)` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn ne(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             let __n = #norm;
                             #one_ne
@@ -730,6 +759,7 @@ impl Generator<'_> {
 
                         /// `not_in_list` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn not_in_list<I, V>(self, values: I) -> #p::Cond<<Self as #p::IntoExpr>::Scope>
                         where
                             I: ::core::iter::IntoIterator<Item = V>,
@@ -747,6 +777,7 @@ impl Generator<'_> {
                         /// `self > value` through the column's normalizer; a value that
                         /// normalizes to nothing compares with NULL, which matches no row.
                         #[must_use]
+                        #[inline]
                         pub fn gt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             #bound
                             #p::Compare::gt(self, __n)
@@ -754,6 +785,7 @@ impl Generator<'_> {
 
                         /// `self >= value` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn ge(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             #bound
                             #p::Compare::ge(self, __n)
@@ -761,6 +793,7 @@ impl Generator<'_> {
 
                         /// `self < value` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn lt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             #bound
                             #p::Compare::lt(self, __n)
@@ -768,6 +801,7 @@ impl Generator<'_> {
 
                         /// `self <= value` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn le(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
                             #bound
                             #p::Compare::le(self, __n)
@@ -775,6 +809,7 @@ impl Generator<'_> {
 
                         /// `low <= self <= high` through the column's normalizer.
                         #[must_use]
+                        #[inline]
                         pub fn between(
                             self,
                             low: impl ::core::convert::Into<#ty>,
@@ -797,6 +832,7 @@ impl Generator<'_> {
                         /// `where(col: [values])` through the column's normalizer; a value that
                         /// normalizes to nothing adds `OR col IS NULL`.
                         #[must_use]
+                        #[inline]
                         pub fn in_list<I, V>(self, values: I) -> #p::Cond<<Self as #p::IntoExpr>::Scope>
                         where
                             I: ::core::iter::IntoIterator<Item = V>,
@@ -818,12 +854,14 @@ impl Generator<'_> {
             quote! {
                 impl #p::Blank for #model {
                     type Shape = #krate::Build<#model>;
+                    #[inline]
                     fn blank() -> Self::Shape {
                         #model::new()
                     }
                 }
                 impl #p::Instantiable for #model {
                     type Shape = #krate::Build<#model>;
+                    #[inline]
                     fn instantiate() -> Self::Shape {
                         #model::new()
                     }
@@ -839,6 +877,7 @@ impl Generator<'_> {
             quote! {
                 impl #model {
                     /// The mode's `related`: reads any association; a collection comes back strict.
+                    #[inline]
                     pub fn related<R>(&self, relation: R) -> <R::Card as #krate::__private::Cardinality>::RowsInN<R>
                     where
                         R: #krate::__private::Relation<Source = #model>,
@@ -848,18 +887,21 @@ impl Generator<'_> {
 
                     /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
                     #[must_use]
+                    #[inline]
                     pub const fn is_strict_loading(&self) -> bool {
                         true
                     }
 
                     /// Rails `strict_loading_all?`: the mode of this model is `n_plus_one_only`.
                     #[must_use]
+                    #[inline]
                     pub const fn is_strict_loading_all(&self) -> bool {
                         false
                     }
 
                     /// Rails `strict_loading_n_plus_one_only?`.
                     #[must_use]
+                    #[inline]
                     pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
                         true
                     }
@@ -879,12 +921,14 @@ impl Generator<'_> {
 
                 /// Every relation declared on this model, described (Rails'
                 /// `reflect_on_all_associations`), in declaration order.
+                #[inline]
                 pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
                     ::std::vec![#(#relation_infos),*]
                 }
 
                 /// The keys of every store column, by column field in declaration order (Rails
                 /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
+                #[inline]
                 pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
                     // Rails raises `ConfigurationError` for `store_accessor` on a column that is neither
                     // serialized nor a structured type: here the column's type must be a store document.

@@ -193,6 +193,7 @@ pub enum FieldKind {
 pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
     if binds.is_empty() {
         return quote! {
+            #[inline]
             fn __bind_at(&self, _at: usize) -> ::core::option::Option<#p::Bind> {
                 ::core::option::Option::None
             }
@@ -203,6 +204,7 @@ pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
         .enumerate()
         .map(|(at, bind)| quote!(#at => #bind));
     quote! {
+        #[inline]
         fn __bind_at(&self, at: usize) -> ::core::option::Option<#p::Bind> {
             ::core::option::Option::Some(match at {
                 #(#arms,)*

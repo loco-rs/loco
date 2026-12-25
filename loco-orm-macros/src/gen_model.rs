@@ -8,10 +8,7 @@ use crate::{
 impl Generator<'_> {
     /// The `dependent = destroy_async` of one relation, over a `through` or not.
     fn dependent_async(&self, relation: &RelationDecl) -> Tokens {
-        let p = {
-            let krate = &self.krate;
-            quote!(#krate::__private)
-        };
+        let p = &self.private;
         let (module, name) = (&self.module, &relation.name);
         let run = match &relation.ensuring_owner_was {
             Some((_, check)) => {
@@ -27,7 +24,7 @@ impl Generator<'_> {
 
     pub(crate) fn model_impl(&self) -> Tokens {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let model_name = &self.model_name;
         let table = &self.table;
@@ -176,7 +173,7 @@ impl Generator<'_> {
                     let (type_column, id_column) = morph.columns(column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
-                    let id_logical = morph.logical(&p, first);
+                    let id_logical = morph.logical(p, first);
                     let id_columns = morph.key_columns(column);
                     // An alias reads the pair its primary stores and owns no column.
                     let alias = field.alias_of.is_some();
@@ -235,7 +232,7 @@ impl Generator<'_> {
                             let stored = &target.stored;
                             let variant = &target.variant;
                             let read = key_at.as_ref().map_or_else(|| morph.read_key(
-                                &p,
+                                p,
                                 target,
                                 &quote!(start + #id_offset),
                                 model_name,
@@ -272,7 +269,7 @@ impl Generator<'_> {
                         }
                     };
                     if nullable {
-                        let first_key = morph.column_ty(&p, first);
+                        let first_key = morph.column_ty(p, first);
                         let probe = key_at.as_ref().map_or_else(|| quote! {
                                 #p::decode_nullable::<#first_key>(
                                     row, start + #id_offset, #model_name, #id_column,
@@ -344,7 +341,7 @@ impl Generator<'_> {
                         .iter()
                         .map(|target| {
                             let variant = &target.variant;
-                            let bind = morph.bind_of(&p, &quote!((*id)));
+                            let bind = morph.bind_of(p, &quote!((*id)));
                             quote! { #key_enum::#variant(id) => #bind }
                         })
                         .collect();
@@ -395,7 +392,7 @@ impl Generator<'_> {
             offset += field.width();
         }
 
-        let bind_at = bind_at_fn(&p, &binds);
+        let bind_at = bind_at_fn(p, &binds);
         let static_sql = self.static_sql();
         let has_morph = self
             .fields
@@ -417,6 +414,7 @@ impl Generator<'_> {
             .collect();
         let from_named = (!has_morph && (self.sti.is_some() || self.wire)).then(|| {
             quote! {
+                #[inline]
                 fn __from_named(
                     __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
                 ) -> #p::Result<Self> {
@@ -470,6 +468,7 @@ impl Generator<'_> {
                         "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key)"
                     );
                     const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
+                    #[inline]
                     fn key(&self) -> Self::Key {
                         #p::CompositeKey((#(::core::clone::Clone::clone(&self.#idents),)*))
                     }
@@ -491,6 +490,7 @@ impl Generator<'_> {
                 impl #p::Keyed for #model {
                     type Key = #key_ty;
                     const KEY_COLUMN: &'static str = #key_column;
+                    #[inline]
                     fn key(&self) -> #key_ty {
                         ::core::clone::Clone::clone(&self.#key_ident)
                     }
@@ -596,6 +596,7 @@ impl Generator<'_> {
         let depends_after = (!dependents_after.is_empty()).then(|| {
             quote! {
                 const DEPENDENTS_AFTER: bool = true;
+                #[inline]
                 fn __dependents_after<E: #p::Executor>(
                     &self,
                     db: &E,
@@ -656,6 +657,7 @@ impl Generator<'_> {
             .collect();
         let kept_fn = (!kept_columns.is_empty()).then(|| {
             quote! {
+                #[inline]
                 fn counter_cache_columns() -> ::std::vec::Vec<&'static str> {
                     ::std::vec![#(#kept_columns),*]
                 }
@@ -663,6 +665,7 @@ impl Generator<'_> {
         });
         let counted_fn = (!counted_parents.is_empty()).then(|| {
             quote! {
+                #[inline]
                 fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
                     ::std::vec![#(#counted_parents),*]
                 }
@@ -671,6 +674,7 @@ impl Generator<'_> {
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
+                #[inline]
                 fn __count_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
@@ -688,6 +692,7 @@ impl Generator<'_> {
         let depends = (!dependents.is_empty()).then(|| {
             quote! {
                 const DEPENDENTS: bool = true;
+                #[inline]
                 fn __dependents<E: #p::Executor>(
                     &self,
                     db: &E,
@@ -713,6 +718,7 @@ impl Generator<'_> {
         let touches = (!touching.is_empty()).then(|| {
             quote! {
                 const TOUCHES: bool = true;
+                #[inline]
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
@@ -749,6 +755,7 @@ impl Generator<'_> {
             (!blocks.is_empty()).then(|| {
                 quote! {
                     const DEFAULTS: bool = true;
+                    #[inline]
                     fn __defaults<E: #p::Executor>(
                         __d: &mut #p::Draft<'_, Self>,
                         __db: &E,
@@ -766,6 +773,7 @@ impl Generator<'_> {
             let key_ident = &key.ident;
             let key_column = &key.column;
             quote! {
+                #[inline]
                 fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
                     ::core::option::Option::Some((&[#key_column], #p::SqlType::to_bind(&self.#key_ident)))
                 }
@@ -773,6 +781,7 @@ impl Generator<'_> {
         }).or_else(|| (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
             quote! {
+                #[inline]
                 fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
                     ::core::option::Option::Some((
                         <Self as #p::Keyed>::KEY_COLUMNS,
@@ -805,6 +814,7 @@ impl Generator<'_> {
                 .collect();
             quote! {
                 const CONSTRAINTS: &'static [&'static str] = &[#(#columns),*];
+                #[inline]
                 fn __address(&self) -> ::core::option::Option<::std::vec::Vec<(&'static str, #p::Bind)>> {
                     ::core::option::Option::Some(::std::vec![
                         #((#columns, #binds),)*
@@ -822,6 +832,7 @@ impl Generator<'_> {
         let generated_check = (!unfilled.is_empty()).then(|| {
             quote! {
                 const GENERATED: bool = true;
+                #[inline]
                 fn __check_generated(__d: &#p::Draft<'_, Self>) -> #p::Result<()> {
                     let mut __e = #krate::error::ValidationErrors::new();
                     #(
@@ -847,6 +858,7 @@ impl Generator<'_> {
             let context_mask = self.has_rules().then(|| {
                 let ctx_enum = self.context_enum_name();
                 quote! {
+                    #[inline]
                     fn __context_mask(__name: #p::ContextName) -> u64 {
                         #ctx_enum::__mask_of(__name)
                     }
@@ -866,6 +878,7 @@ impl Generator<'_> {
                 .collect();
             let cast_decimal = (!decimal_arms.is_empty()).then(|| {
                 quote! {
+                    #[inline]
                     fn __cast_decimal(__column: &str, __input: #krate::validate::DecimalInput) -> #p::Bind {
                         match __column {
                             #(#decimal_arms)*
@@ -934,6 +947,7 @@ impl Generator<'_> {
             });
             quote! {
                 const NORMALIZES: bool = true;
+                #[inline]
                 fn __normalize(__column: &str, __bind: #p::Bind) -> #p::Bind {
                     match __column {
                         #(#arms)*
@@ -963,6 +977,7 @@ impl Generator<'_> {
                 .collect();
             (!pairs.is_empty() && self.writable).then(|| {
                 quote! {
+                    #[inline]
                     fn __initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                         ::std::vec![#(#pairs),*]
                     }
@@ -997,6 +1012,7 @@ impl Generator<'_> {
                 }
             });
             quote! {
+                #[inline]
                 fn __with_binds(&self, __sets: &[(&'static str, #p::Bind)]) -> Self {
                     let mut __row = ::core::clone::Clone::clone(self);
                     for (__name, __bind) in __sets {
@@ -1100,6 +1116,7 @@ impl Generator<'_> {
                 other => quote!(__list.push(#other);),
             });
             quote! {
+                #[inline]
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
                     static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
                         ::std::sync::OnceLock::new();
@@ -1137,6 +1154,7 @@ impl Generator<'_> {
                 }
             });
             quote! {
+                #[inline]
                 fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#pairs,)*]
                 }
@@ -1144,6 +1162,7 @@ impl Generator<'_> {
         });
         let inspect_hooks = self.inspect.then(|| {
             quote! {
+                #[inline]
                 fn __inspect_attribute(
                     &self,
                     column: #p::ColumnRef<Self>,
@@ -1151,6 +1170,7 @@ impl Generator<'_> {
                 ) -> ::std::string::String {
                     <Self as #p::Inspect>::inspect_attribute(self, column, shown)
                 }
+                #[inline]
                 fn __inspect_override(&self) -> ::core::option::Option<::std::string::String> {
                     <Self as #p::Inspect>::inspect_override(self)
                 }
@@ -1214,10 +1234,12 @@ impl Generator<'_> {
             quote! {
                 const SCOPED: bool = true;
                 const ALL_QUERIES: bool = #has_all;
+                #[inline]
                 fn __default_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     #(#all)*
                     __q
                 }
+                #[inline]
                 fn __all_queries_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     #(#some)*
                     __q
@@ -1241,6 +1263,7 @@ impl Generator<'_> {
                     .unwrap_or_default();
                 let create_default = self.sti_default.as_ref().map(|kind| {
                     quote! {
+                        #[inline]
                         fn __sti_create_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                             ::core::option::Option::Some((
                                 #column_name,
@@ -1250,6 +1273,7 @@ impl Generator<'_> {
                     }
                 });
                 return quote! {
+                    #[inline]
                     fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                         ::core::option::Option::Some((
                             #column_name,
@@ -1277,12 +1301,15 @@ impl Generator<'_> {
             };
             quote! {
                 const STI: bool = true;
+                #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
                 }
+                #[inline]
                 fn __sti_base_name() -> ::core::option::Option<&'static str> {
                     #base_name
                 }
+                #[inline]
                 fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                     ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))
                 }
@@ -1315,6 +1342,7 @@ impl Generator<'_> {
                 }
 
                 impl #p::Joined for #model {
+                    #[inline]
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
                         columns: &[&'static str],
@@ -1324,6 +1352,7 @@ impl Generator<'_> {
                         #remove
                     }
 
+                    #[inline]
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
                         sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
@@ -1347,6 +1376,7 @@ impl Generator<'_> {
             impl<L: #p::LoadSet<#model>> #p::LoadedRow for #loaded<L> {
                 type Model = #model;
                 type Set = L;
+                #[inline]
                 fn split(self) -> (#model, L::Values) {
                     (self.model, self.values)
                 }
@@ -1376,9 +1406,11 @@ impl Generator<'_> {
                 #filters
                 #inspect_hooks
 
+                #[inline]
                 fn __relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
                     #model::relation_infos()
                 }
+                #[inline]
                 fn __scope_names() -> &'static [&'static str] {
                     #[allow(unused_imports)]
                     use #p::ScopeNames as _;
@@ -1410,6 +1442,7 @@ impl Generator<'_> {
                 type QueryScope = #query_scope_ty;
                 type ByDefault<L: #p::LoadSet<Self>> = #by_default_ty;
 
+                #[inline]
                 fn __by_default<L: #p::LoadSet<Self>>(
                     __values: L::Values,
                 ) -> <Self::ByDefault<L> as #p::LoadSet<Self>>::Values {
@@ -1417,24 +1450,29 @@ impl Generator<'_> {
                 }
 
                 #[allow(clippy::unused_unit)]
+                #[inline]
                 fn __default_loads() -> Self::DefaultLoads {
                     #default_loads_val
                 }
 
+                #[inline]
                 fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
                     #loaded { model, values }
                 }
 
+                #[inline]
                 fn __unloaded<L: #p::LoadSet<Self>>(loaded: #loaded<L>) -> (Self, L::Values) {
                     (loaded.model, loaded.values)
                 }
 
+                #[inline]
                 fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
                     ::core::result::Result::Ok(Self { #(#decodes,)* #(#transient_defaults,)* })
                 }
 
                 #from_named
 
+                #[inline]
                 fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
                     ::std::vec![#(#binds,)*]
                 }

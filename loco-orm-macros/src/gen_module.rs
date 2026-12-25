@@ -17,7 +17,7 @@ pub fn decoy(name: &Ident) -> Tokens {
 impl Generator<'_> {
     pub(crate) fn module(&self) -> Result<Tokens> {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -77,6 +77,7 @@ impl Generator<'_> {
                     // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
                     let post_read = field.decimal_pq.map(|(precision, scale)| {
                         quote! {
+                            #[inline]
                             fn post(value: Self::Type) -> Self::Type {
                                 #krate::types::cast_decimal::<#precision, #scale>(value)
                             }
@@ -114,6 +115,7 @@ impl Generator<'_> {
                                 quote! {
                                     #[doc = #doc]
                                     #[allow(clippy::should_implement_trait)]
+                                    #[inline]
                                     pub fn #method<V, O, W>(self, __rhs: V) -> #p::Cond<O>
                                     where
                                         V: #ordered<O, W>,
@@ -131,6 +133,7 @@ impl Generator<'_> {
                             }
                             #[diagnostic::do_not_recommend]
                             impl<V: #p::Operand<#ident, #ty>> #operand<V::Out> for V {
+                                #[inline]
                                 fn __cond(self, __op: #p::Cmp) -> #p::Cond<V::Out> {
                                     #p::compare(#ident, __op, self)
                                 }
@@ -142,6 +145,7 @@ impl Generator<'_> {
                             }
                             #[diagnostic::do_not_recommend]
                             impl<V: #p::Comparand<#ident, W>, W> #ordered<V::Out, W> for V {
+                                #[inline]
                                 fn __cond(self, __op: #p::Cmp) -> #p::Cond<V::Out> {
                                     #p::compare_ordered(#ident, __op, self)
                                 }
@@ -171,6 +175,7 @@ impl Generator<'_> {
                                         R::Ty,
                                         <#null as #p::Nullability>::Or<R::Null>,
                                     >;
+                                    #[inline]
                                     fn #method(self, __rhs: R) -> Self::Output {
                                         #p::arithmetic(self, #p::Arith::#op, __rhs)
                                     }
@@ -194,12 +199,15 @@ impl Generator<'_> {
                     // `has_inverse?` is false for it): the marker answers the reflection.
                     items.push(quote! {
                         impl #p::Reflected for #ident {
+                            #[inline]
                             fn __has_inverse(&self) -> bool {
                                 false
                             }
+                            #[inline]
                             fn __inverse_of(&self) -> Option<#p::RelationInfo> {
                                 None
                             }
+                            #[inline]
                             fn __klass(&self) -> #p::Result<&'static str> {
                                 Err(#p::Error::Configuration(
                                     "Polymorphic associations do not support computing the class.".into(),
@@ -225,6 +233,7 @@ impl Generator<'_> {
                                 T: #p::LoadSet<#model>,
                             {
                                 type Item = #p::MorphLoaded<#value, <N as #p::UnderSet<#value>>::Values>;
+                                #[inline]
                                 fn __get(
                                     __values: &<Self as #p::LoadSet<#model>>::Values,
                                 ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
@@ -236,6 +245,7 @@ impl Generator<'_> {
                             where
                                 N: #p::UnderSet<#value>,
                             {
+                                #[inline]
                                 fn __ser<S: #p::serde::ser::SerializeMap>(
                                     _value: &<Self as #p::Load<#model>>::Value,
                                     _map: &mut S,
@@ -256,6 +266,7 @@ impl Generator<'_> {
                                 T: #p::LoadSet<#model>,
                             {
                                 type Item = #value;
+                                #[inline]
                                 fn __get(
                                     __values: &<Self as #p::LoadSet<#model>>::Values,
                                 ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
@@ -268,6 +279,7 @@ impl Generator<'_> {
                                 __S: #p::Model,
                                 #ident: #p::MorphSeed<__S, Target = #model>,
                             {
+                                #[inline]
                                 fn __ser<S2: #p::serde::ser::SerializeMap>(
                                     _value: &<Self as #p::Load<#model>>::Value,
                                     _map: &mut S2,
@@ -289,6 +301,7 @@ impl Generator<'_> {
                                     T: #p::LoadSet<#model>,
                                 {
                                     type Item = #item;
+                                    #[inline]
                                     fn __get(
                                         __values: &<Self as #p::LoadSet<#model>>::Values,
                                     ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
@@ -359,6 +372,7 @@ impl Generator<'_> {
 
                 // `through` and `source` must lead where the declaration says.
                 #[allow(dead_code)]
+                #[inline]
                 fn __check_relations() {
                     #(#checks)*
                 }
@@ -368,8 +382,7 @@ impl Generator<'_> {
 
     /// The marker of a polymorphic reference: conditions and the loader.
     pub(crate) fn morph_marker(&self, field: &FieldInfo, morph: &MorphInfo) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let ident = &field.ident;
         let (type_column, id_column) = morph.columns(&field.column);
@@ -422,6 +435,7 @@ impl Generator<'_> {
                 impl #p::MorphSeed<#ty> for #ident {
                     type Target = #model;
                     type Record = #value;
+                    #[inline]
                     fn seed(__owner: &#ty) -> #value {
                         #seeded
                     }
@@ -429,14 +443,14 @@ impl Generator<'_> {
             }
         });
         let shared_mask = morph.shared_mask();
-        let null_id = morph.logical(&p, &morph.targets[0].ty);
+        let null_id = morph.logical(p, &morph.targets[0].ty);
         let eq_arms = morph
             .targets
             .iter()
             .map(|target| {
                 let variant = &target.variant;
                 let stored = &target.stored;
-                let bind = morph.bind_of(&p, &quote!(__id));
+                let bind = morph.bind_of(p, &quote!(__id));
                 quote! { #key_enum::#variant(__id) => (#stored, #bind) }
             })
             .collect::<Vec<_>>();
@@ -451,7 +465,7 @@ impl Generator<'_> {
             .iter()
             .zip(&key_lists)
             .map(|(target, list)| {
-                let key_ty = MorphInfo::variant_ty(&p, target);
+                let key_ty = MorphInfo::variant_ty(p, target);
                 quote! {
                     let mut #list: ::std::vec::Vec<#key_ty> = ::std::vec::Vec::new();
                 }
@@ -490,6 +504,7 @@ impl Generator<'_> {
                                     fn text(&self) -> ::std::string::String;
                                 }
                                 impl __TextColumn for ::std::string::String {
+                                    #[inline]
                                     fn text(&self) -> ::std::string::String {
                                         ::std::string::String::clone(self)
                                     }
@@ -566,10 +581,12 @@ impl Generator<'_> {
             quote! {
                 impl<__Mk> #p::MarkHead<#model, __Mk> for #head  {
                     type Out = Self;
+                    #[inline]
                     fn mark_head(self, _mark: &__Mk) -> Self { self }
                 }
                 impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #head  {
                     type Out = __X;
+                    #[inline]
                     fn adopt(&self, added: __X) -> __X { added }
                 }
             }
@@ -593,6 +610,7 @@ impl Generator<'_> {
                 impl #p::MorphTarget<#ty> for #ident {}
 
                 impl #p::MorphVariant<#ty> for #record_enum {
+                    #[inline]
                     fn variant(&self) -> ::core::option::Option<&#ty> {
                         match self {
                             Self::#variant(__row) => ::core::option::Option::Some(__row),
@@ -623,11 +641,13 @@ impl Generator<'_> {
                 impl #ident {
                     /// Rows with no reference: kind and key are both NULL (Rails
                     /// `where(field: nil)`).
+                    #[inline]
                     pub fn none(self) -> #p::Cond<#model> {
                         #p::morph_none::<Self>()
                     }
 
                     /// Rows that refer to a record: kind and key are both set.
+                    #[inline]
                     pub fn some(self) -> #p::Cond<#model> {
                         #p::morph_some::<Self>()
                     }
@@ -638,6 +658,7 @@ impl Generator<'_> {
             quote! {
                 /// Rows that refer to any of these records, or to none for a `None` (Rails
                 /// `where(field: [a, nil])`).
+                #[inline]
                 pub fn any_of<__I, __W, __V>(self, __values: __I) -> #p::Cond<#model>
                 where
                     __I: ::core::iter::IntoIterator<Item = __V>,
@@ -657,6 +678,7 @@ impl Generator<'_> {
         } else {
             quote! {
                 /// Rows that refer to any of these records (Rails `where(field: [a, b])`).
+                #[inline]
                 pub fn any_of<__I>(self, __values: __I) -> #p::Cond<#model>
                 where
                     __I: ::core::iter::IntoIterator,
@@ -688,6 +710,7 @@ impl Generator<'_> {
             impl #ident {
                 /// The reference of every row of a `related` read is `record`.
                 #[must_use]
+                #[inline]
                 pub const fn seeded(self, __record: #record_enum) -> #seeded_ident {
                     #seeded_ident(__record)
                 }
@@ -698,6 +721,7 @@ impl Generator<'_> {
             impl #p::Load<#model> for #seeded_ident {
                 type Value = #record_enum;
 
+                #[inline]
                 fn load<E: #p::Executor>(
                     &self,
                     __parents: &[#model],
@@ -719,6 +743,7 @@ impl Generator<'_> {
                 /// Preload the reference, a missing target being `None` instead of
                 /// `Error::NotFound`.
                 #[must_use]
+                #[inline]
                 pub const fn optional(self) -> #optional_ident {
                     #optional_ident
                 }
@@ -726,6 +751,7 @@ impl Generator<'_> {
 
             impl #p::Preload<#model> for #optional_ident {
                 type Spec = #optional_ident;
+                #[inline]
                 fn into_load(self) -> #optional_ident {
                     self
                 }
@@ -741,6 +767,7 @@ impl Generator<'_> {
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
+                #[inline]
                 fn load<E: #p::Executor>(
                     &self,
                     __parents: &[#model],
@@ -832,6 +859,7 @@ impl Generator<'_> {
                     /// Also load a relation of the rows that are this target (Rails
                     /// `preload(field: [{ rel: :nested }, ..])`).
                     #[must_use]
+                    #[inline]
                     pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
                         #nested(#(#fields),*)
                     }
@@ -839,6 +867,7 @@ impl Generator<'_> {
                     /// Preload the reference and, under the rows that are this target, a
                     /// relation of theirs (Rails `preload(field: [{ rel: :nested }])`).
                     #[must_use]
+                    #[inline]
                     pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#marker_gens),*> {
                         #nested::<#(#units),*>(#(#units),*).#method(__spec)
                     }
@@ -880,6 +909,7 @@ impl Generator<'_> {
                 where
                     #(#bounds,)*
                 {
+                    #[inline]
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -904,6 +934,7 @@ impl Generator<'_> {
                 where
                     #(#bounds,)*
                 {
+                    #[inline]
                     fn clone(&self) -> Self {
                         match self {
                             #(Self::#variants(__v) => Self::#variants(::core::clone::Clone::clone(__v)),)*
@@ -915,6 +946,7 @@ impl Generator<'_> {
                 where
                     #(#bounds,)*
                 {
+                    #[inline]
                     fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                         match self {
                             #(Self::#variants(__v) => __f.debug_tuple(stringify!(#variants)).field(__v).finish(),)*
@@ -939,6 +971,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Spec = Self;
+                    #[inline]
                     fn into_load(self) -> Self {
                         self
                     }
@@ -953,6 +986,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Out = Self;
+                    #[inline]
                     fn mark_head(self, _mark: &__Mk) -> Self {
                         self
                     }
@@ -963,6 +997,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Out = __X;
+                    #[inline]
                     fn adopt(&self, added: __X) -> __X {
                         added
                     }
@@ -974,6 +1009,7 @@ impl Generator<'_> {
                 {
                     type Value = #nested_value;
 
+                    #[inline]
                     fn load<E: #p::Executor>(
                         &self,
                         __parents: &[#model],
@@ -1004,6 +1040,7 @@ impl Generator<'_> {
                     T: #p::LoadSet<#model>,
                 {
                     type Item = #item;
+                    #[inline]
                     fn __get(
                         __values: &<Self as #p::LoadSet<#model>>::Values,
                     ) -> &<#nested_card as #p::Cardinality>::Wrap<Self::Item> {
@@ -1036,6 +1073,7 @@ impl Generator<'_> {
                 const SHARED: &'static [bool] = &[#(#shared_mask),*];
                 const NULL_ID: #p::LogicalType = #null_id;
                 type Key = #key_enum;
+                #[inline]
                 fn __parts(__key: #key_enum) -> (&'static str, #p::Bind) {
                     match __key {
                         #(#eq_arms,)*
@@ -1045,6 +1083,7 @@ impl Generator<'_> {
 
             impl #ident {
                 /// Rows that refer to exactly this record.
+                #[inline]
                 pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
                     let (__stored, __id) =
                         <Self as #p::Morph>::__parts(::core::convert::Into::<#key_enum>::into(__value));
@@ -1055,6 +1094,7 @@ impl Generator<'_> {
 
                 /// Rows that refer to a row of model `M` picked by a one-column select of its
                 /// keys (Rails `where(field: Target.where(..))`).
+                #[inline]
                 pub fn in_query<M, __Q, __I>(self, __query: __Q) -> #p::Cond<#model>
                 where
                     M: #target_trait + #p::Keyed,
@@ -1064,6 +1104,7 @@ impl Generator<'_> {
                 }
 
                 /// Rows that refer to a record of model `M`.
+                #[inline]
                 pub fn is_a<M: #target_trait>(self) -> #p::Cond<#model> {
                     #p::morph_is::<Self>(<M as #target_trait>::STORED)
                 }
@@ -1071,6 +1112,7 @@ impl Generator<'_> {
 
             impl #p::Preload<#model> for #ident {
                 type Spec = #ident;
+                #[inline]
                 fn into_load(self) -> #ident {
                     self
                 }
@@ -1091,6 +1133,7 @@ impl Generator<'_> {
                 /// (Rails `preload(field: [:a, :b])`): `under::<Target, _>(Target::relation)`,
                 /// once per target model.
                 #[must_use]
+                #[inline]
                 pub fn under<__T, __P>(
                     self,
                     __preload: __P,
@@ -1110,6 +1153,7 @@ impl Generator<'_> {
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
 
+                #[inline]
                 fn load<E: #p::Executor>(
                     &self,
                     __parents: &[#model],

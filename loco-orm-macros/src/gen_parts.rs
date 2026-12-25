@@ -8,12 +8,12 @@ use crate::{
 impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         self.callbacks.then(|| {
             quote! {
                 const HOOKED: bool = true;
+                #[inline]
                 fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
                     static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(CHAIN.get_or_init(|| {
@@ -22,12 +22,15 @@ impl Generator<'_> {
                         chain
                     }))
                 }
+                #[inline]
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_create(new)
                 }
+                #[inline]
                 fn __before_update(changes: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_update(changes)
                 }
+                #[inline]
                 fn __before_write_in<E: #p::Primary>(
                     draft: &mut #p::Draft<'_, Self>,
                     op: #p::Op,
@@ -35,15 +38,18 @@ impl Generator<'_> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::before_save_in(draft, op, db)
                 }
+                #[inline]
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_destroy(self)
                 }
+                #[inline]
                 fn __before_delete_in<E: #p::Primary>(
                     &self,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::before_destroy_in(self, db)
                 }
+                #[inline]
                 fn __after_write<E: #p::Executor>(
                     &self,
                     op: #p::Op,
@@ -51,6 +57,7 @@ impl Generator<'_> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
+                #[inline]
                 fn __after_write_in<E: #p::Primary + #p::Lockable>(
                     &self,
                     op: #p::Op,
@@ -58,6 +65,7 @@ impl Generator<'_> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write_in(self, op, db)
                 }
+                #[inline]
                 fn __before_commit_in(
                     &self,
                     op: #p::Op,
@@ -65,6 +73,7 @@ impl Generator<'_> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::before_commit_in(self, op, db)
                 }
+                #[inline]
                 fn __after_commit_in(
                     &self,
                     op: #p::Op,
@@ -72,12 +81,14 @@ impl Generator<'_> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_commit_in(self, op, db)
                 }
+                #[inline]
                 fn __before_commit(&self, op: #p::Op) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__before_committed(self, op)?;
                     }
                     ::core::result::Result::Ok(())
                 }
+                #[inline]
                 fn __after_commit(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__committed(self, op, in_order)?;
@@ -85,6 +96,7 @@ impl Generator<'_> {
                     <Self as #p::Callbacks>::after_commit(self, op);
                     ::core::result::Result::Ok(())
                 }
+                #[inline]
                 fn __after_rollback(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     let chained = if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__rolled_back(self, op, in_order)
@@ -137,7 +149,7 @@ impl Generator<'_> {
     /// `#[polymorphic(.., required)]`: the check that the row the field's reference names exists.
     fn morph_required(&self, field: &FieldInfo) -> Option<Tokens> {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let FieldKind::Morph(morph) = &field.kind else {
             return None;
         };
@@ -175,7 +187,7 @@ impl Generator<'_> {
     /// `Model::__validate` and its query-time half, from the fields' `#[validate(..)]` rules; `None` for a model without rules.
     pub(crate) fn validation_items(&self) -> Option<Tokens> {
         let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
             let blocks_of = |query: bool| -> Vec<Tokens> {
@@ -190,7 +202,7 @@ impl Generator<'_> {
                         let also: Vec<&Ident> =
                             f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = r.in_context(&p, &ctx_enum);
+                            let stmt = r.in_context(p, &ctx_enum);
                             if !also.is_empty() && r.also.is_none() && !query {
                                 quote! { if __d.__applies(Self::#ident) { #stmt } }
                             } else {
@@ -229,7 +241,7 @@ impl Generator<'_> {
                     }
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
-                        let body = r.in_context(&p, &ctx_enum);
+                        let body = r.in_context(p, &ctx_enum);
                         if r.query {
                             body
                         } else {
@@ -354,6 +366,7 @@ impl Generator<'_> {
                 .collect();
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
+                    #[inline]
                     fn __validate_ordered<E: #p::Executor>(
                         __d: &#p::Draft<'_, Self>,
                         __db: &E,
@@ -365,6 +378,7 @@ impl Generator<'_> {
                         }
                     }
                     const QUERY_RULES: bool = true;
+                    #[inline]
                     fn __validate_queries<E: #p::Executor>(
                         __d: &#p::Draft<'_, Self>,
                         __db: &E,
@@ -394,6 +408,7 @@ impl Generator<'_> {
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
                 const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
+                #[inline]
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
                     __e: &mut #krate::error::ValidationErrors,
@@ -407,8 +422,7 @@ impl Generator<'_> {
 
     /// The `counter_cache` arms of the record's `belongs_to` relations: the parent counters a write moves (`Model::__count_parents`).
     pub(crate) fn counter_cache_items(&self) -> Vec<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         self
             .relations
             .iter()
@@ -429,8 +443,8 @@ impl Generator<'_> {
                 };
                 let merged = relation.touch;
                 if !relation.foreign_key_rest.is_empty() {
-                    let new = composite_fk_key(&p, relation, &quote!(self));
-                    let was = composite_fk_key(&p, relation, &quote!(__old));
+                    let new = composite_fk_key(p, relation, &quote!(self));
+                    let was = composite_fk_key(p, relation, &quote!(__old));
                     return Some(quote! {
                         {
                             let __column = #p::counter_column::<#target, _>(<#target>::#column);
@@ -590,8 +604,7 @@ impl Generator<'_> {
 
     /// The `touch` arms of the record's `belongs_to` relations: the parents a write stamps (`Model::__touch_parents`).
     pub(crate) fn touch_parent_items(&self) -> Vec<Tokens> {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         self
             .relations
             .iter()
@@ -642,8 +655,8 @@ impl Generator<'_> {
                 let target = &relation.target;
                 let (module, rname) = (&self.module, &relation.name);
                 if !relation.foreign_key_rest.is_empty() {
-                    let new = composite_fk_key(&p, relation, &quote!(self));
-                    let old = composite_fk_key(&p, relation, &quote!(old));
+                    let new = composite_fk_key(p, relation, &quote!(self));
+                    let old = composite_fk_key(p, relation, &quote!(old));
                     return quote! {
                         db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                         #p::touch_parent::<#target, _>(
@@ -782,8 +795,7 @@ impl Generator<'_> {
     /// The accessor trait of `Query::with_count(Model::name)`: implemented for load lists that
     /// hold the count of the relation, and the serialized `<name>_count` field.
     pub(crate) fn count_trait(&self, name: &Ident) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let model_name = &self.model_name;
         let module = &self.module;
@@ -798,6 +810,7 @@ impl Generator<'_> {
         // A model with a column of that name already serializes it (a counter cache).
         let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
         let serialize = quote! {
+            #[inline]
             fn __ser<S: #p::serde::ser::SerializeMap>(
                 __value: &<Self as #p::Load<#model>>::Value,
                 map: &mut S,
@@ -825,6 +838,7 @@ impl Generator<'_> {
             where
                 T: #p::LoadSet<#model>,
             {
+                #[inline]
                 fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
                     __values.0
                 }
@@ -836,6 +850,7 @@ impl Generator<'_> {
                 H: #p::Load<#model>,
                 T: #has<I>,
             {
+                #[inline]
                 fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
                     <T as #has<I>>::__count(&__values.1)
                 }
@@ -845,8 +860,7 @@ impl Generator<'_> {
 
     /// The accessor for a relation that was filled from the other side (`inverse_of`).
     pub(crate) fn seeded_trait(&self, name: &Ident, target: &Type, card: &Tokens) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let has = format_ident!("__has_{}", name.unraw());
         let model = self.model;
         quote! {
@@ -855,6 +869,7 @@ impl Generator<'_> {
                 T: #p::LoadSet<#model>,
             {
                 type Item = #target;
+                #[inline]
                 fn __get(
                     __values: &<Self as #p::LoadSet<#model>>::Values,
                 ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
@@ -875,8 +890,7 @@ impl Generator<'_> {
         card: &Tokens,
         item: &Tokens,
     ) -> Tokens {
-        let krate = &self.krate;
-        let p = quote!(#krate::__private);
+        let p = &self.private;
         let model = self.model;
         let model_name = &self.model_name;
         let module = &self.module;
@@ -907,6 +921,7 @@ impl Generator<'_> {
                     #head: #p::Load<#model>,
                     <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
                 {
+                    #[inline]
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         __value: &<Self as #p::Load<#model>>::Value,
                         __map: &mut S,
@@ -923,6 +938,7 @@ impl Generator<'_> {
                     #head_bounds
                 {
                     type Item = #item;
+                    #[inline]
                     fn __get(
                         __values: &<Self as #p::LoadSet<#model>>::Values,
                     ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
@@ -938,6 +954,7 @@ impl Generator<'_> {
         } else {
             quote! {
                 impl #p::SerHead<#model> for #head {
+                    #[inline]
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -973,6 +990,7 @@ impl Generator<'_> {
                 T: #has<I>,
             {
                 type Item = <T as #has<I>>::Item;
+                #[inline]
                 fn __get(
                     __values: &<Self as #p::LoadSet<#model>>::Values,
                 ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
