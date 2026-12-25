@@ -261,7 +261,7 @@ fn add_sql(entry: SqlEntry) {
 
 /// The line a job is logged as when queued, `NotifyJob (post 7)`: built only
 /// while a request is being recorded.
-pub fn describe_job(name: &str, args: &Value) -> Option<String> {
+pub fn describe_job(name: &'static str, args: &Value) -> Option<Cow<'static, str>> {
     if !is_collecting() {
         return None;
     }
@@ -288,13 +288,13 @@ pub fn describe_job(name: &str, args: &Value) -> Option<String> {
         _ => None,
     };
     Some(subject.map_or_else(
-        || name.to_string(),
-        |subject| [name, " (", &subject, ")"].concat(),
+        || name.into(),
+        |subject| [name, " (", &subject, ")"].concat().into(),
     ))
 }
 
 /// A job was queued (or run in place) by the current request.
-pub fn job_enqueued(description: Option<String>) {
+pub fn job_enqueued(description: Option<Cow<'static, str>>) {
     if let Some(description) = description {
         collecting(|record| {
             if record.jobs.len() < MAX_JOBS {

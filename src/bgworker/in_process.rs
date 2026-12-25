@@ -151,14 +151,15 @@ pub async fn let_others_run() {
     tokio::task::yield_now().await;
 }
 
-/// Runs a job; its failure, a panic included, is logged and reported.
+/// Runs a job; its failure, a panic included, is logged and reported. Call [`let_others_run`]
+/// first.
 pub fn run(
     execution: Execution<'_>,
     errors: &ErrorReporter,
     job: impl Future<Output = Result<()>>,
 ) -> impl Future<Output = ()> {
     // Logged and reported there, and nobody waits for the job.
-    let_others_run().then(move |()| settle(execution, errors, job).map(drop))
+    settle(execution, errors, job).map(drop)
 }
 
 /// Runs a job for a caller that waits for it: [`run`], and the caller gets the
@@ -291,6 +292,7 @@ pub mod tests {
                 attempt: 1,
                 request_id: None,
             };
+            let_others_run().await;
             run(execution, &ErrorReporter::default(), job).await;
         });
     }

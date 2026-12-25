@@ -465,7 +465,7 @@ impl Serialized {
     }
 
     /// The job in the log line of the request that queues it.
-    fn describe(&self, name: &str) -> Option<String> {
+    fn describe(&self, name: &'static str) -> Option<Cow<'static, str>> {
         instrumentation::describe_job(name, &self.arguments)
     }
 }
@@ -638,6 +638,8 @@ async fn run_in_process(
         }
         unfinished.start();
     }
+    // Before the scopes, which would be entered once more for it.
+    in_process::let_others_run().await;
     let mut buffer = uuid::Uuid::encode_buffer();
     let id: &str = id.hyphenated().encode_lower(&mut buffer);
     let execution = Execution {
@@ -1123,6 +1125,40 @@ pub(crate) mod record_tests {
             unfinished,
         );
         assert!(size_of_val(&task) < 1024, "{} bytes", size_of_val(&task));
+    }
+
+    struct BlockingJob;
+
+    impl Job for BlockingJob {
+        type Args = Json<()>;
+
+        async fn perform(_ctx: &AppContext, _args: Json<()>) -> Result<()> {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_blocking_job_of_this_process_holds_up_nothing_else() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let ctx = runtime.block_on(tests_cfg::app::get_app_context());
+        in_process::tests::assert_others_run_beside(|_| {
+            let job = Serialized {
+                arguments: Value::Null,
+                request_id: None,
+                priority: None,
+            };
+            run_in_process(
+                ctx.clone(),
+                Scopes::here(),
+                "blocking",
+                run_queued::<BlockingJob>,
+                uuid::Uuid::new_v4(),
+                job,
+                None,
+                in_process::add("blocking", true),
+            )
+        });
     }
 
     static DUE_STARTED: Mutex<Option<bool>> = Mutex::new(None);

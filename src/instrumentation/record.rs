@@ -186,7 +186,7 @@ pub struct RequestRecord {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sql: Vec<SqlEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub jobs: Vec<String>,
+    pub jobs: Vec<Cow<'static, str>>,
     /// How many more jobs it queued than `jobs` lists.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub jobs_left_out: usize,

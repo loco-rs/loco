@@ -51,8 +51,32 @@ struct Kept {
 /// What the fields of a job's span are made of.
 struct KeptJob {
     job: &'static str,
-    job_id: Box<str>,
+    job_id: JobId,
     request_id: Option<Arc<str>>,
+}
+
+/// The id of a job; a UUID, which most are, without an allocation.
+enum JobId {
+    Uuid([u8; UUID]),
+    Other(Box<str>),
+}
+
+/// How long a UUID is as text.
+const UUID: usize = 36;
+
+impl JobId {
+    fn new(id: &str) -> Self {
+        id.as_bytes()
+            .try_into()
+            .map_or_else(|_| Self::Other(id.into()), Self::Uuid)
+    }
+
+    fn get(&self) -> &str {
+        match self {
+            Self::Uuid(id) => std::str::from_utf8(id).unwrap_or_default(),
+            Self::Other(id) => id,
+        }
+    }
 }
 
 /// Says that the outputs whose fields are `N`'s have them.
@@ -144,7 +168,7 @@ pub fn job_span(job: &'static str, job_id: &str, request_id: Option<&Arc<str>>) 
     if late {
         let kept = KeptJob {
             job,
-            job_id: job_id.into(),
+            job_id: JobId::new(job_id),
             request_id: request_id.cloned(),
         };
         keep(&span, kept);
@@ -215,7 +239,7 @@ where
         } else if let Some(kept) = ext.get_mut::<KeptJob>() {
             add(&[
                 ("job", &kept.job),
-                ("job_id", &&*kept.job_id),
+                ("job_id", &kept.job_id.get()),
                 ("request_id", &kept.request_id.as_deref()),
                 ("otel.kind", &CONSUMER),
             ]);
