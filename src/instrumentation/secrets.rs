@@ -2,9 +2,9 @@
 //! path, query and body, so that [`scrub`](super::scrub) finds the values
 //! where no name stands next to them.
 //!
-//! The request only keeps references to what arrived. Values are read from
-//! them when the first text is scrubbed, so a request that logs nothing pays
-//! for none of it.
+//! Whether a header, parameter or field can hold a secret is decided by its
+//! name when it arrives, and only those are kept: a request that sends none
+//! keeps nothing. Values are read from them when the first text is scrubbed.
 
 use std::{
     pin::Pin,
@@ -14,9 +14,8 @@ use std::{
 
 use axum::{
     body::{Body, Bytes, HttpBody},
-    extract::{MatchedPath, RawPathParams, Request},
-    http::{header, HeaderMap, Uri},
-    RequestExt as _,
+    extract::{RawPathParams, Request},
+    http::{header, HeaderMap, HeaderValue, Uri},
 };
 use serde_json::Value;
 
@@ -36,24 +35,29 @@ pub(super) struct Secrets(Mutex<Sources>);
 
 #[derive(Default)]
 struct Sources {
-    headers: HeaderMap,
-    uri: Uri,
-    path: Option<RawPathParams>,
+    headers: Vec<(Holds, HeaderValue)>,
+    /// With a query.
+    uri: Option<Uri>,
+    /// Values already read, of the path and of a body the log has read.
+    found: Vec<String>,
     body: Option<Kept>,
     /// Something arrived since `values` was made.
     stale: bool,
     values: Vec<String>,
 }
 
+/// What a header holds.
+#[derive(Clone, Copy)]
+enum Holds {
+    Authorization,
+    Cookies,
+    Secret,
+}
+
 impl Secrets {
     /// What is known before the request is routed.
     pub(super) fn new(req: &Request) -> Self {
-        Self(Mutex::new(Sources {
-            headers: req.headers().clone(),
-            uri: req.uri().clone(),
-            stale: true,
-            ..Sources::default()
-        }))
+        Self(Mutex::new(Sources::of(req.headers(), req.uri())))
     }
 
     /// `f` on the values, the longest first. Nothing while they are in use:
@@ -74,60 +78,85 @@ impl Secrets {
         sources.stale = true;
     }
 
-    /// The parameters in the path of the route `req` matched.
-    pub(super) async fn keep_path(&self, req: &mut Request) {
-        let has_params = req
-            .extensions()
-            .get::<MatchedPath>()
-            .is_none_or(|path| path.as_str().contains('{'));
-        if has_params && let Ok(path) = req.extract_parts::<RawPathParams>().await {
-            self.change(|sources| sources.path = Some(path));
+    /// The parameters in the path of the route `parts` matched.
+    pub(super) fn keep_path(&self, path: &RawPathParams) {
+        let mut secret = path
+            .iter()
+            .filter(|(name, _)| filter::is_filtered(name))
+            .map(|(_, value)| value.to_string())
+            .peekable();
+        if secret.peek().is_some() {
+            self.change(|sources| sources.found.extend(secret));
         }
     }
 
-    /// A body already read.
-    pub(super) fn keep_read(&self, headers: &HeaderMap, bytes: &Bytes) {
-        if let Some(mut kept) = Kept::of(headers) {
-            kept.feed(bytes);
-            self.change(|sources| sources.body = Some(kept));
+    /// A form body already read.
+    pub(super) fn keep_form(&self, bytes: &[u8]) {
+        let mut found = Vec::new();
+        pairs(bytes, &mut found);
+        self.keep(found);
+    }
+
+    /// Values under filtered names in a body already read.
+    pub(super) fn keep(&self, values: Vec<String>) {
+        if !values.is_empty() {
+            self.change(|sources| sources.found.extend(values));
         }
     }
 }
 
-/// `req` with a body that is kept as the handler reads it.
-pub(super) fn keep_body(req: Request, state: &Arc<State>) -> Request {
-    if req.body().is_end_stream() {
-        return req;
+/// `body`, kept as the handler reads it.
+pub(super) fn keep_body(headers: &HeaderMap, body: Body, state: &Arc<State>) -> Body {
+    if body.is_end_stream() {
+        return body;
     }
-    let Some(kept) = Kept::of(req.headers()) else {
-        return req;
+    let Some(kept) = Kept::of(headers) else {
+        return body;
     };
     state.secrets.change(|sources| sources.body = Some(kept));
     let state = state.clone();
-    req.map(|body| Body::new(Tee { body, state }))
+    Body::new(Tee { body, state })
 }
 
 impl Sources {
+    fn of(headers: &HeaderMap, uri: &Uri) -> Self {
+        let filter = crate::logger::filter::current();
+        let headers: Vec<_> = headers
+            .iter()
+            .filter_map(|(name, value)| {
+                let holds =
+                    if *name == header::AUTHORIZATION || *name == header::PROXY_AUTHORIZATION {
+                        Holds::Authorization
+                    } else if *name == header::COOKIE {
+                        Holds::Cookies
+                    } else if filter.matches_header(name.as_str()) {
+                        Holds::Secret
+                    } else {
+                        return None;
+                    };
+                Some((holds, value.clone()))
+            })
+            .collect();
+        let uri = uri.query().is_some().then(|| uri.clone());
+        Self {
+            stale: !headers.is_empty() || uri.is_some(),
+            headers,
+            uri,
+            ..Self::default()
+        }
+    }
+
     fn read(&self) -> Vec<String> {
-        let mut found = Vec::new();
-        for (name, value) in &self.headers {
+        let mut found = self.found.clone();
+        for (holds, value) in &self.headers {
             let value = String::from_utf8_lossy(value.as_bytes());
-            if *name == header::AUTHORIZATION || *name == header::PROXY_AUTHORIZATION {
-                authorization(&value, &mut found);
-            } else if *name == header::COOKIE {
-                cookies(&value, &mut found);
-            } else if filter::is_filtered(&name.as_str().replace('-', "_")) {
-                found.push(value.into_owned());
+            match holds {
+                Holds::Authorization => authorization(&value, &mut found),
+                Holds::Cookies => cookies(&value, &mut found),
+                Holds::Secret => found.push(value.into_owned()),
             }
         }
-        if let Some(path) = &self.path {
-            found.extend(
-                path.iter()
-                    .filter(|(name, _)| filter::is_filtered(name))
-                    .map(|(_, value)| value.to_string()),
-            );
-        }
-        if let Some(query) = self.uri.query() {
+        if let Some(query) = self.uri.as_ref().and_then(Uri::query) {
             pairs(query.as_bytes(), &mut found);
         }
         match &self.body {
@@ -446,11 +475,13 @@ mod tests {
         ] {
             headers.insert(name, value.parse().expect("header"));
         }
-        let sources = Sources {
-            headers,
-            uri: "/a?token=q-1&page=2".parse().expect("uri"),
-            ..Sources::default()
-        };
+        let uri = "/a?token=q-1&page=2".parse().expect("uri");
+        let sources = Sources::of(&headers, &uri);
+        assert_eq!(
+            sources.headers.len(),
+            3,
+            "a header without a secret is kept"
+        );
         assert_eq!(
             sources.read(),
             [

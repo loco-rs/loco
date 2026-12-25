@@ -4,6 +4,8 @@
 //! machine. If a limit fails, find the new copies before raising it.
 #![cfg(all(feature = "sqlite", feature = "auth", feature = "testing"))]
 
+use std::sync::{Arc, Mutex};
+
 use axum::{
     body::Body,
     http::{header, Request},
@@ -11,11 +13,14 @@ use axum::{
 };
 use loco_rs::{
     config::{Auth, SessionConfig},
+    environment::Environment,
+    logger::{Format, LogLevel},
     prelude::*,
     tests_cfg::db::AppHook,
 };
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt;
+use tracing_subscriber::layer::SubscriberExt;
 
 #[model(crate = loco_rs::orm)]
 pub struct User {
@@ -76,8 +81,19 @@ async fn create(
     format::json(PostView::new(&post))
 }
 
-async fn app() -> Router {
+async fn app(logged: bool) -> Router {
     let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
+    if logged {
+        let mut config = ctx.config.clone();
+        config.logger.enable = true;
+        config.logger.format = Format::Json;
+        ctx = loco_rs::boot::create_context::<AppHook>(&Environment::Production, config)
+            .await
+            .unwrap();
+    }
+    // The cookie holds the time, and its digits can cost an allocation or two.
+    ctx.clock
+        .travel_to(chrono::DateTime::from_timestamp(1_800_000_001, 0).unwrap());
     ctx.config.auth = Some(Auth {
         session: Some(SessionConfig {
             secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
@@ -131,13 +147,13 @@ fn allocations(
     counts[COOKIES / 2]
 }
 
-#[test]
-fn a_request_allocates_no_more_than_it_did() {
+/// The allocations of a read, a write and a refused write.
+fn count(logged: bool) -> [u64; 3] {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
-    let app = runtime.block_on(app());
+    let app = runtime.block_on(app(logged));
     let cookies: Vec<_> = (0..COOKIES)
         .map(|_| {
             let signed_in = Request::get("/sign_in").body(Body::empty()).unwrap();
@@ -160,8 +176,66 @@ fn a_request_allocates_no_more_than_it_did() {
     });
     let write = allocations(&runtime, &app, 200, || post("New"));
     let refused = allocations(&runtime, &app, 422, || post(""));
+    [read, write, refused]
+}
 
+fn without_a_log() {
+    let [read, write, refused] = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 90 && write <= 142 && refused <= 144, "{counted}");
+    assert!(read <= 75 && write <= 124 && refused <= 118, "{counted}");
+    assert!(refused < write, "{counted}");
+}
+
+/// The last line written, in room it keeps.
+#[derive(Clone, Default)]
+struct LastLine(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for LastLine {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let mut line = self.0.lock().unwrap();
+        line.clear();
+        line.extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The request's line, as production writes it.
+fn with_the_request_line() {
+    let line = LastLine::default();
+    let writer = line.clone();
+    let log = tracing_subscriber::registry()
+        .with(loco_rs::logger::init_layer(
+            move || writer.clone(),
+            &Format::Json,
+            false,
+        ))
+        .with(loco_rs::logger::init_env_filter::<AppHook>(
+            None,
+            &LogLevel::Info,
+        ));
+    let [read, write, refused] = tracing::subscriber::with_default(log, || {
+        tracing::callsite::rebuild_interest_cache();
+        count(true)
+    });
+    let counted = format!("read {read}, write {write}, refused {refused}");
+    println!("{counted}");
+
+    let line: serde_json::Value = serde_json::from_slice(&line.0.lock().unwrap()).unwrap();
+    assert_eq!(line["status"], 422);
+    assert_eq!(line["queries"], 1);
+    assert!(line.get("sql").is_none(), "{line}");
+    assert!(read <= 87 && write <= 146 && refused <= 132, "{counted}");
+}
+
+/// One test, in this order: once a log has existed in the process, requests
+/// without one can allocate once or twice more.
+#[test]
+fn a_request_allocates_no_more_than_it_did() {
+    without_a_log();
+    with_the_request_line();
 }

@@ -33,7 +33,7 @@ sidebar:
 | `Model(ModelError::Validation(..))` | A model-level validation failure (converted from a loco-orm `Validation`); same status and body as the top-level `Validation`. | 422 (400 with `bad_request`) | as the top-level `Validation` |
 | **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
 
-A `5xx` is logged as an event of its own, `controller_error`, at `ERROR` with `error.msg`, `error.details` and, for an `HttpError` with a source, `error.causes`. A `4xx` is explained by the line of its request, at `INFO`, as in Rails: `error`, `error_details` and `error_causes` in `json`, `Error:`, `Caused by:` and `Details:` in `rails`. Where a log has no such line (`compact` and `pretty`, a level above `info`), a `4xx` is a `controller_error` event too.
+An error is explained by the line of its request, as in Rails: a `4xx` at `INFO` with `error` (`Error:` in `rails`), a `5xx` at `ERROR` also with `error_details`, `error_causes`, `error_source` and `error_sql`, the statement that failed without its bound values. In development, in tests and where statements are logged, a `4xx` has its details, causes and source too. Where a log has no such line (`compact` and `pretty`, a level above that of the line, an error answered outside a request), the error is an event of its own, `controller_error`, at `ERROR` with `error.msg`, `error.details` and, for an `HttpError` with a source, `error.causes`.
 
 ## `ErrorDetail` — the response body shape
 
