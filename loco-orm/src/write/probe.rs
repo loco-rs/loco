@@ -1,11 +1,16 @@
-//! Whether a hooked create or update can run without its own transaction.
+//! Whether a create or update can run without its own transaction.
+//!
+//! A create or update of one statement is atomic already: `BEGIN` and `COMMIT` around it only cost
+//! two round trips. The model's [`WriteKind`](crate::exec::WriteKind) speaks for all its writes, the
+//! delete that takes `dependent` rows with it included, so what this one write sends is asked here:
+//! counter caches, touches, validations that query, key cascades and callbacks.
 //!
 //! A model with callbacks writes through a transaction because something after its statement
 //! may fail the write or need a commit point: an `after_*` callback, an `around_*`, a commit or
 //! rollback callback, or one of the executor-taking hooks of `Callbacks` (`before_save_in`,
 //! `after_write`, `after_write_in`, `before_commit_in`, `after_commit_in`). When a model has
 //! none of them (only sync `before_*` hooks and validations) the write is one statement and
-//! atomic already, and `BEGIN`/`COMMIT` only cost two round trips.
+//! atomic already.
 //!
 //! The registered chain says what it holds. Which `Callbacks` methods a model overrides cannot
 //! be read from its type, so each default body reports here that it ran, for its model
@@ -17,7 +22,8 @@
 //!
 //! Never skipped: inside an outer transaction (the executor is not the pool, or the pool's
 //! connection is pinned), with dynamic callbacks on the pool, or for a model with query
-//! validations, counter caches, touches, dependents or a lock version.
+//! validations, counter caches or touches. A handle with a default isolation level still runs the
+//! statement in a transaction at that level ([`Db::with_default_isolation`]).
 
 use std::any::TypeId;
 use std::cell::RefCell;
@@ -140,22 +146,21 @@ pub(super) fn listened<'a>(kind: &Kind, db: &'a Erased<'_>) -> Option<&'a Db> {
     waiting.then_some(pool)
 }
 
-/// The pool a hooked create or update (`op`) of the model on `db` may write on without a
-/// transaction, or `None` when it keeps one.
+/// The pool a create or update (`op`) of the model on `db` may write on without a transaction, or
+/// `None` when it keeps one.
 pub(super) fn bare<'a>(kind: &Kind, db: &'a Erased<'_>, op: Op) -> Option<Bare<'a>> {
-    if !kind.hooked
-        || kind.query_rules
-        || kind.counts
-        || kind.touches
-        || kind.dependents
-        || kind.dependents_after
-        || kind.facts.lock_version.is_some()
-    {
+    if kind.query_rules || kind.counts || kind.touches {
         return None;
     }
     let pool = db.__pool()?;
     if db.__in_transaction() || pool.is_pinned() || db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return None;
+    }
+    if !kind.hooked {
+        return Some(Bare {
+            pool,
+            carried: false,
+        });
     }
     let id = kind.facts.type_id;
     let update = op == Op::Update;
