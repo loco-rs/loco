@@ -7,12 +7,17 @@
 //! into the log context, allowing environment-specific logging (e.g.,
 //! "development", "production").
 
+use std::time::Duration;
+
 use axum::{extract::Request, response::Response, Router as AXRouter};
 use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tower_http::{
-    classify::{ServerErrorsAsFailures, SharedClassifier},
-    trace::TraceLayer,
+    classify::{ServerErrorsAsFailures, ServerErrorsFailureClass, SharedClassifier},
+    trace::{
+        DefaultOnBodyChunk, DefaultOnEos, DefaultOnFailure, DefaultOnRequest, DefaultOnResponse,
+        OnFailure as _, TraceLayer,
+    },
 };
 
 use crate::{
@@ -23,7 +28,7 @@ use crate::{
         MiddlewareLayer,
     },
     environment::Environment,
-    Result,
+    instrumentation, Result,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -67,7 +72,9 @@ impl MiddlewareLayer for Middleware {
     fn step(&self) -> Result<Option<Box<dyn Step>>> {
         Ok(Some(Box::new(Trace {
             environment: self.environment.clone(),
-            layer: TraceLayer::new_for_http().make_span_with(span),
+            layer: TraceLayer::new_for_http()
+                .make_span_with(span as fn(&Request) -> tracing::Span)
+                .on_failure(failed as fn(ServerErrorsFailureClass, Duration, &tracing::Span)),
         })))
     }
 
@@ -81,7 +88,26 @@ impl MiddlewareLayer for Middleware {
 
 struct Trace {
     environment: Environment,
-    layer: TraceLayer<SharedClassifier<ServerErrorsAsFailures>, fn(&Request) -> tracing::Span>,
+    layer: Layer,
+}
+
+type Layer = TraceLayer<
+    SharedClassifier<ServerErrorsAsFailures>,
+    fn(&Request) -> tracing::Span,
+    DefaultOnRequest,
+    DefaultOnResponse,
+    DefaultOnBodyChunk,
+    DefaultOnEos,
+    fn(ServerErrorsFailureClass, Duration, &tracing::Span),
+>;
+
+/// Says that a request failed, unless its line does. A body that breaks off is
+/// told of here in any case: the line is written by then.
+fn failed(class: ServerErrorsFailureClass, latency: Duration, span: &tracing::Span) {
+    let answered = matches!(class, ServerErrorsFailureClass::StatusCode(_));
+    if !answered || instrumentation::readers_of_an_error(true).event {
+        DefaultOnFailure::default().on_failure(class, latency, span);
+    }
 }
 
 impl Step for Trace {
@@ -101,10 +127,10 @@ fn span(request: &Request) -> tracing::Span {
         .headers()
         .get(axum::http::header::USER_AGENT)
         .map_or("", |h| h.to_str().unwrap_or(""));
-    let env = ext
-        .get::<Environment>()
-        .map(std::string::ToString::to_string)
-        .unwrap_or_default();
+    let env: &dyn std::fmt::Display = match ext.get::<Environment>() {
+        Some(env) => env,
+        None => &"",
+    };
 
     tracing::error_span!(
         "http-request",
