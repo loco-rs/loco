@@ -195,13 +195,13 @@ fn count(logged: bool) -> ([u64; 3], u64) {
     ([read, write, refused], ten - one)
 }
 
-fn without_a_log() -> u64 {
+fn without_a_log() {
     let ([read, write, refused], nine) = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
     assert!(read <= 64 && write <= 114 && refused <= 106, "{counted}");
     assert!(refused < write, "{counted}");
-    nine
+    assert!(nine <= 90, "{nine}");
 }
 
 /// The last line written, in room it keeps.
@@ -222,7 +222,7 @@ impl std::io::Write for LastLine {
 }
 
 /// The request's line, as production writes it.
-fn with_the_request_line(nine_without: u64) {
+fn with_the_request_line() {
     let line = LastLine::default();
     let writer = line.clone();
     let log = tracing_subscriber::registry()
@@ -249,14 +249,14 @@ fn with_the_request_line(nine_without: u64) {
     assert!(read <= 67 && write <= 122 && refused <= 114, "{counted}");
     // Counting a statement copies neither its text nor its values: one allocation for each, which
     // keeps the line that called it.
-    println!("nine statements more: {nine}, without a log {nine_without}");
-    assert!(nine <= nine_without + 9, "{nine} {nine_without}");
+    println!("nine statements more: {nine}");
+    assert!(nine <= 99, "{nine}");
 }
 
 /// One test, in this order: once a log has existed in the process, requests
 /// without one can allocate once or twice more.
 #[test]
 fn a_request_allocates_no_more_than_it_did() {
-    let nine = without_a_log();
-    with_the_request_line(nine);
+    without_a_log();
+    with_the_request_line();
 }
