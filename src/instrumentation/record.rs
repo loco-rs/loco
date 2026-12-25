@@ -555,7 +555,7 @@ mod tests {
                 ..SqlEntry::default()
             }),
             RequestRecord {
-                jobs: vec![secret()],
+                jobs: vec![secret().into()],
                 ..RequestRecord::default()
             },
             RequestRecord {
