@@ -188,7 +188,7 @@ fn updated_in_memory<M: Model>(
     let row = record.__with_binds(&binds);
     held_as_written(
         crate::facts::facts::<M>(),
-        &binds,
+        binds.iter().map(|(name, bind)| (*name, bind)),
         &|at| row.__bind_at(at),
         M::NORMALIZES.then_some(M::__normalize),
     )
@@ -213,14 +213,34 @@ fn memory_binds(
     Some(binds)
 }
 
+/// [`updated_in_memory`] on the record itself. `false` when the row has to be read back: the
+/// columns `sets` names may then hold anything.
+fn updated_in_place<M: Model>(record: &mut M, sets: &[(&'static str, Node)]) -> bool {
+    for (name, node) in sets {
+        match node {
+            Node::Bind(bind) if !canonicalised_by_the_server(bind) => record.__set_bind(name, bind),
+            _ => return false,
+        }
+    }
+    held_as_written(
+        crate::facts::facts::<M>(),
+        sets.iter().filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind)),
+            _ => None,
+        }),
+        &|at| record.__bind_at(at),
+        M::NORMALIZES.then_some(M::__normalize),
+    )
+}
+
 /// Whether a record reads every bind back as it was written.
-fn held_as_written(
+fn held_as_written<'a>(
     model: &crate::facts::Facts,
-    binds: &[(&'static str, Bind)],
+    mut binds: impl Iterator<Item = (&'static str, &'a Bind)>,
     held: &dyn Fn(usize) -> Option<Bind>,
     normalize: Option<fn(&str, Bind) -> Bind>,
 ) -> bool {
-    binds.iter().all(|(name, bind)| {
+    binds.all(|(name, bind)| {
         crate::model::column_index(model.columns, name)
             .and_then(held)
             .is_some_and(|held| {
@@ -4457,6 +4477,13 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         _ if recast_by_the_column(&sets, db.dialect(), kind.normalize) => false,
         Some(None) => false,
         Some(Some(bump)) => row.apply(&sets, Some(bump)),
+        // Nothing after the statement asks what the row was, and its key stays: no copy.
+        None if !(kind.hooked || kind.counts || kind.touches || kind.generates)
+            && cascades.is_empty()
+            && !sets.iter().any(|(name, _)| is_key(model, name)) =>
+        {
+            row.apply_in_place(&sets)
+        }
         None => row.apply(&sets, None),
     };
     let record = row.record();
@@ -4539,6 +4566,11 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         }
     }
     Ok(changes)
+}
+
+/// Whether `name` is a column of the key.
+fn is_key(model: &crate::facts::Facts, name: &str) -> bool {
+    crate::model::column_info(model.columns, name).is_some_and(|c| c.primary_key)
 }
 
 /// The value of every column.

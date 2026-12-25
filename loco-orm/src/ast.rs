@@ -1469,6 +1469,15 @@ impl SqlText {
         std::sync::Arc::clone(self.text())
     }
 
+    /// Whether nothing else holds this text: it was made for one statement, and the next one like
+    /// it has another.
+    pub(crate) fn is_one_off(&self) -> bool {
+        match &self.0 {
+            Text::Shared(text) => std::sync::Arc::strong_count(text) == 1,
+            Text::Kept(_) => false,
+        }
+    }
+
     /// How many hold the shared text.
     #[cfg(test)]
     pub(crate) fn users(&self) -> usize {

@@ -343,13 +343,13 @@ type Shape = (
     usize,
     crate::ast::SqlText,
 );
-static SHAPES: std::sync::Mutex<Vec<Shape>> = std::sync::Mutex::new(Vec::new());
+static SHAPES: std::sync::RwLock<Vec<Shape>> = std::sync::RwLock::new(Vec::new());
 /// Fewer rows than this are cheap to write out; the cache keeps this many shapes.
 const SHAPE_MIN_ROWS: usize = 16;
 const SHAPES_KEPT: usize = 8;
 
 fn recall(d: Dialect, ast: &InsertAst, rows: usize) -> Option<crate::ast::SqlText> {
-    let shapes = SHAPES.try_lock().ok()?;
+    let shapes = SHAPES.try_read().ok()?;
     let same = |s: &&Shape| {
         (s.0, s.1, s.4) == (d, ast.table, rows) && s.2 == ast.columns && s.3 == ast.returning
     };
@@ -357,7 +357,7 @@ fn recall(d: Dialect, ast: &InsertAst, rows: usize) -> Option<crate::ast::SqlTex
 }
 
 fn remember(d: Dialect, ast: &InsertAst, rows: usize, text: &crate::ast::SqlText) {
-    if let Ok(mut shapes) = SHAPES.try_lock() {
+    if let Ok(mut shapes) = SHAPES.try_write() {
         if shapes.len() >= SHAPES_KEPT {
             shapes.remove(0);
         }

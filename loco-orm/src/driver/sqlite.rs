@@ -386,6 +386,12 @@ fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
 /// [`inline_limit_view`] with its text kept: a statement sent again with the same text and limit
 /// (the shared text of a cached shape) reuses the rewritten text instead of building it.
 fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<str>, usize)> {
+    let written =
+        || inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    if statement.sql.is_one_off() {
+        // The memo finds a text by its address, which no other statement will have.
+        return written();
+    }
     let sql = statement.sql.as_str();
     let tail = |at: usize| match statement.binds.get(at) {
         Some(Bind::I64(v)) => Some(*v),
@@ -409,7 +415,7 @@ fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<s
     if let Some(out) = found {
         return out;
     }
-    let out = inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    let out = written();
     if let Ok(mut memo) = memo.lock() {
         if memo.len() >= 32 {
             memo.clear();
