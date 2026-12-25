@@ -6,13 +6,15 @@
 //! The migrations' own catalog is built offline; this runs only when a migration is
 //! applied, never for `Migrator::plan`.
 
+use loco_orm_macros::boxed;
+
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DefaultDef, FkAction, ForeignKeyDef, IndexDef,
     Precision, TableDef,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
-use crate::exec::Executor;
+use crate::exec::{Erased, Executor};
 use crate::render::ddl::{short_name, split_table_name, type_sql, STORED_DEFAULT};
 use crate::render::quote::ident;
 use crate::types::Bind;
@@ -40,7 +42,7 @@ pub(super) struct Dependents {
 
 impl Dependents {
     /// What depends on `table` in the database now, through other views too.
-    pub(super) async fn of<E: Executor>(exec: &E, table: &str) -> Result<Self> {
+    pub(super) async fn of(exec: Erased<'_>, table: &str) -> Result<Self> {
         let (schema, table) = split_table_name(table);
         let master = schema.map_or_else(
             || "sqlite_master".to_owned(),
@@ -126,7 +128,8 @@ pub(super) fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
 }
 
 /// `table` as the live database has it; `None` when there is no such table.
-pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Live>> {
+#[boxed]
+pub(super) async fn read(exec: Erased<'_>, table: &str) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?

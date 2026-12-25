@@ -3,8 +3,10 @@
 //! `environment` there each time it runs, so a task that would destroy data can tell which
 //! environment the database was made for.
 
+use loco_orm_macros::boxed;
+
 use crate::error::{Dialect, Result};
-use crate::exec::{Executor, Primary};
+use crate::exec::{AsPrimary, Erased, Executor, Primary};
 use crate::raw;
 use crate::render::ddl::quote;
 
@@ -105,6 +107,11 @@ impl InternalMetadata {
     /// Whether the table is there. `false` when the metadata is disabled.
     #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
+        self.table_exists_on(Erased::new(db)).await
+    }
+
+    #[boxed]
+    async fn table_exists_on(&self, db: Erased<'_>) -> Result<bool> {
         if !self.enabled {
             return Ok(false);
         }
@@ -115,7 +122,12 @@ impl InternalMetadata {
     /// The value stored under `key` (Rails `metadata[:key]`). `None` when there is none, the
     /// table is missing, or the metadata is disabled.
     pub async fn get<E: Executor>(&self, db: &E, key: &str) -> Result<Option<String>> {
-        if !self.table_exists(db).await? {
+        self.get_on(Erased::new(db), key).await
+    }
+
+    #[boxed]
+    async fn get_on(&self, db: Erased<'_>, key: &str) -> Result<Option<String>> {
+        if !self.table_exists_on(db).await? {
             return Ok(None);
         }
         let ph = super::runner::placeholder(db.dialect(), 1);
@@ -124,7 +136,7 @@ impl InternalMetadata {
             quote(&self.table)
         ))
         .bind(key.to_owned())
-        .__in_first(db)
+        .__in_first(&db)
         .await?;
         Ok(row.and_then(|r| r.0))
     }
@@ -132,13 +144,18 @@ impl InternalMetadata {
     /// Store `value` under `key` (Rails `metadata[:key] = value`): added, changed, or left
     /// alone when it is already that value (`updated_at` stays). Nothing when disabled.
     pub async fn set<E: Primary>(&self, db: &E, key: &str, value: &str) -> Result<()> {
+        self.set_on(Erased::new(db), key, value).await
+    }
+
+    #[boxed]
+    async fn set_on(&self, db: Erased<'_>, key: &str, value: &str) -> Result<()> {
         if !self.enabled {
             return Ok(());
         }
         let dialect = db.dialect();
         let table = quote(&self.table);
         let now = chrono::Utc::now().naive_utc();
-        match self.get(db, key).await? {
+        match self.get_on(db, key).await? {
             Some(current) if current == value => Ok(()),
             Some(_) => raw::execute(&format!(
                 "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
@@ -149,7 +166,7 @@ impl InternalMetadata {
             .bind(value.to_owned())
             .bind(now)
             .bind(key.to_owned())
-            .__in_run(db)
+            .__in_run(&AsPrimary::over(&db))
             .await
             .map(|_| ()),
             None => raw::execute(&format!(
@@ -163,7 +180,7 @@ impl InternalMetadata {
             .bind(value.to_owned())
             .bind(now)
             .bind(now)
-            .__in_run(db)
+            .__in_run(&AsPrimary::over(&db))
             .await
             .map(|_| ()),
         }

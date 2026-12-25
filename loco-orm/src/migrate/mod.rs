@@ -221,7 +221,7 @@ impl Entry {
             // Nothing asked: the body ran once, exactly as without probes.
             return first;
         }
-        let reader = SchemaReader::internal(conn);
+        let reader = SchemaReader::internal(crate::exec::Erased::new(conn));
         let mut live = std::collections::BTreeMap::new();
         for table in wanted {
             let columns = reader.columns_if_exists(&table).await?;

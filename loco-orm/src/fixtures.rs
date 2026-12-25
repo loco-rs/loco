@@ -55,11 +55,12 @@ pub use folder::FixtureFolder;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use loco_orm_macros::boxed;
 use serde_yaml::Value as Yaml;
 
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Executor, Primary};
+use crate::exec::{Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
@@ -142,7 +143,7 @@ fn reset_sequence_sql(table: &str, column: &str) -> String {
 }
 
 /// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
-async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<String>> {
+async fn join_timestamp_columns(db: Erased<'_>, table: &str) -> Result<Vec<String>> {
     let sql = match db.dialect() {
         Dialect::Postgres => format!(
             "SELECT column_name::text FROM information_schema.columns \
@@ -1046,6 +1047,11 @@ impl Fixtures {
     /// (the fixture rows and the join rows their inline lists add). A table's rows share
     /// multi-row `INSERT`s (see [`Chunking`]).
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
+        self.load_on(Erased::new(db)).await
+    }
+
+    #[boxed]
+    async fn load_on(&self, db: Erased<'_>) -> Result<usize> {
         let now = self.now.unwrap_or_else(|| db.now());
         disable_referential_integrity(db).await?;
         let (statements, rows) = self.statements(db, now).await?;
@@ -1064,11 +1070,7 @@ impl Fixtures {
 
     /// The statements [`Self::load`] runs, in order (fixture rows, habtm join rows, join table rows),
     /// and the number of rows they write.
-    async fn statements<E: Primary>(
-        &self,
-        db: &E,
-        now: Timestamp,
-    ) -> Result<(Vec<Statement>, usize)> {
+    async fn statements(&self, db: Erased<'_>, now: Timestamp) -> Result<(Vec<Statement>, usize)> {
         let mut inserts = Vec::new();
         for set in &self.tables {
             set.check_columns()?;
@@ -1098,7 +1100,7 @@ impl Fixtures {
     }
 
     /// The timestamp columns of each habtm join table of the fixture tables, by table.
-    async fn join_stamps<E: Primary>(&self, db: &E) -> Result<BTreeMap<&str, Vec<String>>> {
+    async fn join_stamps(&self, db: Erased<'_>) -> Result<BTreeMap<&str, Vec<String>>> {
         let mut stamps: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for set in &self.tables {
             for (_, join, ..) in &set.habtm {
@@ -1111,7 +1113,7 @@ impl Fixtures {
     }
 
     /// The Postgres tail of [`Self::load`]: each serial sequence of a loaded table moved past its ids.
-    async fn reset_pk_sequences<E: Primary>(&self, db: &E) -> Result<()> {
+    async fn reset_pk_sequences(&self, db: Erased<'_>) -> Result<()> {
         // Rows were written with explicit ids, so each serial sequence is moved to the
         // largest id: the next plain insert must not collide (Rails' `reset_pk_sequence!`).
         for set in &self.tables {
@@ -1132,6 +1134,11 @@ impl Fixtures {
     /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
     /// table before writing its fixtures). Children go first: tables in reverse order.
     pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
+        self.clear_on(Erased::new(db)).await
+    }
+
+    #[boxed]
+    async fn clear_on(&self, db: Erased<'_>) -> Result<()> {
         disable_referential_integrity(db).await?;
         let mut joins: Vec<&str> = Vec::new();
         for set in &self.tables {
@@ -2346,6 +2353,7 @@ pub async fn insert_fixtures_set<E: Primary>(
             });
         }
     }
+    let db = Erased::new(db);
     disable_referential_integrity(db).await?;
     for table in tables_to_delete {
         db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
@@ -2468,7 +2476,7 @@ const MAX_BINDS: usize = 32_766;
 /// `RuntimeError` Rails raises, an [`Error::Configuration`] reading "Foreign key violations
 /// found in your fixture data. Ensure you aren't referring to labels that don't exist on
 /// associations. Error from database:" and then the database's finding, which names the table.
-async fn check_foreign_keys<E: Primary>(db: &E, mine: &[&str]) -> Result<()> {
+async fn check_foreign_keys(db: Erased<'_>, mine: &[&str]) -> Result<()> {
     if db.dialect() == Dialect::Postgres {
         return check_postgres_foreign_keys(db, mine).await;
     }
@@ -2500,7 +2508,7 @@ fn fk_violation(detail: &str) -> Error {
 
 /// The PostgreSQL branch of [`check_foreign_keys`]: each foreign key of a table in
 /// `mine` counted for rows that reference a missing row.
-async fn check_postgres_foreign_keys<E: Primary>(db: &E, mine: &[&str]) -> Result<()> {
+async fn check_postgres_foreign_keys(db: Erased<'_>, mine: &[&str]) -> Result<()> {
     let keys = db
         .__fetch(plain(
             "SELECT con.conrelid::regclass::text, con.conname, con.confrelid::regclass::text, \
@@ -3182,7 +3190,7 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
 /// constraint triggers off for the transaction (`session_replication_role = replica`, a superuser
 /// setting, as Rails' `ALTER TABLE .. DISABLE TRIGGER ALL` is) and defers what it can otherwise.
 /// Inside a transaction only; outside one each statement is its own and the keys are checked.
-async fn disable_referential_integrity<E: Primary>(db: &E) -> Result<()> {
+async fn disable_referential_integrity(db: Erased<'_>) -> Result<()> {
     match db.dialect() {
         Dialect::Sqlite => {
             db.__execute(plain("PRAGMA defer_foreign_keys = ON"))
@@ -3200,7 +3208,7 @@ async fn disable_referential_integrity<E: Primary>(db: &E) -> Result<()> {
 }
 
 /// The foreign-key triggers back on once the rows are written.
-async fn restore_referential_integrity<E: Primary>(db: &E) -> Result<()> {
+async fn restore_referential_integrity(db: Erased<'_>) -> Result<()> {
     if db.dialect() == Dialect::Postgres && superuser(db).await? {
         db.__execute(plain("SET LOCAL session_replication_role = DEFAULT"))
             .await?;
@@ -3208,9 +3216,9 @@ async fn restore_referential_integrity<E: Primary>(db: &E) -> Result<()> {
     Ok(())
 }
 
-async fn superuser<E: Primary>(db: &E) -> Result<bool> {
+async fn superuser(db: Erased<'_>) -> Result<bool> {
     let rows = crate::raw::query::<(String,)>("SHOW is_superuser")
-        .__in_all(db)
+        .__in_all(&db)
         .await?;
     Ok(rows.first().is_some_and(|r| r.0 == "on"))
 }
