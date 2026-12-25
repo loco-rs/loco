@@ -342,6 +342,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
 - A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
 - SQLite: `stream()` reads its rows about as fast as `find_each`.
+- A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
 - `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
 - `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 - A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
@@ -357,6 +358,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Changed
 
+- A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
 - The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
 - The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
 - `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.

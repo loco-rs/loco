@@ -1285,11 +1285,79 @@ impl OrderAst {
 pub struct InsertAst {
     pub table: &'static str,
     pub columns: Vec<&'static str>,
-    pub rows: Vec<Vec<Bind>>,
+    pub rows: InsertRows,
     pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
     /// Expressions after the `returning` columns (`RETURNING "id", UPPER("name")`).
     pub returning_exprs: Vec<Node>,
+}
+
+/// The rows of an [`InsertAst`]: every value in one list, row after row, so that a bulk insert
+/// has one allocation for all its rows and its values are the statement's binds as they are.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InsertRows {
+    pub binds: Vec<Bind>,
+    /// Where each row ends in `binds`.
+    ends: Vec<usize>,
+}
+
+impl InsertRows {
+    /// One row.
+    pub fn one(binds: Vec<Bind>) -> Self {
+        let ends = vec![binds.len()];
+        Self { binds, ends }
+    }
+
+    /// The values pushed to `binds` since the last call are a row.
+    pub fn end_row(&mut self) {
+        self.ends.push(self.binds.len());
+    }
+
+    /// Room for `rows` more rows of `width` values.
+    pub fn reserve(&mut self, rows: usize, width: usize) {
+        self.binds.reserve(rows * width);
+        self.ends.reserve(rows);
+    }
+
+    pub const fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    pub fn first(&self) -> Option<&[Bind]> {
+        self.iter().next()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &[Bind]> {
+        let mut from = 0;
+        self.ends.iter().map(move |&end| {
+            let row = &self.binds[from..end];
+            from = end;
+            row
+        })
+    }
+
+    /// Whether every row has `width` values.
+    pub fn all_have(&self, width: usize) -> bool {
+        self.ends
+            .iter()
+            .enumerate()
+            .all(|(row, &end)| end == (row + 1) * width)
+    }
+}
+
+impl FromIterator<Vec<Bind>> for InsertRows {
+    fn from_iter<I: IntoIterator<Item = Vec<Bind>>>(rows: I) -> Self {
+        let mut out = Self::default();
+        for row in rows {
+            out.binds.extend(row);
+            out.end_row();
+        }
+        out
+    }
 }
 
 /// `ON CONFLICT [(target) [WHERE target_where]] action`.
@@ -1488,6 +1556,10 @@ pub struct Statement {
     /// The pool's `default_timezone(Local)`: set when the statement is sent, read by the
     /// driver to write and read `timestamp` text as local wall time.
     pub local: bool,
+    /// The statement returns one row at most: a count, or a write that returns its record.
+    pub single: bool,
+    /// Takes the rows of a long read while it runs.
+    pub receiver: Option<crate::exec::receive::Receiver>,
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
@@ -1557,6 +1629,8 @@ impl Statement {
             raw: false,
             label: None,
             local: false,
+            single: false,
+            receiver: None,
         }
     }
 
@@ -1577,6 +1651,7 @@ impl Statement {
             && !self.internal
             && !self.asynchronous
             && !self.local
+            && self.receiver.is_none()
     }
 
     /// The statement, named for `model` and `kind`.
@@ -1598,20 +1673,11 @@ impl Label {
     /// [`Label::new`] for a read that may (`retryable`) or may not be retried after a connection error.
     #[must_use]
     pub fn with_retry(model: &'static str, kind: StatementKind, retryable: bool) -> &'static Self {
-        use std::collections::HashMap;
-        use std::sync::{Mutex, OnceLock, PoisonError};
-        type Key = (&'static str, StatementKind, bool);
-        static LABELS: OnceLock<Mutex<HashMap<Key, &'static Label>>> = OnceLock::new();
-        let mut labels = LABELS
-            .get_or_init(Default::default)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        labels.entry((model, kind, retryable)).or_insert_with(|| {
-            Box::leak(Box::new(Self {
-                model,
-                kind,
-                retryable,
-            }))
+        static LABELS: crate::once_map::OnceMap<Label, ()> = crate::once_map::OnceMap::new();
+        LABELS.key(Self {
+            model,
+            kind,
+            retryable,
         })
     }
 }

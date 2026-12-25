@@ -16,7 +16,7 @@
 
 use super::*;
 use crate::ast::{
-    ConflictAction, ConflictAst, DeleteAst, InsertAst, OrderAst, TruncUnit, UpdateAst,
+    ConflictAction, ConflictAst, DeleteAst, InsertAst, InsertRows, OrderAst, TruncUnit, UpdateAst,
 };
 use crate::render::dialect::{Postgres, Sqlite};
 use crate::render::dml;
@@ -739,7 +739,9 @@ fn insert_quirks_are_pinned() {
     let nothing = InsertAst {
         table: "posts",
         columns: vec!["title"],
-        rows: vec![vec![Bind::Text("a".into())], vec![Bind::Text("b".into())]],
+        rows: [vec![Bind::Text("a".into())], vec![Bind::Text("b".into())]]
+            .into_iter()
+            .collect(),
         conflict: Some(ConflictAst::ignore()),
         returning: vec!["id"],
         returning_exprs: vec![],
@@ -760,7 +762,7 @@ fn insert_quirks_are_pinned() {
     let defaults = InsertAst {
         table: "posts",
         columns: vec![],
-        rows: vec![],
+        rows: InsertRows::default(),
         conflict: None,
         returning: vec![],
         returning_exprs: vec![],
@@ -779,7 +781,7 @@ fn insert_expression_lists_are_pinned() {
     let mut ast = InsertAst {
         table: "books",
         columns: vec!["external_id"],
-        rows: vec![vec![Bind::Text("a".into())]],
+        rows: InsertRows::one(vec![Bind::Text("a".into())]),
         conflict: Some(ConflictAst::ignore()),
         returning: vec!["id"],
         returning_exprs: vec![upper],
@@ -893,7 +895,7 @@ fn insert_subqueries_render() {
     let ast = InsertAst {
         table: "posts",
         columns: vec!["title"],
-        rows: vec![vec![Bind::Text("a".into())]],
+        rows: InsertRows::one(vec![Bind::Text("a".into())]),
         conflict: Some(ConflictAst {
             target: vec!["title"],
             target_exprs: vec![],

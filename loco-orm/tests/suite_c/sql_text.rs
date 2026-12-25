@@ -1087,7 +1087,7 @@ fn names_in_sql_text_are_quoted() {
 #[test]
 fn sql_text_is_quoted_in_one_place() {
     const NOT_SQL: &[(&str, usize, &str)] = &[
-        ("exec/log.rs", 4, "the text of a log line"),
+        ("exec/log.rs", 2, "the text of a log line"),
         ("exec/tx_options.rs", 2, "a number of milliseconds"),
         ("inspect.rs", 3, "the text `inspect` answers"),
         ("msgpack/wire.rs", 1, "a YAML string"),

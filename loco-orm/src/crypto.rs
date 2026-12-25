@@ -255,34 +255,51 @@ impl JsonSerializer {
     /// The JSON text of a message.
     #[must_use]
     pub fn dump(message: &Message) -> String {
-        Self::value(message).to_string()
+        // The base64 of the payload, and room for the headers a message mostly has.
+        let payload = message.payload.as_ref().map_or(0, Vec::len);
+        let mut out = String::with_capacity(payload.div_ceil(3) * 4 + 96);
+        Self::write(&mut out, message);
+        out
     }
 
-    fn value(message: &Message) -> serde_json::Value {
-        let mut headers = serde_json::Map::new();
-        for (k, v) in &message.headers.0 {
-            headers.insert(k.clone(), Self::header(v));
-        }
-        let mut out = serde_json::Map::new();
+    fn write(out: &mut String, message: &Message) {
         // Rails `message_to_json`: `p` and `h` are always present (`p` is null without a payload).
-        out.insert(
-            "p".into(),
-            message
-                .payload
-                .as_ref()
-                .map_or(serde_json::Value::Null, |p| B64.encode(p).into()),
-        );
-        out.insert("h".into(), headers.into());
-        out.into()
+        out.push_str("{\"p\":");
+        match &message.payload {
+            Some(payload) => Self::write_base64(out, payload),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"h\":{");
+        for (i, (name, header)) in message.headers.0.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            Self::write_text(out, name);
+            out.push(':');
+            match header {
+                Header::Str(text) => Self::write_text(out, text),
+                Header::Bool(on) => out.push_str(if *on { "true" } else { "false" }),
+                Header::Int(n) => out.push_str(&n.to_string()),
+                Header::Bytes(bytes) => Self::write_base64(out, bytes),
+                Header::Message(inner) => Self::write(out, inner),
+            }
+        }
+        out.push_str("}}");
     }
 
-    fn header(h: &Header) -> serde_json::Value {
-        match h {
-            Header::Str(s) => s.clone().into(),
-            Header::Bool(b) => (*b).into(),
-            Header::Int(i) => (*i).into(),
-            Header::Bytes(b) => B64.encode(b).into(),
-            Header::Message(m) => Self::value(m),
+    fn write_base64(out: &mut String, bytes: &[u8]) {
+        out.push('"');
+        B64.encode_string(bytes, out);
+        out.push('"');
+    }
+
+    fn write_text(out: &mut String, text: &str) {
+        if text.bytes().all(|b| b >= b' ' && b != b'"' && b != b'\\') {
+            out.push('"');
+            out.push_str(text);
+            out.push('"');
+        } else {
+            out.push_str(&serde_json::Value::from(text).to_string());
         }
     }
 
@@ -513,7 +530,7 @@ impl Cipher {
             mac.update(clear);
             iv.copy_from_slice(&mac.finalize().into_bytes()[..Self::IV_LEN]);
         } else {
-            iv.copy_from_slice(&KeyGenerator::random_key(Self::IV_LEN));
+            OsRng.fill_bytes(&mut iv);
         }
         let mut buf = clear.to_vec();
         let tag = cipher
@@ -542,11 +559,13 @@ impl Cipher {
             .auth_tag()
             .and_then(|b| b.try_into().ok())
             .ok_or_else(|| bad("message has no valid authentication tag"))?;
+        let mut buf = Vec::with_capacity(payload.len());
         for key in keys {
             let Ok(cipher) = Self::cipher(key) else {
                 continue;
             };
-            let mut buf = payload.clone();
+            buf.clear();
+            buf.extend_from_slice(payload);
             if cipher
                 .decrypt_in_place_detached(Nonce::from_slice(&iv), b"", &mut buf, (&tag).into())
                 .is_ok()
@@ -620,15 +639,13 @@ impl<C: Compressor> ContentEncryptor<C> {
 
     /// The message for `clear`, with the key's public tags in its headers.
     pub fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
-        let (data, compressed) = if self.compress && clear.len() > COMPRESSION_THRESHOLD {
-            (C::deflate(clear), true)
-        } else {
-            (clear.to_vec(), false)
-        };
-        let mut message = Cipher::encrypt(&data, &key.secret, deterministic)?;
-        if compressed {
+        let mut message = if self.compress && clear.len() > COMPRESSION_THRESHOLD {
+            let mut message = Cipher::encrypt(&C::deflate(clear), &key.secret, deterministic)?;
             message.add_header(COMPRESSED, true)?;
-        }
+            message
+        } else {
+            Cipher::encrypt(clear, &key.secret, deterministic)?
+        };
         message.add_headers(&key.public_tags)?;
         Ok(message)
     }
@@ -751,6 +768,37 @@ impl TextEncryptor for ReadOnlyNull {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_json_text_of_a_message_is_escaped() {
+        let mut inner = Message::new(None);
+        inner.add_header("i", 3).unwrap();
+        let mut message = Message::new(Some(b"pay".to_vec()));
+        message.add_header(IV, Header::Bytes(vec![1, 2])).unwrap();
+        message
+            .add_header("a\"b", "c\\d\n\u{1}\u{7f}\u{e9}")
+            .unwrap();
+        message.add_header(COMPRESSED, true).unwrap();
+        message
+            .add_header("k", Header::Message(Box::new(inner)))
+            .unwrap();
+        let text = JsonSerializer::dump(&message);
+        let expected = serde_json::json!({
+            "p": "cGF5",
+            "h": {
+                "iv": "AQI=",
+                "a\"b": "c\\d\n\u{1}\u{7f}\u{e9}",
+                "c": true,
+                "k": {"p": null, "h": {"i": 3}},
+            },
+        });
+        assert_eq!(text, expected.to_string());
+        assert_eq!(JsonSerializer::load(&text).unwrap(), message);
+        assert_eq!(
+            JsonSerializer::dump(&Message::new(None)),
+            r#"{"p":null,"h":{}}"#
+        );
+    }
 
     fn hex(bytes: &[u8]) -> String {
         use std::fmt::Write as _;

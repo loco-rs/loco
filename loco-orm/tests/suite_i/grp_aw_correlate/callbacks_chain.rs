@@ -301,17 +301,50 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// A long read builds its records while rows arrive, but a callback waits for the end of the
+/// statement: it may run statements of its own.
+async fn callbacks_wait_for_the_statement(db: &Db) -> Result<()> {
+    raw::execute(
+        "INSERT INTO a3f_notes (title) WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL \
+         SELECT n + 1 FROM t WHERE n < 300) SELECT 'long' FROM t",
+    )
+    .run()
+    .on(db)
+    .await?;
+    let tx = db.begin().await?;
+    history();
+    db.on_statement(|event| {
+        if event.sql().contains("a3f_notes") {
+            log("statement");
+        }
+    });
+    let text = "SELECT * FROM a3f_notes WHERE title = 'long'";
+    let typed = Note::filter(Note::title.eq("long")).all().on(&tx).await?;
+    let typed = (typed.len(), history());
+    let raw = raw::query::<Note>(text).all().on(&tx).await?;
+    let raw = (raw.len(), history());
+    tx.rollback().await?;
+    assert_eq!((typed.0, raw.0), (300, 300));
+    assert_eq!(raw.1[0], "statement");
+    assert_eq!(raw.1.len(), 601);
+    assert_eq!(typed.1[0], "statement");
+    assert_eq!(typed.1.len(), 601);
+    Ok(())
+}
+
 #[tokio::test]
 async fn both_dialects() -> Result<()> {
     let _serial = SERIAL.lock().await;
     let db = Db::connect("sqlite::memory:").await?;
     every_check(&db, &SQLITE_DDL).await?;
+    callbacks_wait_for_the_statement(&db).await?;
     let Ok(url) = crate::common::pg_url() else {
         eprintln!("a3_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
+    callbacks_wait_for_the_statement(&db).await?;
     raw::execute("DROP TABLE a3f_notes").run().on(&db).await?;
     Ok(())
 }

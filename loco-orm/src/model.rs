@@ -1,6 +1,7 @@
 //! The model traits. `#[model]` implements them; nothing here is meant
 //! to be implemented by hand.
 
+use std::borrow::Cow;
 use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
@@ -12,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
 use crate::expr::{Cond, IntoCond};
 use crate::load::{LoadSet, Relation};
+use crate::once_map::OnceMap;
 use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
@@ -1539,9 +1541,26 @@ pub(crate) const ATTACHED_BIT: u64 = 1 << 63;
 pub(crate) enum DraftSlot<'a> {
     Create(&'a mut Vec<(&'static str, Bind)>),
     Update(&'a mut Vec<(&'static str, Node)>),
+    /// The write of another draft, only to be read ([`Draft::view_ref_as`]).
+    Read(Given<'a>),
+}
+
+/// What a write gives the columns, to read.
+#[derive(Clone, Copy)]
+pub(crate) enum Given<'a> {
+    Create(&'a [(&'static str, Bind)]),
+    Update(&'a [(&'static str, Node)]),
 }
 
 impl<'a, M: Model> Draft<'a, M> {
+    const fn given(&self) -> Given<'_> {
+        match &self.slot {
+            DraftSlot::Create(values) => Given::Create(values.as_slice()),
+            DraftSlot::Update(sets) => Given::Update(sets.as_slice()),
+            DraftSlot::Read(given) => *given,
+        }
+    }
+
     /// This write seen as a write of another model over the same table (a subtype's write read by its
     /// base's callbacks): the same values, `record` as the base holds it.
     pub(crate) fn view_as<N: Model, R>(
@@ -1552,6 +1571,7 @@ impl<'a, M: Model> Draft<'a, M> {
         let slot = match &mut self.slot {
             DraftSlot::Create(values) => DraftSlot::Create(values),
             DraftSlot::Update(sets) => DraftSlot::Update(sets),
+            DraftSlot::Read(given) => DraftSlot::Read(*given),
         };
         let mut view = Draft {
             slot,
@@ -1569,20 +1589,8 @@ impl<'a, M: Model> Draft<'a, M> {
         record: Option<&N>,
         f: impl FnOnce(&Draft<'_, N>) -> R,
     ) -> R {
-        let mut creates;
-        let mut updates;
-        let slot = match &self.slot {
-            DraftSlot::Create(values) => {
-                creates = (**values).clone();
-                DraftSlot::Create(&mut creates)
-            }
-            DraftSlot::Update(sets) => {
-                updates = (**sets).clone();
-                DraftSlot::Update(&mut updates)
-            }
-        };
         let view = Draft {
-            slot,
+            slot: DraftSlot::Read(self.given()),
             record,
             contexts: self.contexts,
             full: self.full,
@@ -1636,9 +1644,9 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __sets(&self, name: &str) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => true,
-            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == name),
+        match self.given() {
+            Given::Create(_) => true,
+            Given::Update(sets) => sets.iter().any(|(n, _)| *n == name),
         }
     }
 
@@ -1648,9 +1656,9 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __changes(&self, name: &str) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => true,
-            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+        match self.given() {
+            Given::Create(_) => true,
+            Given::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
                     let stored = crate::model::column_index(M::COLUMNS, name)
@@ -1669,20 +1677,25 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
+        self.effective(name).map(Cow::into_owned)
+    }
+
+    /// [`__effective`](Self::__effective), without a copy of a value the write sets.
+    pub(crate) fn effective(&self, name: &str) -> Option<Cow<'_, Bind>> {
         let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
             // A `#[transient]` attribute has no column and no stored value: only what the write
             // sets.
-            return self.bind_of(name).cloned();
+            return self.bind_of(name).map(Cow::Borrowed);
         };
-        let stored = || self.record.and_then(|r| r.__bind_at(at));
-        match &self.slot {
+        let stored = || self.record.and_then(|r| r.__bind_at(at)).map(Cow::Owned);
+        match self.given() {
             // A nullable column the write leaves unset is stored as NULL.
-            DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
+            Given::Create(_) => self.bind_of(name).map(Cow::Borrowed).or_else(|| {
                 let c = &M::COLUMNS[at];
-                (c.nullable && !c.has_default).then(|| Bind::Null(c.logical))
+                (c.nullable && !c.has_default).then(|| Cow::Owned(Bind::Null(c.logical)))
             }),
-            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
-                Some((_, Node::Bind(bind))) => Some(bind.clone()),
+            Given::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+                Some((_, Node::Bind(bind))) => Some(Cow::Borrowed(bind)),
                 Some(_) => None,
                 None => stored(),
             },
@@ -1712,13 +1725,13 @@ impl<'a, M: Model> Draft<'a, M> {
     }
 
     fn bind_of(&self, name: &str) -> Option<&Bind> {
-        match &self.slot {
-            DraftSlot::Create(values) => values
+        match self.given() {
+            Given::Create(values) => values
                 .iter()
                 .rev()
                 .find(|(n, _)| *n == name)
                 .map(|(_, b)| b),
-            DraftSlot::Update(sets) => {
+            Given::Update(sets) => {
                 sets.iter()
                     .find(|(n, _)| *n == name)
                     .and_then(|(_, node)| match node {
@@ -1742,13 +1755,13 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
-        match &self.slot {
-            DraftSlot::Create(_) => {
+        match self.given() {
+            Given::Create(_) => {
                 self.bind_of(C::NAME).is_none()
                     && crate::model::column_index(M::COLUMNS, C::NAME)
                         .is_some_and(|at| M::COLUMNS[at].has_default)
             }
-            DraftSlot::Update(sets) => sets
+            Given::Update(sets) => sets
                 .iter()
                 .any(|(n, node)| *n == C::NAME && !matches!(node, Node::Bind(_))),
         }
@@ -1757,9 +1770,9 @@ impl<'a, M: Model> Draft<'a, M> {
     /// Whether this write sets the column (to a value, an expression or NULL).
     #[must_use]
     pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
-        match &self.slot {
-            DraftSlot::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
-            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
+        match self.given() {
+            Given::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
+            Given::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
         }
     }
 
@@ -1769,7 +1782,7 @@ impl<'a, M: Model> Draft<'a, M> {
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
         if self.full {
             return self
-                .__effective(C::NAME)
+                .effective(C::NAME)
                 .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
         }
         self.bind_of(C::NAME)
@@ -1786,6 +1799,8 @@ impl<'a, M: Model> Draft<'a, M> {
                 sets.retain(|(n, _)| *n != name);
                 sets.push((name, Node::Bind(bind)));
             }
+            // Such a draft is only ever lent as `&Draft`.
+            DraftSlot::Read(_) => {}
         }
     }
 
@@ -1795,7 +1810,7 @@ impl<'a, M: Model> Draft<'a, M> {
     /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
     #[must_use]
     pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        self.__effective(C::NAME)
+        self.effective(C::NAME)
             .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
     }
 
@@ -1906,34 +1921,30 @@ pub trait Keyed: Ordered {
             if keys.is_empty() {
                 return Ok(Vec::new());
             }
-            let mut unique: Vec<Self::Key> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
-            for key in &keys {
-                if seen.insert(key.clone()) {
-                    unique.push(key.clone());
-                }
-            }
-            let per_statement = keys_per_statement::<Self>(unique.len());
-            let mut by_key = std::collections::HashMap::new();
-            for chunk in unique.chunks(per_statement) {
+            // Rails' `ids.uniq`: a repeated key is one row, and is named and counted once in the error.
+            let keys = without_repeats(keys);
+            let per_statement = keys_per_statement::<Self>(keys.len());
+            let places: std::collections::HashMap<&Self::Key, usize> =
+                keys.iter().enumerate().map(|(at, key)| (key, at)).collect();
+            let mut rows: Vec<Option<Self>> = keys.iter().map(|_| None).collect();
+            let mut found = 0;
+            for chunk in keys.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
                 ast.and_filter(keys_filter::<Self>(chunk));
                 for row in crate::query::fetch_models::<Self, E>(ast, db).await? {
-                    by_key.insert(row.key(), row);
+                    found += 1;
+                    if let Some(&at) = places.get(&row.key()) {
+                        rows[at] = Some(row);
+                    }
                 }
             }
-            // Rails' `ids.uniq`: a repeated key is one row.
-            let mut out = Vec::with_capacity(unique.len());
-            for key in &unique {
-                if let Some(row) = by_key.get(key) {
-                    out.push(row.clone());
-                } else {
-                    // Rails' `ids.uniq`: each id is named and counted once.
-                    let asked: Vec<&Self::Key> = unique.iter().collect();
-                    return Err(key_not_found::<Self>(&asked, by_key.len()));
-                }
+            match rows.into_iter().collect() {
+                Some(rows) => Ok(rows),
+                None => Err(key_not_found::<Self>(
+                    &keys.iter().collect::<Vec<_>>(),
+                    found,
+                )),
             }
-            Ok(out)
         }
     }
 
@@ -1945,19 +1956,13 @@ pub trait Keyed: Ordered {
     ) -> impl Future<Output = Result<Vec<Self>>> + Send {
         let keys: Vec<Self::Key> = keys.into_iter().map(Into::into).collect();
         async move {
-            let mut unique: Vec<Self::Key> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
-            for key in keys {
-                if seen.insert(key.clone()) {
-                    unique.push(key);
-                }
-            }
-            if unique.is_empty() {
+            if keys.is_empty() {
                 return Ok(Vec::new());
             }
-            let per_statement = keys_per_statement::<Self>(unique.len());
+            let keys = without_repeats(keys);
+            let per_statement = keys_per_statement::<Self>(keys.len());
             let mut found = Vec::new();
-            for chunk in unique.chunks(per_statement) {
+            for chunk in keys.chunks(per_statement) {
                 let mut ast = Query::<Self>::new().into_ast();
                 ast.and_filter(keys_filter::<Self>(chunk));
                 found.extend(crate::query::fetch_models::<Self, E>(ast, db).await?);
@@ -2305,12 +2310,19 @@ fn static_find<M: Keyed>(
     }
 }
 
-type FindCache = std::sync::RwLock<
-    crate::error::fx::FxHashMap<
-        (std::any::TypeId, crate::error::Dialect),
-        Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>,
-    >,
->;
+/// `keys` with each one once, in the order given.
+fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
+    let mut seen = std::collections::HashSet::with_capacity(keys.len());
+    let first: Vec<&K> = keys.iter().filter(|key| seen.insert(*key)).collect();
+    if first.len() < keys.len() {
+        return first.into_iter().cloned().collect();
+    }
+    drop((seen, first));
+    keys
+}
+
+/// A statement's text and the binds that are the same each time.
+type Kept = (crate::ast::SqlText, Vec<Bind>);
 
 /// The statement `find` sends: the SQL text of `SELECT .. WHERE key = ? LIMIT 1` is rendered
 /// once per model type and dialect and reused; only the key binds change. `None` when the
@@ -2320,7 +2332,7 @@ fn find_statement<M: Keyed>(
     key: &M::Key,
     dialect: crate::error::Dialect,
 ) -> Result<Option<crate::ast::Statement>> {
-    static CACHE: std::sync::OnceLock<FindCache> = std::sync::OnceLock::new();
+    static CACHE: OnceMap<(std::any::TypeId, crate::error::Dialect), Option<Kept>> = OnceMap::new();
     if M::SCOPED || M::STI {
         return Ok(None);
     }
@@ -2330,49 +2342,43 @@ fn find_statement<M: Keyed>(
         return Ok(Some(found));
     }
     // A NULL key component is `IS NULL`, a different shape from the cached `= ?`.
-    if let Bind::Row(items) = key.to_bind()
+    let key_bind = key.to_bind();
+    if let Bind::Row(items) = &key_bind
         && items.iter().any(|item| matches!(item, Bind::Null(_)))
     {
         return Ok(None);
     }
-    let cache = CACHE.get_or_init(Default::default);
     let slot = (std::any::TypeId::of::<M>(), dialect);
-    let hit = cache.read().ok().and_then(|map| map.get(&slot).cloned());
-    let key_binds = match normalize_key_bind::<M>(key.to_bind()) {
+    let hit = CACHE.get(&slot);
+    if matches!(hit, Some(None)) {
+        return Ok(None);
+    }
+    let mut binds = match normalize_key_bind::<M>(key_bind) {
         Bind::Row(items) => items,
         bind => vec![bind],
     };
-    let entry = match hit {
-        Some(Some(entry)) => entry,
-        Some(None) => return Ok(None),
-        None => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(key_filter::<M>(key));
-            ast.limit = Some(1);
-            let statement = crate::render::select(&ast, dialect)?;
-            let n = key_binds.len();
-            let usable = statement.reports.is_empty()
-                && !statement.skip_cache
-                && statement.binds.len() > n
-                && statement.binds[..n] == key_binds[..];
-            let entry = usable
-                .then(|| std::sync::Arc::new((statement.sql.clone(), statement.binds.clone())));
-            if let Ok(mut map) = cache.write() {
-                map.insert(slot, entry);
-            }
-            return Ok(Some(statement));
-        }
+    let n = binds.len();
+    let Some(Some((sql, kept))) = hit else {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(key_filter::<M>(key));
+        ast.limit = Some(1);
+        let statement = crate::render::select(&ast, dialect)?;
+        let usable = statement.reports.is_empty()
+            && !statement.skip_cache
+            && statement.binds.len() > n
+            && statement.binds[..n] == binds[..];
+        CACHE.get_or_insert_with(slot, || {
+            usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
+        });
+        return Ok(Some(statement));
     };
-    let n = key_binds.len();
-    let mut binds = Vec::with_capacity(entry.1.len());
-    binds.extend(key_binds);
-    binds.extend_from_slice(&entry.1[n..]);
+    binds.extend_from_slice(kept);
     Ok(Some(crate::ast::Statement {
         label: Some(crate::ast::Label::new(
             M::NAME,
             crate::ast::StatementKind::Load,
         )),
-        ..crate::ast::Statement::new(entry.0.clone(), binds)
+        ..crate::ast::Statement::new(sql.clone(), binds)
     }))
 }
 
@@ -2385,7 +2391,6 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
     dialect: crate::error::Dialect,
 ) -> Option<crate::ast::Statement> {
     use crate::ast::{Statement, StatementKind};
-    use std::sync::{OnceLock, RwLock};
     type Key = (
         std::any::TypeId,
         crate::error::Dialect,
@@ -2393,8 +2398,7 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         std::mem::Discriminant<BinOp>,
         u8,
     );
-    type Cache = RwLock<crate::error::fx::FxHashMap<Key, Option<(crate::ast::SqlText, Vec<Bind>)>>>;
-    static CACHE: OnceLock<Cache> = OnceLock::new();
+    static CACHE: OnceMap<Key, Option<Kept>> = OnceMap::new();
     if M::SCOPED || M::STI || M::SOFT_DELETE.is_some() {
         return None;
     }
@@ -2421,13 +2425,16 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         std::mem::discriminant(op),
         kind,
     );
-    let cache = CACHE.get_or_init(Default::default);
-    let hit = cache.read().ok().and_then(|map| map.get(&key).cloned());
-    match hit {
-        Some(Some((sql, rest))) => Some(Statement {
-            label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
-            ..Statement::new(sql, std::iter::once(bind.clone()).chain(rest).collect())
-        }),
+    match CACHE.get(&key) {
+        Some(Some((sql, kept))) => {
+            let mut binds = Vec::with_capacity(1 + kept.len());
+            binds.push(bind.clone());
+            binds.extend_from_slice(kept);
+            Some(Statement {
+                label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
+                ..Statement::new(sql.clone(), binds)
+            })
+        }
         Some(None) => None,
         None => {
             let mut ast = Query::<M>::new().into_ast();
@@ -2435,12 +2442,9 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
             ast.limit = Some(1);
             let statement = crate::render::select(&ast, dialect).ok()?;
             let usable = statement.is_plain() && statement.binds.first() == Some(bind);
-            if let Ok(mut map) = cache.write() {
-                map.insert(
-                    key,
-                    usable.then(|| (statement.sql.clone(), statement.binds[1..].to_vec())),
-                );
-            }
+            CACHE.get_or_insert_with(key, || {
+                usable.then(|| (statement.sql.clone(), statement.binds[1..].to_vec()))
+            });
             Some(statement)
         }
     }

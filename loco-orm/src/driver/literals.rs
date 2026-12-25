@@ -1,8 +1,12 @@
 //! The values a statement's own text holds, taken out of it for a log or an error: raw SQL can
 //! carry a secret as a literal, where no bind says which column it belongs to.
 
+use crate::error::fx::FxHashSet;
 use crate::error::{hiding_is_on, Dialect, MASK};
 use std::borrow::Cow;
+use std::sync::{LazyLock, PoisonError, RwLock};
+
+use super::bind_names::{KEPT, KEPT_LENGTH};
 
 /// Types written with a size, whose number is no value: `varchar(255)`, `numeric(10, 2)`.
 const SIZED: [&str; 16] = [
@@ -31,9 +35,58 @@ const COUNTED: [&str; 4] = ["limit", "offset", "first", "next"];
 /// (`set_bind_mask`), as it is otherwise.
 pub fn loggable(sql: &str, dialect: Option<Dialect>) -> Cow<'_, str> {
     if hiding_is_on() {
-        without_literals(sql, dialect)
+        PLAIN.shown(sql, dialect)
     } else {
         Cow::Borrowed(sql)
+    }
+}
+
+/// The statements logged lately that hold no literal, so that a statement sent again is not
+/// scanned again. A dialect reads some texts its own way (`"x"`), so each has its own.
+#[derive(Default)]
+struct Plain([RwLock<FxHashSet<Box<str>>>; 2]);
+
+static PLAIN: LazyLock<Plain> = LazyLock::new(Plain::default);
+
+impl Plain {
+    /// [`without_literals`], worked out once for a statement without any.
+    fn shown<'a>(&self, sql: &'a str, dialect: Option<Dialect>) -> Cow<'a, str> {
+        if self.holds(sql, dialect) {
+            return Cow::Borrowed(sql);
+        }
+        let shown = without_literals(sql, dialect);
+        if matches!(shown, Cow::Borrowed(_)) {
+            self.keep(sql, dialect);
+        }
+        shown
+    }
+
+    fn of(&self, sql: &str, dialect: Option<Dialect>) -> Option<&RwLock<FxHashSet<Box<str>>>> {
+        let at = match dialect? {
+            Dialect::Postgres => 0,
+            Dialect::Sqlite => 1,
+            #[allow(unreachable_patterns, reason = "`Dialect` is non-exhaustive")]
+            _ => return None,
+        };
+        (sql.len() <= KEPT_LENGTH).then(|| &self.0[at])
+    }
+
+    fn holds(&self, sql: &str, dialect: Option<Dialect>) -> bool {
+        self.of(sql, dialect).is_some_and(|kept| {
+            kept.read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .contains(sql)
+        })
+    }
+
+    fn keep(&self, sql: &str, dialect: Option<Dialect>) {
+        if let Some(kept) = self.of(sql, dialect) {
+            let mut kept = kept.write().unwrap_or_else(PoisonError::into_inner);
+            if kept.len() >= KEPT {
+                kept.clear();
+            }
+            kept.insert(sql.into());
+        }
     }
 }
 
@@ -357,6 +410,25 @@ mod tests {
 
     fn sqlite(sql: &str) -> String {
         without_literals(sql, Some(Dialect::Sqlite)).into_owned()
+    }
+
+    #[test]
+    fn a_statement_known_as_plain_on_one_database_is_scanned_on_the_other() {
+        let plain = Plain::default();
+        let sql = r#"SELECT 1 FROM t WHERE a = "x""#;
+        for _ in 0..2 {
+            assert_eq!(plain.shown(sql, Some(Dialect::Postgres)), sql);
+            assert_eq!(
+                plain.shown(sql, Some(Dialect::Sqlite)),
+                without_literals(sql, Some(Dialect::Sqlite))
+            );
+        }
+        assert!(plain.holds(sql, Some(Dialect::Postgres)));
+        assert!(!plain.holds(sql, Some(Dialect::Sqlite)));
+        for n in 0..=KEPT {
+            plain.shown(&format!("SELECT a{n}"), Some(Dialect::Sqlite));
+        }
+        assert_eq!(plain.0[1].read().unwrap().len(), 1);
     }
 
     #[test]
