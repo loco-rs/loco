@@ -25,15 +25,18 @@ use serde::{
 };
 use serde_json::Value;
 
-use super::{filter, scrub, State};
+use super::{filter, long_body, scrub, State};
 
-/// What is kept of a JSON or form body: axum's own default limit for one.
+/// What is kept of a JSON or form body: axum's own default limit for one. A
+/// longer one is read as it passes, and only its secrets are kept.
 const MAX_BODY: usize = 2 * 1024 * 1024;
 /// What is kept of one multipart text field, and of a part's headers.
 const MAX_FIELD: usize = 64 * 1024;
 /// A cookie shorter than this is a preference (`theme=dark`), not a secret,
 /// unless its name is filtered.
 const COOKIE: usize = 16;
+/// The first name of a form with no content type is at most this long.
+const FIRST_NAME: usize = 256;
 
 /// The secrets of one request.
 #[derive(Default)]
@@ -123,9 +126,7 @@ pub(super) fn keep_body(headers: &HeaderMap, body: Body, state: &Arc<State>) -> 
     if body.is_end_stream() {
         return body;
     }
-    let Some(kept) = Kept::of(headers) else {
-        return body;
-    };
+    let kept = Kept::of(headers);
     state.secrets.change(|sources| sources.body = Some(kept));
     let state = state.clone();
     Body::new(Tee { body, state })
@@ -177,8 +178,11 @@ impl Sources {
                 json(&bytes.whole(), &mut found);
             }
             Some(Kept::Form(bytes)) => pairs(&bytes.whole(), &mut found),
+            Some(Kept::LongJson(scan)) => scan.values(&mut found),
+            Some(Kept::LongForm(scan)) => scan.values(&mut found),
             Some(Kept::Multipart(parts)) => found.extend(parts.values.iter().cloned()),
-            None => {}
+            // One that ends before it can be told what it is holds no name.
+            Some(Kept::Unnamed(_) | Kept::Other) | None => {}
         }
         scrub::longest_first(found)
     }
@@ -186,15 +190,17 @@ impl Sources {
 
 /// The values under filtered names in the JSON `bytes`, also one whose name
 /// comes again and those before a syntax error: an extractor stops at the
-/// first value it refuses and quotes it.
+/// first value it refuses and quotes it. Several values may follow each other.
 pub(super) fn json(bytes: &[u8], found: &mut Vec<String>) {
     let mut json = serde_json::Deserializer::from_slice(bytes);
-    // What was found before an error is kept.
-    let _ = Fields {
+    // What was found before an error, or before the end, is kept.
+    while (Fields {
         hidden: false,
-        found,
-    }
-    .deserialize(&mut json);
+        found: &mut *found,
+    })
+    .deserialize(&mut json)
+    .is_ok()
+    {}
 }
 
 struct Fields<'a> {
@@ -407,32 +413,110 @@ fn cookies(value: &str, found: &mut Vec<String>) {
 enum Kept {
     Json(Pieces),
     Form(Pieces),
+    /// Longer than [`MAX_BODY`].
+    LongJson(Box<long_body::Json>),
+    LongForm(Box<long_body::Form>),
     Multipart(Parts),
+    /// Its content type is another one, or missing: a handler may read it as
+    /// JSON or a form all the same. How it starts tells.
+    Unnamed(Pieces),
+    Other,
 }
 
 impl Kept {
-    fn of(headers: &HeaderMap) -> Option<Self> {
-        let content_type = headers.get(header::CONTENT_TYPE)?.to_str().ok()?;
+    fn of(headers: &HeaderMap) -> Self {
+        let content_type = headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default();
         let (mime, parameters) = content_type.split_once(';').unwrap_or((content_type, ""));
         let mime = mime.trim();
         let is = |name: &str| mime.eq_ignore_ascii_case(name);
         let suffix = mime.len().checked_sub(5).and_then(|at| mime.get(at..));
         if is("application/json") || suffix.is_some_and(|end| end.eq_ignore_ascii_case("+json")) {
-            Some(Self::Json(Pieces::default()))
+            Self::Json(Pieces::default())
         } else if is("application/x-www-form-urlencoded") {
-            Some(Self::Form(Pieces::default()))
-        } else if is("multipart/form-data") {
-            parameter(parameters, "boundary").map(|boundary| Self::Multipart(Parts::new(&boundary)))
+            Self::Form(Pieces::default())
+        } else if is("multipart/form-data")
+            && let Some(boundary) = parameter(parameters, "boundary")
+        {
+            Self::Multipart(Parts::new(&boundary))
         } else {
-            None
+            Self::Unnamed(Pieces::default())
         }
     }
 
     fn feed(&mut self, bytes: &Bytes) {
         match self {
+            Self::Json(kept) if !kept.has_room(bytes) => {
+                let mut scan = Box::new(long_body::Json::new(MAX_BODY));
+                for piece in [&kept.first[..], &kept.rest, bytes] {
+                    scan.feed(piece);
+                }
+                *self = Self::LongJson(scan);
+            }
+            Self::Form(kept) if !kept.has_room(bytes) => {
+                let mut scan = Box::new(long_body::Form::new(MAX_BODY));
+                for piece in [&kept.first[..], &kept.rest, bytes] {
+                    scan.feed(piece);
+                }
+                *self = Self::LongForm(scan);
+            }
             Self::Json(kept) | Self::Form(kept) => kept.add(bytes),
+            Self::LongJson(scan) => scan.feed(bytes),
+            Self::LongForm(scan) => scan.feed(bytes),
             Self::Multipart(parts) => parts.feed(bytes),
+            Self::Unnamed(kept) => {
+                let start = if kept.first.is_empty() {
+                    told(bytes)
+                } else {
+                    told(&[&kept.whole()[..], bytes].concat())
+                };
+                let kept = std::mem::take(kept);
+                let of = match start {
+                    Told::Json => Self::Json,
+                    Told::Form => Self::Form,
+                    Told::NotYet => {
+                        let mut kept = kept;
+                        kept.add(bytes);
+                        *self = Self::Unnamed(kept);
+                        return;
+                    }
+                    Told::Other => {
+                        *self = Self::Other;
+                        return;
+                    }
+                };
+                *self = of(kept);
+                self.feed(bytes);
+            }
+            Self::Other => {}
         }
+    }
+}
+
+/// What the start of a body with no known content type tells.
+enum Told {
+    Json,
+    Form,
+    Other,
+    NotYet,
+}
+
+fn told(start: &[u8]) -> Told {
+    let text = start.trim_ascii_start();
+    let is_name = |b: &u8| {
+        b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'[' | b']' | b'%' | b'+')
+    };
+    match text.first() {
+        Some(b'{' | b'[') => Told::Json,
+        None if start.len() <= FIRST_NAME => Told::NotYet,
+        None => Told::Other,
+        Some(_) => match text.iter().position(|b| !is_name(b)) {
+            Some(end) if end > 0 && end <= FIRST_NAME && text[end] == b'=' => Told::Form,
+            None if text.len() <= FIRST_NAME => Told::NotYet,
+            _ => Told::Other,
+        },
     }
 }
 
@@ -445,13 +529,15 @@ struct Pieces {
 }
 
 impl Pieces {
+    fn has_room(&self, bytes: &Bytes) -> bool {
+        self.first.len() + self.rest.len() + bytes.len() <= MAX_BODY
+    }
+
     fn add(&mut self, bytes: &Bytes) {
-        let room = MAX_BODY - self.first.len() - self.rest.len();
-        let bytes = bytes.slice(..bytes.len().min(room));
         if self.first.is_empty() {
-            self.first = bytes;
+            self.first = bytes.clone();
         } else {
-            self.rest.extend_from_slice(&bytes);
+            self.rest.extend_from_slice(bytes);
         }
     }
 
@@ -653,7 +739,7 @@ mod tests {
         let body = Bytes::from(r#"{"password":"hunter2-x","title":"hello"}"#);
         let mut kept = None;
         let counted = allocation_counter::measure(|| {
-            let mut json = Kept::of(&headers).expect("kept");
+            let mut json = Kept::of(&headers);
             json.feed(&body);
             kept = Some(json);
         });
@@ -665,7 +751,7 @@ mod tests {
         assert_eq!(sources.read(), ["hunter2-x"]);
 
         for at in 1..body.len() {
-            let mut kept = Kept::of(&headers).expect("kept");
+            let mut kept = Kept::of(&headers);
             kept.feed(&body.slice(..at));
             kept.feed(&body.slice(at..));
             let sources = Sources {
@@ -680,7 +766,7 @@ mod tests {
     fn multipart_fields_are_found_however_the_body_is_cut() {
         let (body, headers) = multipart();
         for size in [1, 2, 7, 50, body.len()] {
-            let mut kept = Kept::of(&headers).expect("multipart");
+            let mut kept = Kept::of(&headers);
             for chunk in body.as_bytes().chunks(size) {
                 kept.feed(&Bytes::copy_from_slice(chunk));
             }
@@ -740,9 +826,45 @@ mod tests {
     }
 
     #[test]
+    fn a_body_with_another_content_type_is_known_by_its_start() {
+        let read = |body: &str, size: usize| {
+            let mut kept = Kept::of(&HeaderMap::new());
+            for chunk in body.as_bytes().chunks(size) {
+                kept.feed(&Bytes::copy_from_slice(chunk));
+            }
+            let sources = Sources {
+                body: Some(kept),
+                ..Sources::default()
+            };
+            sources.read()
+        };
+        for (body, expected) in [
+            ("\r\n {\"password\":\"hunter2-x\"}", &["hunter2-x"][..]),
+            ("[{\"password\":\"hunter2-x\"}]", &["hunter2-x"]),
+            ("user[password]=hunter2-x&a=b", &["hunter2-x"]),
+            (
+                "{\"token\":\"a-1\"}\n{\"token\":\"b-22\"}\n",
+                &["b-22", "a-1"],
+            ),
+            ("password", &[]),
+            ("Dear sir, password=hunter2-x", &[]),
+            ("\u{89}PNG password=hunter2-x", &[]),
+            ("", &[]),
+        ] {
+            for size in [1, 3, body.len().max(1)] {
+                assert_eq!(read(body, size), expected, "{body} in chunks of {size}");
+            }
+        }
+
+        let mut kept = Kept::of(&HeaderMap::new());
+        kept.feed(&vec![b'x'; FIRST_NAME + 1].into());
+        assert!(matches!(kept, Kept::Other));
+    }
+
+    #[test]
     fn a_file_is_not_kept() {
         let (_, headers) = multipart();
-        let mut kept = Kept::of(&headers).expect("multipart");
+        let mut kept = Kept::of(&headers);
         kept.feed(&Bytes::from_static(
             b"--b1\r\nContent-Disposition: form-data; name=\"token\"; filename=\"t\"\r\n\r\n",
         ));
