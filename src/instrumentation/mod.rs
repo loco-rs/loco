@@ -395,14 +395,14 @@ pub fn mark_reported() {
 }
 
 /// The request being served has the id `id`.
-pub fn request_identified(id: &str) {
-    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.to_string()));
+pub fn request_identified(id: &Arc<str>) {
+    let _ = CURRENT.try_with(|state| state.record().request_id = Some(id.clone()));
 }
 
 /// The id of the request being served.
 pub fn served_request_id() -> Option<String> {
     CURRENT
-        .try_with(|state| state.record().request_id.clone())
+        .try_with(|state| state.record().request_id.as_deref().map(str::to_string))
         .ok()
         .flatten()
 }
@@ -501,13 +501,16 @@ impl Finish {
             record.request_id = response
                 .get("x-request-id")
                 .and_then(|id| id.to_str().ok())
-                .map(str::to_string);
+                .map(Into::into);
         }
-        record.timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+        if !self.state.collect {
+            return;
+        }
+        record.timestamp = record::Stamp::now();
         record.event = "request".into();
         record.level = if status >= 500 { "ERROR" } else { "INFO" }.into();
         if record.remote_ip.is_none() {
-            record.remote_ip = self.state.socket.map(|ip| ip.to_string());
+            record.remote_ip = self.state.socket;
         }
         if let Some(at) = record.raised
             && record.error_source.is_none()
@@ -763,7 +766,7 @@ async fn record_request(
         }
     }
     let ip = match RemoteIP::from_request_parts(parts, &()).await {
-        Ok(RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip)) => Some(ip.to_string()),
+        Ok(RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip)) => Some(ip),
         _ => None,
     };
     if let Some(query) = parts.uri.query() {
@@ -790,7 +793,7 @@ async fn record_request(
     if let Some(id) = id
         && record.request_id.as_deref() != Some(id.get())
     {
-        record.request_id = Some(id.get().to_string());
+        record.request_id = Some(id.get().into());
     }
     record.format = request_format(&parts.headers, &parts.uri, &parts.extensions).into();
     if params.is_some() {
