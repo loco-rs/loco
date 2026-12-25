@@ -126,6 +126,10 @@ impl MiddlewareLayer for Middleware {
         self.config.enable
     }
 
+    fn adds_no_action(&self) -> bool {
+        true
+    }
+
     fn config(&self) -> serde_json::Result<serde_json::Value> {
         serde_json::to_value(&self.config)
     }

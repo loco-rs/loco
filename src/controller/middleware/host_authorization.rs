@@ -278,14 +278,14 @@ struct CheckHost {
 
 impl Step for CheckHost {
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(run(&self.permissions, self.verbose, req, next))
+        match refused_host(&self.permissions, &req) {
+            Some(host) => Box::pin(std::future::ready(refuse(&host, self.verbose))),
+            None => next.run(req),
+        }
     }
 }
 
-async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next<'_>) -> Response {
-    let Some(refused) = refused_host(permissions, &req) else {
-        return next.run(req).await;
-    };
+fn refuse(refused: &str, verbose: bool) -> Response {
     tracing::error!(
         host = %refused,
         "blocked host: to allow it, add it to `server.hosts` in config/<env>.yaml"
