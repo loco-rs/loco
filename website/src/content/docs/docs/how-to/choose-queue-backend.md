@@ -63,12 +63,18 @@ queue:
   connect_timeout: 5000 # ms
   idle_timeout: 300000 # ms
   poll_interval_sec: 1
+  enable_listen_notify: true
   num_workers: 2
 ```
 
 Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; `cargo loco db migrate` and `db prepare` create the table, and so does the first enqueue or the first worker, whichever comes first. Any number of processes can do so at the same time. When `queue.uri` names another database than the app's, `db create` and `db prepare` create that database too. Columns an older version lacks are added in the same way.
 
-A job queued in the process that runs the workers, as in `cargo loco start --server-and-worker`, starts at once, or right after the commit when it was queued in a transaction. Workers in other processes find it when they next look at the queue, every `poll_interval_sec`. This holds for all three backends.
+A job queued in the process that runs the workers, as in `cargo loco start --server-and-worker`, starts at once, or right after the commit when it was queued in a transaction. On SQLite and Redis, workers in other processes find it when they next look at the queue. On Postgres they are told of it.
+
+A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. Worker processes `LISTEN`, so a job usually starts within a few milliseconds, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
+
+- **Connections:** each worker process opens one more connection to the server, outside `max_connections`, and closes it at shutdown. Its heartbeat has another one. Count both in when you set the server's limit.
+- **PgBouncer in transaction mode** passes no notices on. A worker finds that out when it starts, logs one warning, and relies on `poll_interval_sec`. Set `enable_listen_notify: false` to turn notices off, or give the workers a `uri` that goes to the server directly.
 
 In the `status` column a waiting job is `ready` and a running one `running` (Loco 1.x wrote `queued` and `processing`, which are still read); `cargo loco jobs` calls them `queued` and `processing`. The SQLite queue stores the same.
 
@@ -81,7 +87,7 @@ queue:
   dangerously_flush: false
   poll_interval_sec: 1
   num_workers: 2
-  # remaining keys identical to Postgres
+  # remaining keys identical to Postgres, except enable_listen_notify
 ```
 
 Running one server on SQLite? See [Run SQLite in production](/docs/how-to/run-sqlite-in-production) for the connection defaults (WAL, `busy_timeout`) the queue's pool gets, how to override them with `queue.pragmas`, and how to back the file up.

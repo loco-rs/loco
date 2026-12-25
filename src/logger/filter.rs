@@ -706,6 +706,10 @@ impl<W: Write> Write for FilteredWriter<W> {
     }
 
     fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
+        // The event was not for this log, or is already written.
+        if data.is_empty() {
+            return Ok(());
+        }
         if self.record && data.starts_with(b"{") {
             return self.writer.write_all(data);
         }
@@ -735,6 +739,15 @@ impl<'writer> FormatFields<'writer> for FilteredFields {
         };
         fields.record(&mut visitor);
         visitor.inner.finish()
+    }
+}
+
+/// Formats nothing, for a log that never prints the fields of a span.
+pub(super) struct NoFields;
+
+impl<'writer> FormatFields<'writer> for NoFields {
+    fn format_fields<R: RecordFields>(&self, _: Writer<'writer>, _: R) -> fmt::Result {
+        Ok(())
     }
 }
 

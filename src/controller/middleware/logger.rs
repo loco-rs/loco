@@ -23,12 +23,13 @@ use tower_http::{
 use crate::{
     app::AppContext,
     controller::middleware::{
-        request_id::LocoRequestId,
         steps::{self, Next, Step},
         MiddlewareLayer,
     },
     environment::Environment,
-    instrumentation, Result,
+    instrumentation,
+    logger::late::request_span,
+    Result,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -73,7 +74,7 @@ impl MiddlewareLayer for Middleware {
         Ok(Some(Box::new(Trace {
             environment: self.environment.clone(),
             layer: TraceLayer::new_for_http()
-                .make_span_with(span as fn(&Request) -> tracing::Span)
+                .make_span_with(request_span as fn(&Request) -> tracing::Span)
                 .on_failure(failed as fn(ServerErrorsFailureClass, Duration, &tracing::Span)),
         })))
     }
@@ -115,30 +116,4 @@ impl Step for Trace {
         req.extensions_mut().insert(self.environment.clone());
         Box::pin(steps::through(&self.layer, req, next))
     }
-}
-
-/// The span of a request.
-fn span(request: &Request) -> tracing::Span {
-    let ext = request.extensions();
-    let request_id = ext
-        .get::<LocoRequestId>()
-        .map_or("req-id-none", |r| r.get());
-    let user_agent = request
-        .headers()
-        .get(axum::http::header::USER_AGENT)
-        .map_or("", |h| h.to_str().unwrap_or(""));
-    let env: &dyn std::fmt::Display = match ext.get::<Environment>() {
-        Some(env) => env,
-        None => &"",
-    };
-
-    tracing::error_span!(
-        "http-request",
-        "http.method" = tracing::field::display(request.method()),
-        "http.uri" = tracing::field::display(crate::instrumentation::masked_uri(request)),
-        "http.version" = tracing::field::debug(request.version()),
-        "http.user_agent" = tracing::field::display(user_agent),
-        "environment" = tracing::field::display(env),
-        request_id = tracing::field::display(request_id),
-    )
 }

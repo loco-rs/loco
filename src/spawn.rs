@@ -2,6 +2,8 @@
 
 use std::future::Future;
 
+use futures_util::future::Either;
+
 use crate::bgworker::execution;
 
 /// Spawns a task that runs on the caller's database and clock.
@@ -41,8 +43,12 @@ where
     F: Future + Send + 'static,
     F::Output: Send + 'static,
 {
-    // Each scope below would hold a copy of it on the stack of the worker.
-    let fut = Box::pin(fut);
+    // Each scope would hold a copy of it on the stack of the worker.
+    tokio::spawn(in_scopes_of_caller(Box::pin(fut)))
+}
+
+/// `fut` in the scopes of the code running now.
+pub fn in_scopes_of_caller<F: Future>(fut: F) -> impl Future<Output = F::Output> + use<F> {
     let clock = crate::clock::current();
     let fut = execution::queued_by(execution::request_id(), fut);
     #[cfg(loco_db)]
@@ -50,33 +56,31 @@ where
     #[cfg(loco_db)]
     let attachments = crate::attachments::scoped();
     let app = crate::controller::scope::context();
-    tokio::spawn(async move {
+    // The scopes are entered in the task. `Either` and not an `async` block per
+    // scope: each of those holds the ones inside it twice.
+    async move {
         #[cfg(loco_db)]
-        let run = async move {
-            let run = async move {
-                match db {
-                    Some(db) => db.scope_with(|| fut).await,
-                    None => fut.await,
-                }
-            };
-            match attachments {
-                Some(service) => service.scope(run).await,
-                None => run.await,
-            }
+        let run = match &db {
+            Some(db) => Either::Left(db.scope(fut)),
+            None => Either::Right(fut),
+        };
+        #[cfg(loco_db)]
+        let run = match attachments {
+            Some(service) => Either::Left(service.scope(run)),
+            None => Either::Right(run),
         };
         #[cfg(not(loco_db))]
         let run = fut;
-        let run = async move {
-            match app {
-                Some(app) => crate::controller::scope::with_context(app, run).await,
-                None => run.await,
-            }
+        let run = match app {
+            Some(app) => Either::Left(crate::controller::scope::with_context(app, run)),
+            None => Either::Right(run),
         };
-        match clock {
-            Some(clock) => clock.scope(run).await,
-            None => run.await,
-        }
-    })
+        let run = match clock {
+            Some(clock) => Either::Left(clock.scope(run)),
+            None => Either::Right(run),
+        };
+        run.await
+    }
 }
 
 /// Puts a future back in the context [`context`] was called in.

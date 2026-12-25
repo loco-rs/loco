@@ -333,12 +333,12 @@ where
 /// Run a job inside its `perform.job` span, with its statements tagged and as
 /// work of the request that queued it. The span is always on, as a request's
 /// is: what the job logs says which job and which request it is about.
-pub(crate) async fn performing<F: std::future::Future>(
+pub(crate) fn performing<F: std::future::Future>(
     name: &'static str,
     id: &str,
     request_id: Option<Arc<str>>,
     job: F,
-) -> F::Output {
+) -> impl std::future::Future<Output = F::Output> + use<F> {
     let span = tracing::error_span!(
         "perform.job",
         job = name,
@@ -349,7 +349,7 @@ pub(crate) async fn performing<F: std::future::Future>(
     #[cfg(loco_db)]
     let job =
         crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
-    execution::queued_by(request_id, job).instrument(span).await
+    execution::queued_by(request_id, job).instrument(span)
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -436,10 +436,22 @@ impl NewJob {
     /// The id given to the job, or a new one.
     #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
     pub(crate) fn id_or_new(&self) -> JobId {
-        self.id
-            .clone()
-            .unwrap_or_else(|| ulid::Ulid::new().to_string())
+        self.id.clone().unwrap_or_else(new_job_id)
     }
+}
+
+/// An id for a new job, greater than every id this process gave out before. A
+/// queue orders jobs of one time by their id, so they run as they were queued.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+fn new_job_id() -> JobId {
+    static IDS: std::sync::Mutex<ulid::Generator> = std::sync::Mutex::new(ulid::Generator::new());
+
+    let id = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .generate();
+    // An error means that the millisecond has no greater id left.
+    id.unwrap_or_else(|_| ulid::Ulid::new()).to_string()
 }
 
 /// Queues `job` with the method of `provider` that its options call for.
@@ -600,12 +612,12 @@ pub trait QueueProvider: Send + Sync {
         Ok(())
     }
 
-    /// Told by [`Queue`] once `count` jobs that are due have been queued, so that
-    /// workers this provider runs in the same process need not wait for their
-    /// next look at the queue.
+    /// Told by [`Queue`] once `count` jobs that are due have been queued with
+    /// `tags`, so that workers need not wait for their next look at the queue.
+    /// Must return at once.
     ///
     /// The default does nothing: the jobs are found by polling.
-    fn jobs_added(&self, _count: usize) {}
+    fn jobs_added(&self, _count: usize, _tags: Option<&[String]>) {}
 
     /// Queues `jobs` as part of the open transaction `tx` and answers their
     /// ids in order, or `None` when `tx` is not on the database this queue
@@ -1069,8 +1081,9 @@ impl Queue {
         } else {
             jobs
         };
+        let added = tags.clone();
         let ids = self.0.enqueue_batch(class, queue, jobs, tags).await?;
-        self.0.jobs_added(ids.len());
+        self.0.jobs_added(ids.len(), added.as_deref());
         Ok(ids)
     }
 
@@ -1098,8 +1111,9 @@ impl Queue {
             job
         };
         let due = usize::from(job.is_due());
+        let tags = job.tags.clone();
         let id = enqueue_one(&*self.0, job).await?;
-        self.0.jobs_added(due);
+        self.0.jobs_added(due, tags.as_deref());
         Ok(id)
     }
 
@@ -1492,6 +1506,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             reaper: _,
             process: _,
             retention: _,
+            enable_listen_notify: _,
         }) => {
             if *dangerously_flush {
                 tracing::warn!("Flush mode enabled - clearing all jobs from queue");

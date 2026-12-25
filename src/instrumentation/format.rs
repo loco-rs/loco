@@ -2,13 +2,14 @@
 
 use std::fmt;
 
-use tracing::{field::Field, Event, Subscriber};
+use tracing::{field::Field, Event, Metadata, Subscriber};
 use tracing_subscriber::{
     fmt::{format::Writer, FmtContext, FormatEvent, FormatFields},
     registry::LookupSpan,
 };
 
 use super::{record::RequestRecord, REQUEST_TARGET};
+use crate::logger::late;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
@@ -25,7 +26,17 @@ pub enum Style {
 pub struct LocoFormat<F> {
     pub(crate) inner: F,
     pub(crate) style: Style,
+    pub(crate) long: LongLine,
 }
+
+/// Writes one line to where the layer writes.
+pub type LongLine = Box<dyn Fn(&Metadata<'_>, &[u8]) + Send + Sync>;
+
+/// A request's line of more bytes goes to its writer directly. The layer's own
+/// buffer is one per thread and never gets smaller, and memory freed below it
+/// does not go back to the system: a request that queues a thousand jobs, say,
+/// names each of them.
+const LONG: usize = 8 * 1024;
 
 impl<S, N, F> FormatEvent<S, N> for LocoFormat<F>
 where
@@ -43,16 +54,18 @@ where
             if self.style == Style::Plain {
                 return Ok(());
             }
+            let long = |line: &[u8]| (self.long)(event.metadata(), line);
             let mut record = Record {
                 rails: self.style == Style::Rails,
                 writer,
                 written: Ok(()),
+                long: &long,
             };
             event.record(&mut record);
-            record.written?;
-            return record.writer.write_char('\n');
+            return record.written;
         }
         if self.style != Style::Rails {
+            late::write(ctx);
             return self.inner.format_event(ctx, writer, event);
         }
         let mut fields = Fields::default();
@@ -73,13 +86,14 @@ where
 }
 
 /// Writes the `record` of a request's event without a copy of its own.
-struct Record<'a> {
+struct Record<'a, 'l> {
     rails: bool,
     writer: Writer<'a>,
     written: fmt::Result,
+    long: &'l dyn Fn(&[u8]),
 }
 
-impl tracing::field::Visit for Record<'_> {
+impl tracing::field::Visit for Record<'_, '_> {
     fn record_str(&mut self, field: &Field, value: &str) {
         if field.name() != "record" {
             return;
@@ -89,7 +103,16 @@ impl tracing::field::Visit for Record<'_> {
             .then(|| serde_json::from_str::<RequestRecord>(value).ok())
             .flatten()
             .map(|record| record.block());
-        self.written = self.writer.write_str(block.as_deref().unwrap_or(value));
+        let text = block.as_deref().unwrap_or(value);
+        if text.len() > LONG {
+            // One line is one call to the writer.
+            (self.long)(&[text.as_bytes(), b"\n"].concat());
+            return;
+        }
+        self.written = self
+            .writer
+            .write_str(text)
+            .and_then(|()| self.writer.write_char('\n'));
     }
 
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
@@ -133,5 +156,84 @@ impl tracing::field::Visit for Fields {
 
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
         self.push(field, format_args!("{value:?}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use tracing_subscriber::layer::SubscriberExt as _;
+
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<String>>>);
+
+    impl Lines {
+        fn add(&self, line: &str) {
+            self.0.lock().expect("the lines").push(line.to_string());
+        }
+
+        fn take(&self) -> Vec<String> {
+            std::mem::take(&mut self.0.lock().expect("the lines"))
+        }
+    }
+
+    /// Tells what `F` leaves in the layer's buffer.
+    struct Watched<F> {
+        inner: F,
+        buffered: Lines,
+    }
+
+    impl<S, N, F> FormatEvent<S, N> for Watched<F>
+    where
+        S: Subscriber + for<'a> LookupSpan<'a>,
+        N: for<'a> FormatFields<'a> + 'static,
+        F: FormatEvent<S, N>,
+    {
+        fn format_event(
+            &self,
+            ctx: &FmtContext<'_, S, N>,
+            _: Writer<'_>,
+            event: &Event<'_>,
+        ) -> fmt::Result {
+            let mut text = String::new();
+            let formatted = self.inner.format_event(ctx, Writer::new(&mut text), event);
+            self.buffered.add(&text);
+            formatted
+        }
+    }
+
+    #[test]
+    fn a_long_request_line_does_not_grow_the_buffer_of_its_thread() {
+        for style in [Style::Json, Style::Rails] {
+            let (direct, buffered) = (Lines::default(), Lines::default());
+            let written = direct.clone();
+            let layer = tracing_subscriber::fmt::Layer::default()
+                .with_writer(std::io::sink)
+                .event_format(Watched {
+                    inner: LocoFormat {
+                        inner: tracing_subscriber::fmt::format(),
+                        style,
+                        long: Box::new(move |_, line| {
+                            written.add(std::str::from_utf8(line).expect("text"));
+                        }),
+                    },
+                    buffered: buffered.clone(),
+                });
+            let subscriber = tracing_subscriber::registry().with(layer);
+            tracing::subscriber::with_default(subscriber, || {
+                let short = "a".repeat(LONG);
+                tracing::info!(target: "loco_rs::request", record = short.as_str());
+                assert_eq!(buffered.take(), [format!("{short}\n")]);
+                assert!(direct.take().is_empty());
+
+                let long = "a".repeat(LONG + 1);
+                tracing::info!(target: "loco_rs::request", record = long.as_str());
+                assert_eq!(buffered.take(), [""]);
+                assert_eq!(direct.take(), [format!("{long}\n")]);
+            });
+        }
     }
 }

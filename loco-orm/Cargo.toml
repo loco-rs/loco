@@ -33,7 +33,7 @@ console = ["dep:rhai", "loco-orm-macros/console"]
 postgres = ["sqlx/postgres", "sqlx/bigdecimal", "dep:bigdecimal"]
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(trybuild)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(trybuild)', 'cfg(loco_orm_sqlite_worker)'] }
 
 [dependencies]
 tracing = { workspace = true }

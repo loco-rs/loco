@@ -11,7 +11,7 @@ use std::{
 
 use axum::{
     body::Body,
-    http::{HeaderName, HeaderValue, Request},
+    http::{header::Entry, HeaderName, HeaderValue, Request},
     response::Response,
     Router as AXRouter,
 };
@@ -169,7 +169,9 @@ impl MiddlewareLayer for SecureHeader {
 impl SecureHeader {
     /// Converts the configuration into a list of headers.
     ///
-    /// Applies the preset headers and any custom overrides.
+    /// Applies the preset headers and any custom overrides. Their text stays
+    /// for the life of the process: a copy of static text counts nothing,
+    /// where the copies of shared text all count in one place.
     fn as_headers(&self) -> Result<Vec<(HeaderName, HeaderValue)>> {
         let mut pairs = BTreeMap::new();
         if let Some(overrides) = &self.overrides {
@@ -194,9 +196,11 @@ impl SecureHeader {
         }
         let mut headers = Vec::with_capacity(pairs.len());
         for (key, value) in pairs {
+            let name = HeaderName::from_bytes(key.as_bytes()).map_err(Box::from)?;
+            HeaderValue::from_str(value).map_err(Box::from)?;
             headers.push((
-                HeaderName::from_bytes(key.as_bytes()).map_err(Box::from)?,
-                HeaderValue::from_str(value).map_err(Box::from)?,
+                HeaderName::from_static(name.as_str().to_owned().leak()),
+                HeaderValue::from_static(value.clone().leak()),
             ));
         }
         Ok(headers)
@@ -232,10 +236,9 @@ impl SecureHeaders {
         // A map that grows moves every header it has.
         headers.reserve(self.headers.len() + ADDED_AFTER);
         for (k, v) in &*self.headers {
-            if headers.contains_key(k) {
-                continue;
+            if let Entry::Vacant(place) = headers.entry(k) {
+                place.insert(v.clone());
             }
-            headers.insert(k, v.clone());
         }
     }
 }

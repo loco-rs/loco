@@ -114,6 +114,13 @@ async fn update(
     Ok("ok".to_string())
 }
 
+async fn queue_many() -> Result<String> {
+    for id in 0..1000 {
+        super::job_enqueued(super::describe_job("NotifyJob", &id));
+    }
+    Ok("ok".to_string())
+}
+
 async fn fail() -> Result<String> {
     let note = Note::find(404).await?;
     Ok(note.title)
@@ -188,9 +195,10 @@ async fn panics() -> Result<String> {
 
 fn router(ctx: &AppContext) -> Router {
     let route =
-        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)));
+        |method, action| super::instrument(method, Some(RouteInfo::new("api/notes", action)), None);
     let router = Router::new()
         .route("/api/notes/{id}", route(patch(update), "update"))
+        .route("/api/notes/notify", route(get(queue_many), "notify"))
         .route("/api/notes/missing", route(get(fail), "show"))
         .route("/api/broken", route(get(broken), "broken"))
         .route("/api/typed", route(axum::routing::post(typed), "typed"))
@@ -268,7 +276,7 @@ async fn a_request_logs_one_rails_block() {
         r#""password":"[FILTERED]""#,
         r#""title":"new""#,
         "Note Load (",
-        "/*action:update,controller:api/notes,request_id:4f1c*/",
+        "/*action:update,controller:api/notes*/",
         "src/instrumentation/tests.rs:",
         "Enqueued NotifyJob (note 1)",
         "Completed 200 OK in ",
@@ -316,6 +324,32 @@ async fn production_leaves_the_text_of_statements_to_the_debug_level() {
         assert_eq!(log.contains("Note Load ("), with_text, "{log}");
         assert!(!log.contains("more statements"), "{log}");
     }
+}
+
+#[tokio::test]
+async fn a_request_that_queues_many_jobs_names_the_first_and_counts_the_rest() {
+    let ctx = context(Format::Json, Environment::Test).await;
+    let request = || {
+        axum::http::Request::get("/api/notes/notify")
+            .body(axum::body::Body::empty())
+            .unwrap()
+    };
+    let (_, _, log) = serve(&ctx, &Format::Json, request()).await;
+    // The first request of a process can be warned about its secret first.
+    let line = log.lines().last().expect("a line");
+    let record: serde_json::Value = serde_json::from_str(line).expect("one object");
+    let jobs = record["jobs"].as_array().expect("jobs");
+    assert_eq!(jobs.len(), 200);
+    assert_eq!(jobs[199], "NotifyJob (199)");
+    assert_eq!(record["jobs_left_out"], 800);
+
+    let (_, _, log) = serve(&ctx, &Format::Rails, request()).await;
+    assert_eq!(log.matches("Enqueued NotifyJob").count(), 200, "{log}");
+    assert!(log.contains("  .. 800 more jobs\n"), "{log}");
+    assert!(log.contains(" | Jobs: 1000)"), "{log}");
+
+    let (_, _, log) = serve(&ctx, &Format::Json, patch_request()).await;
+    assert!(!log.contains("jobs_left_out"), "{log}");
 }
 
 /// Only Loco's own event is written as it is: an app's event with the same
@@ -734,6 +768,40 @@ async fn a_drawn_route_names_its_action_and_the_jobs_it_queued() {
     }
 }
 
+/// The span a handler runs in, before and after it waited, with `directives`.
+async fn span_of_an_action(directives: &str) -> [Option<&'static str>; 2] {
+    let (seen, mut found) = tokio::sync::mpsc::unbounded_channel();
+    let name = || tracing::Span::current().metadata().map(|span| span.name());
+    let handler = move || async move {
+        let before = name();
+        tokio::task::yield_now().await;
+        seen.send([before, name()]).unwrap();
+    };
+    let app = axum::Router::new().route(
+        "/",
+        super::instrument(
+            axum::routing::get(handler),
+            Some(RouteInfo::new("api/notes", "show")),
+            None,
+        ),
+    );
+    let subscriber =
+        tracing_subscriber::registry().with(tracing_subscriber::EnvFilter::new(directives));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let request = Request::get("/").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    drop(guard);
+    assert_eq!(response.status(), 200);
+    found.recv().await.expect("the handler ran")
+}
+
+#[tokio::test]
+async fn an_action_runs_in_its_span_where_spans_are_on() {
+    let action = Some("process_action.controller");
+    assert_eq!(span_of_an_action("info").await, [action; 2]);
+    assert_eq!(span_of_an_action("info,loco_rs::span=off").await, [None; 2]);
+}
+
 struct ReadNotesJob;
 
 impl crate::jobs::Job for ReadNotesJob {
@@ -750,6 +818,8 @@ impl crate::jobs::Job for ReadNotesJob {
 async fn a_jobs_lines_and_statements_name_the_request_that_queued_it() {
     let mut ctx = context(Format::Rails, Environment::Test).await;
     ctx.config.workers.mode = crate::config::WorkerMode::ForegroundBlocking;
+    // `query_log_request_id: true`.
+    ctx.db.set_query_logs(super::sql::query_logs(true));
     let note = Note::find(1).on(&ctx.db).await.expect("the note");
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::registry()
@@ -978,7 +1048,7 @@ fn leaks() -> Vec<(&'static str, Request<Body>)> {
 
 fn leaking_router(ctx: &AppContext) -> Router {
     use axum::routing::post;
-    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")));
+    let route = |method| super::instrument(method, Some(RouteInfo::new("leak", "leak")), None);
     let router = Router::new()
         .route("/leak/typed", route(post(typed_password)))
         .route("/leak/typed_form", route(post(typed_form)))
@@ -1114,4 +1184,20 @@ async fn a_job_reports_no_value_of_a_filtered_argument() {
     .await;
     assert_eq!(context["note"], "[FILTERED]");
     assert_eq!(context["post"], 7);
+}
+
+#[tokio::test]
+async fn a_line_is_built_only_for_a_log_that_takes_its_level() {
+    let ctx = context(Format::Json, Environment::Production).await;
+    for (filter, request, status, built) in [
+        ("loco_rs=warn", untitled(), 422, false),
+        ("loco_rs=info", untitled(), 422, true),
+        ("loco_rs=warn", get_request("/api/broken"), 500, true),
+    ] {
+        super::LINE.take();
+        let (answered, _, log) = serve_filtered(&ctx, &Format::Json, filter, request).await;
+        assert_eq!(answered, status);
+        assert_eq!(log.contains(r#""event":"request""#), built, "{log}");
+        assert_eq!(!super::LINE.take().is_empty(), built, "{filter} {status}");
+    }
 }

@@ -7,7 +7,7 @@ use super::transactional::{self, SameDatabase};
 use super::unreachable::QueueUnreachable;
 use super::{
     process::{self, Processes},
-    sql::{in_list, stored, to_job, Claim, Driver},
+    sql::{in_list, stored, to_job, Claim, Completed, Driver},
     JobHandler, JobStatus, NewJob, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
@@ -19,13 +19,12 @@ use chrono::{DateTime, Utc};
 pub use sqlx::SqlitePool;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
-    AssertSqlSafe, ConnectOptions, QueryBuilder, SqliteConnection,
+    AssertSqlSafe, ConnectOptions, QueryBuilder, Row, SqliteConnection,
 };
 use std::fmt::Write;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, trace};
-use ulid::Ulid;
+use tracing::{debug, error, trace};
 
 /// `Driver` implementation delegating to the `SQLite`-specific
 /// `dequeue`/`complete_job`/`fail_job` free functions below.
@@ -44,6 +43,23 @@ impl Driver for SqliteDriver {
         claim: Claim<'_>,
     ) -> crate::Result<Option<Job>> {
         dequeue(pool, tags, claim).await
+    }
+
+    async fn complete_and_dequeue(
+        pool: &Self::Pool,
+        job: &Job,
+        tags: &[String],
+        claim: Claim<'_>,
+    ) -> crate::Result<Completed> {
+        // As for Postgres: without a process nobody would find a job that a stopping worker claimed.
+        if let Some(claim) = claim
+            && job.interval.is_none()
+        {
+            let next = complete_and_dequeue(pool, job, tags, claim).await?;
+            return Ok(Completed::AndClaimed(next.map(Box::new)));
+        }
+        complete_job(pool, &job.id, job.interval, claim).await?;
+        Ok(Completed::Only)
     }
 
     async fn complete_job(
@@ -283,7 +299,7 @@ impl QueueProvider for SqliteQueue {
         Ok(Some(ids))
     }
 
-    fn jobs_added(&self, count: usize) {
+    fn jobs_added(&self, count: usize, _tags: Option<&[String]>) {
         self.wake.jobs(count);
     }
 
@@ -849,7 +865,7 @@ pub async fn enqueue_unique(
             debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
             return Ok(id);
         }
-        let id = Ulid::new().to_string();
+        let id = super::new_job_id();
         let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
             "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, unique_key, \
              status) VALUES ($1, $2, $3, {NOW}, $4, $5, $6, 'ready') ON CONFLICT (name, unique_key) \
@@ -895,7 +911,7 @@ pub async fn enqueue(
     #[allow(clippy::cast_possible_truncation)]
     let interval_ms: Option<i64> = interval.map(|i| i.as_millis() as i64);
 
-    let id = Ulid::new().to_string();
+    let id = super::new_job_id();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, priority = ?priority, "Enqueueing job");
     sqlx::query(
         "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) VALUES \
@@ -958,13 +974,13 @@ pub async fn enqueue_batch(
         );
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
-            let id = Ulid::new().to_string();
-            b.push_bind(id.clone())
-                .push_bind(data.clone())
-                .push_bind(name.to_string())
-                .push_bind(run_at.clone())
+            let id = super::new_job_id();
+            b.push_bind(&id)
+                .push_bind(data)
+                .push_bind(name)
+                .push_bind(&run_at)
                 .push_bind(None::<i64>)
-                .push_bind(tags_json.clone())
+                .push_bind(&tags_json)
                 .push_bind(priority.unwrap_or(0))
                 .push("'ready'");
             ids.push(id);
@@ -977,12 +993,9 @@ pub async fn enqueue_batch(
     Ok(ids)
 }
 
-/// The statement that claims the next job of a worker with `worker_tags`. `$1` is the process, and one
-/// bind per tag follows it.
-///
-/// One statement takes `SQLite`'s write lock before it reads, so two workers are never handed the same
-/// job. A process that was taken for dead must not claim jobs: nobody would recover them.
-fn claim_statement(worker_tags: &[String]) -> String {
+/// The query for the next job of a worker with `worker_tags`, which one bind per tag from `$2` on
+/// follow, among the jobs that `also` holds for. It looks for none when `limit` is 0.
+fn next_job(worker_tags: &[String], also: &str, limit: &str) -> String {
     // An untagged worker takes only untagged jobs; a tagged one takes any job carrying at least one
     // of its tags.
     let may_take = if worker_tags.is_empty() {
@@ -996,14 +1009,58 @@ fn claim_statement(worker_tags: &[String]) -> String {
     // Left to itself, the planner takes the index on `(status, run_at)`, and reads and sorts every
     // queued job to find the first.
     format!(
-        "UPDATE sqlt_loco_queue SET status = '{running}', updated_at = CURRENT_TIMESTAMP, \
-         process_id = $1 WHERE id = (SELECT id FROM sqlt_loco_queue INDEXED BY {NEXT_INDEX} \
-         WHERE status IN ('queued', 'ready') AND run_at <= {NOW} AND ({may_take}) \
-         ORDER BY priority DESC, run_at, id LIMIT 1) \
-         AND ($1 IS NULL OR EXISTS (SELECT 1 FROM sqlt_loco_queue_processes WHERE id = $1)) \
-         RETURNING id, name, task_data, 'ready' AS status, run_at, interval, tags, priority, attempts",
-        running = stored(&JobStatus::Processing),
+        "SELECT id FROM sqlt_loco_queue INDEXED BY {NEXT_INDEX} \
+         WHERE status IN ('queued', 'ready') AND run_at <= {NOW} AND ({may_take}) AND {also} \
+         ORDER BY priority DESC, run_at, id LIMIT {limit}"
     )
+}
+
+/// The columns of a claimed job.
+const CLAIMED: &str =
+    "id, name, task_data, 'ready' AS status, run_at, interval, tags, priority, attempts";
+
+/// The statement that claims the next job, with the binds of [`next_job`]. `$1` is the process.
+///
+/// One statement takes `SQLite`'s write lock before it reads, so two workers are never handed the same
+/// job. A process that was taken for dead must not claim jobs: nobody would recover them.
+fn claim_statement(worker_tags: &[String]) -> String {
+    // An idle worker asks every second. The query for the next job passes every job that is scheduled
+    // for later before it finds none, and holds the write lock meanwhile; this one finds out at once.
+    let any_is_due = format!(
+        "(SELECT EXISTS (SELECT 1 FROM sqlt_loco_queue \
+         WHERE status IN ('queued', 'ready') AND run_at <= {NOW}))"
+    );
+    format!(
+        "UPDATE sqlt_loco_queue SET status = '{running}', updated_at = CURRENT_TIMESTAMP, \
+         process_id = $1 WHERE id = ({next}) \
+         AND ($1 IS NULL OR EXISTS (SELECT 1 FROM sqlt_loco_queue_processes WHERE id = $1)) \
+         RETURNING {CLAIMED}",
+        running = stored(&JobStatus::Processing),
+        next = next_job(worker_tags, "TRUE", &any_is_due),
+    )
+}
+
+/// The statement that completes a job and claims the next one, with the binds of [`claim_statement`]
+/// and then the id of the job. Returns the rows it changed.
+fn complete_and_claim_statement(worker_tags: &[String]) -> String {
+    let id = format!("${}", worker_tags.len() + 2);
+    format!(
+        "UPDATE sqlt_loco_queue SET updated_at = CURRENT_TIMESTAMP, \
+         status = CASE WHEN id = {id} THEN '{completed}' ELSE '{running}' END, \
+         process_id = CASE WHEN id = {id} THEN NULL ELSE $1 END \
+         WHERE id IN ({id}, ({next})) AND CASE WHEN id = {id} \
+         THEN process_id = $1 AND status IN ('processing', 'running') \
+         ELSE EXISTS (SELECT 1 FROM sqlt_loco_queue_processes WHERE id = $1) END \
+         RETURNING {CLAIMED}",
+        completed = stored(&JobStatus::Completed),
+        running = stored(&JobStatus::Processing),
+        next = next_job(worker_tags, &format!("id <> {id}"), "1"),
+    )
+}
+
+/// The tags column is a JSON array; this matches the quoted element as a substring.
+fn tag_pattern(tag: &str) -> String {
+    format!("%\"{tag}\"%")
 }
 
 async fn dequeue(
@@ -1013,8 +1070,7 @@ async fn dequeue(
 ) -> Result<Option<Job>> {
     let mut query = sqlx::query(AssertSqlSafe(claim_statement(worker_tags))).bind(claim);
     for tag in worker_tags {
-        // The tags column is a JSON array; match the quoted element as a substring.
-        query = query.bind(format!("%\"{tag}\"%"));
+        query = query.bind(tag_pattern(tag));
     }
     // `fetch_all`, because the claim is committed only once the statement has run to its end.
     let Some(row) = query.fetch_all(client).await?.pop() else {
@@ -1023,6 +1079,44 @@ async fn dequeue(
     let job = to_job(&row)?;
     trace!(job_id = %job.id, job_name = %job.name, job_tags = ?job.tags, "Dequeueing job for processing");
     Ok(Some(job))
+}
+
+async fn complete_and_dequeue(
+    pool: &SqlitePool,
+    job: &Job,
+    worker_tags: &[String],
+    claim: &str,
+) -> Result<Option<Job>> {
+    trace!(job_id = %job.id, status = "completed", "Marking job as completed");
+    let mut query =
+        sqlx::query(AssertSqlSafe(complete_and_claim_statement(worker_tags))).bind(claim);
+    for tag in worker_tags {
+        query = query.bind(tag_pattern(tag));
+    }
+    let (mut completed, mut next) = (false, None);
+    for row in query.bind(&job.id).fetch_all(pool).await? {
+        if row.get::<&str, _>("id") == job.id {
+            completed = true;
+        } else {
+            next = Some(row);
+        }
+    }
+    if !completed {
+        super::sql::taken_over(&job.id);
+    }
+    // The job is completed whatever is wrong with the next one.
+    match next.as_ref().map(to_job).transpose() {
+        Ok(next) => {
+            if let Some(next) = &next {
+                trace!(job_id = %next.id, job_name = %next.name, job_tags = ?next.tags, "Dequeueing job for processing");
+            }
+            Ok(next)
+        }
+        Err(err) => {
+            error!(error = %err, "Failed to fetch job from queue");
+            Ok(None)
+        }
+    }
 }
 
 async fn complete_job(
@@ -1673,6 +1767,7 @@ mod tests {
             .await
             .expect("batch enqueue");
         assert_eq!(ids.len(), count);
+        assert!(ids.is_sorted(), "jobs of one time run in id order");
         assert_eq!(
             ids.iter().collect::<std::collections::HashSet<_>>().len(),
             count,
@@ -1937,8 +2032,22 @@ mod tests {
             .expect("create temp folder");
         let pool = init(&tree_fs.root).await;
         initialize_database(&pool).await.expect("init database");
-        for tags in [vec![], vec!["mail".to_string()]] {
-            let explain = format!("EXPLAIN QUERY PLAN {}", claim_statement(&tags));
+        let mail = vec!["mail".to_string()];
+        // Whether a job is due is read from another index, that has the scheduled jobs last.
+        let due = "idx_sqlt_queue_status_run_at (status=? AND run_at<?)";
+        let explain = format!("EXPLAIN QUERY PLAN {}", claim_statement(&[]));
+        let plan = sqlx::query(AssertSqlSafe(explain)).fetch_all(&pool).await;
+        let plan = plan.unwrap();
+        assert!(plan
+            .iter()
+            .any(|row| row.get::<&str, _>("detail").contains(due)));
+        for statement in [
+            claim_statement(&[]),
+            claim_statement(&mail),
+            complete_and_claim_statement(&[]),
+            complete_and_claim_statement(&mail),
+        ] {
+            let explain = format!("EXPLAIN QUERY PLAN {statement}");
             let plan: Vec<String> = sqlx::query(AssertSqlSafe(explain))
                 .fetch_all(&pool)
                 .await
@@ -1948,8 +2057,82 @@ mod tests {
                 .collect();
             let plan = plan.join("\n");
             assert!(plan.contains(NEXT_INDEX), "{plan}");
+            assert!(!plan.contains("SCAN sqlt_loco_queue\n"), "{plan}");
             assert!(!plan.contains("TEMP B-TREE"), "{plan}");
         }
+    }
+
+    #[tokio::test]
+    async fn completing_a_job_claims_the_next_one() {
+        let tree_fs = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .create()
+            .expect("create temp folder");
+        let pool = init(&tree_fs.root).await;
+        initialize_database(&pool).await.expect("init database");
+        let add = |name: &'static str, tag: Option<&str>| {
+            let (pool, tags) = (pool.clone(), tag.map(|tag| vec![tag.to_string()]));
+            async move {
+                let data = serde_json::json!({});
+                enqueue(&pool, name, data, Utc::now(), None, tags, None)
+                    .await
+                    .unwrap()
+            }
+        };
+        let stored = |id: String| {
+            let pool = pool.clone();
+            async move {
+                sqlx::query_as::<_, (String, Option<String>)>(
+                    "SELECT status, process_id FROM sqlt_loco_queue WHERE id = $1",
+                )
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+            }
+        };
+        let running = |process: &str| ("running".to_string(), Some(process.to_string()));
+        SqliteProcesses(pool.clone()).register("me").await.unwrap();
+        add("first", None).await;
+        add("mail", Some("mail")).await;
+        add("second", None).await;
+        let first = dequeue(&pool, &[], Some("me")).await.unwrap().unwrap();
+        assert_eq!(first.name, "first");
+
+        let next = SqliteDriver::complete_and_dequeue(&pool, &first, &[], Some("me")).await;
+        let Ok(Completed::AndClaimed(Some(second))) = next else {
+            panic!("{next:?}");
+        };
+        assert_eq!(second.name, "second");
+        assert_eq!(stored(first.id).await, ("completed".to_string(), None));
+        assert_eq!(stored(second.id.clone()).await, running("me"));
+
+        // A worker with tags is given a job that carries one of them.
+        let tags = ["mail".to_string()];
+        let next = SqliteDriver::complete_and_dequeue(&pool, &second, &tags, Some("me")).await;
+        let Ok(Completed::AndClaimed(Some(mail))) = next else {
+            panic!("{next:?}");
+        };
+        assert_eq!(mail.name, "mail");
+
+        // A job another worker holds now is left alone.
+        sqlx::query("UPDATE sqlt_loco_queue SET process_id = 'other' WHERE id = $1")
+            .bind(&mail.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let next = SqliteDriver::complete_and_dequeue(&pool, &mail, &[], Some("me")).await;
+        assert!(matches!(next, Ok(Completed::AndClaimed(None))), "{next:?}");
+        assert_eq!(stored(mail.id.clone()).await, running("other"));
+
+        // A process that was taken for dead claims nothing.
+        add("third", None).await;
+        sqlx::query("DELETE FROM sqlt_loco_queue_processes")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let next = SqliteDriver::complete_and_dequeue(&pool, &mail, &[], Some("me")).await;
+        assert!(matches!(next, Ok(Completed::AndClaimed(None))), "{next:?}");
     }
 
     #[tokio::test]

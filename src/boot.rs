@@ -1185,15 +1185,15 @@ async fn setup_routes_scoped<H: Hooks>(
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
     let app = H::before_routes(app_context).await?;
-    let mounted = mount_routes::<H>(drawn_routes::<H>(), app_context.clone(), app)?;
+    let mounted = mount_routes::<H>(drawn_routes::<H>(), app_context.clone(), app, false)?;
     let mut router = H::after_routes(mounted, app_context).await?;
 
     for initializer in initializers {
         router = initializer.after_routes(router, app_context).await?;
     }
 
-    // `mount_routes` scoped the routes it mounted; this covers what the
-    // `after_routes` hooks added (the clock, `errors:` and route table).
+    // Around everything, what the `after_routes` hooks added included: the
+    // clock, `errors:`, the route table and the database.
     let router = crate::controller::scope_requests(router, app_context);
     if app_context.environment == Environment::Development {
         let watch = axum::middleware::from_fn(crate::controller::blocking::warn_when_blocking);
@@ -1264,15 +1264,18 @@ pub fn build_router<H: Hooks>(
     app: Router<AppContext>,
 ) -> Result<Router> {
     ctx.routes = RouteTable::from_routes(&routes).with_host(ctx.config.server.full_url());
-    mount_routes::<H>(routes, ctx, app)
+    mount_routes::<H>(routes, ctx, app, true)
 }
 
-/// Mounts `routes` on `app` behind the middleware stack.
+/// Mounts `routes` on `app` behind the middleware stack, and in the scope of
+/// `ctx` if `scoped`. Without it the caller has to add it.
 fn mount_routes<H: Hooks>(
     routes: RouteSet,
     ctx: AppContext,
     app: Router<AppContext>,
+    scoped: bool,
 ) -> Result<Router> {
+    let drawn = !app.has_routes();
     let rows: Vec<RouteRow> = routes.entries().iter().map(RouteRow::of).collect();
     // Fails on any route conflict, all of them in one error, before the
     // router panics on the first.
@@ -1289,15 +1292,16 @@ fn mount_routes<H: Hooks>(
     // core of the onion and come first here; the request id is among the last
     // because a request gets its id before anything else happens to it.
     let layers = crate::controller::middleware::build_stack::<H>(&ctx)?.into_layers();
-    // Always on, and around the whole configured stack: every handler,
+    // Always there, and around the whole configured stack: every handler,
     // extractor and middleware (the session store writes after the handler
     // returns) reads `clock::now()` off the app's clock, and the same goes for
     // the `errors:` config, the route table and the database. Not a
     // configurable `MiddlewareLayer`, because correctness must not depend on
-    // config. Boot applies it once more after `after_routes`, for routes and
-    // layers added there.
-    let scope = crate::controller::request_scope::RequestScope::of(&ctx);
-    Ok(crate::controller::middleware::steps::mount(app, layers, scope)?.with_state(ctx))
+    // config. Boot applies it after `after_routes`, for routes and layers
+    // added there.
+    let scope = scoped
+        .then(|| Box::new(crate::controller::request_scope::RequestScope::of(&ctx)) as Box<_>);
+    Ok(crate::controller::middleware::steps::mount(app, layers, scope, drawn)?.with_state(ctx))
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.
@@ -1593,6 +1597,115 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("/a") && err.contains("/posts/{slug}"), "{err}");
+    }
+
+    /// A form's method is honoured where the routes are drawn, whichever of
+    /// the two ways `method_override` takes.
+    #[tokio::test]
+    async fn a_form_reaches_the_route_of_the_method_it_names() {
+        use axum::{
+            body::Body,
+            extract::Path,
+            http::{header, Method, Request, StatusCode},
+        };
+        use tower::ServiceExt;
+
+        async fn said(method: Method, Path(id): Path<String>, body: String) -> String {
+            format!("{method} {id} {body}")
+        }
+        async fn plain(method: Method) -> String {
+            method.to_string()
+        }
+        let draw = || {
+            let mut routes = RouteSet::new();
+            routes.get("/both/{id}", said);
+            routes.post("/both/{id}", said);
+            routes.delete("/both/{id}", said);
+            routes.get("/unposted/{id}", said);
+            routes.put("/unposted/{id}", said);
+            routes.get("/read/{id}", said);
+            routes
+                .delete("/digits/{id}", said)
+                .constraint("id", "[0-9]+");
+            routes.mount(
+                "/mounted",
+                Router::new().route("/{id}", axum::routing::delete(said)),
+            );
+            routes
+        };
+        let ctx = get_app_context().await;
+        let drawn = build_router::<RoutedHooks>(draw(), ctx.clone(), Router::new()).unwrap();
+        // Routes that were not drawn have the form's method before they route.
+        let before = Router::new().route("/before", axum::routing::patch(plain));
+        let mixed = build_router::<RoutedHooks>(draw(), ctx, before).unwrap();
+
+        let send = |app: &Router, method: &str, path: &str, form: &str| {
+            let request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(form.to_string()))
+                .unwrap();
+            let answer = app.clone().oneshot(request);
+            async move {
+                let answer = answer.await.unwrap();
+                let allow = answer
+                    .headers()
+                    .get(header::ALLOW)
+                    .map(|v| v.to_str().unwrap().to_string());
+                let status = answer.status();
+                let body = axum::body::to_bytes(answer.into_body(), usize::MAX);
+                let body = String::from_utf8(body.await.unwrap().to_vec()).unwrap();
+                (status, allow, body)
+            }
+        };
+        for app in [&drawn, &mixed] {
+            for (method, path, form, want) in [
+                (
+                    "POST",
+                    "/both/7",
+                    "_method=delete",
+                    "DELETE 7 _method=delete",
+                ),
+                ("POST", "/both/7", "a=1", "POST 7 a=1"),
+                ("POST", "/unposted/7", "_method=put", "PUT 7 _method=put"),
+                (
+                    "POST",
+                    "/digits/7",
+                    "_method=delete",
+                    "DELETE 7 _method=delete",
+                ),
+                (
+                    "POST",
+                    "/mounted/7",
+                    "_method=delete",
+                    "DELETE 7 _method=delete",
+                ),
+                // Only a POST names another method.
+                ("GET", "/both/7", "_method=delete", "GET 7 _method=delete"),
+                ("DELETE", "/both/7", "_method=put", "DELETE 7 _method=put"),
+                ("GET", "/both/7?_method=delete", "", "GET 7 "),
+            ] {
+                let got = send(app, method, path, form).await;
+                let want = (StatusCode::OK, None, want.to_string());
+                assert_eq!(got, want, "{method} {path} {form}");
+            }
+            for (method, path, form, allow) in [
+                ("POST", "/both/7", "_method=patch", "GET,HEAD,POST,DELETE"),
+                ("POST", "/unposted/7", "_method=delete", "GET,HEAD,PUT"),
+                ("POST", "/unposted/7", "a=1", "GET,HEAD,PUT"),
+                ("DELETE", "/unposted/7", "", "GET,HEAD,PUT"),
+                ("POST", "/read/7", "_method=delete", "GET,HEAD"),
+            ] {
+                let (status, allowed, _) = send(app, method, path, form).await;
+                assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED, "{path} {form}");
+                assert_eq!(allowed.as_deref(), Some(allow), "{path} {form}");
+            }
+            let missing = send(app, "POST", "/digits/x", "_method=delete").await;
+            assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        }
+        let (status, _, body) = send(&mixed, "POST", "/before", "_method=patch").await;
+        assert_eq!((status, body.as_str()), (StatusCode::OK, "PATCH"));
     }
 
     #[tokio::test]

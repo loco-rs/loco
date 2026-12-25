@@ -7,6 +7,7 @@
 //! keeps nothing. Values are read from them when the first text is scrubbed.
 
 use std::{
+    borrow::Cow,
     pin::Pin,
     sync::{Arc, Mutex, PoisonError},
     task::{Context, Poll},
@@ -161,11 +162,11 @@ impl Sources {
         }
         match &self.body {
             Some(Kept::Json(bytes)) => {
-                if let Ok(value) = serde_json::from_slice::<Value>(bytes) {
+                if let Ok(value) = serde_json::from_slice::<Value>(&bytes.whole()) {
                     found.extend(scrub::secrets(&value));
                 }
             }
-            Some(Kept::Form(bytes)) => pairs(bytes, &mut found),
+            Some(Kept::Form(bytes)) => pairs(&bytes.whole(), &mut found),
             Some(Kept::Multipart(parts)) => found.extend(parts.values.iter().cloned()),
             None => {}
         }
@@ -216,8 +217,8 @@ fn cookies(value: &str, found: &mut Vec<String>) {
 
 /// What is kept of a body, by its content type.
 enum Kept {
-    Json(Vec<u8>),
-    Form(Vec<u8>),
+    Json(Pieces),
+    Form(Pieces),
     Multipart(Parts),
 }
 
@@ -225,25 +226,52 @@ impl Kept {
     fn of(headers: &HeaderMap) -> Option<Self> {
         let content_type = headers.get(header::CONTENT_TYPE)?.to_str().ok()?;
         let (mime, parameters) = content_type.split_once(';').unwrap_or((content_type, ""));
-        let mime = mime.trim().to_ascii_lowercase();
-        if mime == "application/json" || mime.ends_with("+json") {
-            Some(Self::Json(Vec::new()))
-        } else if mime == "application/x-www-form-urlencoded" {
-            Some(Self::Form(Vec::new()))
-        } else if mime == "multipart/form-data" {
+        let mime = mime.trim();
+        let is = |name: &str| mime.eq_ignore_ascii_case(name);
+        let suffix = mime.len().checked_sub(5).and_then(|at| mime.get(at..));
+        if is("application/json") || suffix.is_some_and(|end| end.eq_ignore_ascii_case("+json")) {
+            Some(Self::Json(Pieces::default()))
+        } else if is("application/x-www-form-urlencoded") {
+            Some(Self::Form(Pieces::default()))
+        } else if is("multipart/form-data") {
             parameter(parameters, "boundary").map(|boundary| Self::Multipart(Parts::new(&boundary)))
         } else {
             None
         }
     }
 
-    fn feed(&mut self, bytes: &[u8]) {
+    fn feed(&mut self, bytes: &Bytes) {
         match self {
-            Self::Json(kept) | Self::Form(kept) => {
-                let room = MAX_BODY - kept.len();
-                kept.extend_from_slice(&bytes[..bytes.len().min(room)]);
-            }
+            Self::Json(kept) | Self::Form(kept) => kept.add(bytes),
             Self::Multipart(parts) => parts.feed(bytes),
+        }
+    }
+}
+
+/// A body as it arrived: shared with the handler, not copied, unless it comes
+/// in many small pieces.
+#[derive(Default)]
+struct Pieces {
+    first: Bytes,
+    rest: Vec<u8>,
+}
+
+impl Pieces {
+    fn add(&mut self, bytes: &Bytes) {
+        let room = MAX_BODY - self.first.len() - self.rest.len();
+        let bytes = bytes.slice(..bytes.len().min(room));
+        if self.first.is_empty() {
+            self.first = bytes;
+        } else {
+            self.rest.extend_from_slice(&bytes);
+        }
+    }
+
+    fn whole(&self) -> Cow<'_, [u8]> {
+        if self.rest.is_empty() {
+            Cow::Borrowed(&self.first)
+        } else {
+            Cow::Owned([&self.first[..], &self.rest].concat())
         }
     }
 }
@@ -428,12 +456,45 @@ mod tests {
     }
 
     #[test]
+    fn a_body_is_kept_without_a_copy_until_it_is_searched() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::CONTENT_TYPE,
+            "application/vnd.api+JSON; charset=utf-8".parse().unwrap(),
+        );
+        let body = Bytes::from(r#"{"password":"hunter2-x","title":"hello"}"#);
+        let mut kept = None;
+        let counted = allocation_counter::measure(|| {
+            let mut json = Kept::of(&headers).expect("kept");
+            json.feed(&body);
+            kept = Some(json);
+        });
+        assert_eq!(counted.count_total, 0);
+        let sources = Sources {
+            body: kept,
+            ..Sources::default()
+        };
+        assert_eq!(sources.read(), ["hunter2-x"]);
+
+        for at in 1..body.len() {
+            let mut kept = Kept::of(&headers).expect("kept");
+            kept.feed(&body.slice(..at));
+            kept.feed(&body.slice(at..));
+            let sources = Sources {
+                body: Some(kept),
+                ..Sources::default()
+            };
+            assert_eq!(sources.read(), ["hunter2-x"], "cut at {at}");
+        }
+    }
+
+    #[test]
     fn multipart_fields_are_found_however_the_body_is_cut() {
         let (body, headers) = multipart();
         for size in [1, 2, 7, 50, body.len()] {
             let mut kept = Kept::of(&headers).expect("multipart");
             for chunk in body.as_bytes().chunks(size) {
-                kept.feed(chunk);
+                kept.feed(&Bytes::copy_from_slice(chunk));
             }
             let Kept::Multipart(parts) = kept else {
                 panic!("not multipart");
@@ -450,10 +511,10 @@ mod tests {
     fn a_file_is_not_kept() {
         let (_, headers) = multipart();
         let mut kept = Kept::of(&headers).expect("multipart");
-        kept.feed(
+        kept.feed(&Bytes::from_static(
             b"--b1\r\nContent-Disposition: form-data; name=\"token\"; filename=\"t\"\r\n\r\n",
-        );
-        kept.feed(&vec![b'x'; 1024 * 1024]);
+        ));
+        kept.feed(&vec![b'x'; 1024 * 1024].into());
         let Kept::Multipart(parts) = kept else {
             panic!("not multipart");
         };

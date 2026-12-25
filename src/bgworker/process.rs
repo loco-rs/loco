@@ -179,6 +179,7 @@ pub(super) async fn run_until_shutdown<T>(
     token: &CancellationToken,
     timeout: Duration,
 ) -> Option<T> {
+    super::in_process::let_others_run().await;
     let deadline = async {
         token.cancelled().await;
         sleep(timeout).await;
@@ -323,5 +324,17 @@ async fn keep_alive<P: Processes>(
             }
         }
         sleep(interval).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::in_process::tests::assert_others_run_beside, *};
+
+    #[test]
+    fn a_blocking_job_of_a_worker_holds_up_nothing_else() {
+        assert_others_run_beside(|job| async move {
+            run_until_shutdown(job, &CancellationToken::new(), Duration::ZERO).await;
+        });
     }
 }

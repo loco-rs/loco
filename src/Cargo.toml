@@ -189,7 +189,7 @@ tokio = { version = "1.45", default-features = false, features = ["fs", "signal"
 tokio-util = { version = "0.7", features = ["io"] }
 # the rest
 
-serde = { workspace = true }
+serde = { workspace = true, features = ["rc"] }
 serde_json = { workspace = true }
 # serde_yaml (dtolnay) is archived; serde_yaml_ng is the maintained, drop-in
 # continuation. Kept under the `serde_yaml` name so source paths are unchanged.

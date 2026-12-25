@@ -72,6 +72,8 @@
 //! - `html.t` - HTML email body template
 //! - `text.t` - Plain text email body template
 
+use std::sync::{Arc, PoisonError, RwLock};
+
 use include_dir::Dir;
 use tera::{Context, Tera};
 
@@ -101,7 +103,31 @@ pub struct Content {
 #[derive(Debug)]
 pub struct Template {
     /// The Tera instance with all templates from the directory loaded.
-    tera: Tera,
+    tera: Arc<Tera>,
+}
+
+/// The templates parsed so far. They are part of the binary, so an app has as
+/// many as it has mailers, and the same files always parse to the same.
+static PARSED: RwLock<Vec<Parsed>> = RwLock::new(Vec::new());
+
+/// How many are kept, for a program that builds its directories as it runs.
+const MOST_PARSED: usize = 256;
+
+struct Parsed {
+    /// Every file, by name, in the order it was loaded.
+    files: Vec<(String, Vec<u8>)>,
+    tera: Arc<Tera>,
+}
+
+impl Parsed {
+    fn is_from(&self, files: &[(&str, &[u8])]) -> bool {
+        self.files.len() == files.len()
+            && self
+                .files
+                .iter()
+                .zip(files)
+                .all(|((name, content), (n, c))| name == n && content == c)
+    }
 }
 
 impl Template {
@@ -135,31 +161,51 @@ impl Template {
     /// syntax is invalid, or an inheritance chain cannot be built (e.g. a
     /// template extends a non-existent parent).
     pub fn new_with_shared(dir: &Dir<'_>, shared_dirs: &[&Dir<'_>]) -> Result<Self> {
+        // Templates from shared directories come first, so mailer-specific
+        // templates can extend them, and override one with the same name.
+        let mut files = Vec::new();
+        for dir in shared_dirs.iter().copied().chain([dir]) {
+            Self::list_files(&mut files, dir)?;
+        }
+        let parsed = PARSED.read().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = parsed.iter().find(|parsed| parsed.is_from(&files)) {
+            return Ok(Self {
+                tera: known.tera.clone(),
+            });
+        }
+        drop(parsed);
+
         // Start from Loco's standard Tera instance so mailer templates keep
         // access to the built-in filters (the same set inline views get),
         // rather than a bare `Tera::default()`.
         let mut tera = crate::tera::instance();
-
-        // First, load templates from shared directories so mailer-specific
-        // templates can extend them.
-        for shared_dir in shared_dirs {
-            Self::load_templates_from_dir(&mut tera, shared_dir)?;
-        }
-
-        // Then load templates from the main directory. These override any
-        // templates with the same name from shared directories.
-        Self::load_templates_from_dir(&mut tera, dir)?;
-
         // Tera 2 resolves inheritance, blocks and `extends` as templates are
         // added, so there is no separate chain-building step.
+        for (name, content) in &files {
+            tera.add_raw_template(name, &String::from_utf8_lossy(content))
+                .map_err(|e| Error::Message(format!("failed to add template '{name}': {e}")))?;
+        }
+        let tera = Arc::new(tera);
+
+        let mut parsed = PARSED.write().unwrap_or_else(PoisonError::into_inner);
+        if parsed.len() < MOST_PARSED && !parsed.iter().any(|parsed| parsed.is_from(&files)) {
+            parsed.push(Parsed {
+                files: files
+                    .iter()
+                    .map(|(name, content)| ((*name).to_string(), content.to_vec()))
+                    .collect(),
+                tera: tera.clone(),
+            });
+        }
+        drop(parsed);
         Ok(Self { tera })
     }
 
-    /// Loads all template files from a directory into the Tera instance.
+    /// Adds the template files of a directory to `files`.
     ///
     /// Templates are registered by their filename, so they can reference each
     /// other by simple names (e.g. `{% extends "base.t" %}`).
-    fn load_templates_from_dir(tera: &mut Tera, dir: &Dir<'_>) -> Result<()> {
+    fn list_files<'a>(files: &mut Vec<(&'a str, &'a [u8])>, dir: &'a Dir<'a>) -> Result<()> {
         for entry in dir.files() {
             let path = entry.path();
             // Use the filename (last component) as the template name so
@@ -167,9 +213,7 @@ impl Template {
             let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| {
                 Error::Message(format!("invalid template path: {}", path.to_string_lossy()))
             })?;
-            let content = String::from_utf8_lossy(entry.contents()).to_string();
-            tera.add_raw_template(name, &content)
-                .map_err(|e| Error::Message(format!("failed to add template '{name}': {e}")))?;
+            files.push((name, entry.contents()));
         }
         Ok(())
     }
@@ -240,6 +284,18 @@ mod tests {
         });
         let template = Template::new(&TEST_TEMPLATE_DIR).unwrap();
         assert_debug_snapshot!(template.render(&args));
+    }
+
+    #[test]
+    fn a_directory_is_parsed_once() -> Result<()> {
+        let first = Template::new(&TEST_TEMPLATE_DIR)?;
+        let again = Template::new(&TEST_TEMPLATE_DIR)?;
+        assert!(Arc::ptr_eq(&first.tera, &again.tera));
+
+        // The same directory with other shared ones is another set of files.
+        let shared = Template::new_with_shared(&TEST_TEMPLATE_DIR, &[&SHARED_TEMPLATE_DIR])?;
+        assert!(!Arc::ptr_eq(&first.tera, &shared.tera));
+        Ok(())
     }
 
     #[test]

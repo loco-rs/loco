@@ -200,8 +200,8 @@ pub async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Res
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
         .clock(OrmClock(clock.clone()));
-    if config.query_log_tags {
-        // As Rails: a comment with the request's id makes each statement a new
+    if config.query_log_tags && config.query_log_request_id {
+        // A comment with the request's id makes each statement a new
         // one, which a cache of prepared statements would fill up with.
         options = options.prepared_statements(false);
     }

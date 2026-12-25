@@ -251,6 +251,11 @@ stage_hack() {
   for features in "${RS_COMBINATIONS[@]}"; do
     run cargo clippy -p loco-rs --lib --no-default-features --features "$features" -- -D warnings
   done
+  # Some of the command line is compiled in development only: what an app without
+  # a database, and one with, gets in a release build.
+  for features in cli "$NO_DATABASE" "$NOT_EMBEDDED"; do
+    run cargo check --release -p loco-rs --lib --no-default-features --features "$features"
+  done
   run cargo hack clippy -p loco-orm --lib --feature-powerset --depth 3 --keep-going \
     --at-least-one-of sqlite,postgres --exclude-features default,guide -- -D warnings
   run cargo hack clippy -p loco-gen -p loco-orm-macros --each-feature --keep-going -- -D warnings

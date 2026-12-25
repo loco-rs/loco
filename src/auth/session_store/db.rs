@@ -6,7 +6,7 @@
 //! store does: inside a transaction block open on the same database they join
 //! it, and commit or roll back with it (see `crate::db::own`).
 
-use async_trait::async_trait;
+use futures_util::future::BoxFuture;
 use loco_orm::{raw, Db, Dialect, Primary};
 
 use super::{Backend, Op, Record, Remember};
@@ -201,159 +201,207 @@ async fn run<E: Primary>(conn: &E, op: &Op) -> Result<()> {
     }
 }
 
-#[async_trait]
 impl Backend for Database {
-    async fn load(&self, sid: &str) -> Result<Option<Record>> {
-        let row = raw::query::<(Option<String>, String, i64)>(
-            "SELECT user_key, data, expires_at FROM loco_sessions WHERE id_hash = ?",
-        )
-        .portable()
-        .bind(sid)
-        .first()
-        .on(&self.db)
-        .await?;
-        let Some((user, data, expires_at)) = row else {
-            return Ok(None);
-        };
-        Ok(Some(Record {
-            user,
-            data: serde_json::from_str(&data)?,
-            expires_at,
-        }))
+    own::boxed_methods! {
+        fn load['a](sid: &'a str) -> Result<Option<Record>> = load_boxed;
+        fn insert['a, 'b](sid: &'a str, record: &'b Record) -> Result<()> = insert_boxed;
+        fn insert_restored['a, 'b, 'c](
+            sid: &'a str, record: &'b Record, series: &'c str
+        ) -> Result<bool> = insert_restored_boxed;
+        fn update['a, 'b](sid: &'a str, record: &'b Record) -> Result<bool> = update_boxed;
+        fn delete['a](sid: &'a str) -> Result<()> = delete_boxed;
+        fn revoke_user['a](user: &'a str) -> Result<u64> = revoke_user_boxed;
+        fn remember_get['a](series: &'a str) -> Result<Option<Remember>> = remember_get_boxed;
+        fn remember_insert['a, 'b](series: &'a str, remember: &'b Remember) -> Result<()>
+            = remember_insert_boxed;
+        fn remember_cas['a, 'b](
+            series: &'a str, expected_generation: i64, r: &'b Remember
+        ) -> Result<bool> = remember_cas_boxed;
+        fn remember_delete['a](series: &'a str) -> Result<()> = remember_delete_boxed;
+        fn purge_expired[](now: i64) -> Result<u64> = purge_expired_boxed;
+        fn apply['a](ops: &'a [Op]) -> Result<()> = apply_boxed;
+    }
+}
+
+/// The bodies of the methods above.
+impl Database {
+    fn load_boxed<'a>(&'a self, sid: &'a str) -> BoxFuture<'a, Result<Option<Record>>> {
+        Box::pin(async move {
+            let row = raw::query::<(Option<String>, String, i64)>(
+                "SELECT user_key, data, expires_at FROM loco_sessions WHERE id_hash = ?",
+            )
+            .portable()
+            .bind(sid)
+            .first()
+            .on(&self.db)
+            .await?;
+            let Some((user, data, expires_at)) = row else {
+                return Ok(None);
+            };
+            Ok(Some(Record {
+                user,
+                data: serde_json::from_str(&data)?,
+                expires_at,
+            }))
+        })
     }
 
-    async fn insert(&self, sid: &str, record: &Record) -> Result<()> {
-        insert(&self.db, sid, record).await
+    fn insert_boxed<'a>(&'a self, sid: &'a str, record: &'a Record) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { insert(&self.db, sid, record).await })
     }
 
-    async fn insert_restored(&self, sid: &str, record: &Record, series: &str) -> Result<bool> {
-        // One statement: the row exists only if the series still did when it
-        // ran, so a revoke cannot slip in between a check and the insert.
-        Ok(exec(
-            &self.db,
-            "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) SELECT ?, ?, ?, ? \
-             WHERE EXISTS (SELECT 1 FROM loco_remember_tokens WHERE series = ?)",
-            [
-                sid.into(),
-                record.user.as_deref().into(),
-                json(record)?,
-                record.expires_at.into(),
-                series.into(),
-            ],
-        )
-        .await?
-            > 0)
+    fn insert_restored_boxed<'a>(
+        &'a self,
+        sid: &'a str,
+        record: &'a Record,
+        series: &'a str,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            // One statement: the row exists only if the series still did when it
+            // ran, so a revoke cannot slip in between a check and the insert.
+            Ok(exec(
+                &self.db,
+                "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) SELECT ?, ?, ?, ? \
+                 WHERE EXISTS (SELECT 1 FROM loco_remember_tokens WHERE series = ?)",
+                [
+                    sid.into(),
+                    record.user.as_deref().into(),
+                    json(record)?,
+                    record.expires_at.into(),
+                    series.into(),
+                ],
+            )
+            .await?
+                > 0)
+        })
     }
 
-    async fn update(&self, sid: &str, record: &Record) -> Result<bool> {
-        update(&self.db, sid, record).await
+    fn update_boxed<'a>(&'a self, sid: &'a str, record: &'a Record) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move { update(&self.db, sid, record).await })
     }
 
-    async fn delete(&self, sid: &str) -> Result<()> {
-        delete(&self.db, sid).await
+    fn delete_boxed<'a>(&'a self, sid: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { delete(&self.db, sid).await })
     }
 
-    async fn revoke_user(&self, user: &str) -> Result<u64> {
-        if own::in_block_on(&self.db) {
-            return revoke(&self.db, user).await;
-        }
-        let txn = self.db.begin().await?;
-        let revoked = revoke(&txn, user).await?;
-        txn.commit().await?;
-        Ok(revoked)
+    fn revoke_user_boxed<'a>(&'a self, user: &'a str) -> BoxFuture<'a, Result<u64>> {
+        Box::pin(async move {
+            if own::in_block_on(&self.db) {
+                return revoke(&self.db, user).await;
+            }
+            let txn = self.db.begin().await?;
+            let revoked = revoke(&txn, user).await?;
+            txn.commit().await?;
+            Ok(revoked)
+        })
     }
 
-    async fn remember_get(&self, series: &str) -> Result<Option<Remember>> {
-        let row = raw::query::<(String, i64, i64, i64)>(
-            "SELECT user_key, generation, rotated_at, expires_at FROM loco_remember_tokens \
+    fn remember_get_boxed<'a>(
+        &'a self,
+        series: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Remember>>> {
+        Box::pin(async move {
+            let row = raw::query::<(String, i64, i64, i64)>(
+                "SELECT user_key, generation, rotated_at, expires_at FROM loco_remember_tokens \
              WHERE series = ?",
-        )
-        .portable()
-        .bind(series)
-        .first()
-        .on(&self.db)
-        .await?;
-        let Some((user, generation, rotated_at, expires_at)) = row else {
-            return Ok(None);
-        };
-        Ok(Some(Remember {
-            user,
-            generation,
-            rotated_at,
-            expires_at,
-        }))
+            )
+            .portable()
+            .bind(series)
+            .first()
+            .on(&self.db)
+            .await?;
+            let Some((user, generation, rotated_at, expires_at)) = row else {
+                return Ok(None);
+            };
+            Ok(Some(Remember {
+                user,
+                generation,
+                rotated_at,
+                expires_at,
+            }))
+        })
     }
 
-    async fn remember_insert(&self, series: &str, remember: &Remember) -> Result<()> {
-        remember_insert(&self.db, series, remember).await
+    fn remember_insert_boxed<'a>(
+        &'a self,
+        series: &'a str,
+        remember: &'a Remember,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { remember_insert(&self.db, series, remember).await })
     }
 
-    async fn remember_cas(
-        &self,
-        series: &str,
+    fn remember_cas_boxed<'a>(
+        &'a self,
+        series: &'a str,
         expected_generation: i64,
-        r: &Remember,
-    ) -> Result<bool> {
-        Ok(exec(
-            &self.db,
-            "UPDATE loco_remember_tokens SET generation = ?, rotated_at = ?, expires_at = ? \
+        r: &'a Remember,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            Ok(exec(
+                &self.db,
+                "UPDATE loco_remember_tokens SET generation = ?, rotated_at = ?, expires_at = ? \
              WHERE series = ? AND generation = ?",
-            [
-                r.generation.into(),
-                r.rotated_at.into(),
-                r.expires_at.into(),
-                series.into(),
-                expected_generation.into(),
-            ],
-        )
-        .await?
-            > 0)
+                [
+                    r.generation.into(),
+                    r.rotated_at.into(),
+                    r.expires_at.into(),
+                    series.into(),
+                    expected_generation.into(),
+                ],
+            )
+            .await?
+                > 0)
+        })
     }
 
-    async fn remember_delete(&self, series: &str) -> Result<()> {
-        remember_delete(&self.db, series).await
+    fn remember_delete_boxed<'a>(&'a self, series: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { remember_delete(&self.db, series).await })
     }
 
     /// Best effort when a write calls it (a failure is logged), so inside an
     /// app's block it runs in a savepoint: a failed purge cannot abort the
     /// block on Postgres.
-    async fn purge_expired(&self, now: i64) -> Result<u64> {
-        own::contained(&self.db, "session_purge", async || {
-            let mut deleted = 0;
-            for (table, key) in [
-                ("loco_sessions", "id_hash"),
-                ("loco_remember_tokens", "series"),
-            ] {
-                deleted += exec(
-                    &self.db,
-                    &format!(
-                        "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
+    fn purge_expired_boxed<'a>(&'a self, now: i64) -> BoxFuture<'a, Result<u64>> {
+        Box::pin(async move {
+            own::contained(&self.db, "session_purge", async || {
+                let mut deleted = 0;
+                for (table, key) in [
+                    ("loco_sessions", "id_hash"),
+                    ("loco_remember_tokens", "series"),
+                ] {
+                    deleted += exec(
+                        &self.db,
+                        &format!(
+                            "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
                          expires_at < ? LIMIT {PURGE_BATCH})"
-                    ),
-                    [now.into()],
-                )
-                .await?;
-            }
-            Ok(deleted)
+                        ),
+                        [now.into()],
+                    )
+                    .await?;
+                }
+                Ok(deleted)
+            })
+            .await
         })
-        .await
     }
 
     /// All or nothing: a sign-out never leaves the remember series alive
     /// while the session is gone, or the other way round. Inside an app's
     /// block the block is the transaction, as Rails' nested blocks join.
-    async fn apply(&self, ops: &[Op]) -> Result<()> {
-        if own::in_block_on(&self.db) {
-            for op in ops {
-                run(&self.db, op).await?;
+    fn apply_boxed<'a>(&'a self, ops: &'a [Op]) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            if own::in_block_on(&self.db) {
+                for op in ops {
+                    run(&self.db, op).await?;
+                }
+                return Ok(());
             }
-            return Ok(());
-        }
-        let txn = self.db.begin().await?;
-        for op in ops {
-            run(&txn, op).await?;
-        }
-        txn.commit().await?;
-        Ok(())
+            let txn = self.db.begin().await?;
+            for op in ops {
+                run(&txn, op).await?;
+            }
+            txn.commit().await?;
+            Ok(())
+        })
     }
 }

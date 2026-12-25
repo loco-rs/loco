@@ -27,7 +27,7 @@ Started POST /api/posts for 127.0.0.1 [req 5b0c..]
   Post Create (0.8ms) INSERT INTO ..  [..] ↳ src/controllers/posts.rs:31
   Enqueued NotifySubscribersJob (post 7)
 Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
-```
+``` Of a request that queues more than 200 jobs, `jobs` has the first 200 and `jobs_left_out` the number of the others.
 
 `json` writes the same facts as one object per line, for a log aggregator.
 
@@ -51,11 +51,11 @@ database:
 ```
 
 ```sql
-SELECT .. /*action:show,controller:posts,request_id:5b0c..*/
-SELECT .. /*job:NotifySubscribersJob,request_id:5b0c..*/
+SELECT .. /*action:show,controller:posts*/
+SELECT .. /*job:NotifySubscribersJob*/
 ```
 
-A job's statements carry the id of the request that queued it. The id makes each statement's text new, so with tags on the database keeps no prepared statements, as in Rails.
+To find the statements of one request, add `query_log_request_id: true`. The comment then ends with `request_id:5b0c..`, and a job's statements carry the id of the request that queued it. The id makes each statement's text new, so the database keeps no prepared statements, and queries take longer.
 
 ## 3. Export traces
 

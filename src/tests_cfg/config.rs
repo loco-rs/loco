@@ -79,6 +79,7 @@ pub fn get_database_config() -> config::Database {
     config::Database {
         strict_loading_by_default: false,
         query_log_tags: false,
+        query_log_request_id: false,
         uri: "sqlite::memory:".to_string(),
         enable_logging: false,
         min_connections: 1,

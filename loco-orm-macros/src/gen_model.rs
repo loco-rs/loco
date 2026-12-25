@@ -13,11 +13,10 @@ impl Generator<'_> {
             quote!(#krate::__private)
         };
         let (module, name) = (&self.module, &relation.name);
-        let run = match &relation.ensuring_owner_was {
-            Some((_, check)) => {
-                quote!(#p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check))
-            }
-            None => quote!(#p::run_dependent_async::<#module::#name, E>(self, db)),
+        let run = if let Some((_, check)) = &relation.ensuring_owner_was {
+            quote!(#p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check))
+        } else {
+            quote!(#p::run_dependent_async::<#module::#name, E>(self, db))
         };
         quote! {
             db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -527,15 +526,13 @@ impl Generator<'_> {
                 if *how == "destroy_async" {
                     return Some(self.dependent_async(relation));
                 }
-                Some(match &relation.through {
-                    Some(through) => quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
-                    },
-                    None => quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
-                    },
+                let run = relation.through.as_ref().map_or_else(
+                    || quote!(#p::run_dependent::<#module::#name, E>),
+                    |through| quote!(#p::run_dependent_through::<#module::#name, #module::#through, E>),
+                );
+                Some(quote! {
+                    db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                    #run(#p::Dependent::#variant, self, db).await?;
                 })
             })
             .chain(self.framework.as_ref().map(|root| {

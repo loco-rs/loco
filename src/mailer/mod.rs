@@ -232,15 +232,15 @@ pub trait Mailer {
         Self::deliver_email(
             ctx,
             &Email {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
             },
         )
         .await
@@ -256,15 +256,15 @@ pub trait Mailer {
         Self::mail_multi(
             ctx,
             &MultiEmail {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
                 ..Default::default()
             },
         )
@@ -296,15 +296,15 @@ pub trait Mailer {
         Self::deliver_now(
             ctx,
             &Email {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
             },
         )
         .await

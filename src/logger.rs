@@ -2,10 +2,11 @@
 
 mod fields;
 pub mod filter;
+pub(crate) mod late;
 mod lines;
 
 use std::{
-    io::Stdout,
+    io::{Stdout, Write as _},
     sync::{Arc, Once, OnceLock},
 };
 
@@ -21,7 +22,7 @@ use crate::{app::AppContext, environment::Environment};
 use crate::{
     app::Hooks,
     config,
-    instrumentation::format::{LocoFormat, Style},
+    instrumentation::format::{LocoFormat, LongLine, Style},
     Error, Result,
 };
 
@@ -252,6 +253,8 @@ fn colour() -> bool {
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
     filter::install(config.filter_parameters.as_deref());
     let mut layers: Vec<BoxedLayer> = extra.layers;
+    // An app's own layer reads a span's fields where it likes.
+    let ours = layers.is_empty();
     let logging = config.enable || config.file_appender.as_ref().is_some_and(|f| f.enable);
     if logging && let Some(path) = &extra.dev_log {
         layers.extend(dev_log_layer(path));
@@ -339,10 +342,18 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
                 spans: config.spans || matches!(config.format, Format::Rails),
             },
         );
-        tracing_subscriber::registry()
-            .with(layers)
-            .with(env_filter)
-            .init();
+        // A directive may ask for a span's fields; these name targets alone.
+        let late = ours
+            && env_filter
+                .to_string()
+                .parse::<tracing_subscriber::filter::Targets>()
+                .is_ok();
+        let subscriber = tracing_subscriber::registry().with(layers).with(env_filter);
+        if late {
+            subscriber.with(late::LateFields).init();
+        } else {
+            subscriber.init();
+        }
     }
     Ok(())
 }
@@ -474,46 +485,78 @@ pub fn init_layer<W2>(
 where
     W2: for<'writer> MakeWriter<'writer> + Sync + Send + 'static,
 {
+    let writer = Arc::new(match format {
+        Format::Pretty => filter::Filtered::pretty(make_writer),
+        _ => filter::Filtered::new(make_writer),
+    });
+    let long: LongLine = {
+        let writer = SharedWriter(Arc::clone(&writer));
+        Box::new(move |meta, line| {
+            // As the layer does with an error of its writer.
+            let _ = writer.make_writer_for(meta).write_all(line);
+        })
+    };
+    let writer = SharedWriter(writer);
     match format {
         Format::Compact => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
+            .with_writer(writer)
             .fmt_fields(filter::FilteredFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Plain,
             })
             .boxed(),
         Format::Pretty => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::pretty(make_writer))
+            .with_writer(writer)
             .pretty()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Plain,
             })
             .boxed(),
         Format::Json => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
+            .with_writer(writer)
             .json()
             .fmt_fields(fields::JsonObject)
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Json,
             })
             .boxed(),
         Format::Rails => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(filter::Filtered::new(make_writer))
-            .fmt_fields(filter::FilteredFields)
+            .with_writer(writer)
+            // Its lines are the event's own, and the request's block.
+            .fmt_fields(filter::NoFields)
             .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
+                long,
                 style: Style::Rails,
             })
             .boxed(),
+    }
+}
+
+/// A [`MakeWriter`] with two owners.
+struct SharedWriter<M>(Arc<M>);
+
+impl<'a, M: MakeWriter<'a>> MakeWriter<'a> for SharedWriter<M> {
+    type Writer = M::Writer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.0.make_writer()
+    }
+
+    fn make_writer_for(&'a self, meta: &tracing::Metadata<'_>) -> Self::Writer {
+        self.0.make_writer_for(meta)
     }
 }
 
@@ -675,6 +718,38 @@ mod tests {
     }
 
     #[test]
+    fn the_rails_log_formats_no_field_of_a_span() {
+        struct Counted(std::cell::Cell<usize>);
+        impl std::fmt::Debug for Counted {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.set(self.0.get() + 1);
+                f.write_str("counted")
+            }
+        }
+        let formatted = |formats: &[Format]| {
+            let writers = formats.iter().map(|_| BufferWriter::default());
+            let writers: Vec<_> = writers.collect();
+            let layers = formats.iter().zip(&writers);
+            let layers = layers.map(|(format, writer)| init_layer(writer.clone(), format, false));
+            let subscriber = tracing_subscriber::registry().with(layers.collect::<Vec<_>>());
+            let value = Counted(std::cell::Cell::default());
+            tracing::subscriber::with_default(subscriber, || {
+                let span = tracing::info_span!("s", ?value, late = tracing::field::Empty);
+                span.record("late", tracing::field::debug(&value));
+                span.in_scope(|| tracing::info!("said"));
+            });
+            let lines: Vec<_> = writers.iter().map(BufferWriter::contents).collect();
+            (value.0.get(), lines)
+        };
+        let (count, lines) = formatted(&[Format::Rails]);
+        assert_eq!((count, lines), (0, vec!["said\n".to_string()]));
+        // A log beside it still gets them.
+        let (count, lines) = formatted(&[Format::Rails, Format::Compact]);
+        assert_eq!(count, 2);
+        assert!(lines[1].contains("value=counted late=counted"), "{lines:?}");
+    }
+
+    #[test]
     fn test_init_layer_json_emits_json_object() {
         let output = capture_layer_output(&Format::Json);
         let trimmed = output.trim();
@@ -711,6 +786,20 @@ mod tests {
             "pretty format should render across multiple lines, got: {output}"
         );
         assert!(output.contains("hello world"), "output: {output}");
+    }
+
+    #[test]
+    fn a_request_line_of_any_length_is_written_whole_and_once() {
+        for length in [10, 100_000] {
+            let record = format!(r#"{{"event":"request","path":"/{}"}}"#, "a".repeat(length));
+            let writer = BufferWriter::default();
+            let layer = init_layer(writer.clone(), &Format::Json, false);
+            let subscriber = tracing_subscriber::registry().with(layer);
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::info!(target: "loco_rs::request", record = record.as_str());
+            });
+            assert_eq!(writer.contents(), format!("{record}\n"));
+        }
     }
 
     #[test]

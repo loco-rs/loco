@@ -291,8 +291,9 @@ impl EmailSender {
     async fn send(&self, msg: lettre::Message) -> Result<()> {
         match &self.transport {
             EmailTransport::Smtp(xp) => {
-                let limit = time_to_send(msg.formatted().len());
-                tokio::time::timeout(limit, xp.send(msg))
+                let raw = msg.formatted();
+                let limit = time_to_send(raw.len());
+                tokio::time::timeout(limit, xp.send_raw(msg.envelope(), &raw))
                     .await
                     .map_err(|_| {
                         Error::Message(format!(

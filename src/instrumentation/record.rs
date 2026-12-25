@@ -4,10 +4,13 @@ use std::{
     borrow::Cow,
     fmt::Write as _,
     io::Write as _,
+    net::IpAddr,
     panic::Location,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
+use chrono::{DateTime, Datelike as _, Timelike as _, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::scrub;
@@ -62,6 +65,48 @@ impl<'de> Deserialize<'de> for Millis {
     }
 }
 
+/// When a request was answered, in UTC to the microsecond.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
+pub struct Stamp(DateTime<Utc>);
+
+impl Stamp {
+    pub(super) fn now() -> Self {
+        Self(Utc::now())
+    }
+
+    /// `"2026-01-01T00:00:00.000000Z"`
+    fn write(self, out: &mut Vec<u8>) {
+        let at = self.0;
+        // A leap second is a nanosecond above 10^9.
+        let micros = at.nanosecond() % 1_000_000_000 / 1000;
+        let _ = write!(
+            out,
+            "\"{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{micros:06}Z\"",
+            at.year(),
+            at.month(),
+            at.day(),
+            at.hour(),
+            at.minute(),
+            at.second()
+        );
+    }
+}
+
+#[cfg(test)]
+impl Serialize for Stamp {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let text = self.0.to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+        serializer.serialize_str(&text)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::trivially_copy_pass_by_ref)] // what `skip_serializing_if` calls
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
 /// One statement a request sent.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct SqlEntry {
@@ -114,15 +159,15 @@ impl SqlEntry {
 #[derive(Debug, Default, Deserialize)]
 #[cfg_attr(test, derive(Serialize))]
 pub struct RequestRecord {
-    pub timestamp: String,
+    pub timestamp: Stamp,
     pub level: Cow<'static, str>,
     pub event: Cow<'static, str>,
     pub method: Cow<'static, str>,
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub remote_ip: Option<String>,
+    pub remote_ip: Option<IpAddr>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
+    pub request_id: Option<Arc<str>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controller: Option<Cow<'static, str>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,6 +187,9 @@ pub struct RequestRecord {
     pub sql: Vec<SqlEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<String>,
+    /// How many more jobs it queued than `jobs` lists.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub jobs_left_out: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,7 +223,8 @@ impl RequestRecord {
         let from = out.len();
         let mut line = Line { out };
         line.out.push(b'{');
-        line.plain("timestamp", &self.timestamp)?;
+        line.name("timestamp");
+        self.timestamp.write(line.out);
         line.plain("level", &self.level)?;
         line.plain("event", &self.event)?;
         match &self.method {
@@ -211,6 +260,9 @@ impl RequestRecord {
         }
         if !self.jobs.is_empty() {
             line.text("jobs", &self.jobs)?;
+        }
+        if self.jobs_left_out > 0 {
+            line.plain("jobs_left_out", &self.jobs_left_out)?;
         }
         if !self.mails.is_empty() {
             line.text("mails", &self.mails)?;
@@ -270,6 +322,9 @@ impl RequestRecord {
         for job in &self.jobs {
             let _ = writeln!(out, "  Enqueued {job}");
         }
+        if self.jobs_left_out > 0 {
+            let _ = writeln!(out, "  .. {} more jobs", self.jobs_left_out);
+        }
         for mail in &self.mails {
             let _ = writeln!(out, "  {mail}");
         }
@@ -315,7 +370,7 @@ impl RequestRecord {
             }
         );
         if !self.jobs.is_empty() {
-            let _ = write!(out, " | Jobs: {}", self.jobs.len());
+            let _ = write!(out, " | Jobs: {}", self.jobs.len() + self.jobs_left_out);
         }
         out.push(')');
         out
@@ -323,7 +378,7 @@ impl RequestRecord {
 }
 
 /// The names a record's line has, also those of its statements.
-pub(crate) const FIELDS: [&str; 29] = [
+pub(crate) const FIELDS: [&str; 30] = [
     "timestamp",
     "level",
     "event",
@@ -342,6 +397,7 @@ pub(crate) const FIELDS: [&str; 29] = [
     "queries",
     "sql",
     "jobs",
+    "jobs_left_out",
     "mails",
     "error",
     "error_details",
@@ -434,7 +490,7 @@ mod tests {
             ..SqlEntry::default()
         };
         let mut record = RequestRecord {
-            timestamp: "2026-01-01T00:00:00.000000Z".into(),
+            timestamp: Stamp("2026-01-02T03:04:05.000067Z".parse().unwrap()),
             level: "INFO".into(),
             event: "request".into(),
             method: "GET".into(),
@@ -482,7 +538,7 @@ mod tests {
         let record = RequestRecord {
             method: "PATCH".into(),
             path: "/api/posts/7".into(),
-            remote_ip: Some("10.0.0.4".into()),
+            remote_ip: Some([10, 0, 0, 4].into()),
             request_id: Some("4f1c".into()),
             controller: Some("api/posts".into()),
             action: Some("update".into()),

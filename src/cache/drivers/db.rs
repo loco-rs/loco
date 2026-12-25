@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-use async_trait::async_trait;
+use futures_util::future::BoxFuture;
 use loco_orm::{raw, Db, Dialect};
 
 use super::CacheDriver;
@@ -253,67 +253,116 @@ impl Database {
     }
 }
 
-#[async_trait]
 impl CacheDriver for Database {
-    async fn ping(&self) -> CacheResult<()> {
-        // Not `Db::ping`, which always takes a pooled connection: inside a
-        // block on a one-connection pool there is none to take.
-        self.ensure_table().await?;
-        raw::query::<(i64,)>("SELECT 1").one().on(&self.db).await?;
-        Ok(())
+    own::boxed_methods! {
+        fn ping[]() -> CacheResult<()> = ping_boxed;
+        fn contains_key['a](key: &'a str) -> CacheResult<bool> = contains_key_boxed;
+        fn get['a](key: &'a str) -> CacheResult<Option<String>> = get_boxed;
+        fn insert['a, 'b](key: &'a str, value: &'b str) -> CacheResult<()> = insert_boxed;
+        fn insert_with_expiry['a, 'b](
+            key: &'a str, value: &'b str, duration: Duration
+        ) -> CacheResult<()> = insert_with_expiry_boxed;
+        fn remove['a](key: &'a str) -> CacheResult<()> = remove_boxed;
+        fn clear[]() -> CacheResult<()> = clear_boxed;
+        fn increment['a](
+            key: &'a str, delta: i64, ttl_on_create: Option<Duration>
+        ) -> CacheResult<i64> = increment_boxed;
+        fn try_lock['a, 'b](key: &'a str, token: &'b str, ttl: Duration) -> CacheResult<bool>
+            = try_lock_boxed;
+        fn extend_lock['a, 'b](key: &'a str, token: &'b str, ttl: Duration) -> CacheResult<bool>
+            = extend_lock_boxed;
+        fn unlock['a, 'b](key: &'a str, token: &'b str) -> CacheResult<bool> = unlock_boxed;
     }
 
-    async fn contains_key(&self, key: &str) -> CacheResult<bool> {
-        Ok(self.get(key).await?.is_some())
+    fn clock(&self) -> Option<&Clock> {
+        Some(&self.clock)
+    }
+}
+
+/// The bodies of the methods above.
+impl Database {
+    fn ping_boxed<'a>(&'a self) -> BoxFuture<'a, CacheResult<()>> {
+        Box::pin(async move {
+            // Not `Db::ping`, which always takes a pooled connection: inside a
+            // block on a one-connection pool there is none to take.
+            self.ensure_table().await?;
+            raw::query::<(i64,)>("SELECT 1").one().on(&self.db).await?;
+            Ok(())
+        })
     }
 
-    async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        self.ensure_table().await?;
-        let value = self
-            .fetch_value(
-                &format!(
-                    "SELECT value FROM {TABLE} WHERE \"key\" = ? \
+    fn contains_key_boxed<'a>(&'a self, key: &'a str) -> BoxFuture<'a, CacheResult<bool>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            // Not the value: it may be large.
+            let found = raw::query::<(i64,)>(&format!(
+            "SELECT 1 FROM {TABLE} WHERE \"key\" = ? AND (expires_at IS NULL OR expires_at > ?)"
+        ))
+            .portable()
+            .bind(key.to_string())
+            .bind(self.now_ms())
+            .first()
+            .on(&self.db)
+            .await;
+            Ok(self.failed_if_err(found)?.is_some())
+        })
+    }
+
+    fn get_boxed<'a>(&'a self, key: &'a str) -> BoxFuture<'a, CacheResult<Option<String>>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            let value = self
+                .fetch_value(
+                    &format!(
+                        "SELECT value FROM {TABLE} WHERE \"key\" = ? \
                      AND (expires_at IS NULL OR expires_at > ?)"
-                ),
-                vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
+                    ),
+                    vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
+                )
+                .await?;
+            value
+                .map(|value| {
+                    String::from_utf8(value).map_err(|e| CacheError::Deserialization(e.to_string()))
+                })
+                .transpose()
+        })
+    }
+
+    fn insert_boxed<'a>(&'a self, key: &'a str, value: &'a str) -> BoxFuture<'a, CacheResult<()>> {
+        Box::pin(async move { self.put(key, value, None).await })
+    }
+
+    fn insert_with_expiry_boxed<'a>(
+        &'a self,
+        key: &'a str,
+        value: &'a str,
+        duration: Duration,
+    ) -> BoxFuture<'a, CacheResult<()>> {
+        Box::pin(async move {
+            let ttl = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
+            self.put(key, value, Some(self.now_ms().saturating_add(ttl)))
+                .await
+        })
+    }
+
+    fn remove_boxed<'a>(&'a self, key: &'a str) -> BoxFuture<'a, CacheResult<()>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            self.exec(
+                &format!("DELETE FROM {TABLE} WHERE \"key\" = ?"),
+                vec![Arg::Text(key.to_string())],
             )
             .await?;
-        value
-            .map(|value| {
-                String::from_utf8(value).map_err(|e| CacheError::Deserialization(e.to_string()))
-            })
-            .transpose()
+            Ok(())
+        })
     }
 
-    async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
-        self.put(key, value, None).await
-    }
-
-    async fn insert_with_expiry(
-        &self,
-        key: &str,
-        value: &str,
-        duration: Duration,
-    ) -> CacheResult<()> {
-        let ttl = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
-        self.put(key, value, Some(self.now_ms().saturating_add(ttl)))
-            .await
-    }
-
-    async fn remove(&self, key: &str) -> CacheResult<()> {
-        self.ensure_table().await?;
-        self.exec(
-            &format!("DELETE FROM {TABLE} WHERE \"key\" = ?"),
-            vec![Arg::Text(key.to_string())],
-        )
-        .await?;
-        Ok(())
-    }
-
-    async fn clear(&self) -> CacheResult<()> {
-        self.ensure_table().await?;
-        self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
-        Ok(())
+    fn clear_boxed<'a>(&'a self) -> BoxFuture<'a, CacheResult<()>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
+            Ok(())
+        })
     }
 
     /// Atomic: one `INSERT ... ON CONFLICT ("key") DO UPDATE ... RETURNING`
@@ -331,52 +380,53 @@ impl CacheDriver for Database {
     /// (and, on `SQLite`, a sum that overflows), so the statement then
     /// returns no row; that is reported as `NotAnInteger`. Postgres raises
     /// on a `bigint` overflow instead, which maps to the same error.
-    async fn increment(
-        &self,
-        key: &str,
+    fn increment_boxed<'a>(
+        &'a self,
+        key: &'a str,
         delta: i64,
         ttl_on_create: Option<Duration>,
-    ) -> CacheResult<i64> {
-        self.ensure_table().await?;
-        let now = self.now_ms();
-        let expires_at = ttl_on_create.map(|ttl| now.saturating_add(millis(ttl)));
-        let expired = format!(
-            "({TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= excluded.created_at)"
-        );
-        let mut values = vec![
-            Arg::Text(key.to_string()),
-            Arg::Bytes(delta.to_string().into_bytes()),
-            Arg::OptInt(expires_at),
-            Arg::Int(now),
-            Arg::Int(delta),
-        ];
-        let (sum, is_integer) = if self.is_postgres() {
-            // `{0,1}` and not `?`: a portable statement turns every `?`
-            // into a placeholder.
-            (
-                format!(
+    ) -> BoxFuture<'a, CacheResult<i64>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            let now = self.now_ms();
+            let expires_at = ttl_on_create.map(|ttl| now.saturating_add(millis(ttl)));
+            let expired = format!(
+                "({TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= excluded.created_at)"
+            );
+            let mut values = vec![
+                Arg::Text(key.to_string()),
+                Arg::Bytes(delta.to_string().into_bytes()),
+                Arg::OptInt(expires_at),
+                Arg::Int(now),
+                Arg::Int(delta),
+            ];
+            let (sum, is_integer) = if self.is_postgres() {
+                // `{0,1}` and not `?`: a portable statement turns every `?`
+                // into a placeholder.
+                (
+                    format!(
                     "convert_to((convert_from({TABLE}.value, 'UTF8')::bigint + ?)::text, 'UTF8')"
                 ),
-                format!("convert_from({TABLE}.value, 'UTF8') ~ '^-{{0,1}}[0-9]+$'"),
-            )
-        } else {
-            // `SQLite` casts any text to an integer (`'abc'` is 0) and turns
-            // an overflowing sum into a float, so both are checked: the text
-            // must survive the round trip, and the sum must stay an integer.
-            values.push(Arg::Int(delta));
-            let int = format!("CAST(CAST({TABLE}.value AS TEXT) AS INTEGER)");
-            (
-                format!("CAST(CAST({int} + ? AS TEXT) AS BLOB)"),
-                format!(
-                    "(CAST({int} AS TEXT) = CAST({TABLE}.value AS TEXT) \
+                    format!("convert_from({TABLE}.value, 'UTF8') ~ '^-{{0,1}}[0-9]+$'"),
+                )
+            } else {
+                // `SQLite` casts any text to an integer (`'abc'` is 0) and turns
+                // an overflowing sum into a float, so both are checked: the text
+                // must survive the round trip, and the sum must stay an integer.
+                values.push(Arg::Int(delta));
+                let int = format!("CAST(CAST({TABLE}.value AS TEXT) AS INTEGER)");
+                (
+                    format!("CAST(CAST({int} + ? AS TEXT) AS BLOB)"),
+                    format!(
+                        "(CAST({int} AS TEXT) = CAST({TABLE}.value AS TEXT) \
                      AND typeof({int} + ?) = 'integer')"
-                ),
-            )
-        };
-        let row = self
-            .fetch_value(
-                &format!(
-                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+                    ),
+                )
+            };
+            let row = self
+                .fetch_value(
+                    &format!(
+                        "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                  VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
                  value = CASE WHEN {expired} THEN excluded.value ELSE {sum} END, \
                  expires_at = CASE WHEN {expired} THEN excluded.expires_at \
@@ -384,38 +434,39 @@ impl CacheDriver for Database {
                  created_at = CASE WHEN {expired} THEN excluded.created_at \
                  ELSE {TABLE}.created_at END \
                  WHERE {expired} OR {is_integer} RETURNING value"
-                ),
-                values,
-            )
-            .await
-            .map_err(|err| {
-                // Postgres: `bigint out of range` (22003), a value past 19 digits
-                // (22P02), or a value that is not UTF-8 text (22021).
-                let message = err.to_string();
-                let code = match &err {
-                    loco_orm::Error::Database(e) => e.code.as_deref(),
-                    _ => None,
-                };
-                if matches!(
-                    err,
-                    loco_orm::Error::ValueOutOfRange { .. }
-                        | loco_orm::Error::InvalidText { .. }
-                        | loco_orm::Error::UnstorableValue { .. }
-                ) || matches!(code, Some("22003" | "22P02"))
-                    || message.contains("out of range")
-                    || message.contains("invalid input syntax")
-                {
-                    CacheError::NotAnInteger(key.to_string())
-                } else {
-                    CacheError::Database(err)
-                }
-            })?;
-        let value = row
-            .and_then(|value| String::from_utf8(value).ok())
-            .and_then(|text| text.parse::<i64>().ok())
-            .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
-        self.sweep_if_due().await;
-        Ok(value)
+                    ),
+                    values,
+                )
+                .await
+                .map_err(|err| {
+                    // Postgres: `bigint out of range` (22003), a value past 19 digits
+                    // (22P02), or a value that is not UTF-8 text (22021).
+                    let message = err.to_string();
+                    let code = match &err {
+                        loco_orm::Error::Database(e) => e.code.as_deref(),
+                        _ => None,
+                    };
+                    if matches!(
+                        err,
+                        loco_orm::Error::ValueOutOfRange { .. }
+                            | loco_orm::Error::InvalidText { .. }
+                            | loco_orm::Error::UnstorableValue { .. }
+                    ) || matches!(code, Some("22003" | "22P02"))
+                        || message.contains("out of range")
+                        || message.contains("invalid input syntax")
+                    {
+                        CacheError::NotAnInteger(key.to_string())
+                    } else {
+                        CacheError::Database(err)
+                    }
+                })?;
+            let value = row
+                .and_then(|value| String::from_utf8(value).ok())
+                .and_then(|text| text.parse::<i64>().ok())
+                .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
+            self.sweep_if_due().await;
+            Ok(value)
+        })
     }
 
     /// Atomic: one `INSERT ... ON CONFLICT ("key") DO UPDATE ... WHERE`
@@ -425,74 +476,92 @@ impl CacheDriver for Database {
     /// `rows_affected` is 0. The primary key plus the row lock (Postgres) or
     /// the single writer (`SQLite`) make this exclusive across every process
     /// that shares the database.
-    async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        self.ensure_table().await?;
-        let now = self.now_ms();
-        let acquired = self
-            .exec(
-                &format!(
-                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+    fn try_lock_boxed<'a>(
+        &'a self,
+        key: &'a str,
+        token: &'a str,
+        ttl: Duration,
+    ) -> BoxFuture<'a, CacheResult<bool>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            let now = self.now_ms();
+            let acquired = self
+                .exec(
+                    &format!(
+                        "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                      VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
                      value = excluded.value, expires_at = excluded.expires_at, \
                      created_at = excluded.created_at \
                      WHERE {TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= ?"
-                ),
-                vec![
-                    Arg::Text(key.to_string()),
-                    Arg::Bytes(token.as_bytes().to_vec()),
-                    Arg::Int(now.saturating_add(millis(ttl))),
-                    Arg::Int(now),
-                    Arg::Int(now),
-                ],
-            )
-            .await?
-            == 1;
-        self.sweep_if_due().await;
-        Ok(acquired)
+                    ),
+                    vec![
+                        Arg::Text(key.to_string()),
+                        Arg::Bytes(token.as_bytes().to_vec()),
+                        Arg::Int(now.saturating_add(millis(ttl))),
+                        Arg::Int(now),
+                        Arg::Int(now),
+                    ],
+                )
+                .await?
+                == 1;
+            self.sweep_if_due().await;
+            Ok(acquired)
+        })
     }
 
     /// Compare-and-expire in one `UPDATE`: the row changes only while it
     /// still holds this token and has not expired.
-    async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        self.ensure_table().await?;
-        let now = self.now_ms();
-        Ok(self
-            .exec(
-                &format!(
-                    "UPDATE {TABLE} SET expires_at = ? \
+    fn extend_lock_boxed<'a>(
+        &'a self,
+        key: &'a str,
+        token: &'a str,
+        ttl: Duration,
+    ) -> BoxFuture<'a, CacheResult<bool>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            let now = self.now_ms();
+            Ok(self
+                .exec(
+                    &format!(
+                        "UPDATE {TABLE} SET expires_at = ? \
                      WHERE \"key\" = ? AND value = ? AND expires_at > ?"
-                ),
-                vec![
-                    Arg::Int(now.saturating_add(millis(ttl))),
-                    Arg::Text(key.to_string()),
-                    Arg::Bytes(token.as_bytes().to_vec()),
-                    Arg::Int(now),
-                ],
-            )
-            .await?
-            == 1)
+                    ),
+                    vec![
+                        Arg::Int(now.saturating_add(millis(ttl))),
+                        Arg::Text(key.to_string()),
+                        Arg::Bytes(token.as_bytes().to_vec()),
+                        Arg::Int(now),
+                    ],
+                )
+                .await?
+                == 1)
+        })
     }
 
     /// Compare-and-delete in one `DELETE`: the row goes only while it still
     /// holds this token and has not expired, so a late release can never
     /// remove the lock of whoever took over.
-    async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
-        self.ensure_table().await?;
-        Ok(self
-            .exec(
-                &format!("DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"),
-                vec![
-                    Arg::Text(key.to_string()),
-                    Arg::Bytes(token.as_bytes().to_vec()),
-                    Arg::Int(self.now_ms()),
-                ],
-            )
-            .await?
-            == 1)
-    }
-
-    fn clock(&self) -> Option<&Clock> {
-        Some(&self.clock)
+    fn unlock_boxed<'a>(
+        &'a self,
+        key: &'a str,
+        token: &'a str,
+    ) -> BoxFuture<'a, CacheResult<bool>> {
+        Box::pin(async move {
+            self.ensure_table().await?;
+            Ok(self
+                .exec(
+                    &format!(
+                        "DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"
+                    ),
+                    vec![
+                        Arg::Text(key.to_string()),
+                        Arg::Bytes(token.as_bytes().to_vec()),
+                        Arg::Int(self.now_ms()),
+                    ],
+                )
+                .await?
+                == 1)
+        })
     }
 }
 
@@ -523,6 +592,20 @@ mod tests {
             .await
             .unwrap()
             .0
+    }
+
+    #[tokio::test]
+    async fn contains_key_does_not_read_the_value() {
+        let (cache, _tree) = sqlite().await;
+        cache.insert("key", "loco").await.unwrap();
+        // Bytes that no value of ours can be: reading them back is an error.
+        raw::execute(&format!("UPDATE {TABLE} SET value = x'ff'"))
+            .run()
+            .on(&cache.db)
+            .await
+            .unwrap();
+        assert!(cache.get("key").await.is_err());
+        assert!(cache.contains_key("key").await.unwrap());
     }
 
     /// The same behaviors the in-memory and Redis drivers are tested for.

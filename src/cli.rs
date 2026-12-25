@@ -51,7 +51,6 @@ use std::path::PathBuf;
 use std::process::exit;
 
 use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
-#[cfg(any(debug_assertions, loco_db))]
 use crate::config::Config;
 #[cfg(debug_assertions)]
 use crate::controller;
@@ -67,12 +66,18 @@ use crate::{
     logger, task, Error,
 };
 
+fn environment_help() -> String {
+    #[cfg(all(test, debug_assertions))]
+    tests::BUILT.set(tests::BUILT.get() + 1);
+    format!("Specify the environment [default: {DEFAULT_ENVIRONMENT}]")
+}
+
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
 struct Playground {
     /// Specify the environment
-    #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
+    #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
 }
 
@@ -88,7 +93,7 @@ struct Cli {
     output: OutputArgs,
 
     /// Specify the environment
-    #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
+    #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
 
     /// Allow a command that writes to run in production.
@@ -2861,6 +2866,20 @@ mod tests {
     use super::*;
     use clap::Parser;
     use rstest::rstest;
+
+    thread_local! {
+        /// How often this thread built the tree of commands.
+        pub(super) static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn the_tree_of_commands_is_built_once_per_run() {
+        for line in ["app routes", "app db:migrate", "app no-such-command"] {
+            let before = BUILT.get();
+            let _ = super::parse(line.split(' ').map(Into::into));
+            assert_eq!(BUILT.get() - before, 1, "{line}");
+        }
+    }
 
     /// Redis is reached at the first use, so its errors come from there.
     #[cfg(feature = "redis")]

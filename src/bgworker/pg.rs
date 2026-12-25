@@ -1,4 +1,6 @@
 /// Postgres based background job queue provider
+mod notify;
+
 use std::time::Duration;
 
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
@@ -26,7 +28,6 @@ use std::fmt::Write;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
-use ulid::Ulid;
 
 /// `Driver` implementation delegating to the Postgres-specific
 /// `dequeue`/`complete_job`/`fail_job` free functions below.
@@ -141,6 +142,8 @@ pub struct PgQueue {
     pub token: CancellationToken,
     /// Rouses the workers of `registry`.
     wake: process::Wake,
+    /// Tells other processes about new jobs, unless turned off.
+    notices: Option<notify::Notices>,
     /// The queue's table, known once the tables exist.
     table: tokio::sync::OnceCell<QueueTable>,
     /// The app's pools whose database the queue is in, or is not.
@@ -309,8 +312,11 @@ impl QueueProvider for PgQueue {
         Ok(Some(ids))
     }
 
-    fn jobs_added(&self, count: usize) {
+    fn jobs_added(&self, count: usize, tags: Option<&[String]>) {
         self.wake.jobs(count);
+        if let Some(notices) = &self.notices {
+            notices.added(count, tags);
+        }
     }
 
     fn prepare(&self, job: &mut NewJob) -> Result<()> {
@@ -378,6 +384,13 @@ impl QueueProvider for PgQueue {
                 }
             });
         }
+        // The listener stops with the workers, also when this future is dropped.
+        let stop = self.token.child_token();
+        let _stop = stop.clone().drop_guard();
+        let listener = self.notices.clone().map(|notices| {
+            let workers = self.run_opts.num_workers as usize;
+            logins().spawn(notices.listen(tags.clone(), workers, self.wake.clone(), stop.clone()))
+        });
         // The heartbeat has a connection of its own: the jobs may be using all of the pool.
         let options = self.pool.connect_options();
         let beats = move || {
@@ -391,7 +404,7 @@ impl QueueProvider for PgQueue {
         let start = move |token: &CancellationToken, process| {
             registry.run::<PgDriver>(&self.pool, &self.run_opts, token, &tags, Some(&process))
         };
-        process::supervise(
+        let ran = process::supervise(
             PgProcesses(self.pool.clone()),
             beats,
             &self.run_opts.process,
@@ -399,7 +412,12 @@ impl QueueProvider for PgQueue {
             &self.token,
             start,
         )
-        .await
+        .await;
+        stop.cancel();
+        if let Some(listener) = listener {
+            let _ = listener.await;
+        }
+        ran
     }
 
     async fn setup(&self) -> Result<()> {
@@ -939,7 +957,7 @@ pub async fn enqueue_unique(
             debug!(job_id = %id, job_name = %name, key, "Unique job already queued");
             return Ok(id);
         }
-        let id = Ulid::new().to_string();
+        let id = super::new_job_id();
         let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
             "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key, \
              status) VALUES ($1, $2, $3, NOW(), $4, $5, $6, 'ready') ON CONFLICT (name, unique_key) \
@@ -985,7 +1003,7 @@ pub async fn enqueue(
     #[allow(clippy::cast_possible_truncation)]
     let interval_ms: Option<i64> = interval.map(|i| i.as_millis() as i64);
 
-    let id = Ulid::new().to_string();
+    let id = super::new_job_id();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, "Enqueueing job");
     let insert = || {
         // The id is this call's own, so the row can only be there when this statement put it there.
@@ -1065,13 +1083,13 @@ pub async fn enqueue_batch(
         );
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
-            let id = Ulid::new().to_string();
-            b.push_bind(id.clone())
-                .push_bind(data.clone())
-                .push_bind(name.to_string())
+            let id = super::new_job_id();
+            b.push_bind(&id)
+                .push_bind(data)
+                .push_bind(name)
                 .push_bind(timestamp(run_at))
                 .push_bind(None::<i64>)
-                .push_bind(tags_json.clone())
+                .push_bind(&tags_json)
                 .push_bind(priority.unwrap_or(0))
                 .push("'ready'");
             ids.push(id);
@@ -1551,6 +1569,9 @@ async fn build_provider(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) 
     let registry = JobRegistry::new();
     let token = CancellationToken::new(); // Create the token
     Ok(PgQueue {
+        notices: qcfg
+            .enable_listen_notify
+            .then(|| notify::Notices::new(pool.clone())),
         pool,
         wake: registry.wake(),
         registry: Arc::new(tokio::sync::Mutex::new(registry)),
@@ -1673,6 +1694,7 @@ mod tests {
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
+            enable_listen_notify: true,
         };
         let queue = create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
@@ -1698,6 +1720,7 @@ mod tests {
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
+            enable_listen_notify: true,
         };
         let before = create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
@@ -1923,6 +1946,7 @@ mod tests {
                 .connect_lazy(&format!("postgres://nobody@127.0.0.1:{port}/none"))
                 .unwrap(),
             wake: process::Wake::default(),
+            notices: None,
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,
@@ -2090,6 +2114,7 @@ mod tests {
             .await
             .expect("batch enqueue");
         assert_eq!(ids.len(), count);
+        assert!(ids.is_sorted(), "jobs of one time run in id order");
         assert_eq!(
             ids.iter().collect::<std::collections::HashSet<_>>().len(),
             count,
@@ -2564,6 +2589,7 @@ mod tests {
                 interval_seconds: 30,
             }),
             retention: None,
+            enable_listen_notify: true,
         };
 
         let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
@@ -2593,6 +2619,7 @@ mod tests {
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
+            enable_listen_notify: true,
         };
 
         let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
@@ -2610,6 +2637,7 @@ mod tests {
             apps: SameDatabase::default(),
             pool: pool.clone(),
             wake: process::Wake::default(),
+            notices: None,
             registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
             run_opts: RunOpts {
                 num_workers: 1,
