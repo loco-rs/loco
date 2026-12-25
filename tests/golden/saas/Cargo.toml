@@ -41,7 +41,7 @@ chrono = { version = "0.4", features = ["serde"] }
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }
 include_dir = { version = "0.7" }
 # view engine i18n
-fluent-templates = { version = "0.15", features = ["tera"] }
+fluent-templates = { version = "0.15", default-features = false, features = ["macros", "tera", "walkdir"] }
 unic-langid = { version = "0.9" }
 # /view engine
 axum-extra = { version = "0.10", features = ["form"] }
