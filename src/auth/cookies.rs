@@ -28,7 +28,7 @@
 //! stops being accepted at a server-chosen time no matter what the browser
 //! does with `Max-Age`. The session and the OAuth state cookie use them.
 
-use std::sync::OnceLock;
+use std::{cell::RefCell, sync::OnceLock};
 
 use axum::{
     extract::{FromRef, FromRequestParts},
@@ -94,6 +94,62 @@ pub fn key(ctx: &AppContext) -> Result<Key> {
 /// In production, when `auth.session.secret` is unset, public, or too easy to
 /// guess.
 pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
+    LAST_KEY
+        .try_with(|last| {
+            if let Some(key) = last
+                .borrow()
+                .as_ref()
+                .and_then(|l| l.get(config, environment))
+            {
+                return Ok(key);
+            }
+            let key = checked_key(config, environment)?;
+            *last.borrow_mut() = Some(LastKey::new(config, environment, key.clone()));
+            Ok(key)
+        })
+        // The thread is ending.
+        .unwrap_or_else(|_| checked_key(config, environment))
+}
+
+thread_local! {
+    /// The key this thread made last. Requests ask for the same one each
+    /// time, and checking the secret and hashing it costs more than the rest
+    /// of reading a cookie. A refused secret is checked again every time.
+    static LAST_KEY: RefCell<Option<LastKey>> = const { RefCell::new(None) };
+}
+
+/// A key and everything it was decided from.
+struct LastKey {
+    secret: Option<String>,
+    production: bool,
+    development_secrets: crate::config::DevelopmentSecrets,
+    key: Key,
+}
+
+impl LastKey {
+    fn new(config: &Config, environment: &Environment, key: Key) -> Self {
+        Self {
+            secret: configured_secret(config).map(str::to_string),
+            production: *environment == Environment::Production,
+            development_secrets: config.development_secrets.clone(),
+            key,
+        }
+    }
+
+    fn get(&self, config: &Config, environment: &Environment) -> Option<Key> {
+        (self.secret.as_deref() == configured_secret(config)
+            && self.production == (*environment == Environment::Production)
+            && self.development_secrets == config.development_secrets)
+            .then(|| self.key.clone())
+    }
+}
+
+fn configured_secret(config: &Config) -> Option<&str> {
+    session_config(config).and_then(|s| s.secret.as_deref())
+}
+
+/// The key for `config`, once its secret is found good enough.
+fn checked_key(config: &Config, environment: &Environment) -> Result<Key> {
     static WARNED: OnceLock<()> = OnceLock::new();
     if *environment == Environment::Production
         && let Some(problem) = crate::config::session_secret_problem(config)
@@ -109,10 +165,9 @@ pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
         });
         return Ok(derive_key(DEV_SESSION_SECRET));
     }
-    let secret = session_config(config)
-        .and_then(|s| s.secret.as_deref())
-        .unwrap_or(DEV_SESSION_SECRET);
-    Ok(derive_key(secret))
+    Ok(derive_key(
+        configured_secret(config).unwrap_or(DEV_SESSION_SECRET),
+    ))
 }
 
 fn is_https(config: &Config) -> bool {
@@ -634,6 +689,48 @@ pub(crate) mod tests {
             ..Default::default()
         });
         assert!(key_for(&config, &Environment::Production).is_ok());
+    }
+
+    #[test]
+    fn the_key_is_made_once_and_again_for_another_secret() {
+        let config = |secret: &str| {
+            let mut config = crate::tests_cfg::config::test_config();
+            config.auth = Some(crate::config::Auth {
+                session: Some(SessionConfig {
+                    secret: Some(secret.to_string()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            config
+        };
+        let key = |config: &Config| key_for(config, &Environment::Production);
+        let first = config("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO");
+        let second = config("Zp4Wc8Yt1Rk6Vb3Nm9Hs2Jd7Lf5Gx0QaUeIo");
+        assert!(key(&first).unwrap() == derive_key("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO"));
+
+        let again = allocation_counter::measure(|| {
+            key(&first).unwrap();
+        });
+        assert_eq!(again.count_total, 0);
+
+        assert!(key(&second).unwrap() == derive_key("Zp4Wc8Yt1Rk6Vb3Nm9Hs2Jd7Lf5Gx0QaUeIo"));
+        // Good for development only: what was kept does not let it through.
+        let weak = config("short");
+        assert!(key_for(&weak, &Environment::Development).is_ok());
+        assert!(key(&weak).is_err());
+        // The same secret, found in the development config as well.
+        assert!(key(&first).is_ok());
+        let folder = tree_fs::TreeBuilder::default()
+            .add(
+                "development.yaml",
+                "auth:\n  session:\n    secret: kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO\n",
+            )
+            .create()
+            .unwrap();
+        let mut shared = first;
+        shared.development_secrets = crate::config::DevelopmentSecrets::in_folder(&folder.root);
+        assert!(key(&shared).is_err());
     }
 
     #[test]
