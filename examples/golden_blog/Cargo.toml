@@ -40,12 +40,3 @@ lto = "off"
 
 [profile.dev.package."*"]
 debug = false
-
-# The overrides of a generated app: without them an unoptimised poll of nested
-# futures can overflow a 2 MiB thread stack.
-[profile.dev.package.loco-orm]
-opt-level = 1
-[profile.dev.package.loco-core]
-opt-level = 1
-[profile.dev.package.loco-rs]
-opt-level = 1

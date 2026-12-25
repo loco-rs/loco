@@ -97,6 +97,17 @@ fn test_optimised_dependencies_build_without_lto() {
     assertion::toml::assert_path_value_eq_string(&content, &["profile", "dev", "lto"], "off");
 }
 
+/// These are the crates a first build waits for the longest.
+#[test]
+fn test_the_framework_builds_unoptimised_in_development() {
+    let generator = run_generator(true, &[]);
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    let packages = content["profile"]["dev"]["package"].as_table().unwrap();
+    for name in ["loco-orm", "loco-core", "loco-rs", "libsqlite3-sys"] {
+        assert!(!packages.contains_key(name), "{name}");
+    }
+}
+
 #[test]
 fn test_cache_block_is_present() {
     let generator = run_generator(false, &[]);
@@ -104,4 +115,17 @@ fn test_cache_block_is_present() {
         let content = assertion::yaml::load(generator.path(config_file));
         assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
     }
+}
+
+/// The two framework crates take twice as long as one unit, and the app waits
+/// for them.
+#[test]
+fn test_release_dependencies_build_as_one_unit() {
+    let generator = run_generator(true, &[]);
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    let packages = &content["profile"]["release"]["package"];
+    let units = |name: &str| packages[name]["codegen-units"].as_integer();
+    assert_eq!(units("*"), Some(1));
+    assert_eq!(units("loco-orm"), Some(16));
+    assert_eq!(units("loco-core"), Some(16));
 }
