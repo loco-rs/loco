@@ -97,12 +97,14 @@ impl ErrorSink for LogSink {
     }
 }
 
+type Sinks = Arc<[Arc<dyn ErrorSink>]>;
+
 /// `ctx.errors`: clones share their sinks.
 #[derive(Clone)]
 pub struct ErrorReporter {
     enabled: Arc<[String]>,
     /// Those `enabled` names. A report takes the list and runs without the lock.
-    sinks: Arc<RwLock<Arc<[Arc<dyn ErrorSink>]>>>,
+    sinks: Arc<RwLock<Sinks>>,
 }
 
 impl Default for ErrorReporter {
