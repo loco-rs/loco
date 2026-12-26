@@ -1879,19 +1879,6 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
 
 #[tokio::test]
 async fn associations__has_many_associations__test_reload_with_query_cache() {
-    // `reload` answers from the query cache instead of reading again.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "reload-reads-query-cache",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "reload-reads-query-cache",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
@@ -3049,19 +3036,6 @@ async fn associations__has_many_associations__test_get_ids_for_association_on_ne
 #[tokio::test]
 async fn associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly(
 ) {
-    // Known gap: `load_target` of a graph with `set_ids` answers an empty target before the save.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "set-ids-not-in-target",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "set-ids-not-in-target",
-    ) {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::Contract;
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
@@ -3896,19 +3870,6 @@ async fn associations__has_many_associations__test_deleting_by_string_id() {
 #[tokio::test]
 async fn associations__has_many_associations__test_create_with_bang_on_has_many_when_parent_is_new_raises(
 ) {
-    // The create succeeds and leaves a row that belongs to nobody.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new().set(CFirm::type_, "Firm");
@@ -3918,26 +3879,16 @@ async fn associations__has_many_associations__test_create_with_bang_on_has_many_
         .on(&tx)
         .await;
     check_err("L1045", &created);
-    check("L1049", &created.unwrap_err().to_string());
-    // L1050: the error's record is the unsaved firm.
+    // Rails' sentence, and then the model and the association.
+    let message = created.unwrap_err().to_string();
+    let sentence = "You cannot call create unless the parent is saved";
+    check_held("L1049", &["assert_equal"], message.starts_with(sentence));
+    unchecked("L1050", &["assert_equal"], "an error holds no record");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_regular_create_on_has_many_when_parent_is_new_raises(
 ) {
-    // The create succeeds and leaves a row that belongs to nobody.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new().set(CFirm::type_, "Firm");
@@ -3947,26 +3898,16 @@ async fn associations__has_many_associations__test_regular_create_on_has_many_wh
         .on(&tx)
         .await;
     check_err("L1055", &created);
-    check("L1059", &created.unwrap_err().to_string());
-    // L1060: the error's record is the unsaved firm.
+    // Rails' sentence, and then the model and the association.
+    let message = created.unwrap_err().to_string();
+    let sentence = "You cannot call create unless the parent is saved";
+    check_held("L1059", &["assert_equal"], message.starts_with(sentence));
+    unchecked("L1060", &["assert_equal"], "an error holds no record");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_create_with_bang_on_habtm_when_parent_is_new_raises(
 ) {
-    // The create succeeds and leaves a row that belongs to nobody.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "create-on-unsaved-owner",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = HDeveloper::new().set(HDeveloper::name, "Aredridel");
@@ -3976,8 +3917,11 @@ async fn associations__has_many_associations__test_create_with_bang_on_habtm_whe
         .on(&tx)
         .await;
     check_err("L1072", &created);
-    check("L1076", &created.unwrap_err().to_string());
-    // L1077: the error's record is the unsaved developer.
+    // Rails' sentence, and then the model and the association.
+    let message = created.unwrap_err().to_string();
+    let sentence = "You cannot call create unless the parent is saved";
+    check_held("L1076", &["assert_equal"], message.starts_with(sentence));
+    unchecked("L1077", &["assert_equal"], "an error holds no record");
 }
 
 #[tokio::test]

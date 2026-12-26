@@ -22,7 +22,7 @@ async fn counted_in_memory(topic: &Topic, tx: &impl Primary, [counter, size, rel
 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat() {
-    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    // The counter column of the owner in hand stays as it was.
     if loco_orm_conformance::oracle::known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "in-memory-counter",
@@ -61,7 +61,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create() {
-    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    // The counter column of the owner in hand stays as it was.
     if loco_orm_conformance::oracle::known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "in-memory-counter",
@@ -94,7 +94,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array(
 ) {
-    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    // The counter column of the owner in hand stays as it was.
     if loco_orm_conformance::oracle::known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "in-memory-counter",

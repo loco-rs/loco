@@ -2,9 +2,6 @@
 
 | area | row id | missing capability | suggested API | SPEC |
 |---|---|---|---|---|
-| base | `readonly-foreign-key`: base__test_readonly_attributes_on_belongs_to_association | `readonly` on the foreign key of a `belongs_to`, set through the association, is not refused | the changeset checks the key column as it does the others | n/a |
-| base | `unsaved-instant-default`: base__test_default_in_local_time, base__test_default_in_utc, base__test_default_in_utc_with_time_zone, base__test_switching_default_time_zone, base__test_mutating_time_objects, base__test_connection_in_local_time, base__test_connection_in_utc_time | a new record shows NULL for a date or time column that has a default in the table | `unsaved` reads date and time defaults | n/a |
-| persistence | `unsaved-binary-default` (SQLite): defaults__test_default_varbinary_string, defaults__test_default_varbinary_string_that_looks_like_hex | a new record shows NULL for a binary column that has a default in the table | `unsaved` reads binary defaults | n/a |
 | transactions | `keyless-callbacks`: transactions__test_transaction_rollback_with_primarykeyless_tables | commit callbacks on a model without a key (`Callbacks` needs a key) | callbacks that get the row and no key | §6.9 |
 | associations | - | `polymorphic-undeclared-type`: a row whose type column names a model the field does not declare is `Error::Decode` for every read; Rails loads it and raises `NameError` when the association is read | the field is an enum with one variant per target, so it needs a variant that holds any other type and key, which every exhaustive `match` would have to name: a change of the field's design. Declare the type | - |
 
