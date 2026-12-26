@@ -3595,7 +3595,7 @@ Each probe must fail to compile with an error whose **first line** names the col
 (or relation) and the type, using
 `#[diagnostic::on_unimplemented]` on the sealed traits. A marker prints as
 `post::__names::votes`. The probes are `tests/ui/p1_*.rs` to `p7_*.rs`, each beside its recorded message
-(`.stderr`).
+(`.stderr`). The lines below name std and chrono types without their paths, which rustc prints or not by version.
 
 | Probe | Code | Trait that fails | Required first line |
 |---|---|---|---|
@@ -3604,8 +3604,8 @@ Each probe must fail to compile with an error whose **first line** names the col
 | p3 | `Post::filter(User::name.eq("x"))` | `User: Within<Post, _>` | `` `User` is not part of this query (scope `Post`); join it or use a relation condition `` |
 | p4 | `NewPost { user_id: id, body: None, votes: None, published_at: None }` | — (E0063 on the struct literal) | `` missing field `title` in initializer of `NewPost` `` |
 | p5 | `post.comments()` on a row loaded without it | `L: Has<post::comments, _>` | `` relation `post::comments` is not loaded; add `.includes(Post::comments)` to the query `` |
-| p6 | `Post::new().set(Post::title, None)` | `Option<_>: Value<post::title, String>` | ``column `post::__names::title` is `std::string::String` and NOT NULL; it cannot take `Option<_>` `` |
-| p7 | `Post::created_at.gt(5)` | `{integer}: Operand<post::created_at, DateTime<Utc>>` | ``column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}` `` |
+| p6 | `Post::new().set(Post::title, None)` | `Option<_>: Value<post::title, String>` | ``column `post::__names::title` is `String` and NOT NULL; it cannot take `Option<_>` `` |
+| p7 | `Post::created_at.gt(5)` | `{integer}: Operand<post::created_at, DateTime<Utc>>` | ``column `post::__names::created_at` is `DateTime<Utc>`; it cannot be compared with `{integer}` `` |
 
 p3 names the model and the scope rather than the column: the failing obligation is
 table membership. p4 is rustc's own message for a struct literal: `NewPost` has a public field per column a
