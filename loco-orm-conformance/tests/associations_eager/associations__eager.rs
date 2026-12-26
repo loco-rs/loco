@@ -1540,14 +1540,18 @@ async fn associations__eager__test_eager_loading_with_select_on_joined_table_pre
     let tx = cx.tx().await;
     // `select: "posts.*, authors.name as author_name"`, `includes: :comments`, `joins: :author`:
     // the projected `authors.name` rides beside each record (`all_with`), comments are loaded.
-    let rows = t3::Post::query()
-        .eager_load(t3::Post::comments)
-        .joins(t3::Post::author)
-        .order(t3::Post::id)
-        .all_with(t3::Author::name)
-        .on(&tx)
-        .await
-        .unwrap();
+    let (rows, sql) = Box::pin(capture(async {
+        t3::Post::query()
+            .includes(t3::Post::comments)
+            .joins(t3::Post::author)
+            .order(t3::Post::id)
+            .all_with(t3::Author::name)
+            .on(&tx)
+            .await
+            .unwrap()
+    }))
+    .await;
+    check("L1236", &sql.statements.len());
     let (first, author_name) = rows.first().unwrap();
     check("L1239", author_name);
     let mut comments: Vec<_> = first.comments().iter().collect();

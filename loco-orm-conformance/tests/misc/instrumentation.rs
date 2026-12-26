@@ -521,9 +521,13 @@ async fn instrumentation__test_payload_affected_rows() {
         .collect();
     let affected: Vec<Option<u64>> = seen.iter().map(|s| s.affected).collect();
     check("L179", &affected.first().copied().flatten());
-    // L180 `refute_equal first, second` is not checked: the read's `affected_rows` is 0 on
-    // SQLite and its row count on PostgreSQL in Rails; a loco-orm read reports `rows_returned`,
-    // and `rows_affected` is `None`.
+    // `assert_not_equal first, second`: Rails' value for the read is 0 on SQLite and its row
+    // count on PostgreSQL; a loco-orm read reports `rows_returned`, and `rows_affected` is `None`.
+    check_held(
+        "L180",
+        &["refute_equal"],
+        affected.len() == 5 && affected[0] != affected[1],
+    );
     check("L181", &affected.get(2).copied().flatten());
     check("L182", &affected.get(3).copied().flatten());
     check("L183", &affected.get(4).copied().flatten());
