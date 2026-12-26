@@ -97,6 +97,7 @@ impl Ser for loco_orm::raw::CastType {
             Self::Date => "ActiveRecord::Type::Date",
             Self::DateTime => "ActiveRecord::Type::DateTime",
             Self::Float => "ActiveModel::Type::Float",
+            Self::Enum => "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Enum",
             Self::Identity => "ActiveModel::Type::Value",
         };
         json!({ "__class": class })

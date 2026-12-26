@@ -26,6 +26,8 @@ pub(super) struct Extras {
     options: Vec<(usize, Map<String, Value>)>,
     /// The caller's message before `%{..}` was filled in, by index.
     templates: Vec<(usize, String)>,
+    /// The failures of the attached records themselves, by relation and place.
+    children: Vec<(&'static str, usize, ValidationErrors)>,
     /// The new record a create refused.
     refused: Refused,
 }
@@ -491,6 +493,17 @@ impl ValidationErrors {
                 self.errors.push(entry);
             }
         }
+    }
+
+    /// Keep what the attached record at `index` of `relation` failed on.
+    pub(crate) fn keep_child(&mut self, relation: &'static str, index: usize, own: Self) {
+        self.extras_mut().children.push((relation, index, own));
+    }
+
+    pub(crate) fn child(&self, relation: &str, index: usize) -> Option<&Self> {
+        let children = &self.extras.as_deref()?.children;
+        let mut of = children.iter().filter(|c| c.0 == relation && c.1 == index);
+        of.next().map(|(_, _, own)| own)
     }
 
     /// File one failure under a name.

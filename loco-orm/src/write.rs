@@ -5574,7 +5574,7 @@ fn destroy_refused(
             ..
         } => Error::NotDestroyed {
             model,
-            key: format!("{}={}", key_columns.join(", "), assoc::key_text(&key())),
+            key: assoc::key_named(key_columns, &key()),
         },
         other => other,
     }

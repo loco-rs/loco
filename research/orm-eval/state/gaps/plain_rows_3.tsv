@@ -729,7 +729,7 @@ finder__test_find_with_order_limit_and_offset_matches_unordered_path	ok
 finder__test_find_an_empty_array	weaker	assert_not_same left out or not named with unchecked
 finder__test_find_doesnt_have_implicit_ordering	ok	
 finder__test_find_by_ids_missing_one	ok	
-finder__test_find_with_entire_select_statement	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_find_with_entire_select_statement	built	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
 finder__test_find_with_prepared_select_statement	ok	
 finder__test_find_by_association_subquery	weaker	subquery read any company, not a Firm; has_one read with an added order
 finder__test_find_by_and_where_consistency_with_active_record_instance	ok	
@@ -830,7 +830,7 @@ finder__test_hash_condition_find_nil_with_aggregate_having_multiple_mappings	wea
 finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings	ok	
 finder__test_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
 finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
-finder__test_count_by_sql	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_count_by_sql	built	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
 finder__test_find_with_bad_sql	ok	
 finder__test_find_by_id_with_conditions_with_or	weaker	typed condition for the text condition with a bind; now raw::condition
 finder__test_find_ignores_previously_inserted_record	ok	

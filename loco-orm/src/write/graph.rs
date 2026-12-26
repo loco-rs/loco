@@ -2229,6 +2229,13 @@ impl ValidationErrors {
         self.under(key).map(|(_, message)| message)
     }
 
+    /// The failures of one attached record itself, by its place among those of the relation (Rails
+    /// `reply.replies.last.errors`), also when the relation files only `is invalid`. `None` for a
+    /// record that failed nothing.
+    pub fn of_child<R: Relation>(&self, _relation: R, index: usize) -> Option<&Self> {
+        self.child(R::NAME, index)
+    }
+
     /// The messages filed under `relation[index].column` (Rails with `index_errors`).
     pub fn on_assoc_at<R: Relation, C: Column<Model = R::Target>>(
         &self,
@@ -2762,12 +2769,8 @@ pub(super) fn sees_owner<R: Relation>(stored: bool) -> bool {
         && (stored || <R::Inv as crate::load::Inverse<R>>::declared())
 }
 
-fn check_validity<R, T, G>(
-    child: &G,
-    errors: &mut ValidationErrors,
-    index: Option<usize>,
-    sees_owner: bool,
-) where
+fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, at: At, sees_owner: bool)
+where
     R: Relation,
     T: Keyed + Writable,
     G: Pending<T>,
@@ -2777,7 +2780,7 @@ fn check_validity<R, T, G>(
     }
     let mut own = ValidationErrors::new();
     child.__validate(&mut own);
-    file_child::<R>(errors, own, index, sees_owner);
+    file_child::<R>(errors, own, at, sees_owner);
 }
 
 /// File a child's failures under its relation: nested by name when the relation autosaves, else
@@ -2785,7 +2788,7 @@ fn check_validity<R, T, G>(
 fn file_child<R: Relation>(
     errors: &mut ValidationErrors,
     mut own: ValidationErrors,
-    index: Option<usize>,
+    at: At,
     sees_owner: bool,
 ) {
     // The owner gives the child its foreign key when it saves it, so a child that has its owner is
@@ -2795,14 +2798,28 @@ fn file_child<R: Relation>(
             own.forgive(column, &ErrorKind::Blank);
         }
     }
+    file_failures::<R>(errors, own, at);
+}
+
+/// [`file_child`] of the failures as they are.
+fn file_failures<R: Relation>(errors: &mut ValidationErrors, own: ValidationErrors, at: At) {
     if own.is_empty() {
         return;
     }
     if R::AUTOSAVE == Some(true) {
-        errors.nest(R::NAME, index, &own);
+        errors.nest(R::NAME, at.indexed.then_some(at.index), &own);
     } else {
         errors.push_named(R::NAME, ErrorKind::Invalid);
     }
+    errors.keep_child(R::NAME, at.index, own);
+}
+
+/// Where a child sits among the attachments of its relation, and whether its errors say so
+/// (`index_errors`).
+#[derive(Clone, Copy, Debug, Default)]
+struct At {
+    index: usize,
+    indexed: bool,
 }
 
 /// The position of the next attachment of relation `R` (Rails' `index_errors` counts per relation).
@@ -2816,12 +2833,13 @@ fn next_index<R: Relation>(seen: &mut Vec<(&'static str, usize)>) -> usize {
     }
 }
 
-/// A child's validation failure, filed under its relation.
-fn nested_failure<R: Relation>(error: Error) -> Error {
+/// A child's validation failure during the save, filed under its relation as the check before the
+/// save files one.
+fn nested_failure<R: Relation>(error: Error, at: At) -> Error {
     match error {
         Error::Validation(inner) => {
             let mut errors = ValidationErrors::new();
-            errors.nest(R::NAME, None, &inner);
+            file_failures::<R>(&mut errors, inner, at);
             Error::Validation(errors)
         }
         other => other,
@@ -2898,10 +2916,15 @@ pub struct Has<R, G> {
     again: bool,
     /// See [`sees_owner`].
     sees_owner: bool,
+    place: std::sync::OnceLock<At>,
     _relation: PhantomData<fn() -> R>,
 }
 
 impl<R, G> Has<R, G> {
+    fn at(&self) -> At {
+        self.place.get().copied().unwrap_or_default()
+    }
+
     pub(crate) const fn new(child: G) -> Self {
         Self {
             child: Some(child),
@@ -2909,6 +2932,7 @@ impl<R, G> Has<R, G> {
             joined: 0,
             again: false,
             sees_owner: true,
+            place: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -2972,7 +2996,7 @@ where
         }
         let mut own = ValidationErrors::new();
         child.__resolve(&mut own, db).await?;
-        file_child::<R>(errors, own, None, self.sees_owner);
+        file_child::<R>(errors, own, self.at(), self.sees_owner);
         Ok(())
     }
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
@@ -3044,12 +3068,9 @@ where
     ) {
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
-        check_validity::<R, R::Target, G>(
-            child,
-            errors,
-            (indexed && R::KIND == "has_many").then_some(index),
-            self.sees_owner,
-        );
+        let indexed = indexed && R::KIND == "has_many";
+        let at = *self.place.get_or_init(|| At { index, indexed });
+        check_validity::<R, R::Target, G>(child, errors, at, self.sees_owner);
     }
 
     async fn __after<E: Executor>(
@@ -3108,7 +3129,7 @@ where
                 })
             }
             Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),
-            Err(error) => Err(nested_failure::<R>(error)),
+            Err(error) => Err(nested_failure::<R>(error, self.at())),
             Ok(None) => Ok(()),
             Ok(Some(row)) => {
                 let joins = i64::from(!linked);
@@ -3308,7 +3329,7 @@ where
         Ok(saved) => Ok(saved.or(stored)),
         // A `belongs_to` without `autosave` leaves an invalid new parent unsaved (Rails).
         Err(Error::Validation(_)) if mode::<R>() == Mode::New => Ok(None),
-        Err(other) => Err(nested_failure::<R>(other)),
+        Err(other) => Err(nested_failure::<R>(other, At::default())),
     }
 }
 
@@ -3497,7 +3518,7 @@ where
                 own.forgive(name, &ErrorKind::Required);
             }
         }
-        file_child::<R>(errors, own, None, false);
+        file_child::<R>(errors, own, At::default(), false);
     }
 
     async fn __before<E: Executor>(
@@ -3534,7 +3555,7 @@ where
             } else {
                 write_columns::<R::Target, E>(&join, sets, skip, false, db)
                     .await
-                    .map_err(nested_failure::<R>)?
+                    .map_err(|e| nested_failure::<R>(e, At::default()))?
             };
             self.link.point::<R>(current, saved, values);
             // Its target has more to do once the owner is written.
@@ -3641,9 +3662,9 @@ where
     ) {
         if let Some(parent) = &self.parent {
             if self.first.on {
-                check_validity::<R1, R1::Target, G>(parent, errors, None, false);
+                check_validity::<R1, R1::Target, G>(parent, errors, At::default(), false);
             } else {
-                check_validity::<R2, R2::Target, G>(parent, errors, None, false);
+                check_validity::<R2, R2::Target, G>(parent, errors, At::default(), false);
             }
         }
     }
@@ -3845,15 +3866,21 @@ pub struct HabtmKid<R, G> {
     /// The record is already one of the owner's targets (Rails `parrots.create` then `save`): it
     /// is saved when it changed, and never linked again.
     linked: bool,
+    place: std::sync::OnceLock<At>,
     _relation: PhantomData<fn() -> R>,
 }
 
 impl<R, G> HabtmKid<R, G> {
+    fn at(&self) -> At {
+        self.place.get().copied().unwrap_or_default()
+    }
+
     const fn new(child: G) -> Self {
         Self {
             child: Some(child),
             attached: false,
             linked: false,
+            place: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -3863,6 +3890,7 @@ impl<R, G> HabtmKid<R, G> {
             child: Some(child),
             attached: false,
             linked: true,
+            place: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -3945,7 +3973,8 @@ where
     ) {
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
-        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index), false);
+        let at = *self.place.get_or_init(|| At { index, indexed });
+        check_validity::<R, R::Target, G>(child, errors, at, false);
     }
 
     async fn __after<E: Executor>(
@@ -3976,7 +4005,7 @@ where
             Ok(saved) => saved,
             // An invalid new record is left unsaved and unlinked, as for `Has`.
             Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
-            Err(error) => return Err(nested_failure::<R>(error)),
+            Err(error) => return Err(nested_failure::<R>(error, self.at())),
         };
         let Some(row) = saved.or(before) else {
             return Ok(());
@@ -4006,10 +4035,15 @@ pub struct Through<R, G> {
     counted: bool,
     /// A new owner may have a join row by the time this one is saved.
     looks: bool,
+    place: std::sync::OnceLock<At>,
     _relation: PhantomData<fn() -> R>,
 }
 
 impl<R, G> Through<R, G> {
+    fn at(&self) -> At {
+        self.place.get().copied().unwrap_or_default()
+    }
+
     const fn new(child: G, join: Vec<(&'static str, Bind)>) -> Self {
         Self {
             child: Some(child),
@@ -4019,6 +4053,7 @@ impl<R, G> Through<R, G> {
             join,
             counted: true,
             looks: false,
+            place: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -4134,7 +4169,8 @@ where
     ) {
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
-        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index), false);
+        let at = *self.place.get_or_init(|| At { index, indexed });
+        check_validity::<R, R::Target, G>(child, errors, at, false);
         if validates::<R>()
             && !doomed::<R, R::Target>(child)
             && validate_new_rules::<R::Join>(&self.join).is_err()
@@ -4173,7 +4209,7 @@ where
         {
             Ok(saved) => saved,
             Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
-            Err(error) => return Err(nested_failure::<R>(error)),
+            Err(error) => return Err(nested_failure::<R>(error, self.at())),
         };
         let Some(target) = saved.or(before) else {
             return Ok(());
