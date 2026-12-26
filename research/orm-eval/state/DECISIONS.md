@@ -3129,3 +3129,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4839 | untyped NULL (26 Dec) | written as text in raw conditions and fixture sets | [D4839](decisions/D4839.md) |
 | D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |
 | D4251 | conformance rows (26 Dec) | corrects rows of D163, D262, D392, D395, D3611 and D3631: six exempt rows are ports, three ports check the real behaviour, two gaps are open again | [D4251](decisions/D4251.md) |
+| D4840 | `pluck` and `includes` (26 Dec) | `pluck` and `pick` join the includes as Rails does; `select` and `preload` do not | [D4840](decisions/D4840.md) |

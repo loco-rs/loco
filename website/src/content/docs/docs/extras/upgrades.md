@@ -1228,6 +1228,10 @@ A write whose value would come back changed now fails with `Error::UnstorableVal
 
 `clear`, `replace`, `set_ids` and `delete_all` on an association with a scope take out only the rows the association reads, and so does `dependent` when the owner is destroyed. Rows outside the scope stay, with their join rows and foreign keys. If destroying an owner has to remove all of its rows, put `dependent` on an association without a scope, or an `ON DELETE CASCADE` on the foreign key.
 
+## `pluck` joins what the query includes
+
+`Post::query().includes(Post::comments).pluck(Post::title)` answers a title for each comment, and one for a post without comments, as Rails does. It answered one for each post. For one row per post, leave out the `includes`, or write `preload(..)` or `select(..)`.
+
 ## Filtered values are hidden in `{:?}` too
 
 The `Debug` output of a model shows `[FILTERED]` for the columns that `logger.filter_parameters` names, `email`, `token` and `passw` among them by default, as `inspect` does in Rails. A snapshot test that prints a whole record changes: compare the fields it is about, or give the model `#[model(filter_attributes = [])]`.

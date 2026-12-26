@@ -100,7 +100,8 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `order`, `reorder` | `order`, `reorder` |
 | `reverse_order` | `reverse_order` |
 | `limit`, `offset` | `limit`, `offset` |
-| `select`, `pluck`, `pick` | `select(..)` + `all` / `first` |
+| `select` | `select(..)` + `all` / `first` |
+| `pluck`, `pick` | `pluck(..)`, `pick(..)` |
 | `group`, `having` | `group`, `having` |
 | `joins`, `left_outer_joins` | `joins`, `left_joins`, `join_on`, `left_join_on` |
 | `includes`, `preload`, `eager_load` | `includes` |
@@ -528,9 +529,16 @@ let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title)
 # Ok(()) }
 ```
 
-This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book`
+This is Rails' `select`, and `pluck` and `pick` of a query without `includes`. Rails `select(:isbn)` returns `Book`
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
-`Vec<String>`. For wide rows, name the shape:
+`Vec<String>`.
+
+`pluck(..)` and `pick(..)` are methods of their own too. As in Rails, they read the relations of `includes` through a
+`LEFT JOIN`: `Author::query().includes(Author::books).pluck(Author::name)` has a name for each book, and one for an author
+without books, and a limit counts the authors. `select` and `preload` join nothing, so
+`includes(..).select(sum(..))` adds each row once, where Rails' `includes(..).sum(..)` adds the joined rows; `left_joins` does that.
+
+For wide rows, name the shape:
 
 A named projection struct, `#[projection(Book)]` with `select_as` ([models-and-types, section 354](models-and-types.md#354-named-rows-deriverow-for-raw-sql-and-projection-with-select_as)):
 
