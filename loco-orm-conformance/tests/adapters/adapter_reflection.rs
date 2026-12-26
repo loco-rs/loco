@@ -2,7 +2,7 @@
 //! `data_source_exists?` and `indexes` through [`Reflect`], Rails' `connection` reflection methods.
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::oracle::{check_match, unchecked};
 use loco_orm_conformance::prelude::*;
 
 fn lines(names: &[String]) -> String {
@@ -29,44 +29,38 @@ async fn adapter__test_data_sources() {
     check_match("L81", &text, r"^topics$");
 }
 
-/// `table_exists?(name)`; Rails answers `nil` for a `nil` name.
-async fn table_exists(db: &Db, name: Option<&str>) -> Option<bool> {
-    match name {
-        Some(n) => Some(Reflect::schema(db).table_exists(n).await.unwrap()),
-        None => None,
-    }
+async fn table_exists(db: &Db, name: &str) -> bool {
+    Reflect::schema(db).table_exists(name).await.unwrap()
 }
 
-async fn data_source_exists(db: &Db, name: Option<&str>) -> Option<bool> {
-    match name {
-        Some(n) => Some(Reflect::schema(db).data_source_exists(n).await.unwrap()),
-        None => None,
-    }
+async fn data_source_exists(db: &Db, name: &str) -> bool {
+    Reflect::schema(db).data_source_exists(name).await.unwrap()
 }
+
+/// Why `table_exists?(nil)` has no port.
+const NO_NIL_NAME: &str =
+    "`table_exists` and `data_source_exists` take a `&str`: a missing name does not type-check";
 
 #[tokio::test]
 async fn adapter__test_table_exists() {
     let cx = Cx::new(&[]).await;
     let db = cx.db();
-    check("L69", &table_exists(db, Some("accounts")).await);
-    check("L70", &table_exists(db, Some("accounts")).await);
-    check("L71", &table_exists(db, Some("nonexistingtable")).await);
-    check("L72", &table_exists(db, Some("'")).await);
-    check("L73", &table_exists(db, None).await);
+    check("L69", &table_exists(db, "accounts").await);
+    check("L70", &table_exists(db, "accounts").await);
+    check("L71", &table_exists(db, "nonexistingtable").await);
+    check("L72", &table_exists(db, "'").await);
+    unchecked("L73", &["refute"], NO_NIL_NAME);
 }
 
 #[tokio::test]
 async fn adapter__test_data_source_exists() {
     let cx = Cx::new(&[]).await;
     let db = cx.db();
-    check("L85", &data_source_exists(db, Some("accounts")).await);
-    check("L86", &data_source_exists(db, Some("accounts")).await);
-    check(
-        "L87",
-        &data_source_exists(db, Some("nonexistingtable")).await,
-    );
-    check("L88", &data_source_exists(db, Some("'")).await);
-    check("L89", &data_source_exists(db, None).await);
+    check("L85", &data_source_exists(db, "accounts").await);
+    check("L86", &data_source_exists(db, "accounts").await);
+    check("L87", &data_source_exists(db, "nonexistingtable").await);
+    check("L88", &data_source_exists(db, "'").await);
+    unchecked("L89", &["refute"], NO_NIL_NAME);
 }
 
 #[tokio::test]
