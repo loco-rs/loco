@@ -148,8 +148,10 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
         "L75",
         &["assert_raises"],
         failed.as_ref().err().is_some_and(|e| {
-            e.to_string()
-                .contains("cached plan must not change result type")
+            // `PreparedStatementCacheExpired`: an error of its own, not the general one.
+            !matches!(e, loco_orm::Error::Database(_))
+                && e.to_string()
+                    .contains("cached plan must not change result type")
         }),
     );
     check_held(
@@ -210,8 +212,10 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
         "L101",
         &["assert_raises"],
         failed.as_ref().err().is_some_and(|e| {
-            e.to_string()
-                .contains("cached plan must not change result type")
+            // `PreparedStatementCacheExpired`: an error of its own, not the general one.
+            !matches!(e, loco_orm::Error::Database(_))
+                && e.to_string()
+                    .contains("cached plan must not change result type")
         }),
     );
     check_held(

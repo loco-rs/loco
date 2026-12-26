@@ -249,12 +249,13 @@ async fn transactions__test_checking_in_connection_reenables_lazy_transactions()
     }
     let cx = Cx::isolated_file(FIXTURES).await;
     drop(cx.db().raw_connection());
-    let ((), sql) = capture(async {
+    let ((), sql, control) = loco_orm_conformance::sql::capture_counted(async {
         cx.db()
             .transaction(async |_| Ok::<_, Error>(()))
             .await
             .unwrap();
     })
     .await;
-    check("L1575", &sql.statements.len());
+    // Rails counts `BEGIN` and `COMMIT` too.
+    check("L1575", &(sql.statements.len() + control));
 }

@@ -730,6 +730,8 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     use loco_orm_conformance::ar::be::BeKeyless;
+    // The model has no `after_commit` here, as Rails' has: it cannot be written without a key. The
+    // rollback below passes, so add the callback when the gap is built.
     if known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "keyless-callbacks",

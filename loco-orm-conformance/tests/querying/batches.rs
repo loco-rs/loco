@@ -1188,6 +1188,13 @@ fn no_batch_size_count() -> bool {
         || missing(loco_orm_conformance::oracle::Dialect::Postgres)
 }
 
+/// What `walk` answered, if it only counted: Rails' `size` reads no batch.
+async fn counted<T>(walk: impl IntoFuture<Output = loco_orm::Result<T>>) -> Option<T> {
+    let (n, sql) = capture(walk).await;
+    let only_counts = sql.statements.iter().all(|s| s.contains("COUNT("));
+    only_counts.then(|| n.unwrap())
+}
+
 /// `find_each(..).size` is the number of rows the walk visits; Rust has no lazy enumerator,
 /// so the size is what `each_record` answers (D575).
 #[tokio::test]
@@ -1197,30 +1204,33 @@ async fn batches__test_each_should_return_a_sized_enumerator() {
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = Post::query()
-        .batch_size(1)
-        .in_batches()
-        .each_record(async |_| Ok(()))
-        .on(&tx)
-        .await
-        .unwrap();
+    let all = counted(
+        Post::query()
+            .batch_size(1)
+            .in_batches()
+            .each_record(async |_| Ok(()))
+            .on(&tx),
+    )
+    .await;
     check("L43", &all);
-    let from7 = Post::query()
-        .batch_size(2)
-        .in_batches()
-        .start(7)
-        .each_record(async |_| Ok(()))
-        .on(&tx)
-        .await
-        .unwrap();
+    let from7 = counted(
+        Post::query()
+            .batch_size(2)
+            .in_batches()
+            .start(7)
+            .each_record(async |_| Ok(()))
+            .on(&tx),
+    )
+    .await;
     check("L44", &from7);
-    let big = Post::query()
-        .batch_size(10_000)
-        .in_batches()
-        .each_record(async |_| Ok(()))
-        .on(&tx)
-        .await
-        .unwrap();
+    let big = counted(
+        Post::query()
+            .batch_size(10_000)
+            .in_batches()
+            .each_record(async |_| Ok(()))
+            .on(&tx),
+    )
+    .await;
     check("L45", &big);
 }
 
@@ -1234,54 +1244,59 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
     let tx = cx.tx().await;
     check(
         "L903",
-        &Post::query()
-            .batch_size(1)
-            .in_batches()
-            .each(async |_| Ok(()))
-            .on(&tx)
-            .await
-            .unwrap(),
+        &counted(
+            Post::query()
+                .batch_size(1)
+                .in_batches()
+                .each(async |_| Ok(()))
+                .on(&tx),
+        )
+        .await,
     );
     check(
         "L904",
-        &Post::query()
-            .batch_size(2)
-            .in_batches()
-            .each(async |_| Ok(()))
-            .on(&tx)
-            .await
-            .unwrap(),
+        &counted(
+            Post::query()
+                .batch_size(2)
+                .in_batches()
+                .each(async |_| Ok(()))
+                .on(&tx),
+        )
+        .await,
     );
     check(
         "L905",
-        &Post::query()
-            .batch_size(2)
-            .in_batches()
-            .start(4)
-            .each(async |_| Ok(()))
-            .on(&tx)
-            .await
-            .unwrap(),
+        &counted(
+            Post::query()
+                .batch_size(2)
+                .in_batches()
+                .start(4)
+                .each(async |_| Ok(()))
+                .on(&tx),
+        )
+        .await,
     );
     check(
         "L906",
-        &Post::query()
-            .batch_size(3)
-            .in_batches()
-            .each(async |_| Ok(()))
-            .on(&tx)
-            .await
-            .unwrap(),
+        &counted(
+            Post::query()
+                .batch_size(3)
+                .in_batches()
+                .each(async |_| Ok(()))
+                .on(&tx),
+        )
+        .await,
     );
     check(
         "L907",
-        &Post::query()
-            .batch_size(10_000)
-            .in_batches()
-            .each(async |_| Ok(()))
-            .on(&tx)
-            .await
-            .unwrap(),
+        &counted(
+            Post::query()
+                .batch_size(10_000)
+                .in_batches()
+                .each(async |_| Ok(()))
+                .on(&tx),
+        )
+        .await,
     );
 }
 
