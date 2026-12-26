@@ -337,7 +337,7 @@ async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
         .on(&db)
         .await?;
     raw::execute(
-        "CREATE TABLE x1_odd (id bigserial PRIMARY KEY, span interval(6), ids char(2)[] NOT NULL)",
+        "CREATE TABLE x1_odd (id bigserial PRIMARY KEY, span interval(6), ids char(2)[] NOT NULL, flags bit(2)[] NOT NULL)",
     )
     .run()
     .on(&db)
@@ -352,7 +352,11 @@ async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
         "{text}"
     );
     assert!(
-        text.contains(r#"ADD COLUMN \"ids\" character(2)[] NOT NULL""#),
+        text.contains(r#"ADD COLUMN \"flags\" bit(2)[] NOT NULL""#),
+        "{text}"
+    );
+    assert!(
+        text.contains(r#"t.array("ids", |e| { e.char(2); })"#),
         "{text}"
     );
     Ok(())
