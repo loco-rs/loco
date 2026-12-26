@@ -26,7 +26,10 @@ use sqlx::{
     AssertSqlSafe, ConnectOptions, Connection, PgConnection, Postgres, Row,
 };
 use std::fmt::Write;
-use std::{sync::Arc, task::Poll};
+use std::{
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    task::Poll,
+};
 use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -543,18 +546,22 @@ async fn checkout_within(pool: &PgPool, limit: Duration) -> sqlx::Result<PoolCon
             drop(conn.detach().close_hard().await);
         }
         // A set, because dropping one ends its task: no caller, no login.
-        wait_or_open(pool, &mut JoinSet::new()).await
+        wait_or_open(pool, &Login::default()).await
     };
     tokio::time::timeout(limit, ready)
         .await
         .unwrap_or(Err(sqlx::Error::PoolTimedOut))
 }
 
+/// The task that opens a connection for a caller.
+type Login = Mutex<JoinSet<sqlx::Result<PoolConnection<Postgres>>>>;
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Waits for a connection somebody gives back, or has one opened on [`logins`], by a task in `login`.
-async fn wait_or_open(
-    pool: &PgPool,
-    login: &mut JoinSet<sqlx::Result<PoolConnection<Postgres>>>,
-) -> sqlx::Result<PoolConnection<Postgres>> {
+async fn wait_or_open(pool: &PgPool, login: &Login) -> sqlx::Result<PoolConnection<Postgres>> {
     let mut acquiring = Box::pin({
         let pool = pool.clone();
         async move { pool.acquire().await }
@@ -573,8 +580,8 @@ async fn wait_or_open(
             return given;
         }
     }
-    login.spawn_on(answering_here(acquiring), logins().handle());
-    match login.join_next().await {
+    lock(login).spawn_on(answering_here(acquiring), logins().handle());
+    match std::future::poll_fn(|cx| lock(login).poll_join_next(cx)).await {
         Some(Ok(opened)) => opened,
         _ => Err(sqlx::Error::PoolClosed),
     }
@@ -2205,6 +2212,58 @@ mod tests {
             thread.await.unwrap(),
             "the jobs waited for the thread that opens connections"
         );
+    }
+
+    /// It cannot give back what it was given. With a single connection the others wait for it, as they
+    /// do with the pool alone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_caller_that_is_not_polled_has_one_connection_at_most() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let limit = Duration::from_secs(2);
+        let options = PgPoolOptions::new().test_before_acquire(false);
+
+        let pool = options.clone().max_connections(1);
+        let pool = pool.connect(&pg_url).await.unwrap();
+        let relay = relay::Relay::default();
+        for relayed in [false, true] {
+            let mut stopped = Box::pin(async {
+                if relayed {
+                    relay.take(&pool, limit).await.map(|passed| passed.conn)
+                } else {
+                    pool.acquire().await
+                }
+            });
+            let held = relay.take(&pool, limit).await.unwrap();
+            assert!(futures_util::poll!(&mut stopped).is_pending());
+            relay.pass(held);
+            let short = Duration::from_millis(300);
+            assert!(relay.take(&pool, short).await.is_err(), "{relayed}");
+            drop(stopped);
+            drop(relay.take(&pool, limit).await.unwrap());
+        }
+
+        // From the relay and from the pool: once both are open, once it had the second one opened.
+        for open in [2, 1] {
+            let pool = options.clone().max_connections(2);
+            let pool = pool.connect(&pg_url).await.unwrap();
+            let relay = relay::Relay::default();
+            let held = relay.take(&pool, limit).await.unwrap();
+            let other = if open == 2 {
+                Some(pool.acquire().await.unwrap())
+            } else {
+                None
+            };
+            let mut stopped = Box::pin(relay.take(&pool, limit));
+            assert!(futures_util::poll!(&mut stopped).is_pending());
+            // Time for the login.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert_eq!(pool.size(), 2);
+            relay.pass(held);
+            drop(other);
+            let next = relay.take(&pool, limit).await;
+            assert!(next.is_ok(), "{open} open: it has both");
+            stopped.await.unwrap();
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
