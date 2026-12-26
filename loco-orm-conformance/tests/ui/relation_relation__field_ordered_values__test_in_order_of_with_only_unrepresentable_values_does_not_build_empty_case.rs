@@ -1,5 +1,5 @@
-// relation/field_ordered_values_test.rb:155 `Book.in_order_of(:nullable_status, [:bogus])`. An enum column is ordered by values of its enum type, so a key the
-// enum does not have is not a variant.
+// relation/field_ordered_values_test.rb:155 `Book.in_order_of(:nullable_status, [:bogus])`. An enum column is ordered by values of its enum type, and a key,
+// which is a text, is not one, with the filter or without.
 
 use loco_orm::prelude::*;
 
@@ -30,8 +30,11 @@ pub struct Book {
 }
 
 fn order() -> Query<Book> {
-    Book::query().in_order_of(Book::nullable_status, [Some(Status::Bogus)])
+    Book::query().in_order_of(Book::nullable_status, ["bogus"])
+}
+
+fn order_unfiltered() -> Query<Book> {
+    Book::query().in_order_of_unfiltered(Book::nullable_status, ["bogus"])
 }
 
 fn main() {}
-// probe-expects: E0599

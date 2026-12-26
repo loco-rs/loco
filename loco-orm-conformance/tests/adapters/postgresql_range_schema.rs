@@ -1,16 +1,15 @@
-//! `adapters/postgresql/range_test.rb`, `type_cast_for_schema` (five of the eight R10 rows ported).
+//! `adapters/postgresql/range_test.rb`, `type_cast_for_schema`.
 //!
 //! Rails' `type_cast_for_schema(range)` is a Ruby literal. loco-orm's is
 //! `migrate::range_schema_literal`, the Rust expression the schema dumper writes for a range
 //! default, so each port states the Ruby text for that Rust literal. Only the shape is translated
-//! (bounds, `..` against `...`, infinities). The three rows left out need an `exclude_end` flag an
-//! open end of a `PgRange` does not carry, or Ruby syntax checking.
+//! (bounds, `..` against `...`, infinities).
 use std::ops::Bound;
 
 use loco_orm::pg::PgRange;
 use loco_orm::prelude::*;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const fn span<T>(a: T, b: T) -> PgRange<T> {
@@ -272,8 +271,11 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_with_nil_date_ra
         "L709",
         &schema_text(&open_low(Bound::Excluded(day(2025, 1, 1)))),
     );
-    // L711 (`"2024-01-01"...nil`): a PostgreSQL range `[d,)` carries no end flag on an unbounded end, so the
-    // exclusive-end spelling of an endless range has no counterpart; only the first literal is checked.
+    unchecked(
+        "L711",
+        &["assert_equal"],
+        "`date..nil` and `date...nil` are one PgRange: a side without a bound has nothing to include or exclude",
+    );
 }
 
 #[tokio::test]
@@ -285,14 +287,18 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_returns_valid_ru
     // Rails compiles each literal as Ruby; loco-orm's literal is a Rust expression, so it must parse as one.
     let literals = [
         loco_orm::migrate::range_schema_literal(&span(1_i32, 10)),
-        loco_orm::migrate::range_schema_literal(&span(
-            loco_orm::Decimal::new(15, 1),
-            loco_orm::Decimal::new(25, 1),
+        loco_orm::migrate::range_schema_literal(&PgRange::new(
+            Bound::Included(loco_orm::Decimal::new(15, 1)),
+            Bound::Included(loco_orm::Decimal::new(25, 1)),
         )),
         loco_orm::migrate::range_schema_literal(&span(day(2024, 1, 1), day(2025, 1, 1))),
         loco_orm::migrate::range_schema_literal(&span(
             ts(2024, 1, 1, 0, 0, 0),
             ts(2025, 1, 1, 0, 0, 0),
+        )),
+        loco_orm::migrate::range_schema_literal(&span(
+            ts(2024, 1, 1, 0, 0, 0).and_utc(),
+            ts(2025, 1, 1, 0, 0, 0).and_utc(),
         )),
     ];
     for (i, literal) in literals.iter().enumerate() {

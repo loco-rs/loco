@@ -237,13 +237,59 @@ async fn associations__eager__test_eager_with_default_scope_as_callable() {
     );
 }
 
+/// `Member`, `Membership` and `Club` with a default scope of `Club` that joins `categories`.
+macro_rules! joining_club {
+    ($name:ident, $join:literal) => {
+        mod $name {
+            use loco_orm_conformance::ar::assoc::n1::Category;
+            use loco_orm_conformance::prelude::*;
+
+            fn default_scope(q: Query<Club>) -> Query<Club> {
+                q.joins_sql($join)
+            }
+
+            #[model(table_name = "clubs", default_scope = default_scope)]
+            #[belongs_to(category: Category, foreign_key = category_id)]
+            pub struct Club {
+                pub id: Id<Club>,
+                pub category_id: Option<Id<Category>>,
+            }
+
+            #[model(table_name = "memberships")]
+            #[belongs_to(club: Club)]
+            pub struct Membership {
+                pub id: Id<Membership>,
+                pub club_id: Option<Id<Club>>,
+                pub member_id: Option<Id<Member>>,
+                #[column(name = "type")]
+                pub type_: Option<i32>,
+            }
+
+            #[model(table_name = "members")]
+            #[has_one(current_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::type_.eq(1)))]
+            #[has_one(club: Club, through = current_membership, source = club)]
+            #[has_one(club_category: Category, through = club, source = category)]
+            pub struct Member {
+                pub id: Id<Member>,
+            }
+        }
+    };
+}
+joining_club!(
+    joined,
+    "INNER JOIN categories categories_clubs ON categories_clubs.id = clubs.category_id"
+);
+joining_club!(
+    outer,
+    "LEFT OUTER JOIN categories categories_clubs ON categories_clubs.id = clubs.category_id"
+);
+
 #[tokio::test]
 async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association(
 ) {
     // Rails loops `[:includes, :preload, :joins, :eager_load]`, replacing `Club.default_scopes`
-    // each time. `includes`/`preload` are `default_load = [category]` (D246); a default scope that
-    // joins widens the query's table scope, which `default_scope` cannot (D451), so the
-    // `joins`/`eager_load` passes have no counterpart (D537).
+    // each time. `includes`/`preload` are `default_load = [category]` (D246). A default scope cannot
+    // widen the query's tables (D451), so the join of the `joins`/`eager_load` passes is SQL text.
     let cx = Cx::new(&["categories", "clubs", "members", "memberships"]).await;
     let tx = cx.tx().await;
     let groucho = SxMember::find(1).on(&tx).await.unwrap();
@@ -259,6 +305,24 @@ async fn associations__nested_through_associations__test_joins_and_includes_from
         "L404#1",
         &groucho
             .related(SxMember::club_category)
+            .first()
+            .on(&tx)
+            .await,
+    );
+    let groucho = joined::Member::find(1).on(&tx).await.unwrap();
+    check(
+        "L404#2",
+        &groucho
+            .related(joined::Member::club_category)
+            .first()
+            .on(&tx)
+            .await,
+    );
+    let groucho = outer::Member::find(1).on(&tx).await.unwrap();
+    check(
+        "L404#3",
+        &groucho
+            .related(outer::Member::club_category)
             .first()
             .on(&tx)
             .await,

@@ -449,7 +449,8 @@ area = "adapters"
 ruby = "test_pool_sets_connection_visitor"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "compile-fail"
+status = "na(R12)"
+decision = "D4205"
 
 [[test]]
 id = "connection_pool__test_sequential_maintenance_loop_is_incremental"
@@ -478,7 +479,8 @@ area = "adapters"
 ruby = "test_anonymous_class_exception"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "compile-fail"
+status = "na(R09)"
+decision = "D4205"
 
 [[test]]
 id = "connection_pool__test_connection_notification_is_called"

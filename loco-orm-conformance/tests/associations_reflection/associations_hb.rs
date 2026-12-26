@@ -386,14 +386,18 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = HabtmAuthor::query()
-        .includes(HabtmAuthor::post_categories)
-        .order(HabtmAuthor::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let mut cats = authors[2].post_categories().to_vec();
+    // `HabtmAuthor.includes(post_categories).third`: the row at that place alone, and its preload.
+    let (author, sql) = capture(
+        HabtmAuthor::query()
+            .includes(HabtmAuthor::post_categories)
+            .offset(2)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L234", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let mut cats = author.post_categories().to_vec();
     cats.sort_by_key(|c| c.id);
     check("L237/0:assert_equal", &cats.ser());
 }
@@ -440,14 +444,18 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let categories = n1::Category::query()
-        .includes(n1::Category::post_comments)
-        .order(n1::Category::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let mut comments = categories[1].post_comments().to_vec();
+    // `Category.includes(post_comments).second`: the row at that place alone, and its preload.
+    let (category, sql) = capture(
+        n1::Category::query()
+            .includes(n1::Category::post_comments)
+            .offset(1)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L263", &sql.statements.len());
+    let category = category.unwrap().unwrap();
+    let mut comments = category.post_comments().to_vec();
     comments.sort_by_key(|c| c.id);
     check("L266/0:assert_equal", &comments.ser());
 }
@@ -461,6 +469,13 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
         &tx,
         n1::Category::query()
             .joins(n1::Category::post_comments)
+            .filter(Comment::id.eq(Id::<Comment>::new(comments::MORE_GREETINGS)))
+            .order(n1::Category::id)
+    );
+    includes_equal!(
+        &tx,
+        n1::Category::query()
+            .eager_load(n1::Category::post_comments)
             .filter(Comment::id.eq(Id::<Comment>::new(comments::MORE_GREETINGS)))
             .order(n1::Category::id)
     );
@@ -487,14 +502,18 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = HabtmAuthor::query()
-        .includes(HabtmAuthor::category_post_comments)
-        .order(HabtmAuthor::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let mut comments = authors[2].category_post_comments().to_vec();
+    // `HabtmAuthor.includes(category_post_comments).third`: the row at that place alone, and its preload.
+    let (author, sql) = capture(
+        HabtmAuthor::query()
+            .includes(HabtmAuthor::category_post_comments)
+            .offset(2)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L291", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let mut comments = author.category_post_comments().to_vec();
     comments.sort_by_key(|c| c.id);
     check("L294/0:assert_equal", &comments.ser());
 }

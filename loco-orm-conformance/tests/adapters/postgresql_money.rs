@@ -92,6 +92,7 @@ async fn adapters__postgresql__money__test_default() {
         None => None,
     };
     check("L38", &dec(&default));
+    // The draft does not know the database's default; the created row has it.
     let made = PostgresqlMoney::new().create().on(m.db()).await.unwrap();
     check("L39", &dec(&made.depth));
     check("L40", &made.depth.as_ref().map(|d| d.0.to_string()));
@@ -147,14 +148,14 @@ async fn adapters__postgresql__money__test_sum_with_type_cast() {
         .on(m.db())
         .await
         .unwrap();
-    let sum = raw::query::<(Money,)>("SELECT SUM(id * wealth) FROM postgresql_moneys")
-        .all()
+    // `sum("id * wealth")`: `Money` is no summable type, so the aggregate is written as the expression.
+    let sum = PostgresqlMoney::query()
+        .select(raw::condition("SUM(id * wealth)").expr::<Money>())
+        .one()
         .on(m.db())
         .await
-        .unwrap()
-        .remove(0)
-        .0;
-    check("L86", &dec(&Some(sum)));
+        .unwrap();
+    check("L86", &dec(&sum));
 }
 
 #[tokio::test]
@@ -168,18 +169,13 @@ async fn adapters__postgresql__money__test_pluck_with_type_cast() {
         .on(m.db())
         .await
         .unwrap();
-    let rows = raw::query::<(Money,)>("SELECT id * wealth FROM postgresql_moneys")
+    let rows: Vec<Option<Money>> = PostgresqlMoney::query()
+        .select(raw::condition("id * wealth").expr::<Money>())
         .all()
         .on(m.db())
         .await
         .unwrap();
-    check(
-        "L92",
-        &rows
-            .into_iter()
-            .map(|r| dec(&Some(r.0)))
-            .collect::<Vec<_>>(),
-    );
+    check("L92", &rows.iter().map(dec).collect::<Vec<_>>());
 }
 
 #[tokio::test]
