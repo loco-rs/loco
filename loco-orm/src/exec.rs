@@ -2489,22 +2489,23 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = admin
-                    .__execute(plain(format!(
-                        "DROP DATABASE {}{}",
+                let known = plain(format!(
+                    "SELECT 1 FROM pg_database WHERE datname = {}",
+                    crate::render::quote::text(&name)
+                ));
+                let outcome = async {
+                    let existed = !admin.__fetch(known).await?.is_empty();
+                    let drop = format!(
+                        "DROP DATABASE IF EXISTS {}{}",
                         crate::render::ddl::quote(&name),
                         if force { " WITH (FORCE)" } else { "" }
-                    )))
-                    .await
-                    .map(|_| true);
-                admin.close().await;
-                match outcome {
-                    // 3D000: invalid_catalog_name, there was no such database.
-                    Err(Error::Database(error)) if error.code.as_deref() == Some("3D000") => {
-                        Ok(false)
-                    }
-                    other => other,
+                    );
+                    admin.__execute(plain(drop)).await?;
+                    Ok(existed)
                 }
+                .await;
+                admin.close().await;
+                outcome
             }
         }
     }

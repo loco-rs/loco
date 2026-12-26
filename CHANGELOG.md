@@ -198,6 +198,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db::SelectDatabase` runs the `GET` and `HEAD` requests on the read replica and the others on the primary (Rails' `DatabaseSelector` middleware). A browser reads its own write from the primary for a time you choose.
 - loco-orm: `Error::binds()` answers the values sent with a statement that failed. `Display`, `Debug` and the log do not show them.
 - loco-orm: `Error::connection_pool()` answers for every error of a statement, also a constraint violation, a raised warning and one inside a transaction or a migration, and for the two timeouts of a pool.
+- loco-orm: `SchemaCache::write_to` writes what a cache holds, without reading the database again.
 - loco-orm: `DatabaseConfigs::with_urls` lays `<NAME>_DATABASE_URL` over each database of an environment, and `named_url` adds one given as a URL.
 - loco-orm: `load_keyed` works on a query that loads associations, and `Query::keyed` gives rows in memory their cache key.
 - loco-orm: `DatabaseTasks::drop_current_checked` and its siblings check the environment of every database before they change one; `ConnectOptions::environment` names it.
@@ -450,6 +451,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: `DatabaseUrl::over` takes the adapter of the URL. It kept the name of the entry's.
 - loco-orm: an `update` that writes nothing sends no savepoint.
 - loco-orm: an `eager_load` merged with itself selects its columns once.
+- **loco-orm: `count()` of a query that both joins and `eager_load`s one `has_many` counts the records**, as in Rails. It counted the rows of the join.
+- loco-orm: dropping a PostgreSQL database that is not there is no error for the server, and none in its log (`DROP DATABASE IF EXISTS`).
 - loco-orm: a task dropped while it opens a transaction on a SQLite file takes the connection with it, as on PostgreSQL.
 - loco-orm: `truncate_all` and the schema dump leave out a ledger or metadata table the app keeps itself with `SchemaMigration` or `InternalMetadata` on the same `Db`. `truncate_all` emptied it.
 

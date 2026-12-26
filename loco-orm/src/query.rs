@@ -1148,7 +1148,9 @@ impl<M: Model> Query<M, M, ()> {
         // goes in with the load; a preload adds none.
         let before = ast.join_count();
         loads.eager_joins(&mut ast, None);
-        ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+        if !loads.eager_columns().is_empty() {
+            ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+        }
         Query {
             ast,
             loads,
@@ -1594,8 +1596,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let before = self.ast.join_count();
         self.loads.promote(&mut self.ast);
-        self.ast
-            .eager_joined(crate::facts::facts::<M>(), before, self.loads.eager_many());
+        if self.ast.join_count() > before {
+            let many = self.loads.eager_many();
+            self.ast
+                .eager_joined(crate::facts::facts::<M>(), before, many);
+        }
     }
 
     /// The query with its `includes(..)` includes turned into joins when it refers to a table it does not read.
