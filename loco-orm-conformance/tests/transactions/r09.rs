@@ -4,7 +4,9 @@
 //! `create`, so what survives a rollback is observable on the database and on the draft the
 //! test still owns: no row, no value, and the existing row is still there.
 
+use loco_orm::connection_pool::TransactionKind;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::m::Movy;
 
@@ -64,58 +66,96 @@ async fn transactions__test_rollback_for_freshly_persisted_records() {
 
 #[tokio::test]
 async fn transactions__test_savepoints_name() {
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    // The outer block is joined: there is no savepoint yet (L1020, L1021).
-    let outer: Option<String> = None;
-    check("L1020", &outer);
-    check("L1021", &outer);
-    let names = tx
-        .transaction(async |sp| {
-            let first = sp.savepoint_name();
-            let inner = sp
-                .transaction(async |inner| Ok::<_, Error>(inner.savepoint_name()))
+    let cx = Cx::isolated(&["topics"]).await;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            Topic::query().all_rows().delete_all().on(tx).await?;
+            for key in ["L1020", "L1021"] {
+                unchecked(
+                    key,
+                    &["assert_nil"],
+                    "a Transaction is no savepoint and has no savepoint_name",
+                );
+            }
+            tx.transaction::<_, _, Error>(async |sp| {
+                Topic::query().all_rows().delete_all().on(sp).await?;
+                check("L1026", &sp.savepoint_name());
+                check("L1027", &sp.savepoint_name());
+                sp.transaction::<_, _, Error>(async |inner| {
+                    check("L1030", &inner.savepoint_name());
+                    check("L1031", &inner.savepoint_name());
+                    Ok(())
+                })
                 .await?;
-            Ok::<_, Error>((first, inner, sp.savepoint_name()))
+                check("L1034", &sp.savepoint_name());
+                check("L1035", &sp.savepoint_name());
+                Ok(())
+            })
+            .await
         })
         .await
         .unwrap();
-    check("L1026", &names.0);
-    check("L1027", &names.0);
-    check("L1030", &names.1);
-    check("L1031", &names.1);
-    check("L1034", &names.2);
-    check("L1035", &names.2);
 }
 
 // D622: `TransactionState`, read from the transaction or from a handle that outlives it.
 
+/// `Topic.current_transaction` of the connection this task leases.
+async fn current_kind(db: &Db) -> TransactionKind {
+    let pool = db.connection_pool();
+    let kind = pool.lease_connection().await.unwrap().current_transaction();
+    pool.release_connection();
+    kind
+}
+
 #[tokio::test]
 async fn transactions__test_transaction_open() {
-    let cx = Cx::new(&[]).await;
-    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
-    let tx = cx.db().begin().await.unwrap();
-    // `Topic.transaction { assert_predicate current_transaction, :open? }` (L22). The
-    // closed-outside checks (L18, L25, L35) have nothing to read: no transaction, no handle.
-    check("L22", &(tx.state() == TransactionState::Open));
-    // `assert_predicate committed_transaction, :closed?` (L25) and the rolled-back one (L35).
-    let committed = tx.handle();
-    tx.commit().await.unwrap();
-    check("L25", &(committed.state() != TransactionState::Open));
-    let tx = cx.db().begin().await.unwrap();
-    let rolled_back = tx.handle();
-    tx.rollback().await.unwrap();
-    check("L35", &(rolled_back.state() != TransactionState::Open));
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    // `Topic.current_transaction` of a connection with none open.
+    check("L18", &(current_kind(db).await == TransactionKind::Null));
+    let committed = db
+        .transaction::<_, _, Error>(async |tx| {
+            check("L22", &(tx.state() == TransactionState::Open));
+            Ok(tx.handle())
+        })
+        .await
+        .unwrap();
+    check("L25", &(committed.state() == TransactionState::Committed));
+    // `raise SomeError` in the block.
+    let mut rolled_back = None;
+    let raised: Result<()> = db
+        .transaction(async |tx| {
+            check("L28/0:assert", &(tx.state() == TransactionState::Open));
+            rolled_back = Some(tx.handle());
+            Err(Error::Configuration("SomeError".to_owned()))
+        })
+        .await;
+    check_held(
+        "L28",
+        &["assert_raises"],
+        matches!(raised, Err(Error::Configuration(m)) if m == "SomeError"),
+    );
+    check(
+        "L35",
+        &(rolled_back.unwrap().state() == TransactionState::RolledBack),
+    );
 }
 
 #[tokio::test]
 async fn transactions__test_blank() {
-    let cx = Cx::new(&[]).await;
-    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
-    let tx = cx.db().begin().await.unwrap();
-    // `refute_predicate current_transaction, :blank?` inside a transaction (L208): a held
-    // transaction is always open, never the null one.
-    check("L208", &(tx.state() != TransactionState::RolledBack));
+    let cx = Cx::isolated(&[]).await;
+    // `Topic.current_transaction` with none open is the null transaction, inside a block it is not.
+    check(
+        "L206",
+        &(current_kind(cx.db()).await == TransactionKind::Null),
+    );
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            check("L208", &(tx.state() == TransactionState::Open));
+            Ok(())
+        })
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
