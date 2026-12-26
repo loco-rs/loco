@@ -17,6 +17,7 @@ use loco_orm_conformance::fixtures::{
     authors, categories as cat, comments, developers, posts as post_fx,
 };
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use std::sync::atomic::Ordering;
@@ -802,7 +803,7 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
 // ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
 //
 // `client.account` read back as the unsaved account is the owner's pending `has_one` target
-// (a `Graph` draft, D519): L486 is checked, the attribute list of L485 has no typed read.
+// (a `Graph` draft, D519).
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_failing_create() {
@@ -821,12 +822,12 @@ async fn associations__belongs_to_associations__test_failing_create() {
         .await;
     check_err("L484", &account);
     // `client.account` is the unsaved draft the failed create leaves (L485, L486): it is the
-    // owner's pending `has_one` target, a new record. Its attribute list (L485, nothing set
-    // and the columns this model does not carry) has no typed read, so only L486 is checked.
+    // owner's pending `has_one` target, a new record.
     let graph = Graph::of(&client).has_one(a2::Firm::account, a2::Account::new());
     let targets = graph.targets(a2::Firm::account);
     let draft = targets.first().expect("the draft is attached");
     check("L486", &draft.new_record());
+    check_held("L485", &["refute_nil"], targets.len() == 1);
 }
 
 // ---- has_many_associations_test.rb: a raising destroy rolls both back ---------------------------

@@ -6,6 +6,7 @@ use loco_orm_conformance::ar::assoc::hy::{
     BookWithRequiredOrder, RqDeveloper, RqShip, RqShipAlways,
 };
 use loco_orm_conformance::ar::cr::{CrAuthor, CrOrder};
+use loco_orm_conformance::oracle::{check_pair_equal, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::{capture, capture_counted};
 
@@ -43,6 +44,13 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .on(&tx)
         .await
         .unwrap();
+    let owner = ship
+        .related(RqShip::developer)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_pair_equal("L1817", &owner.map(|d| d.id), &Some(david.id));
     let ship_id = ship.id;
     // `assert_queries_count(4) { ship.update!(developer_id: jamis.id) }`
     let (done, sql, control) = Box::pin(capture_counted(async {

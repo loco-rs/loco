@@ -1,6 +1,7 @@
 //! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
+use loco_orm_conformance::oracle::{check_held, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -24,8 +25,15 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
         .on(&tx)
         .await
         .unwrap();
-    // `comment.blog_post` (nothing yet), then `comment.blog_post_id = blog_post.id`: the
-    // association follows the foreign key.
+    let nothing = comment
+        .related(CkComment::blog_post)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    // The comment has no post yet.
+    check_held("L434#0", &["assert_equal"], nothing.is_none());
+    // `comment.blog_post_id = blog_post.id`: the association follows the foreign key.
     let comment = comment
         .change()
         .set(CkComment::blog_post_id, Some(blog_post.id))
@@ -39,7 +47,7 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
         .on(&tx)
         .await
         .unwrap();
-    check("L434", &found);
+    check("L434#0", &found);
 }
 
 #[tokio::test]

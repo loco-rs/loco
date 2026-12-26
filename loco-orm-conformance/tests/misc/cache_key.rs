@@ -11,6 +11,7 @@ use loco_orm_conformance::ar::assoc::bm_d::*;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::Instants;
+use loco_orm_conformance::oracle::{check_match, check_pair_equal};
 use loco_orm_conformance::prelude::*;
 
 /// The timestamp a key ends in (`...-20261208043729164723`), or the epoch for a key without one.
@@ -63,11 +64,18 @@ async fn cache_key__test_cache_key_format_is_not_too_precise() {
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check_instants(
-        "L32",
+        "L32#0",
         Instants::Equal,
         instant(&key),
         instant(&reloaded.cache_key()),
     );
+    check_pair_equal("L32#0", &key, &reloaded.cache_key());
+}
+
+/// `"<cache key of the model>/#{id}-#{updated_at.utc.to_fs(:usec)}"`: Rails' text around the
+/// instant.
+fn versioned_key(name: &str, id: i64, updated_at: NaiveDateTime) -> String {
+    format!("{name}/{id}-{}", updated_at.format("%Y%m%d%H%M%S%6f"))
 }
 
 #[tokio::test]
@@ -107,10 +115,19 @@ async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version(
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
-        "L47",
+        "L47#0",
         Instants::Equal,
         instant(&r1.cache_key_with_version()),
         r1.updated_at.naive_utc(),
+    );
+    check_pair_equal(
+        "L47#0",
+        &r1.cache_key_with_version(),
+        &versioned_key(
+            "active_record/cache_key_test/cache_me_with_versions",
+            *r1.id.get(),
+            r1.updated_at.naive_utc(),
+        ),
     );
     let r2 = CacheMe::new()
         .create()
@@ -118,10 +135,19 @@ async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version(
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
-        "L50",
+        "L50#0",
         Instants::Equal,
         instant(&r2.cache_key_with_version()),
         r2.updated_at.naive_utc(),
+    );
+    check_pair_equal(
+        "L50#0",
+        &r2.cache_key_with_version(),
+        &versioned_key(
+            "active_record/cache_key_test/cache_mes",
+            *r2.id.get(),
+            r2.updated_at.naive_utc(),
+        ),
     );
 }
 

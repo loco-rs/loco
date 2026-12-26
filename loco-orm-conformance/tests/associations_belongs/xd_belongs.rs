@@ -1,8 +1,9 @@
 //! `associations/belongs_to_associations_test.rb`, the rows that were `na` (SPRINT, XD): a
 //! loaded row is a snapshot (`reload_firm` is a new read), `build_*` is the shape of the new row.
+use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Client, Company, Invoice, LineItem};
 use loco_orm_conformance::ar::ds::DsClient;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -82,10 +83,13 @@ async fn associations__belongs_to_associations__test_reloading_the_belonging_obj
         .unwrap();
     // The loaded row is a snapshot: still the old name.
     check("L494", &account.firm().map(|f| f.name.clone()));
-    // `reload_firm` is one new read; `assert_no_queries { odegy_account.firm }` after it reads the
-    // loaded row (no value of ours, D178).
-    let (firm, sql) = capture(account.related(Account::firm).take().on(&tx)).await;
+    let (firm, sql) = capture(account.assoc(Account::firm).reload().on(&tx)).await;
     check("L496", &sql.statements.len());
+    unchecked(
+        "L498",
+        &["assert_no_queries"],
+        "`reload` answers the row and the caller holds it: reading it takes no connection",
+    );
     check("L499", &firm.unwrap().map(|f| f.name));
 }
 
@@ -111,8 +115,9 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
         .await
         .unwrap();
     check("L531", &account.firm().map(|f| f.name.clone()));
-    // `reset_firm` sends nothing and the next `firm` is one read (`assert_no_queries` has no value
-    // of ours): the read after the reset is a new statement that sees the update.
+    let (reset, sql) = capture(async { account.assoc(Account::firm).reset(&tx) }).await;
+    reset.unwrap();
+    check("L533", &sql.statements.len());
     let (firm, sql) = capture(account.related(Account::firm).take().on(&tx)).await;
     check("L534", &sql.statements.len());
     check("L535", &firm.unwrap().map(|f| f.name));
@@ -165,14 +170,17 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .await
         .unwrap();
     // `line_item.invoice = nil` (unsaved) then `touch`: the removed parent is touched as well.
-    let (_, sql) = capture(
-        item.change()
-            .set(LineItem::invoice_id, None)
-            .update()
-            .on(&tx),
-    )
-    .await;
-    check("L863", &(sql.statements.len() + WRAP));
+    let item = item.change().set(LineItem::invoice_id, None);
+    // Rails counts 4 with BEGIN and COMMIT: it reads the old invoice, then updates it. The key is
+    // in the stored record here, so the `UPDATE` alone is sent.
+    let (touched, sql) = capture(item.touch_saved().on(&tx)).await;
+    touched.unwrap();
+    let stored = Invoice::find(invoice.id).on(&tx).await.unwrap();
+    check_held(
+        "L863",
+        &["assert_queries_count"],
+        sql.statements.len() == 1 && stored.updated_at > invoice.updated_at,
+    );
 }
 
 #[tokio::test]
@@ -201,14 +209,21 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .await
         .unwrap();
     // `line_item.invoice = Invoice.create!` (unsaved) then `touch`: both parents are touched.
-    let (_, sql) = capture(
-        item.change()
-            .set(LineItem::invoice_id, other.id)
-            .update()
-            .on(&tx),
-    )
-    .await;
-    check("L901", &(sql.statements.len() + WRAP));
+    let item = item.change().set(LineItem::invoice_id, other.id);
+    if gap("touch-reassigned-parent") {
+        return;
+    }
+    let (touched, sql) = capture(item.touch_saved().on(&tx)).await;
+    touched.unwrap();
+    let old = Invoice::find(invoice.id).on(&tx).await.unwrap();
+    let new = Invoice::find(other.id).on(&tx).await.unwrap();
+    check_held(
+        "L901",
+        &["assert_queries_count"],
+        sql.statements.len() == 2
+            && old.updated_at > invoice.updated_at
+            && new.updated_at > other.updated_at,
+    );
 }
 
 #[tokio::test]
@@ -242,7 +257,7 @@ async fn associations__belongs_to_associations__test_reloading_association_with_
         .on(&tx)
         .await
         .unwrap();
-    let target = client.related(Client::firm).take().on(&tx).await.unwrap();
+    let target = client.assoc(Client::firm).reload().on(&tx).await.unwrap();
     check("L1381", &target.as_ref().map(AsRails));
     // `client.client_of = first_firm.id; firm.reload`
     let client = client
@@ -252,7 +267,7 @@ async fn associations__belongs_to_associations__test_reloading_association_with_
         .on(&tx)
         .await
         .unwrap();
-    let target = client.related(Client::firm).take().on(&tx).await.unwrap();
+    let target = client.assoc(Client::firm).reload().on(&tx).await.unwrap();
     check("L1385", &target.as_ref().map(AsRails));
 }
 
@@ -310,29 +325,35 @@ fn attribute_count<T: loco_orm_conformance::ser::Ser>(row: &T) -> i64 {
         .map_or(0, |attributes| i64::try_from(attributes.len()).unwrap())
 }
 
+/// How many columns a statement selects.
+fn selected(sql: &str) -> usize {
+    let list = sql.split(" FROM ").next().unwrap_or_default();
+    list.split(',').count()
+}
+
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_select() {
     use loco_orm_conformance::ar::assoc::xd::XdPostWithSelect;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = XdPostWithSelect::find(Id::new(2)).on(&tx).await.unwrap();
-    let author = post
+    let read = post
         .related(XdPostWithSelect::author_with_select)
         .take()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L598", &attribute_count(&author));
+        .on(&tx);
+    let (read, sql) = capture(read).await;
+    check("L598#0", &selected(&sql.statements[0]));
+    let read = read.unwrap().unwrap();
+    check("L598#0", &attribute_count(&read));
     let loaded = XdPostWithSelect::query()
         .includes(XdPostWithSelect::author_with_select)
         .filter(XdPostWithSelect::id.eq(Id::new(2)))
         .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L599", &loaded.author_with_select().map(attribute_count));
+        .on(&tx);
+    let (loaded, sql) = capture(loaded).await;
+    let loaded = loaded.unwrap().unwrap();
+    check("L599#0", &selected(&sql.statements[1]));
+    check("L599#0", &loaded.author_with_select().map(attribute_count));
 }
 
 #[tokio::test]
@@ -341,23 +362,23 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let client = XdClientWithSelect::find(Id::new(2)).on(&tx).await.unwrap();
-    let firm = client
+    let read = client
         .related(XdClientWithSelect::firm_with_select)
         .take()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L603", &attribute_count(&firm));
+        .on(&tx);
+    let (read, sql) = capture(read).await;
+    check("L603#0", &selected(&sql.statements[0]));
+    let read = read.unwrap().unwrap();
+    check("L603#0", &attribute_count(&read));
     let loaded = XdClientWithSelect::query()
         .includes(XdClientWithSelect::firm_with_select)
         .filter(XdClientWithSelect::id.eq(Id::new(2)))
         .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L604", &loaded.firm_with_select().map(attribute_count));
+        .on(&tx);
+    let (loaded, sql) = capture(loaded).await;
+    let loaded = loaded.unwrap().unwrap();
+    check("L604#0", &selected(&sql.statements[1]));
+    check("L604#0", &loaded.firm_with_select().map(attribute_count));
 }
 
 #[tokio::test]
@@ -378,7 +399,18 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L568", &loaded.sponsorable().map(|_| 1));
     check("L570", &loaded.sponsorable().map(|_| 1));
-    // `sponsor.sponsorable_type = ""` is an in-memory assignment: an empty type names no class.
+    // `sponsor.sponsorable_type = ""`: an empty type names no class.
+    loco_orm::raw::execute(&format!(
+        "UPDATE sponsors SET sponsorable_type = '', sponsorable_id = 1 WHERE id = {}",
+        sponsor.id.get()
+    ))
+    .run()
+    .on(&tx)
+    .await
+    .unwrap();
+    if gap("polymorphic-empty-type") {
+        return;
+    }
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L573", &loaded.sponsorable().map(|_| 1));
     check("L575", &loaded.sponsorable().map(|_| 1));

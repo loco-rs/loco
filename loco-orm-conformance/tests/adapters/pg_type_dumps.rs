@@ -2,7 +2,7 @@
 //! as loco-orm's dump DSL (`t.citext("cival")`). Rails' regexes are translated to that DSL; the column's type and default are what
 //! each one checks.
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_match, known_gap, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `CREATE TABLE`, then `dump_table_schema(table)`, then drop.
@@ -49,7 +49,8 @@ async fn dumped_on(setup: &[&str], table: &str, public: bool) -> (String, Mig) {
 
 #[tokio::test]
 async fn adapters__postgresql__array__test_schema_dump_with_shorthand() {
-    if rails_skipped() {
+    // The dump writes `e.string()` for `varchar(255)[]`: the limit is lost.
+    if rails_skipped() || known_gap(Dialect::Postgres, "array-dump-element-limit") {
         return;
     }
     let (out, _m) = dumped(
@@ -60,7 +61,7 @@ async fn adapters__postgresql__array__test_schema_dump_with_shorthand() {
     check_match(
         "L162",
         &out,
-        r#"t\.array\("tags", \|e\| \{ e\.string\(\); \}\)"#,
+        r#"t\.array\("tags", \|e\| \{ e\.string\(\)\.limit\(255\); \}\)"#,
     );
     check_match(
         "L163",
