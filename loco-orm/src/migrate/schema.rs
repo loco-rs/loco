@@ -1416,6 +1416,21 @@ impl TimestampsBuilder {
         self
     }
 
+    /// The default of both columns (Rails `t.timestamps default: "2020-01-01"`).
+    pub fn default(&mut self, value: impl Into<DefaultValue> + Clone) -> &mut Self {
+        self.created.default(value.clone());
+        self.updated.default(value);
+        self
+    }
+
+    /// A default of both columns computed by SQL (Rails
+    /// `t.timestamps default: -> { "CURRENT_TIMESTAMP" }`).
+    pub fn default_sql(&mut self, expr: &str) -> &mut Self {
+        self.created.default_sql(expr);
+        self.updated.default_sql(expr);
+        self
+    }
+
     /// An index on each of the two columns (Rails `t.timestamps index: true`), named
     /// `index_<table>_on_created_at` and `index_<table>_on_updated_at`.
     pub const fn index(&mut self) -> &mut Self {
@@ -4506,6 +4521,17 @@ impl Schema {
     /// `if_exists: true`).
     pub fn remove_check_constraint_if_exists(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, false, true, true));
+    }
+
+    /// Remove a constraint by its name, whatever its kind (Rails `remove_constraint`): PostgreSQL's
+    /// `ALTER TABLE .. DROP CONSTRAINT`, which SQLite does not have. It is irreversible: the calls for one
+    /// kind, such as [`remove_check_constraint`](Self::remove_check_constraint), have an inverse.
+    pub fn remove_constraint(&mut self, table: &str, name: &str) {
+        self.execute(&format!(
+            "ALTER TABLE {} DROP CONSTRAINT {}",
+            crate::render::ddl::quote_table(table),
+            crate::render::ddl::quote(name),
+        ));
     }
 
     /// A PostgreSQL enum type (nothing on SQLite); inverse `drop_enum`.

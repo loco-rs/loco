@@ -123,24 +123,36 @@ fn unlisted(idents: &Punctuated<Ident, Token![,]>, dir: &Path, file: &Path) -> O
 pub fn expand(input: Tokens) -> Result<Tokens> {
     let List(krate, idents) = syn::parse2(input)?;
     let krate = krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path));
-    let mut seen: Vec<(i64, &Ident)> = Vec::new();
+    let mut seen: Vec<(i64, String, &Ident)> = Vec::new();
     let mut errors: Option<Error> = None;
     let mut adds = Vec::new();
     for ident in &idents {
         let (version, name) = version_of(ident)?;
-        if let Some((_, first)) = seen.iter().find(|(v, _)| *v == version) {
-            let error = Error::new(
-                ident.span(),
-                format!("migration version {version} is used twice: `{first}` and `{ident}`"),
-            );
+        // Rails' `DuplicateMigrationVersionError` and `DuplicateMigrationNameError`.
+        let same = seen.iter().find_map(|(v, n, first)| {
+            if *v == version {
+                Some(format!(
+                    "migration version {version} is used twice: `{first}` and `{ident}`"
+                ))
+            } else if *n == name {
+                Some(format!(
+                    "migration name `{name}` is used twice: `{first}` and `{ident}`; rename one, \
+                     its version keeps it applied"
+                ))
+            } else {
+                None
+            }
+        });
+        if let Some(same) = same {
+            let error = Error::new(ident.span(), same);
             match &mut errors {
                 Some(all) => all.combine(error),
                 None => errors = Some(error),
             }
             continue;
         }
-        seen.push((version, ident));
         adds.push(quote! { .add(#version, #name, #ident::Migration) });
+        seen.push((version, name, ident));
     }
     if let Some(errors) = errors {
         return Err(errors);
@@ -170,6 +182,22 @@ pub fn expand(input: Tokens) -> Result<Tokens> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_migrations_of_one_name_are_an_error() {
+        let error = |list: &str| {
+            expand(list.parse().unwrap())
+                .map(drop)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            error("m1_add_index, m2_add_index"),
+            "migration name `add_index` is used twice: `m1_add_index` and `m2_add_index`; rename \
+             one, its version keeps it applied"
+        );
+        assert!(error("m1_a, m1_b").contains("version 1 is used twice"));
+    }
 
     #[test]
     fn a_file_the_list_leaves_out_is_an_error() {

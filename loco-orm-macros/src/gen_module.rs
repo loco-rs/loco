@@ -1062,6 +1062,20 @@ impl Generator<'_> {
 
                 #any_of
 
+                /// Rows with no reference (Rails `where(field: nil)`), as `is_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_null(self) -> #p::Cond<#model> {
+                    #p::morph_none::<Self>()
+                }
+
+                /// Rows that refer to a record, as `is_not_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_not_null(self) -> #p::Cond<#model> {
+                    #p::morph_some::<Self>()
+                }
+
                 /// Rows that refer to a row of model `M` picked by a one-column select of its
                 /// keys (Rails `where(field: Target.where(..))`).
                 #[inline]

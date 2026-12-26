@@ -70,7 +70,7 @@ fn only() -> DumpOptions {
     DumpOptions::new().only(&TABLES)
 }
 
-/// The same text on both dialects: the dump names the schema, not the database.
+/// The dump on SQLite; the text of a check is the database's own.
 const DUMP: &str = r#"// This file is auto-generated from the current state of the database. Instead
 // of editing this file, please use the migrations feature to incrementally
 // modify your database, and then regenerate this schema definition.
@@ -159,7 +159,9 @@ async fn postgres() -> Result<()> {
     DatabaseTasks::create(&config).await?;
     let result = async {
         let db = fresh(&config.url).await?;
-        every_check(&db, DUMP).await?;
+        // PostgreSQL casts the number to the type of the column, and the dump keeps the cast, as Rails' does.
+        let expected = DUMP.replace("price > 0\"", "price > 0::numeric\"");
+        every_check(&db, &expected).await?;
         tasks(&db).await?;
         db.close().await;
         Ok(())

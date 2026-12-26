@@ -39,6 +39,23 @@ async fn a_check_is_read_without_the_parentheses_postgres_adds() {
     assert_eq!(words.join(" "), case);
     assert!(!read[3].validated);
 
+    // PostgreSQL prints a `CASE` over several lines; the dump holds it in one string literal.
+    let expression = &read[3].expression;
+    assert!(expression.contains('\n'), "{expression}");
+    let only = loco_orm::migrate::DumpOptions::new().only(&["chk_a"]);
+    let text = db.dump_schema(&only).await.unwrap().render();
+    let line = text.lines().find(|line| line.contains("\"c3\"")).unwrap();
+    let literal = line
+        .split_once("\"c3\", ")
+        .unwrap()
+        .1
+        .strip_suffix(");")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<String>(literal).unwrap(),
+        *expression
+    );
+
     for check in &read {
         let (name, text) = (check.name.as_deref().unwrap(), &check.expression);
         run(format!(

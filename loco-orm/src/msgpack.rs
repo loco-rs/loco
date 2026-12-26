@@ -110,6 +110,10 @@ fn write_message(out: &mut Vec<u8>, m: &Message) {
                 out.push(0xd3);
                 out.extend(i.to_be_bytes());
             }
+            Some(Header::Float(n)) => {
+                out.push(0xcb);
+                out.extend(n.to_be_bytes());
+            }
             Some(Header::Bytes(b)) => write_bin(out, b),
             Some(Header::Message(inner)) => {
                 let mut body = Vec::new();
@@ -119,7 +123,7 @@ fn write_message(out: &mut Vec<u8>, m: &Message) {
                 out.push(EXT_MESSAGE as u8);
                 out.extend(body);
             }
-            None => out.push(0xc0),
+            Some(Header::Null) | None => out.push(0xc0),
         }
     }
 }
@@ -153,6 +157,7 @@ enum Val {
     Bin(Vec<u8>),
     Bool(bool),
     Int(i64),
+    Float(f64),
     Nil,
     Map(Vec<(String, Self)>),
     Msg(Message),
@@ -182,6 +187,9 @@ fn read_val(r: &mut Reader<'_>, depth: usize) -> Res<Val> {
             let n = r.be(1 << (tag - 0xc4))?;
             Val::Bin(r.take(n)?.to_vec())
         }
+        0xcb => Val::Float(f64::from_be_bytes(
+            r.take(8)?.try_into().map_err(|_| bad("float"))?,
+        )),
         0xd3 => Val::Int(i64::from_be_bytes(
             r.take(8)?.try_into().map_err(|_| bad("int"))?,
         )),
@@ -243,9 +251,11 @@ fn read_message(r: &mut Reader<'_>, depth: usize) -> Res<Message> {
             Val::Str(s) => Header::Str(s),
             Val::Bool(b) => Header::Bool(b),
             Val::Int(i) => Header::Int(i),
+            Val::Float(n) => Header::Float(n),
+            Val::Nil => Header::Null,
             Val::Bin(b) => Header::Bytes(b),
             Val::Msg(m) => Header::Message(Box::new(m)),
-            Val::Nil | Val::Map(_) => return Err(bad("unsupported header type")),
+            Val::Map(_) => return Err(bad("unsupported header type")),
         };
         props.add(&k, header)?;
     }

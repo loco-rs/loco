@@ -27,6 +27,7 @@ mod postgres;
 mod prepared;
 mod rebuilt;
 mod runs;
+mod small;
 mod spelling;
 mod stopped;
 

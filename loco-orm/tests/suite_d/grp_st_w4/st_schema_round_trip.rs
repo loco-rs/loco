@@ -502,8 +502,8 @@ async fn dump(db: &Db) -> String {
 /// own text back: it casts each value, not the array. The meaning is the same.
 fn casts_each(text: &str) -> String {
     text.replace(
-        "(ARRAY['draft'::character varying, 'published'::character varying])::text[]",
-        "ARRAY[('draft'::character varying)::text, ('published'::character varying)::text]",
+        "ARRAY['draft'::character varying, 'published'::character varying]::text[]",
+        "ARRAY['draft'::character varying::text, 'published'::character varying::text]",
     )
 }
 

@@ -1672,18 +1672,47 @@ impl SchemaReader<'_> {
     #[boxed]
     pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
         if let Some(seq) = self.pk_and_sequence_for(table).await? {
-            let sql = format!(
-                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
-                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
-                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
-                crate::render::ddl::quote(&seq.column),
-                crate::render::ddl::quote_table(table),
-            );
-            crate::raw::query::<(Option<i64>,)>(&sql)
-                .bind(seq.qualified())
-                .__in_first(&self.exec)
+            self.reset_sequence(table, &seq.column, &seq.qualified())
                 .await?;
         }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table, primary_key, sequence)` (PostgreSQL):
+    /// [`reset_pk_sequence`](Self::reset_pk_sequence) for a key whose sequence the database does not know to
+    /// be its own. `sequence` is its name, `schema.name` outside the search path. SQLite has no sequences
+    /// and does nothing.
+    #[boxed]
+    pub async fn reset_pk_sequence_named(
+        &self,
+        table: &str,
+        primary_key: &str,
+        sequence: &str,
+    ) -> Result<()> {
+        if !self.postgres() {
+            return Ok(());
+        }
+        self.reset_sequence(
+            table,
+            primary_key,
+            &crate::render::ddl::quote_table(sequence),
+        )
+        .await
+    }
+
+    /// `sequence` is a quoted name.
+    async fn reset_sequence(&self, table: &str, column: &str, sequence: &str) -> Result<()> {
+        let sql = format!(
+            "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+            crate::render::ddl::quote(column),
+            crate::render::ddl::quote_table(table),
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(sequence.to_owned())
+            .__in_first(&self.exec)
+            .await?;
         Ok(())
     }
 
