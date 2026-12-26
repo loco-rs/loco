@@ -2553,7 +2553,7 @@ fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
     if <I::Source as Model>::HOOKED
         && let Some(chain) = <I::Source as Model>::__chain()
     {
-        chain.__found_through::<I>(row, owner);
+        chain.found_through(std::any::TypeId::of::<I>(), row, owner);
     }
 }
 
