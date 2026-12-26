@@ -1147,11 +1147,13 @@ impl DatabaseTasks {
     /// `TRUNCATE .. RESTART IDENTITY CASCADE`.
     #[boxed]
     pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
-        let names = db
+        let mut names = db
             .app_tables(
                 "no table was emptied (`DatabaseTasks::truncate_tables` empties the ones you name)",
             )
             .await?;
+        let written = db.own_tables().written();
+        names.retain(|name| !written.contains(name));
         Self::truncate_names(db, names).await
     }
 

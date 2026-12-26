@@ -1,7 +1,7 @@
 //! The migrator's own two tables under another name: every task on the database knows them.
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{DatabaseTasks, DbConfig, DumpOptions, EnvConfigs, TableNames};
-use loco_orm::migrate::{InternalMetadata, MigrateOptions};
+use loco_orm::migrate::{InternalMetadata, MigrateOptions, SchemaMigration};
 use loco_orm::{ConnectOptions, Db, Error};
 
 use super::common::{dbs, pg_server_url, F};
@@ -196,6 +196,27 @@ async fn truncate_all_refuses_a_ledger_it_was_not_told_about() {
             assert!(refused.to_string().contains(named.tables().1), "{refused}");
             db.close().await;
         }
+    }
+}
+
+/// A ledger and metadata the app keeps itself, as Rails' `pool.schema_migration` with a prefix, beside the migrator's.
+#[tokio::test]
+async fn truncate_all_keeps_what_the_app_keeps_by_hand() {
+    for db in dbs("own_ml_by_hand").await {
+        let db = &db;
+        Migrator::new(db, users()).up().await.unwrap();
+        let ledger = SchemaMigration::new().named_with("q_", "");
+        ledger.create_table(db).await.unwrap();
+        ledger.create_version(db, "1").await.unwrap();
+        let metadata = InternalMetadata::new().named_with("q_", "");
+        metadata.create_table(db).await.unwrap();
+        metadata.set(db, "about", "books").await.unwrap();
+        run(db, "INSERT INTO users (name) VALUES ('ada')").await;
+        let emptied = DatabaseTasks::truncate_all(db).await.unwrap();
+        assert_eq!(emptied, ["users"]);
+        assert_eq!(count(db, "users").await, 0);
+        assert_eq!(count(db, "q_schema_migrations").await, 1);
+        assert_eq!(count(db, "q_ar_internal_metadata").await, 1);
     }
 }
 

@@ -20,6 +20,8 @@ pub(crate) struct OwnTables {
     environment: Option<String>,
     /// Each pair a migrator worked with, oldest first. Only migrators and tasks lock it.
     used: Mutex<Vec<(String, InternalMetadata)>>,
+    /// The tables a `SchemaMigration` or an `InternalMetadata` of the app wrote here.
+    written: Mutex<Vec<String>>,
 }
 
 impl OwnTables {
@@ -33,6 +35,7 @@ impl OwnTables {
             metadata,
             environment,
             used: Mutex::default(),
+            written: Mutex::default(),
         }
     }
 
@@ -59,6 +62,19 @@ impl OwnTables {
         }
     }
 
+    /// The app keeps versions or metadata of its own in `table`.
+    pub(super) fn note_written(&self, table: &str) {
+        let mut written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
+        if !written.iter().any(|name| name == table) {
+            written.push(table.to_owned());
+        }
+    }
+
+    pub(super) fn written(&self) -> Vec<String> {
+        let written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
+        written.clone()
+    }
+
     /// Every pair known: the configured one first, then the used ones, newest first.
     pub(super) fn all(&self) -> Vec<(String, InternalMetadata)> {
         let mut all = vec![(
@@ -77,11 +93,12 @@ impl OwnTables {
         all
     }
 
-    /// The names in [`all`](Self::all), of either table.
+    /// The names in [`all`](Self::all), of either table, and what the app wrote.
     pub(super) fn names(&self) -> Vec<String> {
         self.all()
             .into_iter()
             .flat_map(|(ledger, metadata)| [ledger, metadata.table])
+            .chain(self.written())
             .collect()
     }
 

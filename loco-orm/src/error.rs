@@ -317,8 +317,7 @@ impl DatabaseError {
     }
 
     /// With the values of the statement that failed.
-    pub(crate) fn sent_with(&mut self, binds: &[crate::types::Bind]) {
-        let values = binds.iter().filter_map(crate::types::Bind::to_value);
+    pub(crate) fn sent_with(&mut self, values: impl Iterator<Item = crate::types::Value>) {
         self.binds = Some(std::sync::Arc::new(SentBinds(values.collect())));
     }
 }

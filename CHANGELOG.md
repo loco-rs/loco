@@ -412,6 +412,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: reads of an association have a name in the log and in events (`Comment Load`), as other reads do.
 - loco-orm: a row of a shared table whose type is blank reads as the base model, and a polymorphic reference with an empty type points at nothing, as in Rails.
 - loco-orm: messages about the migration ledger name the table in use.
+- loco-orm: `truncate_all` and the schema dump leave out a ledger or metadata table the app keeps itself with `SchemaMigration` or `InternalMetadata` on the same `Db`. `truncate_all` emptied it.
 
 ### Changed
 

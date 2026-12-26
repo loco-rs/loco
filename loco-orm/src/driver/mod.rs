@@ -1555,7 +1555,7 @@ pub fn attach(
                 std::borrow::Cow::Owned(hidden) => hidden.into(),
             });
             if let Some(binds) = binds {
-                e.sent_with(binds);
+                e.sent_with(binds.iter().filter_map(crate::types::Bind::to_value));
             }
         }
         _ => {}

@@ -553,7 +553,7 @@ runs no migrator first gives them once, affixes included, and its migrators star
 `ConnectOptions::new(url).ledger_table("p_schema_migrations").internal_metadata(InternalMetadata::new().table("p_ar_internal_metadata"))`,
 or `DbConfig::ledger_table` and `DbConfig::internal_metadata_table`. `truncate_all` empties nothing and
 returns `Error::Configuration` when it finds such a table under a name nothing gave. Messages about the ledger name
-the table that is in use.
+the table that is in use. A table you write yourself through `SchemaMigration` or `InternalMetadata` is left alone too.
 
 `loco-orm/tests/suite_i/grp_misc_4/mg_features.rs` runs this page on SQLite and PostgreSQL
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
