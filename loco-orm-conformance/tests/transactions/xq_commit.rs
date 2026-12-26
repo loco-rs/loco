@@ -256,6 +256,8 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
     };
     // Its body runs once the `BEGIN` is answered, and never ends. The poll that takes the connection also sends
     // the `BEGIN`; when the answer is there at once, the block is past it and another one is started.
+    // A `BEGIN` on the calling thread is always answered at once, so SQLite's stay on the worker.
+    loco_orm::connection_pool::transactions_on_worker(true);
     let slot = loop {
         while held().is_some() {
             tokio::time::sleep(std::time::Duration::from_millis(1)).await;
@@ -280,6 +282,7 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
             break slot;
         }
     };
+    loco_orm::connection_pool::transactions_on_worker(false);
     for _ in 0..200 {
         if !in_pool(cx.db(), slot) {
             break;
