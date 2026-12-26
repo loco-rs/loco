@@ -81,7 +81,7 @@ pub type Res<T> = std::result::Result<T, EncryptionError>;
 
 // ---- Properties and Message ---------------------------------------------------------------
 
-/// A header value: the types Rails allows (`String`, `Integer`, `true`/`false`, a nested
+/// A header value: the types Rails allows (`String`, `Integer`, `Float`, `true`/`false`, `nil`, a nested
 /// [`Message`]), plus raw bytes for the IV and the tag.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Header {
@@ -91,6 +91,10 @@ pub enum Header {
     Bool(bool),
     /// An integer.
     Int(i64),
+    /// A finite number with a fraction (Rails `Float`).
+    Float(f64),
+    /// No value (Rails `nil`).
+    Null,
     /// Binary data, base64 on the wire.
     Bytes(Vec<u8>),
     /// A message nested in a header (one level only).
@@ -105,6 +109,11 @@ impl From<&str> for Header {
 impl From<bool> for Header {
     fn from(v: bool) -> Self {
         Self::Bool(v)
+    }
+}
+impl From<f64> for Header {
+    fn from(v: f64) -> Self {
+        Self::Float(v)
     }
 }
 impl From<i64> for Header {
@@ -280,6 +289,9 @@ impl JsonSerializer {
                 Header::Str(text) => Self::write_text(out, text),
                 Header::Bool(on) => out.push_str(if *on { "true" } else { "false" }),
                 Header::Int(n) => out.push_str(&n.to_string()),
+                // JSON has no infinity and no NaN: `null`, as serde_json writes them.
+                Header::Float(n) => out.push_str(&serde_json::Value::from(*n).to_string()),
+                Header::Null => out.push_str("null"),
                 Header::Bytes(bytes) => Self::write_base64(out, bytes),
                 Header::Message(inner) => Self::write(out, inner),
             }
@@ -303,7 +315,8 @@ impl JsonSerializer {
         }
     }
 
-    /// Parse a message. Anything that is not one is a `Decryption` error.
+    /// Parse a message. Malformed JSON or base64 is an `Encoding` error, any other shape that is not a
+    /// message a `Decryption` one.
     pub fn load(text: &str) -> Res<Message> {
         let v: serde_json::Value = serde_json::from_str(text)
             .map_err(|_| EncryptionError::of(ErrorKind::Encoding, "not a JSON message"))?;
@@ -320,9 +333,12 @@ impl JsonSerializer {
             }
             serde_json::Value::String(s) => Header::Str(s.clone()),
             serde_json::Value::Bool(b) => Header::Bool(*b),
-            serde_json::Value::Number(n) => {
-                Header::Int(n.as_i64().ok_or_else(|| bad("header is not an integer"))?)
-            }
+            serde_json::Value::Null => Header::Null,
+            serde_json::Value::Number(n) => match (n.as_i64(), n.as_f64()) {
+                (Some(int), _) => Header::Int(int),
+                (None, Some(float)) => Header::Float(float),
+                (None, None) => return Err(bad("header is not a number")),
+            },
             serde_json::Value::Object(_) if depth == 0 => {
                 Header::Message(Box::new(Self::parse(val, depth + 1)?))
             }
@@ -361,12 +377,20 @@ impl JsonSerializer {
 // ---- Keys -------------------------------------------------------------------------------------
 
 /// A secret and the public tags stored with the data it encrypts (Rails `Key`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Key {
     /// The secret bytes (`Cipher::KEY_LEN` for AES-256).
     pub secret: Vec<u8>,
     /// Headers written into every message this key encrypts.
     pub public_tags: Properties,
+}
+
+impl std::fmt::Debug for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Key")
+            .field("public_tags", &self.public_tags)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Key {

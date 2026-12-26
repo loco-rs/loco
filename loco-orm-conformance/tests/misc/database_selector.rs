@@ -5,7 +5,7 @@
 //!
 //! `Session` / `Resolver` / `SelectorContext` are Rails' `Resolver::Session`, `Resolver` and a subclass of the session
 //! (`custom_context`); the session store is a value the test holds. A request's verb chooses the role
-//! through `DatabaseSelector::reading_request`, which `loco_rs::db::SelectDatabase` asks for each request.
+//! (`DatabaseSelector::is_reading_method`), unless the caller says otherwise.
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use loco_orm::{
     Base, DatabaseSelector, Registry, Resolver, Role, Routed, Scope, SelectorContext, Session,
 };
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -292,37 +292,29 @@ impl loco_orm_conformance::ser::Ser for Response {
     }
 }
 
-/// The app under the role a request with this verb runs in: whether that is `role`, and the response.
-async fn request(cx: &Cx, method: &str, role: Role) -> (bool, Response) {
-    let reg = registry(cx);
-    let reads = DatabaseSelector::reading_request(method);
+/// `middleware.call("REQUEST_METHOD" => method)`: the response of an app that is asked whether it runs under `role`.
+async fn called(method: &str, role: Role, connected_to: &str, response: &str) {
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    let reads = DatabaseSelector::is_reading_method(method);
     let scope = DatabaseSelector::new(Duration::from_secs(2)).scope(now(), reads);
     let routed = reg.route(BASE, &scope).unwrap();
+    check(connected_to, &(routed.role() == role));
     let status = if ran(&routed).await { 200 } else { 500 };
-    let response = Response(status, serde_json::json!({}), vec!["body"]);
-    (routed.role() == role, response)
+    check(
+        response,
+        &Response(status, serde_json::json!({}), vec!["body"]),
+    );
 }
 
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_writing_role_with_post_request() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::new(&["people"]).await;
-    let (writing, response) = request(&cx, "POST", Role::Writing).await;
-    check("L282", &writing);
-    check("L287", &response);
+    called("POST", Role::Writing, "L282", "L287").await;
 }
 
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_reading_role_with_get_request() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::new(&["people"]).await;
-    let (reading, response) = request(&cx, "GET", Role::Reading).await;
-    check("L292", &reading);
-    check("L298", &response);
+    called("GET", Role::Reading, "L292", "L298").await;
 }
 
 #[tokio::test]

@@ -124,10 +124,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(cache.load(&two).on(db).await?, None);
     assert_eq!(cache.load(&one).on(db).await?, Some(1));
     assert!(cache.loaded(&notes) && !cache.loaded(&two));
-    // A load that fails has emptied its tables, so what they held is not loaded either.
+    // A load that fails takes back what it did, the emptied tables too: what they held is loaded still.
+    let before = names(db).await?;
     let broken = Fixtures::new().table::<User>("a:\n  nickname: A\n")?;
     assert!(cache.load(&broken).on(db).await.is_err());
-    assert!(cache.loaded(&notes) && !cache.loaded(&one) && !cache.loaded(&broken));
+    assert!(cache.loaded(&notes) && cache.loaded(&one) && !cache.loaded(&broken));
+    assert_eq!(names(db).await?, before);
     raw::execute("DROP TABLE fxk_notes").run().on(db).await?;
     Ok(())
 }

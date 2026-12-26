@@ -813,7 +813,7 @@ pub const CONTEXT: &str = "\0context";
 /// The write drops it with the `#[transient]` values.
 pub(crate) const FLOATED: &str = "~\0float";
 
-/// Where a `unique` rule looks: the column, the scope columns and the options.
+/// Where a `uniqueness` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]
 pub struct UniqueSpec<'a> {
     /// The checked column.
@@ -918,6 +918,14 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     #[must_use]
     pub const fn record(&self) -> Option<&M> {
         self.draft.record()
+    }
+
+    /// The record an association makes this one for (Rails' `inverse_of`: `car` in a bulb's validator while
+    /// `car.bulbs.create(..)` runs): `O` is its model. `None` for a record made or updated in another way,
+    /// among the children of a [`Graph`](crate::Graph) too, whose owner may not be stored yet.
+    #[must_use]
+    pub fn owner<O: crate::model::Model>(&self) -> Option<&O> {
+        self.draft.__core.owner()
     }
 
     /// `errors.add(:column, "message")`.

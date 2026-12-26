@@ -271,7 +271,7 @@ impl<M: Model> Build<M> {
         self.check_in(None)
     }
 
-    /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
+    /// Like `validate`, and also the rules that query the database (`uniqueness`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         let given = self.hashed.get().unwrap_or(&self.values).clone();
         let values = crate::password::settled::<M, _>(M::__generated(given)).await?;

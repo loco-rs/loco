@@ -11,11 +11,10 @@ what is missing, so the pass proves nothing. The rows are in `gaps/`.
 | `aggregation-list` (passes) | a list of the value objects a model is composed of | the port names them by hand |
 | `association-on-selected-column` (passes) | a `belongs_to` over a selected value that is no column | a relation is declared over columns |
 | `association-target-memory` | the type of an attached record before the save; a `before_add` that can load the target | hooks get no database |
-| `built-record-inverse` | the owner of a record built through an association | `Built::owner` is on another branch; the ports have to use it |
+| `built-record-inverse` | the owner of a record built for an owner that is not saved | `Built::owner` answers a stored owner; a new record has no association to build from |
 | `deprecated-association-location` | the line that used a deprecated association | needs `#[track_caller]` on the reads |
 | `dot-node-classes` (passes) | `Group`, `On`, `Ordering`, `TableAlias`, `Casted` in `to_dot` | the ports draw other classes in their place |
 | `hook-without-database` | a validation callback that can read | the callback gets the draft only |
-| `includes-select-not-joined` | `includes(..).select(..)` answers a row per post, Rails' `pluck` a row per comment | a joined `pluck` is on another branch; the ports have to use it |
 | `keyless-callbacks` (passes) | callbacks on a model without a key | the write code of a model with callbacks reads the key (D4940) |
 | `missing-attribute-name` (no port) | `MissingAttribute` for a runtime attribute that was not loaded | the error holds static names |
 | `multiple-rows-relation` | the query on `Error::MultipleRows` | the error holds the model's name |

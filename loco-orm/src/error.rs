@@ -242,7 +242,7 @@ pub enum Phase {
 }
 
 /// A constraint violation reported by the database.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct Violation {
     /// Constraint name, when the database reports one.
     pub constraint: Option<String>,
@@ -252,6 +252,31 @@ pub struct Violation {
     pub column: Option<String>,
     /// The database's own message.
     pub message: String,
+    /// The pool the statement ran on; see [`Error::connection_pool`].
+    pub connection_pool: Option<u64>,
+}
+
+/// Without the pool, whose number is an address and means nothing in a log.
+impl fmt::Debug for Violation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Violation")
+            .field("constraint", &self.constraint)
+            .field("table", &self.table)
+            .field("column", &self.column)
+            .field("message", &self.message)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The pool an error of the pool itself names ([`Error::connection_pool`]). `Debug` leaves the number out: it is an
+/// address and means nothing in a log.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub struct NamedPool(pub(crate) Option<u64>);
+
+impl fmt::Debug for NamedPool {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_some() { "known" } else { "unknown" })
+    }
 }
 
 /// An error the database returned that has no dedicated variant.
@@ -927,15 +952,15 @@ pub enum Error {
         message: String,
     },
     /// Unique or primary-key violation.
-    UniqueViolation(Violation),
+    UniqueViolation(Box<Violation>),
     /// Foreign-key violation.
-    ForeignKeyViolation(Violation),
+    ForeignKeyViolation(Box<Violation>),
     /// NOT NULL violation.
-    NotNullViolation(Violation),
+    NotNullViolation(Box<Violation>),
     /// CHECK violation.
-    CheckViolation(Violation),
+    CheckViolation(Box<Violation>),
     /// Exclusion constraint violation (PostgreSQL).
-    ExclusionViolation(Violation),
+    ExclusionViolation(Box<Violation>),
     /// A numeric or date value is outside the column's range.
     ValueOutOfRange {
         /// The column the value was written to; `None` when the database does not name it.
@@ -1022,6 +1047,8 @@ pub enum Error {
         timeout: std::time::Duration,
         /// How long the caller waited.
         waited: std::time::Duration,
+        /// The pool that had none.
+        pool: NamedPool,
     },
     /// Too many callers wait to hash or check a password already. Nothing was written; the same
     /// call can succeed a moment later. An HTTP server answers it with 503.
@@ -1034,6 +1061,8 @@ pub enum Error {
     ExclusiveConnectionTimeout {
         /// The pool's checkout timeout.
         timeout: std::time::Duration,
+        /// The pool that waited.
+        pool: NamedPool,
     },
     /// The pool was closed.
     PoolClosed,
@@ -1294,22 +1323,44 @@ impl Error {
         }
     }
 
-    /// The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`),
-    /// comparable with [`Db::pool_id`](crate::Db::pool_id).
+    /// The pool the error came from (Rails `error.connection_pool`), comparable with
+    /// [`Db::pool_id`](crate::Db::pool_id): the pool the statement ran on, for an error of the database, a
+    /// constraint violation or a raised warning; the pool that gave no connection in time, for the two timeouts of a
+    /// pool. `None` for any other error.
     #[must_use]
-    pub const fn connection_pool(&self) -> Option<u64> {
+    pub fn connection_pool(&self) -> Option<u64> {
         match self {
             Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.connection_pool,
+            Self::UniqueViolation(v)
+            | Self::ForeignKeyViolation(v)
+            | Self::NotNullViolation(v)
+            | Self::CheckViolation(v)
+            | Self::ExclusionViolation(v) => v.connection_pool,
+            Self::PoolTimeout { pool, .. } | Self::ExclusiveConnectionTimeout { pool, .. } => {
+                pool.0
+            }
+            Self::Warning(w) => w.connection_pool,
             _ => None,
         }
     }
 
-    /// Record the pool a database error came from, unless one is already named.
+    /// Record the pool the error came from, unless one is already named.
     #[must_use]
     pub fn in_pool(mut self, pool: u64) -> Self {
-        if let Self::Database(e) | Self::PreparedStatementCacheExpired(e) = &mut self {
-            e.connection_pool.get_or_insert(pool);
-        }
+        let named = match &mut self {
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => &mut e.connection_pool,
+            Self::UniqueViolation(v)
+            | Self::ForeignKeyViolation(v)
+            | Self::NotNullViolation(v)
+            | Self::CheckViolation(v)
+            | Self::ExclusionViolation(v) => &mut v.connection_pool,
+            Self::PoolTimeout { pool, .. } | Self::ExclusiveConnectionTimeout { pool, .. } => {
+                &mut pool.0
+            }
+            Self::Warning(w) => &mut w.connection_pool,
+            _ => return self,
+        };
+        named.get_or_insert(pool);
         self
     }
 
@@ -1697,7 +1748,9 @@ impl fmt::Display for Error {
                 f,
                 "Database not found: {name} at {server}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"
             ),
-            Self::PoolTimeout { timeout, waited } => write!(
+            Self::PoolTimeout {
+                timeout, waited, ..
+            } => write!(
                 f,
                 "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
                 timeout.as_secs_f64(),
@@ -1707,7 +1760,7 @@ impl fmt::Display for Error {
                 f,
                 "too many passwords are waiting to be hashed (at most {waiting} may wait); try again in a moment"
             ),
-            Self::ExclusiveConnectionTimeout { timeout } => write!(
+            Self::ExclusiveConnectionTimeout { timeout, .. } => write!(
                 f,
                 "could not obtain ownership of all database connections in {} seconds",
                 timeout.as_secs_f64()
@@ -1861,7 +1914,7 @@ pub(crate) use text::{fx, pluralize};
 pub use text::{humanize, interpolate};
 
 /// One warning a statement raised.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Warning {
     /// `WARNING` (or `NOTICE` for the informational level, which no action sees).
     pub level: String,
@@ -1872,6 +1925,20 @@ pub struct Warning {
     pub sqlstate: String,
     /// The statement that raised it.
     pub sql: String,
+    /// The pool the statement ran on; see [`Error::connection_pool`].
+    pub connection_pool: Option<u64>,
+}
+
+/// Without the pool, whose number is an address and means nothing in a log.
+impl fmt::Debug for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Warning")
+            .field("level", &self.level)
+            .field("message", &self.message)
+            .field("sqlstate", &self.sqlstate)
+            .field("sql", &self.sql)
+            .finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Display for Warning {

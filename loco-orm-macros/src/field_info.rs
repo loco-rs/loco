@@ -85,6 +85,11 @@ impl MorphInfo {
         }
     }
 
+    /// Whether the key is one column of the reference's own, of each target's key type.
+    pub(crate) fn single_key(&self) -> bool {
+        self.id_columns.is_empty() && self.shared.is_empty() && !self.text_key()
+    }
+
     /// The type the key column holds for a target: the target's key, or `String` for `id_text`.
     pub(crate) fn column_ty(&self, p: &Tokens, target: &Type) -> Tokens {
         if self.text_key() {

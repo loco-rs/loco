@@ -26,8 +26,9 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 
 `loco-orm/tests/suite_a/grp_qgen_sr/qgen_kpi14b.rs` extends the random-query comparisons to relations. A parent
 table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
-(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
-Rust oracle for:
+(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The answers are compared with a three-valued
+Rust oracle, and between SQLite and PostgreSQL (`ORM_PG_URL`), for the reads below.
+Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test suite_a qgen_kpi14b -- --test-threads=1`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -97,7 +98,7 @@ Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test suite_a qgen_kpi
 PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
 NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
 `change_column` int -> string with a default; `change_column_null`; `change_column_default`; add / remove index
-(unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
+(unique, partial, two columns); add / remove foreign key (`on_delete`); add / remove check. After every step
 the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
 normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
 must equal a model kept by the test, then `down(1)` must give back the previous schema and data
@@ -129,8 +130,9 @@ Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test suite_a qgen_k
 
 ## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes
 
-`loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
-the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
+`loco-orm-corpus/apps/newsdesk` runs ten steps on SQLite and PostgreSQL, and `loco-orm-corpus/scripts/corpus_diff.py newsdesk`
+(with `--pg <url>` for PostgreSQL) finds no difference from its ActiveRecord twin. Four of the steps need PostgreSQL and
+are skipped on SQLite. It uses only the typed surface: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
 after `create`/`update_all`, `#[model(table_name = "editorial.bylines")]` qualified models, `Error::label()` for the
 `unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
 transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
@@ -148,8 +150,7 @@ assert_eq!(r.unwrap_err().label(), "statement_timeout");
 # Ok(()) }
 ```
 
-A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
-zoneless column. No library change was needed.
+A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`. A `Timestamp` field reads one too, as UTC.
 
 ## 307. Concurrency stress on PostgreSQL
 
@@ -161,7 +162,8 @@ re-runs them with the total conserved; `with_lock` and `update_counters` lose no
 24-way unique race creates once; racing `#[lock_version]` writers are one winner and the rest `stale`;
 `SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
 no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
-pool queues twelve transactions. No library bug was found.
+pool queues twelve transactions.
+
 ### 339.3 Value shapes across dialects
 
 `kpi12_sval` runs 33 value-shape cells on SQLite and PostgreSQL: integer bounds and overflow, NaN and
@@ -177,11 +179,11 @@ violation, in a nullable column too; a U+0000 character is `UnstorableValue` on 
 ### 339.4 Sizes and structures across dialects
 
 `kpi12_sshape` runs 27 tests on SQLite and PostgreSQL: empty, single, 1e5 and 1e6 rows (streamed), bulk
-sizes and duplicates in a batch, `IN` lists past the bind limit (single keys chunk; composite keys do
-not yet), integer, string, uuid, composite and keyless tables, page boundaries, preload fan-out, an
+sizes and duplicates in a batch, `IN` lists past the bind limit (`find_many` sends single and composite keys in
+chunks; `filter_keys` stays one statement and writes its keys as literals), integer, string, uuid, composite and keyless tables, page boundaries, preload fan-out, an
 unknown polymorphic type, a 50-deep self-referencing tree (recursive CTE and preload agree), eager
 depth (statements are 1 + relations x depths, not one per node), soft-deleted rows under aggregates,
-paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
+paging, joins and unique indexes, a 120-column model, schema drift under `check_schema`, and DDL on
 populated tables. The SQLite migrator reads a table that a raw `execute()` changed from the
 database before it rebuilds it, and puts its triggers back.
 
@@ -192,7 +194,7 @@ pool of one connection. On PostgreSQL a second session that meets a held row get
 `nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
 no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
 transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
-row gets `Error::Stale` from `update` and from `delete`.
+row gets `Error::Stale` from `update` and from `destroy`. `delete` does not look at the version.
 
 ## 332. Nested, filtered and counted preloads across contexts
 
@@ -223,7 +225,7 @@ an empty list matching nothing and everything), `is_null` / `is_not_null`, the p
 a transaction, any savepoint depth, a one-connection pool, a current-thread runtime, a reader, in-memory and WAL SQLite
 and a non-default PG schema. A comparison never matches a NULL column, and `starts_with("%")` matches a literal percent
 sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nulls_last()`, `reverse_order()`, `limit`,
-`offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
+`offset`, `paginate(page, size)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
 agree on both dialects.
 
 ## 335. Column types across contexts
@@ -234,7 +236,8 @@ key) is written and read back equal on a `Db`, a transaction, a savepoint and a 
 integer extremes, a leap day, a time with microseconds, a timestamp with microseconds, a decimal with six places that
 never goes through a float, quotes, backslashes and non-ASCII text, bytes containing 0 and 255, nested JSON, and an
 absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
-binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
+binds as text, so on PG the column is `text` with a `CHECK`; `#[db_enum(native = "type")]` binds a native PG enum type
+([section 339.2](#3392-typed-faults-lock-errors-and-native-enums-across-contexts)).
 
 ## 336. Joins across contexts
 
@@ -258,17 +261,18 @@ moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counte
 `cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
 `insert_all`, `upsert` and `upsert_all`, expression selects and orderings (`score + 1`, `upper`, `case()`),
 `Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
-one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
-inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
+one-connection pool and a PG schema. A bulk write whose list needs several statements opens a transaction on the pool (a
+savepoint inside one); one statement is sent as it is. `Query::distinct_on` is covered by `kpi12_distinct`
+([section 339.2](#3392-typed-faults-lock-errors-and-native-enums-across-contexts)).
 
 ## 339. Soft delete and write hooks across contexts
 
-`delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
+`destroy` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
 `only_deleted` returns just them, `restore` clears the marker and `force_destroy` removes a live or marked row, on a `Db`,
-a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
+a transaction, a savepoint, a one-connection pool and a PG schema. `before_save_in` sees Create and Update and aborts with
 `Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
-Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
-with callbacks writes only inside a transaction.
+Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A write
+of a model with callbacks runs in a transaction: its own on the pool, else the one that is open.
 
 ### 339.1 Relations, transactions, connections and raw filters across contexts
 
@@ -290,14 +294,14 @@ serialisable transaction `SerializationFailure` (both retryable), a lock wait ov
 exhausted pool `PoolTimeout`, a closed pool `PoolClosed`, a write on a read-only session
 `ReadOnly`, and a cut connection `ConnectionLost { phase }` where `BeforeSend` and `InTransaction`
 are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps both
-`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `LockTimeout`; only the first is helped by a longer
-`busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
+`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `StatementTimeout { by: DatabaseLocked { .. } }`, as Rails maps them; only the
+first is helped by a longer `busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
 (`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
 
 ## 453. A JSON, CTE, window and bulk-write workout
 
 The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_all(..).returning().on(tx)` and `upsert_all(..).set(col, excluded(col))` with `.returning().on(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
 
-Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
+Return types to remember: `ntile` is `i32`, `first_value` has the type of its column, `sum` is `Option` (a CTE column that holds the sum of an `i32` is `Option<i64>`), `avg` is `Option<f64>` while `avg_decimal` is `Option<Decimal>`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_all` with rows that set different columns.** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/suite_d/grp_st_w4/sx_insert_many_default.rs`.
+**`insert_all` with rows that set different columns.** The rows of one call must set the same columns, as in ActiveRecord: another list is `Error::Configuration` ("All objects being inserted must have the same keys") and nothing is sent. A column that no row sets takes the database `DEFAULT` in every row; a column a row sets to `None` is NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. The behaviour is tested on SQLite and PostgreSQL in `tests/suite_d/grp_st_w4/sx_insert_many_default.rs`.

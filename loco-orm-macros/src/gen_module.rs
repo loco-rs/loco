@@ -359,6 +359,7 @@ impl Generator<'_> {
         let id_columns = morph.key_columns(&field.column);
         let key_enum = &morph.key_enum;
         let record_enum = &morph.record_enum;
+        let label = ident.unraw().to_string();
         let target_trait = format_ident!("__{}_target", ident.unraw());
 
         let id_arity = id_columns.len();
@@ -769,6 +770,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                 type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
@@ -1012,6 +1014,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Value = #nested_value;
+                    const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                     type Mode<__T: #p::StrictMode> = __T;
 
                     #[inline]
@@ -1102,6 +1105,20 @@ impl Generator<'_> {
 
                 #any_of
 
+                /// Rows with no reference (Rails `where(field: nil)`), as `is_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_null(self) -> #p::Cond<#model> {
+                    #p::morph_none::<Self>()
+                }
+
+                /// Rows that refer to a record, as `is_not_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_not_null(self) -> #p::Cond<#model> {
+                    #p::morph_some::<Self>()
+                }
+
                 /// Rows that refer to a row of model `M` picked by a one-column select of its
                 /// keys (Rails `where(field: Target.where(..))`).
                 #[inline]
@@ -1162,6 +1179,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                 type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]

@@ -46,7 +46,9 @@ impl SelectDatabase {
     pub fn new(delay: Duration) -> Self {
         Self {
             delay,
-            reads: Arc::new(|request| DatabaseSelector::reading_request(request.method().as_str())),
+            reads: Arc::new(|request| {
+                DatabaseSelector::is_reading_method(request.method().as_str())
+            }),
         }
     }
 

@@ -851,7 +851,7 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// `after_rollback` that may raise: every callback still runs, and the first error is
+    /// `after_rollback` that may raise: the first error stops the callbacks after it and is
     /// the error of the block that rolled back (a block's own error wins over it).
     pub fn try_after_rollback(
         &mut self,

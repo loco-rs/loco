@@ -435,6 +435,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const HOOKED: bool = false;
 
+    /// Whether the model declared `#[model(inspect)]` and so has an `impl Inspect`.
+    #[doc(hidden)]
+    const OWN_INSPECT: bool = false;
+
     /// The `#[validate(..)]` rules the fields declare, in field order.
     #[doc(hidden)]
     const RULES: &'static [crate::validate::RuleInfo] = &[];
@@ -488,7 +492,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
 
-    /// Whether a field declares a rule that needs a query (`unique`).
+    /// Whether a field declares a rule that needs a query (`uniqueness`).
     #[doc(hidden)]
     const QUERY_RULES: bool = false;
 
@@ -557,12 +561,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __found(row: &Row, start: usize) -> Result<Self> {
         let model = Self::__from_row(row, start)?;
+        model.__run_found();
+        Ok(model)
+    }
+    /// Run the chain's `after_find` / `after_initialize` for this loaded row: [`Self::__found`]
+    /// for a reader that decodes a row before it knows whether it keeps it.
+    #[doc(hidden)]
+    fn __run_found(&self) {
         if Self::HOOKED
             && let Some(chain) = Self::__chain()
         {
-            chain.__found(&model);
+            chain.__found(self);
         }
-        Ok(model)
     }
     /// This row with the given columns set to the given values, in memory only (what
     /// `touch_later` hands back before its `UPDATE` is sent).
@@ -868,6 +878,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Whether the model is a single-table-inheritance subtype (`#[model(sti(..))]`).
     #[doc(hidden)]
     const STI: bool = false;
+    /// A subtype that is its own base class (`sti(.., base = Self)`).
+    #[doc(hidden)]
+    const STI_OWN_BASE: bool = false;
 
     /// Whether `__sti_default` or `__sti_create_default` names a discriminator.
     #[doc(hidden)]
@@ -878,6 +891,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn __sti_base_name() -> Option<&'static str> {
         None
+    }
+
+    /// The model whose class attributes this one inherits: the base class, or for a subtype that is its own base
+    /// the root of the family above it.
+    #[doc(hidden)]
+    #[must_use]
+    fn __sti_family_name() -> &'static str {
+        Self::base_class_name()
     }
 
     /// Rails `sti_name`: what a subtype writes in its inheritance column (its kind's stored
@@ -898,10 +919,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::__sti_base_name().unwrap_or(Self::NAME)
     }
 
-    /// Rails `base_class?`: the model is the root of its family, not a subtype.
+    /// Rails `base_class?`: the model is the root of its family, not a subtype. A subtype below an abstract class says
+    /// `sti(.., base = Self)` and is its own base.
     #[must_use]
     fn base_class() -> bool {
-        !Self::STI
+        !Self::STI || Self::STI_OWN_BASE
     }
 
     /// Rails `abstract_class?`: a model maps a table, so it never is (an abstract parent is an
@@ -1376,7 +1398,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { Query::<Self>::new().__in_take_n(n, db).await }
     }
 
-    /// Load every row and delete each through its own `delete`, hooks and `dependent:`
+    /// Load every row and delete each through its own `destroy`, hooks and `dependent:`
     /// relations included (Rails `Post.destroy_all`); answers the deleted records. One
     /// `DELETE` with no hooks is `Post::query().all_rows().delete_all().on(&db)`.
     fn destroy_all<E>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
@@ -1439,13 +1461,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 }
 
-/// The five points where application code joins a write. `#[model(callbacks)]`
+/// The points where application code joins a write, one function each. `#[model(callbacks)]`
 /// on the struct says the application provides `impl Callbacks for Post`; every function
 /// has a default that does nothing.
 ///
-/// Rails has 19 callback points; each extra one is a place where a write does
-/// something its call site does not show. A model with callbacks writes only through a
-/// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
+/// [`callbacks`](Self::callbacks) registers any number per point of Rails' chain. A model with
+/// callbacks writes in a transaction, its own on the pool, else the open one (its `Write` is
+/// `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
 pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
@@ -1629,6 +1651,8 @@ pub struct DraftCore<'a> {
     full: bool,
     /// A graph is writing this record with its children attached: `has_many .. presence` is the graph's check.
     attached: bool,
+    /// The record an association builds this one for, a [`Bind::Held`].
+    owner: Option<&'a Bind>,
 }
 
 /// The bit of a context mask a graph sets on its owner's create: children are attached.
@@ -1669,6 +1693,21 @@ impl<'a> DraftCore<'a> {
             contexts: 0,
             full: false,
             attached: false,
+            owner: None,
+        }
+    }
+
+    /// Checked as built for `owner`.
+    pub(crate) const fn built_for(mut self, owner: Option<&'a Bind>) -> Self {
+        self.owner = owner;
+        self
+    }
+
+    /// The record an association builds this one for, when it is an `O`.
+    pub(crate) fn owner<O: 'static>(&self) -> Option<&O> {
+        match self.owner? {
+            Bind::Held(held) => held.get(),
+            _ => None,
         }
     }
 
@@ -1691,6 +1730,7 @@ impl<'a> DraftCore<'a> {
             contexts: self.contexts,
             full: self.full,
             attached: self.attached,
+            owner: self.owner,
         }
     }
 
@@ -1917,7 +1957,7 @@ impl<'a> DraftCore<'a> {
 
     /// This write over another model's facts, `stored` as that model holds the record.
     const fn seen_as<'b>(
-        &self,
+        &'b self,
         slot: DraftSlot<'b>,
         stored: Option<&'b dyn Bound>,
         facts: &'static crate::facts::Facts,
@@ -1929,6 +1969,7 @@ impl<'a> DraftCore<'a> {
             contexts: self.contexts,
             full: self.full,
             attached: self.attached,
+            owner: self.owner,
         }
     }
 }
@@ -1951,6 +1992,7 @@ impl<'a, M: Model> Draft<'a, M> {
     ) -> R {
         let core = &mut self.__core;
         let (contexts, full, attached) = (core.contexts, core.full, core.attached);
+        let owner = core.owner;
         let slot = match &mut core.slot {
             DraftSlot::Create(values) => DraftSlot::Create(values),
             DraftSlot::Update(sets) => DraftSlot::Update(sets),
@@ -1964,6 +2006,7 @@ impl<'a, M: Model> Draft<'a, M> {
                 contexts,
                 full,
                 attached,
+                owner,
             },
             record,
         };
@@ -2012,6 +2055,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// Check the rules of these contexts instead of the write's own.
     pub(crate) const fn in_contexts(self, contexts: u64) -> Self {
         Self::over(self.__core.in_contexts(contexts), self.record)
+    }
+
+    /// Checked as built for `owner` ([`DraftCore::built_for`]).
+    pub(crate) const fn built_for(self, owner: Option<&'a Bind>) -> Self {
+        Self::over(self.__core.built_for(owner), self.record)
     }
 
     /// Check every column's rules, as `valid?` does on a stored record.
@@ -2941,7 +2989,7 @@ pub trait Record: Keyed {
     }
 
     /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
-    /// columns, not only the changed ones), the `unique` rules included: they query, leaving the
+    /// columns, not only the changed ones), the `uniqueness` rules included: they query, leaving the
     /// record's own row out. `Error::Validation` carries the failures. For code that cannot
     /// await, [`valid_without_queries`](Self::valid_without_queries) skips the rules that query.
     fn valid<E: Executor>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
@@ -2951,7 +2999,7 @@ pub trait Record: Keyed {
         crate::write::valid_record_with(self, 0, db)
     }
 
-    /// [`valid`](Self::valid) without the rules that query (`unique`): no executor, no await.
+    /// [`valid`](Self::valid) without the rules that query (`uniqueness`): no executor, no await.
     fn valid_without_queries(&self) -> std::result::Result<(), crate::error::ValidationErrors>
     where
         Self: Writable,

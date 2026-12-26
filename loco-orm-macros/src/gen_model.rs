@@ -168,6 +168,53 @@ impl Generator<'_> {
                     let (type_column, id_column) = morph.columns(column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
+                    if self.inspect && morph.single_key() {
+                        let arms = morph.targets.iter().map(|target| {
+                            let (stored, variant, ty) =
+                                (&target.stored, &target.variant, &target.ty);
+                            quote! {
+                                ::core::option::Option::Some(#stored) => #key_enum::#variant(
+                                    #p::named_required::<<#ty as #p::Keyed>::Key>(
+                                        __get, #model_name, #id_column,
+                                    )?,
+                                )
+                            }
+                        });
+                        let other = if nullable {
+                            quote!(::core::option::Option::None => return ::core::result::Result::Ok(
+                                ::core::option::Option::None,
+                            ),)
+                        } else {
+                            quote!()
+                        };
+                        let (read, ty) = if nullable {
+                            (
+                                quote!(::core::result::Result::Ok(::core::option::Option::Some(
+                                    __key
+                                ))),
+                                quote!(::core::option::Option<#key_enum>),
+                            )
+                        } else {
+                            (quote!(::core::result::Result::Ok(__key)), quote!(#key_enum))
+                        };
+                        named.push(quote! {
+                            #ident: (|| -> #p::Result<#ty> {
+                                let __kind = #p::named_nullable::<::std::string::String>(
+                                    __get, #model_name, #type_column,
+                                )?;
+                                let __key = match __kind.as_deref() {
+                                    #(#arms,)*
+                                    #other
+                                    _ => return ::core::result::Result::Err(#p::Error::Decode {
+                                        model: #model_name,
+                                        column: ::std::string::String::from(#type_column),
+                                        message: ::std::string::String::from("not a declared target"),
+                                    }),
+                                };
+                                #read
+                            })()?
+                        });
+                    }
                     let id_logical = morph.logical(p, first);
                     let id_columns = morph.key_columns(column);
                     // An alias reads the pair its primary stores and owns no column.
@@ -404,16 +451,23 @@ impl Generator<'_> {
                 }
             })
             .collect();
-        let from_named = (!has_morph && (self.sti.is_some() || self.wire)).then(|| {
-            quote! {
-                #[inline]
-                fn __from_named(
-                    __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
-                ) -> #p::Result<Self> {
-                    ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
+        // `#[model(inspect)]` builds the record its `Inspect` is asked on from a new record's values.
+        let from_inspect = self.inspect
+            && self.fields.iter().all(|f| match &f.kind {
+                FieldKind::Morph(morph) => morph.single_key(),
+                FieldKind::Plain => true,
+            });
+        let from_named =
+            (from_inspect || (!has_morph && (self.sti.is_some() || self.wire))).then(|| {
+                quote! {
+                    #[inline]
+                    fn __from_named(
+                        __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
+                    ) -> #p::Result<Self> {
+                        ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
+                    }
                 }
-            }
-        });
+            });
         let managed = |which: Stamp| {
             let columns = self
                 .fields
@@ -1217,6 +1271,7 @@ impl Generator<'_> {
         });
         let inspect_hooks = self.inspect.then(|| {
             quote! {
+                const OWN_INSPECT: bool = true;
                 #[inline]
                 fn __inspect_attribute(
                     &self,
@@ -1360,7 +1415,7 @@ impl Generator<'_> {
                 };
             }
             let own = &kinds[0];
-            let base_name = self.sti_within.first().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
+            let base_name = self.family_base().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
                 <#base as #p::Model>::NAME
             )));
             let column_name = self
@@ -1375,9 +1430,21 @@ impl Generator<'_> {
             } else {
                 quote!(Self::#column.in_list([#(#kinds),*]))
             };
+            let own_base = self.sti_own_base.then(|| {
+                let family = self.sti_within.first().map(|root| {
+                    quote! {
+                        #[inline]
+                        fn __sti_family_name() -> &'static str {
+                            <#root as #p::Model>::NAME
+                        }
+                    }
+                });
+                quote!(const STI_OWN_BASE: bool = true; #family)
+            });
             quote! {
                 const STI: bool = true;
                 const STI_DEFAULTS: bool = true;
+                #own_base
                 #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)

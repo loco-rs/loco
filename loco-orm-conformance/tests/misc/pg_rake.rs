@@ -6,7 +6,7 @@
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
 use loco_orm::structure::{self, IgnoreTable, StructureDump, StructureLoad};
 use loco_orm::{raw, CreateDatabase, Db};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 fn base() -> String {
@@ -149,10 +149,11 @@ async fn loads_with(
 
 /// `["psql", "--set", "ON_ERROR_STOP=1", "--quiet", "--no-psqlrc", "--output", File::NULL, *flags, "--file", filename,
 /// database]` in the short options loco-orm writes. What `psql` prints is read and dropped, so it needs no `--output`.
-fn psql_args(file_name: &str, flags: &[&str], url: &str) -> Vec<String> {
-    let mut args = strings(&["-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", file_name]);
+fn psql_args(file_name: &str, flags: &[&str], database: &str) -> Vec<String> {
+    let mut args = strings(&["--set", "ON_ERROR_STOP=1", "--quiet", "--no-psqlrc"]);
+    args.extend(strings(&["--output", "/dev/null"]));
     args.extend(strings(flags));
-    args.push(url.to_owned());
+    args.extend(strings(&["--file", file_name, database]));
     args
 }
 
@@ -527,9 +528,6 @@ async fn adapters__postgresql__postgresql_rake__test_creates_database() {
     }
     let _cx = Cx::new(&[]).await;
     // `create_database("my-app-db", encoding: "utf8")`
-    if known_gap(OracleDialect::Postgres, "purge-without-encoding") {
-        return;
-    }
     let (purged, relay) = purged("purge4").await;
     let statement = format!(
         "CREATE DATABASE \"{}\" WITH ENCODING='UTF8'",
@@ -672,9 +670,6 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump_with_ssl_env
     }
     let _cx = Cx::new(&[]).await;
     // The `ssl..` keys of the configuration are the query of the URL.
-    if known_gap(OracleDialect::Postgres, "structure-dump-url-ssl") {
-        return;
-    }
     let env = [
         "PGSSLCERT=client.crt",
         "PGSSLKEY=client.key",
@@ -864,7 +859,7 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load() {
     }
     let _cx = Cx::new(&[]).await;
     let called = loads_with("l1", APP, "awesome-file.sql", StructureLoad::default()).await;
-    let expected = (Vec::new(), psql_args("awesome-file.sql", &[], APP));
+    let expected = (Vec::new(), psql_args("awesome-file.sql", &[], "my-app-db"));
     let ran = loaded("l1", "awesome-file.sql", &StructureLoad::default()).await;
     check("L543", &(ran && called == expected));
 }
@@ -880,7 +875,10 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_with_extra_f
         ..StructureLoad::default()
     };
     let called = loads_with("l2", APP, "awesome-file.sql", options).await;
-    let expected = (Vec::new(), psql_args("awesome-file.sql", &["--noop"], APP));
+    let expected = (
+        Vec::new(),
+        psql_args("awesome-file.sql", &["--noop"], "my-app-db"),
+    );
     check("L557", &(called == expected));
 }
 
@@ -890,9 +888,6 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_with_env() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    if known_gap(OracleDialect::Postgres, "psql-url-in-arguments") {
-        return;
-    }
     let options = StructureLoad {
         extra_flags: strings(&["--noop"]),
         ..StructureLoad::default()
@@ -922,10 +917,18 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_with_ssl_env
         extra_flags: strings(&["--noop"]),
         ..StructureLoad::default()
     };
-    // `psql` reads the `ssl..` keys from the URL, which is its database argument.
     let u = "postgres:///my-app-db?sslmode=verify-full&sslcert=client.crt&sslkey=client.key&sslrootcert=root.crt";
     let called = loads_with("l4", u, "awesome-file.sql", options).await;
-    let expected = (Vec::new(), psql_args("awesome-file.sql", &["--noop"], u));
+    let env = [
+        "PGSSLCERT=client.crt",
+        "PGSSLKEY=client.key",
+        "PGSSLMODE=verify-full",
+        "PGSSLROOTCERT=root.crt",
+    ];
+    let expected = (
+        strings(&env),
+        psql_args("awesome-file.sql", &["--noop"], "my-app-db"),
+    );
     check("L584", &(called == expected));
 }
 
@@ -938,7 +941,7 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_with_hash_ex
     let _cx = Cx::new(&[]).await;
     let options = StructureLoad::default().flags_by_driver(APP, [("mysql2", strings(&["--noop"]))]);
     let called = loads_with("l5", APP, "awesome-file.sql", options).await;
-    let expected = (Vec::new(), psql_args("awesome-file.sql", &[], APP));
+    let expected = (Vec::new(), psql_args("awesome-file.sql", &[], "my-app-db"));
     check("L598", &(called == expected));
 }
 
@@ -952,7 +955,10 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_with_hash_ex
     let options =
         StructureLoad::default().flags_by_driver(APP, [("postgresql", strings(&["--noop"]))]);
     let called = loads_with("l6", APP, "awesome-file.sql", options).await;
-    let expected = (Vec::new(), psql_args("awesome-file.sql", &["--noop"], APP));
+    let expected = (
+        Vec::new(),
+        psql_args("awesome-file.sql", &["--noop"], "my-app-db"),
+    );
     check("L609", &(called == expected));
 }
 
@@ -963,7 +969,7 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_accepts_path
     }
     let _cx = Cx::new(&[]).await;
     let called = loads_with("l7", APP, "awesome file.sql", StructureLoad::default()).await;
-    let expected = (Vec::new(), psql_args("awesome file.sql", &[], APP));
+    let expected = (Vec::new(), psql_args("awesome file.sql", &[], "my-app-db"));
     let ran = loaded("l7", "awesome file.sql", &StructureLoad::default()).await;
     check("L618", &(ran && called == expected));
 }

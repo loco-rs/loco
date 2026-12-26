@@ -56,7 +56,7 @@ type Entry = (Cow<'static, str>, ErrorKind, Cow<'static, str>);
 
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct ValidationErrors {
     pub(super) errors: Vec<Entry>,
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
@@ -73,6 +73,15 @@ pub struct ValidationErrors {
     pub(super) extras: Option<Box<Extras>>,
 }
 
+/// The attributes with their failures. The refused values are not shown: nothing here says whether
+/// their model filters them.
+impl fmt::Debug for ValidationErrors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ValidationErrors")
+            .field("errors", &self.errors)
+            .finish_non_exhaustive()
+    }
+}
 /// The failures are compared, not the record they are about.
 impl PartialEq for ValidationErrors {
     fn eq(&self, other: &Self) -> bool {
@@ -332,7 +341,7 @@ impl ValidationErrors {
         }
     }
 
-    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`uniqueness`
     /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
     pub fn details_valued(
         &self,

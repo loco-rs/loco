@@ -77,18 +77,6 @@ async fn relation__load_async__test_reset() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_association() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "async-event-names",
-    ) {
-        return;
-    }
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "async-event-names",
-    ) {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let post = q2::Post::query()
@@ -120,18 +108,6 @@ async fn relation__load_async__test_load_async_has_many_association() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_through_association() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "async-event-names",
-    ) {
-        return;
-    }
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "async-event-names",
-    ) {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let post = q2::Post::query()
