@@ -352,6 +352,7 @@ const LOCO_FEATURES: &[(&str, bool)] = &[
     ("oauth", cfg!(feature = "oauth")),
     ("mailer", cfg!(feature = "mailer")),
     ("redis", cfg!(feature = "redis")),
+    ("http2", cfg!(feature = "http2")),
     ("storage-s3", cfg!(feature = "storage-s3")),
     ("storage-azure", cfg!(feature = "storage-azure")),
     ("storage-gcs", cfg!(feature = "storage-gcs")),

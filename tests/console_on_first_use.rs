@@ -34,7 +34,15 @@ impl App {
     fn without_console(extra: &[&str]) -> Self {
         static TURN: Mutex<()> = Mutex::new(());
         let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-        let status = Command::new(real_cargo())
+        let mut cargo = Command::new(real_cargo());
+        // What `cargo test` sets for this package would have dependencies built again.
+        for (name, _) in std::env::vars_os() {
+            let text = name.to_string_lossy();
+            if text.starts_with("CARGO_PKG_") || text.starts_with("CARGO_MANIFEST_") {
+                cargo.env_remove(&name);
+            }
+        }
+        let status = cargo
             .args(["build", "--bin", "orm_blog-cli", "--manifest-path"])
             .arg(example().join("Cargo.toml"))
             .args(extra)
