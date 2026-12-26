@@ -1088,8 +1088,9 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
-join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
-`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_joins` without `eager_load` keeps the joined rows:
+join, so `count`, `size`, `many`, `exactly_one`, `ids`, a page's total and `group(..).count()` count and list the
+parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. The rows of a
+`select(..)` on such a query are one per parent too, and its `limit` is of parents; `pluck` returns the joined rows. `left_joins` without `eager_load` keeps the joined rows:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

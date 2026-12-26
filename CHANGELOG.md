@@ -379,6 +379,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
 - When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
+- loco-orm: `size`, `many`, `exactly_one`, a page's total, `in_batches` and `group(..).count()` count records, as `count` does, when a `has_many` is read with `eager_load`: its join repeats a record, and they counted the joined rows. A `select(..)` on such a query returns one row per record, and its `limit` is of records.
+- loco-orm: `count`, `many` and `exactly_one` of a query that selects one column count that column, as in Rails: a `NULL` is left out. `size` still counts rows. `group(..).count()` does the same for the column of a `narrow_select`, and counts distinct records after `distinct`.
 
 ### Changed
 

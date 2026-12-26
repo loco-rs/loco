@@ -208,7 +208,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
     {
         self.ast.refined();
+        let before = self.ast.join_count();
         alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
+        self.ast.eager_joined(
+            crate::facts::facts::<R::Source>(),
+            before,
+            !<R::Card as crate::load::Cardinality>::SINGLE,
+        );
         Query {
             ast: self.ast,
             loads: (crate::load::Include::joined_as(A::NAME), self.loads),

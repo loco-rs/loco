@@ -528,7 +528,8 @@ let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title)
 # Ok(()) }
 ```
 
-This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book`
+This is `select`, `pluck` and `pick` in one, but for the `eager_load` of a `has_many`: `select(..)` has one row per
+record there and `pluck` one per joined row, as in Rails. Rails `select(:isbn)` returns `Book`
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
@@ -1786,8 +1787,8 @@ let once: Option<i64> = Line::query()
 ```
 
 Rails' `limit(4).count(:firm_id)` counts the non-NULL values of the first four rows. Select the
-column and call `count_values`: the window (`order`, `limit`, `offset`) is applied first and
-`COUNT(column)` runs over the result. `count` counts the rows of the window, NULLs included.
+column and call `count_values` or `count`: the window (`order`, `limit`, `offset`) is applied first and
+`COUNT(column)` runs over the result. `size` counts the rows of the window, NULLs included.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -2089,7 +2090,8 @@ statement.
 A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each
 predicate is one statement. `size` is `COUNT(*)` (a `limit` is respected), `is_empty` and `has_none`
 are one `SELECT 1 .. LIMIT 1` (and none at all after `limit(0)`), `many` and `exactly_one` count at
-most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
+most two rows. All of them count records: under the `eager_load` of a `has_many`, whose join repeats a
+record, `size` is `COUNT(DISTINCT "posts"."id")`. `take` is `LIMIT 1` without the primary-key order `first` adds.
 
 `load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
 them and send nothing; `reset()` forgets them.
@@ -2229,7 +2231,9 @@ so Rails' behaviour for it is guaranteed by the type.
 
 Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
 select has the same three predicates (`COUNT(*)` over the select as it is, a distinct included;
-`SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
+`SELECT 1 .. LIMIT 1`; a count capped at two). As in Rails, `count` differs from `size` when one column
+is selected: `Thing::query().select(Thing::kind).count()` is `COUNT("things"."kind")`, which leaves a
+NULL out, and `many` and `exactly_one` count the same way. A subquery condition is `in_query` over a one-column
 select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
 
 ```rust

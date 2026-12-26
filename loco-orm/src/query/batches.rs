@@ -850,6 +850,8 @@ async fn pluck_cursor<M: Keyed, C: Cursor<M>, E: Executor>(
     }
     let columns = C::columns();
     ast.columns = columns.iter().map(|c| Node::column(M::TABLE, c)).collect();
+    // An eager load's join repeats a record. The order is of these columns too, so it is allowed.
+    ast.distinct |= ast.repeated().is_some();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());

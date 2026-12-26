@@ -69,11 +69,20 @@ pub fn limited_ids(
     key: crate::ast::Node,
     dialect: Dialect,
 ) -> Result<(Statement, usize)> {
+    let (inner, key_at) = limited_ids_select(ast.clone(), key, dialect);
+    Ok((select(&inner, dialect)?, key_at))
+}
+
+/// The select [`limited_ids`] renders. The key is its last column.
+pub(crate) fn limited_ids_select(
+    mut inner: SelectAst,
+    key: crate::ast::Node,
+    dialect: Dialect,
+) -> (SelectAst, usize) {
     use crate::ast::Node;
     const ALIASES: [&str; 8] = [
         "alias_0", "alias_1", "alias_2", "alias_3", "alias_4", "alias_5", "alias_6", "alias_7",
     ];
-    let mut inner = ast.clone();
     let (columns, key_at) = if dialect == Dialect::Postgres {
         let mut columns: Vec<Node> = inner
             .order
@@ -90,7 +99,7 @@ pub fn limited_ids(
     inner.columns = columns;
     inner.group_by = Vec::new();
     inner.distinct = true;
-    Ok((select(&inner, dialect)?, key_at))
+    (inner, key_at)
 }
 
 /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).

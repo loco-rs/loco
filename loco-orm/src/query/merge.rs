@@ -228,6 +228,7 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
+    let other_repeats = other.repeated().is_some();
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
     // Rails `relation.extending!(*other.extensions)`: a union, in order.
@@ -246,7 +247,12 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
+    let theirs = other.eager_parent.map(|parent| (parent, other_repeats));
+    let before = ast.join_count();
     merge_joins(ast, other.joins, &other_filter_tables);
+    if let Some((parent, repeats)) = theirs {
+        ast.eager_merged(parent, ast.join_count() - before, repeats);
+    }
     push_new(&mut ast.group_by, other.group_by);
     if other.reordering {
         ast.order = other.order;

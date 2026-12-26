@@ -99,7 +99,8 @@ async fn calculations__test_should_count_manual_select_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = Account::query().select(Account::firm_id).distinct();
-    check("L673", &q.count().on(&tx).await);
+    // `count(:all)` counts the rows, the one without a firm among them.
+    check("L673", &q.size().on(&tx).await);
 }
 
 #[tokio::test]
