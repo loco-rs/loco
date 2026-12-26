@@ -61,6 +61,16 @@ pub(crate) fn func_expr<S, T, N>(func: Func, args: Vec<Node>) -> Expr<S, T, N> {
 }
 
 impl<S, T, N> Expr<S, T, N> {
+    /// The same expression type over another node.
+    pub(crate) fn replace_node(&mut self, node: Node) {
+        self.node = node;
+    }
+
+    /// Whether this is `COUNT(*)`, a calculation on no column.
+    pub(crate) const fn is_count_star(&self) -> bool {
+        matches!(self.node, Node::CountStar)
+    }
+
     #[must_use]
     pub(crate) fn from_node(node: Node) -> Self {
         Self {

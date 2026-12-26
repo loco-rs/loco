@@ -764,7 +764,7 @@ async fn associations__has_many_through_associations__test_destroy_all() {
     let before = readers_and_people(&tx).await;
     // `posts(:welcome).people.destroy_all` destroys the join rows, not the people.
     post.assoc(WPost::people)
-        .delete_all(Dependent::Delete)
+        .destroy_all()
         .on(&tx)
         .await
         .unwrap();

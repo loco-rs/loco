@@ -3654,9 +3654,10 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
         false
     }
     /// Turn a preload into an `eager_load` of the same relation, because the query refers to its table (Rails
-    /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
+    /// `eager_loading?`): the statement's join is pushed, and those of what is nested in it. Only a plain include can.
+    /// `from` is the name the table it starts from is read under.
     #[doc(hidden)]
-    fn promote(&mut self, _ast: &mut SelectAst) {}
+    fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     /// Whether this load came with `includes`, which a query may read through a join.
     #[doc(hidden)]
     fn may_join(&self) -> bool {
@@ -3758,7 +3759,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     fn size(&self) -> usize;
     /// [`Load::promote`] for every load of the set.
     #[doc(hidden)]
-    fn promote(&mut self, _ast: &mut SelectAst) {}
+    fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     /// [`Load::may_join`] of any load of the set.
     #[doc(hidden)]
     fn may_join(&self) -> bool {
@@ -3950,9 +3951,9 @@ where
     fn size(&self) -> usize {
         1 + self.1.size()
     }
-    fn promote(&mut self, ast: &mut SelectAst) {
-        Load::promote(&mut self.0, ast);
-        self.1.promote(ast);
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.1.promote(ast, from);
+        Load::promote(&mut self.0, ast, from);
     }
     fn may_join(&self) -> bool {
         self.0.may_join() || self.1.may_join()
@@ -4128,6 +4129,9 @@ where
     }
     fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.0.join_values(ast, from);
+    }
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.promote(ast, from);
     }
     fn load_rows<E: Executor>(
         &self,
@@ -4681,19 +4685,24 @@ where
         }
     }
 
-    fn promote(&mut self, ast: &mut SelectAst) {
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
         let plain = !self.separate
             && self.filter.is_none()
             && self.order.is_empty()
             && self.pool.is_empty()
+            && self.per_parent.is_none()
             && self.alias.is_none()
-            && self.nested.size() == 0
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
             && !R::LINK_OWNER_SCOPED;
-        if !self.joined && plain && !self.hop_mode() {
+        if !self.joined && plain {
             self.joined = true;
-            self.eager_joins(ast, None);
+            // What is nested is not joined yet: this pushes the link of this relation alone.
+            self.eager_joins(ast, from);
+        }
+        if self.joined {
+            let name = self.read_alias().unwrap_or(<R::Target as Model>::TABLE);
+            self.nested.promote(ast, Some(name));
         }
     }
 

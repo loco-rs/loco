@@ -246,6 +246,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Start asking whether any row matches in the background (Rails `async_exists?`).
     pub fn exists_async(self) -> Run<impl Future<Output = Result<Loading<'static, bool>>> + Send>
     where
+        L: LoadSet<M>,
         Self: Send + 'static,
     {
         spawn_or_lazy!(true, |ex| self.__in_exists(ex).await)
@@ -263,6 +264,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
             > + Send,
     >
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
         <X::Type as crate::expr::Summable>::Sum: Send + 'static,
@@ -279,6 +281,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<X::Type>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
         X::Scope: crate::scope::Within<S, I>,
@@ -294,6 +297,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<X::Type>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
         X::Scope: crate::scope::Within<S, I>,
@@ -309,6 +313,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<f64>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
         X::Scope: crate::scope::Within<S, I>,

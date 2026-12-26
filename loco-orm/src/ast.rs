@@ -975,6 +975,9 @@ pub struct SelectAst {
     pub references: Vec<String>,
     /// The polymorphic references a `preload` keeps out of the statement.
     pub separate: Vec<&'static str>,
+    /// The joins a grouped `sum`, `average`, `minimum` or `maximum` adds for the includes of the query (Rails
+    /// `has_include?`), or why it cannot.
+    pub value_joins: Option<Box<(Vec<JoinAst>, Option<String>)>>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -1171,6 +1174,7 @@ impl SelectAst {
             eager_key: None,
             references: Vec::new(),
             separate: Vec::new(),
+            value_joins: None,
             reverse_fallback: None,
             eager_lead: 0,
             extending: Vec::new(),
