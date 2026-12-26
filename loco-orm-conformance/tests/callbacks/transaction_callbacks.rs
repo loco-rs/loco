@@ -27,6 +27,42 @@ use loco_orm_conformance::prelude::*;
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
 const FIXTURES: &[&str] = &["topics", "owners", "pets"];
 
+/// `TopicWithCallbacks` for the rows that need a validation or a `touch`: `after_commit_block { :after_commit }`,
+/// `after_rollback_block { :after_rollback }`, and a rule that a topic without a title breaks.
+mod plain_blocks {
+    use loco_orm_conformance::mig::Sym;
+    use loco_orm_conformance::prelude::*;
+
+    static HISTORY: std::sync::Mutex<Vec<Sym>> = std::sync::Mutex::new(Vec::new());
+
+    fn note(event: &str) {
+        HISTORY.lock().unwrap().push(Sym::new(event));
+    }
+
+    /// `@first.history`, emptied.
+    pub fn take_history() -> Vec<Sym> {
+        std::mem::take(&mut *HISTORY.lock().unwrap())
+    }
+
+    #[model(table_name = "topics", callbacks)]
+    pub struct BlockTopic {
+        pub id: Id<BlockTopic>,
+        #[column(max_len = 250)]
+        #[validate(presence)]
+        pub title: Option<String>,
+        #[timestamp(updated)]
+        pub updated_at: Option<NaiveDateTime>,
+    }
+
+    impl Callbacks for BlockTopic {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain.after_commit(|_, _| note("after_commit"));
+            chain.after_rollback(|_, _| note("after_rollback"));
+        }
+    }
+}
+use plain_blocks::{take_history as take_blocks, BlockTopic};
+
 /// `add_transaction_execution_blocks`: the history of an `on:` callback, as Rails names it.
 fn on_ops(events: &[String]) -> Vec<Sym> {
     events
@@ -75,35 +111,45 @@ async fn transaction_callbacks__test_call_after_commit_after_transaction_commits
 async fn transaction_callbacks__test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = first(cx.db()).await;
-    take_events();
-    // `def @first.valid?(*) = false`: a halted write.
+    let first = BlockTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
+        .await
+        .unwrap();
+    drop(take_blocks());
+    // `def @first.valid?(*) = false`: the record breaks a rule.
     let saved = first
         .change()
-        .set(TopicWithCallbacks::content, "abort")
+        .set(BlockTopic::title, None)
         .update()
         .on(cx.db())
         .await;
-    check("L129", &saved.is_ok());
-    check("L130", &plain(&take_events()));
+    check("L129", &!matches!(saved, Err(Error::Validation(_))));
+    check("L130", &take_blocks());
 }
 
 #[tokio::test]
 async fn transaction_callbacks__test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = first(cx.db()).await;
-    take_events();
-    let tx = cx.db().begin().await.unwrap();
-    let saved = first
-        .change()
-        .set(TopicWithCallbacks::content, "abort")
-        .update()
-        .on(&tx)
-        .await;
-    tx.commit().await.unwrap();
-    check("L142", &saved.is_ok());
-    check("L144", &plain(&take_events()));
+    let first = BlockTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
+        .await
+        .unwrap();
+    drop(take_blocks());
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            let saved = first
+                .change()
+                .set(BlockTopic::title, None)
+                .update()
+                .on(tx)
+                .await;
+            check("L142", &!matches!(saved, Err(Error::Validation(_))));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L144", &take_blocks());
 }
 
 #[tokio::test]
@@ -130,11 +176,11 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_update_based_on_p
 async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_previous_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = first(cx.db()).await;
+    let mut first = first(cx.db()).await;
     first.clone().destroy().on(cx.db()).await.unwrap();
     take_events();
-    // The record is gone; destroying it again does nothing and fires nothing (Rails also
-    // sets `abort_before_destroy`, which a deleted row cannot show).
+    // `@first.abort_before_destroy = true; @first.transaction { @first.destroy }`.
+    first.content = Some("abort".to_owned());
     let tx = cx.db().begin().await.unwrap();
     let _again = first.destroy().on(&tx).await;
     tx.commit().await.unwrap();
@@ -211,22 +257,22 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_after_tran
 #[tokio::test]
 async fn transaction_callbacks__test_only_call_after_commit_on_top_level_transactions() {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = first(cx.db()).await;
-    take_events();
-    check("L243", &plain(&take_events()));
-    // `@first.touch` in the Rails test: a write in a nested block (`touch` runs no hooks).
-    let mut inside = Vec::new();
+    let first = BlockTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
+        .await
+        .unwrap();
+    drop(take_blocks());
+    check("L243", &take_blocks());
     cx.db()
-        .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.transaction(async |nested| first.change().update().on(nested).await)
+        .transaction::<_, _, Error>(async |tx| {
+            tx.transaction::<_, _, Error>(async |nested| first.touch().on(nested).await)
                 .await?;
-            inside = plain(&take_events());
+            check("L249", &take_blocks());
             Ok(())
         })
         .await
         .unwrap();
-    check("L249", &inside);
-    check("L251", &plain(&take_events()));
+    check("L251", &take_blocks());
 }
 
 #[tokio::test]
@@ -338,14 +384,21 @@ async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
         .await
         .unwrap();
     take_events();
-    topic.destroy().on(cx.db()).await.unwrap();
-    // `topic_clone.save` finds the row gone: the update matches nothing.
-    let _gone = clone
-        .change()
-        .set(TopicOnDestroyOrUpdate::author_name, "Test Author")
-        .update()
-        .on(cx.db())
-        .await;
+    // `before_save_for_transaction { topic.destroy }`: the row goes inside the transaction of the clone's save,
+    // whose update then matches nothing.
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            topic.destroy().on(tx).await?;
+            let _gone = clone
+                .change()
+                .set(TopicOnDestroyOrUpdate::author_name, "Test Author")
+                .update()
+                .on(tx)
+                .await;
+            Ok(())
+        })
+        .await
+        .unwrap();
     check(
         "L855",
         &only(&take_events(), "commit:update", "commit_on_update"),
