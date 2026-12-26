@@ -10,7 +10,7 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8230 | 633 | 628 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8242 | 628 | 621 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
 | Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 602 | 46 | 61 | 0 | 0 |
 | Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 904 | 39 | 43 | 0 | 0 |
@@ -32,9 +32,9 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9757 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 718 |
-| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 741 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9769 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 713 |
+| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 734 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
 
@@ -51,7 +51,7 @@ see `research/orm-eval/state/KPI.md`. The reasons for `na` are a closed list, `m
 | R06 | default_scope / unscoped | 0 |
 | R07 | ambient connection handling | 8 |
 | R08 | implicit transaction around save | 1 |
-| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 210 |
+| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 203 |
 | R10 | runtime schema reflection | 5 |
 | R11 | dynamic attribute API / serialized coders / store | 4 |
 | R12 | Arel node internals | 28 |
