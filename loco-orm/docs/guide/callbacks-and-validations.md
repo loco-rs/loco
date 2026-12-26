@@ -762,7 +762,8 @@ built record fires the remove ones.
 
 A `through` association's `create` / `linked` also fires the callbacks of the **join** association
 (`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
-target already stored (Rails: the child is visible to the join model's add callbacks).
+target already stored (Rails: the child is visible to the join model's add callbacks). A `Graph`'s `through` runs them
+there too, under a new owner as well.
 
 `Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and

@@ -111,7 +111,18 @@ fn heard(what: &'static str) {
     }
 }
 
-fn berth_adding(owner: Owner<'_, Ship>, _: Member<'_, Berth>) -> loco_orm::Result<()> {
+/// Rails' `added.pet.nil?`: the join row a callback hears of names its target.
+fn names_a_sailor(berth: Member<'_, Berth>) -> bool {
+    match berth {
+        Member::New(values) => values.get(Berth::sailor_id).is_some(),
+        Member::Stored(_) => true,
+    }
+}
+
+fn berth_adding(owner: Owner<'_, Ship>, berth: Member<'_, Berth>) -> loco_orm::Result<()> {
+    if !names_a_sailor(berth) {
+        heard("no sailor");
+    }
     heard(if owner.stored().is_some() {
         "adding"
     } else {
@@ -120,7 +131,10 @@ fn berth_adding(owner: Owner<'_, Ship>, _: Member<'_, Berth>) -> loco_orm::Resul
     Ok(())
 }
 
-fn berth_added(owner: Owner<'_, Ship>, _: Member<'_, Berth>) -> loco_orm::Result<()> {
+fn berth_added(owner: Owner<'_, Ship>, berth: Member<'_, Berth>) -> loco_orm::Result<()> {
+    if !names_a_sailor(berth) {
+        heard("no sailor");
+    }
     heard(if owner.stored().is_some() {
         "added"
     } else {
@@ -733,7 +747,7 @@ async fn a_through_runs_the_add_callbacks_of_its_join() {
                 .on(db)
                 .await
                 .unwrap();
-            assert_eq!(take(run), ["adding to new", "added to new"]);
+            assert_eq!(take(run), ["adding", "added"]);
             Graph::of(&ship)
                 .through(Ship::sailors, sailor())
                 .save()

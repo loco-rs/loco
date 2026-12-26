@@ -3277,8 +3277,6 @@ pub struct Through<R, G> {
     /// Whether a join row was written here, and whether one may have gone.
     joined: bool,
     unlinked: bool,
-    /// Whether the add callbacks of the join association ran at the attachment.
-    join_attached: bool,
     join: Vec<(&'static str, Bind)>,
     _relation: PhantomData<fn() -> R>,
 }
@@ -3290,7 +3288,6 @@ impl<R, G> Through<R, G> {
             attached: false,
             joined: false,
             unlinked: false,
-            join_attached: false,
             join,
             _relation: PhantomData,
         }
@@ -3368,11 +3365,8 @@ where
             return Ok(());
         }
         self.attached = fire_adds::<R, G>(child)?;
-        // Rails builds the join record after the target joined, through the join association.
-        let join = Member::New(NewValues::of(&self.join));
-        fire::<R::JoinRel>(<R::JoinRel as Relation>::BEFORE_ADD, Owner::New, join)?;
-        fire::<R::JoinRel>(<R::JoinRel as Relation>::AFTER_ADD, Owner::New, join)?;
-        self.join_attached = true;
+        // The add callbacks of the join association run at the write: a join row names its target
+        // by key, and a new target has none before.
         Ok(())
     }
 
@@ -3435,8 +3429,7 @@ where
         if !fresh && join_exists::<R, E>(&owner, &target, db).await? {
             return Ok(());
         }
-        let callbacks = (!self.join_attached).then_some(record);
-        join_insert::<R, E>(&owner, &target, join, callbacks, db).await?;
+        join_insert::<R, E>(record, &owner, &target, join, db).await?;
         self.joined = true;
         if self.attached {
             return Ok(());

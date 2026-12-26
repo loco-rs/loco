@@ -280,11 +280,11 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_column(:title, "super_title", touch: { time: t })`
-    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
+    let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
     let topic = topic
         .change()
-        .set(Topic::title, "super_title")
+        .set(StampedTopic::title, "super_title")
         .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await
@@ -297,11 +297,11 @@ async fn persistence__test_update_columns_touch_option_with_specific_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_columns(title:, touch: { time: t })`
-    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
+    let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
     let topic = topic
         .change()
-        .set(Topic::title, "super_title")
+        .set(StampedTopic::title, "super_title")
         .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await

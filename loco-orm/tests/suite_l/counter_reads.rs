@@ -253,7 +253,14 @@ async fn a_proxy_that_wrote_counts_the_rows() {
             5
         );
         counts!(c, c.delete(&loose).on(db).await.unwrap(), 4);
-        counts!(c, c.replace(&[loose.clone()]).on(db).await.unwrap(), 1);
+        counts!(
+            c,
+            c.replace(std::slice::from_ref(&loose))
+                .on(db)
+                .await
+                .unwrap(),
+            1
+        );
         counts!(c, c.set_ids([loose.id]).on(db).await.unwrap(), 1);
         counts!(c, c.destroy(&loose).on(db).await.unwrap(), 0);
         counts!(

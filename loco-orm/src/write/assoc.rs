@@ -5042,13 +5042,12 @@ where
         .is_empty())
 }
 
-/// Insert the join row of `owner` and `target`; `extra` are the join record's own columns, and
-/// `callbacks` the owner to run the join association's add callbacks with.
+/// Insert the join row of `owner` and `target`; `extra` are the join record's own columns.
 pub(super) async fn join_insert<R, E>(
-    owner: &R::Key,
+    owner: &R::Source,
+    key: &R::Key,
     target: &R::Target,
     mut extra: Vec<(&'static str, Bind)>,
-    callbacks: Option<&R::Source>,
     db: &E,
 ) -> Result<()>
 where
@@ -5060,12 +5059,9 @@ where
     let bind = join_target_bind::<R>(&to_target, target)?;
     extend_missing(
         &mut extra,
-        join_values::<R>(&to_join, &to_target, owner, bind),
+        join_values::<R>(&to_join, &to_target, key, bind),
     );
-    match callbacks {
-        Some(row) => insert_join::<R, E>(row, extra, db).await.map(|_| ()),
-        None => insert_in::<R::Join, E>(extra, db).await.map(|_| ()),
-    }
+    insert_join::<R, E>(owner, extra, db).await.map(|_| ())
 }
 
 /// Take the join rows of `owner` and `target` out as the relation's `dependent` says.

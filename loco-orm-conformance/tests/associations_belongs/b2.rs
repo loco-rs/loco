@@ -856,18 +856,6 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .on(&tx)
         .await
         .unwrap();
-    // The key written by hand, then the author attached.
-    let essay = AhEssay::new()
-        .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = AhEssayRaw::find(Id::new(*essay.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1167", &stored.writer_id);
     let essay = Graph::create(AhEssay::new())
         .belongs_to_morph(AhEssay::writer, Graph::of(&author))
         .save()

@@ -2895,13 +2895,15 @@ impl<T: RangeBound> std::str::FromStr for PgRange<T> {
     /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
     /// for the same reason: a range starts at a value it contains).
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
-        match Self::read_text(s)? {
-            Self::Bounded {
-                lower: Bound::Excluded(_),
-                ..
-            } => Err(refused("range with an excluded lower bound", s)),
-            range => Ok(range),
+        // The shape is refused before the bounds are read, as Rails does: `(` with a bound after it.
+        let bounds = s.trim().strip_prefix('(').and_then(|rest| {
+            let end = rest.char_indices().next_back()?.0;
+            split_bounds(&rest[..end])
+        });
+        if let Some((Some(_), _)) = bounds {
+            return Err(refused("range with an excluded lower bound", s));
         }
+        Self::read_text(s)
     }
 }
 
