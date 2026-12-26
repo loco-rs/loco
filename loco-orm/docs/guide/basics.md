@@ -1365,7 +1365,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 | `Error::StatementTimeout { by }` | `by` is a `TimeoutSource`: the server or the client gave up, or (SQLite) `DatabaseLocked { waited }`: another connection kept the database locked for that long |
 | `Error::ConnectionLost { phase }` | `phase` is a `Phase`; `error.outcome_unknown()` is true when the write may have been applied |
 | `Error::ConnectionNotEstablished(failure)` | no connection could be opened; `failure` has the `reason` (a `ConnectReason`), `host`, `port`, `database` and the server's `message`, never the password. A server that refuses, or whose host is not found, fails the statement at once; one that is starting up, is full or cuts the login is tried again within `acquire_timeout` |
-| `Error::PoolTimeout { timeout, waited }` | every connection of the pool was in use for the whole `acquire_timeout` |
+| `Error::PoolTimeout { timeout, waited, .. }` | every connection of the pool was in use for the whole `acquire_timeout` |
 | `Error::Database(DatabaseError)` | anything else the database said, with its `code` and `message` |
 
 A `Violation` carries what the database reported: `constraint`, `table`, `column`
@@ -1373,6 +1373,8 @@ and `message`. Those three names are output for logs and for mapping a constrain
 a form field; they are the database's words, present only when it supplies them, and
 nothing in the ORM accepts a column or table name as text. `error.constraint()` is
 the shortcut to the name, and `error.label()` is a short stable string for metrics.
+`error.connection_pool()` is the pool the statement ran on, or the one that had no free
+connection; compare it with `db.pool_id(role)`.
 
 ## 13. What the prelude brings in
 

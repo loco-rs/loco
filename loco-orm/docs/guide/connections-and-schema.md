@@ -938,6 +938,24 @@ A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters:
 
 An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().env_url("production", "postgres://prod/app")?`. Such an entry is already the whole answer: a `DATABASE_URL` passed to `resolve` is not laid over it, whereas over an `env(..)` entry it is. `configs.resolve_all("production", found.as_deref())?` returns every environment's settings with `DATABASE_URL` applied to the current one only, so another environment (including a `url:` one) is never trampled.
 
+An environment with several databases takes one URL for each, as in Rails: `<NAME>_DATABASE_URL`, and `DATABASE_URL` for `primary` when `PRIMARY_DATABASE_URL` is not set. The settings beside the URL, such as `max_connections`, stay. You pass the lookup; nothing reads the environment, and an empty value counts as unset.
+
+```rust
+# use loco_orm::Result;
+# fn run() -> Result<()> {
+use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
+
+let configs = DatabaseConfigs::new()
+    .named("production", "primary", DatabaseUrl::parse("postgres://h/app?max_connections=20")?)
+    .named("production", "animals", DatabaseUrl::parse("postgres://h/animals")?)
+    .with_urls("production", |name| std::env::var(name).ok())?;
+let animals = configs.find_db_config("animals", "production");
+# let _ = animals;
+# Ok(()) }
+```
+
+`named_url(env, name, url)` is an entry given as a URL: no variable is laid over it.
+
 ## 174. Pool keys as values, `PoolSettings`
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
@@ -956,11 +974,11 @@ let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
 # Ok(()) }
 ```
 
-`max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever;
+`max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever, as is `0` or less;
 `keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
 `idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
 a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
-`max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
+`max_queue()` (four per thread) are derived: without a `max_threads` key it is `max_connections`, but no more than 5. The driver has no timer keepalive, so a `keepalive`
 turns on `test_before_acquire`, which validates an idle connection when it is handed out.
 
 ## 183. Pool counters, flush, prepopulate and keepalive
@@ -1263,7 +1281,7 @@ db.close().await;                             // waits for borrowed connections,
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
 `structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
 `StructureDump` takes `ignore_tables` (`IgnoreTable::Named` / `IgnoreTable::Prefix`), `schemas` and
-`extra_flags`. PostgreSQL shells out to `pg_dump -s -x -O` / `psql -v ON_ERROR_STOP=1`; the dump has
+`extra_flags`. PostgreSQL shells out to `pg_dump -s -x -O` / `psql --set ON_ERROR_STOP=1`; the dump has
 the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite reads `sqlite_master`.
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
@@ -1577,8 +1595,10 @@ scheme as the database name; with no entry it is an invalid URL.
 `structure::dump` and `structure::load_with` already cover the Rails structure rake rows: `StructureDump`
 takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags` and `env` (`PGSSLMODE` and
 the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
-reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
-with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
+is an error, and paths with spaces work. As in Rails, the connection goes to the tool in its environment
+(`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGSSLMODE`, `PGSSLCERT`, `PGSSLKEY`, `PGSSLROOTCERT` from the
+`ssl..` keys of the URL), and only the name of the database is an argument: every user of a machine can read the
+arguments of a process.
 
 ## 480. Nested `while_preventing_writes(false)`
 

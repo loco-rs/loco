@@ -182,6 +182,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: a blank raw text in `select` or `group` is an `Error::Configuration`.
 - loco-orm: `Error::UnimportedMigrations` and `Error::UnrecordedDatabase` have a field `ledger`, `KeyLookup` a field `missing`, `CachedColumn` a field `cast_type` and `Hop` a field `model`. Build a `DatabaseError` with `DatabaseError::new`. The trait `CompositeFixtureKey` is gone: every composite key works in fixtures.
 - loco-orm: a prepared statement that a migration made stale inside a transaction fails with `Error::PreparedStatementCacheExpired`, not `Error::Database`.
+- loco-orm: the violation variants of `Error` hold a `Box<Violation>`, and `Violation`, `Warning`, `Error::PoolTimeout` and `Error::ExclusiveConnectionTimeout` have a field more. Matching and reading them is as before; write `Error::UniqueViolation(Box::new(Violation { .., ..Default::default() }))` to make one, and `..` in a pattern of a timeout.
+- loco-orm: `PoolSettings::max_threads()` without a `max_threads` key is at most 5, as in Rails, and 0 for `max_threads: 0`.
+- loco-orm: `DatabaseConfigs::resolve` and `resolve_all` read the `primary` of an environment that has `named` configurations. They took the URL alone and dropped its other settings.
 - **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`.
 - **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
@@ -193,6 +196,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 - `db::SelectDatabase` runs the `GET` and `HEAD` requests on the read replica and the others on the primary (Rails' `DatabaseSelector` middleware). A browser reads its own write from the primary for a time you choose.
 - loco-orm: `Error::binds()` answers the values sent with a statement that failed. `Display`, `Debug` and the log do not show them.
+- loco-orm: `Error::connection_pool()` answers for every error of a statement, also a constraint violation, a raised warning and one inside a transaction or a migration, and for the two timeouts of a pool.
+- loco-orm: `DatabaseConfigs::with_urls` lays `<NAME>_DATABASE_URL` over each database of an environment, and `named_url` adds one given as a URL.
 - loco-orm: `load_keyed` works on a query that loads associations, and `Query::keyed` gives rows in memory their cache key.
 - loco-orm: `DatabaseTasks::drop_current_checked` and its siblings check the environment of every database before they change one; `ConnectOptions::environment` names it.
 - `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
@@ -432,6 +437,14 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: reads of an association have a name in the log and in events (`Comment Load`), as other reads do.
 - loco-orm: a row of a shared table whose type is blank reads as the base model, and a polymorphic reference with an empty type points at nothing, as in Rails.
 - loco-orm: messages about the migration ledger name the table in use.
+- **loco-orm: loading a structure file on PostgreSQL no longer puts the database password on the command line of `psql`**, where every user of the machine could read it. The connection goes in the environment, as in Rails. `structure::dump` passes the `ssl..` keys of the URL on to `pg_dump`; it dropped them.
+- loco-orm: `Registry::connect_writing_only` and `connect_named` call the `on_connect` hooks.
+- loco-orm: `Registry::with_config` on `ApplicationRecord` is found again by `Routed::db_config`.
+- loco-orm: `max_age: 0` or less in `PoolSettings` is no limit. It made every connection too old, and the reaper run without a pause.
+- loco-orm: `DatabaseUrl::over` takes the adapter of the URL. It kept the name of the entry's.
+- loco-orm: an `update` that writes nothing sends no savepoint.
+- loco-orm: an `eager_load` merged with itself selects its columns once.
+- loco-orm: a task dropped while it opens a transaction on a SQLite file takes the connection with it, as on PostgreSQL.
 - loco-orm: `truncate_all` and the schema dump leave out a ledger or metadata table the app keeps itself with `SchemaMigration` or `InternalMetadata` on the same `Db`. `truncate_all` emptied it.
 
 ### Changed
