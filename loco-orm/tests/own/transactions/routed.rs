@@ -411,3 +411,87 @@ async fn a_route_says_what_it_refuses() {
     let quiet = registry.route(Base::ROOT, &scope).unwrap();
     assert!(prevents(&quiet));
 }
+
+/// Rails `connects_to database: { main: .., spare: .. }` under `writing_role = :main; reading_role = :spare`: each role runs
+/// on the database connected under its name.
+#[tokio::test]
+async fn a_renamed_role_runs_on_the_database_connected_under_its_name() {
+    let (main, spare) = (Role::Named("main"), Role::Named("spare"));
+    let dbs = [memory().await, memory().await];
+    let ids = dbs.each_ref().map(|db| db.pool_id(Role::Writing));
+    let [first, second] = dbs;
+    let registry = Registry::new()
+        .with_default_roles(main, spare)
+        .connect_named(Base::ROOT, ONE, "main", first)
+        .connect_named(Base::ROOT, ONE, "spare", second);
+    let writing = registry.route(Base::ROOT, &Scope::new()).unwrap();
+    assert_eq!((writing.role(), writing.pool_id()), (main, ids[0]));
+    assert!(!writing.is_preventing_writes());
+    let reading = Scope::new().role(spare);
+    let reading = registry.route(Base::ROOT, &reading).unwrap();
+    assert_eq!((reading.role(), reading.pool_id()), (spare, ids[1]));
+    assert!(reading.is_preventing_writes());
+    assert_eq!(registry.pool_ids(Some(main)), [ids[0]]);
+    assert_eq!(registry.pool_ids(Some(spare)), [ids[1]]);
+    assert_eq!(registry.pool_ids(None), ids);
+
+    // `connect` gives the writing role its database, `connect_named` the reading one.
+    let (first, second) = (memory().await, memory().await);
+    let id = second.pool_id(Role::Writing);
+    let registry = Registry::new()
+        .with_default_roles(Role::Writing, spare)
+        .connect(Base::ROOT, ONE, first)
+        .connect_named(Base::ROOT, ONE, "spare", second)
+        .connect(Base::ROOT, TWO, memory().await);
+    let on = |shard| registry.route(Base::ROOT, &Scope::new().shard(shard).role(spare));
+    assert_eq!(on(ONE).unwrap().pool_id(), id);
+    // A shard where nothing is connected under the name does not read the writing database instead.
+    let refused = on(TWO).err().unwrap();
+    assert!(
+        matches!(&refused, Error::ConnectionNotDefined { role, shard, .. } if role == "spare" && shard == "two"),
+        "{refused:?}"
+    );
+}
+
+/// `disconnect_all!` closes the databases of named roles too.
+#[tokio::test]
+async fn a_named_roles_pool_is_disconnected_with_the_others() {
+    let db = memory().await;
+    count_one(&db).await;
+    let registry = Registry::new().connect_named(Base::ROOT, ONE, "secondary", db);
+    assert_eq!(registry.disconnect_all().await, 1);
+}
+
+async fn count_one(db: &Db) {
+    raw::execute("SELECT 1").run().on(db).await.unwrap();
+}
+
+/// Rails `connected_to_many([ActiveRecord::Base], ..)` is a `NotImplementedError`: the root has every base under it.
+#[tokio::test]
+async fn a_scope_cannot_name_the_root_among_its_bases() {
+    let animals = Base("Animals");
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, memory().await)
+        .connect(animals, ShardKey::DEFAULT, memory().await);
+    let scopes = [
+        Scope::new().on(&[Base::ROOT]).role(Role::Reading),
+        Scope::new().on(&[animals, Base::ROOT]).shard(ONE),
+        Scope::new()
+            .on(&[Base::ROOT])
+            .preventing_writes(true)
+            .role(Role::Writing),
+    ];
+    for scope in &scopes {
+        for base in [Base::ROOT, animals] {
+            let refused = registry.route(base, scope).err().unwrap();
+            assert!(
+                matches!(&refused, Error::Configuration(text) if text.contains("Scope::role")),
+                "{refused:?}"
+            );
+        }
+    }
+    // The selector's `class_name: "ActiveRecord::Base"` is Rails' default: every base.
+    let selector = ShardSelector::new(|| ShardKey::DEFAULT).on(&[Base::ROOT]);
+    assert!(selector.scope().shard_swapping_prohibited(animals));
+    registry.route(animals, &selector.scope()).unwrap();
+}
