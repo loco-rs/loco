@@ -873,6 +873,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STI_DEFAULTS: bool = false;
 
+    /// The model's `uniqueness` rules.
+    #[doc(hidden)]
+    const UNIQUE_RULES: &'static [crate::validate::UniqueRule] = &[];
+
+    /// The `uniqueness` rules of the types above this one (`sti(.., within = [Base, Parent])`), in that order.
+    #[doc(hidden)]
+    const UNIQUE_RULES_ABOVE: &'static [&'static [crate::validate::UniqueRule]] = &[];
+
     /// The name of the family's base model, for a subtype (`sti(.., within = [Base])`).
     #[doc(hidden)]
     #[must_use]

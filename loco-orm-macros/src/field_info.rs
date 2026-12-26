@@ -375,6 +375,8 @@ pub struct Rule {
     pub(crate) stmt: Tokens,
     /// Whether the rule needs the database (`unique`).
     pub(crate) query: bool,
+    /// A `uniqueness` rule as the types below the model see it.
+    pub(crate) unique: Option<Tokens>,
     /// The contexts it runs in (`on = ..`), as `Create`/`Update`/`SpecialCase`.
     pub(crate) contexts: Vec<Ident>,
     /// Another attribute whose change also runs it (`confirmation`: `title_confirmation`).
@@ -670,6 +672,7 @@ pub fn parse_validate(
         };
         let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind_named(#key, __k); } };
         let mut query = false;
+        let mut unique = None;
         // The attribute the errors are filed under, when it is not the rule's own.
         let mut also: Option<Ident> = None;
         let rule = match (name.as_str(), &meta) {
@@ -684,7 +687,7 @@ pub fn parse_validate(
                 // `conditions = f`: `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
                 // that count (Rails `conditions: -> { where(approved: true) }`).
                 let mut conditions: Option<syn::Path> = None;
-                // `within = Base`: the rule is the base's, so the whole family counts.
+                // `within = Base`: the rows of that model count, whichever type has the rule.
                 let mut within: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {
                     let pairs =
@@ -761,7 +764,21 @@ pub fn parse_validate(
                         __e.with_last_value(__v);
                     }
                 };
-                let base = within.map_or_else(|| quote!(Self), |base| quote!(#base));
+                let rows = within.as_ref().map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |base| quote!(::core::option::Option::Some(#p::__private::unique_rows::<Self, #base>)),
+                );
+                let home = within.map_or_else(|| quote!(Self), |base| quote!(#base));
+                let conditional = conditions.is_some();
+                unique = Some(quote! {
+                    #p::validate::UniqueRule {
+                        column: #column,
+                        scope: &[#(#p::validate::column_name(Self::#scope)),*],
+                        case_insensitive: #ci,
+                        conditional: #conditional,
+                        rows: #p::__private::unique_rows::<Self, #home>,
+                    }
+                });
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #column,
@@ -770,10 +787,11 @@ pub fn parse_validate(
                         case_option: #explicit_case,
                         allow_null: #allow_null,
                         conditions: #conditions_tokens,
+                        rows: #rows,
                     };
                     // One `taken` per query that finds a row: a deterministic column with previous schemes is
                     // checked once per key, as Rails' uniqueness validator does.
-                    for _ in 0..#p::__private::unique_taken::<Self, #base, _>(__d, __db, &__spec).await? {
+                    for _ in 0..#p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
                         #add
                     }
                 }
@@ -1137,6 +1155,7 @@ pub fn parse_validate(
         out.push(Rule {
             stmt: shared.wrap(&p, stmt),
             query,
+            unique,
             name,
             options: written,
             contexts: shared.on.clone().unwrap_or_default(),

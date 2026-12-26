@@ -797,6 +797,34 @@ pub struct UniqueSpec<'a> {
     pub allow_null: bool,
     /// `conditions = f`: only rows matching this count.
     pub conditions: Option<crate::ast::Node>,
+    /// `within = Base`: the rows of that model. Without it the rule belongs to the first type above that has it too.
+    pub rows: Option<UniqueRows>,
+}
+
+/// The rows a `uniqueness` rule looks among.
+#[doc(hidden)]
+pub type UniqueRows = fn() -> crate::ast::SelectAst;
+
+/// A `uniqueness` rule of a model, for the types below it that repeat it.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct UniqueRule {
+    pub column: &'static str,
+    pub scope: &'static [&'static str],
+    pub case_insensitive: bool,
+    pub conditional: bool,
+    /// Where the rule looks.
+    pub rows: UniqueRows,
+}
+
+impl UniqueRule {
+    /// Whether `spec` is this rule, written again.
+    pub(crate) fn is(&self, spec: &UniqueSpec<'_>) -> bool {
+        self.column == spec.column
+            && self.scope == spec.scope
+            && self.case_insensitive == spec.case_insensitive
+            && self.conditional == spec.conditions.is_some()
+    }
 }
 
 /// A condition as the node a [`UniqueSpec`] carries.

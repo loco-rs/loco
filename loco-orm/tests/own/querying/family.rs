@@ -30,7 +30,39 @@ pub struct Hound {
 pub struct Mutt {
     pub id: Id<Mutt>,
     pub kind: Kind,
-    #[validate(uniqueness(within = Beast))]
+    #[validate(uniqueness(within = Mutt))]
+    pub name: String,
+}
+
+/// A family whose base has no rule: each type's rule is its own, and `Puppy` repeats the one of `Dog`.
+#[model(table_name = "beasts", sti(column = kind))]
+pub struct Animal {
+    pub id: Id<Animal>,
+    pub kind: Option<Kind>,
+    pub name: String,
+}
+
+#[model(table_name = "beasts", sti(column = kind, kinds = [Kind::Hound, Kind::Mutt], within = [Animal]))]
+pub struct Dog {
+    pub id: Id<Dog>,
+    pub kind: Kind,
+    #[validate(uniqueness)]
+    pub name: String,
+}
+
+#[model(table_name = "beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Animal, Dog]))]
+pub struct Puppy {
+    pub id: Id<Puppy>,
+    pub kind: Kind,
+    #[validate(uniqueness(message = "is a dog already"))]
+    pub name: String,
+}
+
+#[model(table_name = "beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Animal, Dog]))]
+pub struct Cased {
+    pub id: Id<Cased>,
+    pub kind: Kind,
+    #[validate(uniqueness(case_insensitive))]
     pub name: String,
 }
 
@@ -70,28 +102,58 @@ fn taken<T: std::fmt::Debug>(written: Result<T>) -> bool {
     }
 }
 
-/// Rails looks for the value from the class that declares the rule: a subtype's own rule sees its own rows, the
-/// base's rule sees them all.
+/// Rails looks for the value from the class that declares the rule. A type that repeats the rule of a type above it
+/// has that type's rule, unless it says where to look.
 #[tokio::test]
-async fn a_subtypes_uniqueness_is_among_its_own_rows() {
+async fn a_repeated_uniqueness_belongs_to_the_type_above() {
     for db in beasts("own_qf_unique").await {
         let db = &db;
-        let hound = |name: &str| Hound::new().set(Hound::name, name);
-        let rex = hound("Rex").create().on(db).await.unwrap();
-        assert!(taken(hound("Rex").create().on(db).await));
-        assert!(taken(hound("Ada").create().on(db).await));
-        assert!(!taken(hound("Bo").create().on(db).await));
-        rex.valid().on(db).await.unwrap();
-        assert!(taken(
-            rex.change().set(Hound::name, "Ada").update().on(db).await
-        ));
-
         for name in ["Rex", "Ada", "Bo"] {
             let beast = Beast::new().set(Beast::name, name);
             assert!(taken(beast.create().on(db).await), "{name}");
-            // `within` gives the rule to the base, as a rule a Rails subclass inherits.
+            let hound = Hound::new().set(Hound::name, name);
+            assert!(taken(hound.create().on(db).await), "{name}");
+            // `within = Mutt`: its own rows alone.
             let mutt = Mutt::new().set(Mutt::name, name);
-            assert!(taken(mutt.create().on(db).await), "{name}");
+            assert_eq!(
+                taken(mutt.validate_with().on(db).await),
+                name == "Rex",
+                "{name}"
+            );
+        }
+        let kit = Hound::new().set(Hound::name, "Kit").create().on(db).await;
+        let kit = kit.unwrap();
+        kit.valid().on(db).await.unwrap();
+        assert!(taken(
+            kit.change().set(Hound::name, "Bo").update().on(db).await
+        ));
+    }
+}
+
+/// A rule no type above has is the type's own; another rule on the same column is another rule.
+#[tokio::test]
+async fn a_subtypes_own_uniqueness_is_among_its_rows() {
+    for db in beasts("own_qf_own").await {
+        let db = &db;
+        for (name, of_dogs, of_mutts) in [
+            ("Rex", true, true),
+            ("Ada", true, false),
+            ("Bo", false, false),
+        ] {
+            let dog = Dog::new().set(Dog::name, name).set(Dog::kind, Kind::Hound);
+            assert_eq!(taken(dog.validate_with().on(db).await), of_dogs, "{name}");
+            let puppy = Puppy::new().set(Puppy::name, name);
+            assert_eq!(
+                puppy.validate_with().on(db).await.is_err(),
+                of_dogs,
+                "{name}"
+            );
+            let cased = Cased::new().set(Cased::name, name);
+            assert_eq!(
+                taken(cased.validate_with().on(db).await),
+                of_mutts,
+                "{name}"
+            );
         }
     }
 }

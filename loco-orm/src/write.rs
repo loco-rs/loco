@@ -1322,18 +1322,28 @@ pub fn unique_value(
     })
 }
 
-/// The check of `#[validate(uniqueness)]`: how many of its queries find a row. They look among the rows of
-/// `B`, the model the rule belongs to: a subtype's own rule sees that subtype's rows (Rails
-/// `find_finder_class_for`).
+/// The rows of `B`, a type `M` is or is within.
 #[doc(hidden)]
-pub async fn unique_taken<M, B, E>(
+#[must_use]
+pub fn unique_rows<M: Model + crate::model::StiWithin<B>, B: Model>() -> SelectAst {
+    if B::STI {
+        B::__sti_scope(crate::query::Query::<B>::raw()).into_ast()
+    } else {
+        SelectAst::new(M::TABLE, Vec::new())
+    }
+}
+
+/// The check of `#[validate(uniqueness)]`: how many of its queries find a row. They look among the rows of the
+/// model the rule belongs to (Rails `find_finder_class_for`): the highest type that has the rule, for a type
+/// repeats what a Rails class inherits.
+#[doc(hidden)]
+pub async fn unique_taken<M, E>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
 ) -> Result<usize>
 where
-    M: crate::model::StiWithin<B> + Model,
-    B: Model,
+    M: Model,
     E: Executor,
 {
     let Some(value) = draft.__core.effective(spec.column) else {
@@ -1388,13 +1398,11 @@ where
             .and_then(|e| (e.open)(stored).map(|plain| (e.unique_forms)(&plain))),
         _ => None,
     };
-    let rows = || {
-        if B::STI {
-            B::__sti_scope(crate::query::Query::<B>::raw()).into_ast()
-        } else {
-            SelectAst::new(M::TABLE, Vec::new())
-        }
+    let above = || {
+        let mut rules = M::UNIQUE_RULES_ABOVE.iter().copied().flatten();
+        rules.find(|rule| rule.is(spec)).map(|rule| rule.rows)
     };
+    let rows = spec.rows.or_else(above).unwrap_or(unique_rows::<M, M>);
     let mut asts: Vec<SelectAst> = match forms {
         Some(forms) if forms.len() > 1 => forms
             .into_iter()

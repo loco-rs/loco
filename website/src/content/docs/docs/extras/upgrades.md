@@ -1227,7 +1227,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 ## Rules on associations and shared tables
 
 - `size(min = 1)` and `presence` on a `has_many` are checked when the owner is created and updated. Create the owner and its children together, in a [`Graph`](/docs/how-to/model-associations).
-- `uniqueness` on a type of a shared table (`sti(..)`) looks among the rows of that type. Write `uniqueness(within = Base)` to look among all of them.
+- `uniqueness` on a type of a shared table (`sti(..)`) looks among the rows of that type, unless its base model has the same rule: then it looks among all of the base's. `uniqueness(within = Model)` says otherwise.
 - `post.assoc(Post::comments)` of a strict-loading record is refused where it would load the comments. Preload them with `with(..)`.
 
 ## Values that cannot be stored are refused

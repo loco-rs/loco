@@ -915,14 +915,14 @@ pub struct UniqueReply {
     pub parent_id: Option<Id<ReplyTopic>>,
 }
 
-/// `SillyUniqueReply < UniqueReply`: a struct names the rules of its parent again, `within` it.
+/// `SillyUniqueReply < UniqueReply`: a struct names the rules of its parent again.
 #[model(table_name = "topics", sti(column = type_, kinds = [ReplyKind::Silly], within = [PlainReply, UniqueReply]))]
 pub struct SillyUniqueReply {
     pub id: Id<SillyUniqueReply>,
     #[column(name = "type")]
     pub type_: ReplyKind,
     pub title: Option<String>,
-    #[validate(uniqueness(scope = parent_id, within = UniqueReply))]
+    #[validate(uniqueness(scope = parent_id))]
     pub content: Option<String>,
     pub parent_id: Option<Id<ReplyTopic>>,
 }
@@ -1015,15 +1015,15 @@ pub enum WizardKind {
 }
 
 /// One class of the family: each names the rules of `Wizard` (`name`, an abstract class) and `IneptWizard` (`city`), which is
-/// how a model has them here. The rule is the family's: it is written `within` the class that declares it.
+/// how a model has them here. The rule is that of the first class that has it.
 macro_rules! wizard {
     ($name:ident, [$($type_:tt)*], [$($sti:tt)*]) => {
         #[model(table_name = "inept_wizards", sti(column = type_ $($sti)*))]
         pub struct $name {
             pub id: Id<$name>,
-            #[validate(uniqueness(within = IneptWizard))]
+            #[validate(uniqueness)]
             pub name: String,
-            #[validate(uniqueness(within = IneptWizard))]
+            #[validate(uniqueness)]
             pub city: String,
             #[column(name = "type")]
             pub type_: $($type_)*,
