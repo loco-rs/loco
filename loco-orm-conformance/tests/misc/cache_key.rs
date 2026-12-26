@@ -196,9 +196,11 @@ async fn cache_key__test_cache_version_does_not_truncate_zeros_when_timestamp_en
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     // L71 (`assert_not_called(record_from_db, :updated_at)`) counts Ruby method calls (see above).
-    check("L75", &record.cache_version().unwrap_or_default());
-    // The row read back says the same (the second argument of that `assert_equal`).
-    check("L75#0", &from_db.cache_version().unwrap_or_default());
+    check_held(
+        "L75",
+        &["assert_equal"],
+        record.cache_version().is_some() && record.cache_version() == from_db.cache_version(),
+    );
 }
 
 // ---- collection_cache_key_test.rb --------------------------------------------------------------

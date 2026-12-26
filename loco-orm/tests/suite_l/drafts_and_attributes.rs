@@ -1,0 +1,220 @@
+//! What a record keeps besides its columns: `#[transient]` values after a write, the draft of a refused create,
+//! the float a decimal was given as. Each expectation is what `ActiveRecord` 8.1 does.
+//!
+//! `SQLite` always, PostgreSQL when `ORM_PG_URL` is set.
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::validate::{Context, DecimalInput};
+use loco_orm::Dialect;
+
+use crate::common;
+
+#[model(table_name = "da_pets")]
+pub struct Pet {
+    pub id: Id<Pet>,
+    pub name: Option<String>,
+    #[transient]
+    #[validate(presence)]
+    pub nickname: Option<String>,
+    #[transient]
+    #[validate(acceptance)]
+    pub terms: bool,
+}
+
+/// Refused without a title; its `before_save` counts nothing, it makes the model a hooked one.
+#[model(table_name = "da_posts", callbacks)]
+pub struct Post {
+    pub id: Id<Post>,
+    #[validate(presence)]
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub created_at: Option<Timestamp>,
+}
+
+impl Callbacks for Post {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_create(|_| Ok(()));
+    }
+}
+
+#[model(table_name = "da_prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    #[validate(numericality(equal_to = 1_000_000_000.123_454))]
+    pub amount: Decimal,
+}
+
+#[model(table_name = "da_pets")]
+pub struct Form {
+    pub id: Id<Form>,
+    #[validate(presence(on = create))]
+    pub name: Option<String>,
+}
+
+async fn dbs(name: &str) -> Vec<Db> {
+    let mut out = vec![Db::connect("sqlite::memory:").await.unwrap()];
+    out.extend(common::pg(name).await);
+    for db in &out {
+        let id = match db.dialect() {
+            Dialect::Postgres => "BIGSERIAL PRIMARY KEY",
+            _ => "INTEGER PRIMARY KEY AUTOINCREMENT",
+        };
+        for (table, columns) in [
+            ("da_pets", "name TEXT"),
+            ("da_posts", "title TEXT, body TEXT, created_at TIMESTAMP"),
+            ("da_prices", "amount NUMERIC NOT NULL"),
+        ] {
+            raw::execute(&format!("CREATE TABLE {table} (id {id}, {columns})"))
+                .run()
+                .on(db)
+                .await
+                .unwrap();
+        }
+    }
+    out
+}
+
+fn pet() -> loco_orm::Build<Pet> {
+    Pet::new()
+        .set(Pet::name, "Fancy Pants")
+        .set(Pet::nickname, "Fancy")
+        .set(Pet::terms, true)
+}
+
+#[tokio::test]
+async fn a_written_record_keeps_its_transient_values() {
+    for db in dbs("da_transient").await {
+        let made = pet().create().on(&db).await.unwrap();
+        assert_eq!(made.nickname.as_deref(), Some("Fancy"));
+        assert!(made.terms);
+        made.valid().on(&db).await.unwrap();
+
+        // The record is validated whole, so what it holds counts for an update of another column.
+        let renamed = made.change().set(Pet::name, "Plain").update();
+        let renamed = renamed.on(&db).await.unwrap();
+        assert_eq!(renamed.name.as_deref(), Some("Plain"));
+        assert_eq!(renamed.nickname.as_deref(), Some("Fancy"));
+
+        let change = renamed.change().set(Pet::nickname, "Plainer");
+        assert_eq!(
+            change.attribute_was(Pet::nickname).as_deref(),
+            Some("Fancy")
+        );
+        let changed = change.update().on(&db).await.unwrap();
+        assert_eq!(changed.nickname.as_deref(), Some("Plainer"));
+
+        let cleared = changed.change().set(Pet::nickname, "");
+        assert!(cleared.validate().is_err());
+
+        // A loaded one holds none, and a `bool` nobody assigned is Rails' nil: it is not a refused box.
+        let loaded = Pet::find(changed.id).on(&db).await.unwrap();
+        assert_eq!(loaded.nickname, None);
+        let errors = match loaded.valid().on(&db).await {
+            Err(Error::Validation(errors)) => errors,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(errors.attribute_names(), ["nickname"]);
+    }
+}
+
+#[tokio::test]
+async fn a_refused_create_gives_its_record_back() {
+    for db in dbs("da_refused").await {
+        let refused = Post::new().set(Post::body, "text").create().on(&db).await;
+        let Err(Error::Validation(invalid)) = refused else {
+            panic!("a post without a title was stored");
+        };
+        assert!(invalid.record::<Pet>().is_none());
+        let draft = invalid.record::<Post>().unwrap();
+        assert_eq!(draft.attribute(Post::body).as_deref(), Some("text"));
+        // The timestamp of the refused create is not the record's.
+        assert_eq!(draft.attribute(Post::created_at), None);
+        let stored = draft.set(Post::title, "Title").create().on(&db).await;
+        assert_eq!(stored.unwrap().body.as_deref(), Some("text"));
+
+        // The record is no part of what the errors are, and not shown with them.
+        let checked = Post::new().set(Post::body, "text").validate();
+        assert_eq!(checked.unwrap_err(), invalid);
+        assert!(!format!("{invalid:?}").contains("text"));
+    }
+}
+
+#[tokio::test]
+async fn numericality_reads_a_float_at_fifteen_digits() {
+    let given = |value: DecimalInput| Price::new().set(Price::amount, value).validate();
+    // Rails: a float and a text are read with `to_d(15)`, a `BigDecimal` is compared as it is.
+    assert!(given(1_000_000_000.123_454_5.into()).is_ok());
+    assert!(given("1000000000.1234545".into()).is_ok());
+    assert!(given(Decimal::new(10_000_000_001_234_545, 7).into()).is_err());
+    assert!(given(1_000_000_000.123_46.into()).is_err());
+    for db in dbs("da_float").await {
+        if db.dialect() == Dialect::Sqlite {
+            // It refuses to store the 17 digits; the rule is the same.
+            continue;
+        }
+        let price = |value: f64| Price::new().set(Price::amount, DecimalInput::from(value));
+        let made = price(1_000_000_000.123_454_5).create().on(&db).await;
+        let made = made.unwrap();
+        // The write is of the value given.
+        assert_eq!(made.amount, Decimal::new(10_000_000_001_234_545, 7));
+        let rows = vec![
+            price(1_000_000_000.123_454_5),
+            price(1_000_000_000.123_454_5),
+        ];
+        let rows = Price::query().create_all(rows).on(&db).await.unwrap();
+        assert_eq!(rows.len(), 2);
+
+        let change = |value: DecimalInput| rows[0].change().set(Price::amount, value);
+        assert!(change("1000000000.1234539".into()).validate().is_ok());
+        let updated = change(1_000_000_000.123_453_9.into()).update().on(&db);
+        assert_eq!(
+            updated.await.unwrap().amount,
+            Decimal::new(10_000_000_001_234_539, 7)
+        );
+        assert!(change(Decimal::new(10_000_000_001_234_539, 7).into())
+            .validate()
+            .is_err());
+    }
+}
+
+#[tokio::test]
+async fn timestamps_of_an_existing_table_take_a_default() {
+    use loco_orm::migrate::{Migrations, Migrator};
+    let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap();
+    for db in dbs("da_stamps").await {
+        let pet = pet().create().on(&db).await.unwrap();
+        let stamps = common::F(|s| {
+            s.change_table("da_pets", |t| {
+                let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap();
+                t.timestamps().default(now);
+            });
+        });
+        let migrator = Migrator::new(&db, Migrations::new().add(1, "stamps", stamps));
+        migrator.up().await.unwrap();
+        let sql = format!(
+            "SELECT created_at, updated_at FROM da_pets WHERE id = {}",
+            pet.id
+        );
+        let row = raw::query::<(Timestamp, Timestamp)>(&sql)
+            .one()
+            .on(&db)
+            .await;
+        assert_eq!(row.unwrap(), (now, now));
+    }
+}
+
+#[tokio::test]
+async fn no_context_runs_no_rule_with_on() {
+    assert!(Form::new().validate().is_err());
+    assert!(Form::new().context(Context::None).validate().is_ok());
+    assert!(Form::new().context(Context::Create).validate().is_err());
+}
+
+#[tokio::test]
+async fn an_unlocked_query_sends_no_lock() {
+    let locked = Pet::query().lock().skip_locked();
+    assert!(locked.locked());
+    let sql = locked.unlocked().to_sql(Dialect::Postgres).unwrap();
+    assert_eq!(sql, Pet::query().to_sql(Dialect::Postgres).unwrap());
+}

@@ -36,7 +36,7 @@ fn notes_of(tenant: i64) -> ModelQuery<Note> {
 }
 ```
 
-The scope is explicit rather than stored in thread-local or request-global state, so it can be passed between executor threads and used outside HTTP. Writes inherit it: a record created through a scoped query (`Note::query().in_tenant(id).create(..)`) gets the tenant column from the scope, and `update_all` / `delete_all` on a scoped query touch only that tenant's rows. A query without `in_tenant` is visibly unscoped, which is how intentional cross-tenant operations are written. See [Add row-level multi-tenancy](/docs/how-to/multi-tenancy) for feature configuration, trusted tenant resolution, and scoped reads and writes.
+The scope is explicit rather than stored in thread-local or request-global state, so it can be passed between executor threads and used outside HTTP. Writes inherit it: a record created through a scoped query (`Note::query().in_tenant(id).create(..)`) gets the tenant column from the scope, and `update_all` / `delete_all` on a scoped query touch only that tenant's rows. A query without `in_tenant` is visibly unscoped, which is how intentional cross-tenant operations are written. See [Add row-level multi-tenancy](/docs/how-to/multi-tenancy) for trusted tenant resolution and scoped reads and writes.
 
 ## Conditions
 
@@ -57,19 +57,19 @@ Every operator is a method on a column constant (or any expression), returning `
 | Less than or equal | `col.le(v)` | `col <= ?` |
 | Between | `col.between(a, b)` | `col BETWEEN ? AND ?` (inclusive) |
 | In list | `col.in_list(values)` | `col IN (...)`; an empty list matches nothing and sends no statement |
-| Not in list | `col.not_in_list(values)` | `col NOT IN (...)` |
+| Not in list | `col.not_in_list(values)` | `col NOT IN (...)`; with one value `col <> ?`, as `in_list` gives `col = ?` |
 | Is null | `col.is_null()` | `col IS NULL` |
 | Is not null | `col.is_not_null()` | `col IS NOT NULL` |
 | Like | `col.like(pattern)` | `col LIKE ?` — the caller writes `%`/`_` wildcards |
 | Not like | `col.not_like(pattern)` | `col NOT LIKE ?` |
-| Case-insensitive like | `col.ilike(pattern)` / `col.not_ilike(pattern)` | `ILIKE` on PostgreSQL, `lower(col) LIKE lower(?)` on SQLite |
-| Starts with | `col.starts_with(s)` | `col LIKE 's%'`, with `s` escaped |
-| Ends with | `col.ends_with(s)` | `col LIKE '%s'`, with `s` escaped |
-| Contains | `col.contains(s)` | `col LIKE '%s%'`, with `s` escaped |
+| Case-insensitive like | `col.ilike(pattern)` / `col.not_ilike(pattern)` | `ILIKE` on PostgreSQL, `LOWER(col) LIKE LOWER(?)` on SQLite |
+| Starts with | `col.starts_with(s)` | compares the first characters (`left(..)`, `substr(..)`) with `s` |
+| Ends with | `col.ends_with(s)` | compares the last characters with `s` |
+| Contains | `col.contains(s)` | `strpos(col, ?) > 0` on PostgreSQL, `instr(col, ?) > 0` on SQLite |
 
 There is no `gte`/`lte` spelling and no `not_between`; write `!col.between(a, b)` for the latter. A date range is `col.between(from, to)` (inclusive), `col.ge(from) & col.lt(to)` (half-open), or `col.in_range(range)` with any Rust range (`a..=b` is `BETWEEN`, `a..b` is `>= a AND < b`, `a..` is `>= a`).
 
-`starts_with`/`ends_with`/`contains` escape the literal, so a user typing `100%` searches for those four characters, but they are **case-sensitive on both PostgreSQL and SQLite**. For a case-insensitive search box, escape the input yourself and use `ilike`:
+`starts_with`/`ends_with`/`contains` have no wildcards, so a user typing `100%` searches for those four characters, but they are **case-sensitive on both PostgreSQL and SQLite**. For a case-insensitive search box, escape the input yourself and use `ilike`:
 
 ```rust
 use loco_rs::orm::{sanitize_like, LikePattern};

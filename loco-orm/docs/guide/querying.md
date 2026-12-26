@@ -2187,6 +2187,8 @@ let names = groups()
     .await?;
 let locked = Item::query().lock().merge(Item::query().limit(2));
 assert!(locked.locked());
+let plain = locked.unlocked(); // Rails `lock(false)`
+# let _ = plain.to_sql(db.dialect())?;
 # Ok(()) }
 ```
 

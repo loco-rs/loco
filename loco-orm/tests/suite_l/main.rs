@@ -38,6 +38,7 @@ mod counter_reads;
 mod current_db;
 mod db_error_classes;
 mod default_values;
+mod drafts_and_attributes;
 mod features_pool_config;
 mod gone_record;
 mod graph_assignment;

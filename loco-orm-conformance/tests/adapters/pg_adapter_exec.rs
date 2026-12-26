@@ -4,7 +4,7 @@
 //! the connection's sequence after the insert. `columns_for_distinct` (9 rows) and
 //! `test_reports_when_behavior_report` are Rails-internal helpers with no counterpart.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{rails_skipped, unchecked};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 async fn with_example_table(cx: &Cx) {
@@ -110,8 +110,14 @@ macro_rules! insert_row {
                 .on(cx.db())
                 .await
                 .unwrap();
-            // `assert_equal expect.to_i, result.rows.first.first`: the new row's id.
-            check($line, &id.unwrap_or_default());
+            // `select max(id)`, which the trace masks.
+            let expect: (i64,) =
+                raw::query("select max(id)::bigint from postgresql_partitioned_table_parent")
+                    .one()
+                    .on(cx.db())
+                    .await
+                    .unwrap();
+            check_held($line, &["assert_equal"], id == Some(expect.0));
         }
     };
 }

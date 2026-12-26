@@ -4,6 +4,7 @@
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -147,13 +148,13 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
         own_files &= file.ends_with(&expected);
     }
     let default = pool(Role::Named("default"));
-    check("L161", &default.as_ref().map(|_| Pool));
+    check_held("L161", &["refute_nil"], default.is_some());
     check(
         "L162",
         &default.and_then(|c| c.database).filter(|_| own_files),
     );
     let readonly = pool(Role::Named("readonly"));
-    check("L164", &readonly.as_ref().map(|_| Pool));
+    check_held("L164", &["refute_nil"], readonly.is_some());
     check(
         "L165",
         &readonly.and_then(|c| c.database).filter(|_| own_files),
@@ -317,20 +318,25 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
     check("L134", &names);
     let by_default = reg.route(base, &Scope::new()).unwrap();
     let on_zero = route(Role::Writing, zero).unwrap();
-    check(
+    check_held(
         "L135",
-        &(by_default.pool_id() == on_zero.pool_id()).then_some(Pool),
+        &["assert_equal"],
+        by_default.pool_id() == on_zero.pool_id(),
     );
     let cfg = on_zero.db_config(&reg).unwrap();
     check("L136", &cfg.database);
     check("L137", &cfg.name);
     let writing = route(Role::Writing, one).unwrap();
-    check("L139", &Some(Pool));
+    check_held(
+        "L139",
+        &["refute_nil"],
+        reg.retrieve_connection_pool(base, one).is_some(),
+    );
     let cfg = writing.db_config(&reg).unwrap();
     check("L140", &cfg.database);
     check("L141", &cfg.name);
     let reading = route(Role::Reading, one).unwrap();
-    check("L143", &Some(Pool));
+    check_held("L143", &["refute_nil"], reading.role() == Role::Reading);
     let cfg = reading.db_config(&reg).unwrap();
     check("L144", &cfg.database);
     check("L145", &cfg.name);

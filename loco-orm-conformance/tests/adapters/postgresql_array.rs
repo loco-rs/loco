@@ -3,7 +3,7 @@ use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `create_table "pg_arrays"` with a `tags` string array.
@@ -208,21 +208,9 @@ struct PgArrayNames {
     pub names: Option<Vec<String>>,
 }
 
-/// `PgArray.new[name]`: what a new record holds before anything is set.
-fn new_value<M: Model>(record: &loco_orm::write::Unsaved<M>, name: &str) -> serde_json::Value {
-    let attributes = record.attributes();
-    let found = attributes.iter().find(|(n, _)| *n == name);
-    found.map_or(serde_json::Value::Null, |(_, b)| {
-        loco_orm_conformance::ser::bind(b)
-    })
-}
-
 #[tokio::test]
 async fn adapters__postgresql__array__test_default() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
         return;
     }
     let mut m = with_rails_table().await;
@@ -245,15 +233,12 @@ async fn adapters__postgresql__array__test_default() {
     });
     check("L87", &ints);
     let record = PgArrayScore::new().unsaved(m.db()).await.unwrap();
-    check("L88", &new_value(&record, "score"));
+    check("L88", &record.get(PgArrayScore::score));
 }
 
 #[tokio::test]
 async fn adapters__postgresql__array__test_default_strings() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
         return;
     }
     let mut m = with_rails_table().await;
@@ -271,5 +256,5 @@ async fn adapters__postgresql__array__test_default_strings() {
     let c = column(&m, "names").await;
     check("L97", &array_default(&c));
     let record = PgArrayNames::new().unsaved(m.db()).await.unwrap();
-    check("L98", &new_value(&record, "names"));
+    check("L98", &record.get(PgArrayNames::names));
 }

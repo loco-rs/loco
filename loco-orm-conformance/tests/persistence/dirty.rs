@@ -684,10 +684,18 @@ async fn dirty__test_previous_changes() {
     );
     let updated = saved.saved_change_to(StampedPirate::updated_on);
     check("L527", &updated.as_ref().and_then(|c| c.0));
-    check("L528", &updated.as_ref().and_then(|c| c.1));
+    check_held(
+        "L528",
+        &["refute_nil"],
+        updated.as_ref().and_then(|c| c.1).is_some(),
+    );
     let created = saved.saved_change_to(StampedPirate::created_on);
     check("L529", &created.as_ref().and_then(|c| c.0));
-    check("L530", &created.as_ref().and_then(|c| c.1));
+    check_held(
+        "L530",
+        &["refute_nil"],
+        created.as_ref().and_then(|c| c.1).is_some(),
+    );
     check(
         "L531",
         &saved.saved_change_to_attribute(StampedPirate::parrot_id),
@@ -774,8 +782,8 @@ async fn dirty__test_previous_changes() {
             keys[2],
             &saved.attribute_before_last_save(StampedPirate::catchphrase),
         );
-        check(keys[3], &was);
-        check(keys[4], &now);
+        check_held(keys[3], &["refute_nil"], was.is_some());
+        check_held(keys[4], &["refute_nil"], now.is_some());
         check(
             keys[5],
             &saved.saved_change_to_attribute(StampedPirate::parrot_id),
